@@ -1550,12 +1550,13 @@ function rcQuoteForm(){
     +'<span class="rc-adj-card-title">🏷️ Discount</span>'
     +'<b class="rc-adj-card-val" id="rcAdjDiscountVal">'+rateMoney(q?.discount||0)+'</b>'
     +'</div>'
-    +'<label class="rc-adj-label">Discount ₹</label>'
-    +'<input name="discount" class="rc-adj-input" type="number" min="0" step=".01" placeholder="0.00" value="'+(q?.discount||'')+'" oninput="rcRecalc()">'
-    +'<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px">'
+    +'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:6px">'
+    +'<label class="rc-adj-label" style="min-width:0;margin:0">Discount ₹<input name="discount" class="rc-adj-input" style="width:100%;min-height:30px!important;height:30px!important;margin:0" type="number" min="0" step=".01" placeholder="0.00" value="'+(q?.discount||'')+'" oninput="rcRecalc()"></label>'
+    +'<label class="rc-adj-label" style="min-width:0;margin:0">Round off<select name="roundMode" style="width:100%;min-height:30px!important;height:30px!important;padding-block:2px" onchange="rcRecalc()" aria-label="Round payable to whole rupees">'+rcModeOptions([['none','No round off'],['up','Round up'],['down','Round down']],q?.roundMode||'none')+'</select></label>'
+    +'</div>'
+    +'<div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px">'
     +'<span>Remaining <b id="rcDiscountRemaining" aria-live="polite">—</b></span>'
-    +'<button type="button" id="rcUseRemainingDiscount" disabled onclick="rcApplyRemainingDiscount()">Use remaining</button>'
-    +'<label>Round payable <select name="roundMode" onchange="rcRecalc()" aria-label="Round payable to whole rupees">'+rcModeOptions([['none','No round off'],['up','Round up'],['down','Round down']],q?.roundMode||'none')+'</select></label>'
+    +'<button type="button" style="min-height:28px!important;padding:2px 7px" id="rcUseRemainingDiscount" disabled onclick="rcApplyRemainingDiscount()">Use remaining</button>'
     +'</div>'
     +'</div>'
     +'<input name="gstEnabled" type="checkbox" hidden '+(quoteGstOn?'checked':'')+'>'
@@ -1631,6 +1632,7 @@ function rcQuoteForm(){
     +'<button type="button" class="rc-pos-split-btn" onclick="rcAddCollection()">+ Split</button>'
     +'</div>'
     +'</div>'
+    +'<div id="rcCashChangeDue" hidden aria-live="polite" style="padding:4px 8px;font-weight:600">Cash change to give <b>₹ 0.00</b></div>'
     +'<div id="rcPosOldGoldBanner" class="rc-pos-oldgold-banner '+(oldGoldCredit>0?'':'hidden')+'">'
     +'<div class="rc-pos-og-left">'
     +'<span class="rc-pos-og-badge">🪙 Old Gold Credit</span>'
@@ -2918,6 +2920,7 @@ function rcRecalc(){
     roundMode: rcQuoteRoundMode(form.elements.roundMode?.value)
   });
 
+  if(typeof rbShowCashChange==='function')rbShowCashChange(form.querySelector('#rcCashChangeDue'),bill.balance,colRows);
   form.querySelectorAll('#rcQuoteTable tbody tr.rc-quote-row').forEach((row, idx) => {
     const lineEl = row.querySelector('.rc-q-lineamount');
     if (lineEl && bill.rows[idx]) lineEl.textContent = rateMoney(bill.rows[idx].rawSubtotal ?? bill.rows[idx].subtotal);
