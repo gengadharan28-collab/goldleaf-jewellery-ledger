@@ -30,12 +30,18 @@ const safe=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'
 const rupees=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
 const grams=new Intl.NumberFormat('en-IN',{minimumFractionDigits:3,maximumFractionDigits:6});
 const categories=['Digi Gold','Digi Silver','Chit Schemes'];
-let active=categories[0],data=null,request=0;
+let active=categories[0],data=null,access=null,request=0;
 const rpc=async(action,parameters={})=>{
  const {data,error}=await api.rpc('goldleaf_sri_renuga_savings',{action,...parameters});
  if(error)throw Error(error.message);
  return data;
 };
+async function portalAccess(enabled){
+ const args=typeof enabled==='boolean'?{p_enabled:enabled}:{};
+ const {data,error}=await api.rpc('goldleaf_sri_renuga_portal_access',args);
+ if(error)throw Error(error.message);
+ return data;
+}
 const category=scheme=>scheme.scheme==='Digi Gold'||scheme.mode==='Digital Gold'?categories[0]:
  scheme.scheme==='Digi Silver'||scheme.mode==='Digital Silver'?categories[1]:categories[2];
 function login(){
@@ -60,8 +66,15 @@ function passbook(plan){
  +(metal?'<td>'+(Number(row.rate)>0?rupees.format(row.rate):'—')+'</td><td>'+grams.format((row.type==='Refund'?-1:1)*Number(row.weight||0))+' g</td>':'')+'</tr>').join('')+'</tbody></table></div>':'<p>No entries yet.</p>')+'</section>';
 }
 function render(){
- if(!data){login();return}
- app.innerHTML='<div class="actions"><button data-action="refresh">Refresh</button>'
+ if(!access){login();return}
+ const control=access.superAdmin?'<section><h2>Super Admin · Customer app access</h2>'
+ +'<p>Allow Sri Renuga Jewellery staff to manage customer access and allow linked customers to see their passbooks.</p>'
+ +'<button type="button" role="switch" aria-checked="'+access.enabled+'" aria-label="Customer app access" class="'+(access.enabled?'primary':'')+'" data-action="toggle-access">'+(access.enabled?'On':'Off')+'</button></section>':'';
+ if(!access.enabled){
+  app.innerHTML=control+'<section><p>Customer app access is off.</p><button data-action="logout">Sign out</button></section>';
+  return;
+ }
+ app.innerHTML=control+'<div class="actions"><button data-action="refresh">Refresh</button>'
  +(data.staff?'<button data-action="staff">Manage customer access</button>':'')
  +'<button data-action="logout">Sign out</button></div>'
  +(data.linked?'<p>Welcome, '+safe(data.customer)+'</p><nav aria-label="Savings categories">'
@@ -81,10 +94,12 @@ async function refresh(){
  const id=++request;
  const {data:auth}=await api.auth.getSession();
  if(id!==request)return;
- if(!auth.session){data=null;render();notice.textContent='';return}
- const next=await rpc('passbook');
+ if(!auth.session){access=null;data=null;render();notice.textContent='';return}
+ const nextAccess=await portalAccess();
  if(id!==request)return;
- data=next;render();notice.textContent='';
+ const next=nextAccess.enabled?await rpc('passbook'):null;
+ if(id!==request)return;
+ access=nextAccess;data=next;render();notice.textContent='';
 }
 async function run(button,task){
  if(button)button.disabled=true;
@@ -119,6 +134,11 @@ app.addEventListener('click',event=>{
  const action=button.dataset.action;if(!action)return;
  run(button,async()=>{
   if(action==='refresh')await refresh();
+  if(action==='toggle-access'&&access?.superAdmin){
+   await portalAccess(!access.enabled);
+   await refresh();
+   notice.textContent=access.enabled?'Customer app access enabled.':'Customer app access disabled.';
+  }
   if(action==='logout'){const {error}=await api.auth.signOut({scope:'local'});if(error)throw error;await refresh()}
   if(action==='staff')staffView((await rpc('staff')).customers);
   if(action==='unlink'){
