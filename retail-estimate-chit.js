@@ -1552,6 +1552,11 @@ function rcQuoteForm(){
     +'</div>'
     +'<label class="rc-adj-label">Discount ₹</label>'
     +'<input name="discount" class="rc-adj-input" type="number" min="0" step=".01" placeholder="0.00" value="'+(q?.discount||'')+'" oninput="rcRecalc()">'
+    +'<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px">'
+    +'<span>Remaining <b id="rcDiscountRemaining" aria-live="polite">—</b></span>'
+    +'<button type="button" id="rcUseRemainingDiscount" disabled onclick="rcApplyRemainingDiscount()">Use remaining</button>'
+    +'<label>Round payable <select name="roundMode" onchange="rcRecalc()" aria-label="Round payable to whole rupees">'+rcModeOptions([['none','No round off'],['up','Round up'],['down','Round down']],q?.roundMode||'none')+'</select></label>'
+    +'</div>'
     +'</div>'
     +'<input name="gstEnabled" type="checkbox" hidden '+(quoteGstOn?'checked':'')+'>'
     +'<input name="gstRate" type="hidden" value="'+quoteGstRate+'">'
@@ -1805,7 +1810,8 @@ function rcEstimateRead(form){
     considerChitWeight: considerChitWeight,
     chitBonus: chitBonus,
     chitDeduction: chitDeduction,
-    collectedAmount: collectedAmount
+    collectedAmount: collectedAmount,
+    roundMode: f.roundMode?.value
   });
 
   const collectedMethod = colRows.map(c => c.method).filter((x,i,a)=>a.indexOf(x)===i).join(' + ') || String(f.collectedMethod?.value||'Cash');
@@ -1835,6 +1841,8 @@ function rcEstimateRead(form){
     chitTotalBenefit: billCalc.chitTotalBenefit,
     items: items,
     discount: discount,
+    roundMode: rcQuoteRoundMode(f.roundMode?.value),
+    roundOff: billCalc.roundOff,
     discountOnNet: true,
     discountBase: billCalc.discountBase,
     discountMode: 'amount',
@@ -1924,7 +1932,8 @@ function rcQuoteModel(q){
           considerChitWeight: q.considerChitWeight,
           chitBonus: q.chitBonus,
           chitDeduction: q.chitDeduction,
-          collectedAmount: n(q.collectedAmount)
+          collectedAmount: n(q.collectedAmount),
+          roundMode: rcQuoteRoundMode(q.roundMode)
         });
 
   const hasSplitCol = Array.isArray(q.collections) && q.collections.length > 1;
@@ -1938,6 +1947,7 @@ function rcQuoteModel(q){
     ...(bill.exchangeAmount > 0 ? [['Old gold exchange (' + ogLabel + ')', '− ' + rateMoney(bill.exchangeAmount)]] : []),
     ...(bill.salesReturnAmount > 0 ? [['Sales return credit' + (srLabel ? ' (' + srLabel + ')' : ''), '− ' + rateMoney(bill.salesReturnAmount)]] : []),
     ...(bill.chitAmount > 0 ? [['Chit deduction' + (bill.chitNumber ? ' (' + bill.chitNumber + ')' : ''), '− ' + rateMoney(bill.chitAmount)]] : []),
+    ...(bill.roundOff ? [['Round off', rateMoney(bill.roundOff)]] : []),
     ['NET ESTIMATE PAYABLE', rateMoney(bill.amount), true],
     ...(bill.collectedAmount > 0 ? [
       ...(hasSplitCol ?
@@ -2134,6 +2144,7 @@ window.rcConvert = function(id){
     
     if(f.elements.discountMode) f.elements.discountMode.value = 'amount';
     if(f.elements.discountValue) f.elements.discountValue.value = q.discount;
+    if(f.elements.roundMode) f.elements.roundMode.value = rcQuoteRoundMode(q.roundMode);
     if(f.elements.gstEnabled) f.elements.gstEnabled.checked = q.gstEnabled;
     if(f.elements.gstRate) f.elements.gstRate.value = q.gstRate || 3;
     if(f.elements.chitMappingId) {
@@ -2838,6 +2849,20 @@ window.rcToggleOldGold = function() {
   }
 };
 
+function rcQuoteRoundMode(mode){return mode==='up'||mode==='down'?mode:'none';}
+function rcQuoteRemainingDiscount(discount,balance,roundOff){
+  const remaining=rbRound(balance-roundOff);
+  return remaining>0?rbRound(discount+remaining):null;
+}
+window.rcApplyRemainingDiscount=function(){
+  const form=document.getElementById('rcEstimateForm'),bill=rcRecalc();
+  if(!form||!bill)return;
+  const discount=rcQuoteRemainingDiscount(n(form.elements.discount.value),bill.balance,bill.roundOff);
+  if(discount===null)return;
+  form.elements.roundMode.value='none';
+  form.elements.discount.value=discount.toFixed(2);
+  form.elements.discount.dispatchEvent(new Event('input',{bubbles:true}));
+};
 function rcRecalc(){
   const form = document.getElementById('rcEstimateForm');
   if(!form) return;
@@ -2889,7 +2914,8 @@ function rcRecalc(){
     considerChitWeight: form.elements.considerChitWeight ? !!form.elements.considerChitWeight.checked : undefined,
     chitBonus: form.elements.chitBonus ? form.elements.chitBonus.value : undefined,
     chitDeduction: form.elements.chitDeduction ? form.elements.chitDeduction.value : undefined,
-    collectedAmount: collected
+    collectedAmount: collected,
+    roundMode: rcQuoteRoundMode(form.elements.roundMode?.value)
   });
 
   form.querySelectorAll('#rcQuoteTable tbody tr.rc-quote-row').forEach((row, idx) => {
@@ -2981,6 +3007,10 @@ function rcRecalc(){
   if(elAdvBill) elAdvBill.textContent = rateMoney(bill.amount);
   const elAdvLive = document.getElementById('rcAdvanceLiveTotal');
   if(elAdvLive) elAdvLive.textContent = rateMoney(bill.collectedAmount);
+  const remainingLabel=document.getElementById('rcDiscountRemaining');
+  if(remainingLabel)remainingLabel.textContent=rateMoney(Math.max(0,bill.balance));
+  const useRemaining=document.getElementById('rcUseRemainingDiscount');
+  if(useRemaining)useRemaining.disabled=rcQuoteRemainingDiscount(discount,bill.balance,bill.roundOff)===null;
   const elBal = document.getElementById('rcBalanceDue');
   if(elBal) elBal.textContent = rateMoney(Math.abs(bill.balance));
   const elBalTot = document.getElementById('rcBalGrandTotal');
@@ -3048,6 +3078,7 @@ function rcRecalc(){
   }
   const elCount = document.getElementById('rcQuoteItemCount');
   if(elCount) elCount.textContent = items.length + ' item(s)';
+  return bill;
 }
 window.rcRecalc = rcRecalc;
 
