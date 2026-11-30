@@ -1413,6 +1413,7 @@ function rcQuoteForm(){
     +'</div>'
     +'<div class="rc-quote-meta-card rc-quote-customer-card">'
     +'<div class="rc-quote-meta-lbl-row"><label class="rc-quote-meta-lbl">Customer *</label><button type="button" class="rc-quote-card-btn" onclick="rbOpenCustomerAdd()">＋ New</button></div>'
+    +(typeof rbCustomerSearchField==='function'?rbCustomerSearchField():'')
     +'<select name="customerId" required onchange="rcEstimateCustomerChanged(this)"><option value="">Select customer</option>'+db.customers.map(c=>'<option value="'+esc(c.id)+'" '+(c.id===q?.customerId?'selected':'')+'>'+esc(c.name)+(c.city?' ('+esc(c.city)+')':'')+'</option>').join('')+'</select>'
     +'</div>'
     +'<div class="rc-quote-meta-card rc-quote-chit-card">'
