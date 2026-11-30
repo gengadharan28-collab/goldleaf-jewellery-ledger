@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sri Renuga Jewellery · Savings</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f6ee;color:#18362d;font:16px/1.5 system-ui,sans-serif}
+header{background:#123d31;color:#fff8e2;padding:24px max(18px,calc((100vw - 850px)/2))}
+h1,h2{font-family:Georgia,serif;margin:0 0 10px}header p{margin:0;color:#e8dbb3}main{max-width:890px;margin:auto;padding:18px}
+nav,.actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}button,input,select{font:inherit}
+button,input,select{padding:9px 11px;border:1px solid #a9bdb1;border-radius:8px;background:white;color:#18362d}
+button{cursor:pointer}button:disabled{opacity:.6;cursor:wait}button[aria-pressed="true"],.primary{background:#175341;color:white}
+section{background:#fff;border:1px solid #dfdac8;border-radius:14px;padding:16px;margin:12px 0}label{display:grid;gap:4px;margin:12px 0;max-width:430px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:12px 0}.metrics span{background:#edf4ef;border-radius:8px;padding:9px}.metrics b{display:block}
+.table{overflow:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid #dfdac8;white-space:nowrap}
+small,#notice{color:#435d51}#notice{min-height:24px}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #a77d25;outline-offset:2px}
+</style>
+<header><p>Customer savings</p><h1>Sri Renuga Jewellery</h1></header>
+<main>
+<p id="notice" role="status">Loading…</p>
+<div id="app"></div>
+</main>
+<script src="./supabase.min.js"></script>
+<script>
+'use strict';
+const app=document.querySelector('#app'),notice=document.querySelector('#notice');
+const api=window.supabase.createClient('https://wnfxbzzewibxppfssqyq.supabase.co',"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InduZnhienpld2lieHBwZnNzcXlxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM4Mzk3NDEsImV4cCI6MjEwOTQxNTc0MX0.hkN8EC4gI4EOsmdcCAC8e3qPPDc3q9p6K8vbBpkfHqA",{auth:{storageKey:'sri-renuga-savings-auth-v1'}});
+const safe=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+const rupees=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
+const grams=new Intl.NumberFormat('en-IN',{minimumFractionDigits:3,maximumFractionDigits:6});
+const categories=['Digi Gold','Digi Silver','Chit Schemes'];
+let active=categories[0],data=null,request=0;
+const rpc=async(action,parameters={})=>{
+ const {data,error}=await api.rpc('goldleaf_sri_renuga_savings',{action,...parameters});
+ if(error)throw Error(error.message);
+ return data;
+};
+const category=scheme=>scheme.scheme==='Digi Gold'||scheme.mode==='Digital Gold'?categories[0]:
+ scheme.scheme==='Digi Silver'||scheme.mode==='Digital Silver'?categories[1]:categories[2];
+function login(){
+ app.innerHTML='<section><h2>Sign in</h2><p>Use the email your shop has linked to your savings account.</p>'
+ +'<form id="login"><label>Email<input name="email" type="email" autocomplete="email" required></label>'
+ +'<button class="primary">Email me a sign-in link</button></form>'
+ +'<details><summary>Shop staff sign-in</summary><form id="staff-login"><label>Goldleaf email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button>Sign in</button></form></details></section>';
+}
+function passbook(plan){
+ const entries=plan.entries||[];
+ const tally=key=>entries.reduce((sum,row)=>sum+(row.type==='Closure'?0:(row.type==='Refund'?-1:1)*(Number(row[key])||0)),0);
+ const metal=category(plan)!==categories[2]||tally('weight')>0;
+ const duesPaid=entries.filter(row=>['Instalment','Advance Due Payment'].includes(row.type)).length;
+ const status=plan.status==='Active'&&Number(plan.dues)>0&&duesPaid>=Number(plan.dues)?'Matured':plan.status||'Active';
+ return '<section><h2>'+safe(plan.name||category(plan))+'</h2><p>'+safe(plan.number||'Passbook')+' · '+safe(status)+'</p>'
+ +'<small>Joined '+safe(plan.start||'—')+' · Maturity '+safe(plan.maturity||'—')+'</small>'
+ +'<div class="metrics"><span>Total paid<b>'+rupees.format(tally('amount'))+'</b></span>'
+ +(metal?'<span>Metal credited<b>'+grams.format(tally('weight'))+' g</b></span>':'')
+ +(plan.dues?'<span>Instalments paid<b>'+duesPaid+' / '+safe(plan.dues)+'</b></span>':'')+'</div>'
+ +'<h3>Passbook</h3>'+(entries.length?'<div class="table"><table><thead><tr><th>Date</th><th>Entry</th><th>Amount</th>'
+ +(metal?'<th>Rate / g</th><th>Weight</th>':'')+'</tr></thead><tbody>'+entries.map(row=>'<tr><td>'+safe((row.date||'').slice(0,10))+'</td><td>'+safe(row.type||'Payment')+'</td><td>'+rupees.format((row.type==='Refund'?-1:1)*Number(row.amount||0))+'</td>'
+ +(metal?'<td>'+(Number(row.rate)>0?rupees.format(row.rate):'—')+'</td><td>'+grams.format((row.type==='Refund'?-1:1)*Number(row.weight||0))+' g</td>':'')+'</tr>').join('')+'</tbody></table></div>':'<p>No entries yet.</p>')+'</section>';
+}
+function render(){
+ if(!data){login();return}
+ app.innerHTML='<div class="actions"><button data-action="refresh">Refresh</button>'
+ +(data.staff?'<button data-action="staff">Manage customer access</button>':'')
+ +'<button data-action="logout">Sign out</button></div>'
+ +(data.linked?'<p>Welcome, '+safe(data.customer)+'</p><nav aria-label="Savings categories">'
+ +categories.map((label,index)=>'<button data-category="'+index+'" aria-pressed="'+(label===active)+'">'+label+'</button>').join('')+'</nav>'
+ +((data.schemes||[]).filter(plan=>category(plan)===active).map(passbook).join('')||'<section>No enrolments in this category.</section>')
+ :'<section><h2>Passbook access</h2><p>Ask Sri Renuga Jewellery staff to link this email to your customer record.</p></section>');
+}
+function staffView(customers){
+ app.innerHTML='<div class="actions"><button data-action="refresh">Back to savings</button><button data-action="logout">Sign out</button></div>'
+ +'<section><h2>Manage customer access</h2><form id="link"><label>Customer<select required name="customer"><option value="">Select a Goldleaf customer</option>'
+ +customers.map(row=>'<option value="'+safe(row.id)+'" data-email="'+safe(row.email)+'">'+safe(row.name||row.id)+'</option>').join('')
+ +'</select></label><label>Customer email<input required name="email" type="email" autocomplete="off"></label>'
+ +'<div class="actions"><button class="primary">Link email</button><button type="button" data-action="unlink">Remove link</button></div></form>'
+ +'<small>Confirm the email with the customer before linking. This grants access to their passbook.</small></section>';
+}
+async function refresh(){
+ const id=++request;
+ const {data:auth}=await api.auth.getSession();
+ if(id!==request)return;
+ if(!auth.session){data=null;render();notice.textContent='';return}
+ const next=await rpc('passbook');
+ if(id!==request)return;
+ data=next;render();notice.textContent='';
+}
+async function run(button,task){
+ if(button)button.disabled=true;
+ notice.textContent='';
+ try{await task()}catch(error){notice.textContent=error.message||'Could not complete this action.'}
+ finally{if(button)button.disabled=false}
+}
+app.addEventListener('submit',event=>{
+ event.preventDefault();
+ const form=event.target,fields=new FormData(form);
+ run(event.submitter,async()=>{
+  if(form.id==='login'){
+   const {error}=await api.auth.signInWithOtp({email:fields.get('email').trim(),options:{emailRedirectTo:location.origin+location.pathname}});
+   if(error)throw error;
+   notice.textContent='Check your email for the sign-in link.';
+  }else if(form.id==='staff-login'){
+   const {error}=await api.auth.signInWithPassword({email:fields.get('email').trim(),password:fields.get('password')});
+   if(error)throw error;
+   await refresh();
+  }else if(form.id==='link'){
+   const result=await rpc('link',{customer_key:fields.get('customer'),login_email:fields.get('email')});
+   staffView(result.customers);notice.textContent='Customer access linked.';
+  }
+ });
+});
+app.addEventListener('change',event=>{
+ if(event.target.name==='customer')event.target.form.elements.email.value=event.target.selectedOptions[0]?.dataset.email||'';
+});
+app.addEventListener('click',event=>{
+ const button=event.target.closest('button');if(!button)return;
+ if(button.dataset.category!==undefined){active=categories[Number(button.dataset.category)];render();app.querySelector('[aria-pressed="true"]')?.focus();return}
+ const action=button.dataset.action;if(!action)return;
+ run(button,async()=>{
+  if(action==='refresh')await refresh();
+  if(action==='logout'){const {error}=await api.auth.signOut({scope:'local'});if(error)throw error;await refresh()}
+  if(action==='staff')staffView((await rpc('staff')).customers);
+  if(action==='unlink'){
+   const customer=button.form.elements.customer.value;
+   if(!customer){notice.textContent='Select a customer first.';return}
+   if(!confirm('Remove this customer’s online passbook access?'))return;
+   staffView((await rpc('unlink',{customer_key:customer})).customers);notice.textContent='Customer access removed.';
+  }
+ });
+});
+run(null,refresh);
+</script>
+</html>
