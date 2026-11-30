@@ -171,8 +171,25 @@ render();
     'Search':'தேடு','Close':'மூடு','Cancel':'ரத்து செய்','Update':'புதுப்பி','Check for Updates':'புதுப்பிப்பு சரிபார்',
     'Force Refresh Cache':'முழு ரீஃப்ரெஷ்','Install Update Now':'இப்போது புதுப்பி'
   };
+  Object.assign(TA_DICT,{"Remaining":"மீதித் தொகை","Use remaining":"மீதியைத் தள்ளுபடியாகப் பயன்படுத்து","Round payable":"செலுத்தும் தொகையை முழு ரூபாயாக்கு","No round off":"முழுமைப்படுத்த வேண்டாம்","Round up":"மேல் ரூபாய்க்கு","Round down":"கீழ் ரூபாய்க்கு","Round off":"முழுமைப்படுத்தல்","Billing customer *":"பில் வாடிக்கையாளர் *","Delivery customer":"பெறுநர் வாடிக்கையாளர்","Select customer":"வாடிக்கையாளரைத் தேர்வு செய்","Same as billing customer":"பில் வாடிக்கையாளரே","Type name or mobile number":"பெயர் அல்லது மொபைல் எண்ணை உள்ளிடவும்","Search customers by name or mobile number":"பெயர் அல்லது மொபைல் எண் மூலம் வாடிக்கையாளரைத் தேடவும்","No matching customer":"பொருந்தும் வாடிக்கையாளர் இல்லை","Mobile number":"மொபைல் எண்","Phone":"தொலைபேசி","City":"நகரம்","State":"மாநிலம்","Amount":"தொகை","Amount ₹":"தொகை ₹","Weight":"எடை","Gross Weight":"மொத்த எடை","Net Weight":"நிகர எடை","Pieces":"எண்ணிக்கை","Purity":"தூய்மை","Wastage":"சேதாரம்","Making Charge":"செய்கூலி","Payment Method":"பணம் செலுத்தும் முறை","Cash":"ரொக்கம்","Bank":"வங்கி","Cheque":"காசோலை","Receipt":"ரசீது","Reference":"குறிப்பு எண்","Notes":"குறிப்புகள்","Remarks":"குறிப்புகள்","Payment Received":"பெற்ற தொகை","Paid":"செலுத்தியது","Split":"பிரித்துச் செலுத்து","Balance to collect":"வசூலிக்க வேண்டிய தொகை","Sales Bill History":"விற்பனை பில் வரலாறு","Quotation History":"கொட்டேஷன் வரலாறு","Sales Return":"விற்பனைத் திருப்பம்","Old Gold Exchange":"பழைய தங்க மாற்று","Ledger":"பேரேடு","Opening Balance":"தொடக்க இருப்பு","Journal Entry":"நாளேட்டுப் பதிவு","Contra Entry":"பணப் பரிமாற்றப் பதிவு","Bill Entry":"பில் பதிவு","Expenses":"செலவுகள்","Cashbook Report":"ரொக்கப் புத்தக அறிக்கை","Bankbook Report":"வங்கிப் புத்தக அறிக்கை","Trial Balance":"இருப்புச் சோதனை","Balance Sheet":"இருப்புநிலை அறிக்கை","Profit & Loss":"லாப நஷ்டக் கணக்கு","Outstanding Report":"நிலுவை அறிக்கை","Display Columns":"நெடுவரிசைகளைக் காட்டு","Reset":"மீட்டமை","Apply filters":"வடிகட்டிகளைப் பயன்படுத்து","Filters":"வடிகட்டிகள்","From":"தொடக்கம்","To":"முடிவு","Print / PDF":"அச்சிடு / PDF","Download PDF":"PDF பதிவிறக்கம்","Digital Gold":"டிஜிட்டல் தங்கம்","Digital Silver":"டிஜிட்டல் வெள்ளி","Chit Schemes":"சீட்டுத் திட்டங்கள்","New sales bill":"புதிய விற்பனை பில்","Edit sales bill":"விற்பனை பில் திருத்தம்","Customer *":"வாடிக்கையாளர் *","Discount ₹":"தள்ளுபடி ₹","Date & Time *":"தேதி மற்றும் நேரம் *","Add customer":"வாடிக்கையாளரைச் சேர்","＋ Add customer":"＋ வாடிக்கையாளரைச் சேர்","Item Entry Mode":"பொருள் பதிவு முறை","Save Changes":"மாற்றங்களைச் சேமி","Today":"இன்று","Active":"செயலில்","Closed":"முடிந்தது","Matured":"முதிர்வடைந்தது","All":"அனைத்தும்","Status":"நிலை","Delete":"நீக்கு","View":"பார்","Edit":"திருத்து","Save":"சேமி","Clear":"அழி","Create":"உருவாக்கு","Sign in":"உள்நுழை","Email":"மின்னஞ்சல்","Password":"கடவுச்சொல்","Customer App Access":"வாடிக்கையாளர் செயலி அணுகல்"});
   const origText=new WeakMap(),translatedText=new WeakMap();
   function getLang(){try{return localStorage.getItem(LANG_KEY)==='ta'?'ta':'en';}catch(_){return 'en';}}
+  const originalAttributes=new WeakMap();
+  function translateAttributes(node,lang){
+    let originals=originalAttributes.get(node);
+    for(const name of ['placeholder','title','aria-label']){
+      const current=node.getAttribute(name);
+      if(current===null)continue;
+      const previous=originals?.[name];
+      const base=previous&&current===previous.translated?previous.base:current;
+      const translated=Object.hasOwn(TA_DICT,base)?TA_DICT[base]:base;
+      const next=lang==='ta'?translated:base;
+      if(next===current)continue;
+      if(!originals){originals={};originalAttributes.set(node,originals)}
+      originals[name]={base,translated};
+      node.setAttribute(name,next);
+    }
+  }
   function translateNode(node,lang){
     if(node.nodeType===3){
       const cur=node.nodeValue;
@@ -183,7 +200,7 @@ render();
       const base=origText.get(node);
       if(lang==='en'){if(cur!==base)node.nodeValue=base;return;}
       const trimmed=base.trim();
-      const hit=TA_DICT[trimmed];
+      const hit=Object.hasOwn(TA_DICT,trimmed)?TA_DICT[trimmed]:null;
       if(hit){
         const lead=base.match(/^\s*/)[0],trail=base.match(/\s*$/)[0];
         const next=lead+hit+trail;
@@ -192,7 +209,12 @@ render();
       }
     }else if(node.nodeType===1){
       const tag=node.tagName;
-      if(tag==='SCRIPT'||tag==='STYLE'||tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||tag==='CODE'||tag==='GL-ANGULAR-SHELL'||tag==='SVG'||tag==='svg'||node.namespaceURI==='http://www.w3.org/2000/svg'||node.classList?.contains('gl-ng-ico')||node.id==='glLangSwitcher'||node.id==='glDesignSwitcher')return;
+      if(tag==='SCRIPT'||tag==='STYLE'||tag==='CODE'||tag==='GL-ANGULAR-SHELL'||tag==='SVG'||tag==='svg'||node.namespaceURI==='http://www.w3.org/2000/svg'||node.classList?.contains('gl-ng-ico')||node.id==='glLangSwitcher'||node.id==='glDesignSwitcher')return;
+      translateAttributes(node,lang);
+      if(tag==='INPUT'||tag==='TEXTAREA')return;
+      if(tag==='OPTION'&&!node.hasAttribute('value')&&lang==='ta'&&Object.hasOwn(TA_DICT,node.textContent.trim())){
+        node.value=node.value;
+      }
       for(let c=node.firstChild;c;c=c.nextSibling)translateNode(c,lang);
     }
   }
@@ -264,7 +286,7 @@ render();
   });
   window.addEventListener('DOMContentLoaded',()=>{
     window.glTranslateApp();
-    if(document.body)obs.observe(document.body,{childList:true,subtree:true});
+    if(document.body)obs.observe(document.body,{childList:true,characterData:true,subtree:true});
   });
 })();
 
