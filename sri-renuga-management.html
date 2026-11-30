@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sri Renuga Jewellery · Customer App Management</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f6ee;color:#18362d;font:16px/1.5 system-ui,sans-serif}
+header{background:#123d31;color:#fff8e2;padding:24px max(18px,calc((100vw - 850px)/2))}
+h1,h2{font-family:Georgia,serif;margin:0 0 10px}header p{margin:0;color:#e8dbb3}main{max-width:890px;margin:auto;padding:18px}
+nav,.actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}button,input,select{font:inherit}
+button,input,select{padding:9px 11px;border:1px solid #a9bdb1;border-radius:8px;background:white;color:#18362d}
+button{cursor:pointer}button:disabled{opacity:.6;cursor:wait}button[aria-pressed="true"],.primary{background:#175341;color:white}
+section{background:#fff;border:1px solid #dfdac8;border-radius:14px;padding:16px;margin:12px 0}label{display:grid;gap:4px;margin:12px 0;max-width:430px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:12px 0}.metrics span{background:#edf4ef;border-radius:8px;padding:9px}.metrics b{display:block}
+.table{overflow:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid #dfdac8;white-space:nowrap}
+small,#notice{color:#435d51}#notice{min-height:24px}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #a77d25;outline-offset:2px}
+</style>
+<header><p>Shop management</p><h1>Sri Renuga Jewellery</h1></header>
+<main>
+<p id="notice" role="status">Loading…</p>
+<div id="app"></div>
+</main>
+<script src="./supabase.min.js"></script>
+<script>
+'use strict';
+const app=document.querySelector('#app'),notice=document.querySelector('#notice');
+const api=window.supabase.createClient('https://wnfxbzzewibxppfssqyq.supabase.co',"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InduZnhienpld2lieHBwZnNzcXlxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM4Mzk3NDEsImV4cCI6MjEwOTQxNTc0MX0.hkN8EC4gI4EOsmdcCAC8e3qPPDc3q9p6K8vbBpkfHqA",{auth:{storageKey:'sri-renuga-admin-auth-v1'}});
+const safe=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+let access=null,request=0;
+const rpc=async(action,parameters={})=>{
+ const {data,error}=await api.rpc('goldleaf_sri_renuga_savings',{action,...parameters});
+ if(error)throw Error(error.message);
+ return data;
+};
+async function portalAccess(enabled){
+ const args=typeof enabled==='boolean'?{p_enabled:enabled}:{};
+ const {data,error}=await api.rpc('goldleaf_sri_renuga_portal_access',args);
+ if(error)throw Error(error.message);
+ return data;
+}
+function login(){
+ app.innerHTML='<section><h2>Management sign-in</h2><form id="staff-login"><label>Goldleaf email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button class="primary">Sign in</button></form></section>';
+}
+function render(){
+ if(!access){login();return}
+ const control=access.superAdmin?'<section><h2>Super Admin · Customer app access</h2>'
+ +'<p>Allow Sri Renuga Jewellery staff to manage customer access and allow linked customers to see their passbooks.</p>'
+ +'<button type="button" role="switch" aria-checked="'+access.enabled+'" aria-label="Customer app access" class="'+(access.enabled?'primary':'')+'" data-action="toggle-access">'+(access.enabled?'On':'Off')+'</button></section>':'';
+ app.innerHTML=control+'<div class="actions">'
+ +(access.enabled&&access.staff?'<button data-action="staff">Manage customer access</button>':'')
+ +'<button data-action="refresh">Refresh</button><button data-action="logout">Sign out</button></div>'
+ +(!access.staff&&!access.superAdmin?'<section>Management access is limited to Sri Renuga Jewellery staff and Super Admin.</section>':'')
+ +(!access.enabled&&access.staff&&!access.superAdmin?'<section>Ask Super Admin to enable customer app access.</section>':'');
+}
+function staffView(customers){
+ app.innerHTML='<div class="actions"><button data-action="refresh">Back to settings</button><button data-action="logout">Sign out</button></div>'
+ +'<section><h2>Manage customer access</h2><form id="link"><label>Customer<select required name="customer"><option value="">Select a Goldleaf customer</option>'
+ +customers.map(row=>'<option value="'+safe(row.id)+'" data-email="'+safe(row.email)+'">'+safe(row.name||row.id)+'</option>').join('')
+ +'</select></label><label>Customer email<input required name="email" type="email" autocomplete="off"></label>'
+ +'<div class="actions"><button class="primary">Link email</button><button type="button" data-action="unlink">Remove link</button></div></form>'
+ +'<small>Confirm the email with the customer before linking. This grants access to their passbook.</small></section>';
+}
+async function refresh(){
+ const id=++request;
+ const {data:auth}=await api.auth.getSession();
+ if(id!==request)return;
+ if(!auth.session){access=null;render();notice.textContent='';return}
+ const nextAccess=await portalAccess();
+ if(id!==request)return;
+ access=nextAccess;render();notice.textContent='';
+}
+async function run(button,task){
+ if(button)button.disabled=true;
+ notice.textContent='';
+ try{await task()}catch(error){notice.textContent=error.message||'Could not complete this action.'}
+ finally{if(button)button.disabled=false}
+}
+app.addEventListener('submit',event=>{
+ event.preventDefault();
+ const form=event.target,fields=new FormData(form);
+ run(event.submitter,async()=>{
+  if(form.id==='staff-login'){
+   const {error}=await api.auth.signInWithPassword({email:fields.get('email').trim(),password:fields.get('password')});
+   if(error)throw error;
+   await refresh();
+  }else if(form.id==='link'){
+   const result=await rpc('link',{customer_key:fields.get('customer'),login_email:fields.get('email')});
+   staffView(result.customers);notice.textContent='Customer access linked.';
+  }
+ });
+});
+app.addEventListener('change',event=>{
+ if(event.target.name==='customer')event.target.form.elements.email.value=event.target.selectedOptions[0]?.dataset.email||'';
+});
+app.addEventListener('click',event=>{
+ const button=event.target.closest('button');if(!button)return;
+ const action=button.dataset.action;if(!action)return;
+ run(button,async()=>{
+  if(action==='refresh')await refresh();
+  if(action==='toggle-access'&&access?.superAdmin){
+   await portalAccess(!access.enabled);
+   await refresh();
+   notice.textContent=access.enabled?'Customer app access enabled.':'Customer app access disabled.';
+  }
+  if(action==='logout'){const {error}=await api.auth.signOut({scope:'local'});if(error)throw error;await refresh()}
+  if(action==='staff')staffView((await rpc('staff')).customers);
+  if(action==='unlink'){
+   const customer=button.form.elements.customer.value;
+   if(!customer){notice.textContent='Select a customer first.';return}
+   if(!confirm('Remove this customer’s online passbook access?'))return;
+   staffView((await rpc('unlink',{customer_key:customer})).customers);notice.textContent='Customer access removed.';
+  }
+ });
+});
+run(null,refresh);
+</script>
+</html>
