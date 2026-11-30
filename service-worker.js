@@ -85,6 +85,8 @@ self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
   const reqUrl = new URL(event.request.url);
 
+  if (reqUrl.pathname.endsWith('/sri-renuga-savings.html')) return;
+
   if (reqUrl.pathname.endsWith('/version.json') || reqUrl.pathname.endsWith('/service-worker.js') || reqUrl.searchParams.has('_prewarm')) {
     event.respondWith(fetch(event.request, { cache: 'no-store' }));
     return;
