@@ -285,6 +285,9 @@ render();
     timer=setTimeout(()=>{window.glTranslateApp();},60);
   });
   window.addEventListener('DOMContentLoaded',()=>{
+    const style=document.createElement('style');
+    style.textContent='html:lang(ta) body{font-family:"Noto Sans Tamil","Nirmala UI",system-ui,sans-serif}html:lang(ta) body[data-erp] #nav button span:last-child,html:lang(ta) body[data-erp] #app :is(label,button,th,summary){line-height:1.45!important;overflow-wrap:anywhere}html:lang(ta) body[data-erp] #app :is(button,label,th,summary){white-space:normal}html:lang(ta) body[data-erp] #app select{max-width:100%}html:lang(ta) body[data-erp] #app :is(.rc-pos-labels-row,.rc-quote-meta-card,.rb-field){min-width:0}';
+    document.head.appendChild(style);
     window.glTranslateApp();
     if(document.body)obs.observe(document.body,{childList:true,characterData:true,subtree:true});
   });
