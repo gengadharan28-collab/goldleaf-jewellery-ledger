@@ -29,26 +29,19 @@ const api=window.supabase.createClient('https://wnfxbzzewibxppfssqyq.supabase.co
 const safe=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 const rupees=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
 const grams=new Intl.NumberFormat('en-IN',{minimumFractionDigits:3,maximumFractionDigits:6});
-const categories=['Digi Gold','Digi Silver','Chit Schemes'];
-let active=categories[0],data=null,access=null,request=0;
+const categories=['Digi Gold','Digi Silver','Chit Schemes','Transactions'];
+let active=categories[0],data=null,request=0;
 const rpc=async(action,parameters={})=>{
  const {data,error}=await api.rpc('goldleaf_sri_renuga_savings',{action,...parameters});
  if(error)throw Error(error.message);
  return data;
 };
-async function portalAccess(enabled){
- const args=typeof enabled==='boolean'?{p_enabled:enabled}:{};
- const {data,error}=await api.rpc('goldleaf_sri_renuga_portal_access',args);
- if(error)throw Error(error.message);
- return data;
-}
 const category=scheme=>scheme.scheme==='Digi Gold'||scheme.mode==='Digital Gold'?categories[0]:
  scheme.scheme==='Digi Silver'||scheme.mode==='Digital Silver'?categories[1]:categories[2];
 function login(){
  app.innerHTML='<section><h2>Sign in</h2><p>Use the email your shop has linked to your savings account.</p>'
  +'<form id="login"><label>Email<input name="email" type="email" autocomplete="email" required></label>'
- +'<button class="primary">Email me a sign-in link</button></form>'
- +'<details><summary>Shop staff sign-in</summary><form id="staff-login"><label>Goldleaf email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button>Sign in</button></form></details></section>';
+ +'<button class="primary">Email me a sign-in link</button></form></section>';
 }
 function passbook(plan){
  const entries=plan.entries||[];
@@ -65,41 +58,37 @@ function passbook(plan){
  +(metal?'<th>Rate / g</th><th>Weight</th>':'')+'</tr></thead><tbody>'+entries.map(row=>'<tr><td>'+safe((row.date||'').slice(0,10))+'</td><td>'+safe(row.type||'Payment')+'</td><td>'+rupees.format((row.type==='Refund'?-1:1)*Number(row.amount||0))+'</td>'
  +(metal?'<td>'+(Number(row.rate)>0?rupees.format(row.rate):'—')+'</td><td>'+grams.format((row.type==='Refund'?-1:1)*Number(row.weight||0))+' g</td>':'')+'</tr>').join('')+'</tbody></table></div>':'<p>No entries yet.</p>')+'</section>';
 }
+function transactions(){
+ const rows=data.transactions||[];
+ const amount=value=>value==null?'—':rupees.format(Number(value));
+ return '<section><h2>Retail transactions</h2>'+(rows.length?'<div class="table"><table><thead><tr><th>Date</th><th>Type</th><th>Reference</th><th>Details</th><th>Amount</th><th>Collected on bill</th></tr></thead><tbody>'
+ +rows.map(row=>'<tr><td>'+safe((row.date||'').slice(0,10))+'</td><td>'+safe(row.type)+'</td><td>'+safe(row.reference||'—')+'</td><td>'
+ +safe(row.description||(Number(row.weight)>0?grams.format(row.weight)+' g':'—'))+'</td><td>'+amount(row.amount)+'</td><td>'+amount(row.collected)+'</td></tr>').join('')
+ +'</tbody></table></div>':'<p>No saved retail transactions yet.</p>')+'</section>';
+}
 function render(){
- if(!access){login();return}
- const control=access.superAdmin?'<section><h2>Super Admin · Customer app access</h2>'
- +'<p>Allow Sri Renuga Jewellery staff to manage customer access and allow linked customers to see their passbooks.</p>'
- +'<button type="button" role="switch" aria-checked="'+access.enabled+'" aria-label="Customer app access" class="'+(access.enabled?'primary':'')+'" data-action="toggle-access">'+(access.enabled?'On':'Off')+'</button></section>':'';
- if(!access.enabled){
-  app.innerHTML=control+'<section><p>Customer app access is off.</p><button data-action="logout">Sign out</button></section>';
-  return;
- }
- app.innerHTML=control+'<div class="actions"><button data-action="refresh">Refresh</button>'
- +(data.staff?'<button data-action="staff">Manage customer access</button>':'')
- +'<button data-action="logout">Sign out</button></div>'
+ if(!data){login();return}
+ app.innerHTML='<div class="actions"><button data-action="refresh">Refresh</button><button data-action="logout">Sign out</button></div>'
  +(data.linked?'<p>Welcome, '+safe(data.customer)+'</p><nav aria-label="Savings categories">'
  +categories.map((label,index)=>'<button data-category="'+index+'" aria-pressed="'+(label===active)+'">'+label+'</button>').join('')+'</nav>'
- +((data.schemes||[]).filter(plan=>category(plan)===active).map(passbook).join('')||'<section>No enrolments in this category.</section>')
+ + (active==='Transactions'?transactions():((data.schemes||[]).filter(plan=>category(plan)===active).map(passbook).join('')||'<section>No enrolments in this category.</section>'))
  :'<section><h2>Passbook access</h2><p>Ask Sri Renuga Jewellery staff to link this email to your customer record.</p></section>');
-}
-function staffView(customers){
- app.innerHTML='<div class="actions"><button data-action="refresh">Back to savings</button><button data-action="logout">Sign out</button></div>'
- +'<section><h2>Manage customer access</h2><form id="link"><label>Customer<select required name="customer"><option value="">Select a Goldleaf customer</option>'
- +customers.map(row=>'<option value="'+safe(row.id)+'" data-email="'+safe(row.email)+'">'+safe(row.name||row.id)+'</option>').join('')
- +'</select></label><label>Customer email<input required name="email" type="email" autocomplete="off"></label>'
- +'<div class="actions"><button class="primary">Link email</button><button type="button" data-action="unlink">Remove link</button></div></form>'
- +'<small>Confirm the email with the customer before linking. This grants access to their passbook.</small></section>';
 }
 async function refresh(){
  const id=++request;
  const {data:auth}=await api.auth.getSession();
  if(id!==request)return;
- if(!auth.session){access=null;data=null;render();notice.textContent='';return}
- const nextAccess=await portalAccess();
- if(id!==request)return;
- const next=nextAccess.enabled?await rpc('passbook'):null;
- if(id!==request)return;
- access=nextAccess;data=next;render();notice.textContent='';
+ if(!auth.session){data=null;render();notice.textContent='';return}
+ try{
+  const next=await rpc('passbook');
+  if(id!==request)return;
+  data=next;render();notice.textContent='';
+ }catch(error){
+  if(id!==request)return;
+  data=null;
+  app.innerHTML='<section><button data-action="refresh">Retry</button> <button data-action="logout">Sign out</button></section>';
+  throw error;
+ }
 }
 async function run(button,task){
  if(button)button.disabled=true;
@@ -115,18 +104,8 @@ app.addEventListener('submit',event=>{
    const {error}=await api.auth.signInWithOtp({email:fields.get('email').trim(),options:{emailRedirectTo:location.origin+location.pathname}});
    if(error)throw error;
    notice.textContent='Check your email for the sign-in link.';
-  }else if(form.id==='staff-login'){
-   const {error}=await api.auth.signInWithPassword({email:fields.get('email').trim(),password:fields.get('password')});
-   if(error)throw error;
-   await refresh();
-  }else if(form.id==='link'){
-   const result=await rpc('link',{customer_key:fields.get('customer'),login_email:fields.get('email')});
-   staffView(result.customers);notice.textContent='Customer access linked.';
   }
  });
-});
-app.addEventListener('change',event=>{
- if(event.target.name==='customer')event.target.form.elements.email.value=event.target.selectedOptions[0]?.dataset.email||'';
 });
 app.addEventListener('click',event=>{
  const button=event.target.closest('button');if(!button)return;
@@ -134,19 +113,7 @@ app.addEventListener('click',event=>{
  const action=button.dataset.action;if(!action)return;
  run(button,async()=>{
   if(action==='refresh')await refresh();
-  if(action==='toggle-access'&&access?.superAdmin){
-   await portalAccess(!access.enabled);
-   await refresh();
-   notice.textContent=access.enabled?'Customer app access enabled.':'Customer app access disabled.';
-  }
   if(action==='logout'){const {error}=await api.auth.signOut({scope:'local'});if(error)throw error;await refresh()}
-  if(action==='staff')staffView((await rpc('staff')).customers);
-  if(action==='unlink'){
-   const customer=button.form.elements.customer.value;
-   if(!customer){notice.textContent='Select a customer first.';return}
-   if(!confirm('Remove this customer’s online passbook access?'))return;
-   staffView((await rpc('unlink',{customer_key:customer})).customers);notice.textContent='Customer access removed.';
-  }
  });
 });
 run(null,refresh);
