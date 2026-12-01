@@ -91,6 +91,31 @@ function platformExtendSelectHtml(shop, isExpired) {
     + `</select></label></div>`;
 }
 const platformLoanEntitlements=new Map();
+const platformCustomerAppShop='00fa7910-a1f9-4dbc-84a5-181e73d4a821';
+let platformCustomerAppEnabled=null;
+let platformCustomerAppSaving=false;
+window.platformSetCustomerAppAccess=async function(input){
+  const enabled=input.checked;
+  if(!client||!goldleafContext?.is_super_admin||input.dataset.shopId!==platformCustomerAppShop||platformCustomerAppSaving){
+    input.checked=platformCustomerAppEnabled===true;return;
+  }
+  input.disabled=true;
+  platformCustomerAppSaving=true;
+  try{
+    const {data,error}=await client.rpc('goldleaf_sri_renuga_portal_access',{p_enabled:enabled});
+    if(error||data?.enabled!==enabled)throw error||new Error('Customer app setting was not confirmed.');
+    platformCustomerAppEnabled=data.enabled;
+    say('Customer app access '+(enabled?'enabled':'disabled')+'.');
+  }catch(error){
+    say(error.message||'Could not save customer app access.');
+  }finally{
+    platformCustomerAppSaving=false;
+    input.checked=platformCustomerAppEnabled===true;
+    input.disabled=platformCustomerAppEnabled===null;
+    const current=document.querySelector('input[name="customer_app"]');
+    if(current&&current!==input){current.checked=input.checked;current.disabled=input.disabled;}
+  }
+};
 window.platformSaveLoanEntitlement=async function(shopId,enabled){
   const flag=!!enabled;
   const rpcRes=await client.rpc('goldleaf_admin_set_loan_access',{p_shop_id:shopId,p_enabled:flag});
@@ -119,7 +144,9 @@ window.platformSetLoanAccess=async function(input){
 function platformAccessFields(shop = {}) {
   const toggle=(name,label,checked,help)=>`<label class="platform-access-toggle"><input type="checkbox" name="${name}" ${checked?'checked':''}><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>${label}</b><small>${help}</small></span></label>`;
   const loanChecked=platformShopLoanEnabled(shop);
-  return `<div class="platform-checks">${toggle('retail','Retail',!!shop.retail_enabled,'Customer workspace')}${toggle('wholesale','Wholesale',!!shop.wholesale_enabled,'Party workspace')}${toggle('shared_rates','Live shared rate',shop.shared_rates_enabled!==false,'Auto-update from Super Admin')}${shop.id?`<label class="platform-access-toggle"><input type="checkbox" name="jewel_loan" data-shop-id="${esc(shop.id)}" ${loanChecked?'checked':''} onchange="platformSetLoanAccess(this)"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Jewel Loan &amp; Auction</b><small>Allow Jewel Loan &amp; Auction module</small></span></label>`:''}</div>`;
+  const customerApp=shop.id===platformCustomerAppShop?`<label class="platform-access-toggle"><input type="checkbox" role="switch" name="customer_app" data-shop-id="${esc(shop.id)}" ${platformCustomerAppEnabled===true?'checked':''} ${platformCustomerAppEnabled===null||platformCustomerAppSaving?'disabled':''} onchange="platformSetCustomerAppAccess(this)"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Customer App</b><small>Allow staff setup and customer passbooks</small></span></label>`:'';
+
+  return `<div class="platform-checks">${toggle('retail','Retail',!!shop.retail_enabled,'Customer workspace')}${toggle('wholesale','Wholesale',!!shop.wholesale_enabled,'Party workspace')}${toggle('shared_rates','Live shared rate',shop.shared_rates_enabled!==false,'Auto-update from Super Admin')}${shop.id?`<label class="platform-access-toggle"><input type="checkbox" name="jewel_loan" data-shop-id="${esc(shop.id)}" ${loanChecked?'checked':''} onchange="platformSetLoanAccess(this)"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Jewel Loan &amp; Auction</b><small>Allow Jewel Loan &amp; Auction module</small></span></label>`:''}${customerApp}</div>`;
 }
 function platformDashboard() {
   const shops = goldleafAdminShops, paid = shops.filter(s => s.payment_count > 0), active = shops.filter(s => ['active','trial'].includes(s.subscription_status) && Date.parse(s.expires_at) > Date.now());
@@ -437,7 +464,7 @@ window.pullCloud=async function(){
     if(!goldleafContext?.shop_id&&!goldleafContext?.is_super_admin)throw new Error('This login does not have a shop. Contact Super Admin.');
     const needsLedger=goldleafContext.has_access&&(goldleafContext.retail_enabled||goldleafContext.wholesale_enabled);
     const adminRequests=goldleafContext.is_super_admin
-      ? Promise.all([client.rpc('goldleaf_admin_list_shops'),client.rpc('goldleaf_admin_list_onboarding'),client.rpc('goldleaf_list_plans'),client.from('goldleaf_jewel_loan_access').select('shop_id,enabled')])
+      ? Promise.all([client.rpc('goldleaf_admin_list_shops'),client.rpc('goldleaf_admin_list_onboarding'),client.rpc('goldleaf_list_plans'),client.from('goldleaf_jewel_loan_access').select('shop_id,enabled'),client.rpc('goldleaf_sri_renuga_portal_access')])
       : Promise.resolve(null);
     const [shared,response,adminResponses]=await Promise.all([
       client.rpc('goldleaf_get_shared_rates'),
@@ -445,7 +472,8 @@ window.pullCloud=async function(){
       adminRequests
     ]);
     if(adminResponses){
-      const [shops,onboarding,plans,loanAccess]=adminResponses;
+      const [shops,onboarding,plans,loanAccess,customerAccess]=adminResponses;
+      if(!platformCustomerAppSaving&&typeof customerAccess?.data?.enabled==='boolean')platformCustomerAppEnabled=customerAccess.data.enabled;
       for(const result of [shops,onboarding,plans])if(result.error)throw result.error;
       [goldleafAdminShops,platformInvites,platformPlans]=[shops,onboarding,plans].map(result=>result.data||[]);
       platformLoanEntitlements.clear();
