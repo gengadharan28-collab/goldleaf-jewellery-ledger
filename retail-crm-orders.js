@@ -144,6 +144,8 @@
   function rcoPhotoMarkup(photo){
     const visible = rcoPhotoPattern.test(photo || '');
     return '<div class="rco-item-photo"><label>Item photo <input type="file" accept="image/*" onchange="rcoLoadItemPhoto(this)" style="width:135px"></label>'
+      + '<label class="rco-camera-picker" style="display:inline-flex;position:relative;align-items:center;padding:6px 8px;border:1px solid currentColor;border-radius:6px;margin:4px 0;cursor:pointer">'
+      + 'Take photo<input type="file" accept="image/*" capture="environment" aria-label="Take photo" onchange="rcoLoadItemPhoto(this)" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label>'
       + '<img width="96" alt="Item photo"'+(visible?' src="'+esc(photo)+'"':' hidden')+'>'
       + '<button type="button"'+(visible?'':' hidden')+' onclick="rcoRemoveItemPhoto(this)">Remove photo</button></div>';
   }
@@ -163,7 +165,9 @@
     const field = input.closest('.rco-item-photo');
     const remove = field.querySelector('button');
     const url = URL.createObjectURL(file);
-    input.disabled = remove.disabled = true;
+    const pickers = [...field.querySelectorAll('input[type="file"]')];
+    pickers.forEach(picker => { picker.disabled = true; });
+    remove.disabled = true;
     try {
       const image = new Image();
       image.src = url;
@@ -189,7 +193,8 @@
       say('Could not read the photo. Try a JPG or PNG image.');
     } finally {
       URL.revokeObjectURL(url);
-      input.disabled = remove.disabled = false;
+      pickers.forEach(picker => { picker.disabled = false; });
+      remove.disabled = false;
     }
   };
 
