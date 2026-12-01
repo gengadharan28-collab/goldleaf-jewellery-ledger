@@ -22,7 +22,7 @@
     expandedOrders: new Set(),
     orderDisplay: JSON.parse(localStorage.getItem('goldleaf-order-display') || '{"oldJewel":true,"chit":true,"huid":true,"deliveryDate":true,"mc":true,"wst":true,"netWt":true}'),
     orderFilter: { q:'', dateBy:'orderDate', from:'', to:'', supplierId:'', ornament:'All', product:'', salesPerson:'' },
-    repairSearch: '', repairStatusFilter: 'All',
+    repairSearch: '', repairStatusFilter: 'All', repairDueFrom: '', repairDueTo: '',
     crmTab: 'Leads', crmShowForm: false, crmEditId: '', crmFilterOpen: false, crmSearch: '', callTypeFilter: 'All',
     calMonth: new Date().toISOString().slice(0,7),
     custViewId: '', custViewTab: 'Details', custEditId: '', custShowForm: false, custSearch: '', custFilterOpen: false,
@@ -793,7 +793,10 @@
       id: rcoState.repairEditId || undefined,
       repairNo: String(v.repairNo||'').trim() || ('REP-' + Date.now().toString(36).toUpperCase().slice(-5)),
       date: v.date || todayStr(),
+      dueDate: v.dueDate || '',
       deliveryDate: v.deliveryDate || todayStr(),
+      contactPerson: String(v.contactPerson||'').trim(),
+      contactMobile: String(v.contactMobile||'').trim(),
       customerId: v.customerId || '',
       customerName: c.name || String(v.customerName||'').trim() || 'Walk-in Customer',
       mobile: c.phone || c.mobile || String(v.mobile||'').trim(),
@@ -909,21 +912,28 @@
     const q = String(rcoState.repairSearch || '').trim().toLowerCase();
     const stFilter = rcoState.repairStatusFilter || 'All';
     const list = allList.filter(r => {
-      if(stFilter !== 'All' && r.status !== stFilter) return false;
+      if(stFilter === 'By Due Date'){
+        const due = r.dueDate || r.deliveryDate || '';
+        if(!due || (rcoState.repairDueFrom && due < rcoState.repairDueFrom)
+          || (rcoState.repairDueTo && due > rcoState.repairDueTo)) return false;
+      } else if(stFilter !== 'All' && r.status !== stFilter) return false;
       if(!q) return true;
-      return [r.repairNo, r.customerName, r.mobile, r.item, r.serviceType, r.karigar].some(v => String(v||'').toLowerCase().includes(q));
+      return [r.repairNo, r.customerName, r.mobile, r.contactPerson, r.contactMobile, r.item, r.serviceType, r.karigar].some(v => String(v||'').toLowerCase().includes(q));
     });
     const cur = rcoState.repairEditId ? allList.find(x=>x.id===rcoState.repairEditId) : null;
     const services = ['Soldering & Polishing','Stone Fixing / Tightening','Ring / Bangle Resizing','Rhodium / Gold Plating','Laser Welding','Engraving','Cleaning & Buffing','Custom Repair'];
-    const statuses = ['All','Received','In Workshop','Ready for Delivery','Delivered','Cancelled'];
+    const statuses = ['All','By Due Date','Received','In Workshop','Ready for Delivery','Delivered','Cancelled'];
     return '<section class="panel rco-repair-panel"><h3>'+(cur?'Edit Repair · '+esc(cur.repairNo):'Create Repair')+'</h3>'
       + '<form class="rco-repair-form" onsubmit="rcoSaveRepair(event)"><div class="rco-grid">'
       + '<label class="rco-field"><span>Repair No.</span><input name="repairNo" placeholder="Auto" value="'+esc(cur?.repairNo||'')+'"></label>'
       + '<label class="rco-field"><span>Received Date *</span><input type="date" name="date" required value="'+esc(cur?.date||todayStr())+'"></label>'
+      + '<label class="rco-field"><span>Due Date</span><input type="date" name="dueDate" value="'+esc(cur?.dueDate||'')+'"></label>'
       + '<label class="rco-field"><span>Delivery Date *</span><input type="date" name="deliveryDate" required value="'+esc(cur?.deliveryDate||todayStr())+'"></label>'
       + '<label class="rco-field"><span>Customer</span><select name="customerId">'+custOpts(cur?.customerId)+'</select></label>'
       + '<label class="rco-field"><span>Walk-in Name (if not in list)</span><input name="customerName" value="'+esc(cur?.customerName||'')+'"></label>'
       + '<label class="rco-field"><span>Mobile No.</span><input name="mobile" type="tel" value="'+esc(cur?.mobile||'')+'"></label>'
+      + '<label class="rco-field"><span>Contact Person</span><input name="contactPerson" value="'+esc(cur?.contactPerson||'')+'"></label>'
+      + '<label class="rco-field"><span>Contact Mobile</span><input name="contactMobile" type="tel" value="'+esc(cur?.contactMobile||'')+'"></label>'
       + '<label class="rco-field"><span>Service Type *</span><select name="serviceType">'+opts(services, cur?.serviceType)+'</select></label>'
       + '<label class="rco-field"><span>Ornament / Item *</span><input name="item" required placeholder="e.g. Gold Chain, Ring" value="'+esc(cur?.item||'')+'"></label>'
       + '<label class="rco-field"><span>Metal</span><select name="metal">'+opts(['Gold','Silver','Diamond','Platinum'], cur?.metal||'Gold')+'</select></label>'
@@ -940,8 +950,11 @@
       + '<section class="panel"><div class="rco-toolbar"><div class="rco-toolbar-left"><h3 style="margin:0">Repair & Service Tickets · '+list.length+' / '+allList.length+'</h3></div>'
       + '<div class="rco-toolbar-right"><input class="rco-search" placeholder="Search Repair No, Customer, Mobile, Karigar..." value="'+esc(rcoState.repairSearch||'')+'" oninput="rcoState.repairSearch=this.value;render()"></div></div>'
       + '<div class="rco-tabs" style="margin:8px 0 12px">'+statuses.map(s=>'<button type="button" class="'+(stFilter===s?'active':'')+'" onclick="rcoState.repairStatusFilter=\''+s+'\';render()">'+esc(s)+'</button>').join('')+'</div>'
-      + (list.length ? table(['Repair No','Date','Delivery','Customer','Mobile','Service Type','Item','Item Wt g','Added Wt g','Total Charge ₹','Advance ₹','Balance ₹','Karigar','Status','Action'], list.map(r=>[
-        '<b>'+esc(r.repairNo)+'</b>',esc(r.date),esc(r.deliveryDate),'<b>'+esc(r.customerName)+'</b>',esc(r.mobile||'—'),esc(r.serviceType),esc(r.item),fmt(r.grossWt)+' g',fmt(r.addedWt)+' g','<b>'+rateMoney(r.totalCharge)+'</b>',rateMoney(r.advancePaid),'<b>'+rateMoney(r.balance)+'</b>',esc(r.karigar||'—'),'<span class="rco-badge '+(r.status==='Delivered'?'rco-badge-open':r.status==='Cancelled'?'rco-badge-cancel':'rco-badge-wait')+'">'+esc(r.status)+'</span>','<span class="rco-row-actions rco-compact-actions"><button type="button" onclick="rcoState.repairEditId=\''+esc(r.id)+'\';render()" title="Edit repair" aria-label="Edit repair">✎</button> <button type="button" onclick="rcoPrintRepairPdf(\''+esc(r.id)+'\')" title="Print repair receipt" aria-label="Print repair receipt">⎙</button> <button type="button" onclick="rcoConvertRepairToBill(\''+esc(r.id)+'\')" title="Convert to sales bill" aria-label="Convert to sales bill">▤</button> <button type="button" class="rb-delete-btn" title="Delete repair ticket" aria-label="Delete repair ticket" onclick="if(confirm(\'Delete repair ticket?\')){rcoDelCrm(\'retail-repair\',\''+esc(r.id)+'\')}">×</button></span>'
+      + (stFilter==='By Due Date' ? '<div class="rco-grid-2">'
+        + '<label class="rco-field"><span>Due from</span><input type="date" value="'+esc(rcoState.repairDueFrom)+'" onchange="rcoState.repairDueFrom=this.value;render()"></label>'
+        + '<label class="rco-field"><span>Due to</span><input type="date" value="'+esc(rcoState.repairDueTo)+'" onchange="rcoState.repairDueTo=this.value;render()"></label></div>' : '')
+      + (list.length ? table(['Repair No','Date','Due','Delivery','Customer','Mobile','Service Type','Item','Item Wt g','Added Wt g','Total Charge ₹','Advance ₹','Balance ₹','Karigar','Status','Action'], list.map(r=>[
+        '<b>'+esc(r.repairNo)+'</b>',esc(r.date),esc(r.dueDate||'—'),esc(r.deliveryDate),'<b>'+esc(r.customerName)+'</b>',esc(r.mobile||'—'),esc(r.serviceType),esc(r.item),fmt(r.grossWt)+' g',fmt(r.addedWt)+' g','<b>'+rateMoney(r.totalCharge)+'</b>',rateMoney(r.advancePaid),'<b>'+rateMoney(r.balance)+'</b>',esc(r.karigar||'—'),'<span class="rco-badge '+(r.status==='Delivered'?'rco-badge-open':r.status==='Cancelled'?'rco-badge-cancel':'rco-badge-wait')+'">'+esc(r.status)+'</span>','<span class="rco-row-actions rco-compact-actions"><button type="button" onclick="rcoState.repairEditId=\''+esc(r.id)+'\';render()" title="Edit repair" aria-label="Edit repair">✎</button> <button type="button" onclick="rcoPrintRepairPdf(\''+esc(r.id)+'\')" title="Print repair receipt" aria-label="Print repair receipt">⎙</button> <button type="button" onclick="rcoConvertRepairToBill(\''+esc(r.id)+'\')" title="Convert to sales bill" aria-label="Convert to sales bill">▤</button> <button type="button" class="rb-delete-btn" title="Delete repair ticket" aria-label="Delete repair ticket" onclick="if(confirm(\'Delete repair ticket?\')){rcoDelCrm(\'retail-repair\',\''+esc(r.id)+'\')}">×</button></span>'
       ])) : '<p class="empty">No jewellery repair tickets match your filter.</p>') + '</section>';
   }
 
