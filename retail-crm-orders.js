@@ -929,11 +929,17 @@
     const r = docs('retail-repair').find(x=>x.id===id);
     if(!r) return say('Repair ticket not found.');
     const cust = (db.customers||[]).find(c=>c.id===r.customerId) || {};
+    const receipts = rcoRepairReceipts(r);
     const totals = [
       ['Service / Labour Charge', rateMoney(r.serviceCharge)],
       ...(n(r.addedMetalCharge) > 0 ? [['Added Metal Charge (' + fmt(r.addedWt) + ' g)', rateMoney(r.addedMetalCharge)]] : []),
       ['Total Repair Charge', rateMoney(r.totalCharge), true],
-      ['Advance Paid', rateMoney(r.advancePaid)],
+      ...receipts.map((payment,index)=>[
+        'Payment '+(index+1)+(payment.type && payment.type!=='Unspecified'?' · '+payment.type:'')
+          +(payment.card?' · '+payment.card:'')+(payment.reference?' · Ref '+payment.reference:''),
+        rateMoney(payment.amount)
+      ]),
+      ['Total Paid', rateMoney(r.advancePaid)],
       ['Balance Due', rateMoney(r.balance), true]
     ];
     const model = {
@@ -949,7 +955,9 @@
       reference: r.repairNo,
       date: r.date,
       deliveryDate: r.deliveryDate,
-      notes: [r.serviceType, r.karigar ? 'Karigar: ' + r.karigar : '', r.remarks].filter(Boolean).join(' · '),
+      notes: [r.dueDate ? 'Due date: ' + r.dueDate : '',
+        [r.contactPerson,r.contactMobile].filter(Boolean).join(' / ') ? 'Repair contact: ' + [r.contactPerson,r.contactMobile].filter(Boolean).join(' / ') : '',
+        r.karigar ? 'Karigar: ' + r.karigar : '', r.remarks].filter(Boolean).join(' · '),
       netAmount: r.totalCharge,
       invoiceItems: rcoRepairItems(r).map(item=>({
         product: (item.item || 'Jewellery Ornament') + ' (' + (item.serviceType || 'Repair') + ')',
