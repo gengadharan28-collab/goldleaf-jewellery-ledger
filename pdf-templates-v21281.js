@@ -220,7 +220,7 @@ function pdfSettingsPanel(){
     +(retail?'<fieldset class="pdf-toggles-fieldset"><legend>Repair Receipt Print</legend>'
       +'<p class="hint">Choose the details to print. Total paid and balance due are always shown.</p><div class="pdf-toggle-grid">'
       +PDF_REPAIR_FIELDS.map(([key,label])=>'<label class="pdf-checkbox"><input type="checkbox" name="repairReceiptFields" value="'+key+'" '
-        +(c.repairReceiptFields.includes(key)?'checked':'')+'> '+label+'</label>').join('')+'</div></fieldset>':'')
+        +(c.repairReceiptFields.includes(key)?'checked':'')+'> '+label+'</label>').join('')+'</div><button type="button" onclick="previewPdfTemplate(null,\'repair\')">Preview Repair Receipt</button></fieldset>':'')
     +toggles
     +thermalSettings
     +bankSettings
@@ -1157,10 +1157,19 @@ function pdfSampleModel(mode,kind,template){
 }
 
 window.previewPdfTemplate=async function(template=null,kind='bill'){
-  await pdfLoadProfile();const c=pdfReadSettingsForm();
-  const isEstimate = kind==='estimate';
-  const chosen = template || (isEstimate ? c.estimateTemplate : c.template);
-  const model=pdfSampleModel(pdfMode(),kind,chosen);
+  const isRepair = kind==='repair';
+  if(isRepair && typeof window.rcoRepairReceiptModel!=='function') return say('Repair preview is unavailable. Reload Goldleaf and try again.');
+  if(!isRepair) await pdfLoadProfile();
+  const c=pdfReadSettingsForm(), isEstimate=kind==='estimate';
+  const chosen = isRepair ? 'classic' : template || (isEstimate ? c.estimateTemplate : c.template);
+  const model=isRepair ? {...window.rcoRepairReceiptModel({
+    repairNo:'SAMPLE-001', customerName:'Sample Customer', date:'2026-12-01', dueDate:'2026-12-03',
+    deliveryDate:'2026-12-05', contactPerson:'Repair Desk', remarks:'Check clasp before delivery.',
+    serviceCharge:800, addedMetalCharge:200, addedWt:0.5, totalCharge:1000, advancePaid:650, balance:350,
+    items:[{item:'Gold ring',serviceType:'Resizing',grossWt:4.25,pieces:1,serviceCharge:550,itemRemarks:'Resize to 16'},
+      {item:'Silver chain',metal:'Silver',serviceType:'Polishing',grossWt:7.34,pieces:1,serviceCharge:250,addedWt:0.5,addedMetalCharge:200}],
+    receipts:[{type:'Cash',amount:400},{type:'UPI',amount:250,reference:'SAMPLE-UPI-001'}]
+  },c.repairReceiptFields),sample:true} : pdfSampleModel(pdfMode(),kind,chosen);
 
   if(kind==='bill'&&c.gst?.enabled){
     const gst=pdfRound(158000*n(c.gst.rate)/100),cgst=pdfRound(gst/2);
@@ -1177,7 +1186,7 @@ window.previewPdfTemplate=async function(template=null,kind='bill'){
   
   modal.innerHTML='<section class="retail-modal pdf-preview-modal" role="dialog" aria-modal="true" aria-label="PDF template preview">'
     +'<div class="retail-modal-head">'
-    +'<div><h2>'+esc(templateName)+' · '+(isEstimate?'Estimation Preview':kind==='bill'?'Bill Preview':'Ledger Preview')+'</h2><p>Interactive sample preview · your shop details and live items render when printing.</p></div>'
+    +'<div><h2>'+esc(templateName)+' · '+(isRepair?'Repair Receipt Preview':isEstimate?'Estimation Preview':kind==='bill'?'Bill Preview':'Ledger Preview')+'</h2><p>Interactive sample preview · your shop details and live items render when printing.</p></div>'
     +'<button type="button" onclick="document.getElementById(\'pdfTemplatePreview\').remove()">Close</button>'
     +'</div>'
     +'<div class="row" style="display:flex;gap:8px;padding:8px 12px;background:#f6f8f7;border-radius:8px;margin-bottom:8px">'
