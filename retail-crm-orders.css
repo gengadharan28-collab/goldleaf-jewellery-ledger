@@ -74,3 +74,22 @@ html[data-theme="dark"] .rco-field input,html[data-theme="dark"] .rco-field sele
   .rco-repair-form .rco-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .rco-repair-form .rco-grid>.rco-field:has(.rco-item-photo){grid-column:1/-1}
 }
+
+/* Compact controls in Order and Repair */
+.rco-compact-actions{display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap}
+#rcoOrderForm .rco-item-photo,.rco-repair-form .rco-item-photo,#rcoOrderForm .rco-row-actions{gap:4px}
+#rcoOrderForm .rco-section-card>h3{flex-wrap:nowrap;gap:6px}
+#rcoOrderForm .rco-order-row>td{padding:3px 4px}
+#rcoOrderForm .rco-product-line{gap:4px}
+#rcoOrderForm .rco-product-line select,#rcoOrderForm .rco-product-line input{width:108px}
+#rcoOrderForm .rco-order-row>td input:not([type=file]),#rcoOrderForm .rco-order-row>td select{min-height:30px;height:30px;padding-block:2px}
+#rcoOrderForm .rco-photo-action,#rcoOrderForm .rco-row-actions button,
+.rco-repair-panel .rco-photo-action,.rco-repair-panel .rco-item-photo button,
+.rco-compact-actions button,button.rco-create-order{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:30px;min-width:30px;height:30px;min-height:30px;padding:0;
+  flex:0 0 auto;border-radius:6px;font-size:14px;line-height:1
+}
+#rcoOrderForm .rco-item-photo img,.rco-repair-form .rco-item-photo img{width:26px;height:26px}
+.rco-repair-submit{margin-top:8px}
+.rco-repair-panel>h3{margin-bottom:8px}
