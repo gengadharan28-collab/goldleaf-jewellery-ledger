@@ -814,11 +814,87 @@
   }
   window.rcoDelOrder = (id) => { delDoc('retail-order', id); render(); };
 
+  const rcoRepairServices = ['Soldering & Polishing','Stone Fixing / Tightening','Ring / Bangle Resizing','Rhodium / Gold Plating','Laser Welding','Engraving','Cleaning & Buffing','Custom Repair'];
+  function rcoRepairItems(ticket){
+    if(Array.isArray(ticket?.items) && ticket.items.length) return ticket.items;
+    return ticket ? [{...ticket, pieces: 1, lessWt: 0}] : [{}];
+  }
+  function rcoRepairReceipts(ticket){
+    if(Array.isArray(ticket?.receipts)) return ticket.receipts;
+    return n(ticket?.advancePaid) > 0 ? [{type:'Unspecified', amount:ticket.advancePaid}] : [];
+  }
+  function rcoRepairItemRow(it){
+    const field = (name, label, value, attrs='') => '<input name="'+name+'" aria-label="'+label+'" value="'+esc(value??'')+'" '+attrs+'>';
+    const grams = 'type="number" min="0" step=".001"';
+    const money = 'type="number" min="0" step=".01"';
+    return '<tr class="rco-repair-item"><td>'+field('item','Item',it.item,'required placeholder="Ornament"')+'</td>'
+      + '<td><select name="metal" aria-label="Metal">'+opts(['Gold','Silver','Diamond','Platinum'],it.metal||'Gold')+'</select></td>'
+      + '<td>'+field('group','Product group',it.group)+'</td>'
+      + '<td>'+field('pieces','Pieces',it.pieces||1,'type="number" min="1" step="1" required')+'</td>'
+      + '<td>'+field('grossWt','Gross weight',it.grossWt??0,grams+' required')+'</td>'
+      + '<td>'+field('lessWt','Less weight',it.lessWt??0,grams)+'</td>'
+      + '<td><output aria-label="Net weight">'+fmt(Math.max(0,n(it.grossWt)-n(it.lessWt)))+' g</output></td>'
+      + '<td><select name="serviceType" aria-label="Service">'+opts(rcoRepairServices,it.serviceType)+'</select></td>'
+      + '<td>'+field('serviceCharge','Service charge',it.serviceCharge??0,money)+'</td>'
+      + '<td>'+field('addedWt','Added metal weight',it.addedWt??0,grams)+'</td>'
+      + '<td>'+field('addedMetalCharge','Added metal charge',it.addedMetalCharge??0,money)+'</td>'
+      + '<td>'+field('stockSource','Stock source',it.stockSource)+'</td>'
+      + '<td>'+field('itemRemarks','Item remarks',it.itemRemarks)+'</td>'
+      + '<td><div class="rco-row-actions">'+rcoPhotoMarkup(it.photo)
+      + '<button type="button" title="Remove item" aria-label="Remove item" onclick="rcoRemoveRepairRow(this)">×</button></div></td></tr>';
+  }
+  function rcoRepairReceiptRow(r){
+    return '<tr class="rco-repair-receipt"><td><select name="receiptType" aria-label="Receipt type">'+opts(['Cash','Bank Transfer','UPI','Card','Cheque','Unspecified'],r.type||'Cash')+'</select></td>'
+      + '<td><input name="receiptAccount" aria-label="Cash or bank account" value="'+esc(r.account||'')+'"></td>'
+      + '<td><input name="receiptAmount" aria-label="Amount" type="number" min=".01" step=".01" required value="'+esc(r.amount??'')+'"></td>'
+      + '<td><input name="receiptCard" aria-label="Card type" value="'+esc(r.card||'')+'"></td>'
+      + '<td><input name="receiptRef" aria-label="Reference" value="'+esc(r.reference||'')+'"></td>'
+      + '<td><button type="button" title="Remove payment" aria-label="Remove payment" onclick="rcoRemoveRepairRow(this)">×</button></td></tr>';
+  }
+  const rcoRepairRowValue = (row, name) => row.querySelector('[name="'+name+'"]').value.trim();
+  const rcoRepairWeight = (row) => Math.max(0,n(rcoRepairRowValue(row,'grossWt'))-n(rcoRepairRowValue(row,'lessWt')));
+  window.rcoRecalcRepair = form => {
+    if(!form) return;
+    let charges=0, paid=0;
+    for(const row of form.querySelectorAll('.rco-repair-item')){
+      row.querySelector('output').textContent = fmt(rcoRepairWeight(row))+' g';
+      charges += n(rcoRepairRowValue(row,'serviceCharge')) + n(rcoRepairRowValue(row,'addedMetalCharge'));
+    }
+    for(const row of form.querySelectorAll('.rco-repair-receipt')) paid += n(rcoRepairRowValue(row,'receiptAmount'));
+    form.querySelector('.rco-repair-totals').textContent = 'Total '+rateMoney(rbRound(charges))+' · Paid '+rateMoney(rbRound(paid))+' · Balance '+rateMoney(Math.max(0,rbRound(charges-paid)));
+  };
+  window.rcoAddRepairRow = (button, receipt) => {
+    const form = button.form;
+    form.querySelector(receipt?'.rco-repair-receipts':'.rco-repair-items')
+      .insertAdjacentHTML('beforeend',receipt?rcoRepairReceiptRow({}):rcoRepairItemRow({}));
+    rcoRecalcRepair(form);
+  };
+  window.rcoRemoveRepairRow = button => {
+    const form = button.form, row = button.closest('tr');
+    if(row.matches('.rco-repair-item') && row.parentElement.children.length===1) return say('Keep at least one repair item.');
+    row.remove();
+    rcoRecalcRepair(form);
+  };
   window.rcoSaveRepair = (e) => {
     e.preventDefault(); const f = e.target, v = Object.fromEntries(new FormData(f));
     if(f.querySelector('.rco-item-photo input:disabled')) return say('Wait for the item photo to finish loading.');
     const c = (db.customers||[]).find(x=>x.id===v.customerId) || {};
-    const addChg = n(v.addedMetalCharge), srvChg = n(v.serviceCharge), adv = n(v.advancePaid);
+    const itemRows = [...f.querySelectorAll('.rco-repair-item')];
+    if(itemRows.some(row => n(rcoRepairRowValue(row,'lessWt')) > n(rcoRepairRowValue(row,'grossWt')))) return say('Less weight cannot exceed gross weight.');
+    const items = itemRows.map(row => {
+      const val = name => rcoRepairRowValue(row,name);
+      return {item:val('item'),metal:val('metal'),group:val('group'),pieces:n(val('pieces')),grossWt:n(val('grossWt')),
+        lessWt:n(val('lessWt')),netWt:rcoRepairWeight(row),serviceType:val('serviceType'),serviceCharge:n(val('serviceCharge')),
+        addedWt:n(val('addedWt')),addedMetalCharge:n(val('addedMetalCharge')),stockSource:val('stockSource'),
+        itemRemarks:val('itemRemarks'),photo:rcoItemPhoto(row)};
+    });
+    if(!items.length || items.some(item=>!item.item)) return say('Enter a name for each repair item.');
+    const receipts = [...f.querySelectorAll('.rco-repair-receipt')].map(row => {
+      const val = name => rcoRepairRowValue(row,name);
+      return {type:val('receiptType'),account:val('receiptAccount'),amount:n(val('receiptAmount')),card:val('receiptCard'),reference:val('receiptRef')};
+    });
+    const sum = (rows,key) => rbRound(rows.reduce((total,row)=>total+n(row[key]),0));
+    const addChg = sum(items,'addedMetalCharge'), srvChg = sum(items,'serviceCharge'), adv = sum(receipts,'amount');
     const total = rbRound(addChg + srvChg), bal = Math.max(0, rbRound(total - adv));
     saveDoc('retail-repair', {
       id: rcoState.repairEditId || undefined,
@@ -831,11 +907,12 @@
       customerId: v.customerId || '',
       customerName: c.name || String(v.customerName||'').trim() || 'Walk-in Customer',
       mobile: c.phone || c.mobile || String(v.mobile||'').trim(),
-      serviceType: v.serviceType || 'Soldering & Polishing',
-      item: String(v.item||'').trim() || 'Jewellery Ornament',
-      metal: v.metal || 'Gold',
-      grossWt: n(v.grossWt),
-      addedWt: n(v.addedWt),
+      items, receipts,
+      serviceType: items[0].serviceType,
+      item: items.map(item=>item.item).join(', '),
+      metal: items[0].metal,
+      grossWt: Number(items.reduce((total,item)=>total+item.grossWt,0).toFixed(3)),
+      addedWt: Number(items.reduce((total,item)=>total+item.addedWt,0).toFixed(3)),
       addedMetalCharge: addChg,
       serviceCharge: srvChg,
       totalCharge: total,
@@ -843,7 +920,7 @@
       balance: bal,
       karigar: String(v.karigar||'').trim(),
       status: v.status || 'Received',
-      photo: rcoItemPhoto(f),
+      photo: items[0].photo,
       remarks: String(v.remarks||'').trim()
     });
     rcoState.repairEditId = ''; say('Jewellery repair entry saved.'); render();
@@ -874,18 +951,19 @@
       deliveryDate: r.deliveryDate,
       notes: [r.serviceType, r.karigar ? 'Karigar: ' + r.karigar : '', r.remarks].filter(Boolean).join(' · '),
       netAmount: r.totalCharge,
-      invoiceItems: [{
-        product: (r.item || 'Jewellery Ornament') + ' (' + (r.serviceType || 'Repair') + ')',
-        metalType: r.metal || 'Gold',
-        pieces: 1,
-        grossWeight: n(r.grossWt),
-        netWeight: n(r.grossWt) + n(r.addedWt),
+      invoiceItems: rcoRepairItems(r).map(item=>({
+        product: (item.item || 'Jewellery Ornament') + ' (' + (item.serviceType || 'Repair') + ')',
+        metalType: item.metal || 'Gold',
+        pieces: n(item.pieces) || 1,
+        grossWeight: n(item.grossWt),
+        lessWeight: n(item.lessWt),
+        netWeight: n(item.netWt ?? item.grossWt) + n(item.addedWt),
         rate: 0,
-        makingTotal: n(r.serviceCharge) + n(r.addedMetalCharge),
+        makingTotal: rbRound(n(item.serviceCharge) + n(item.addedMetalCharge)),
         wastage: 0,
-        subtotal: n(r.totalCharge),
-        notes: 'Status: ' + (r.status || 'Received') + (n(r.addedWt) > 0 ? ' · Added Wt: ' + fmt(r.addedWt) + ' g' : '')
-      }],
+        subtotal: rbRound(n(item.serviceCharge) + n(item.addedMetalCharge)),
+        notes: item.itemRemarks || ''
+      })),
       totals
     };
     if(typeof pdfPrintModel === 'function') pdfPrintModel(model, 'retail', 'classic');
@@ -909,23 +987,27 @@
       const tb = f.querySelector('#rbItemsTable');
       if(tb && typeof rbItemMarkup === 'function'){
         tb.querySelectorAll('.rb-item').forEach(row => row.remove());
-        const itemHtml = rbItemMarkup({
-          product: (r.item || 'Jewellery Repair') + ' (' + (r.serviceType || 'Service') + ')',
-          metalType: r.metal === 'Silver' ? 'Silver' : 'Gold',
-          pieces: 1,
-          grossWeight: n(r.addedWt) > 0 ? n(r.addedWt) : 0.001,
-          lessWeight: 0,
-          stoneWeight: 0,
-          netWeight: n(r.addedWt) > 0 ? n(r.addedWt) : 0.001,
-          purity: r.metal === 'Silver' ? 92.5 : 22,
-          rate: 0,
-          wastage: 0,
-          wastageMode: 'percent',
-          makingRate: n(r.totalCharge),
-          makingMode: 'fixed',
-          certificateCharge: 0,
-          subtotal: n(r.totalCharge)
-        }, 0);
+        const itemHtml = rcoRepairItems(r).map((item,index)=>{
+          const charge = rbRound(n(item.serviceCharge) + n(item.addedMetalCharge));
+          const weight = n(item.addedWt) || 0.001;
+          return rbItemMarkup({
+            product: (item.item || 'Jewellery Repair') + ' (' + (item.serviceType || 'Service') + ')',
+            metalType: item.metal === 'Silver' ? 'Silver' : 'Gold',
+            pieces: n(item.pieces) || 1,
+            grossWeight: weight,
+            lessWeight: 0,
+            stoneWeight: 0,
+            netWeight: weight,
+            purity: item.metal === 'Silver' ? 92.5 : 22,
+            rate: 0,
+            wastage: 0,
+            wastageMode: 'percent',
+            makingRate: charge,
+            makingMode: 'fixed',
+            certificateCharge: 0,
+            subtotal: charge
+          },index);
+        }).join('');
         tb.querySelector('tfoot')?.insertAdjacentHTML('beforebegin', itemHtml);
       }
       if(n(r.advancePaid) > 0){
@@ -952,10 +1034,9 @@
       return [r.repairNo, r.customerName, r.mobile, r.contactPerson, r.contactMobile, r.item, r.serviceType, r.karigar].some(v => String(v||'').toLowerCase().includes(q));
     });
     const cur = rcoState.repairEditId ? allList.find(x=>x.id===rcoState.repairEditId) : null;
-    const services = ['Soldering & Polishing','Stone Fixing / Tightening','Ring / Bangle Resizing','Rhodium / Gold Plating','Laser Welding','Engraving','Cleaning & Buffing','Custom Repair'];
     const statuses = ['All','By Due Date','Received','In Workshop','Ready for Delivery','Delivered','Cancelled'];
     return '<section class="panel rco-repair-panel"><h3>'+(cur?'Edit Repair · '+esc(cur.repairNo):'Create Repair')+'</h3>'
-      + '<form class="rco-repair-form" onsubmit="rcoSaveRepair(event)"><div class="rco-grid">'
+      + '<form class="rco-repair-form" oninput="rcoRecalcRepair(this)" onsubmit="rcoSaveRepair(event)"><div class="rco-grid">'
       + '<label class="rco-field"><span>Repair No.</span><input name="repairNo" placeholder="Auto" value="'+esc(cur?.repairNo||'')+'"></label>'
       + '<label class="rco-field"><span>Received Date *</span><input type="date" name="date" required value="'+esc(cur?.date||todayStr())+'"></label>'
       + '<label class="rco-field"><span>Due Date</span><input type="date" name="dueDate" value="'+esc(cur?.dueDate||'')+'"></label>'
@@ -965,19 +1046,17 @@
       + '<label class="rco-field"><span>Mobile No.</span><input name="mobile" type="tel" value="'+esc(cur?.mobile||'')+'"></label>'
       + '<label class="rco-field"><span>Contact Person</span><input name="contactPerson" value="'+esc(cur?.contactPerson||'')+'"></label>'
       + '<label class="rco-field"><span>Contact Mobile</span><input name="contactMobile" type="tel" value="'+esc(cur?.contactMobile||'')+'"></label>'
-      + '<label class="rco-field"><span>Service Type *</span><select name="serviceType">'+opts(services, cur?.serviceType)+'</select></label>'
-      + '<label class="rco-field"><span>Ornament / Item *</span><input name="item" required placeholder="e.g. Gold Chain, Ring" value="'+esc(cur?.item||'')+'"></label>'
-      + '<label class="rco-field"><span>Metal</span><select name="metal">'+opts(['Gold','Silver','Diamond','Platinum'], cur?.metal||'Gold')+'</select></label>'
-      + '<label class="rco-field"><span>Customer Item Wt (g) *</span><input type="number" step=".001" name="grossWt" required value="'+(cur?.grossWt||0)+'"></label>'
-      + '<label class="rco-field"><span>Added Metal Wt (g)</span><input type="number" step=".001" name="addedWt" value="'+(cur?.addedWt||0)+'"></label>'
-      + '<label class="rco-field"><span>Added Metal Charge ₹</span><input type="number" step=".01" name="addedMetalCharge" value="'+(cur?.addedMetalCharge||0)+'"></label>'
-      + '<label class="rco-field"><span>Service / Labour Charge ₹ *</span><input type="number" step=".01" name="serviceCharge" required value="'+(cur?.serviceCharge||0)+'"></label>'
-      + '<label class="rco-field"><span>Advance Paid ₹</span><input type="number" step=".01" name="advancePaid" value="'+(cur?.advancePaid||0)+'"></label>'
       + '<label class="rco-field"><span>Assigned Goldsmith / Karigar</span><input name="karigar" value="'+esc(cur?.karigar||'')+'"></label>'
       + '<label class="rco-field"><span>Repair Status</span><select name="status">'+opts(['Received','In Workshop','Ready for Delivery','Delivered','Cancelled'], cur?.status||'Received')+'</select></label>'
       + '<label class="rco-field wide"><span>Repair Remarks / Defect Notes</span><input name="remarks" value="'+esc(cur?.remarks||'')+'"></label>'
-      + '<div class="rco-field"><span>Item photo</span>'+rcoPhotoMarkup(cur?.photo)+'</div>'
-      + '</div><div class="rco-compact-actions rco-repair-submit"><button type="submit" class="primary" title="Save repair ticket" aria-label="Save repair ticket">✓</button> '+(cur?'<button type="button" title="Cancel edit" aria-label="Cancel edit" onclick="rcoState.repairEditId=\'\';render()">×</button>':'')+'</div></form></section>'
+      + '</div><section class="rco-section-card" style="margin-top:8px"><h3>Repair Items <button type="button" title="Add item" aria-label="Add item" onclick="rcoAddRepairRow(this,false)">+</button></h3>'
+      + '<div class="table rco-order-lines"><table><thead><tr><th>Item</th><th>Metal</th><th>Group</th><th>Pcs</th><th>Gross g</th><th>Less g</th><th>Net g</th><th>Service</th><th>Service ₹</th><th>Added g</th><th>Added ₹</th><th>Stock source</th><th>Remarks</th><th>Actions</th></tr></thead>'
+      + '<tbody class="rco-repair-items">'+rcoRepairItems(cur).map(rcoRepairItemRow).join('')+'</tbody></table></div></section>'
+      + '<section class="rco-section-card"><h3>Payments <button type="button" title="Add payment" aria-label="Add payment" onclick="rcoAddRepairRow(this,true)">+</button></h3>'
+      + '<div class="table rco-order-lines"><table><thead><tr><th>Type</th><th>Cash / Bank</th><th>Amount</th><th>Card type</th><th>Reference</th><th>Actions</th></tr></thead>'
+      + '<tbody class="rco-repair-receipts">'+rcoRepairReceipts(cur).map(rcoRepairReceiptRow).join('')+'</tbody></table></div></section>'
+      + '<strong class="rco-repair-totals" aria-live="polite">Total '+rateMoney(cur?.totalCharge||0)+' · Paid '+rateMoney(cur?.advancePaid||0)+' · Balance '+rateMoney(cur?.balance||0)+'</strong>'
+      + '<div class="rco-compact-actions rco-repair-submit"><button type="submit" class="primary" title="Save repair ticket" aria-label="Save repair ticket">✓</button> '+(cur?'<button type="button" title="Cancel edit" aria-label="Cancel edit" onclick="rcoState.repairEditId=\'\';render()">×</button>':'')+'</div></form></section>'
       + '<section class="panel"><div class="rco-toolbar"><div class="rco-toolbar-left"><h3 style="margin:0">Repair & Service Tickets · '+list.length+' / '+allList.length+'</h3></div>'
       + '<div class="rco-toolbar-right"><input class="rco-search" placeholder="Search Repair No, Customer, Mobile, Karigar..." value="'+esc(rcoState.repairSearch||'')+'" oninput="rcoState.repairSearch=this.value;render()"></div></div>'
       + '<div class="rco-tabs" style="margin:8px 0 12px">'+statuses.map(s=>'<button type="button" class="'+(stFilter===s?'active':'')+'" onclick="rcoState.repairStatusFilter=\''+s+'\';render()">'+esc(s)+'</button>').join('')+'</div>'
