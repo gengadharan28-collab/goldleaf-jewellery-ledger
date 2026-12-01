@@ -54,3 +54,23 @@ html[data-theme="dark"] .rco-field input,html[data-theme="dark"] .rco-field sele
 @media(max-width:480px){
   .rco-filter-box,.rco-grid,.rco-grid-3,.rco-grid-2,.rco-display-cols{grid-template-columns:1fr}
 }
+
+/* Order line items and repair photo controls */
+.rco-order-lines{max-width:100%;overflow-x:auto}
+.rco-order-lines table{width:max-content;min-width:100%}
+.rco-order-lines th,.rco-order-lines td{white-space:nowrap;vertical-align:middle}
+.rco-order-lines .rco-order-row>td{padding:5px 6px}
+.rco-product-line,.rco-row-actions,.rco-item-photo{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.rco-product-line select,.rco-product-line input{width:125px;max-width:none}
+.rco-photo-action,.rco-row-actions button,.rco-item-photo button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;padding:4px 8px;border:1px solid var(--line,#d8d3c8);border-radius:7px;background:var(--paper,#faf8f4);color:inherit;cursor:pointer}
+.rco-photo-action{position:relative;font-size:16px}
+.rco-photo-action:focus-within{outline:2px solid currentColor;outline-offset:2px}
+.rco-photo-action input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.rco-item-photo img{width:32px;height:32px;object-fit:cover;border-radius:5px}
+.rco-item-photo [hidden]{display:none!important}
+.rco-repair-form .rco-grid{grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:8px}
+@media(max-width:760px){
+  .rco-photo-action,.rco-row-actions button,.rco-item-photo button{min-width:40px;min-height:40px}
+  .rco-repair-form .rco-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rco-repair-form .rco-grid>.rco-field:has(.rco-item-photo){grid-column:1/-1}
+}
