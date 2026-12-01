@@ -468,6 +468,26 @@ window.rvVoucherRemovePayment = button => {
   button.closest('tr').remove();
   rvVoucherRefreshTotals(form);
 };
+function rvVoucherReferenceOptions(kind){
+  if(kind==='retail-receipt-voucher'){
+    return rcDocs('retail-lot').filter(lot=>lot.id && lot.entryNo)
+      .map(lot=>({id:lot.id,number:lot.entryNo,detail:lot.ledgerName||''}));
+  }
+  return (typeof rpDocs==='function'?rpDocs('old-purchase'):[]).filter(purchase=>purchase.id && purchase.documentNo)
+    .map(purchase=>({id:purchase.id,number:purchase.documentNo,detail:purchase.date||''}));
+}
+function rvVoucherReferenceMarkup(kind, savedId, savedNumber){
+  const isReceipt=kind==='retail-receipt-voucher';
+  const name=isReceipt?'lotId':'oldJewelPurchaseId';
+  const label=isReceipt?'Lot Entry':'Old Jewel Purchase';
+  const records=rvVoucherReferenceOptions(kind);
+  const option=record=>'<option value="'+esc(record.id)+'" '+(record.id===savedId?'selected':'')+'>'
+    +esc([record.number,record.detail].filter(Boolean).join(' · '))+'</option>';
+  const unavailable=savedId&&!records.some(record=>record.id===savedId)
+    ? option({id:savedId,number:savedNumber||'Previously linked record',detail:'Unavailable'}) : '';
+  return '<label>Link '+label+'<select name="'+name+'" aria-label="Link '+label+'">'
+    +'<option value="">Select '+label+'</option>'+unavailable+records.map(option).join('')+'</select></label>';
+}
 function rvVoucherDetailedFields(kind, record, products){
   const ed=record||{};
   const number=(name,label)=>'<label>'+label+'<input type="number" min="0" step=".01" name="'+name+'" value="'+esc(ed[name]??0)+'"></label>';
@@ -477,8 +497,8 @@ function rvVoucherDetailedFields(kind, record, products){
     ? '<label>Issue voucher<select name="issueVoucherId"><option value="">Select issue voucher</option>'
       + rvCustomDocs('retail-issue-voucher').filter(v=>!v.cancelled||v.id===ed.issueVoucherId)
         .map(v=>'<option value="'+esc(v.id)+'" '+(v.id===ed.issueVoucherId?'selected':'')+'>'+esc(v.voucherNo||v.id)+'</option>').join('')
-      + '</select></label>'+ref('lotReference','Lot number')
-    : ref('oldJewelReference','Old jewel purchase number'))
+      + '</select></label>'+rvVoucherReferenceMarkup(kind,ed.lotId,ed.lotReference)+ref('lotReference','Lot number / manual reference')
+    : rvVoucherReferenceMarkup(kind,ed.oldJewelPurchaseId,ed.oldJewelReference)+ref('oldJewelReference','Old jewel purchase number / manual reference'))
     + ref('voucherReference','Reference')
     + '<label><input type="checkbox" name="suspense" '+(ed.suspense?'checked':'')+'> Suspense transaction</label>'
     + '<datalist id="rvProdDl">'+products.map(p=>'<option value="'+esc(p)+'">').join('')+'</datalist>'
@@ -507,10 +527,16 @@ window.rvSaveStockVoucher = function(e, kind, prefix, label) {
   const sum = name => Number(items.reduce((total,item)=>total+item[name],0).toFixed(3));
   const payments = kind==='retail-receipt-voucher' ? rvVoucherPayments(f) : [];
   const paid = Number(payments.reduce((total,payment)=>total+payment.amount,0).toFixed(2));
+  const referenceId = String(kind==='retail-receipt-voucher' ? v.lotId||'' : v.oldJewelPurchaseId||'');
+  const reference = detailed && referenceId ? rvVoucherReferenceOptions(kind).find(record=>record.id===referenceId) : null;
   const detail = detailed ? {
     items, payments, paid, ...rvVoucherSettlement(items,v), suspense:v.suspense==='on',
-    issueVoucherId:String(v.issueVoucherId||''), lotReference:String(v.lotReference||'').trim(),
-    oldJewelReference:String(v.oldJewelReference||'').trim(), voucherReference:String(v.voucherReference||'').trim(),
+    issueVoucherId:String(v.issueVoucherId||''),
+    lotId:kind==='retail-receipt-voucher'?referenceId:'',
+    lotReference:kind==='retail-receipt-voucher' ? reference?.number || String(v.lotReference||'').trim() : '',
+    oldJewelPurchaseId:kind==='retail-issue-voucher'?referenceId:'',
+    oldJewelReference:kind==='retail-issue-voucher' ? reference?.number || String(v.oldJewelReference||'').trim() : '',
+    voucherReference:String(v.voucherReference||'').trim(),
     product:items.map(item=>item.product).join(', '), metal:items[0].metal,
     tagCode:items.map(item=>item.tagCode).filter(Boolean).join(', '),
     pieces:sum('pieces'), grossWt:sum('grossWt'), lessWt:sum('lessWt')+sum('stoneWt'),
@@ -625,7 +651,7 @@ function rvVoucherView(kind, title, prefix) {
     if (rvVoucherState.metal && r.metal !== rvVoucherState.metal) return false;
     if (rvVoucherState.search) {
       const q = rvVoucherState.search.toLowerCase();
-      if (![r.voucherNo, r.party, r.team, r.counter, r.product, r.tagCode, r.huid, r.remarks].join(' ').toLowerCase().includes(q)) return false;
+      if (![r.voucherNo, r.party, r.team, r.counter, r.product, r.tagCode, r.huid, r.lotReference, r.oldJewelReference, r.voucherReference, r.remarks].join(' ').toLowerCase().includes(q)) return false;
     }
     return true;
   });
