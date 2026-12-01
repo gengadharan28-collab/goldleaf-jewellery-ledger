@@ -593,14 +593,38 @@ window.rvPrintStockVoucher = function(kind, id, title) {
   if (!r) return;
   const rows = (r.items?.length?r.items:[r]).map(item=>[item.product||'Jewellery',item.metal||'Gold',String(item.pieces||1),rvF(item.grossWt)+' g',rvF(item.netWt)+' g',(item.purity??91.6)+'%',rvF(item.pureWt)+' g',rateMoney(item.charges||0)]);
   if (r.targetProduct) rows.push(['Output: ' + r.targetProduct, r.metal || 'Gold', '—', '—', rvF(r.targetWt) + ' g', '—', '—', '—']);
+  const detailed = rvDetailedVoucher(kind);
+  const receipt = kind==='retail-receipt-voucher';
+  const issue = receipt && r.issueVoucherId ? rvCustomDocs('retail-issue-voucher').find(x=>x.id===r.issueVoucherId) : null;
+  const details = [r.direction, r.counter ? 'Counter: '+r.counter : '', r.team ? 'Team: '+r.team : '',
+    issue ? 'Issue Voucher: '+issue.voucherNo : '',
+    r.lotReference ? 'Lot: '+r.lotReference : '',
+    r.oldJewelReference ? 'Old Jewel Purchase: '+r.oldJewelReference : '',
+    r.voucherReference ? 'Reference: '+r.voucherReference : '',
+    r.suspense ? 'Suspense transaction' : '', r.remarks].filter(Boolean).join(' · ');
+  const totals = [['Net Weight',rvF(r.netWt)+' g',true],['Pure Weight',rvF(r.pureWt)+' g']];
+  if(detailed && r.items?.length){
+    totals.push(['Item subtotal',rateMoney(r.subtotal)]);
+    for(const [field,label,sign] of [['hallmark','Hallmark',1],['labour','Labour',1],['discount','Discount',-1],['tcs','TCS',1],['tds','TDS',-1]]){
+      if(rvNum(r[field])) totals.push([label,rateMoney(sign*rvNum(r[field]))]);
+    }
+  }
+  totals.push(['Net Amount',rateMoney(r.charges||0),true]);
+  if(receipt && Array.isArray(r.payments)){
+    for(const [index,payment] of r.payments.entries()){
+      totals.push(['Payment '+(index+1)+' · '+(payment.type||'Other')+(payment.reference?' · Ref '+payment.reference:''),rateMoney(payment.amount)]);
+    }
+    const paid=Number(r.payments.reduce((total,payment)=>total+rvNum(payment.amount),0).toFixed(2));
+    totals.push(['Total Paid',rateMoney(paid)],['Balance',rateMoney(Number((rvNum(r.charges)-paid).toFixed(2))),true]);
+  }
   pdfPrintModel({
     kind: 'ledger', retail: true, title: title.toUpperCase(),
     entityLabel: 'Ledger / Counter', entityName: r.party || 'Counter',
-    entityDetails: [r.direction, r.counter ? 'Counter: ' + r.counter : '', r.team ? 'Team: ' + r.team : '', r.remarks].filter(Boolean).join(' · '),
+    entityDetails: details,
     reference: r.voucherNo, date: r.date,
     heads: ['Product','Metal','Pcs','Gross Wt','Net Wt','Touch %','Pure Wt','Net Amount ₹'],
     rows,
-    totals: [['Net Weight', rvF(r.netWt) + ' g', true], ['Pure Weight', rvF(r.pureWt) + ' g'], ['Net Amount', rateMoney(r.charges || 0)]]
+    totals
   }, 'retail', 'classic');
 };
 
