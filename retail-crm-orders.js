@@ -22,7 +22,7 @@
     expandedOrders: new Set(),
     orderDisplay: JSON.parse(localStorage.getItem('goldleaf-order-display') || '{"oldJewel":true,"chit":true,"huid":true,"deliveryDate":true,"mc":true,"wst":true,"netWt":true}'),
     orderFilter: { q:'', dateBy:'orderDate', from:'', to:'', supplierId:'', ornament:'All', product:'', salesPerson:'' },
-    repairSearch: '', repairStatusFilter: 'All', repairDueFrom: '', repairDueTo: '',
+    repairSearch: '', repairStatusFilter: 'All', repairDueFrom: '', repairDueTo: '', repairColumnsOpen: false, hiddenRepairColumns: new Set(),
     crmTab: 'Leads', crmShowForm: false, crmEditId: '', crmFilterOpen: false, crmSearch: '', callTypeFilter: 'All',
     calMonth: new Date().toISOString().slice(0,7),
     custViewId: '', custViewTab: 'Details', custEditId: '', custShowForm: false, custSearch: '', custFilterOpen: false,
@@ -1044,9 +1044,21 @@
         .map(safe).concat([n(r.grossWt),n(r.addedWt),n(r.totalCharge),n(r.advancePaid),n(r.balance),safe(r.status)]))
     ]);
   };
+  const rcoRepairColumns = ['Repair No','Date','Due','Delivery','Customer','Mobile','Service Type','Item','Item Wt g','Added Wt g','Total Charge ₹','Advance ₹','Balance ₹','Karigar','Status','Action'];
+  window.rcoToggleRepairColumn = (index, show) => {
+    if(show) rcoState.hiddenRepairColumns.delete(index);
+    else rcoState.hiddenRepairColumns.add(index);
+    render();
+    document.getElementById('rcoRepairColumn'+index)?.focus();
+  };
   function rcoRepairView(){
     const allList = docs('retail-repair');
     const list = rcoFilteredRepairs(allList);
+    const visible = rcoRepairColumns.map((_,index)=>index).filter(index=>!rcoState.hiddenRepairColumns.has(index));
+    const columnSettings = rcoState.repairColumnsOpen ? '<div class="rco-display-cols" aria-label="Repair columns">'
+      + rcoRepairColumns.slice(0,-1).map((name,index)=>'<label><input id="rcoRepairColumn'+index+'" type="checkbox" '
+          +(visible.includes(index)?'checked':'')+' onchange="rcoToggleRepairColumn('+index+',this.checked)"> '+esc(name)+'</label>').join('')
+      + '</div>' : '';
     const stFilter = rcoState.repairStatusFilter || 'All';
     const cur = rcoState.repairEditId ? allList.find(x=>x.id===rcoState.repairEditId) : null;
     const statuses = ['All','By Due Date','Received','In Workshop','Ready for Delivery','Delivered','Cancelled'];
@@ -1073,14 +1085,15 @@
       + '<strong class="rco-repair-totals" aria-live="polite">Total '+rateMoney(cur?.totalCharge||0)+' · Paid '+rateMoney(cur?.advancePaid||0)+' · Balance '+rateMoney(cur?.balance||0)+'</strong>'
       + '<div class="rco-compact-actions rco-repair-submit"><button type="submit" class="primary" title="Save repair ticket" aria-label="Save repair ticket">✓</button> '+(cur?'<button type="button" title="Cancel edit" aria-label="Cancel edit" onclick="rcoState.repairEditId=\'\';render()">×</button>':'')+'</div></form></section>'
       + '<section class="panel"><div class="rco-toolbar"><div class="rco-toolbar-left"><h3 style="margin:0">Repair & Service Tickets · '+list.length+' / '+allList.length+'</h3></div>'
-      + '<div class="rco-toolbar-right"><input class="rco-search" placeholder="Search Repair No, Customer, Mobile, Karigar..." value="'+esc(rcoState.repairSearch||'')+'" oninput="rcoState.repairSearch=this.value;render()"><button type="button" onclick="rcoExportRepairs()">Export CSV</button></div></div>'
+      + '<div class="rco-toolbar-right"><input class="rco-search" placeholder="Search Repair No, Customer, Mobile, Karigar..." value="'+esc(rcoState.repairSearch||'')+'" oninput="rcoState.repairSearch=this.value;render()"><button type="button" aria-expanded="'+rcoState.repairColumnsOpen+'" onclick="rcoState.repairColumnsOpen=!rcoState.repairColumnsOpen;render()">Display Columns</button><button type="button" onclick="rcoExportRepairs()">Export CSV</button></div></div>'
       + '<div class="rco-tabs" style="margin:8px 0 12px">'+statuses.map(s=>'<button type="button" class="'+(stFilter===s?'active':'')+'" onclick="rcoState.repairStatusFilter=\''+s+'\';render()">'+esc(s)+'</button>').join('')+'</div>'
       + (stFilter==='By Due Date' ? '<div class="rco-grid-2">'
         + '<label class="rco-field"><span>Due from</span><input type="date" value="'+esc(rcoState.repairDueFrom)+'" onchange="rcoState.repairDueFrom=this.value;render()"></label>'
         + '<label class="rco-field"><span>Due to</span><input type="date" value="'+esc(rcoState.repairDueTo)+'" onchange="rcoState.repairDueTo=this.value;render()"></label></div>' : '')
-      + (list.length ? table(['Repair No','Date','Due','Delivery','Customer','Mobile','Service Type','Item','Item Wt g','Added Wt g','Total Charge ₹','Advance ₹','Balance ₹','Karigar','Status','Action'], list.map(r=>[
+      + columnSettings
+      + (list.length ? table(visible.map(index=>rcoRepairColumns[index]), list.map(r=>[
         '<b>'+esc(r.repairNo)+'</b>',esc(r.date),esc(r.dueDate||'—'),esc(r.deliveryDate),'<b>'+esc(r.customerName)+'</b>',esc(r.mobile||'—'),esc(r.serviceType),esc(r.item),fmt(r.grossWt)+' g',fmt(r.addedWt)+' g','<b>'+rateMoney(r.totalCharge)+'</b>',rateMoney(r.advancePaid),'<b>'+rateMoney(r.balance)+'</b>',esc(r.karigar||'—'),'<span class="rco-badge '+(r.status==='Delivered'?'rco-badge-open':r.status==='Cancelled'?'rco-badge-cancel':'rco-badge-wait')+'">'+esc(r.status)+'</span>','<span class="rco-row-actions rco-compact-actions"><button type="button" onclick="rcoState.repairEditId=\''+esc(r.id)+'\';render()" title="Edit repair" aria-label="Edit repair">✎</button> <button type="button" onclick="rcoPrintRepairPdf(\''+esc(r.id)+'\')" title="Print repair receipt" aria-label="Print repair receipt">⎙</button> <button type="button" onclick="rcoConvertRepairToBill(\''+esc(r.id)+'\')" title="Convert to sales bill" aria-label="Convert to sales bill">▤</button> <button type="button" class="rb-delete-btn" title="Delete repair ticket" aria-label="Delete repair ticket" onclick="if(confirm(\'Delete repair ticket?\')){rcoDelCrm(\'retail-repair\',\''+esc(r.id)+'\')}">×</button></span>'
-      ])) : '<p class="empty">No jewellery repair tickets match your filter.</p>') + '</section>';
+      ].filter((_,index)=>visible.includes(index)))) : '<p class="empty">No jewellery repair tickets match your filter.</p>') + '</section>';
   }
 
   // ======================== 2. CRM MODULE (8 SUB-PAGES) ========================
