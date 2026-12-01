@@ -24,6 +24,12 @@ const PDF_ESTIMATE_LAYOUTS = {
 
 const PDF_GRID_FIELDS=[['product','Product'],['purity','Purity'],['huid','HUID'],['pieces','Pieces'],['gross','Gross'],['less','Less'],['net','Net'],['wastage','Wastage'],['rate','Rate'],['making','Making'],['hallmark','Hallmark'],['stone','Stone weight'],['stoneCharge','Stone charge'],['itemTotal','Item total']];
 const PDF_GRID_KEYS=PDF_GRID_FIELDS.map(([key])=>key);
+const PDF_REPAIR_FIELDS = [
+  ['dueDate','Due date'], ['deliveryDate','Delivery date'], ['contact','Repair contact'],
+  ['payments','Itemized payments'], ['paymentReferences','Payment references'],
+  ['remarks','Repair and item remarks']
+];
+const PDF_REPAIR_KEYS = PDF_REPAIR_FIELDS.map(([key])=>key);
 const PDF_GRID_DEFAULTS=PDF_GRID_KEYS.slice();
 
 let pdfProfile=null,pdfProfileShop='',pdfProfileLoading=false;
@@ -74,6 +80,7 @@ function pdfConfig(mode=pdfMode()){
   return Object.assign(defaults, saved, {
     template: PDF_LAYOUTS[saved.template] ? saved.template : 'classic',
     estimateTemplate: PDF_ESTIMATE_LAYOUTS[saved.estimateTemplate] ? saved.estimateTemplate : 'detailed-estimate',
+    repairReceiptFields: Array.isArray(saved.repairReceiptFields) ? saved.repairReceiptFields.filter(key=>PDF_REPAIR_KEYS.includes(key)) : PDF_REPAIR_KEYS,
     estimateGridFields: Array.isArray(saved.estimateGridFields)?saved.estimateGridFields.filter(key=>PDF_GRID_KEYS.includes(key)):PDF_GRID_DEFAULTS,
     gst: Object.assign({ enabled: false, rate: 3, mode: 'cgst_sgst', hsn: '' }, saved.gst || {})
   });
@@ -210,6 +217,10 @@ function pdfSettingsPanel(){
     +'<div class="pdf-choices">'+salesCards+'</div>'
     +estimateSection
     +chitSection
+    +(retail?'<fieldset class="pdf-toggles-fieldset"><legend>Repair Receipt Print</legend>'
+      +'<p class="hint">Choose the details to print. Total paid and balance due are always shown.</p><div class="pdf-toggle-grid">'
+      +PDF_REPAIR_FIELDS.map(([key,label])=>'<label class="pdf-checkbox"><input type="checkbox" name="repairReceiptFields" value="'+key+'" '
+        +(c.repairReceiptFields.includes(key)?'checked':'')+'> '+label+'</label>').join('')+'</div></fieldset>':'')
     +toggles
     +thermalSettings
     +bankSettings
@@ -242,6 +253,7 @@ function pdfReadSettingsForm(){
     estimateTemplate: f.get('estimateTemplate')||'thermal-estimate-80',
     estimateGridFields: f.getAll('estimateGridFields').filter(key=>PDF_GRID_KEYS.includes(key)),
     chitTemplate: f.get('chitTemplate')||c.chitTemplate||'compact-a5-p',
+    repairReceiptFields: mode==='retail' ? f.getAll('repairReceiptFields').filter(key=>PDF_REPAIR_KEYS.includes(key)) : c.repairReceiptFields,
     thermalSize: f.get('thermalSize')||'3inch',
     thermalFeed: parseInt(f.get('thermalFeed')||3, 10),
     estimateBottomMargin: String(f.get('estimateBottomMargin')||'').trim(),
