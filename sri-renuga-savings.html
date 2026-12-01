@@ -15,8 +15,12 @@ section{background:#fff;border:1px solid #dfdac8;border-radius:14px;padding:16px
 .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:12px 0}.metrics span{background:#edf4ef;border-radius:8px;padding:9px}.metrics b{display:block}
 .table{overflow:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid #dfdac8;white-space:nowrap}
 small,#notice{color:#435d51}#notice{min-height:24px}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #a77d25;outline-offset:2px}
+header{position:relative}.language{display:flex;gap:5px;margin-top:8px}
+html:lang(ta) body{font-family:"Noto Sans Tamil","Nirmala UI",system-ui,sans-serif}
+html:lang(ta) :is(h1,h2,h3,button,label,th){line-height:1.5;overflow-wrap:normal}
+html:lang(ta) th{min-width:82px}
 </style>
-<header><p>Customer savings</p><h1>Sri Renuga Jewellery</h1></header>
+<header><p>Customer savings</p><h1>Sri Renuga Jewellery</h1><div class="language" aria-label="Language"><button type="button" data-language="en">English</button><button type="button" data-language="ta">தமிழ்</button></div></header>
 <main>
 <p id="notice" role="status">Loading…</p>
 <div id="app"></div>
@@ -29,6 +33,56 @@ const api=window.supabase.createClient('https://wnfxbzzewibxppfssqyq.supabase.co
 const safe=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 const rupees=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
 const grams=new Intl.NumberFormat('en-IN',{minimumFractionDigits:3,maximumFractionDigits:6});
+const labels={"Welcome":"வரவேற்கிறோம்","Customer savings":"வாடிக்கையாளர் சேமிப்பு","Sri Renuga Jewellery":"ஸ்ரீ ரேணுகா ஜுவல்லரி","Jewellery savings":"நகை சேமிப்புத் திட்டங்கள்","Explore schemes from Sri Renuga Jewellery.":"ஸ்ரீ ரேணுகா ஜுவல்லரியின் சேமிப்புத் திட்டங்களைப் பாருங்கள்.","Board rates":"தற்போதைய விலைகள்","Gold · 22K":"தங்கம் · 22K","Silver":"வெள்ளி","Loading…":"ஏற்றப்படுகிறது…","Unavailable":"கிடைக்கவில்லை","Rates from the shop’s Rate Book.":"கடையின் விலைப் பட்டியலிலிருந்து பெறப்பட்ட விலைகள்.","Digi Gold":"டிஜி தங்கம்","Digi Silver":"டிஜி வெள்ளி","Chit Schemes":"சீட்டுத் திட்டங்கள்","Transactions":"பரிவர்த்தனைகள்","See gold weight credited for confirmed contributions.":"உறுதிசெய்யப்பட்ட தவணைகளுக்குச் சேர்ந்த தங்க எடையைப் பாருங்கள்.","See silver weight credited for confirmed contributions.":"உறுதிசெய்யப்பட்ட தவணைகளுக்குச் சேர்ந்த வெள்ளி எடையைப் பாருங்கள்.","Track instalments, due dates, and scheme status.":"தவணைகள், செலுத்த வேண்டிய தேதிகள் மற்றும் திட்ட நிலையைக் காணுங்கள்.","Explore Digi Gold":"டிஜி தங்கத்தைப் பார்","Explore Digi Silver":"டிஜி வெள்ளியைப் பார்","Explore Chit":"சீட்டுத் திட்டங்களைப் பார்","My Passbook":"எனது சேமிப்புப் புத்தகம்","Sign in":"உள்நுழை","Use the email your shop has linked to your savings account.":"உங்கள் சேமிப்புக் கணக்குடன் கடை இணைத்த மின்னஞ்சலைப் பயன்படுத்தவும்.","Email":"மின்னஞ்சல்","Email me a sign-in link":"உள்நுழைவு இணைப்பை அனுப்பு","Back":"திரும்பு","Contribution amount ₹":"செலுத்தும் தொகை ₹","Estimate weight":"மதிப்பிடப்பட்ட எடையைக் கணக்கிடு","The credited weight is based on the rate recorded when the shop confirms your payment.":"கடை பணத்தை உறுதிசெய்யும்போது பதிவு செய்யும் விலையின் அடிப்படையில் எடை வரவு வைக்கப்படும்.","The Rate Book price is unavailable. Check again before making a contribution.":"விலை கிடைக்கவில்லை. பணம் செலுத்துவதற்கு முன் மீண்டும் சரிபார்க்கவும்.","Contact Sri Renuga Jewellery to check current plans or join at the shop.":"தற்போதைய திட்டங்களை அறிய அல்லது சேர ஸ்ரீ ரேணுகா ஜுவல்லரியைத் தொடர்புகொள்ளுங்கள்.","Frequency":"தவணை இடைவெளி","Daily":"தினசரி","Weekly":"வாரந்தோறும்","Monthly":"மாதந்தோறும்","Yearly":"ஆண்டுதோறும்","Duration":"கால அளவு","Cooling period":"காத்திருப்பு காலம்","Instalment":"தவணை","Minimum contribution":"குறைந்தபட்சத் தொகை","Maximum contribution":"அதிகபட்சத் தொகை","Maximum plans per customer":"ஒருவருக்கான அதிகபட்சத் திட்டங்கள்","Scheme benefit":"திட்டச் சலுகை","Benefit type":"சலுகை வகை","Wastage benefit":"சேதாரச் சலுகை","Making charge benefit":"செய்கூலிச் சலுகை","Making charge":"செய்கூலி","Waived on eligible scheme weight":"தகுதியுள்ள திட்ட எடைக்கு விலக்கு","Scheme terms":"திட்ட விதிமுறைகள்","Passbook":"சேமிப்புப் புத்தகம்","Active":"செயலில்","Closed":"முடிந்தது","Matured":"முதிர்வடைந்தது","Cancelled":"ரத்து செய்யப்பட்டது","Suspended":"இடைநிறுத்தப்பட்டது","Total paid":"செலுத்திய மொத்தம்","Metal credited":"வரவு வைத்த உலோக எடை","Instalments paid":"செலுத்திய தவணைகள்","Date":"தேதி","Entry":"பதிவு","Amount":"தொகை","Rate / g":"கிராம் விலை","Weight":"எடை","Payment":"கட்டணம்","Advance Due Payment":"முன்கூட்டித் தவணை செலுத்தல்","Closure":"திட்ட முடிப்பு","Refund":"பணம் திருப்புதல்","No entries yet.":"பதிவுகள் இன்னும் இல்லை.","Retail transactions":"சில்லறைப் பரிவர்த்தனைகள்","Type":"வகை","Reference":"குறிப்பு எண்","Details":"விவரங்கள்","Collected on bill":"பில்லில் வசூலித்த தொகை","Sale":"விற்பனை","Receipt":"ரசீது","Sales return":"விற்பனைத் திருப்பம்","Advance":"முன்பணம்","Metal advance":"உலோக முன்பணம்","No saved retail transactions yet.":"சில்லறைப் பரிவர்த்தனைகள் இன்னும் இல்லை.","Refresh":"புதுப்பி","Sign out":"வெளியேறு","No enrolments in this category.":"இந்தப் பிரிவில் எந்தத் திட்டத்திலும் சேரவில்லை.","Passbook access":"சேமிப்புப் புத்தக அணுகல்","Ask Sri Renuga Jewellery staff to link this email to your customer record.":"இந்த மின்னஞ்சலை உங்கள் வாடிக்கையாளர் பதிவுடன் இணைக்க கடை ஊழியரிடம் கேளுங்கள்.","Retry":"மீண்டும் முயற்சி","Could not complete this action.":"செயலை முடிக்க முடியவில்லை.","Enter a positive amount.":"பூஜ்யத்தை விட அதிகமான தொகையை உள்ளிடவும்.","Check your email for the sign-in link.":"உள்நுழைவு இணைப்புக்கு உங்கள் மின்னஞ்சலைப் பாருங்கள்.","Customer app access is off. Ask Super Admin to enable it.":"வாடிக்கையாளர் செயலி அணுகல் முடக்கப்பட்டுள்ளது. தள நிர்வாகியிடம் கேளுங்கள்."};
+const languageKey='goldleaf-lang';
+let tamil=false;
+try{tamil=localStorage.getItem('sri-renuga-language')==='ta'||(!localStorage.getItem('sri-renuga-language')&&localStorage.getItem(languageKey)==='ta')}catch{}
+const originalText=new WeakMap();
+function tamilText(value){
+ const direct=Object.hasOwn(labels,value)?labels[value]:null;
+ if(direct)return direct;
+ const joined=value.match(/^Joined (.+) · Maturity (.+)$/);
+ if(joined)return 'சேர்ந்த தேதி '+joined[1]+' · முதிர்வு '+joined[2];
+ const day=value.match(/^(\d+) days$/);
+ if(day)return day[1]+' நாட்கள்';
+ const rates=value.match(/^Rate Book updated (.+)$/);
+ if(rates)return 'விலை புதுப்பித்த தேதி '+rates[1];
+ const board=value.match(/^Board rate (.+)$/);
+ if(board)return 'தற்போதைய விலை '+board[1];
+ const weight=value.match(/^Estimated weight (.+) g$/);
+ if(weight)return 'மதிப்பிடப்பட்ட எடை '+weight[1]+' கி';
+ const perGram=value.match(/^(.+?) \/ g$/);
+ if(perGram)return perGram[1]+' / கி';
+ return value;
+}
+function applyLanguage(){
+ document.documentElement.lang=tamil?'ta':'en';
+ document.querySelectorAll('[data-language]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.language===(tamil?'ta':'en'))));
+ for(const root of [document.querySelector('header'),document.querySelector('main')]){
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  for(let node=walker.nextNode();node;node=walker.nextNode()){
+   if(node.parentElement.closest('[data-language],[data-private-value]'))continue;
+   const current=node.nodeValue,old=originalText.get(node),base=old?.translation===current?old.base:current;
+   const translation=base.replace(/\S(?:[\s\S]*\S)?/,tamilText);
+   const next=tamil?translation:base;
+   if(next!==current){originalText.set(node,{base,translation});node.nodeValue=next;}
+  }
+ }
+}
+document.querySelector('.language').addEventListener('click',event=>{
+ const button=event.target.closest('[data-language]');
+ if(!button)return;
+ tamil=button.dataset.language==='ta';
+ try{localStorage.setItem('sri-renuga-language',tamil?'ta':'en')}catch{}
+ applyLanguage();
+});
+let languagePending=false;
+new MutationObserver(()=>{
+ if(languagePending)return;
+ languagePending=true;
+ queueMicrotask(()=>{languagePending=false;applyLanguage()});
+}).observe(document.querySelector('main'),{childList:true,characterData:true,subtree:true});
+applyLanguage();
 const categories=['Digi Gold','Digi Silver','Chit Schemes','Transactions'];
 let active=categories[0],data=null,request=0,boardRates=null;
 const rpc=async(action,parameters={})=>{
@@ -95,7 +149,7 @@ function passbook(plan){
  const metal=category(plan)!==categories[2]||tally('weight')>0;
  const duesPaid=entries.filter(row=>['Instalment','Advance Due Payment'].includes(row.type)).length;
  const status=plan.status==='Active'&&Number(plan.dues)>0&&duesPaid>=Number(plan.dues)?'Matured':plan.status||'Active';
- return '<section><h2>'+safe(plan.name||category(plan))+'</h2><p>'+safe(plan.number||'Passbook')+' · '+safe(status)+'</p>'
+ return '<section><h2>'+(plan.name?'<span data-private-value>'+safe(plan.name)+'</span>':safe(category(plan)))+'</h2><p>'+(plan.number?'<span data-private-value>'+safe(plan.number)+'</span>':'<span>Passbook</span>')+' · <span>'+safe(status)+'</span></p>'
  +'<small>Joined '+safe(plan.start||'—')+' · Maturity '+safe(plan.maturity||'—')+'</small>'
  +'<div class="metrics"><span>Total paid<b>'+rupees.format(tally('amount'))+'</b></span>'
  +(metal?'<span>Metal credited<b>'+grams.format(tally('weight'))+' g</b></span>':'')
@@ -109,13 +163,13 @@ function transactions(){
  const amount=value=>value==null?'—':rupees.format(Number(value));
  return '<section><h2>Retail transactions</h2>'+(rows.length?'<div class="table"><table><thead><tr><th>Date</th><th>Type</th><th>Reference</th><th>Details</th><th>Amount</th><th>Collected on bill</th></tr></thead><tbody>'
  +rows.map(row=>'<tr><td>'+safe((row.date||'').slice(0,10))+'</td><td>'+safe(row.type)+'</td><td>'+safe(row.reference||'—')+'</td><td>'
- +safe(row.description||(Number(row.weight)>0?grams.format(row.weight)+' g':'—'))+'</td><td>'+amount(row.amount)+'</td><td>'+amount(row.collected)+'</td></tr>').join('')
+ +'<span data-private-value>'+safe(row.description||(Number(row.weight)>0?grams.format(row.weight)+' g':'—'))+'</span>'+'</td><td>'+amount(row.amount)+'</td><td>'+amount(row.collected)+'</td></tr>').join('')
  +'</tbody></table></div>':'<p>No saved retail transactions yet.</p>')+'</section>';
 }
 function render(){
  if(!data){home();return}
  app.innerHTML='<div class="actions"><button data-action="refresh">Refresh</button><button data-action="logout">Sign out</button></div>'
- +(data.linked?'<p>Welcome, '+safe(data.customer)+'</p><nav aria-label="Savings categories">'
+ +(data.linked?'<p><span>Welcome</span>, <span data-private-value>'+safe(data.customer)+'</span></p><nav aria-label="Savings categories">'
  +categories.map((label,index)=>'<button data-category="'+index+'" aria-pressed="'+(label===active)+'">'+label+'</button>').join('')+'</nav>'
  + (active==='Transactions'?transactions():((data.schemes||[]).filter(plan=>category(plan)===active).map(passbook).join('')||'<section>No enrolments in this category.</section>'))
  :'<section><h2>Passbook access</h2><p>Ask Sri Renuga Jewellery staff to link this email to your customer record.</p></section>');
