@@ -38,10 +38,30 @@ const rpc=async(action,parameters={})=>{
 };
 const category=scheme=>scheme.scheme==='Digi Gold'||scheme.mode==='Digital Gold'?categories[0]:
  scheme.scheme==='Digi Silver'||scheme.mode==='Digital Silver'?categories[1]:categories[2];
+function home(){
+ app.innerHTML='<section style="background:#123d31;color:#fff8e2"><h2>Jewellery savings</h2><p>Explore schemes from Sri Renuga Jewellery.</p></section>'
+ +'<section><h2>Digi Gold</h2><p>See gold weight credited for confirmed contributions.</p><button data-action="digi-gold">Explore Digi Gold</button></section>'
+ +'<section><h2>Digi Silver</h2><p>See silver weight credited for confirmed contributions.</p><button data-action="digi-silver">Explore Digi Silver</button></section>'
+ +'<section><h2>Chit Schemes</h2><p>Track instalments, due dates, and scheme status.</p><button data-action="chit">Explore Chit</button></section>'
+ +'<button class="primary" data-action="passbook">My Passbook</button>';
+}
 function login(){
  app.innerHTML='<section><h2>Sign in</h2><p>Use the email your shop has linked to your savings account.</p>'
  +'<form id="login"><label>Email<input name="email" type="email" autocomplete="email" required></label>'
- +'<button class="primary">Email me a sign-in link</button></form></section>';
+ +'<div class="actions"><button class="primary">Email me a sign-in link</button><button type="button" data-action="home">Back</button></div></form></section>';
+}
+function schemeTerms(plan){
+ const t=plan.customerTerms||{};
+ const number=(value,unit='')=>Number(value)>0?String(value)+unit:'';
+ const amount=value=>Number(value)>0?rupees.format(value):'';
+ const rows=[
+  ['Frequency',t.frequency],['Duration',number(t.durationDays,' days')],['Cooling period',number(t.coolingDays,' days')],
+  ['Instalment',amount(plan.instalment)],['Minimum contribution',amount(t.minAmount)],['Maximum contribution',amount(t.maxAmount)],
+  ['Maximum plans per customer',number(t.maxPerCustomer)],['Scheme benefit',number(t.benefitPercent,'%')],
+  ['Benefit type',t.bonusType],['Wastage benefit',number(t.wastageBenefitPercent,'%')],['Making charge benefit',number(t.makingBenefitPercent,'%')],
+  ['Making charge',t.noMakingCharge===true?'Waived on eligible scheme weight':'']
+ ].filter(([,value])=>value);
+ return rows.length?'<details><summary>Scheme terms</summary><dl>'+rows.map(([label,value])=>'<dt>'+label+'</dt><dd>'+safe(value)+'</dd>').join('')+'</dl></details>':'';
 }
 function passbook(plan){
  const entries=plan.entries||[];
@@ -53,7 +73,7 @@ function passbook(plan){
  +'<small>Joined '+safe(plan.start||'—')+' · Maturity '+safe(plan.maturity||'—')+'</small>'
  +'<div class="metrics"><span>Total paid<b>'+rupees.format(tally('amount'))+'</b></span>'
  +(metal?'<span>Metal credited<b>'+grams.format(tally('weight'))+' g</b></span>':'')
- +(plan.dues?'<span>Instalments paid<b>'+duesPaid+' / '+safe(plan.dues)+'</b></span>':'')+'</div>'
+ +(plan.dues?'<span>Instalments paid<b>'+duesPaid+' / '+safe(plan.dues)+'</b></span>':'')+'</div>'+schemeTerms(plan)
  +'<h3>Passbook</h3>'+(entries.length?'<div class="table"><table><thead><tr><th>Date</th><th>Entry</th><th>Amount</th>'
  +(metal?'<th>Rate / g</th><th>Weight</th>':'')+'</tr></thead><tbody>'+entries.map(row=>'<tr><td>'+safe((row.date||'').slice(0,10))+'</td><td>'+safe(row.type||'Payment')+'</td><td>'+rupees.format((row.type==='Refund'?-1:1)*Number(row.amount||0))+'</td>'
  +(metal?'<td>'+(Number(row.rate)>0?rupees.format(row.rate):'—')+'</td><td>'+grams.format((row.type==='Refund'?-1:1)*Number(row.weight||0))+' g</td>':'')+'</tr>').join('')+'</tbody></table></div>':'<p>No entries yet.</p>')+'</section>';
@@ -67,7 +87,7 @@ function transactions(){
  +'</tbody></table></div>':'<p>No saved retail transactions yet.</p>')+'</section>';
 }
 function render(){
- if(!data){login();return}
+ if(!data){home();return}
  app.innerHTML='<div class="actions"><button data-action="refresh">Refresh</button><button data-action="logout">Sign out</button></div>'
  +(data.linked?'<p>Welcome, '+safe(data.customer)+'</p><nav aria-label="Savings categories">'
  +categories.map((label,index)=>'<button data-category="'+index+'" aria-pressed="'+(label===active)+'">'+label+'</button>').join('')+'</nav>'
@@ -111,6 +131,14 @@ app.addEventListener('click',event=>{
  const button=event.target.closest('button');if(!button)return;
  if(button.dataset.category!==undefined){active=categories[Number(button.dataset.category)];render();app.querySelector('[aria-pressed="true"]')?.focus();return}
  const action=button.dataset.action;if(!action)return;
+ if(action==='home'){notice.textContent='';home();return;}
+ if(action==='passbook'){notice.textContent='';login();return;}
+ if(['digi-gold','digi-silver','chit'].includes(action)){
+  const title={'digi-gold':'Digi Gold','digi-silver':'Digi Silver',chit:'Chit Schemes'}[action];
+  active=title;
+  app.innerHTML='<section><h2>'+title+'</h2><p>Contact Sri Renuga Jewellery to check current plans or join at the shop.</p><div class="actions"><button class="primary" data-action="passbook">My Passbook</button><button data-action="home">Back</button></div></section>';
+  return;
+ }
  run(button,async()=>{
   if(action==='refresh')await refresh();
   if(action==='logout'){const {error}=await api.auth.signOut({scope:'local'});if(error)throw error;await refresh()}
