@@ -153,6 +153,31 @@
       + '<button type="button" class="rco-photo-remove" title="Remove photo" aria-label="Remove photo"'
       + (visible?'':' hidden')+' onclick="rcoRemoveItemPhoto(this)">×</button></div>';
   }
+  const rcoOrderPhotoLimit = 3;
+  function rcoOrderPhotoTile(photo){
+    return '<span style="display:inline-grid;gap:4px;justify-items:center">'
+      + '<img src="'+esc(photo)+'" alt="Order item attachment" style="width:88px;height:88px;object-fit:cover;border-radius:6px">'
+      + '<button type="button" aria-label="Remove attachment" title="Remove attachment" onclick="this.parentElement.remove()">×</button></span>';
+  }
+  function rcoOrderPhotoMarkup(item){
+    const photos = (Array.isArray(item.photos) ? item.photos : [item.photo])
+      .filter(photo => rcoPhotoPattern.test(photo || '')).slice(0,rcoOrderPhotoLimit);
+    return '<div class="rco-item-photo">'
+      + '<button type="button" aria-label="Order item attachments" title="Order item attachments" onclick="this.nextElementSibling.showModal()">📎</button>'
+      + '<dialog aria-label="Order item attachments" style="margin:auto;width:min(360px,90vw);padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--paper,#fff);color:var(--ink,#222);white-space:normal">'
+      + '<h4 style="margin:0 0 8px">Item attachments</h4>'
+      + '<small>Up to '+rcoOrderPhotoLimit+' photos per item. Save the order to keep them.</small>'
+      + '<div class="rco-order-photo-list" style="display:flex;flex-wrap:wrap;gap:8px;margin-block:10px">'+photos.map(rcoOrderPhotoTile).join('')+'</div>'
+      + '<div style="display:flex;align-items:center;gap:6px">'
+      + '<label class="rco-photo-action" title="Upload photo"><span aria-hidden="true">↑</span><input type="file" accept="image/*" aria-label="Upload photo" onchange="rcoLoadItemPhoto(this)"></label>'
+      + '<label class="rco-photo-action" title="Take photo"><span aria-hidden="true">📷︎</span><input type="file" accept="image/*" capture="environment" aria-label="Take photo" onchange="rcoLoadItemPhoto(this)"></label>'
+      + '<button type="button" onclick="this.closest(\'dialog\').close()" style="width:auto;padding-inline:8px">Done</button></div></dialog></div>';
+  }
+  function rcoOrderPhotos(row){
+    return [...row.querySelectorAll('.rco-order-photo-list img')]
+      .map(image => image.getAttribute('src')).filter(photo => rcoPhotoPattern.test(photo || ''));
+  }
+
   function rcoItemPhoto(container){
     return container.querySelector('.rco-item-photo img')?.getAttribute('src') || '';
   }
@@ -167,11 +192,13 @@
     input.value = '';
     if(!file.type.startsWith('image/') || file.size > 16 * 1024 * 1024) return say('Choose an image up to 16 MB.');
     const field = input.closest('.rco-item-photo');
-    const remove = field.querySelector('button');
+    const orderPhotos = field.querySelector('.rco-order-photo-list');
+    if(orderPhotos && orderPhotos.children.length >= rcoOrderPhotoLimit) return say('Remove a photo before adding another.');
+    const remove = field.querySelector('.rco-photo-remove');
     const url = URL.createObjectURL(file);
     const pickers = [...field.querySelectorAll('input[type="file"]')];
     pickers.forEach(picker => { picker.disabled = true; });
-    remove.disabled = true;
+    if(remove) remove.disabled = true;
     try {
       const image = new Image();
       image.src = url;
@@ -187,6 +214,10 @@
         context.drawImage(image, 0, 0, canvas.width, canvas.height);
         const photo = canvas.toDataURL('image/jpeg', 0.75);
         if(photo.length > 100000 || !rcoPhotoPattern.test(photo)) continue;
+        if(orderPhotos){
+          orderPhotos.insertAdjacentHTML('beforeend', rcoOrderPhotoTile(photo));
+          return;
+        }
         const preview = field.querySelector('img');
         preview.src = photo;
         preview.hidden = remove.hidden = false;
@@ -198,7 +229,7 @@
     } finally {
       URL.revokeObjectURL(url);
       pickers.forEach(picker => { picker.disabled = false; });
-      remove.disabled = false;
+      if(remove) remove.disabled = false;
     }
   };
 
@@ -224,7 +255,7 @@
       + '<td><select name="item_status">'+opts(['Open','In Progress','Ready','Closed','Cancel'], it.status||'Open')+'</select></td>'
       + '<td><input name="item_amt" type="number" step=".01" value="'+(it.amount||0)+'" style="width:90px;font-weight:700" oninput="this.dataset.manual=\'1\';rcoRecalcOrder()"></td>'
       + '<td><input name="item_notes" value="'+esc(it.notes||'')+'" placeholder="Notes" style="width:100px"></td>'
-      + '<td><div class="rco-row-actions">'+rcoPhotoMarkup(it.photo)+'<button type="button" class="rb-delete-btn" title="Remove item row" aria-label="Remove item row" onclick="this.closest(\'tr\').remove();rcoRecalcOrder()">×</button></div></td>'
+      + '<td><div class="rco-row-actions">'+rcoOrderPhotoMarkup(it)+'<button type="button" class="rb-delete-btn" title="Remove item row" aria-label="Remove item row" onclick="this.closest(\'tr\').remove();rcoRecalcOrder()">×</button></div></td>'
       + '</tr>';
   }
   function rcoOrderReceiptMarkup(r){
@@ -329,7 +360,7 @@
     e.preventDefault();
     const f = e.target;
     if(f.querySelector('.rco-item-photo input:disabled')) return say('Wait for the item photo to finish loading.');
-    if([...f.querySelectorAll('.rco-order-row')].some(row => rcoItemPhoto(row) && !row.querySelector('[name="item_product_text"]').value.trim() && !row.querySelector('[name="item_product"]').value)) return say('Enter a product name for each item with a photo.');
+    if([...f.querySelectorAll('.rco-order-row')].some(row => rcoOrderPhotos(row).length && !row.querySelector('[name="item_product_text"]').value.trim() && !row.querySelector('[name="item_product"]').value)) return say('Enter a product name for each item with a photo.');
     let customerId = f.customerId?.value || '';
     const quickName = f.customerName?.value?.trim() || '';
     const quickMobile = f.customerMobile?.value?.trim() || '';
@@ -369,7 +400,7 @@
         supplierId: tr.querySelector('[name="item_supplier"]')?.value || '',
         status: tr.querySelector('[name="item_status"]')?.value || 'Open',
         amount: n(tr.querySelector('[name="item_amt"]')?.value),
-        photo: rcoItemPhoto(tr),
+        photos: rcoOrderPhotos(tr),
         notes: tr.querySelector('[name="item_notes"]')?.value || ''
       });
     });
