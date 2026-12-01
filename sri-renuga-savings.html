@@ -30,7 +30,7 @@ const safe=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'
 const rupees=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
 const grams=new Intl.NumberFormat('en-IN',{minimumFractionDigits:3,maximumFractionDigits:6});
 const categories=['Digi Gold','Digi Silver','Chit Schemes','Transactions'];
-let active=categories[0],data=null,request=0;
+let active=categories[0],data=null,request=0,boardRates=null;
 const rpc=async(action,parameters={})=>{
  const {data,error}=await api.rpc('goldleaf_sri_renuga_savings',{action,...parameters});
  if(error)throw Error(error.message);
@@ -38,12 +38,38 @@ const rpc=async(action,parameters={})=>{
 };
 const category=scheme=>scheme.scheme==='Digi Gold'||scheme.mode==='Digital Gold'?categories[0]:
  scheme.scheme==='Digi Silver'||scheme.mode==='Digital Silver'?categories[1]:categories[2];
+function updateBoardRates(){
+ const gold=Number(boardRates?.gold22),silver=Number(boardRates?.silver);
+ const rate=value=>value>0?rupees.format(value)+' / g':'Unavailable';
+ const goldLabel=document.querySelector('#sriGoldBoard');
+ const silverLabel=document.querySelector('#sriSilverBoard');
+ const updated=document.querySelector('#sriRateUpdated');
+ if(goldLabel)goldLabel.textContent=rate(gold);
+ if(silverLabel)silverLabel.textContent=rate(silver);
+ if(updated)updated.textContent=boardRates?.updatedAt?'Rate Book updated '+String(boardRates.updatedAt).slice(0,10):'Rates from the shop’s Rate Book.';
+}
+async function loadBoardRates(){
+ try{
+  const {data,error}=await api.rpc('goldleaf_sri_renuga_board_rates');
+  if(!error)boardRates=data;
+ }finally{updateBoardRates()}
+}
+function savingsCalculator(action){
+ const rate=Number(action==='digi-gold'?boardRates?.gold22:boardRates?.silver);
+ return rate>0?'<form id="weight-check"><p>Board rate '+rupees.format(rate)+' / g</p>'
+ +'<label>Contribution amount ₹<input type="number" name="amount" inputmode="decimal" min=".01" step=".01" required></label>'
+ +'<button type="submit">Estimate weight</button><p id="sriWeightEstimate" role="status"></p>'
+ +'<small>The credited weight is based on the rate recorded when the shop confirms your payment.</small></form>'
+ :'<p>The Rate Book price is unavailable. Check again before making a contribution.</p>';
+}
 function home(){
  app.innerHTML='<section style="background:#123d31;color:#fff8e2"><h2>Jewellery savings</h2><p>Explore schemes from Sri Renuga Jewellery.</p></section>'
+ +'<section><h2>Board rates</h2><div class="metrics"><span>Gold · 22K<b id="sriGoldBoard">Loading…</b></span><span>Silver<b id="sriSilverBoard">Loading…</b></span></div><small id="sriRateUpdated"></small></section>'
  +'<section><h2>Digi Gold</h2><p>See gold weight credited for confirmed contributions.</p><button data-action="digi-gold">Explore Digi Gold</button></section>'
  +'<section><h2>Digi Silver</h2><p>See silver weight credited for confirmed contributions.</p><button data-action="digi-silver">Explore Digi Silver</button></section>'
  +'<section><h2>Chit Schemes</h2><p>Track instalments, due dates, and scheme status.</p><button data-action="chit">Explore Chit</button></section>'
  +'<button class="primary" data-action="passbook">My Passbook</button>';
+ if(boardRates)updateBoardRates();else loadBoardRates().catch(()=>updateBoardRates());
 }
 function login(){
  app.innerHTML='<section><h2>Sign in</h2><p>Use the email your shop has linked to your savings account.</p>'
@@ -119,6 +145,12 @@ async function run(button,task){
 app.addEventListener('submit',event=>{
  event.preventDefault();
  const form=event.target,fields=new FormData(form);
+ if(form.id==='weight-check'){
+  const rate=Number(active==='Digi Gold'?boardRates?.gold22:boardRates?.silver),amount=Number(fields.get('amount'));
+  const estimate=document.querySelector('#sriWeightEstimate');
+  if(estimate)estimate.textContent=Number.isFinite(amount)&&amount>0&&rate>0?'Estimated weight '+grams.format(amount/rate)+' g':'Enter a positive amount.';
+  return;
+ }
  run(event.submitter,async()=>{
   if(form.id==='login'){
    const {error}=await api.auth.signInWithOtp({email:fields.get('email').trim(),options:{emailRedirectTo:location.origin+location.pathname}});
@@ -136,7 +168,9 @@ app.addEventListener('click',event=>{
  if(['digi-gold','digi-silver','chit'].includes(action)){
   const title={'digi-gold':'Digi Gold','digi-silver':'Digi Silver',chit:'Chit Schemes'}[action];
   active=title;
-  app.innerHTML='<section><h2>'+title+'</h2><p>Contact Sri Renuga Jewellery to check current plans or join at the shop.</p><div class="actions"><button class="primary" data-action="passbook">My Passbook</button><button data-action="home">Back</button></div></section>';
+  app.innerHTML='<section><h2>'+title+'</h2><p>Contact Sri Renuga Jewellery to check current plans or join at the shop.</p>'+(action==='chit'?'':'<div id="sriSchemeCalculator">'+savingsCalculator(action)+'</div>')+'<div class="actions"><button class="primary" data-action="passbook">My Passbook</button><button data-action="home">Back</button></div></section>';
+  const calculator=document.querySelector('#sriSchemeCalculator');
+  if(calculator&&!boardRates)loadBoardRates().then(()=>{if(calculator.isConnected)calculator.innerHTML=savingsCalculator(action)}).catch(()=>{});
   return;
  }
  run(button,async()=>{
