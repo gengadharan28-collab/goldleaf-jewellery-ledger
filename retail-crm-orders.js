@@ -139,6 +139,60 @@
     rcoRecalcOrder();
   };
 
+
+  const rcoPhotoPattern = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+  function rcoPhotoMarkup(photo){
+    const visible = rcoPhotoPattern.test(photo || '');
+    return '<div class="rco-item-photo"><label>Item photo <input type="file" accept="image/*" onchange="rcoLoadItemPhoto(this)" style="width:135px"></label>'
+      + '<img width="96" alt="Item photo"'+(visible?' src="'+esc(photo)+'"':' hidden')+'>'
+      + '<button type="button"'+(visible?'':' hidden')+' onclick="rcoRemoveItemPhoto(this)">Remove photo</button></div>';
+  }
+  function rcoItemPhoto(container){
+    return container.querySelector('.rco-item-photo img')?.getAttribute('src') || '';
+  }
+  window.rcoRemoveItemPhoto = button => {
+    const preview = button.parentElement.querySelector('img');
+    preview.removeAttribute('src');
+    preview.hidden = button.hidden = true;
+  };
+  window.rcoLoadItemPhoto = async input => {
+    const file = input.files[0];
+    if(!file) return;
+    input.value = '';
+    if(!file.type.startsWith('image/') || file.size > 16 * 1024 * 1024) return say('Choose an image up to 16 MB.');
+    const field = input.closest('.rco-item-photo');
+    const remove = field.querySelector('button');
+    const url = URL.createObjectURL(file);
+    input.disabled = remove.disabled = true;
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      for(const edge of [900, 600, 360]){
+        const scale = Math.min(1, edge / Math.max(image.width, image.height));
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const photo = canvas.toDataURL('image/jpeg', 0.75);
+        if(photo.length > 100000 || !rcoPhotoPattern.test(photo)) continue;
+        const preview = field.querySelector('img');
+        preview.src = photo;
+        preview.hidden = remove.hidden = false;
+        return;
+      }
+      say('This photo is too large. Try a smaller image.');
+    } catch {
+      say('Could not read the photo. Try a JPG or PNG image.');
+    } finally {
+      URL.revokeObjectURL(url);
+      input.disabled = remove.disabled = false;
+    }
+  };
+
   function rcoOrderRowMarkup(it){
     const d = rcoState.orderDisplay;
     return '<tr class="rco-order-row">'
@@ -161,7 +215,7 @@
       + '<td><select name="item_status">'+opts(['Open','In Progress','Ready','Closed','Cancel'], it.status||'Open')+'</select></td>'
       + '<td><input name="item_amt" type="number" step=".01" value="'+(it.amount||0)+'" style="width:90px;font-weight:700" oninput="this.dataset.manual=\'1\';rcoRecalcOrder()"></td>'
       + '<td><input name="item_notes" value="'+esc(it.notes||'')+'" placeholder="Notes" style="width:100px"></td>'
-      + '<td><button type="button" class="rb-delete-btn" onclick="this.closest(\'tr\').remove();rcoRecalcOrder()">×</button></td>'
+      + '<td>'+rcoPhotoMarkup(it.photo)+'<button type="button" class="rb-delete-btn" onclick="this.closest(\'tr\').remove();rcoRecalcOrder()">×</button></td>'
       + '</tr>';
   }
   function rcoOrderReceiptMarkup(r){
@@ -265,6 +319,8 @@
   window.rcoSaveOrder = (e) => {
     e.preventDefault();
     const f = e.target;
+    if(f.querySelector('.rco-item-photo input:disabled')) return say('Wait for the item photo to finish loading.');
+    if([...f.querySelectorAll('.rco-order-row')].some(row => rcoItemPhoto(row) && !row.querySelector('[name="item_product_text"]').value.trim() && !row.querySelector('[name="item_product"]').value)) return say('Enter a product name for each item with a photo.');
     let customerId = f.customerId?.value || '';
     const quickName = f.customerName?.value?.trim() || '';
     const quickMobile = f.customerMobile?.value?.trim() || '';
@@ -304,6 +360,7 @@
         supplierId: tr.querySelector('[name="item_supplier"]')?.value || '',
         status: tr.querySelector('[name="item_status"]')?.value || 'Open',
         amount: n(tr.querySelector('[name="item_amt"]')?.value),
+        photo: rcoItemPhoto(tr),
         notes: tr.querySelector('[name="item_notes"]')?.value || ''
       });
     });
@@ -614,7 +671,7 @@
 
         + '<section class="rco-section-card"><h3>Line Items <button type="button" onclick="rcoAddOrderRow()">＋ Add Row</button></h3>'
         + '<div class="table" style="overflow-x:auto"><table><thead><tr>'
-        + '<th>Product</th>'+(d.huid?'<th>HUID</th>':'')+(d.tagging?'<th>Tag</th>':'')+'<th>Ornament</th><th>Qty</th><th>Gross Wt</th>'+(d.less?'<th>Less</th>':'')+(d.stoneWt?'<th>St.Wt</th>':'')+(d.netWt?'<th>Net Wt</th>':'')+'<th>Rate</th>'+(d.skin?'<th>Skin</th>':'')+(d.wst?'<th>Wst %</th>':'')+(d.mc?'<th>MC ₹</th>':'')+(d.stoneAmt?'<th>St.Amt</th>':'')+'<th>Supplier</th><th>Status</th><th>Amount</th><th>Notes</th><th></th>'
+        + '<th>Product</th>'+(d.huid?'<th>HUID</th>':'')+(d.tagging?'<th>Tag</th>':'')+'<th>Ornament</th><th>Qty</th><th>Gross Wt</th>'+(d.less?'<th>Less</th>':'')+(d.stoneWt?'<th>St.Wt</th>':'')+(d.netWt?'<th>Net Wt</th>':'')+'<th>Rate</th>'+(d.skin?'<th>Skin</th>':'')+(d.wst?'<th>Wst %</th>':'')+(d.mc?'<th>MC ₹</th>':'')+(d.stoneAmt?'<th>St.Amt</th>':'')+'<th>Supplier</th><th>Status</th><th>Amount</th><th>Notes</th><th>Actions</th>'
         + '</tr></thead><tbody id="rcoOrderItemsBody">'+items.map(rcoOrderRowMarkup).join('')+'</tbody></table></div></section>'
 
         + '<div class="rco-grid-2">'
@@ -719,6 +776,7 @@
 
   window.rcoSaveRepair = (e) => {
     e.preventDefault(); const f = e.target, v = Object.fromEntries(new FormData(f));
+    if(f.querySelector('.rco-item-photo input:disabled')) return say('Wait for the item photo to finish loading.');
     const c = (db.customers||[]).find(x=>x.id===v.customerId) || {};
     const addChg = n(v.addedMetalCharge), srvChg = n(v.serviceCharge), adv = n(v.advancePaid);
     const total = rbRound(addChg + srvChg), bal = Math.max(0, rbRound(total - adv));
@@ -742,6 +800,7 @@
       balance: bal,
       karigar: String(v.karigar||'').trim(),
       status: v.status || 'Received',
+      photo: rcoItemPhoto(f),
       remarks: String(v.remarks||'').trim()
     });
     rcoState.repairEditId = ''; say('Jewellery repair entry saved.'); render();
@@ -867,6 +926,7 @@
       + '<label class="rco-field"><span>Assigned Goldsmith / Karigar</span><input name="karigar" value="'+esc(cur?.karigar||'')+'"></label>'
       + '<label class="rco-field"><span>Repair Status</span><select name="status">'+opts(['Received','In Workshop','Ready for Delivery','Delivered','Cancelled'], cur?.status||'Received')+'</select></label>'
       + '<label class="rco-field wide"><span>Repair Remarks / Defect Notes</span><input name="remarks" value="'+esc(cur?.remarks||'')+'"></label>'
+      + rcoPhotoMarkup(cur?.photo)
       + '</div><div style="margin-top:10px"><button type="submit" class="primary">Save Repair Ticket</button> '+(cur?'<button type="button" onclick="rcoState.repairEditId=\'\';render()">Cancel</button>':'')+'</div></form></section>'
       + '<section class="panel"><div class="rco-toolbar"><div class="rco-toolbar-left"><h3 style="margin:0">Repair & Service Tickets · '+list.length+' / '+allList.length+'</h3></div>'
       + '<div class="rco-toolbar-right"><input class="rco-search" placeholder="Search Repair No, Customer, Mobile, Karigar..." value="'+esc(rcoState.repairSearch||'')+'" oninput="rcoState.repairSearch=this.value;render()"></div></div>'
