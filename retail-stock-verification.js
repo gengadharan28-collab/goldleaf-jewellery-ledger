@@ -630,7 +630,22 @@ window.rvPrintStockVoucher = function(kind, id, title) {
 
 window.rvExportVouchers = function(kind, name) {
   const lines = [['Date','Voucher No','Direction','Ledger','Team','Counter','Metal','Product','Qty','Gross g','Net g','Purity %','Pure g','Net Amount','Remarks','Status','Cancel Reason']];
-  rvCustomDocs(kind).forEach(r => lines.push([r.date, r.voucherNo, r.direction || '', r.party || '', r.team || '', r.counter || '', r.metal || '', r.product || '', r.pieces || 1, rvF(r.grossWt), rvF(r.netWt), r.purity || '', rvF(r.pureWt), r.charges || 0, r.remarks || '', r.cancelled ? 'Cancelled' : 'Active', r.cancelReason || '']));
+  const detailed = rvDetailedVoucher(kind);
+  if(detailed) lines[0].push('Issue Voucher','Lot Reference','Old Jewel Purchase','Reference','Suspense','Item Subtotal','Hallmark','Labour','Discount','TCS','TDS','Payment Count','Paid','Balance');
+  const issues = kind==='retail-receipt-voucher' ? new Map(rvCustomDocs('retail-issue-voucher').map(issue=>[issue.id,issue.voucherNo])) : new Map();
+  const safe = value => typeof value==='string' && /^(?:\s*[=+@-]|[\t\r\n])/.test(value) ? "'"+value : value;
+  rvCustomDocs(kind).forEach(r => {
+    const line = [r.date, r.voucherNo, r.direction || '', r.party || '', r.team || '', r.counter || '', r.metal || '', r.product || '', r.pieces || 1, rvF(r.grossWt), rvF(r.netWt), r.purity || '', rvF(r.pureWt), r.charges || 0, r.remarks || '', r.cancelled ? 'Cancelled' : 'Active', r.cancelReason || ''];
+    if(detailed){
+      const receipt = kind==='retail-receipt-voucher';
+      const payments = receipt && Array.isArray(r.payments) ? r.payments : [];
+      const paid = Number(payments.reduce((total,payment)=>total+rvNum(payment.amount),0).toFixed(2));
+      line.push(issues.get(r.issueVoucherId)||'',r.lotReference||'',r.oldJewelReference||'',r.voucherReference||'',
+        r.suspense?'Yes':'No',r.subtotal??'',r.hallmark??'',r.labour??'',r.discount??'',r.tcs??'',r.tds??'',
+        receipt?payments.length:'',receipt?paid:'',receipt?Number((rvNum(r.charges)-paid).toFixed(2)):'');
+    }
+    lines.push(line.map(safe));
+  });
   rvCsvDownload(name + '.csv', lines);
 };
 
