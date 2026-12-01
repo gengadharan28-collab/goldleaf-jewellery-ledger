@@ -1535,7 +1535,7 @@ function rcQuoteForm(){
 
     // Mobile Horizontal Pills Row (matches mockup 1 Single-Row POS Strip)
     +'<div class="rc-pos-pills-bar">'
-    +'<button type="button" id="rcPill_oldgold" class="rc-pos-pill '+(hasOldGold?'has-value':'')+'" onclick="rcTogglePosDrawer(\'oldgold\')">'+(oldGoldCredit>0?'🪙 Old Gold ('+rateMoney(oldGoldCredit)+') ▾':'+ Old Gold ▾')+'</button>'
+    +'<button type="button" id="rcPill_oldgold" class="rc-pos-pill '+(hasOldGold?'has-value':'')+'" onclick="rcTogglePosDrawer(\'oldgold\')">'+(oldGoldCredit>0?'🪙 Old ('+rateMoney(oldGoldCredit)+') ▾':'+ Old ▾')+'</button>'
     +'<button type="button" class="rc-pos-pill" aria-expanded="false" data-quote-return aria-controls="glSalesReturnPanel" onclick="rbOpenReturnPanel(this)">+ Sales Return ▾</button>'
     +'<button type="button" id="rcPill_chit" class="rc-pos-pill '+(q?.chitMappingId?'has-value':'')+'" onclick="rcTogglePosDrawer(\'chit\')">'+(q?.chitMappingId?'✓ Chit':'+ Chit')+'</button>'
     +'<button type="button" id="rcPill_gst" class="rc-pos-pill rc-gst-pill '+(quoteGstOn?'active':'')+'" onclick="rcToggleQuoteGST()" aria-pressed="'+quoteGstOn+'"><span>GST '+quoteGstRate+'%</span><span class="rc-gst-toggle-track" aria-hidden="true"><i></i></span></button>'
@@ -1568,7 +1568,7 @@ function rcQuoteForm(){
     +'<button type="button" id="rcOldGoldToggleBtn" class="rc-old-gold-btn '+(hasOldGold?'active':'')+'" onclick="rcToggleOldGold()" aria-expanded="'+(hasOldGold?'true':'false')+'">'
     +'<div class="rc-old-gold-btn-left">'
     +'<span class="rc-old-gold-icon">🪙</span>'
-    +'<span class="rc-old-gold-title">Old Gold Exch.</span>'
+    +'<span class="rc-old-gold-title">Old</span>'
     +'<b id="rcOldGoldBadge" class="rc-old-gold-badge">'+rateMoney(oldGoldCredit)+'</b>'
     +'</div>'
     +'<div class="rc-old-gold-btn-right">'
@@ -3045,10 +3045,10 @@ function rcRecalc(){
     const isOgOpen = document.getElementById('rcPosDrawer_oldgold')?.classList.contains('rc-drawer-open');
     const ogCaret = isOgOpen ? ' ▴' : ' ▾';
     if(goldCredit > 0){
-      pOldGold.textContent = '🪙 Old Gold (' + rateMoney(goldCredit) + ')' + ogCaret;
+      pOldGold.textContent = '🪙 Old (' + rateMoney(goldCredit) + ')' + ogCaret;
       pOldGold.classList.add('has-value');
     } else {
-      pOldGold.textContent = '+ Old Gold' + ogCaret;
+      pOldGold.textContent = '+ Old' + ogCaret;
       pOldGold.classList.remove('has-value');
     }
   }
