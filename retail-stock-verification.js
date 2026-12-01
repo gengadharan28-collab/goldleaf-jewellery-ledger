@@ -348,10 +348,174 @@ window.rvExport = function(scope) {
 };
 
 // ======================== STOCK VOUCHERS (ISSUE / RECEIPT / METAL / STOCK JOURNAL) ========================
+const rvDetailedVoucher = kind => ['retail-issue-voucher','retail-receipt-voucher'].includes(kind);
+function rvVoucherLineMarkup(item = {}){
+  const input = (name,label,value,attrs='') => '<input name="'+name+'" aria-label="'+label+'" value="'+esc(value??'')+'" '+attrs+'>';
+  const grams='type="number" min="0" step=".001" style="width:75px"';
+  const money='type="number" min="0" step=".01" style="width:85px"';
+  return '<tr class="rv-voucher-item">'
+    + '<td>'+input('tagCode','Tag or HUID',item.tagCode,'onchange="rvVoucherLookup(this,this.value)" style="width:110px"')
+    + '<button type="button" title="Scan tag" aria-label="Scan tag" onclick="rvVoucherScan(this)">⌗</button></td>'
+    + '<td>'+input('product','Product',item.product,'list="rvProdDl" required style="width:130px"')+'</td>'
+    + '<td><select name="metal" aria-label="Metal">'+['Gold','Silver','Diamond','Platinum','Other'].map(m=>'<option '+(m===(item.metal||'Gold')?'selected':'')+'>'+m+'</option>').join('')+'</select></td>'
+    + '<td>'+input('alloy','Alloy',item.alloy,'style="width:75px"')+'</td>'
+    + '<td>'+input('pieces','Pieces',item.pieces??1,'type="number" min="1" step="1" required style="width:58px"')+'</td>'
+    + '<td>'+input('grossWt','Gross weight',item.grossWt,grams+' required')+'</td>'
+    + '<td>'+input('stoneWt','Stone weight',item.stoneWt??0,grams)+'</td>'
+    + '<td>'+input('lessWt','Other less weight',item.lessWt??0,grams)+'</td>'
+    + '<td><output data-net>'+rvF(item.netWt??Math.max(0,rvNum(item.grossWt)-rvNum(item.lessWt)-rvNum(item.stoneWt)))+'</output></td>'
+    + '<td>'+input('purity','Touch percent',item.purity??91.6,'type="number" min="0" max="100" step=".001" required style="width:75px"')+'</td>'
+    + '<td><output data-pure>'+rvF(item.pureWt||0)+'</output></td>'
+    + '<td>'+input('wastage','Wastage percent',item.wastage??0,'type="number" min="0" step=".001" style="width:75px"')+'</td>'
+    + '<td>'+input('rate','Metal rate',item.rate??0,money)+'</td>'
+    + '<td>'+input('making','Making charge',item.making??0,money)+'</td>'
+    + '<td>'+input('stoneCharge','Stone charge',item.stoneCharge??0,money)+'</td>'
+    + '<td>'+input('diamondPcs','Diamond pieces',item.diamondPcs??0,'type="number" min="0" step="1" style="width:62px"')+'</td>'
+    + '<td>'+input('diamondCt','Diamond carats',item.diamondCt??0,grams)+'</td>'
+    + '<td>'+input('diamondCharge','Diamond charge',item.diamondCharge??0,money)+'</td>'
+    + '<td>'+input('otherCharge','Other item charge',item.otherCharge??0,money)+'</td>'
+    + '<td><output data-line-amount>'+rateMoney(item.charges??item.otherCharge??0)+'</output></td>'
+    + '<td>'+input('itemRemarks','Item remarks',item.itemRemarks,'style="width:110px"')+'</td>'
+    + '<td><button type="button" aria-label="Remove item" onclick="rvVoucherRemoveLine(this)">×</button></td></tr>';
+}
+function rvVoucherItem(row){
+  const val = name => row.querySelector('[name="'+name+'"]').value.trim();
+  const item = Object.fromEntries(['tagCode','product','metal','alloy','itemRemarks'].map(name=>[name,val(name)]));
+  for(const name of ['pieces','grossWt','stoneWt','lessWt','purity','wastage','rate','making','stoneCharge','diamondPcs','diamondCt','diamondCharge','otherCharge']){
+    item[name]=rvNum(val(name));
+  }
+  item.netWt=Number(Math.max(0,item.grossWt-item.lessWt-item.stoneWt).toFixed(3));
+  item.pureWt=Number((item.netWt*item.purity/100).toFixed(3));
+  item.charges=Number((item.netWt*(1+item.wastage/100)*item.rate+item.making+item.stoneCharge+item.diamondCharge+item.otherCharge).toFixed(2));
+  return item;
+}
+function rvVoucherSettlement(items, values){
+  const subtotal=Number(items.reduce((sum,item)=>sum+item.charges,0).toFixed(2));
+  const hallmark=rvNum(values.hallmark), labour=rvNum(values.labour);
+  const discount=rvNum(values.discount), tcs=rvNum(values.tcs), tds=rvNum(values.tds);
+  const charges=Number((subtotal+hallmark+labour-discount+tcs-tds).toFixed(2));
+  return {subtotal,hallmark,labour,discount,tcs,tds,charges};
+}
+window.rvVoucherRefreshTotals = form => {
+  const output=form.querySelector('[data-voucher-total]');
+  if(!output) return;
+  const items=[...form.querySelectorAll('.rv-voucher-item')].map(row=>{
+    const item=rvVoucherItem(row);
+    row.querySelector('[data-net]').textContent=rvF(item.netWt);
+    row.querySelector('[data-pure]').textContent=rvF(item.pureWt);
+    row.querySelector('[data-line-amount]').textContent=rateMoney(item.charges);
+    return item;
+  });
+  const charges=rvVoucherSettlement(items,Object.fromEntries(new FormData(form))).charges;
+  output.textContent=rateMoney(charges);
+  const paymentSummary=form.querySelector('[data-voucher-payments]');
+  if(paymentSummary){
+    const paid=rvVoucherPayments(form).reduce((total,payment)=>total+payment.amount,0);
+    paymentSummary.textContent='Paid '+rateMoney(paid)+' · Balance '+rateMoney(charges-paid);
+  }
+};
+window.rvVoucherAddLine = button => {
+  button.form.querySelector('.rv-voucher-items').insertAdjacentHTML('beforeend',rvVoucherLineMarkup());
+  rvVoucherRefreshTotals(button.form);
+};
+window.rvVoucherRemoveLine = button => {
+  const row=button.closest('tr'), form=button.form;
+  if(row.parentElement.children.length===1) return say('Keep at least one voucher item.');
+  row.remove();
+  rvVoucherRefreshTotals(form);
+};
+window.rvVoucherLookup = (field,code) => {
+  const clean=String(code||'').trim();
+  if(!clean) return;
+  const tag=rcDocs('retail-tagging').find(item=>[item.tagCode,item.huid].some(id=>String(id||'').trim().toLowerCase()===clean.toLowerCase()));
+  if(!tag) return say('Tag not found. You can enter the item manually.');
+  const row=field.closest('tr');
+  const values={tagCode:tag.tagCode,product:tag.product,metal:tag.metalType,pieces:rvQty(tag),grossWt:tag.grossWeight,stoneWt:tag.stoneWeight,lessWt:tag.lessWeight};
+  for(const [name,value] of Object.entries(values)){
+    if(value!==undefined && value!==null) row.querySelector('[name="'+name+'"]').value=value;
+  }
+  rvVoucherRefreshTotals(field.form);
+};
+window.rvVoucherScan = button => {
+  if(typeof window.openQrScanner!=='function') return say('Enter the tag code in the item row.');
+  const field=button.closest('tr').querySelector('[name="tagCode"]');
+  window.openQrScanner({title:'Scan voucher item tag',onScan:code=>{
+    if(!field.isConnected) return;
+    field.value=code;
+    rvVoucherLookup(field,code);
+  }});
+};
+function rvVoucherPaymentMarkup(payment = {}){
+  return '<tr class="rv-voucher-payment">'
+    + '<td><select name="paymentType" aria-label="Payment type">'+['Cash','Bank Transfer','UPI','Card','Cheque'].map(type=>'<option '+(type===payment.type?'selected':'')+'>'+type+'</option>').join('')+'</select></td>'
+    + '<td><input name="paymentAccount" aria-label="Cash or bank account" value="'+esc(payment.account||'')+'"></td>'
+    + '<td><input name="paymentAmount" aria-label="Payment amount" type="number" min=".01" step=".01" required value="'+esc(payment.amount??'')+'"></td>'
+    + '<td><input name="paymentReference" aria-label="Payment reference" value="'+esc(payment.reference||'')+'"></td>'
+    + '<td><button type="button" aria-label="Remove payment" onclick="rvVoucherRemovePayment(this)">×</button></td></tr>';
+}
+function rvVoucherPayments(form){
+  return [...form.querySelectorAll('.rv-voucher-payment')].map(row=>{
+    const get=name=>row.querySelector('[name="'+name+'"]').value.trim();
+    return {type:get('paymentType'),account:get('paymentAccount'),amount:rvNum(get('paymentAmount')),reference:get('paymentReference')};
+  });
+}
+window.rvVoucherAddPayment = button => {
+  button.form.querySelector('.rv-voucher-payments').insertAdjacentHTML('beforeend',rvVoucherPaymentMarkup());
+  rvVoucherRefreshTotals(button.form);
+};
+window.rvVoucherRemovePayment = button => {
+  const form=button.form;
+  button.closest('tr').remove();
+  rvVoucherRefreshTotals(form);
+};
+function rvVoucherDetailedFields(kind, record, products){
+  const ed=record||{};
+  const number=(name,label)=>'<label>'+label+'<input type="number" min="0" step=".01" name="'+name+'" value="'+esc(ed[name]??0)+'"></label>';
+  const ref=(name,label)=>'<label>'+label+'<input name="'+name+'" value="'+esc(ed[name]||'')+'"></label>';
+  const isReceipt=kind==='retail-receipt-voucher';
+  return (isReceipt
+    ? '<label>Issue voucher<select name="issueVoucherId"><option value="">Select issue voucher</option>'
+      + rvCustomDocs('retail-issue-voucher').filter(v=>!v.cancelled||v.id===ed.issueVoucherId)
+        .map(v=>'<option value="'+esc(v.id)+'" '+(v.id===ed.issueVoucherId?'selected':'')+'>'+esc(v.voucherNo||v.id)+'</option>').join('')
+      + '</select></label>'+ref('lotReference','Lot number')
+    : ref('oldJewelReference','Old jewel purchase number'))
+    + ref('voucherReference','Reference')
+    + '<label><input type="checkbox" name="suspense" '+(ed.suspense?'checked':'')+'> Suspense transaction</label>'
+    + '<datalist id="rvProdDl">'+products.map(p=>'<option value="'+esc(p)+'">').join('')+'</datalist>'
+    + '<section class="rc-wide"><div class="rc-section-title"><h3>Voucher items</h3><button type="button" onclick="rvVoucherAddLine(this)">+ Item</button></div>'
+    + '<div class="table" style="max-width:100%;overflow-x:auto"><table style="width:max-content;min-width:100%;white-space:nowrap"><thead><tr>'
+    + ['Tag / Scan','Product','Metal','Alloy','Pcs','Gross g','Stone g','Other less g','Net g','Touch %','Pure g','Wastage %','Rate ₹/g','Making ₹','Stone ₹','Dia pcs','Dia ct','Diamond ₹','Other ₹','Total ₹','Remarks','Actions'].map(label=>'<th>'+label+'</th>').join('')
+    + '</tr></thead><tbody class="rv-voucher-items">'+(ed.items?.length?ed.items:[{...ed,otherCharge:Math.max(0,rvNum(ed.charges))}]).map(rvVoucherLineMarkup).join('')+'</tbody></table></div></section>'
+    + number('hallmark','Hallmark charge ₹')+number('labour','Labour charge ₹')+number('discount','Discount ₹')
+    + number('tcs','TCS ₹')+number('tds','TDS ₹')
+    + '<strong>Net amount <output data-voucher-total>'+rateMoney(ed.charges||0)+'</output></strong>'
+    + (isReceipt ? '<section class="rc-wide"><div class="rc-section-title"><h3>Payments</h3><button type="button" onclick="rvVoucherAddPayment(this)">+ Payment</button></div>'
+      + '<div class="table" style="max-width:100%;overflow-x:auto"><table><thead><tr><th>Type</th><th>Cash / Bank</th><th>Amount</th><th>Reference</th><th>Actions</th></tr></thead>'
+      + '<tbody class="rv-voucher-payments">'+(ed.payments||[]).map(rvVoucherPaymentMarkup).join('')+'</tbody></table></div>'
+      + '<output data-voucher-payments>'+esc('Paid '+rateMoney(ed.paid||0)+' · Balance '+rateMoney(rvNum(ed.charges)-rvNum(ed.paid)))+'</output></section>' : '');
+}
+
 window.rvSaveStockVoucher = function(e, kind, prefix, label) {
   e.preventDefault(); const f = e.target; if (!f.reportValidity()) return;
   const v = Object.fromEntries(new FormData(f));
   const old = rvVoucherState.editId ? rvCustomDocs(kind).find(x => x.id === rvVoucherState.editId) : null;
+  const detailed = rvDetailedVoucher(kind);
+  const items = detailed ? [...f.querySelectorAll('.rv-voucher-item')].map(rvVoucherItem) : [];
+  if(detailed && (!items.length || items.some(item=>!item.product || item.grossWt < item.lessWt+item.stoneWt))){
+    return say('Enter each product and make sure deductions do not exceed its gross weight.');
+  }
+  const sum = name => Number(items.reduce((total,item)=>total+item[name],0).toFixed(3));
+  const payments = kind==='retail-receipt-voucher' ? rvVoucherPayments(f) : [];
+  const paid = Number(payments.reduce((total,payment)=>total+payment.amount,0).toFixed(2));
+  const detail = detailed ? {
+    items, payments, paid, ...rvVoucherSettlement(items,v), suspense:v.suspense==='on',
+    issueVoucherId:String(v.issueVoucherId||''), lotReference:String(v.lotReference||'').trim(),
+    oldJewelReference:String(v.oldJewelReference||'').trim(), voucherReference:String(v.voucherReference||'').trim(),
+    product:items.map(item=>item.product).join(', '), metal:items[0].metal,
+    tagCode:items.map(item=>item.tagCode).filter(Boolean).join(', '),
+    pieces:sum('pieces'), grossWt:sum('grossWt'), lessWt:sum('lessWt')+sum('stoneWt'),
+    netWt:sum('netWt'), pureWt:sum('pureWt'), purity:sum('netWt')?Number((sum('pureWt')/sum('netWt')*100).toFixed(3)):0
+  } : {};
   rvVoucherState.showForm = false;
   rvVoucherState.editId = '';
   rvSaveCustomDoc(kind, {
@@ -379,7 +543,8 @@ window.rvSaveStockVoucher = function(e, kind, prefix, label) {
     charges: rvNum(v.charges),
     remarks: String(v.remarks || '').trim(),
     cancelled: old?.cancelled || false,
-    cancelReason: old?.cancelReason || ''
+    cancelReason: old?.cancelReason || '',
+    ...detail
   }, label);
 };
 
@@ -400,7 +565,7 @@ window.rvToggleVoucherCol = function(col, checked) {
 window.rvPrintStockVoucher = function(kind, id, title) {
   const r = rvCustomDocs(kind).find(x => x.id === id);
   if (!r) return;
-  const rows = [[r.product || 'Jewellery', r.metal || 'Gold', String(r.pieces || 1), rvF(r.grossWt) + ' g', rvF(r.netWt) + ' g', (r.purity || 91.6) + '%', rvF(r.pureWt) + ' g', rateMoney(r.charges || 0)]];
+  const rows = (r.items?.length?r.items:[r]).map(item=>[item.product||'Jewellery',item.metal||'Gold',String(item.pieces||1),rvF(item.grossWt)+' g',rvF(item.netWt)+' g',(item.purity??91.6)+'%',rvF(item.pureWt)+' g',rateMoney(item.charges||0)]);
   if (r.targetProduct) rows.push(['Output: ' + r.targetProduct, r.metal || 'Gold', '—', '—', rvF(r.targetWt) + ' g', '—', '—', '—']);
   pdfPrintModel({
     kind: 'ledger', retail: true, title: title.toUpperCase(),
@@ -429,13 +594,15 @@ function rvVoucherView(kind, title, prefix) {
   if (rvVoucherState.showForm || rvVoucherState.editId) {
     const ed = rvVoucherState.editId ? all.find(x => x.id === rvVoucherState.editId) : null;
     return '<section class="panel"><div class="rc-section-title"><div><h2>' + esc(title) + ' :: ' + (ed ? 'Edit (' + esc(ed.voucherNo) + ')' : 'Create') + '</h2><p class="muted">Track smith, karigar, counter, bullion and jobwork stock movements.</p></div><button type="button" onclick="rvVoucherState.showForm=false;rvVoucherState.editId=\'\';rvRefreshStockHub()">← Back to Lists</button></div>'
-      + '<form class="rc-grid" onsubmit="rvSaveStockVoucher(event,\'' + kind + '\',\'' + prefix + '\',\'' + title + '\')">'
+      + '<form class="rc-grid" oninput="rvVoucherRefreshTotals(this)" onsubmit="rvSaveStockVoucher(event,\'' + kind + '\',\'' + prefix + '\',\'' + title + '\')">'
       + '<label>Voucher No.<input name="voucherNo" placeholder="Auto" value="' + esc(ed?.voucherNo || '') + '"></label>'
       + '<label>Date *<input type="date" name="date" required value="' + esc(ed?.date || rvToday()) + '"></label>'
       + (isMetal ? '<label>Direction<select name="direction"><option ' + (ed?.direction !== 'Metal Receipt' ? 'selected' : '') + '>Metal Issue</option><option ' + (ed?.direction === 'Metal Receipt' ? 'selected' : '') + '>Metal Receipt</option></select></label>' : '')
       + '<label>' + (kind.includes('issue') ? 'Ledger / Issue To' : kind.includes('receipt') ? 'Ledger / Received From' : isJournal ? 'Counter / Workshop' : 'Ledger / Visitor') + ' *<input name="party" required list="rvPartiesDl" value="' + esc(ed?.party || '') + '" placeholder="Ledger, smith or counter"><datalist id="rvPartiesDl">' + parties.map(p => '<option value="' + esc(p) + '">').join('') + '</datalist></label>'
       + '<label>Counter<input name="counter" list="rvCtrDl" value="' + esc(ed?.counter || '') + '" placeholder="Counter"><datalist id="rvCtrDl">' + counters.map(c => '<option value="' + esc(c) + '">').join('') + '</datalist></label>'
       + '<label>Team / Staff<input name="team" list="rvTeamDl" value="' + esc(ed?.team || '') + '" placeholder="Team / employee"><datalist id="rvTeamDl">' + teams.map(t => '<option value="' + esc(t) + '">').join('') + '</datalist></label>'
+      + (rvDetailedVoucher(kind) ? rvVoucherDetailedFields(kind,ed,prods)
+      : (
       + '<label>Ornament / Metal<select name="metal">' + ['Gold','Silver','Diamond','Platinum'].map(m => '<option ' + (ed?.metal === m ? 'selected' : '') + '>' + m + '</option>').join('') + '</select></label>'
       + '<label>' + (isJournal ? 'Source Product' : 'Product / Bullion') + ' *<input name="product" required list="rvProdDl" value="' + esc(ed?.product || '') + '" placeholder="Select or type"><datalist id="rvProdDl">' + prods.map(p => '<option value="' + esc(p) + '">').join('') + '</datalist></label>'
       + (isMetal ? '<label>Tag Code<input name="tagCode" value="' + esc(ed?.tagCode || '') + '"></label><label>HUID<input name="huid" value="' + esc(ed?.huid || '') + '"></label><label>HSN<input name="hsn" value="' + esc(ed?.hsn || '7113') + '"></label>' : '')
@@ -446,6 +613,7 @@ function rvVoucherView(kind, title, prefix) {
       + '<label>Touch / Purity %<input type="number" name="purity" min="1" max="100" step=".01" value="' + (ed?.purity || 91.6) + '"></label>'
       + (isJournal ? '<label>Target Product / Output<input name="targetProduct" list="rvProdDl" value="' + esc(ed?.targetProduct || '') + '" placeholder="Converted product"></label><label>Target Output Wt (g)<input type="number" name="targetWt" step=".001" value="' + (ed?.targetWt || '') + '"></label>' : '')
       + '<label>Net Amount / Charges ₹<input type="number" name="charges" min="0" step=".01" value="' + (ed?.charges || 0) + '"></label>'
+      ))
       + '<label class="rc-wide">Remarks / Reference<input name="remarks" value="' + esc(ed?.remarks || '') + '"></label>'
       + '<div class="rc-actions rc-wide"><button type="button" onclick="rvVoucherState.showForm=false;rvVoucherState.editId=\'\';rvRefreshStockHub()">Cancel</button> <button class="primary" type="submit">Save ' + esc(title) + '</button></div></form></section>';
   }
