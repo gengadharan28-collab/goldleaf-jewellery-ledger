@@ -929,14 +929,17 @@
     const r = docs('retail-repair').find(x=>x.id===id);
     if(!r) return say('Repair ticket not found.');
     const cust = (db.customers||[]).find(c=>c.id===r.customerId) || {};
-    const receipts = rcoRepairReceipts(r);
+    const fields = typeof pdfConfig==='function' ? pdfConfig('retail').repairReceiptFields : null;
+    const show = field => !Array.isArray(fields) || fields.includes(field);
+    const receipts = show('payments') ? rcoRepairReceipts(r) : [];
+    const contact = [r.contactPerson,r.contactMobile].filter(Boolean).join(' / ');
     const totals = [
       ['Service / Labour Charge', rateMoney(r.serviceCharge)],
       ...(n(r.addedMetalCharge) > 0 ? [['Added Metal Charge (' + fmt(r.addedWt) + ' g)', rateMoney(r.addedMetalCharge)]] : []),
       ['Total Repair Charge', rateMoney(r.totalCharge), true],
       ...receipts.map((payment,index)=>[
         'Payment '+(index+1)+(payment.type && payment.type!=='Unspecified'?' · '+payment.type:'')
-          +(payment.card?' · '+payment.card:'')+(payment.reference?' · Ref '+payment.reference:''),
+          +(payment.card?' · '+payment.card:'')+(show('paymentReferences') && payment.reference?' · Ref '+payment.reference:''),
         rateMoney(payment.amount)
       ]),
       ['Total Paid', rateMoney(r.advancePaid)],
@@ -954,10 +957,11 @@
       customerState: cust.state || 'TAMIL NADU',
       reference: r.repairNo,
       date: r.date,
-      deliveryDate: r.deliveryDate,
-      notes: [r.dueDate ? 'Due date: ' + r.dueDate : '',
-        [r.contactPerson,r.contactMobile].filter(Boolean).join(' / ') ? 'Repair contact: ' + [r.contactPerson,r.contactMobile].filter(Boolean).join(' / ') : '',
-        r.karigar ? 'Karigar: ' + r.karigar : '', r.remarks].filter(Boolean).join(' · '),
+      deliveryDate: show('deliveryDate') ? r.deliveryDate : '',
+      notes: [show('dueDate') && r.dueDate ? 'Due date: ' + r.dueDate : '',
+        show('contact') && contact ? 'Repair contact: ' + contact : '',
+        show('remarks') && r.karigar ? 'Karigar: ' + r.karigar : '',
+        show('remarks') ? r.remarks : ''].filter(Boolean).join(' · '),
       netAmount: r.totalCharge,
       invoiceItems: rcoRepairItems(r).map(item=>({
         product: (item.item || 'Jewellery Ornament') + ' (' + (item.serviceType || 'Repair') + ')',
@@ -970,7 +974,7 @@
         makingTotal: rbRound(n(item.serviceCharge) + n(item.addedMetalCharge)),
         wastage: 0,
         subtotal: rbRound(n(item.serviceCharge) + n(item.addedMetalCharge)),
-        notes: item.itemRemarks || ''
+        notes: show('remarks') ? item.itemRemarks || '' : ''
       })),
       totals
     };
