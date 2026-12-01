@@ -925,11 +925,7 @@
     });
     rcoState.repairEditId = ''; say('Jewellery repair entry saved.'); render();
   };
-  window.rcoPrintRepairPdf = (id) => {
-    const r = docs('retail-repair').find(x=>x.id===id);
-    if(!r) return say('Repair ticket not found.');
-    const cust = (db.customers||[]).find(c=>c.id===r.customerId) || {};
-    const fields = typeof pdfConfig==='function' ? pdfConfig('retail').repairReceiptFields : null;
+  window.rcoRepairReceiptModel = (r, fields, cust = {}) => {
     const show = field => !Array.isArray(fields) || fields.includes(field);
     const receipts = show('payments') ? rcoRepairReceipts(r) : [];
     const contact = [r.contactPerson,r.contactMobile].filter(Boolean).join(' / ');
@@ -945,7 +941,7 @@
       ['Total Paid', rateMoney(r.advancePaid)],
       ['Balance Due', rateMoney(r.balance), true]
     ];
-    const model = {
+    return {
       kind: 'order',
       retail: true,
       title: 'JEWELLERY REPAIR RECEIPT',
@@ -978,7 +974,13 @@
       })),
       totals
     };
-    if(typeof pdfPrintModel === 'function') pdfPrintModel(model, 'retail', 'classic');
+  };
+  window.rcoPrintRepairPdf = (id) => {
+    const r = docs('retail-repair').find(x=>x.id===id);
+    if(!r) return say('Repair ticket not found.');
+    const cust = (db.customers||[]).find(c=>c.id===r.customerId) || {};
+    const fields = typeof pdfConfig==='function' ? pdfConfig('retail').repairReceiptFields : null;
+    if(typeof pdfPrintModel === 'function') pdfPrintModel(window.rcoRepairReceiptModel(r,fields,cust), 'retail', 'classic');
     else say('Print module not ready.');
   };
   window.rcoConvertRepairToBill = (id) => {
