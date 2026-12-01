@@ -393,8 +393,10 @@ function rvVoucherSettlement(items, values){
   const subtotal=Number(items.reduce((sum,item)=>sum+item.charges,0).toFixed(2));
   const hallmark=rvNum(values.hallmark), labour=rvNum(values.labour);
   const discount=rvNum(values.discount), tcs=rvNum(values.tcs), tds=rvNum(values.tds);
-  const charges=Number((subtotal+hallmark+labour-discount+tcs-tds).toFixed(2));
-  return {subtotal,hallmark,labour,discount,tcs,tds,charges};
+  const cgst=rvNum(values.cgst), sgst=rvNum(values.sgst), igst=rvNum(values.igst);
+  const roundOff=rvNum(values.roundOff);
+  const charges=Number((subtotal+hallmark+labour-discount+cgst+sgst+igst+tcs-tds+roundOff).toFixed(2));
+  return {subtotal,hallmark,labour,discount,cgst,sgst,igst,tcs,tds,roundOff,charges};
 }
 window.rvVoucherRefreshTotals = form => {
   const output=form.querySelector('[data-voucher-total]');
@@ -508,6 +510,8 @@ function rvVoucherDetailedFields(kind, record, products){
     + '</tr></thead><tbody class="rv-voucher-items">'+(ed.items?.length?ed.items:[{...ed,otherCharge:Math.max(0,rvNum(ed.charges))}]).map(rvVoucherLineMarkup).join('')+'</tbody></table></div></section>'
     + number('hallmark','Hallmark charge ₹')+number('labour','Labour charge ₹')+number('discount','Discount ₹')
     + number('tcs','TCS ₹')+number('tds','TDS ₹')
+    + (isReceipt ? number('cgst','CGST ₹')+number('sgst','SGST ₹')+number('igst','IGST ₹')
+      + '<label>Round-off adjustment ₹<input type="number" step=".01" name="roundOff" value="'+esc(ed.roundOff??0)+'"></label>' : '')
     + '<strong>Net amount <output data-voucher-total>'+rateMoney(ed.charges||0)+'</output></strong>'
     + (isReceipt ? '<section class="rc-wide"><div class="rc-section-title"><h3>Payments</h3><button type="button" onclick="rvVoucherAddPayment(this)">+ Payment</button></div>'
       + '<div class="table" style="max-width:100%;overflow-x:auto"><table><thead><tr><th>Type</th><th>Cash / Bank</th><th>Amount</th><th>Reference</th><th>Actions</th></tr></thead>'
@@ -605,7 +609,7 @@ window.rvPrintStockVoucher = function(kind, id, title) {
   const totals = [['Net Weight',rvF(r.netWt)+' g',true],['Pure Weight',rvF(r.pureWt)+' g']];
   if(detailed && r.items?.length){
     totals.push(['Item subtotal',rateMoney(r.subtotal)]);
-    for(const [field,label,sign] of [['hallmark','Hallmark',1],['labour','Labour',1],['discount','Discount',-1],['tcs','TCS',1],['tds','TDS',-1]]){
+    for(const [field,label,sign] of [['hallmark','Hallmark',1],['labour','Labour',1],['discount','Discount',-1],['cgst','CGST',1],['sgst','SGST',1],['igst','IGST',1],['tcs','TCS',1],['tds','TDS',-1],['roundOff','Round-off',1]]){
       if(rvNum(r[field])) totals.push([label,rateMoney(sign*rvNum(r[field]))]);
     }
   }
@@ -631,7 +635,7 @@ window.rvPrintStockVoucher = function(kind, id, title) {
 window.rvExportVouchers = function(kind, name) {
   const lines = [['Date','Voucher No','Direction','Ledger','Team','Counter','Metal','Product','Qty','Gross g','Net g','Purity %','Pure g','Net Amount','Remarks','Status','Cancel Reason']];
   const detailed = rvDetailedVoucher(kind);
-  if(detailed) lines[0].push('Issue Voucher','Lot Reference','Old Jewel Purchase','Reference','Suspense','Item Subtotal','Hallmark','Labour','Discount','TCS','TDS','Payment Count','Paid','Balance');
+  if(detailed) lines[0].push('Issue Voucher','Lot Reference','Old Jewel Purchase','Reference','Suspense','Item Subtotal','Hallmark','Labour','Discount','TCS','TDS','CGST','SGST','IGST','Round-off','Payment Count','Paid','Balance');
   const issues = kind==='retail-receipt-voucher' ? new Map(rvCustomDocs('retail-issue-voucher').map(issue=>[issue.id,issue.voucherNo])) : new Map();
   const safe = value => typeof value==='string' && /^(?:\s*[=+@-]|[\t\r\n])/.test(value) ? "'"+value : value;
   rvCustomDocs(kind).forEach(r => {
@@ -642,6 +646,7 @@ window.rvExportVouchers = function(kind, name) {
       const paid = Number(payments.reduce((total,payment)=>total+rvNum(payment.amount),0).toFixed(2));
       line.push(issues.get(r.issueVoucherId)||'',r.lotReference||'',r.oldJewelReference||'',r.voucherReference||'',
         r.suspense?'Yes':'No',r.subtotal??'',r.hallmark??'',r.labour??'',r.discount??'',r.tcs??'',r.tds??'',
+        receipt?r.cgst??'':'',receipt?r.sgst??'':'',receipt?r.igst??'':'',receipt?r.roundOff??'':'',
         receipt?payments.length:'',receipt?paid:'',receipt?Number((rvNum(r.charges)-paid).toFixed(2)):'');
     }
     lines.push(line.map(safe));
