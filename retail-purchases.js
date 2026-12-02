@@ -432,7 +432,16 @@ function rpReturnRoundOff(amount,mode){
   const rounded=mode==='nearest'?Math.round(amount):mode==='up'?Math.ceil(amount):mode==='down'?Math.floor(amount):amount;
   return rbRound(rounded-amount);
 }
+function rpReturnTaxError(tax,credit){
+  if(!tax)return '';
+  const {cgst,sgst,igst}=tax;
+  if([cgst,sgst,igst].some(value=>!Number.isFinite(value)||value<0))return 'Enter valid non-negative return GST amounts.';
+  if(igst>0&&(cgst>0||sgst>0))return 'Use IGST or CGST and SGST for a return.';
+  if(rbRound(cgst+sgst+igst)>credit)return 'The GST breakdown cannot exceed the final return credit.';
+  return '';
+}
 function rpReturnSourceTaxRows(d){
+  if(d.returnTax)return [['CGST included in credit',rateMoney(d.returnTax.cgst)],['SGST included in credit',rateMoney(d.returnTax.sgst)],['IGST included in credit',rateMoney(d.returnTax.igst)]];
   const source=rpDocs().find(doc=>doc.id===d.sourceId);
   if(!source)return [];
   const lines=d.returnLines||[d];
@@ -481,6 +490,11 @@ function rpReturnView(doc={},kind){
     +rbInput('Return credit · ₹ *','creditAmount',(doc.returnBaseFirstCredit??(doc.returnLines?.[0]||doc).creditAmount)||'','number','min="0" step=".01" required')
     +(kind==='purchase-return'?'<div class="rb-wide" id="rpExtraReturns">'+(doc.returnLines||[]).slice(1).map(line=>rpExtraReturnRow(source,line)).join('')+'</div><button type="button" onclick="rpAddReturnLine(this.form)">＋ Add return item</button>':'')
     +(kind==='purchase-return'?'<label class="rb-field"><span>Return round off</span><select name="returnRoundMode">'+rbOptions(['none','nearest','down','up'],doc.returnRoundMode||'none')+'</select></label>':'')
+    +(kind==='purchase-return'?'<fieldset class="rb-wide"><legend>GST included in return credit</legend><div class="rb-record-grid">'
+      +rbInput('CGST · ₹','returnCgst',doc.returnTax?.cgst??'','number','min="0" step=".01"')
+      +rbInput('SGST · ₹','returnSgst',doc.returnTax?.sgst??'','number','min="0" step=".01"')
+      +rbInput('IGST · ₹','returnIgst',doc.returnTax?.igst??'','number','min="0" step=".01"')
+      +'</div><p class="hint">Optional breakdown of the final return credit. Leave all fields blank to show the original bill share.</p></fieldset>':'')
     +rbInput('Supplier refund received · ₹','refundReceived',doc.refundReceived||0,'number','min="0" step=".01"')
     +rbInput('Reason','reason',doc.reason||'')
     +'<p class="hint rb-wide" id="rpReturnLimit">Select the original record to see remaining return quantity and value.</p>'
@@ -722,6 +736,9 @@ function rpReadDocument(form){
     const first=Object.assign({},base,{sourceId,sourceItemId,returnQuantity:limit?.byQty?quantity:0,returnWeight:weight,creditAmount:rbRound(n(f.creditAmount.value)),refundReceived:rbRound(n(f.refundReceived.value)),goldCredit:limit?.source.basis==='metal'&&limit.item.metal==='Gold'?rbGrams(pure):0,silverCredit:limit?.source.basis==='metal'&&limit.item.metal==='Silver'?rbGrams(pure):0,product:limit?.item.product||'',reason:f.reason.value.trim(),basis:limit?.source.basis||'amount'});
     const extra=[...form.querySelectorAll('[data-extra-return]')];
     const returnRoundMode=f.returnRoundMode?.value||'none';
+    if([f.returnCgst,f.returnSgst,f.returnIgst].some(field=>field?.value!==undefined&&field.value!=='')){
+      first.returnTax={cgst:n(f.returnCgst.value),sgst:n(f.returnSgst.value),igst:n(f.returnIgst.value)};
+    }
     if(!extra.length&&returnRoundMode==='none')return first;
     const lines=[{sourceItemId,returnQuantity:first.returnQuantity,returnWeight:first.returnWeight,creditAmount:first.creditAmount,goldCredit:first.goldCredit,silverCredit:first.silverCredit,product:first.product}];
     for(const row of extra){
@@ -861,12 +878,14 @@ function rpValidate(d){
     return '';
   }
   if(['purchase-return','old-return'].includes(d.kind)){
+    const taxError=rpReturnTaxError(d.returnTax,d.creditAmount);
+    if(taxError)return taxError;
     if(d.kind==='purchase-return'&&d.returnLines?.length){
       const seen=new Set();
       for(const line of d.returnLines){
         if(seen.has(line.sourceItemId))return 'Select each original item only once.';
         seen.add(line.sourceItemId);
-        const error=rpValidate({...d,...line,returnLines:null,refundReceived:0});
+        const error=rpValidate({...d,...line,returnLines:null,returnTax:null,refundReceived:0});
         if(error)return error;
       }
       return d.refundReceived<0||d.refundReceived>d.creditAmount+.01?'Refund cannot exceed the return credit.':'';
