@@ -4683,3 +4683,346 @@ body.dark .rb-total-history tbody tr:last-child {
  html body #rpDocumentForm #rpItemsTable .rp-item-detail-row>td{display:block!important}
  html body #rpDocumentForm #rpItemsTable .rp-item-detail-row>td::before{content:none!important}
 }
+
+/* ==========================================================================
+   v2.16.1 Purchase Inward Alignment & Item Details Polish (Desktop + Mobile)
+   ========================================================================== */
+@media screen {
+  #rpDocumentForm.rp-form {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+    min-width: 0;
+  }
+  #rpDocumentForm .rp-items-fullwidth-wrap {
+    width: 100%;
+    min-width: 0;
+  }
+  #rpDocumentForm .rp-items-fullwidth-wrap > .panel.rb-items {
+    margin: 0 !important;
+    padding: 14px !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  #rpDocumentForm .rp-items-fullwidth-wrap .rb-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px !important;
+  }
+  #rpDocumentForm .rp-huid-scan-wrap {
+    display: flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  #rpDocumentForm .rp-huid-scan-wrap > input {
+    flex: 1 1 auto !important;
+    min-width: 88px !important;
+    max-width: none !important;
+  }
+  #rpDocumentForm .rp-huid-scan-wrap > .rp-row-qr-btn {
+    flex: 0 0 34px !important;
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    min-height: 34px !important;
+    padding: 0 !important;
+    display: inline-grid !important;
+    place-items: center !important;
+    border-radius: 7px !important;
+    background: #143d2b !important;
+    border: 1px solid #c89d3c !important;
+    color: #f7eed6 !important;
+  }
+  #rpDocumentForm .rp-huid-scan-wrap > .rp-row-qr-btn:hover {
+    background: #1b4d37 !important;
+    color: #fff !important;
+  }
+
+  /* Controls & Settlement Alignment */
+  #rpDocumentForm .rp-controls {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px !important;
+  }
+  #rpDocumentForm .rp-controls .rb-discount-controls {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    width: 100% !important;
+    align-items: end !important;
+  }
+  #rpDocumentForm .rp-controls .pdf-checkbox {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 7px !important;
+    min-height: 28px !important;
+    margin: 0 !important;
+    cursor: pointer;
+  }
+  #rpDocumentForm .rp-controls .pdf-checkbox input[type="checkbox"] {
+    width: 16px !important;
+    height: 16px !important;
+    min-width: 16px !important;
+    min-height: 16px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    flex: 0 0 16px !important;
+  }
+  #rpDocumentForm .rp-gst-flags-row {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 8px 18px !important;
+    padding: 7px 11px !important;
+    border-radius: 8px !important;
+    background: var(--erp-soft-2, #faf6ed) !important;
+    border: 1px solid var(--line, #e4ddd0) !important;
+  }
+  #rpDocumentForm .rp-multimode-head {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    gap: 4px 10px !important;
+    margin-bottom: 8px !important;
+  }
+  #rpDocumentForm .rp-multimode-tag {
+    font-size: 10.5px !important;
+    font-weight: 650 !important;
+    padding: 2px 8px !important;
+    border-radius: 999px !important;
+    background: rgba(189, 151, 97, 0.16) !important;
+    color: var(--erp-accent, #8b6839) !important;
+    white-space: nowrap !important;
+  }
+  html[data-theme="dark"] #rpDocumentForm .rp-gst-flags-row {
+    background: #1e2522 !important;
+    border-color: #3a423e !important;
+  }
+  html[data-theme="dark"] #rpDocumentForm .rp-item-details > .rp-detail-grid {
+    background: #1f2523 !important;
+    border-color: #3a423e !important;
+  }
+  html[data-theme="dark"] #rpDocumentForm .rp-lot-label {
+    background: #272e2b !important;
+    border-color: #454d49 !important;
+  }
+}
+
+@media screen and (min-width: 761px) {
+  #rpDocumentForm .rp-document-columns.rp-invoice-settlement-cols {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.2fr) minmax(380px, 1fr) !important;
+    gap: 14px !important;
+    align-items: start !important;
+  }
+  #rpDocumentForm .rb-item-scroll {
+    width: 100% !important;
+    max-height: none !important;
+    overflow-x: auto !important;
+    overflow-y: visible !important;
+    border: 1px solid var(--line, #e2dcd2) !important;
+    border-radius: 10px !important;
+    background: var(--white, #fff) !important;
+    scrollbar-width: thin;
+  }
+  #rpDocumentForm #rpItemsTable.rp-items-table {
+    table-layout: auto !important;
+    width: max-content !important;
+    min-width: 100% !important;
+    border-collapse: collapse !important;
+  }
+  #rpDocumentForm #rpItemsTable.rp-items-table thead th {
+    white-space: nowrap !important;
+    padding: 9px 8px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    background: var(--erp-soft, #f4f0e7) !important;
+    border: 1px solid var(--line, #e2dcd2) !important;
+  }
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child > td {
+    padding: 6px 6px !important;
+    vertical-align: middle !important;
+    white-space: nowrap !important;
+    border: 1px solid var(--line, #e6e0d5) !important;
+  }
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child input:not([type="checkbox"]),
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child select {
+    min-height: 36px !important;
+    height: 36px !important;
+    padding: 5px 8px !important;
+    border-radius: 7px !important;
+    font-variant-numeric: tabular-nums;
+  }
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child input[type="number"] {
+    text-align: right;
+  }
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child output {
+    display: block;
+    min-height: 36px;
+    line-height: 24px;
+    padding: 5px 8px;
+    border-radius: 7px;
+    background: var(--erp-soft-2, #faf6ed);
+    border: 1px dashed var(--line, #dbd3c3);
+    font-weight: 600;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  html[data-theme="dark"] #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child output {
+    background: #1f2523;
+    border-color: #3f4743;
+  }
+
+  /* Well-proportioned column widths for Purchase Inward (20 columns) */
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(1),
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(1) { width: 38px; min-width: 38px; text-align: center !important; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(2),
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(2) { min-width: 185px; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(3),
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(3) { min-width: 158px; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(4),
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(4) { min-width: 92px; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(5),
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(5) { min-width: 68px; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(n+6):nth-child(-n+13),
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(n+6):nth-child(-n+13) { min-width: 92px; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(14),
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(14) { min-width: 112px; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(15),
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(15) { min-width: 96px; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(n+16):nth-child(-n+18),
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(n+16):nth-child(-n+18) { min-width: 96px; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(19),
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(19) { min-width: 122px; text-align: right !important; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(20),
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(20) { width: 42px; min-width: 42px; text-align: center !important; }
+
+  /* Old Jewel Purchase & Bill Entry column proportions */
+  #rpDocumentForm[data-kind="old-purchase"] #rpItemsTable th:nth-child(2),
+  #rpDocumentForm[data-kind="old-purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(2),
+  #rpDocumentForm[data-kind="bill-entry"] #rpItemsTable th:nth-child(2),
+  #rpDocumentForm[data-kind="bill-entry"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(2) { min-width: 195px; }
+  #rpDocumentForm[data-kind="old-purchase"] #rpItemsTable th:nth-child(n+3):nth-child(-n+12),
+  #rpDocumentForm[data-kind="bill-entry"] #rpItemsTable th:nth-child(n+3):nth-child(-n+13) { min-width: 96px; }
+
+  /* Totals row right-aligned numeric cells */
+  #rpDocumentForm #rpItemsTable.rp-items-table tfoot td {
+    padding: 8px 8px !important;
+    font-weight: 650 !important;
+    font-variant-numeric: tabular-nums;
+  }
+  #rpDocumentForm #rpItemsTable.rp-items-table tfoot td:not(:first-child) {
+    text-align: right !important;
+  }
+
+  /* Contained & sticky "More item details" card so all 4 columns stay inside viewport without clipping */
+  #rpDocumentForm #rpItemsTable .rp-item-detail-row > td {
+    padding: 0 !important;
+    border-top: 0 !important;
+  }
+  #rpDocumentForm #rpItemsTable .rp-item-details {
+    position: sticky;
+    left: 0;
+    box-sizing: border-box;
+    width: min(100%, calc(100vw - var(--erp-sidebar, 246px) - 72px));
+    max-width: 1180px;
+    padding: 8px 12px 10px;
+  }
+  body.erp-sidebar-collapsed #rpDocumentForm #rpItemsTable .rp-item-details {
+    width: min(100%, calc(100vw - 148px));
+    max-width: 1280px;
+  }
+  #rpDocumentForm #rpItemsTable .rp-item-details > .rp-detail-grid {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 10px 12px !important;
+    margin-top: 9px !important;
+    padding: 12px !important;
+    background: var(--white, #fff);
+    border: 1px solid var(--line, #e4ddd0);
+    border-radius: 10px;
+  }
+  #rpDocumentForm #rpItemsTable .rp-detail-field input:not([type="checkbox"]),
+  #rpDocumentForm #rpItemsTable .rp-detail-field select {
+    min-height: 36px !important;
+    height: 36px !important;
+    padding: 5px 9px !important;
+    border-radius: 7px !important;
+  }
+}
+
+@media screen and (min-width: 761px) and (max-width: 1080px) {
+  #rpDocumentForm .rp-document-columns.rp-invoice-settlement-cols {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  #rpDocumentForm #rpItemsTable .rp-item-details > .rp-detail-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+@media screen and (max-width: 760px) {
+  #rpDocumentForm .rp-items-fullwidth-wrap > .panel.rb-items {
+    padding: 11px !important;
+  }
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item {
+    display: block !important;
+    margin: 0 0 12px !important;
+    border: 1px solid var(--line, #e2d9c8) !important;
+    border-radius: 12px !important;
+    background: var(--white, #fff) !important;
+    overflow: hidden;
+  }
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px 10px !important;
+    padding: 10px !important;
+    border: 0 !important;
+    border-bottom: 1px solid var(--line, #ebe3d4) !important;
+  }
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child > td[data-label="Product"],
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child > td[data-label="Scrap Description"],
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child > td[data-label="Item / description"],
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child > td[data-label="HUID / Tag"],
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child > td:has(output[data-rp-out="subtotal"]),
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child > td:last-child {
+    grid-column: 1 / -1 !important;
+  }
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child output {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    min-height: 40px !important;
+    padding: 6px 10px !important;
+    border-radius: 8px !important;
+    background: var(--erp-soft-2, #faf6ed) !important;
+    border: 1px solid var(--line, #e2dacb) !important;
+    font-weight: 600 !important;
+    font-variant-numeric: tabular-nums;
+  }
+  #rpDocumentForm .rp-huid-scan-wrap > .rp-row-qr-btn {
+    flex: 0 0 42px !important;
+    width: 42px !important;
+    height: 42px !important;
+    min-width: 42px !important;
+    min-height: 42px !important;
+    border-radius: 9px !important;
+  }
+  #rpDocumentForm #rpItemsTable .rp-item-details > .rp-detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px 10px !important;
+    padding: 10px !important;
+    background: var(--white, #fff);
+    border: 1px solid var(--line, #e6dfd2);
+    border-radius: 10px;
+  }
+  #rpDocumentForm .rp-lot-label {
+    min-height: 42px !important;
+  }
+}

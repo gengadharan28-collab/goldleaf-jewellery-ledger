@@ -931,4 +931,19 @@ html body[data-erp] .rc-actions button {
   }
 }
 
+/* v2.16.1: Purchase Inward typography & mobile label fit */
+html body[data-erp] #rpDocumentForm output,
+html body[data-erp] #rpDocumentForm .rp-detail-field > span,
+html body[data-erp] #rpDocumentForm .rp-lot-label span {
+  font-size: 13.5px !important;
+  font-weight: 550 !important;
+  line-height: 1.25 !important;
+}
+@media screen and (max-width: 760px) {
+  html body[data-erp] #rpDocumentForm .rp-detail-field > span {
+    font-size: 11.5px !important;
+    white-space: normal !important;
+  }
+}
+
 

@@ -1,8 +1,8 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.16.0';
-  const CURRENT_BUILD = 'goldleaf-shell-v2429';
-  const CURRENT_DATE = '28 Nov 2026';
+  const CURRENT_VERSION = '2.16.1';
+  const CURRENT_BUILD = 'goldleaf-shell-v2432';
+  const CURRENT_DATE = '02 Dec 2026';
 
   window.GOLDLEAF_VERSION = CURRENT_VERSION;
   window.GL_APP_VERSION = CURRENT_VERSION;
@@ -14,9 +14,22 @@
 
   const GL_RELEASES = [
     {
+      version: '2.16.1',
+      date: '02 Dec 2026',
+      tag: 'Current',
+      category: 'Purchase & Inventory',
+      title: 'Purchase Inward Item Details Alignment, Full-Width Table & Settlement Polish',
+      notes: [
+        'Expanded Purchase Inward items table to full form width with balanced column widths, inline HUID/Tag QR scan icon button, and right-aligned tabular numerals.',
+        'Added explicit labels and a viewport-contained 4-column card grid to More Item Details (Product Group, Model, HSN, Status, Stone, Diamond, Discount, GST, Lot & Remarks).',
+        'Aligned GST split, RCM/ITC checkboxes, Round-off controls, and Inward Payout / Bullion Settlement headers without overlap or wrapping.',
+        'Refined mobile Purchase Inward item cards with accurate data labels and clean 2-column detail layout.'
+      ]
+    },
+    {
       version: '2.16.0',
       date: '28 Nov 2026',
-      tag: 'Current',
+      tag: 'Previous',
       category: 'Counter & Angular Engine',
       title: 'Angular v22 Universal Icons, Advanced Macro QR Scanner, Estimation & Old Gold Fixes',
       notes: [

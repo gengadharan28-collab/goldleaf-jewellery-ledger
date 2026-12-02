@@ -1,12 +1,12 @@
 {
-  "version": "2.16.0",
-  "build": "goldleaf-shell-v2429",
-  "releasedAt": "2026-11-28",
-  "title": "Angular v22 Universal Icons, Advanced Macro QR Scanner, Estimation & Old Gold Fixes",
+  "version": "2.16.1",
+  "build": "goldleaf-shell-v2432",
+  "releasedAt": "2026-12-02",
+  "title": "Purchase Inward Item Details Alignment, Full-Width Table & Settlement Polish",
   "highlights": [
-    "Website header board rate display enlarged with crisp medium-thick tabular numerals for instant showroom readability",
-    "Fixed Estimation Manual Mode & Quick Tag first-row calculation so Net Estimate Payable updates immediately on Add to Quotation Table",
-    "Added Purchase Value − Old Gold = Total Amount live breakdown and aligned uniform 13.5px typography across Estimation, Quotation & Sales Entry",
-    "Upgraded Angular v22 engine with contextual small icons across all ERP pages and an advanced multi-lens, batch-mode, glare-filtered QR & Barcode scanner"
+    "Expanded Purchase Inward items table to full workspace width with clean column proportions, compact inline HUID/Tag QR scanner button, and right-aligned tabular totals",
+    "Added clear field labels and a viewport-contained 4-column card layout to More Item Details (group, model, HSN, stone, diamond, discount, GST, lot & remarks)",
+    "Aligned GST split, RCM/ITC flags, manual round-off, and Inward Payout / Bullion Settlement panels without header or checkbox wrapping",
+    "Polished responsive mobile Purchase Inward item cards with accurate column labels and touch-friendly controls"
   ]
 }
