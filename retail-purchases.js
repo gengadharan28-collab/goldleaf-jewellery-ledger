@@ -248,6 +248,12 @@ function rpInput(key,value,type='number',extra=''){
   return '<input data-rp-item="'+key+'" type="'+type+'" value="'+esc(value??'')+'"'+rbKeyboard(type,extra)+' '+extra+'>';
 }
 
+function rpBillLedgerOptions(selected=''){
+  const ledgers=db.retailDocuments.filter(row=>row.type==='retail-ledger'||row.kind==='retail-ledger');
+  const options=ledgers.filter(row=>!row.disabled||row.id===selected).map(row=>'<option value="'+esc(row.id)+'" '+(row.id===selected?'selected':'')+'>'+esc(row.name)+'</option>');
+  if(selected&&!ledgers.some(row=>row.id===selected))options.push('<option value="'+esc(selected)+'" selected>Previously selected ledger</option>');
+  return '<option value="">Select ledger</option>'+options.join('');
+}
 function rpItemMarkup(item={},index=0,kind='purchase'){
   const x=rpItemCalc(item,kind),input=(key,step='.001',cls='')=>rpInput(key,x[key]||'','number','min="0" step="'+step+'" aria-label="'+key+'" class="'+cls+'"'),select=(key,choices,value)=>'<select data-rp-item="'+key+'" aria-label="'+key+'">'+rbOptions(choices,value)+'</select>';
   let cells=[];
@@ -259,6 +265,7 @@ function rpItemMarkup(item={},index=0,kind='purchase'){
       select('uom',['pcs','g','kg','pkt','nos','ct','service','other'],x.uom||'pcs'),
       input('rate','any'),
       input('discount','.01'),
+      '<select data-rp-item="ledgerId" aria-label="Item ledger">'+rpBillLedgerOptions(x.ledgerId)+'</select>',
       select('taxGroup',['Item GST rate','Bill GST rate','Exempt'],x.taxGroup||'Item GST rate'),
       input('gstRate','.01'),
       '<output data-rp-out="subtotal">'+rateMoney(x.subtotal)+'</output>',
@@ -326,6 +333,10 @@ function rpReadItems(form){
   return [...form.querySelectorAll('.rp-item')].map(node=>{
     const row={id:node.dataset.rpId,orderReceiptKey:node.dataset.receipt||undefined};
     node.querySelectorAll('[data-rp-item]').forEach(e=>row[e.dataset.rpItem]=e.type==='checkbox'?e.checked:e.value);
+    if(form.dataset.kind==='bill-entry'&&row.ledgerId){
+      const ledger=db.retailDocuments.find(doc=>doc.id===row.ledgerId&&(doc.type==='retail-ledger'||doc.kind==='retail-ledger'));
+      row.ledgerName=ledger?.name||'';
+    }
     return rpItemCalc(row,form.dataset.kind);
   });
 }
@@ -352,7 +363,7 @@ function rpItemsView(doc,kind){
   const items=doc?.items?.length?doc.items:[{pieces:1,purity:100,rate:db.rates.gold24,gstRate:3}];
   let heads=[];
   if(kind==='bill-entry'){
-    heads=['No.','Item / description','HSN','Qty','UOM','Rate ₹','Discount ₹','Tax group','Item GST %','Base amount ₹','Tax ₹','Total ₹',''];
+    heads=['No.','Item / description','HSN','Qty','UOM','Rate ₹','Discount ₹','Ledger','Tax group','Item GST %','Base amount ₹','Tax ₹','Total ₹',''];
   } else if(kind==='old-purchase'){
     heads=['No.','Scrap Description','Metal','Gross g','Less g','Net g','Melt Loss %','Touch %','Pure g','Rate / pure g ₹','Testing Fee / Other ₹','Line amount ₹',''];
   } else {
@@ -1248,9 +1259,9 @@ function rpDocumentModel(d){
 
   if(['purchase','old-purchase','bill-entry'].includes(kind)){
     if(kind==='bill-entry'){
-      heads=['Item','HSN','Qty','UOM','Rate ₹','Discount ₹','Tax group','Applied GST %','Tax ₹','Total ₹'];
+      heads=['Item','HSN','Qty','UOM','Rate ₹','Discount ₹','Ledger','Tax group','Applied GST %','Tax ₹','Total ₹'];
       const rowsWithTax=rpPurchaseCalc(d.items,d).rows;
-      rows=rowsWithTax.map(x=>[x.product,x.hsn||'—',x.quantity,x.uom,rateMoney(x.rate),rateMoney(x.discount),x.taxGroup||'Item GST rate',x.effectiveGstRate,rateMoney(x.lineTax),rateMoney(x.lineTotal)]);
+      rows=rowsWithTax.map(x=>[x.product,x.hsn||'—',x.quantity,x.uom,rateMoney(x.rate),rateMoney(x.discount),x.ledgerName||(x.ledgerId?'Previously selected ledger':'—'),x.taxGroup||'Item GST rate',x.effectiveGstRate,rateMoney(x.lineTax),rateMoney(x.lineTotal)]);
     } else if(kind==='old-purchase'){
       heads=['Scrap Description','Metal','Gross g','Less g','Net g','Melt Loss %','Touch %','Pure g','Rate / pure g ₹','Testing / Other ₹','Line amount ₹'];
       rows=d.items.map(x=>[x.product,x.metal,fmt(x.grossWeight),fmt(x.lessWeight),fmt(x.netWeight),n(x.meltingLossPercent)+'%',n(x.purity)+'%',fmt(x.pureWeight),rateMoney(x.rate),rateMoney(x.otherAmount),rateMoney(x.subtotal)]);
