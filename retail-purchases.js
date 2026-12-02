@@ -1249,17 +1249,25 @@ window.rpFilterHistory=function(q){
     tr.style.display=!term||tr.textContent.toLowerCase().includes(term)?'':'none';
   });
 };
+window.rpToggleHistoryColumn=function(index,visible){
+  document.querySelectorAll('#rpHistoryPanel table tr').forEach(row=>{
+    if(row.cells[index])row.cells[index].hidden=!visible;
+  });
+};
 window.rpHistory=function(){
   document.getElementById('rpHistoryPanel')?.remove();
   const kind=RP_KINDS[RP_SECTIONS.indexOf(rpSection)];
   const docs=rpDocs(kind).sort(whenCmp);
   const value=d=>d.kind==='conversion'?fmt(d.pureReceived)+' pure g':d.kind==='payment'?(rateMoney(d.amountCredit)+' · '+fmt(d.pureWeight)+' pure g'):rateMoney(d.totalAmount??d.creditAmount??d.amountCredit);
+  const billSection=['purchase','old-purchase','bill-entry'].includes(kind);
+  const columns=['Entry','Date','Supplier / seller','Reference / product','Value',...(billSection?['Payment applied','Remaining bill amount']:[]),'Actions'];
   const rows=docs.map(d=>[
-    d.documentNo,
+    esc(d.documentNo),
     whenShow(d),
     esc(rpSupplier(d.supplierId)?.name||'Shop conversion'),
     esc(d.supplierBillNo||d.reference||d.product||(d.items||[]).map(x=>x.product).join(' + ')),
     value(d),
+    ...(billSection?[rateMoney(rpBillCashApplied(d)),rateMoney(rbRound(n(d.amountDebit)-n(d.paidAmount)-rpBillCashApplied(d)))]:[]),
     '<div class="rb-history-actions">'
     +'<button type="button" onclick="rbDialog(\'rpHistoryPanel\',false);rpEditDocument(\''+d.id+'\')">Edit</button> '
     +'<button type="button" onclick="rpPrintDocument(\''+d.id+'\')">PDF</button> '
@@ -1269,9 +1277,10 @@ window.rpHistory=function(){
   ]);
   const total=docs.reduce((s,d)=>s+n(d.kind==='conversion'?d.pureReceived:kind==='payment'?d.amountCredit:(d.totalAmount??d.creditAmount??d.amountCredit)),0);
   const totalDisplay=kind==='conversion'?fmt(total)+' pure g':kind==='payment'?rateMoney(total)+' · '+fmt(docs.reduce((s,d)=>s+n(d.pureWeight),0))+' pure g':rateMoney(total);
-  if(rows.length)rows.push(['TOTAL · '+docs.length,'','','',totalDisplay,'']);
+  if(rows.length)rows.push(['TOTAL · '+docs.length,'','','',totalDisplay,...(billSection?['','']:[]),'']);
   const searchBar=rows.length?'<div style="margin-bottom:10px"><input type="search" placeholder="Search entry no, supplier, bill no, product..." oninput="rpFilterHistory(this.value)" style="width:100%;max-width:340px;min-height:36px;padding:5px 10px;border-radius:8px;border:1px solid var(--line)"></div>':'';
-  document.body.insertAdjacentHTML('beforeend',rbModal('rpHistoryPanel',rpSection+' history',rows.length?searchBar+'<div class="rb-total-history">'+table(['Entry','Date','Supplier / seller','Reference / product','Value','Actions'],rows)+'</div>':'<div class="empty">No saved entries in this section yet.</div>'));
+  const columnPicker='<details><summary>Display Columns</summary>'+columns.map((column,index)=>'<label style="display:inline-flex;gap:4px;margin:4px 12px 4px 0"><input type="checkbox" checked onchange="rpToggleHistoryColumn('+index+',this.checked)"> '+column+'</label>').join('')+'</details>';
+  document.body.insertAdjacentHTML('beforeend',rbModal('rpHistoryPanel',rpSection+' history',rows.length?searchBar+columnPicker+'<div class="rb-total-history">'+table(columns,rows)+'</div>':'<div class="empty">No saved entries in this section yet.</div>'));
   rbDialog('rpHistoryPanel');
 };
 
