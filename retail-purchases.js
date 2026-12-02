@@ -254,6 +254,30 @@ function rpBillLedgerOptions(selected=''){
   if(selected&&!ledgers.some(row=>row.id===selected))options.push('<option value="'+esc(selected)+'" selected>Previously selected ledger</option>');
   return '<option value="">Select ledger</option>'+options.join('');
 }
+function rpBillTaxOptions(item){
+  const groups=rpDocs('bill-tax-group');
+  const selected=item.taxGroupId?'group:'+item.taxGroupId:item.taxGroup||'Item GST rate';
+  const options=rbOptions(['Item GST rate','Bill GST rate','Exempt'],selected)
+    +groups.map(group=>'<option value="group:'+esc(group.id)+'" '+(selected==='group:'+group.id?'selected':'')+'>'+esc(group.name)+' · '+esc(group.rate)+'%</option>').join('');
+  return options+(item.taxGroupId&&!groups.some(group=>group.id===item.taxGroupId)?'<option selected value="'+esc(selected)+'">'+esc(item.taxGroup||'Saved tax group')+'</option>':'');
+}
+window.rpCreateBillTaxGroup=function(button){
+  const form=button.form;
+  const name=form.querySelector('[name="newBillTaxName"]').value.trim();
+  const rateField=form.querySelector('[name="newBillTaxRate"]');
+  const rate=Number(rateField.value);
+  if(!name||!rateField.value||!Number.isFinite(rate)||rate<0||rate>100)return say('Enter a tax group name and a GST rate from 0 to 100.');
+  if(rpDocs('bill-tax-group').some(group=>group.name.toLowerCase()===name.toLowerCase()))return say('This tax group name already exists.');
+  const now=new Date().toISOString();
+  db.retailDocuments.push({id:crypto.randomUUID(),kind:'bill-tax-group',name,rate,createdAt:now,updatedAt:now});
+  form.querySelectorAll('[data-rp-item="taxGroup"]').forEach(select=>{
+    const option=new Option(name+' · '+rate+'%', 'group:'+db.retailDocuments[db.retailDocuments.length-1].id);
+    select.add(option);
+  });
+  form.querySelector('[name="newBillTaxName"]').value='';
+  rateField.value='';
+  save();say('Purchase tax group saved.');
+};
 function rpItemMarkup(item={},index=0,kind='purchase'){
   const x=rpItemCalc(item,kind),input=(key,step='.001',cls='')=>rpInput(key,x[key]||'','number','min="0" step="'+step+'" aria-label="'+key+'" class="'+cls+'"'),select=(key,choices,value)=>'<select data-rp-item="'+key+'" aria-label="'+key+'">'+rbOptions(choices,value)+'</select>';
   let cells=[];
@@ -266,7 +290,7 @@ function rpItemMarkup(item={},index=0,kind='purchase'){
       input('rate','any'),
       input('discount','.01'),
       '<select data-rp-item="ledgerId" aria-label="Item ledger">'+rpBillLedgerOptions(x.ledgerId)+'</select>',
-      select('taxGroup',['Item GST rate','Bill GST rate','Exempt'],x.taxGroup||'Item GST rate'),
+      '<select data-rp-item="taxGroup" aria-label="Item tax group">'+rpBillTaxOptions(x)+'</select>',
       input('gstRate','.01'),
       '<output data-rp-out="subtotal">'+rateMoney(x.subtotal)+'</output>',
       '<output data-rp-out="lineTax"></output>',
@@ -333,6 +357,14 @@ function rpReadItems(form){
   return [...form.querySelectorAll('.rp-item')].map(node=>{
     const row={id:node.dataset.rpId,orderReceiptKey:node.dataset.receipt||undefined};
     node.querySelectorAll('[data-rp-item]').forEach(e=>row[e.dataset.rpItem]=e.type==='checkbox'?e.checked:e.value);
+    if(form.dataset.kind==='bill-entry'&&row.taxGroup?.startsWith('group:')){
+      const group=rpDocs('bill-tax-group').find(entry=>entry.id===row.taxGroup.slice(6));
+      const previous=rpDocs('bill-entry').find(bill=>bill.id===form.elements.id.value)?.items?.find(item=>item.id===row.id);
+      row.taxGroupId=row.taxGroup.slice(6);
+      const saved=previous?.taxGroupId===row.taxGroupId?previous:null;
+      row.taxGroup=saved?.taxGroup||group?.name||'Saved tax group';
+      row.gstRate=saved?.gstRate??group?.rate??row.gstRate;
+    }
     if(form.dataset.kind==='bill-entry'&&row.ledgerId){
       const ledger=db.retailDocuments.find(doc=>doc.id===row.ledgerId&&(doc.type==='retail-ledger'||doc.kind==='retail-ledger'));
       row.ledgerName=ledger?.name||'';
@@ -371,6 +403,7 @@ function rpItemsView(doc,kind){
   }
   return '<section class="panel rb-items">'
     +'<div class="rb-section-head"><h2>'+(kind==='old-purchase'?'Scrap old jewellery items':kind==='bill-entry'?'Billed expense items':'Purchase inward items')+'</h2><button type="button" onclick="rpAddItem()">＋ Add item</button></div>'
+    +(kind==='bill-entry'?'<details><summary>New purchase tax group</summary><div class="rb-record-grid"><label>Group name<input name="newBillTaxName" maxlength="80"></label><label>GST %<input name="newBillTaxRate" type="number" min="0" max="100" step=".01"></label><button type="button" onclick="rpCreateBillTaxGroup(this)">Save tax group</button></div></details>':'')
     +'<div class="rb-item-scroll"><table class="rp-items-table" id="rpItemsTable"><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead>'+items.map((x,i)=>rpItemMarkup(x,i,kind)).join('')+rpItemTotalsMarkup(kind)+'</table></div>'
     +'<p class="hint">'+(kind==='bill-entry'?'Quantity × rate, less item discount. GST is recorded at each entered item rate.':kind==='old-purchase'?'Scrap Purchase: Pure weight = (Net weight − Melting loss) × Touch %. Line amount = (Pure weight × Pure rate) − Testing fee / deductions.':'Touch % = assayed testing purity. Pure weight = (Net weight − Melting loss) × Touch %. Payable pure = Pure weight + Wastage weight. Line amount = (Payable pure × Pure rate) + Making charges + Stone + Other charges.')+'</p>'
     +'</section>';
