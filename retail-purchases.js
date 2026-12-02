@@ -449,7 +449,7 @@ function rpPaymentView(doc={}){
     +'</div>'
     +'<div data-rp-payment="money,cutoff,mixed">'
     +'<div class="rb-section-head"><h3>Cash / Bank / Card / UPI / Cheque</h3><button type="button" onclick="rpAddCollection()">＋ Add method</button></div>'
-    +'<div id="rpCollections">'+((doc.paymentMode==='mixed'&&doc.mixedCutoffAmount>0?doc.collections.slice(0,-1):doc.collections)||[{}]).map(rbCollectionRow).join('')+'</div>'
+    +'<div id="rpCollections">'+((doc.paymentMode==='mixed'&&doc.mixedCutoffAmount>0?(doc.collections||[]).slice(0,-1):doc.collections)||[{}]).map(rbCollectionRow).join('')+'</div>'
     +rbInput('Negotiated discount / write-off · ₹','paymentDiscount',doc.paymentDiscount||0,'number','min="0" step=".01"')
     +'</div>'
     +'<h3 data-rp-payment="metal,mixed">Metal delivery</h3>'
@@ -842,6 +842,13 @@ window.rpRecalc=function(form){
     }
     if(d.paymentMode==='cutoff'||d.mixedCutoffAmount>0){
       html+=row('Cutoff cash paid',rateMoney(d.mixedCutoffAmount??d.paidAmount))+row('Cutoff pure weight',fmt(d.cutoffPure??d.pureWeight)+' g');
+    }
+    if(d.supplierId){
+      const current=rpSupplierBalance(d.supplierId,form.elements.id.value);
+      const delta=rpDelta(d);
+      html+=row('Supplier rupee balance after this entry',rateMoney(rbRound(current.amount+delta.amount)));
+      html+=row('Supplier gold balance after this entry',fmt(rbGrams(current.gold+delta.gold))+' g');
+      html+=row('Supplier silver balance after this entry',fmt(rbGrams(current.silver+delta.silver))+' g');
     }
     balance=d.paymentMode==='mixed'?rateMoney(d.amountCredit)+' + '+fmt(d.goldCredit+d.silverCredit)+' g '+d.paymentMetal:d.paymentMode==='money'?rateMoney(d.amountCredit):fmt(d.pureWeight)+' pure g';
   } else {
