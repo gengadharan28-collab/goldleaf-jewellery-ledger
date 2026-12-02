@@ -68,7 +68,10 @@ function rpPurchaseCalc(items,options={}){
   let taxable=0,tax=0;
   if(kind==='bill-entry'){
     for(const x of rows){
-      const share=subtotal>0?discount*x.subtotal/subtotal:0,value=Math.max(0,x.subtotal-share),r=gstEnabled?x.gstRate:0,base=inclusive?value/(1+r/100):value;
+      const share=subtotal>0?discount*x.subtotal/subtotal:0,value=Math.max(0,x.subtotal-share),r=gstEnabled?(x.taxGroup==='Bill GST rate'?gstRate:x.taxGroup==='Exempt'?0:x.gstRate):0,base=inclusive?value/(1+r/100):value;
+      x.effectiveGstRate=r;
+      x.lineTax=rbRound(inclusive?value-base:base*r/100);
+      x.lineTotal=rbRound(base+(inclusive?value-base:base*r/100));
       taxable+=base;tax+=base*r/100;
     }
     const charges=[{amount:n(options.otherCharges),gstRate},...extraCharges];
@@ -253,11 +256,14 @@ function rpItemMarkup(item={},index=0,kind='purchase'){
       rpInput('product',x.product,'text','placeholder="Item / description" required'),
       rpInput('hsn',x.hsn||'','text','placeholder="HSN"'),
       input('quantity','any'),
-      select('uom',['pcs','g','kg','service','other'],x.uom||'pcs'),
+      select('uom',['pcs','g','kg','pkt','nos','ct','service','other'],x.uom||'pcs'),
       input('rate','any'),
       input('discount','.01'),
+      select('taxGroup',['Item GST rate','Bill GST rate','Exempt'],x.taxGroup||'Item GST rate'),
       input('gstRate','.01'),
-      '<output data-rp-out="subtotal">'+rateMoney(x.subtotal)+'</output>'
+      '<output data-rp-out="subtotal">'+rateMoney(x.subtotal)+'</output>',
+      '<output data-rp-out="lineTax"></output>',
+      '<output data-rp-out="lineTotal"></output>'
     ];
   } else if(kind==='old-purchase'){
     cells=[
@@ -346,7 +352,7 @@ function rpItemsView(doc,kind){
   const items=doc?.items?.length?doc.items:[{pieces:1,purity:100,rate:db.rates.gold24,gstRate:3}];
   let heads=[];
   if(kind==='bill-entry'){
-    heads=['No.','Item / description','HSN','Qty','UOM','Rate ₹','Discount ₹','GST %','Base amount ₹',''];
+    heads=['No.','Item / description','HSN','Qty','UOM','Rate ₹','Discount ₹','Tax group','Item GST %','Base amount ₹','Tax ₹','Total ₹',''];
   } else if(kind==='old-purchase'){
     heads=['No.','Scrap Description','Metal','Gross g','Less g','Net g','Melt Loss %','Touch %','Pure g','Rate / pure g ₹','Testing Fee / Other ₹','Line amount ₹',''];
   } else {
@@ -976,9 +982,9 @@ window.rpRecalc=function(form){
 
   if(['purchase','old-purchase','bill-entry'].includes(kind)){
     form.querySelectorAll('.rp-item').forEach((node,i)=>{
-      for(const key of ['netWeight','pureWeight','payablePure','subtotal']){
+      for(const key of ['netWeight','pureWeight','payablePure','subtotal','lineTax','lineTotal']){
         const e=node.querySelector('[data-rp-out="'+key+'"]');
-        if(e)e.textContent=key==='subtotal'?rateMoney(d.items[i][key]):fmt(d.items[i][key]);
+        if(e)e.textContent=['subtotal','lineTax','lineTotal'].includes(key)?rateMoney(d.items[i][key]):fmt(d.items[i][key]);
       }
     });
     const totals={rpTotalPieces:String(d.pieces),rpTotalGross:fmt(d.grossWeight),rpTotalLess:fmt(d.items.reduce((sum,item)=>sum+n(item.lessWeight),0)),rpTotalNet:fmt(d.netWeight),rpTotalPure:fmt(d.items.reduce((sum,item)=>sum+n(item.pureWeight),0)),rpTotalPayable:fmt(d.items.reduce((sum,item)=>sum+n(item.payablePure),0)),rpTotalStone:rateMoney(d.items.reduce((sum,item)=>sum+n(item.stoneAmount),0)),rpTotalOther:rateMoney(d.items.reduce((sum,item)=>sum+n(item.otherAmount),0)),rpItemsValue:rateMoney(d.subtotal)};
