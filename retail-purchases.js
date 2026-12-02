@@ -480,7 +480,7 @@ function rpPurchaseReturnBreakdown(d){
     const original=source?.kind==='bill-entry'?n(item?.quantity):n(item?.netWeight);
     const ratio=original>0?n(line.returnQuantity||line.returnWeight)/original:0;
     return {...line,hsn:item?.hsn||'',gross:rbGrams(n(item?.grossWeight)*ratio),stone:rbGrams(n(item?.stoneWeight)*ratio),
-      rate:n(item?.rate),making:rbRound(n(item?.makingTotal)*ratio),gstRate:source?.gstEnabled?n(item?.gstRate)||n(source.gstRate):0};
+      rate:n(item?.rate),making:rbRound(n(item?.makingTotal)*ratio),gstRate:source?.gstEnabled?(source.kind==='bill-entry'?(item?.taxGroup==='Exempt'?0:item?.taxGroup==='Bill GST rate'?n(source.gstRate):n(item?.gstRate)):(n(item?.gstRate)||n(source.gstRate))):0};
   });
 }
 function rpExtraReturnRow(source,line={}){
@@ -1248,8 +1248,9 @@ function rpDocumentModel(d){
 
   if(['purchase','old-purchase','bill-entry'].includes(kind)){
     if(kind==='bill-entry'){
-      heads=['Item','HSN','Qty','UOM','Rate ₹','Discount ₹','GST %','Base amount ₹'];
-      rows=d.items.map(x=>[x.product,x.hsn||'—',x.quantity,x.uom,rateMoney(x.rate),rateMoney(x.discount),x.gstRate,rateMoney(x.subtotal)]);
+      heads=['Item','HSN','Qty','UOM','Rate ₹','Discount ₹','Tax group','Applied GST %','Tax ₹','Total ₹'];
+      const rowsWithTax=rpPurchaseCalc(d.items,d).rows;
+      rows=rowsWithTax.map(x=>[x.product,x.hsn||'—',x.quantity,x.uom,rateMoney(x.rate),rateMoney(x.discount),x.taxGroup||'Item GST rate',x.effectiveGstRate,rateMoney(x.lineTax),rateMoney(x.lineTotal)]);
     } else if(kind==='old-purchase'){
       heads=['Scrap Description','Metal','Gross g','Less g','Net g','Melt Loss %','Touch %','Pure g','Rate / pure g ₹','Testing / Other ₹','Line amount ₹'];
       rows=d.items.map(x=>[x.product,x.metal,fmt(x.grossWeight),fmt(x.lessWeight),fmt(x.netWeight),n(x.meltingLossPercent)+'%',n(x.purity)+'%',fmt(x.pureWeight),rateMoney(x.rate),rateMoney(x.otherAmount),rateMoney(x.subtotal)]);
