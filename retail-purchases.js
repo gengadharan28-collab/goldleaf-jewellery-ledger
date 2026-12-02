@@ -444,20 +444,25 @@ function rpReturnView(doc={},kind){
 function rpPaymentView(doc={}){
   return '<section class="panel"><div class="rb-record-grid">'
     +'<label class="rb-field"><span>Direction</span><select name="direction">'+[['paid','Pay supplier'],['refund','Receive supplier refund']].map(([v,l])=>'<option value="'+v+'" '+((doc.direction||'paid')===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
-    +'<label class="rb-field"><span>Payment entry type</span><select name="paymentMode">'+[['money','Cash / bank / digital'],['metal','Metal delivery / receipt'],['cutoff','Cash converted to metal balance']].map(([v,l])=>'<option value="'+v+'" '+((doc.paymentMode||'money')===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
+    +'<label class="rb-field"><span>Payment entry type</span><select name="paymentMode">'+[['money','Cash / bank / digital'],['metal','Metal delivery / receipt'],['cutoff','Cash converted to metal balance'],['mixed','Combined · Cash, Cutoff and Metal']].map(([v,l])=>'<option value="'+v+'" '+((doc.paymentMode||'money')===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
     +'</div>'
-    +'<div data-rp-payment="money,cutoff">'
+    +'<div data-rp-payment="money,cutoff,mixed">'
     +'<div class="rb-section-head"><h3>Payment methods</h3><button type="button" onclick="rpAddCollection()">＋ Add method</button></div>'
-    +'<div id="rpCollections">'+(doc.collections?.length?doc.collections:[{}]).map(rbCollectionRow).join('')+'</div>'
+    +'<div id="rpCollections">'+((doc.paymentMode==='mixed'&&doc.mixedCutoffAmount>0?doc.collections.slice(0,-1):doc.collections)||[{}]).map(rbCollectionRow).join('')+'</div>'
     +rbInput('Negotiated discount / write-off · ₹','paymentDiscount',doc.paymentDiscount||0,'number','min="0" step=".01"')
     +'</div>'
-    +'<div class="rb-record-grid" data-rp-payment="metal,cutoff">'
+    +'<div class="rb-record-grid" data-rp-payment="metal,cutoff,mixed">'
     +'<label class="rb-field"><span>Metal</span><select name="paymentMetal">'+rbOptions(['Gold','Silver'],doc.paymentMetal||'Gold')+'</select></label>'
-    +'<label class="rb-field" data-rp-payment="metal"><span>Apply metal to</span><select name="allocation">'+[['metal','Metal gram balance'],['amount','Rupee balance at agreed rate']].map(([v,l])=>'<option value="'+v+'" '+((doc.allocation||'metal')===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
-    +rbInput('Gross weight · g','paymentWeight',doc.paymentWeight||'','number','min="0" step=".001" data-rp-payment="metal"')
-    +rbInput('Less / stone weight · g','paymentLess',doc.paymentLess||0,'number','min="0" step=".001" data-rp-payment="metal"')
-    +rbInput('Testing purity · %','paymentPurity',doc.paymentPurity||100,'number','min="1" max="100" step="any" data-rp-payment="metal"')
+    +'<label class="rb-field" data-rp-payment="metal,mixed"><span>Apply metal to</span><select name="allocation">'+[['metal','Metal gram balance'],['amount','Rupee balance at agreed rate']].map(([v,l])=>'<option value="'+v+'" '+((doc.allocation||'metal')===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
+    +rbInput('Gross weight · g','paymentWeight',doc.paymentWeight||'','number','min="0" step=".001" data-rp-payment="metal,mixed"')
+    +rbInput('Less / stone weight · g','paymentLess',doc.paymentLess||0,'number','min="0" step=".001" data-rp-payment="metal,mixed"')
+    +rbInput('Testing purity · %','paymentPurity',doc.paymentPurity||100,'number','min="1" max="100" step="any" data-rp-payment="metal,mixed"')
     +rbInput('Agreed pure rate / g · ₹','paymentRate',doc.paymentRate||db.rates.gold24||0,'number','min="0" step=".01"')
+    +'</div><div class="rb-record-grid" data-rp-payment="mixed">'
+    +rbInput('Cutoff amount paid · ₹','mixedCutoffAmount',doc.mixedCutoffAmount||0,'number','min="0" step=".01"')
+    +'<label class="rb-field"><span>Cutoff payment method</span><select name="mixedCutoffMethod">'+rbOptions(RB_METHODS,doc.mixedCutoffMethod||'Cash')+'</select></label>'
+    +rbInput('Cutoff payment reference','mixedCutoffReference',doc.mixedCutoffReference||'')
+    +rbInput('Metal product / description','mixedMetalProduct',doc.mixedMetalProduct||'')
     +'</div><p class="hint">Rupee payments settle amount payable. Cutoff settles only the chosen metal balance; metal entries keep grams separate from cash.</p></section>';
 }
 
@@ -636,6 +641,19 @@ function rpReadDocument(form){
 
   if(kind==='payment'){
     const paymentMode=f.paymentMode.value,direction=f.direction.value,collections=paymentMode==='metal'?[]:rbReadCollections(form),paidAmount=rbRound(collections.reduce((s,x)=>s+x.amount,0)),discount=paymentMode==='money'?n(f.paymentDiscount.value):0,paymentMetal=f.paymentMetal.value,paymentWeight=n(f.paymentWeight.value),paymentLess=n(f.paymentLess.value),paymentPurity=n(f.paymentPurity.value),paymentRate=n(f.paymentRate.value),pureWeight=paymentMode==='metal'?rbGrams((paymentWeight-paymentLess)*paymentPurity/100):paymentMode==='cutoff'&&paymentRate>0?rbGrams(paidAmount/paymentRate):0,allocation=paymentMode==='cutoff'?'metal':f.allocation.value,amountCredit=paymentMode==='money'?rbRound(paidAmount+discount):allocation==='amount'?rbRound(pureWeight*paymentRate):0;
+    if(paymentMode==='mixed'){
+      const mixedCutoffAmount=n(f.mixedCutoffAmount.value);
+      const mixedCutoffMethod=f.mixedCutoffMethod.value;
+      const mixedCutoffReference=f.mixedCutoffReference.value.trim();
+      const mixedMetalProduct=f.mixedMetalProduct.value.trim();
+      const discount=n(f.paymentDiscount.value);
+      const metalPure=rbGrams((paymentWeight-paymentLess)*paymentPurity/100);
+      const cutoffPure=paymentRate>0?rbGrams(mixedCutoffAmount/paymentRate):0;
+      const gramCredit=rbGrams(cutoffPure+(allocation==='metal'?metalPure:0));
+      const amountCredit=rbRound(paidAmount+discount+(allocation==='amount'?metalPure*paymentRate:0));
+      if(mixedCutoffAmount>0)collections.push({method:mixedCutoffMethod,amount:mixedCutoffAmount,reference:mixedCutoffReference});
+      return Object.assign(base,{paymentMode,direction,collections,paidAmount:rbRound(paidAmount+mixedCutoffAmount),paymentDiscount:discount,paymentMetal,paymentWeight,paymentLess,paymentPurity,paymentRate,pureWeight:rbGrams(metalPure+cutoffPure),metalPure,cutoffPure,allocation,amountCredit,mixedCutoffAmount,mixedCutoffMethod,mixedCutoffReference,mixedMetalProduct,goldCredit:paymentMetal==='Gold'?gramCredit:0,silverCredit:paymentMetal==='Silver'?gramCredit:0});
+    }
     return Object.assign(base,{paymentMode,direction,collections,paidAmount,paymentDiscount:discount,paymentMetal,paymentWeight,paymentLess,paymentPurity,paymentRate,pureWeight,allocation,amountCredit,goldCredit:allocation==='metal'&&paymentMode!=='money'&&paymentMetal==='Gold'?pureWeight:0,silverCredit:allocation==='metal'&&paymentMode!=='money'&&paymentMetal==='Silver'?pureWeight:0});
   }
 
@@ -743,9 +761,14 @@ function rpValidate(d){
   }
   if(d.kind==='payment'){
     if(d.direction==='paid'&&rpDocs('old-purchase',d.supplierId).some(x=>rpOldApplied(x.id)>0)&&d.amountCredit>Math.max(0,rpSupplierBalance(d.supplierId,d.id).amount)+.01)return 'This payment exceeds supplier payable after existing old-gold exchange credits. Review the supplier ledger.';
-    if(!['money','metal','cutoff'].includes(d.paymentMode)||!['paid','refund'].includes(d.direction))return 'Choose a valid payment type and direction.';
+    if(!['money','metal','cutoff','mixed'].includes(d.paymentMode)||!['paid','refund'].includes(d.direction))return 'Choose a valid payment type and direction.';
     if(d.collections.some(x=>x.amount<0||!RB_METHODS.includes(x.method)))return 'Check payment amounts and methods.';
-    if(d.paymentMode==='money'){
+    if(d.paymentMode==='mixed'){
+      if(d.mixedCutoffAmount<0||d.mixedCutoffAmount>0&&d.paymentRate<=0)return 'Check cutoff amount and agreed rate.';
+      if(d.paymentWeight<0||d.paymentLess<0||d.paymentLess>0&&d.paymentLess>=d.paymentWeight||d.paymentWeight>0&&(d.paymentPurity<1||d.paymentPurity>100||d.allocation==='amount'&&d.paymentRate<=0))return 'Check metal weight, purity and agreed rate.';
+      if(d.paymentDiscount<0||d.paymentDiscount>Math.max(0,rpSupplierBalance(d.supplierId,d.id).amount)+.001)return 'Check the negotiated discount.';
+      if(d.amountCredit<=0&&d.goldCredit<=0&&d.silverCredit<=0)return 'Enter a positive settlement.';
+    }else if(d.paymentMode==='money'){
       if(d.paidAmount+d.paymentDiscount<=0||d.paymentDiscount<0)return 'Enter a payment or negotiated discount.';
       const balance=rpSupplierBalance(d.supplierId,d.id);
       if(d.paymentDiscount>Math.max(0,balance.amount)+.001)return 'The negotiated discount exceeds the supplier’s amount payable.';
@@ -810,7 +833,7 @@ window.rpRecalc=function(form){
     balance=rateMoney(d.creditAmount-d.refundReceived);
   } else if(kind==='payment'){
     html=row('Cash / bank paid',rateMoney(d.paidAmount))+row('Negotiated discount',rateMoney(d.paymentDiscount))+row('Amount balance credit',rateMoney(d.amountCredit))+row('Gold balance credit',fmt(d.goldCredit)+' g')+row('Silver balance credit',fmt(d.silverCredit)+' g');
-    balance=d.paymentMode==='money'?rateMoney(d.amountCredit):fmt(d.pureWeight)+' pure g';
+    balance=d.paymentMode==='mixed'?rateMoney(d.amountCredit)+' + '+fmt(d.goldCredit+d.silverCredit)+' g '+d.paymentMetal:d.paymentMode==='money'?rateMoney(d.amountCredit):fmt(d.pureWeight)+' pure g';
   } else {
     html=row('Old metal used',fmt(d.weight)+' g')+row('Stone / impurity',fmt(d.stoneWeight)+' g')+row('Melted weight',fmt(d.meltedWeight)+' g')+row('Melting loss',fmt(d.meltingLoss)+' g')+row('Expected tested pure',fmt(d.expectedPure)+' g')+row('Pure recovered',fmt(d.pureReceived)+' g')+row('Pure variance ±',fmt(d.pureVariance)+' g')+row('Refining charge',rateMoney(d.labourCharge));
     balance=fmt(d.pureReceived)+' pure g';
