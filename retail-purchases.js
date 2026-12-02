@@ -279,6 +279,10 @@ window.rpCreateBillTaxGroup=function(button){
   rateField.value='';
   save();say('Purchase tax group saved.');
 };
+function rpInvoiceCashPaid(doc){
+  return ['paidCash','paidBank','paidCard','paidUpi'].some(key=>doc[key]!==undefined)?n(doc.paidCash):n(doc.paidAmount);
+}
+
 function rpItemHeaders(kind){
   let heads=[];
   if(kind==='bill-entry'){
@@ -698,7 +702,7 @@ function rpFormView(){
     '<div class="rp-multimode-settle">'
     +'<div class="rp-multimode-head"><span>Payments · Cash / Bank / Card / UPI</span><span>Inward Payout</span></div>'
     +'<div class="rp-multimode-grid">'
-    +rbInput('Cash paid ₹','paidCash',x.paidCash||x.paidAmount||0,'number','min="0" step=".01"')
+    +rbInput('Cash paid ₹','paidCash',rpInvoiceCashPaid(x),'number','min="0" step=".01"')
     +rbInput('Bank / NEFT ₹','paidBank',x.paidBank||0,'number','min="0" step=".01"')
     +rbInput('Bank reference / Cheque','paidBankRef',x.paidBankRef||'','text','placeholder="Cheque / UTR"')
     +rbInput('Card / POS ₹','paidCard',x.paidCard||0,'number','min="0" step=".01"')
