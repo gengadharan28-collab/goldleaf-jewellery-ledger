@@ -428,6 +428,25 @@ function rpSourcesOptions(kind,id='',supplierId=''){
   return '<option value="">Select original purchase</option>'+rpDocs().filter(x=>kinds.includes(x.kind)&&(!supplierId||x.supplierId===supplierId)).map(x=>'<option value="'+x.id+'" '+(x.id===id?'selected':'')+'>'+esc((x.documentNo||x.id.slice(0,8))+' · '+(rpSupplier(x.supplierId)?.name||''))+'</option>').join('');
 }
 
+function rpReturnSourceTaxRows(d){
+  const source=rpDocs().find(doc=>doc.id===d.sourceId);
+  if(!source)return [];
+  const lines=d.returnLines||[d];
+  const share=lines.reduce((sum,line)=>{
+    const item=source.items?.find(row=>row.id===line.sourceItemId);
+    const original=source.kind==='bill-entry'?n(item?.quantity):n(item?.netWeight);
+    return original>0&&n(source.subtotal)>0
+      ?sum+n(item.subtotal)/n(source.subtotal)*n(line.returnQuantity||line.returnWeight)/original
+      :sum;
+  },0);
+  const tax=rbRound(n(source.gstAmount)*share);
+  const roundOff=rbRound(n(source.roundOff)*share);
+  const central=rbRound(tax/2);
+  const taxes=!source.gstEnabled?[]:source.taxRegion==='Interstate · IGST'
+    ?[['Original IGST share',rateMoney(tax)]]
+    :[['Original CGST share',rateMoney(central)],['Original SGST share',rateMoney(rbRound(tax-central))]];
+  return [...taxes,['Original round-off share',rateMoney(roundOff)]];
+}
 function rpPurchaseReturnBreakdown(d){
   const source=rpDocs().find(doc=>doc.id===d.sourceId);
   return (d.returnLines||[d]).map(line=>{
@@ -941,6 +960,7 @@ window.rpRecalc=function(form){
     if(note)note.textContent=limit?'Available '+fmt(limit.available)+(limit.byQty?' '+(limit.item.uom||'units'):' net g')+' · Remaining credit '+rateMoney(limit.availableAmount):'Select the original purchase and item.';
     html=row('Return credit',rateMoney(d.creditAmount))+row('Gold credit',fmt(d.goldCredit)+' g')+row('Silver credit',fmt(d.silverCredit)+' g')+row('Refund received',rateMoney(d.refundReceived));
     if(kind==='purchase-return'){
+      for(const [label,amount] of rpReturnSourceTaxRows(d))html+=row(label,amount);
       for(const line of rpPurchaseReturnBreakdown(d)){
         if(!line.product)continue;
         html+=row(esc(line.product)+' · Gross / Stone / Net',fmt(line.gross)+' / '+fmt(line.stone)+' / '+fmt(line.returnWeight)+' g');
@@ -1240,7 +1260,7 @@ function rpDocumentModel(d){
       heads=['Original purchase','Product','HSN','Qty','Gross g','Stone g','Net g','Original rate ₹','Making ₹','Original GST %','Credit ₹','Gold credit g','Silver credit g'];
       rows=rpPurchaseReturnBreakdown(d).map(line=>[source?.documentNo||d.sourceId,line.product,line.hsn||'—',line.returnQuantity||'—',fmt(line.gross),fmt(line.stone),fmt(line.returnWeight),rateMoney(line.rate),rateMoney(line.making),line.gstRate,rateMoney(line.creditAmount),fmt(line.goldCredit),fmt(line.silverCredit)]);
     }
-    totals=[['Reason',d.reason||'—'],['Supplier refund received',rateMoney(d.refundReceived)],['Unsettled rupee return credit',rateMoney(n(d.creditAmount)-n(d.refundReceived)),true]];
+    totals=[['Reason',d.reason||'—'],...(kind==='purchase-return'?rpReturnSourceTaxRows(d):[]),['Supplier refund received',rateMoney(d.refundReceived)],['Unsettled rupee return credit',rateMoney(n(d.creditAmount)-n(d.refundReceived)),true]];
   } else if(kind==='payment'){
     heads=['Entry type','Direction','Method','Reference','Cash / bank ₹','Amount balance credit ₹','Gold credit g','Silver credit g'];
     rows=(d.collections?.length?d.collections:[{method:'Metal',amount:0,reference:d.reference}]).map((x,i)=>[d.paymentMode,d.direction,x.method,x.reference||'—',rateMoney(x.amount),i===0?rateMoney(d.amountCredit):'—',i===0?fmt(d.goldCredit):'—',i===0?fmt(d.silverCredit):'—']);
