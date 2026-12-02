@@ -1025,7 +1025,7 @@ function pdfRenderDocumentModal(){
     +'<p>'+esc((model.reference||'Live view')+' · '+(model.entityName||'')+(model.chit?.passbook?' · Chit '+model.chit.passbook:''))+'</p></div>'
     +'<div class="pdf-preview-head-actions">'
     +'<button type="button" class="primary" onclick="pdfPrintPreviewActive()">Print / Save PDF</button>'
-    +'<button type="button" onclick="if(pdfActiveDocPreview)pdfShareOrDownload(pdfActiveDocPreview.model,pdfActiveDocPreview.mode,pdfActiveDocPreview.template,\'\',String(pdfActiveDocPreview.model.reference||\'Document\').replace(/[^A-Za-z0-9_-]+/g,\'-\')+\'.pdf\')">Download PDF</button>'
+    +'<button type="button" onclick="if(pdfActiveDocPreview)pdfShareOrDownload(pdfActiveDocPreview.model,pdfActiveDocPreview.mode,pdfActiveDocPreview.template,\'\',String(pdfActiveDocPreview.model.reference||\'Document\').replace(/[^A-Za-z0-9_-]+/g,\'-\')+\'.pdf\',{downloadOnly:true})">Download PDF</button>'
     +'<button type="button" onclick="document.getElementById(\'pdfDocumentPreview\')?.remove()">Close</button>'
     +'</div></div>'
     +(missingGstin?'<div class="pdf-preview-warning">GST is enabled on this bill, but Shop GSTIN (15 chars) is not set in Retail PDF Settings — showing draft preview.</div>':'')
@@ -1523,7 +1523,7 @@ function pdfExportPage(template,canvas){
   return {margin:0,jsPDF:{unit:'mm',format:template.includes('a5')?'a5':'a4',orientation:isLandscape?'landscape':'portrait'}};
 }
 
-window.pdfShareOrDownload=async function(model,mode,forcedTemplate=null,phone='',filename='Quotation.pdf'){
+window.pdfShareOrDownload=async function(model,mode,forcedTemplate=null,phone='',filename='Quotation.pdf',options={}){
   const isEstimate=model.kind==='estimate'||String(model.title||'').includes('ESTIMATION')||String(model.title||'').includes('QUOTATION');
   const waWin=phone?window.open('about:blank','_blank'):null;
   if(waWin)waWin.opener=null;
@@ -1557,7 +1557,7 @@ window.pdfShareOrDownload=async function(model,mode,forcedTemplate=null,phone=''
       return;
     }
     const file=new File([blob],filename,{type:'application/pdf'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){
+    if(!options.downloadOnly&&navigator.canShare&&navigator.canShare({files:[file]})){
       await navigator.share({files:[file],title:filename,text:'Quotation '+filename.replace(/\.pdf$/i,'')});
     }else{
       const url=URL.createObjectURL(blob);
@@ -1570,6 +1570,7 @@ window.pdfShareOrDownload=async function(model,mode,forcedTemplate=null,phone=''
     if(waWin&&!waWin.closed)waWin.close();
     if(err&&err.name==='AbortError')return;
     if(phone){say(err?.message||'Could not create direct PDF link.');return;}
+    if(options.downloadOnly){say(err?.message||'Could not download PDF.');return;}
     pdfPrintModel(model,mode,template);
   }finally{
     mask.remove();
