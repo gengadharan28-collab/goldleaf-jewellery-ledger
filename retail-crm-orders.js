@@ -233,6 +233,10 @@
     }
   };
 
+  window.rcoWeightDelta = field => {
+    const planned=Number(field.closest('tr').querySelector('[name="item_gross"]').value);
+    field.nextElementSibling.textContent=field.value?' Δ '+(Number(field.value)-planned).toFixed(3)+' g':'';
+  };
   window.rcoReceiveOrderItem = button => {
     const row = button.closest('.rco-order-row');
     const supplier = row.querySelector('[name="item_supplier"]');
@@ -242,11 +246,11 @@
     if(['Closed','Cancel'].includes(status.value)) return say('Reopen the item before recording supplier receipt.');
     received.value = received.value || todayStr();
     status.value = 'Ready';
-    received.focus();
+    row.querySelector('[name="actualWeight"]').focus();
   };
   function rcoOrderRowMarkup(it){
     const d = rcoState.orderDisplay;
-    return '<tr class="rco-order-row">'
+    return '<tr class="rco-order-row" data-line-key="'+esc(it.lineKey||crypto.randomUUID())+'">'
       + '<td><div class="rco-product-line"><select aria-label="Select product" name="item_product" onchange="if(this.value&&this.nextElementSibling)this.nextElementSibling.value=this.value;rcoRecalcOrder()">'+prodOpts(it.product)+'</select>'
       + '<input name="item_product_text" aria-label="Product name" placeholder="Or type product" value="'+esc(it.product||'')+'" oninput="rcoRecalcOrder()"></div></td>'
       + (d.huid?'<td><input name="item_huid" value="'+esc(it.huid||'')+'" placeholder="HUID" style="width:76px"></td>':'')
@@ -264,6 +268,7 @@
       + (d.stoneAmt?'<td><input name="item_stoneAmt" type="number" min="0" step=".01" value="'+(it.stoneAmt||0)+'" style="width:70px" oninput="rcoRecalcOrder()"></td>':'')
       + '<td><select name="item_supplier" aria-label="Supplier">'+supOpts(it.supplierId,'-- Supplier --')+'</select></td>'
       + '<td><input name="item_received_date" type="date" aria-label="Received from supplier on" value="'+esc(it.supplierReceivedDate||'')+'"></td>'
+      + '<td><input name="actualWeight" oninput="rcoWeightDelta(this)" aria-label="Received weight (g)" type="number" min=".001" step=".001" value="'+esc(String(it.receivedWeight??''))+'" style="width:82px"><small class="rco-weight-delta">'+(it.receivedWeight!=null?' Δ '+(Number(it.receivedWeight)-Number(it.grossWt)).toFixed(3)+' g':'')+'</small></td>'
       + '<td><input name="item_challan" aria-label="Supplier challan or reference" placeholder="Challan / ref" value="'+esc(it.supplierChallan||'')+'" style="width:110px"></td>'
       + '<td><select name="item_status">'+opts(['Open','In Progress','Ready','Closed','Cancel'], it.status||'Open')+'</select></td>'
       + '<td><input name="item_amt" type="number" step=".01" value="'+(it.amount||0)+'" style="width:90px;font-weight:700" oninput="this.dataset.manual=\'1\';rcoRecalcOrder()"></td>'
@@ -411,6 +416,8 @@
         mc: n(tr.querySelector('[name="item_mc"]')?.value),
         stoneAmt: n(tr.querySelector('[name="item_stoneAmt"]')?.value),
         supplierId: tr.querySelector('[name="item_supplier"]')?.value || '',
+        lineKey: tr.dataset.lineKey,
+        receivedWeight: tr.querySelector('[name="actualWeight"]').value ? Number(tr.querySelector('[name="actualWeight"]').value) : null,
         supplierReceivedDate: tr.querySelector('[name="item_received_date"]')?.value || '',
         supplierChallan: tr.querySelector('[name="item_challan"]')?.value.trim() || '',
         status: tr.querySelector('[name="item_status"]')?.value || 'Open',
@@ -551,10 +558,10 @@
           tagCode: x.tagCode || '',
           metalType: x.ornament === 'Silver' ? 'Silver' : 'Gold',
           pieces: n(x.qty) || 1,
-          grossWeight: n(x.grossWt),
+          grossWeight: n(x.receivedWeight ?? x.grossWt),
           lessWeight: n(x.lessWt),
           stoneWeight: n(x.stoneWt),
-          netWeight: n(x.netWt),
+          netWeight: Math.max(0,n(x.receivedWeight ?? x.grossWt)-n(x.lessWt)-n(x.stoneWt)),
           purity: parseFloat(x.skin) || 22,
           rate: n(x.rate),
           wastage: n(x.wst),
@@ -674,6 +681,10 @@
     }, 60);
   };
 
+  window.rcoPurchaseReceipts = () => docs('retail-order').filter(o=>o.status!=='Cancel').flatMap(o=>(o.items||[]).map((it,i)=>({...it,orderId:o.id,orderNo:o.orderNo,key:o.id+'/'+(it.lineKey||'legacy-'+i)}))).filter(it=>it.supplierId && it.supplierReceivedDate && it.status!=='Cancel');
+  function orderPurchaseButtons(o){
+    return [...new Set(rcoPurchaseReceipts().filter(x=>x.orderId===o.id).map(x=>x.supplierId))].map(id=>'<button type="button" data-order="'+esc(o.id)+'" data-supplier="'+esc(id)+'" onclick="rpFromOrder(this.dataset.order,this.dataset.supplier)">Create / view Purchase · '+esc(rpSupplier(id)?.name||id)+'</button>').join(' ');
+  }
   function rcoOrderTrackingView(){
     const all = docs('retail-order');
     if(rcoState.orderViewId){
@@ -681,7 +692,7 @@
       if(!o){ rcoState.orderViewId=''; }
       else {
         const cust = (db.customers||[]).find(c=>c.id===o.customerId) || {};
-        const ordBtns = '<button type="button" onclick="rcoOpenOrderForm(\''+esc(o.id)+'\')">Edit</button> '
+        const ordBtns = orderPurchaseButtons(o) + '<button type="button" onclick="rcoOpenOrderForm(\''+esc(o.id)+'\')">Edit</button> '
           + '<select id="rcoCopyType" style="min-height:36px;border-radius:8px;padding:0 8px"><option>Original</option><option>Duplicate</option><option>Triplicate</option></select> '
           + '<button type="button" class="primary" onclick="rcoPrintOrderPdf(\''+esc(o.id)+'\',document.getElementById(\'rcoCopyType\').value)">🖨️ Print / PDF</button> '
           + '<button type="button" onclick="rcoConvertOrderToQuotation(\''+esc(o.id)+'\')">📋 Convert to Quotation</button> '
@@ -705,7 +716,7 @@
     if(rcoState.orderShowForm){
       const o = rcoState.orderEditId ? all.find(x=>x.id===rcoState.orderEditId) : null;
       const d = rcoState.orderDisplay;
-      const items = o?.items?.length ? o.items : [{}];
+      const items = o?.items?.length ? o.items.map((it,i)=>({...it,lineKey:it.lineKey||'legacy-'+i})) : [{}];
       const receipts = o?.receipts?.length ? o.receipts : [{}];
       const oldJ = o?.oldJewels?.length ? o.oldJewels : [];
       const chits = o?.chits?.length ? o.chits : [];
@@ -726,7 +737,7 @@
 
         + '<section class="rco-section-card"><h3>Line Items <span class="rco-compact-actions"><button type="button" title="Add item row" aria-label="Add item row" onclick="rcoAddOrderRow()">+</button></span></h3>'
         + '<div class="table rco-order-lines" tabindex="0" role="region" aria-label="Order line items"><table><thead><tr>'
-        + '<th>Product</th>'+(d.huid?'<th>HUID</th>':'')+(d.tagging?'<th>Tag</th>':'')+'<th>Ornament</th><th>Qty</th><th>Gross Wt</th>'+(d.less?'<th>Less</th>':'')+(d.stoneWt?'<th>St.Wt</th>':'')+(d.netWt?'<th>Net Wt</th>':'')+'<th>Rate</th>'+(d.skin?'<th>Skin</th>':'')+(d.wst?'<th>Wst %</th>':'')+(d.mc?'<th>MC ₹</th>':'')+(d.stoneAmt?'<th>St.Amt</th>':'')+'<th>Supplier</th><th>Received from supplier</th><th>Challan / Ref</th><th>Status</th><th>Amount</th><th>Notes</th><th>Actions</th>'
+        + '<th>Product</th>'+(d.huid?'<th>HUID</th>':'')+(d.tagging?'<th>Tag</th>':'')+'<th>Ornament</th><th>Qty</th><th>Gross Wt</th>'+(d.less?'<th>Less</th>':'')+(d.stoneWt?'<th>St.Wt</th>':'')+(d.netWt?'<th>Net Wt</th>':'')+'<th>Rate</th>'+(d.skin?'<th>Skin</th>':'')+(d.wst?'<th>Wst %</th>':'')+(d.mc?'<th>MC ₹</th>':'')+(d.stoneAmt?'<th>St.Amt</th>':'')+'<th>Supplier</th><th>Received from supplier</th><th>Received wt (g)</th><th>Challan / Ref</th><th>Status</th><th>Amount</th><th>Notes</th><th>Actions</th>'
         + '</tr></thead><tbody id="rcoOrderItemsBody">'+items.map(rcoOrderRowMarkup).join('')+'</tbody></table></div></section>'
 
         + '<div class="rco-grid-2">'
