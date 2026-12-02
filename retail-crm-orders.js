@@ -681,7 +681,7 @@
     }, 60);
   };
 
-  window.rcoPurchaseReceipts = () => docs('retail-order').filter(o=>o.status!=='Cancel').flatMap(o=>(o.items||[]).map((it,i)=>({...it,orderId:o.id,orderNo:o.orderNo,key:o.id+'/'+(it.lineKey||'legacy-'+i)}))).filter(it=>it.supplierId && it.supplierReceivedDate && it.status!=='Cancel');
+  window.rcoPurchaseReceipts = () => docs('retail-order').filter(o=>o.status!=='Cancel').flatMap(o=>(o.items||[]).map((it,i)=>({...it,orderId:o.id,orderNo:o.orderNo,key:o.id+'/'+(it.lineKey||'legacy-'+i)}))).filter(it=>it.supplierId && it.status==='Ready');
   function orderPurchaseButtons(o){
     return [...new Set(rcoPurchaseReceipts().filter(x=>x.orderId===o.id).map(x=>x.supplierId))].map(id=>'<button type="button" data-order="'+esc(o.id)+'" data-supplier="'+esc(id)+'" onclick="rpFromOrder(this.dataset.order,this.dataset.supplier)">Create / view Purchase · '+esc(rpSupplier(id)?.name||id)+'</button>').join(' ');
   }
