@@ -428,7 +428,8 @@ function rpSourcesOptions(kind,id='',supplierId=''){
   return '<option value="">Select original purchase</option>'+rpDocs().filter(x=>kinds.includes(x.kind)&&(!supplierId||x.supplierId===supplierId)).map(x=>'<option value="'+x.id+'" '+(x.id===id?'selected':'')+'>'+esc((x.documentNo||x.id.slice(0,8))+' · '+(rpSupplier(x.supplierId)?.name||''))+'</option>').join('');
 }
 
-function rpReturnRoundOff(amount,mode){
+function rpReturnRoundOff(amount,mode,manual=0){
+  if(mode==='Add'||mode==='Sub')return rbRound(manual*(mode==='Add'?1:-1));
   const rounded=mode==='nearest'?Math.round(amount):mode==='up'?Math.ceil(amount):mode==='down'?Math.floor(amount):amount;
   return rbRound(rounded-amount);
 }
@@ -489,7 +490,8 @@ function rpReturnView(doc={},kind){
     +rbInput('Quantity / net grams to return *','returnQuantity',(doc.returnLines?.[0]||doc).returnQuantity||(doc.returnLines?.[0]||doc).returnWeight||'','number','required min=".001" step="any" oninput="rpReturnCalc(this.form,true)"')
     +rbInput('Return credit · ₹ *','creditAmount',(doc.returnBaseFirstCredit??(doc.returnLines?.[0]||doc).creditAmount)||'','number','min="0" step=".01" required')
     +(kind==='purchase-return'?'<div class="rb-wide" id="rpExtraReturns">'+(doc.returnLines||[]).slice(1).map(line=>rpExtraReturnRow(source,line)).join('')+'</div><button type="button" onclick="rpAddReturnLine(this.form)">＋ Add return item</button>':'')
-    +(kind==='purchase-return'?'<label class="rb-field"><span>Return round off</span><select name="returnRoundMode">'+rbOptions(['none','nearest','down','up'],doc.returnRoundMode||'none')+'</select></label>':'')
+    +(kind==='purchase-return'?'<label class="rb-field"><span>Return round off</span><select name="returnRoundMode">'+rbOptions(['none','nearest','down','up','Add','Sub'],doc.returnRoundMode||'none')+'</select></label>'
+      +rbInput('Manual round-off amount · ₹','returnManualRound',doc.returnManualRound??'','number','min="0" max=".99" step=".01"'):'')
     +(kind==='purchase-return'?'<fieldset class="rb-wide"><legend>GST included in return credit</legend><div class="rb-record-grid">'
       +rbInput('CGST · ₹','returnCgst',doc.returnTax?.cgst??'','number','min="0" step=".01"')
       +rbInput('SGST · ₹','returnSgst',doc.returnTax?.sgst??'','number','min="0" step=".01"')
@@ -757,10 +759,11 @@ function rpReadDocument(form){
     }
     const sum=key=>lines.reduce((total,line)=>total+n(line[key]),0);
     const baseCredit=rbRound(sum('creditAmount'));
-    const returnRoundOff=rpReturnRoundOff(baseCredit,returnRoundMode);
+    const returnManualRound=n(f.returnManualRound?.value);
+    const returnRoundOff=rpReturnRoundOff(baseCredit,returnRoundMode,returnManualRound);
     const last=lines[lines.length-1];
     last.creditAmount=rbRound(last.creditAmount+returnRoundOff);
-    return {...first,returnRoundMode,returnRoundOff,returnBaseFirstCredit:first.creditAmount,returnLines:lines,product:lines.map(line=>line.product).join(' + '),creditAmount:rbRound(sum('creditAmount')),goldCredit:rbGrams(sum('goldCredit')),silverCredit:rbGrams(sum('silverCredit')),returnWeight:rbGrams(sum('returnWeight')),returnQuantity:sum('returnQuantity')};
+    return {...first,returnRoundMode,returnManualRound,returnRoundOff,returnBaseFirstCredit:first.creditAmount,returnLines:lines,product:lines.map(line=>line.product).join(' + '),creditAmount:rbRound(sum('creditAmount')),goldCredit:rbGrams(sum('goldCredit')),silverCredit:rbGrams(sum('silverCredit')),returnWeight:rbGrams(sum('returnWeight')),returnQuantity:sum('returnQuantity')};
   }
 
   if(kind==='payment'){
@@ -884,6 +887,7 @@ function rpValidate(d){
     return '';
   }
   if(['purchase-return','old-return'].includes(d.kind)){
+    if(['Add','Sub'].includes(d.returnRoundMode)&&(d.returnManualRound<=0||d.returnManualRound>.99))return 'Enter a manual round-off amount between ₹0.01 and ₹0.99.';
     const taxError=rpReturnTaxError(d.returnTax,d.creditAmount);
     if(taxError)return taxError;
     if(d.kind==='purchase-return'&&d.returnLines?.length){
