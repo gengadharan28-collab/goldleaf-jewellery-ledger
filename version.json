@@ -1,9 +1,13 @@
 {
-  "version": "2.16.1",
-  "build": "goldleaf-shell-v2432",
+  "version": "2.16.2",
+  "build": "goldleaf-shell-v2433",
   "releasedAt": "2026-12-02",
-  "title": "Purchase Inward Item Details Alignment, Full-Width Table & Settlement Polish",
+  "title": "Purchase validation, settlement and supplier account reconciliation",
   "highlights": [
+    "Fixed multi-item purchase returns blocking cloud saves while preserving original item limits",
+    "Aligned purchase field labels and totals; added manual Add/Sub round-off",
+    "Prevented bank, card and UPI payments copying into cash when editing bills",
+    "Unified supplier account balances and statements with purchase bills, returns, refunds and dated settlements",
     "Expanded Purchase Inward items table to full workspace width with clean column proportions, compact inline HUID/Tag QR scanner button, and right-aligned tabular totals",
     "Added clear field labels and a viewport-contained 4-column card layout to More Item Details (group, model, HSN, stone, diamond, discount, GST, lot & remarks)",
     "Aligned GST split, RCM/ITC flags, manual round-off, and Inward Payout / Bullion Settlement panels without header or checkbox wrapping",
