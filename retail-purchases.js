@@ -445,13 +445,14 @@ function rpPaymentView(doc={}){
   return '<section class="panel"><div class="rb-record-grid">'
     +'<label class="rb-field"><span>Direction</span><select name="direction">'+[['paid','Pay supplier'],['refund','Receive supplier refund']].map(([v,l])=>'<option value="'+v+'" '+((doc.direction||'paid')===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
     +'<label class="rb-field"><span>Payment purpose</span><select name="paymentPurpose">'+[['balance','Old Balance'],['advance','Advance']].map(([v,l])=>'<option value="'+v+'" '+((doc.paymentPurpose||'balance')===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
-    +'<label class="rb-field"><span>Payment entry type</span><select name="paymentMode">'+[['money','Cash / bank / digital'],['metal','Metal delivery / receipt'],['cutoff','Cash converted to metal balance'],['mixed','Combined · Cash, Cutoff and Metal']].map(([v,l])=>'<option value="'+v+'" '+((doc.paymentMode||'money')===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
+    +'<label class="rb-field"><span>Payment entry type</span><select name="paymentMode">'+[['money','Cash / bank / digital'],['metal','Metal delivery / receipt'],['cutoff','Cash converted to metal balance'],['mixed','Combined · Cash, Cutoff and Metal']].map(([v,l])=>'<option value="'+v+'" '+((doc.paymentMode||(doc.id?'money':'mixed'))===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
     +'</div>'
     +'<div data-rp-payment="money,cutoff,mixed">'
-    +'<div class="rb-section-head"><h3>Payment methods</h3><button type="button" onclick="rpAddCollection()">＋ Add method</button></div>'
+    +'<div class="rb-section-head"><h3>Cash / Bank / Card / UPI / Cheque</h3><button type="button" onclick="rpAddCollection()">＋ Add method</button></div>'
     +'<div id="rpCollections">'+((doc.paymentMode==='mixed'&&doc.mixedCutoffAmount>0?doc.collections.slice(0,-1):doc.collections)||[{}]).map(rbCollectionRow).join('')+'</div>'
     +rbInput('Negotiated discount / write-off · ₹','paymentDiscount',doc.paymentDiscount||0,'number','min="0" step=".01"')
     +'</div>'
+    +'<h3 data-rp-payment="metal,mixed">Metal delivery</h3>'
     +'<div class="rb-record-grid" data-rp-payment="metal,cutoff,mixed">'
     +'<label class="rb-field"><span>Metal</span><select name="paymentMetal">'+rbOptions(['Gold','Silver'],doc.paymentMetal||'Gold')+'</select></label>'
     +'<label class="rb-field" data-rp-payment="metal,mixed"><span>Apply metal to</span><select name="allocation">'+[['metal','Metal gram balance'],['amount','Rupee balance at agreed rate']].map(([v,l])=>'<option value="'+v+'" '+((doc.allocation||'metal')===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
@@ -459,7 +460,7 @@ function rpPaymentView(doc={}){
     +rbInput('Less / stone weight · g','paymentLess',doc.paymentLess||0,'number','min="0" step=".001" data-rp-payment="metal,mixed"')
     +rbInput('Testing purity · %','paymentPurity',doc.paymentPurity||100,'number','min="1" max="100" step="any" data-rp-payment="metal,mixed"')
     +rbInput('Agreed pure rate / g · ₹','paymentRate',doc.paymentRate||db.rates.gold24||0,'number','min="0" step=".01"')
-    +'</div><div class="rb-record-grid" data-rp-payment="mixed">'
+    +'</div><h3 data-rp-payment="mixed">Cutoff · Cash against metal balance</h3><div class="rb-record-grid" data-rp-payment="mixed">'
     +rbInput('Cutoff amount paid · ₹','mixedCutoffAmount',doc.mixedCutoffAmount||0,'number','min="0" step=".01"')
     +'<label class="rb-field"><span>Cutoff payment method</span><select name="mixedCutoffMethod">'+rbOptions(RB_METHODS,doc.mixedCutoffMethod||'Cash')+'</select></label>'
     +rbInput('Cutoff payment reference','mixedCutoffReference',doc.mixedCutoffReference||'')
