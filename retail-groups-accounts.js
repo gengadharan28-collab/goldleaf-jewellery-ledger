@@ -523,8 +523,8 @@
       if (n(sup.openingAmount) !== 0 || n(sup.openingGold) !== 0) {
         txRows.push({ date: 'Opening', ref: 'OB', type: 'Opening Balance', particulars: 'Supplier opening', dr: n(sup.openingAmount) < 0 ? Math.abs(n(sup.openingAmount)) : 0, cr: n(sup.openingAmount) > 0 ? n(sup.openingAmount) : 0, wt: n(sup.openingGold) });
       }
-      docs('retail-purchase').filter(p => p.supplierId === sup.id).forEach(p => {
-        txRows.push({ date: String(p.when || p.date || '').slice(0, 10), ref: p.billNo || p.documentNo || p.id.slice(0, 8), type: 'Purchase', particulars: p.remarks || 'Supplier Purchase', dr: n(p.paidAmount), cr: n(p.netAmount || p.amount), wt: n(p.netWeight || p.grossWeight) });
+      if(typeof rpSupplierEvents==='function')rpSupplierEvents(sup.id).forEach(p=>{
+        txRows.push({date:String(p.when||'').slice(0,10),ref:p.ref,type:p.kind,particulars:p.details||'',dr:p.amount<0?-p.amount:0,cr:p.amount>0?p.amount:0,wt:n(p.gold)+n(p.silver)});
       });
       txRows.sort((a, b) => String(a.date).localeCompare(String(b.date)));
       return { name: sup.name, group: sup.parentGroup || 'Sundry Creditors', mobile: sup.phone || '', rows: txRows };
@@ -683,8 +683,9 @@
       (db.retailSuppliers || []).forEach(s => {
         const grp = s.parentGroup || 'Sundry Creditors';
         const pur = docs('retail-purchase').filter(p => p.supplierId === s.id).reduce((a, p) => a + n(p.netAmount || p.amount) - n(p.paidAmount), 0);
-        const balVal = n(s.openingAmount) + pur;
-        const wtVal = n(s.openingGold) + n(s.openingSilver);
+        const balance = typeof rpSupplierBalance==='function'?rpSupplierBalance(s.id):{amount:n(s.openingAmount)+pur,gold:n(s.openingGold),silver:n(s.openingSilver)};
+        const balVal = balance.amount;
+        const wtVal = balance.gold + balance.silver;
         if (!rgaState.ledShowZero && Math.abs(balVal) < 0.005 && wtVal === 0) return;
         if (rgaState.ledFilterGroup && grp !== rgaState.ledFilterGroup) return;
         if (q && !(String(s.name || '').toLowerCase().includes(q) || grp.toLowerCase().includes(q) || String(s.phone || '').includes(q))) return;
@@ -1218,12 +1219,9 @@
       return [...a, ...b.filter(x => !seen.has(x.id))];
     })();
     (db.retailSuppliers || []).forEach(s => {
-      const open = n(s.openingAmount);
-      const sPur = allPurDocs.filter(p => p.supplierId === s.id);
-      const pur = sPur.reduce((a, p) => a + n(p.totalAmount ?? p.netAmount ?? p.amount), 0);
-      const paid = sPur.reduce((a, p) => a + n(p.paidAmount), 0) + docs('payment').filter(p => p.supplierId === s.id && String(p.when || p.date || p.createdAt || '').slice(0, 10) <= asOf).reduce((a, p) => a + n(p.amountCredit), 0);
-      const sBal = rbRound(open + pur - paid);
-      addLine(s.name, s.parentGroup || 'Sundry Creditors', sBal < 0 ? Math.abs(sBal) : 0, sBal > 0 ? sBal : 0, n(s.openingGold) + n(s.openingSilver), n(s.openingGold) + n(s.openingSilver));
+      const balance=typeof rpSupplierBalance==='function'?rpSupplierBalance(s.id,'',asOf):{amount:n(s.openingAmount),gold:n(s.openingGold),silver:n(s.openingSilver)};
+      const sBal=balance.amount;
+      addLine(s.name,s.parentGroup||'Sundry Creditors',sBal<0?Math.abs(sBal):0,sBal>0?sBal:0,balance.gold+balance.silver,balance.gold+balance.silver);
     });
 
     const grossSalesIncGst = rbRound(custSales.reduce((a, s) => a + n(s.amount) + n(s.salesReturnAmount) + n(s.exchangeAmount) + n(s.metalAdvanceAmount) + n(s.chitAmount) + n(s.giftVoucherCredit), 0));
