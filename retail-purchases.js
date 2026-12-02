@@ -768,6 +768,18 @@ function rpValidate(d){
   if(!d.when||Number.isNaN(Date.parse(d.when)))return 'Enter the document date and time.';
   if(rpDocs(d.kind).some(x=>x.id!==d.id&&x.documentNo.toLowerCase()===d.documentNo.toLowerCase()))return 'This document number is already in use.';
   const old=rpDocs().find(x=>x.id===d.id);
+  if(old){
+    const used=rbRound(rpDocs('payment',old.supplierId).filter(p=>p.advanceSourceId===old.id).reduce((sum,p)=>sum+n(p.advanceAmount),0));
+    if(used>0 && (d.supplierId!==old.supplierId || d.paymentPurpose!=='advance' || d.direction!=='paid' || !['money','mixed'].includes(d.paymentMode) || rbRound(n(d.paidAmount)-n(d.mixedCutoffAmount))<used)){
+      return 'Adjust linked allocations before changing this supplier advance.';
+    }
+    if(['purchase','old-purchase','bill-entry'].includes(old.kind)){
+      const applied=rpBillCashApplied(old);
+      if(applied>0 && (d.supplierId!==old.supplierId || rbRound(n(d.amountDebit)-n(d.paidAmount))<applied)){
+        return 'Adjust linked payments before reducing this bill below the applied amount.';
+      }
+    }
+  }
   if(old&&rpDependencies(d.id)&&['purchase','old-purchase','bill-entry'].includes(d.kind)&&rpFinancialSignature(old)!==rpFinancialSignature(d))return 'This purchase is linked to a return, exchange or conversion. Its financial fields are locked; reference and notes can still be corrected.';
   if(['purchase','old-purchase','bill-entry'].includes(d.kind)){
     if(!d.items.length)return 'Add at least one purchase item.';
