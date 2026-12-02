@@ -233,6 +233,17 @@
     }
   };
 
+  window.rcoReceiveOrderItem = button => {
+    const row = button.closest('.rco-order-row');
+    const supplier = row.querySelector('[name="item_supplier"]');
+    const status = row.querySelector('[name="item_status"]');
+    const received = row.querySelector('[name="item_received_date"]');
+    if(!supplier.value){ supplier.focus(); return say('Select the supplier for this item first.'); }
+    if(['Closed','Cancel'].includes(status.value)) return say('Reopen the item before recording supplier receipt.');
+    received.value = received.value || todayStr();
+    status.value = 'Ready';
+    received.focus();
+  };
   function rcoOrderRowMarkup(it){
     const d = rcoState.orderDisplay;
     return '<tr class="rco-order-row">'
@@ -251,11 +262,13 @@
       + (d.wst?'<td><input name="item_wst" type="number" min="0" step=".01" value="'+(it.wst||0)+'" style="width:60px" oninput="rcoRecalcOrder()"></td>':'')
       + (d.mc?'<td><input name="item_mc" type="number" min="0" step=".01" value="'+(it.mc||0)+'" style="width:70px" oninput="rcoRecalcOrder()"></td>':'')
       + (d.stoneAmt?'<td><input name="item_stoneAmt" type="number" min="0" step=".01" value="'+(it.stoneAmt||0)+'" style="width:70px" oninput="rcoRecalcOrder()"></td>':'')
-      + '<td><select name="item_supplier">'+supOpts(it.supplierId,'-- Supplier --')+'</select></td>'
+      + '<td><select name="item_supplier" aria-label="Supplier">'+supOpts(it.supplierId,'-- Supplier --')+'</select></td>'
+      + '<td><input name="item_received_date" type="date" aria-label="Received from supplier on" value="'+esc(it.supplierReceivedDate||'')+'"></td>'
+      + '<td><input name="item_challan" aria-label="Supplier challan or reference" placeholder="Challan / ref" value="'+esc(it.supplierChallan||'')+'" style="width:110px"></td>'
       + '<td><select name="item_status">'+opts(['Open','In Progress','Ready','Closed','Cancel'], it.status||'Open')+'</select></td>'
       + '<td><input name="item_amt" type="number" step=".01" value="'+(it.amount||0)+'" style="width:90px;font-weight:700" oninput="this.dataset.manual=\'1\';rcoRecalcOrder()"></td>'
       + '<td><input name="item_notes" value="'+esc(it.notes||'')+'" placeholder="Notes" style="width:100px"></td>'
-      + '<td><div class="rco-row-actions">'+rcoOrderPhotoMarkup(it)+'<button type="button" class="rb-delete-btn" title="Remove item row" aria-label="Remove item row" onclick="this.closest(\'tr\').remove();rcoRecalcOrder()">×</button></div></td>'
+      + '<td><div class="rco-row-actions">'+rcoOrderPhotoMarkup(it)+'<button type="button" title="Receive from supplier" aria-label="Receive from supplier" onclick="rcoReceiveOrderItem(this)">↓</button><button type="button" class="rb-delete-btn" title="Remove item row" aria-label="Remove item row" onclick="this.closest(\'tr\').remove();rcoRecalcOrder()">×</button></div></td>'
       + '</tr>';
   }
   function rcoOrderReceiptMarkup(r){
@@ -398,6 +411,8 @@
         mc: n(tr.querySelector('[name="item_mc"]')?.value),
         stoneAmt: n(tr.querySelector('[name="item_stoneAmt"]')?.value),
         supplierId: tr.querySelector('[name="item_supplier"]')?.value || '',
+        supplierReceivedDate: tr.querySelector('[name="item_received_date"]')?.value || '',
+        supplierChallan: tr.querySelector('[name="item_challan"]')?.value.trim() || '',
         status: tr.querySelector('[name="item_status"]')?.value || 'Open',
         amount: n(tr.querySelector('[name="item_amt"]')?.value),
         photos: rcoOrderPhotos(tr),
@@ -681,7 +696,7 @@
               + '<section class="rco-section-card"><h3>Order Information</h3><p><b>Order No:</b> '+esc(o.orderNo)+'</p><p><b>Order Date:</b> '+esc(o.orderDate)+'</p><p><b>Delivery Date:</b> '+esc(o.deliveryDate||'—')+'</p><p><b>Customer:</b> '+esc(cust.name||'—')+' ('+esc(cust.phone||'')+')</p><p><b>Status:</b> <span class="rco-badge rco-badge-'+(o.status==='Cancel'?'cancel':o.status==='Closed'?'closed':'open')+'">'+esc(o.status)+'</span></p><p><b>Sales Person:</b> '+esc(o.salesPerson||'—')+'</p><p><b>Reference:</b> '+esc(o.reference||o.orderRef||'—')+'</p></section>'
               + '<section class="rco-section-card"><h3>Payment & Tax Summary</h3><p><b>Order Sales Amount:</b> '+rateMoney(o.salesAmount)+'</p><p><b>Discount:</b> '+rateMoney(o.discount)+'</p><p><b>Tax Amount (GST):</b> '+rateMoney(o.taxAmount)+'</p><p><b>Old Jewel / Chit Credit:</b> '+rateMoney(n(o.oldJewelAmount)+n(o.chitAmount))+'</p><p><b>Net Amount:</b> <b>'+rateMoney(o.netAmount)+'</b></p><p><b>Paid / Advance:</b> '+rateMoney(o.paidAmount)+'</p><p><b>Balance Amount:</b> <b style="color:#b45309">'+rateMoney(o.balanceAmount)+'</b></p></section>'
               + '</div>'
-              + '<section class="panel"><h2>Order Items</h2>'+table(['Product','Ornament','Qty','Gross Wt','Net Wt','Rate','Wst %','MC ₹','Supplier','Status','Amount'], (o.items||[]).map(x=>[esc(x.product), esc(x.ornament), x.qty, fmt(x.grossWt)+' g', fmt(x.netWt)+' g', rateMoney(x.rate), x.wst+'%', rateMoney(x.mc), esc(((db.retailSuppliers||[]).find(s=>s.id===x.supplierId)||{}).name||'—'), esc(x.status), '<b>'+rateMoney(x.amount)+'</b>']))+'</section>'
+              + '<section class="panel"><h2>Order Items</h2>'+table(['Product','Ornament','Qty','Gross Wt','Net Wt','Rate','Wst %','MC ₹','Supplier','Received from supplier','Challan / Ref','Status','Amount'], (o.items||[]).map(x=>[esc(x.product), esc(x.ornament), x.qty, fmt(x.grossWt)+' g', fmt(x.netWt)+' g', rateMoney(x.rate), x.wst+'%', rateMoney(x.mc), esc(((db.retailSuppliers||[]).find(s=>s.id===x.supplierId)||{}).name||'—'), esc(x.supplierReceivedDate||'—'), esc(x.supplierChallan||'—'), esc(x.status), '<b>'+rateMoney(x.amount)+'</b>']))+'</section>'
               + '<section class="panel"><h2>Receipts</h2>'+((o.receipts||[]).length ? table(['Type','Bank/Cash','Amount','Card/Ref','Advance'], o.receipts.map(r=>[esc(r.type), esc(r.bankCash||'—'), rateMoney(r.amount), esc(r.cardType||r.ref||'—'), r.advance?'Yes':'No'])) : '<p class="muted">No receipts recorded.</p>')+'</section>'
             );
       }
@@ -711,7 +726,7 @@
 
         + '<section class="rco-section-card"><h3>Line Items <span class="rco-compact-actions"><button type="button" title="Add item row" aria-label="Add item row" onclick="rcoAddOrderRow()">+</button></span></h3>'
         + '<div class="table rco-order-lines" tabindex="0" role="region" aria-label="Order line items"><table><thead><tr>'
-        + '<th>Product</th>'+(d.huid?'<th>HUID</th>':'')+(d.tagging?'<th>Tag</th>':'')+'<th>Ornament</th><th>Qty</th><th>Gross Wt</th>'+(d.less?'<th>Less</th>':'')+(d.stoneWt?'<th>St.Wt</th>':'')+(d.netWt?'<th>Net Wt</th>':'')+'<th>Rate</th>'+(d.skin?'<th>Skin</th>':'')+(d.wst?'<th>Wst %</th>':'')+(d.mc?'<th>MC ₹</th>':'')+(d.stoneAmt?'<th>St.Amt</th>':'')+'<th>Supplier</th><th>Status</th><th>Amount</th><th>Notes</th><th>Actions</th>'
+        + '<th>Product</th>'+(d.huid?'<th>HUID</th>':'')+(d.tagging?'<th>Tag</th>':'')+'<th>Ornament</th><th>Qty</th><th>Gross Wt</th>'+(d.less?'<th>Less</th>':'')+(d.stoneWt?'<th>St.Wt</th>':'')+(d.netWt?'<th>Net Wt</th>':'')+'<th>Rate</th>'+(d.skin?'<th>Skin</th>':'')+(d.wst?'<th>Wst %</th>':'')+(d.mc?'<th>MC ₹</th>':'')+(d.stoneAmt?'<th>St.Amt</th>':'')+'<th>Supplier</th><th>Received from supplier</th><th>Challan / Ref</th><th>Status</th><th>Amount</th><th>Notes</th><th>Actions</th>'
         + '</tr></thead><tbody id="rcoOrderItemsBody">'+items.map(rcoOrderRowMarkup).join('')+'</tbody></table></div></section>'
 
         + '<div class="rco-grid-2">'
