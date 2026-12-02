@@ -1379,7 +1379,10 @@ window.rpDeleteDocument=function(id){
   const doc=rpDocs().find(x=>x.id===id);
   if(!doc)return;
   if(rpDocs('payment',doc.supplierId).some(p=>p.advanceSourceId===id||p.advanceBillId===id||p.collections?.some(row=>row.billId===id)))return say('Remove linked supplier payment allocations before deleting this entry.');
+  if(rpDependencies(id))return say('Remove linked returns, conversions or exchanges before deleting this entry.');
   if(!confirm('Delete '+doc.documentNo+'? This action cannot be undone.'))return;
+  if(!Array.isArray(db.deletedRetailDocumentIds))db.deletedRetailDocumentIds=[];
+  if(!db.deletedRetailDocumentIds.includes(String(id)))db.deletedRetailDocumentIds.push(String(id));
   db.retailDocuments=db.retailDocuments.filter(x=>x.id!==id);
   if(rpEdit===id)rpEdit='';
   save();
