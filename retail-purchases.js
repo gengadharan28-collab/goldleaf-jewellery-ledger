@@ -461,13 +461,28 @@ function rpReadPaymentRows(form){
     billId:node.querySelector('[data-rp-bill-reference]')?.value||''
   })).filter(row=>row.amount||row.discount);
 }
+function rpAdvanceOptions(supplierId,selected=''){
+  return '<option value="">Select advance</option>'+rpDocs('payment',supplierId).filter(d=>supplierId&&d.paymentPurpose==='advance'&&d.direction==='paid'&&d.paidAmount>0&&['money','mixed'].includes(d.paymentMode)).map(d=>'<option value="'+esc(d.id)+'" '+(selected===d.id?'selected':'')+'>'+esc(d.documentNo)+'</option>').join('');
+}
+function rpBillCashApplied(bill,exclude=''){
+  return rbRound(rpDocs('payment',bill.supplierId).filter(p=>p.id!==exclude).reduce((total,p)=>{
+    if(p.paymentMode==='apply-advance')return total+(p.advanceBillId===bill.id?n(p.advanceAmount):0);
+    if(p.paymentPurpose==='advance'||!['mixed','money'].includes(p.paymentMode))return total;
+    const rows=p.paymentMode==='mixed'&&p.mixedCutoffAmount>0?(p.collections||[]).slice(0,-1):p.collections||[];
+    return total+(p.direction==='refund'?-1:1)*rows.filter(row=>row.billId===bill.id).reduce((sum,row)=>sum+n(row.amount)+n(row.discount),0);
+  },0));
+}
 function rpPaymentView(doc={}){
   return '<section class="panel"><div class="rb-record-grid">'
     +'<label class="rb-field"><span>Direction</span><select name="direction">'+[['paid','Pay supplier'],['refund','Receive supplier refund']].map(([v,l])=>'<option value="'+v+'" '+((doc.direction||'paid')===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
     +'<label class="rb-field"><span>Payment purpose</span><select name="paymentPurpose">'+[['balance','Old Balance'],['advance','Advance']].map(([v,l])=>'<option value="'+v+'" '+((doc.paymentPurpose||'balance')===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
-    +'<label class="rb-field"><span>Payment entry type</span><select name="paymentMode">'+[['money','Cash / bank / digital'],['metal','Metal delivery / receipt'],['cutoff','Cash converted to metal balance'],['mixed','Combined · Cash, Cutoff and Metal']].map(([v,l])=>'<option value="'+v+'" '+((doc.paymentMode||(doc.id?'money':'mixed'))===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
+    +'<label class="rb-field"><span>Payment entry type</span><select name="paymentMode">'+[['money','Cash / bank / digital'],['metal','Metal delivery / receipt'],['cutoff','Cash converted to metal balance'],['mixed','Combined · Cash, Cutoff and Metal'],['apply-advance','Apply supplier cash advance']].map(([v,l])=>'<option value="'+v+'" '+((doc.paymentMode||(doc.id?'money':'mixed'))===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
     +'</div>'
-    +'<div data-rp-payment="money,cutoff,mixed">'
+    +'<div class="rb-record-grid" data-rp-payment="apply-advance">'
+    +'<label>Supplier advance<select name="advanceSourceId">'+rpAdvanceOptions(doc.supplierId,doc.advanceSourceId)+'</select></label>'
+    +'<label>Apply to bill<select name="advanceBillId">'+rpPaymentBillOptions(doc.supplierId,doc.advanceBillId)+'</select></label>'
+    +rbInput('Advance amount to apply · ₹','advanceAmount',doc.advanceAmount||0,'number','min="0" step=".01"')
+    +'</div><div data-rp-payment="money,cutoff,mixed">'
     +'<div class="rb-section-head"><h3>Cash / Bank / Card / UPI / Cheque</h3><button type="button" onclick="rpAddCollection()">＋ Add method</button></div>'
     +'<div id="rpCollections">'+((doc.paymentMode==='mixed'&&doc.mixedCutoffAmount>0?(doc.collections||[]).slice(0,-1):doc.collections)||[{}]).map(row=>rpPaymentRow(row,doc.supplierId)).join('')+'</div>'
     +rbInput('Negotiated discount / write-off · ₹','paymentDiscount',(doc.paymentDiscount||0)-(doc.collections||[]).reduce((sum,row)=>sum+n(row.discount),0),'number','min="0" step=".01"')
@@ -663,6 +678,10 @@ function rpReadDocument(form){
 
   if(kind==='payment'){
     const paymentMode=f.paymentMode.value,direction=f.direction.value,collections=paymentMode==='metal'?[]:rpReadPaymentRows(form),paidAmount=rbRound(collections.reduce((s,x)=>s+x.amount,0)),discount=paymentMode==='money'?rbRound(n(f.paymentDiscount.value)+collections.reduce((sum,row)=>sum+row.discount,0)):0,paymentMetal=f.paymentMetal.value,paymentWeight=n(f.paymentWeight.value),paymentLess=n(f.paymentLess.value),paymentPurity=n(f.paymentPurity.value),paymentRate=n(f.paymentRate.value),pureWeight=paymentMode==='metal'?rbGrams((paymentWeight-paymentLess)*paymentPurity/100):paymentMode==='cutoff'&&paymentRate>0?rbGrams(paidAmount/paymentRate):0,allocation=paymentMode==='cutoff'?'metal':f.allocation.value,amountCredit=paymentMode==='money'?rbRound(paidAmount+discount):allocation==='amount'?rbRound(pureWeight*paymentRate):0;
+    if(paymentMode==='apply-advance')return Object.assign(base,{
+      paymentMode,direction,advanceSourceId:f.advanceSourceId.value,advanceBillId:f.advanceBillId.value,advanceAmount:n(f.advanceAmount.value),
+      collections:[],paidAmount:0,paymentDiscount:0,amountCredit:0,goldCredit:0,silverCredit:0,pureWeight:0
+    });
     base.paymentPurpose=f.paymentPurpose?.value==='advance'?'advance':'balance';
     base.paymentNetWeight=rbGrams(Math.max(0,paymentWeight-paymentLess));
     if(paymentMode==='mixed'){
@@ -785,6 +804,16 @@ function rpValidate(d){
   }
   if(d.kind==='payment'){
     if(d.direction==='paid'&&rpDocs('old-purchase',d.supplierId).some(x=>rpOldApplied(x.id)>0)&&d.amountCredit>Math.max(0,rpSupplierBalance(d.supplierId,d.id).amount)+.01)return 'This payment exceeds supplier payable after existing old-gold exchange credits. Review the supplier ledger.';
+    if(d.paymentMode==='apply-advance'){
+      const advance=rpDocs('payment',d.supplierId).find(p=>p.id===d.advanceSourceId&&p.paymentPurpose==='advance'&&p.direction==='paid'&&['money','mixed'].includes(p.paymentMode));
+      const bill=rpDocs('',d.supplierId).find(p=>p.id===d.advanceBillId&&['purchase','bill-entry','old-purchase'].includes(p.kind));
+      if(!advance||!bill||d.direction!=='paid'||d.advanceAmount<=0)return 'Select a supplier advance, a bill and a positive amount.';
+      const used=rpDocs('payment',d.supplierId).filter(p=>p.id!==d.id&&p.advanceSourceId===advance.id).reduce((sum,p)=>sum+n(p.advanceAmount),0);
+      const available=rbRound(n(advance.paidAmount)-n(advance.mixedCutoffAmount)-used);
+      const due=rbRound(n(bill.amountDebit)-n(bill.paidAmount)-rpBillCashApplied(bill,d.id));
+      if(d.advanceAmount>available||d.advanceAmount>due)return 'Advance allocation exceeds the remaining advance or bill balance.';
+      return '';
+    }
     if(!['money','metal','cutoff','mixed'].includes(d.paymentMode)||!['paid','refund'].includes(d.direction))return 'Choose a valid payment type and direction.';
     if(d.collections.some(x=>x.amount<0||n(x.discount)<0||!RB_METHODS.includes(x.method)||x.billId&&!rpDocs('',d.supplierId).some(b=>b.id===x.billId&&['purchase','bill-entry','old-purchase'].includes(b.kind))))return 'Check payment amounts and methods.';
     if(d.paymentMode==='mixed'){
@@ -870,7 +899,8 @@ window.rpRecalc=function(form){
       html+=row('Supplier gold balance after this entry',fmt(rbGrams(current.gold+delta.gold))+' g');
       html+=row('Supplier silver balance after this entry',fmt(rbGrams(current.silver+delta.silver))+' g');
     }
-    balance=d.paymentMode==='mixed'?rateMoney(d.amountCredit)+' + '+fmt(d.goldCredit+d.silverCredit)+' g '+d.paymentMetal:d.paymentMode==='money'?rateMoney(d.amountCredit):fmt(d.pureWeight)+' pure g';
+    if(d.paymentMode==='apply-advance')html+=row('Cash advance allocated',rateMoney(d.advanceAmount));
+    balance=d.paymentMode==='apply-advance'?rateMoney(d.advanceAmount):d.paymentMode==='mixed'?rateMoney(d.amountCredit)+' + '+fmt(d.goldCredit+d.silverCredit)+' g '+d.paymentMetal:d.paymentMode==='money'?rateMoney(d.amountCredit):fmt(d.pureWeight)+' pure g';
   } else {
     html=row('Old metal used',fmt(d.weight)+' g')+row('Stone / impurity',fmt(d.stoneWeight)+' g')+row('Melted weight',fmt(d.meltedWeight)+' g')+row('Melting loss',fmt(d.meltingLoss)+' g')+row('Expected tested pure',fmt(d.expectedPure)+' g')+row('Pure recovered',fmt(d.pureReceived)+' g')+row('Pure variance ±',fmt(d.pureVariance)+' g')+row('Refining charge',rateMoney(d.labourCharge));
     balance=fmt(d.pureReceived)+' pure g';
@@ -931,6 +961,10 @@ window.rpRecalc=function(form){
 };
 
 window.rpSupplierChanged=function(form){
+  if(form.elements.advanceSourceId){
+    form.elements.advanceSourceId.innerHTML=rpAdvanceOptions(form.elements.supplierId.value);
+    form.elements.advanceBillId.innerHTML=rpPaymentBillOptions(form.elements.supplierId.value);
+  }
   form.querySelectorAll('[data-rp-bill-reference]').forEach(select=>{
     select.innerHTML=rpPaymentBillOptions(form.elements.supplierId.value);
   });
@@ -1148,6 +1182,11 @@ function rpDocumentModel(d){
     totals=[['Input net weight',fmt(d.weight)+' g'],['Stone / impurities',fmt(d.stoneWeight)+' g'],['Melted weight',fmt(d.meltedWeight)+' g'],['Melting loss',fmt(d.meltingLoss)+' g'],['Output bar',fmt(d.outputWeight)+' g @ '+d.outputPurity+'%'],['Pure recovered',fmt(d.pureReceived)+' g',true],['Pure recovery variance ±',fmt(d.pureVariance)+' g'],['Refining / labour charge',rateMoney(d.labourCharge)],['Charge paid',rateMoney(d.paidAmount)],['Refining amount balance',rateMoney(n(d.labourCharge)-n(d.paidAmount)),true]];
   }
 
+  if(['purchase','old-purchase','bill-entry'].includes(kind)){
+    const applied=rpBillCashApplied(d);
+    totals.push(['Supplier payments applied',rateMoney(applied)],['Remaining bill amount',rateMoney(rbRound(n(d.amountDebit)-n(d.paidAmount)-applied)),true]);
+  }
+  if(d.paymentMode==='apply-advance')totals.push(['Cash advance allocated',rateMoney(d.advanceAmount),true]);
   return {
     kind: 'purchase',
     retail: true,
@@ -1182,6 +1221,7 @@ window.rpDeleteDocument=function(id){
   rpEnsure();
   const doc=rpDocs().find(x=>x.id===id);
   if(!doc)return;
+  if(rpDocs('payment',doc.supplierId).some(p=>p.advanceSourceId===id||p.advanceBillId===id||p.collections?.some(row=>row.billId===id)))return say('Remove linked supplier payment allocations before deleting this entry.');
   if(!confirm('Delete '+doc.documentNo+'? This action cannot be undone.'))return;
   db.retailDocuments=db.retailDocuments.filter(x=>x.id!==id);
   if(rpEdit===id)rpEdit='';
