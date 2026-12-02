@@ -1334,7 +1334,7 @@ function rpDocumentModel(d){
 
 window.rpPrintDocument=function(id,forcedTemplate=null){
   const d=rpDocs().find(x=>x.id===id);
-  if(d)pdfPrintModel(rpDocumentModel(d),'retail',forcedTemplate);
+  if(d)return pdfPrintModel(rpDocumentModel(d),'retail',forcedTemplate,{preview:!forcedTemplate});
 };
 window.rpPrintCurrent=function(forcedTemplate=null){
   const form=document.getElementById('rpDocumentForm');
