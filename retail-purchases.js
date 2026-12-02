@@ -428,6 +428,10 @@ function rpSourcesOptions(kind,id='',supplierId=''){
   return '<option value="">Select original purchase</option>'+rpDocs().filter(x=>kinds.includes(x.kind)&&(!supplierId||x.supplierId===supplierId)).map(x=>'<option value="'+x.id+'" '+(x.id===id?'selected':'')+'>'+esc((x.documentNo||x.id.slice(0,8))+' · '+(rpSupplier(x.supplierId)?.name||''))+'</option>').join('');
 }
 
+function rpReturnRoundOff(amount,mode){
+  const rounded=mode==='nearest'?Math.round(amount):mode==='up'?Math.ceil(amount):mode==='down'?Math.floor(amount):amount;
+  return rbRound(rounded-amount);
+}
 function rpReturnSourceTaxRows(d){
   const source=rpDocs().find(doc=>doc.id===d.sourceId);
   if(!source)return [];
@@ -474,8 +478,9 @@ function rpReturnView(doc={},kind){
     +'<label class="rb-field rb-wide"><span>Original purchase *</span><select name="sourceId" required onchange="rpReturnItems(this.form)">'+rpSourcesOptions(kind,doc.sourceId,doc.supplierId)+'</select></label>'
     +'<label class="rb-field rb-wide"><span>Original item *</span><select name="sourceItemId" required onchange="rpReturnCalc(this.form,true)">'+(source?(source.items||[]).map(x=>'<option value="'+x.id+'" '+(x.id===doc.sourceItemId?'selected':'')+'>'+esc(x.product)+'</option>').join(''):'<option value="">Select an original purchase</option>')+'</select></label>'
     +rbInput('Quantity / net grams to return *','returnQuantity',(doc.returnLines?.[0]||doc).returnQuantity||(doc.returnLines?.[0]||doc).returnWeight||'','number','required min=".001" step="any" oninput="rpReturnCalc(this.form,true)"')
-    +rbInput('Return credit · ₹ *','creditAmount',(doc.returnLines?.[0]||doc).creditAmount||'','number','min="0" step=".01" required')
+    +rbInput('Return credit · ₹ *','creditAmount',(doc.returnBaseFirstCredit??(doc.returnLines?.[0]||doc).creditAmount)||'','number','min="0" step=".01" required')
     +(kind==='purchase-return'?'<div class="rb-wide" id="rpExtraReturns">'+(doc.returnLines||[]).slice(1).map(line=>rpExtraReturnRow(source,line)).join('')+'</div><button type="button" onclick="rpAddReturnLine(this.form)">＋ Add return item</button>':'')
+    +(kind==='purchase-return'?'<label class="rb-field"><span>Return round off</span><select name="returnRoundMode">'+rbOptions(['none','nearest','down','up'],doc.returnRoundMode||'none')+'</select></label>':'')
     +rbInput('Supplier refund received · ₹','refundReceived',doc.refundReceived||0,'number','min="0" step=".01"')
     +rbInput('Reason','reason',doc.reason||'')
     +'<p class="hint rb-wide" id="rpReturnLimit">Select the original record to see remaining return quantity and value.</p>'
@@ -716,7 +721,8 @@ function rpReadDocument(form){
     const sourceId=f.sourceId.value,sourceItemId=f.sourceItemId.value,limit=rpReturnLimit(sourceId,sourceItemId,id),quantity=n(f.returnQuantity.value),ratio=limit?.originalQuantity>0?quantity/limit.originalQuantity:0,weight=limit?.byQty?0:quantity,pure=limit?.item?n(limit.item.payablePure)*ratio:0;
     const first=Object.assign({},base,{sourceId,sourceItemId,returnQuantity:limit?.byQty?quantity:0,returnWeight:weight,creditAmount:rbRound(n(f.creditAmount.value)),refundReceived:rbRound(n(f.refundReceived.value)),goldCredit:limit?.source.basis==='metal'&&limit.item.metal==='Gold'?rbGrams(pure):0,silverCredit:limit?.source.basis==='metal'&&limit.item.metal==='Silver'?rbGrams(pure):0,product:limit?.item.product||'',reason:f.reason.value.trim(),basis:limit?.source.basis||'amount'});
     const extra=[...form.querySelectorAll('[data-extra-return]')];
-    if(!extra.length)return first;
+    const returnRoundMode=f.returnRoundMode?.value||'none';
+    if(!extra.length&&returnRoundMode==='none')return first;
     const lines=[{sourceItemId,returnQuantity:first.returnQuantity,returnWeight:first.returnWeight,creditAmount:first.creditAmount,goldCredit:first.goldCredit,silverCredit:first.silverCredit,product:first.product}];
     for(const row of extra){
       const itemId=row.querySelector('[data-return-item]').value;
@@ -727,7 +733,11 @@ function rpReadDocument(form){
       lines.push({sourceItemId:itemId,product:itemLimit?.item.product||'',returnQuantity:itemLimit?.byQty?qty:0,returnWeight:itemLimit?.byQty?0:qty,creditAmount:rbRound(n(itemLimit?.originalAmount)*ratio),goldCredit:itemLimit?.item.metal==='Gold'?pure:0,silverCredit:itemLimit?.item.metal==='Silver'?pure:0});
     }
     const sum=key=>lines.reduce((total,line)=>total+n(line[key]),0);
-    return {...first,returnLines:lines,product:lines.map(line=>line.product).join(' + '),creditAmount:rbRound(sum('creditAmount')),goldCredit:rbGrams(sum('goldCredit')),silverCredit:rbGrams(sum('silverCredit')),returnWeight:rbGrams(sum('returnWeight')),returnQuantity:sum('returnQuantity')};
+    const baseCredit=rbRound(sum('creditAmount'));
+    const returnRoundOff=rpReturnRoundOff(baseCredit,returnRoundMode);
+    const last=lines[lines.length-1];
+    last.creditAmount=rbRound(last.creditAmount+returnRoundOff);
+    return {...first,returnRoundMode,returnRoundOff,returnBaseFirstCredit:first.creditAmount,returnLines:lines,product:lines.map(line=>line.product).join(' + '),creditAmount:rbRound(sum('creditAmount')),goldCredit:rbGrams(sum('goldCredit')),silverCredit:rbGrams(sum('silverCredit')),returnWeight:rbGrams(sum('returnWeight')),returnQuantity:sum('returnQuantity')};
   }
 
   if(kind==='payment'){
@@ -961,6 +971,7 @@ window.rpRecalc=function(form){
     html=row('Return credit',rateMoney(d.creditAmount))+row('Gold credit',fmt(d.goldCredit)+' g')+row('Silver credit',fmt(d.silverCredit)+' g')+row('Refund received',rateMoney(d.refundReceived));
     if(kind==='purchase-return'){
       for(const [label,amount] of rpReturnSourceTaxRows(d))html+=row(label,amount);
+      if(d.returnRoundMode&&d.returnRoundMode!=='none')html+=row('Voucher round-off',rateMoney(d.returnRoundOff));
       for(const line of rpPurchaseReturnBreakdown(d)){
         if(!line.product)continue;
         html+=row(esc(line.product)+' · Gross / Stone / Net',fmt(line.gross)+' / '+fmt(line.stone)+' / '+fmt(line.returnWeight)+' g');
@@ -1260,7 +1271,7 @@ function rpDocumentModel(d){
       heads=['Original purchase','Product','HSN','Qty','Gross g','Stone g','Net g','Original rate ₹','Making ₹','Original GST %','Credit ₹','Gold credit g','Silver credit g'];
       rows=rpPurchaseReturnBreakdown(d).map(line=>[source?.documentNo||d.sourceId,line.product,line.hsn||'—',line.returnQuantity||'—',fmt(line.gross),fmt(line.stone),fmt(line.returnWeight),rateMoney(line.rate),rateMoney(line.making),line.gstRate,rateMoney(line.creditAmount),fmt(line.goldCredit),fmt(line.silverCredit)]);
     }
-    totals=[['Reason',d.reason||'—'],...(kind==='purchase-return'?rpReturnSourceTaxRows(d):[]),['Supplier refund received',rateMoney(d.refundReceived)],['Unsettled rupee return credit',rateMoney(n(d.creditAmount)-n(d.refundReceived)),true]];
+    totals=[['Reason',d.reason||'—'],...(kind==='purchase-return'?rpReturnSourceTaxRows(d):[]),...(d.returnRoundMode&&d.returnRoundMode!=='none'?[['Voucher round-off',rateMoney(d.returnRoundOff)]]:[]),['Supplier refund received',rateMoney(d.refundReceived)],['Unsettled rupee return credit',rateMoney(n(d.creditAmount)-n(d.refundReceived)),true]];
   } else if(kind==='payment'){
     heads=['Entry type','Direction','Method','Reference','Cash / bank ₹','Amount balance credit ₹','Gold credit g','Silver credit g'];
     rows=(d.collections?.length?d.collections:[{method:'Metal',amount:0,reference:d.reference}]).map((x,i)=>[d.paymentMode,d.direction,x.method,x.reference||'—',rateMoney(x.amount),i===0?rateMoney(d.amountCredit):'—',i===0?fmt(d.goldCredit):'—',i===0?fmt(d.silverCredit):'—']);
