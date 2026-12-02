@@ -9,7 +9,7 @@ function rpEnsure(){
 }
 function rpDocs(kind,supplierId){
   rpEnsure();
-  return db.retailDocuments.filter(x=>(!kind||x.kind===kind)&&(!supplierId||x.supplierId===supplierId));
+  return db.retailDocuments.filter(x=>(!kind||x.kind===kind||(kind==='bill-tax-group'&&x.type===kind))&&(!supplierId||x.supplierId===supplierId));
 }
 function rpSupplier(id){
   rpEnsure();
@@ -269,9 +269,10 @@ window.rpCreateBillTaxGroup=function(button){
   if(!name||!rateField.value||!Number.isFinite(rate)||rate<0||rate>100)return say('Enter a tax group name and a GST rate from 0 to 100.');
   if(rpDocs('bill-tax-group').some(group=>group.name.toLowerCase()===name.toLowerCase()))return say('This tax group name already exists.');
   const now=new Date().toISOString();
-  db.retailDocuments.push({id:crypto.randomUUID(),kind:'bill-tax-group',name,rate,createdAt:now,updatedAt:now});
+  const group={id:crypto.randomUUID(),type:'bill-tax-group',name,rate,createdAt:now,updatedAt:now};
+  db.retailDocuments.push(group);
   form.querySelectorAll('[data-rp-item="taxGroup"]').forEach(select=>{
-    const option=new Option(name+' · '+rate+'%', 'group:'+db.retailDocuments[db.retailDocuments.length-1].id);
+    const option=new Option(name+' · '+rate+'%', 'group:'+group.id);
     select.add(option);
   });
   form.querySelector('[name="newBillTaxName"]').value='';
@@ -361,7 +362,7 @@ function rpReadItems(form){
       const group=rpDocs('bill-tax-group').find(entry=>entry.id===row.taxGroup.slice(6));
       const previous=rpDocs('bill-entry').find(bill=>bill.id===form.elements.id.value)?.items?.find(item=>item.id===row.id);
       row.taxGroupId=row.taxGroup.slice(6);
-      const saved=previous?.taxGroupId===row.taxGroupId?previous:null;
+      const saved=previous?.taxGroupId===row.taxGroupId&&previous.taxGroup!=='Saved tax group'?previous:null;
       row.taxGroup=saved?.taxGroup||group?.name||'Saved tax group';
       row.gstRate=saved?.gstRate??group?.rate??row.gstRate;
     }
