@@ -307,12 +307,12 @@ function rpItemMarkup(item={},index=0,kind='purchase'){
     +'<label class="rp-lot-label"><input data-rp-item="lot" type="checkbox" '+(x.lot===true||x.lot==='true'?'checked':'')+'> Lot purchase</label>'
     +rpInput('remarks',x.remarks||'','text','placeholder="Item remarks" aria-label="Item remarks"')
     +'</div><p class="hint">Net = gross − less − stone − diamond less. Value added grams increase payable pure weight. Item GST is used when GST is enabled.</p></details></td></tr>':'';
-  return '<tbody class="rp-item" data-rp-id="'+x.id+'"><tr><td>'+(index+1)+'</td>'+cells.map(c=>'<td>'+c+'</td>').join('')+'<td><button type="button" aria-label="Remove purchase item" onclick="rpRemoveItem(this)">×</button></td></tr>'+details+'</tbody>';
+  return '<tbody class="rp-item" data-rp-id="'+x.id+'" data-receipt="'+esc(x.orderReceiptKey||'')+'"><tr><td>'+(index+1)+'</td>'+cells.map(c=>'<td>'+c+'</td>').join('')+'<td><button type="button" aria-label="Remove purchase item" onclick="rpRemoveItem(this)">×</button></td></tr>'+details+'</tbody>';
 }
 
 function rpReadItems(form){
   return [...form.querySelectorAll('.rp-item')].map(node=>{
-    const row={id:node.dataset.rpId};
+    const row={id:node.dataset.rpId,orderReceiptKey:node.dataset.receipt||undefined};
     node.querySelectorAll('[data-rp-item]').forEach(e=>row[e.dataset.rpItem]=e.type==='checkbox'?e.checked:e.value);
     return rpItemCalc(row,form.dataset.kind);
   });
@@ -569,8 +569,9 @@ function rpFormView(){
     +'<button type="button" onclick="rpSuppliers(\'new\')">＋ Add supplier / seller</button>'
     +'<button type="button" onclick="rpSuppliers(document.getElementById(\'rpDocumentForm\').elements.supplierId.value)">Edit selected supplier</button>'
     +'<button type="button" onclick="rpLedger()">Supplier Ledger</button>'
-    +(kind==='purchase'?'<button type="button" onclick="rpApplyCommonRate()">Apply common rate to all items</button>':'')
+    +(kind==='purchase'?'<button type="button" onclick="rpApplyCommonRate()">Apply common rate to all items</button><button type="button" onclick="rpPickOrders(this.form)">Select received order items</button>':'')
     +'</div>'
+    +(kind==='purchase'?'<div id="rpOrderChoices"></div>':'')
     +dualBalanceMarkup
     +'</section>'
     +'<div class="rp-document-columns">'
@@ -649,7 +650,58 @@ function rpFinancialSignature(d){
   return JSON.stringify(['kind','supplierId','items','basis','discount','otherCharges','extraCharges','taxGroups','gstEnabled','gstRate','taxTreatment','roundMode','totalAmount','amountDebit','goldDebit','silverDebit','paidAmount','tdsTcsMode','tdsAmount','tcsAmount','paidCash','paidBank','paidCard','paidUpi','metalDelivered'].map(k=>d[k]));
 }
 
+function rpLinkedBill(key,exclude){
+  return rpDocs('purchase').find(d=>d.id!==exclude && d.items?.some(x=>x.orderReceiptKey===key));
+}
+window.rpFromOrder=function(order,supplier){
+  const rows=rcoPurchaseReceipts().filter(x=>x.orderId===order && x.supplierId===supplier);
+  if(!rows.length)return;
+  const available=rows.filter(x=>!rpLinkedBill(x.key));
+  if(!available.length)return rpEditDocument(rpLinkedBill(rows[0].key).id);
+  if(!rbCanLeave())return;
+  rpSection='Purchase';rpEdit='';edit=null;page='Purchase';render();
+  const f=document.getElementById('rpDocumentForm');
+  f.elements.supplierId.value=supplier;
+  rpImportReceipts(f,available);
+};
+window.rpPickOrders=function(f){
+  const supplier=f.elements.supplierId.value;
+  if(!supplier)return say('Select a supplier first.');
+  const rows=rcoPurchaseReceipts().filter(x=>x.supplierId===supplier && !rpLinkedBill(x.key) && !Array.from(f.querySelectorAll('.rp-item')).some(el=>el.dataset.receipt===x.key));
+  f.querySelector('#rpOrderChoices').innerHTML=rows.length?rows.map(x=>'<label><input type="checkbox" name="orderChoice" value="'+esc(x.key)+'"> '+esc(x.orderNo+' · '+x.product+' · '+(x.receivedWeight??x.grossWt)+' g')+'</label>').join(' ')+' <button type="button" onclick="rpAddOrders(this.form)">Add selected</button>':'No unbilled receipts for this supplier.';
+};
+window.rpAddOrders=function(f){
+  const keys=new Set(Array.from(f.querySelectorAll('[name="orderChoice"]:checked'),el=>el.value));
+  rpImportReceipts(f,rcoPurchaseReceipts().filter(x=>keys.has(x.key)&&x.supplierId===f.elements.supplierId.value));
+};
+function rpImportReceipts(f,rows){
+  if(!rows.length)return;
+  const table=f.querySelector('#rpItemsTable');
+  const first=table.querySelector('.rp-item');
+  if(table.querySelectorAll('.rp-item').length===1 && !first.querySelector('[data-rp-item="product"]').value && !Number(first.querySelector('[data-rp-item="grossWeight"]').value))first.remove();
+  for(const x of rows){
+    const remarks=[x.orderNo,x.supplierChallan].filter(Boolean).join(' / ');
+    const metal=x.ornament==='Silver'?'Silver':'Gold';
+    const item={orderReceiptKey:x.key,product:x.product,pieces:x.qty,metal,grossWeight:x.receivedWeight??x.grossWt,lessWeight:x.lessWt,stoneWeight:x.stoneWt,huid:x.huid,remarks,rate:metal==='Silver'?db.rates.silver:db.rates.gold24,purity:metal==='Gold'&&/^[0-9.]+K$/i.test(x.skin)?Math.round(parseFloat(x.skin)/24*10000)/100:100};
+    table.querySelector('tfoot').insertAdjacentHTML('beforebegin',rpItemMarkup(item,table.querySelectorAll('.rp-item').length,'purchase'));
+  }
+  if(!f.elements.reference.value)f.elements.reference.value=[...new Set(rows.map(x=>x.orderNo))].join(', ');
+  f.querySelector('#rpOrderChoices').replaceChildren();rpRecalc(f);
+}
 function rpValidate(d){
+  if(d.kind==='purchase'){
+    const linked=(d.items||[]).filter(x=>x.orderReceiptKey);
+    if(linked.length){
+      const receipts=rcoPurchaseReceipts();
+      const seen=new Set();
+      for(const row of linked){
+        const key=row.orderReceiptKey;
+        if(seen.has(key)||rpLinkedBill(key,d.id))return 'This order item already has a purchase bill.';
+        if(!receipts.some(x=>x.key===key && x.supplierId===d.supplierId))return 'Verify the supplier and received order item.';
+        seen.add(key);
+      }
+    }
+  }
   if(d.kind!=='conversion'&&!rpSupplier(d.supplierId))return 'Select or add a supplier / seller first.';
   if(d.supplierId&&!rpSupplier(d.supplierId))return 'Select a valid supplier.';
   if(!d.when||Number.isNaN(Date.parse(d.when)))return 'Enter the document date and time.';
