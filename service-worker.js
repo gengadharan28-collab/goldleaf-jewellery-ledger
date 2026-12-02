@@ -1,4 +1,4 @@
-const CACHE = 'goldleaf-shell-v2430';
+const CACHE = 'goldleaf-shell-v2431';
 const CORE_SHELL = [
   './',
   './index.html',
@@ -106,7 +106,7 @@ self.addEventListener('fetch', event => {
 
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);
-      const cached = (await cache.match('./')) || (await cache.match('./index.html')) || (await caches.match('./'));
+      const cached = (await cache.match('./index.html')) || (await cache.match('./')) || (await caches.match('./'));
       if (!cached) return revalidate;
       let timer;
       try {
