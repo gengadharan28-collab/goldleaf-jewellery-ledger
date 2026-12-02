@@ -428,6 +428,16 @@ function rpSourcesOptions(kind,id='',supplierId=''){
   return '<option value="">Select original purchase</option>'+rpDocs().filter(x=>kinds.includes(x.kind)&&(!supplierId||x.supplierId===supplierId)).map(x=>'<option value="'+x.id+'" '+(x.id===id?'selected':'')+'>'+esc((x.documentNo||x.id.slice(0,8))+' · '+(rpSupplier(x.supplierId)?.name||''))+'</option>').join('');
 }
 
+function rpPurchaseReturnBreakdown(d){
+  const source=rpDocs().find(doc=>doc.id===d.sourceId);
+  return (d.returnLines||[d]).map(line=>{
+    const item=source?.items?.find(item=>item.id===line.sourceItemId);
+    const original=source?.kind==='bill-entry'?n(item?.quantity):n(item?.netWeight);
+    const ratio=original>0?n(line.returnQuantity||line.returnWeight)/original:0;
+    return {...line,hsn:item?.hsn||'',gross:rbGrams(n(item?.grossWeight)*ratio),stone:rbGrams(n(item?.stoneWeight)*ratio),
+      rate:n(item?.rate),making:rbRound(n(item?.makingTotal)*ratio),gstRate:source?.gstEnabled?n(item?.gstRate)||n(source.gstRate):0};
+  });
+}
 function rpExtraReturnRow(source,line={}){
   return '<div class="rb-record-grid" data-extra-return>'
     +'<label>Original item<select data-return-item required><option value="">Select item</option>'+ (source?.items||[]).map(item=>'<option value="'+esc(item.id)+'" '+(item.id===line.sourceItemId?'selected':'')+'>'+esc(item.product)+'</option>').join('')+'</select></label>'
@@ -930,6 +940,13 @@ window.rpRecalc=function(form){
     const limit=rpReturnLimit(d.sourceId,d.sourceItemId,d.id),note=form.querySelector('#rpReturnLimit');
     if(note)note.textContent=limit?'Available '+fmt(limit.available)+(limit.byQty?' '+(limit.item.uom||'units'):' net g')+' · Remaining credit '+rateMoney(limit.availableAmount):'Select the original purchase and item.';
     html=row('Return credit',rateMoney(d.creditAmount))+row('Gold credit',fmt(d.goldCredit)+' g')+row('Silver credit',fmt(d.silverCredit)+' g')+row('Refund received',rateMoney(d.refundReceived));
+    if(kind==='purchase-return'){
+      for(const line of rpPurchaseReturnBreakdown(d)){
+        if(!line.product)continue;
+        html+=row(esc(line.product)+' · Gross / Stone / Net',fmt(line.gross)+' / '+fmt(line.stone)+' / '+fmt(line.returnWeight)+' g');
+        html+=row('Original rate / Making / GST',rateMoney(line.rate)+' / '+rateMoney(line.making)+' / '+line.gstRate+'%');
+      }
+    }
     balance=rateMoney(d.creditAmount-d.refundReceived);
   } else if(kind==='payment'){
     html=row('Cash / bank paid',rateMoney(d.paidAmount))+row('Negotiated discount',rateMoney(d.paymentDiscount))+row('Amount balance credit',rateMoney(d.amountCredit))+row('Gold balance credit',fmt(d.goldCredit)+' g')+row('Silver balance credit',fmt(d.silverCredit)+' g');
@@ -1219,7 +1236,11 @@ function rpDocumentModel(d){
     heads=['Original purchase','Product','Quantity','Net weight g','Return credit ₹','Gold credit g','Silver credit g','Refund received ₹'];
     const source=rpDocs().find(x=>x.id===d.sourceId);
     rows=(d.returnLines||[d]).map((line,index)=>[source?.documentNo||d.sourceId,line.product,line.returnQuantity||'—',fmt(line.returnWeight),rateMoney(line.creditAmount),fmt(line.goldCredit),fmt(line.silverCredit),index===0?rateMoney(d.refundReceived):'—']);
-    totals=[['Reason',d.reason||'—'],['Unsettled rupee return credit',rateMoney(n(d.creditAmount)-n(d.refundReceived)),true]];
+    if(kind==='purchase-return'){
+      heads=['Original purchase','Product','HSN','Qty','Gross g','Stone g','Net g','Original rate ₹','Making ₹','Original GST %','Credit ₹','Gold credit g','Silver credit g'];
+      rows=rpPurchaseReturnBreakdown(d).map(line=>[source?.documentNo||d.sourceId,line.product,line.hsn||'—',line.returnQuantity||'—',fmt(line.gross),fmt(line.stone),fmt(line.returnWeight),rateMoney(line.rate),rateMoney(line.making),line.gstRate,rateMoney(line.creditAmount),fmt(line.goldCredit),fmt(line.silverCredit)]);
+    }
+    totals=[['Reason',d.reason||'—'],['Supplier refund received',rateMoney(d.refundReceived)],['Unsettled rupee return credit',rateMoney(n(d.creditAmount)-n(d.refundReceived)),true]];
   } else if(kind==='payment'){
     heads=['Entry type','Direction','Method','Reference','Cash / bank ₹','Amount balance credit ₹','Gold credit g','Silver credit g'];
     rows=(d.collections?.length?d.collections:[{method:'Metal',amount:0,reference:d.reference}]).map((x,i)=>[d.paymentMode,d.direction,x.method,x.reference||'—',rateMoney(x.amount),i===0?rateMoney(d.amountCredit):'—',i===0?fmt(d.goldCredit):'—',i===0?fmt(d.silverCredit):'—']);
