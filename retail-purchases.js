@@ -1242,11 +1242,17 @@ window.rpDeleteDocument=function(id){
   render();
   say('Deleted '+doc.documentNo+'.');
 };
-window.rpFilterHistory=function(q){
-  const term=String(q||'').trim().toLowerCase();
-  document.querySelectorAll('#rpHistoryPanel tbody tr').forEach(tr=>{
-    if(tr.textContent.startsWith('TOTAL ·'))return;
-    tr.style.display=!term||tr.textContent.toLowerCase().includes(term)?'':'none';
+window.rpFilterHistory=function(form){
+  const term=form.elements.query.value.trim().toLowerCase();
+  const {supplier,from,to}=form.elements;
+  const rows=[...document.querySelectorAll('#rpHistoryPanel tbody tr')];
+  rows.forEach(row=>{
+    const match=row.dataset.historyDate!==undefined &&
+      (!term||row.textContent.toLowerCase().includes(term)||row.dataset.supplierPhone.includes(term)) &&
+      (!supplier.value||supplier.value===row.dataset.supplierId) &&
+      (!from.value||row.dataset.historyDate>=from.value) &&
+      (!to.value||row.dataset.historyDate<=to.value);
+    row.hidden=row.dataset.historyDate===undefined?Boolean(term||supplier.value||from.value||to.value):!match;
   });
 };
 window.rpToggleHistoryColumn=function(index,visible){
@@ -1278,9 +1284,21 @@ window.rpHistory=function(){
   const total=docs.reduce((s,d)=>s+n(d.kind==='conversion'?d.pureReceived:kind==='payment'?d.amountCredit:(d.totalAmount??d.creditAmount??d.amountCredit)),0);
   const totalDisplay=kind==='conversion'?fmt(total)+' pure g':kind==='payment'?rateMoney(total)+' · '+fmt(docs.reduce((s,d)=>s+n(d.pureWeight),0))+' pure g':rateMoney(total);
   if(rows.length)rows.push(['TOTAL · '+docs.length,'','','',totalDisplay,...(billSection?['','']:[]),'']);
-  const searchBar=rows.length?'<div style="margin-bottom:10px"><input type="search" placeholder="Search entry no, supplier, bill no, product..." oninput="rpFilterHistory(this.value)" style="width:100%;max-width:340px;min-height:36px;padding:5px 10px;border-radius:8px;border:1px solid var(--line)"></div>':'';
+  const searchBar='<form class="rb-record-grid" onsubmit="event.preventDefault()" oninput="rpFilterHistory(this)" onchange="rpFilterHistory(this)">'
+    +'<label>Search<input name="query" type="search" placeholder="Entry, supplier, mobile or product"></label>'
+    +'<label>Supplier<select name="supplier">'+rpSupplierOptions('','All suppliers')+'</select></label>'
+    +'<label>From date<input name="from" type="date"></label><label>To date<input name="to" type="date"></label>'
+    +'<button type="button" onclick="this.form.reset();rpFilterHistory(this.form)">Reset filters</button></form>';
   const columnPicker='<details><summary>Display Columns</summary>'+columns.map((column,index)=>'<label style="display:inline-flex;gap:4px;margin:4px 12px 4px 0"><input type="checkbox" checked onchange="rpToggleHistoryColumn('+index+',this.checked)"> '+column+'</label>').join('')+'</details>';
   document.body.insertAdjacentHTML('beforeend',rbModal('rpHistoryPanel',rpSection+' history',rows.length?searchBar+columnPicker+'<div class="rb-total-history">'+table(columns,rows)+'</div>':'<div class="empty">No saved entries in this section yet.</div>'));
+  document.querySelectorAll('#rpHistoryPanel tbody tr').forEach((row,index)=>{
+    const entry=docs[index];
+    if(!entry)return;
+    row.dataset.historyDate=String(entry.when||'').slice(0,10);
+    row.dataset.supplierId=entry.supplierId||'';
+    const supplier=rpSupplier(entry.supplierId);
+    row.dataset.supplierPhone=String(supplier?.phone||supplier?.mobile||'');
+  });
   rbDialog('rpHistoryPanel');
 };
 
