@@ -68,7 +68,7 @@ function rpPurchaseCalc(items,options={}){
   let taxable=0,tax=0;
   if(kind==='bill-entry'){
     for(const x of rows){
-      const share=subtotal>0?discount*x.subtotal/subtotal:0,value=Math.max(0,x.subtotal-share),r=gstEnabled?(x.taxGroup==='Bill GST rate'?gstRate:x.taxGroup==='Exempt'?0:x.gstRate):0,base=inclusive?value/(1+r/100):value;
+      const share=subtotal>0?discount*x.subtotal/subtotal:0,value=Math.max(0,x.subtotal-share),r=gstEnabled?(x.taxGroupId?x.gstRate:x.taxGroup==='Bill GST rate'?gstRate:x.taxGroup==='Exempt'?0:x.gstRate):0,base=inclusive?value/(1+r/100):value;
       x.effectiveGstRate=r;
       x.lineTax=rbRound(inclusive?value-base:base*r/100);
       x.lineTotal=rbRound(base+(inclusive?value-base:base*r/100));
@@ -524,7 +524,7 @@ function rpPurchaseReturnBreakdown(d){
     const original=source?.kind==='bill-entry'?n(item?.quantity):n(item?.netWeight);
     const ratio=original>0?n(line.returnQuantity||line.returnWeight)/original:0;
     return {...line,hsn:item?.hsn||'',gross:rbGrams(n(item?.grossWeight)*ratio),stone:rbGrams(n(item?.stoneWeight)*ratio),
-      rate:n(item?.rate),making:rbRound(n(item?.makingTotal)*ratio),gstRate:source?.gstEnabled?(source.kind==='bill-entry'?(item?.taxGroup==='Exempt'?0:item?.taxGroup==='Bill GST rate'?n(source.gstRate):n(item?.gstRate)):(n(item?.gstRate)||n(source.gstRate))):0};
+      rate:n(item?.rate),making:rbRound(n(item?.makingTotal)*ratio),gstRate:source?.gstEnabled?(source.kind==='bill-entry'?(item?.taxGroupId?n(item.gstRate):item?.taxGroup==='Exempt'?0:item?.taxGroup==='Bill GST rate'?n(source.gstRate):n(item?.gstRate)):(n(item?.gstRate)||n(source.gstRate))):0};
   });
 }
 function rpExtraReturnRow(source,line={}){
