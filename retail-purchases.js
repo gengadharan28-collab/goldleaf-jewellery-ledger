@@ -524,6 +524,12 @@ function rpReadPaymentRows(form){
 function rpAdvanceOptions(supplierId,selected=''){
   return '<option value="">Select advance</option>'+rpDocs('payment',supplierId).filter(d=>supplierId&&d.paymentPurpose==='advance'&&d.direction==='paid'&&d.paidAmount>0&&['money','mixed'].includes(d.paymentMode)).map(d=>'<option value="'+esc(d.id)+'" '+(selected===d.id?'selected':'')+'>'+esc(d.documentNo)+'</option>').join('');
 }
+function rpBillReturnCredit(bill){
+  return rbRound(rpDocs('',bill.supplierId).filter(doc=>['purchase-return','old-return'].includes(doc.kind)&&doc.sourceId===bill.id).reduce((sum,doc)=>sum+n(doc.creditAmount),0));
+}
+function rpBillRemainingAmount(bill,excludePayment=''){
+  return rbRound(n(bill.amountDebit)-n(bill.paidAmount)-rpBillCashApplied(bill,excludePayment)-rpBillReturnCredit(bill));
+}
 function rpBillCashApplied(bill,exclude=''){
   return rbRound(rpDocs('payment',bill.supplierId).filter(p=>p.id!==exclude).reduce((total,p)=>{
     if(p.paymentMode==='apply-advance')return total+(p.advanceBillId===bill.id?n(p.advanceAmount):0);
@@ -856,7 +862,7 @@ function rpValidate(d){
     }
     if(['purchase','old-purchase','bill-entry'].includes(old.kind)){
       const applied=rpBillCashApplied(old);
-      if(applied>0 && (d.supplierId!==old.supplierId || rbRound(n(d.amountDebit)-n(d.paidAmount))<applied)){
+      if(applied>0 && (d.supplierId!==old.supplierId || rbRound(n(d.amountDebit)-n(d.paidAmount)-rpBillReturnCredit(old))<applied)){
         return 'Adjust linked payments before reducing this bill below the applied amount.';
       }
     }
@@ -915,7 +921,7 @@ function rpValidate(d){
       if(!advance||!bill||d.direction!=='paid'||d.advanceAmount<=0)return 'Select a supplier advance, a bill and a positive amount.';
       const used=rpDocs('payment',d.supplierId).filter(p=>p.id!==d.id&&p.advanceSourceId===advance.id).reduce((sum,p)=>sum+n(p.advanceAmount),0);
       const available=rbRound(n(advance.paidAmount)-n(advance.mixedCutoffAmount)-used);
-      const due=rbRound(n(bill.amountDebit)-n(bill.paidAmount)-rpBillCashApplied(bill,d.id));
+      const due=rpBillRemainingAmount(bill,d.id);
       if(d.advanceAmount>available||d.advanceAmount>due)return 'Advance allocation exceeds the remaining advance or bill balance.';
       return '';
     }
@@ -1303,7 +1309,7 @@ function rpDocumentModel(d){
 
   if(['purchase','old-purchase','bill-entry'].includes(kind)){
     const applied=rpBillCashApplied(d);
-    totals.push(['Supplier payments applied',rateMoney(applied)],['Remaining bill amount',rateMoney(rbRound(n(d.amountDebit)-n(d.paidAmount)-applied)),true]);
+    totals.push(['Supplier payments applied',rateMoney(applied)],['Return credit applied',rateMoney(rpBillReturnCredit(d))],['Remaining bill amount',rateMoney(rpBillRemainingAmount(d)),true]);
   }
   if(d.paymentMode==='apply-advance')totals.push(['Cash advance allocated',rateMoney(d.advanceAmount),true]);
   return {
@@ -1373,14 +1379,14 @@ window.rpHistory=function(){
   const docs=rpDocs(kind).sort(whenCmp);
   const value=d=>d.kind==='conversion'?fmt(d.pureReceived)+' pure g':d.kind==='payment'?(rateMoney(d.amountCredit)+' · '+fmt(d.pureWeight)+' pure g'):rateMoney(d.totalAmount??d.creditAmount??d.amountCredit);
   const billSection=['purchase','old-purchase','bill-entry'].includes(kind);
-  const columns=['Entry','Date','Supplier / seller','Reference / product','Value',...(billSection?['Payment applied','Remaining bill amount']:[]),'Actions'];
+  const columns=['Entry','Date','Supplier / seller','Reference / product','Value',...(billSection?['Payment applied','Return credit','Remaining bill amount']:[]),'Actions'];
   const rows=docs.map(d=>[
     esc(d.documentNo),
     whenShow(d),
     esc(rpSupplier(d.supplierId)?.name||'Shop conversion'),
     esc(d.supplierBillNo||d.reference||d.product||(d.items||[]).map(x=>x.product).join(' + ')),
     value(d),
-    ...(billSection?[rateMoney(rpBillCashApplied(d)),rateMoney(rbRound(n(d.amountDebit)-n(d.paidAmount)-rpBillCashApplied(d)))]:[]),
+    ...(billSection?[rateMoney(rpBillCashApplied(d)),rateMoney(rpBillReturnCredit(d)),rateMoney(rpBillRemainingAmount(d))]:[]),
     '<div class="rb-history-actions">'
     +'<button type="button" onclick="rbDialog(\'rpHistoryPanel\',false);rpEditDocument(\''+d.id+'\')">Edit</button> '
     +'<button type="button" onclick="rpPrintDocument(\''+d.id+'\')">PDF</button> '
@@ -1390,7 +1396,7 @@ window.rpHistory=function(){
   ]);
   const total=docs.reduce((s,d)=>s+n(d.kind==='conversion'?d.pureReceived:kind==='payment'?d.amountCredit:(d.totalAmount??d.creditAmount??d.amountCredit)),0);
   const totalDisplay=kind==='conversion'?fmt(total)+' pure g':kind==='payment'?rateMoney(total)+' · '+fmt(docs.reduce((s,d)=>s+n(d.pureWeight),0))+' pure g':rateMoney(total);
-  if(rows.length)rows.push(['TOTAL · '+docs.length,'','','',totalDisplay,...(billSection?['','']:[]),'']);
+  if(rows.length)rows.push(['TOTAL · '+docs.length,'','','',totalDisplay,...(billSection?['','','']:[]),'']);
   const searchBar='<form class="rb-record-grid" onsubmit="event.preventDefault()" oninput="rpFilterHistory(this)" onchange="rpFilterHistory(this)">'
     +'<label>Search<input name="query" type="search" placeholder="Entry, supplier, mobile or product"></label>'
     +'<label>Supplier<select name="supplier">'+rpSupplierOptions('','All suppliers')+'</select></label>'
