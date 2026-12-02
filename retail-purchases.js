@@ -71,7 +71,13 @@ function rpPurchaseCalc(items,options={}){
       const share=subtotal>0?discount*x.subtotal/subtotal:0,value=Math.max(0,x.subtotal-share),r=gstEnabled?x.gstRate:0,base=inclusive?value/(1+r/100):value;
       taxable+=base;tax+=base*r/100;
     }
-    taxable+=otherCharges;
+    const charges=[{amount:n(options.otherCharges),gstRate},...extraCharges];
+    for(const charge of charges){
+      const rate=gstEnabled?(charge.gstRate||gstRate):0;
+      const base=inclusive?charge.amount/(1+rate/100):charge.amount;
+      taxable+=base;
+      tax+=inclusive?charge.amount-base:base*rate/100;
+    }
   } else if(kind==='purchase'&&gstEnabled){
     const itemValue=Math.max(0,subtotal-discount);
     const parts=rows.map(row=>({
@@ -389,7 +395,7 @@ function rpReadTaxPayments(form,bill){
   });
 }
 function rpExtrasView(doc,kind){
-  if(kind!=='purchase')return '';
+  if(!['purchase','bill-entry'].includes(kind))return '';
   const charges=(doc.extraCharges||[]).map((x,i)=>'<div class="rp-extra-row" data-rp-extra="charge"><select aria-label="Charge type">'+rbOptions(['Hallmark Charge','Labour Charge','Making Charges','Transport','Other'],x.type||'Hallmark Charge')+'</select><input aria-label="Charge HSN" placeholder="HSN" value="'+esc(x.hsn||'')+'"><input type="number" aria-label="Charge amount" placeholder="Amount ₹" min="0" step=".01" value="'+esc(x.amount||'')+'"><input type="number" aria-label="Charge GST percent" placeholder="GST %" min="0" max="100" step=".01" value="'+esc(x.gstRate||'')+'"><button type="button" onclick="rpRemoveExtra(this)">×</button></div>').join('');
   const groups=(doc.taxGroups||[]).map(x=>'<div class="rp-extra-row" data-rp-extra="tax"><select aria-label="Tax type">'+rbOptions(['TCS','TDS'],x.type||'TCS')+'</select><input type="number" aria-label="Tax percentage" placeholder="Rate %" min="0" max="100" step=".001" value="'+esc(x.rate||'')+'"><label><input type="checkbox" aria-label="Apply before GST" '+(x.beforeGst?'checked':'')+'> Before GST</label><input type="number" aria-label="Manual tax amount" placeholder="Manual ₹" min="0" step=".01" value="'+esc(x.manualAmount||'')+'"><input aria-label="Tax remarks" placeholder="Remarks" value="'+esc(x.remarks||'')+'"><button type="button" onclick="rpRemoveExtra(this)">×</button></div>').join('');
   return '<section class="panel rp-extras"><div class="rb-section-head"><h2>Other charges · Hallmark / Labour</h2><button type="button" onclick="rpAddExtra(\'charge\')">＋ Add charge</button></div><div id="rpExtraCharges">'+charges+'</div><p class="hint">Charge rows are added to the bill amount. Enter a GST rate only when it differs from the bill GST rate.</p></section>'
@@ -662,6 +668,7 @@ function rpFormView(){
     +'<div class="rb-discount-controls">'
     +rbInput('GST percentage','gstRate',x.gstRate||3,'number','min="0" max="100" step="any"')
     +'<label class="rb-field"><span>Tax treatment</span><select name="taxTreatment">'+rbOptions(['exclusive','inclusive'],x.taxTreatment||'exclusive')+'</select></label>'
+    +(kind==='bill-entry'?'<label class="rb-field"><span>GST split</span><select name="taxRegion">'+rbOptions(['In-state · CGST + SGST','Interstate · IGST'],x.taxRegion||'In-state · CGST + SGST')+'</select></label>':'')
     +(kind==='purchase'?'<label class="rb-field"><span>GST split</span><select name="taxRegion">'+rbOptions(['In-state · CGST + SGST','Interstate · IGST'],x.taxRegion||'In-state · CGST + SGST')+'</select></label><div class="rb-discount-controls" style="margin-top:4px"><label class="pdf-checkbox"><input name="reverseCharge" type="checkbox" '+(x.reverseCharge?'checked':'')+'> Reverse charge (RCM)</label><label class="pdf-checkbox"><input name="itcEligible" type="checkbox" '+(x.itcEligible!==false?'checked':'')+'> ITC eligible</label></div>':'')
     +'</div>'
     +'<label class="rb-field"><span>TDS / TCS Withholding Tax</span><select name="tdsTcsMode">'
@@ -984,7 +991,7 @@ window.rpRecalc=function(form){
       +row('Discount',rateMoney(d.discount))
       +row('Other charges · including Hallmark / Labour',rateMoney(d.otherCharges))
       +row('GST',rateMoney(d.gstAmount));
-    if(d.gstEnabled&&kind==='purchase')html+=d.taxRegion==='Interstate · IGST'?row('IGST',rateMoney(d.gstAmount)):row('CGST / SGST',rateMoney(d.gstAmount/2)+' each');
+    if(d.gstEnabled&&['purchase','bill-entry'].includes(kind))html+=d.taxRegion==='Interstate · IGST'?row('IGST',rateMoney(d.gstAmount)):row('CGST / SGST',rateMoney(d.gstAmount/2)+' each');
     if(d.tdsAmount>0) html+=row('TDS deduction','− '+rateMoney(d.tdsAmount));
     if(d.tcsAmount>0) html+=row('TCS addition','+ '+rateMoney(d.tcsAmount));
     if(d.taxPaidAmount>0)html+=row('TCS / TDS paid separately',rateMoney(d.taxPaidAmount));
