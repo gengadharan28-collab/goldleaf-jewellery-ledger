@@ -767,7 +767,7 @@ function pdfOrderSalesMarkup(model,c){
     <td style="text-align:right">${x.wastage?esc(x.wastage)+'%':'0%'}</td>
     <td style="text-align:right"><b>${pdfMoney(x.subtotal||x.amount||0)}</b></td>
   </tr>`).join('');
-  const totalsRows=(model.totals||[]).map(([lbl,val,hi])=>`<tr class="${hi?'pdf-highlight':''}"><th>${esc(lbl)}</th><td style="text-align:right">${esc(val)}</td></tr>`).join('');
+  const totalsRows=(model.totals||[]).map(([lbl,val,hi])=>`<tr class="${hi?'pdf-highlight':''}"><th>${esc(lbl)}</th><td style="text-align:right;white-space:nowrap;width:1%">${esc(val)}</td></tr>`).join('');
   return `
     <div style="text-align:center;border-bottom:2px solid #222;padding-bottom:6px;margin-bottom:10px">
       ${copyLabel}
