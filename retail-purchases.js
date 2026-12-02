@@ -121,8 +121,8 @@ function rpPurchaseCalc(items,options={}){
 
   const beforeRound=rbRound(taxable+tax+tcsAmount-tdsAmount);
   const rounded=options.roundMode==='nearest'?Math.round(beforeRound):options.roundMode==='down'?Math.floor(beforeRound):options.roundMode==='up'?Math.ceil(beforeRound):beforeRound;
-  const roundOff=rbRound(rounded-beforeRound);
-  const totalAmount=rbRound(rounded);
+  const roundOff=['Add','Sub'].includes(options.roundMode)?rbRound(n(options.manualRound)*(options.roundMode==='Add'?1:-1)):rbRound(rounded-beforeRound);
+  const totalAmount=rbRound(beforeRound+roundOff);
 
   const goldPure=rbGrams(rows.filter(x=>x.metal==='Gold').reduce((s,x)=>s+x.payablePure,0));
   const silverPure=rbGrams(rows.filter(x=>x.metal==='Silver').reduce((s,x)=>s+x.payablePure,0));
@@ -279,6 +279,18 @@ window.rpCreateBillTaxGroup=function(button){
   rateField.value='';
   save();say('Purchase tax group saved.');
 };
+function rpItemHeaders(kind){
+  let heads=[];
+  if(kind==='bill-entry'){
+    heads=['No.','Item / description','HSN','Qty','UOM','Rate ₹','Discount ₹','Ledger','Tax group','Item GST %','Base amount ₹','Tax ₹','Total ₹',''];
+  } else if(kind==='old-purchase'){
+    heads=['No.','Scrap Description','Metal','Gross g','Less g','Net g','Melt Loss %','Touch %','Pure g','Rate / pure g ₹','Testing Fee / Other ₹','Line amount ₹',''];
+  } else {
+    heads=['No.','Product','HUID / Tag','Metal','Pcs','Gross g','Less g','Net g','Melt Loss %','Touch %','Pure g','Wst %','Payable pure g','Pure rate / g ₹','Making by','Making ₹','Stone ₹','Other ₹','Amount ₹',''];
+  }
+  return heads;
+}
+
 function rpItemMarkup(item={},index=0,kind='purchase'){
   const x=rpItemCalc(item,kind),input=(key,step='.001',cls='')=>rpInput(key,x[key]||'','number','min="0" step="'+step+'" aria-label="'+key+'" class="'+cls+'"'),select=(key,choices,value)=>'<select data-rp-item="'+key+'" aria-label="'+key+'">'+rbOptions(choices,value)+'</select>';
   let cells=[];
@@ -351,7 +363,7 @@ function rpItemMarkup(item={},index=0,kind='purchase'){
     +'<label class="rp-lot-label"><input data-rp-item="lot" type="checkbox" '+(x.lot===true||x.lot==='true'?'checked':'')+'> Lot purchase</label>'
     +rpInput('remarks',x.remarks||'','text','placeholder="Item remarks" aria-label="Item remarks"')
     +'</div><p class="hint">Net = gross − less − stone − diamond less. Value added grams increase payable pure weight. Item GST is used when GST is enabled.</p></details></td></tr>':'';
-  return '<tbody class="rp-item" data-rp-id="'+x.id+'" data-receipt="'+esc(x.orderReceiptKey||'')+'"><tr><td>'+(index+1)+'</td>'+cells.map(c=>'<td>'+c+'</td>').join('')+'<td><button type="button" aria-label="Remove purchase item" onclick="rpRemoveItem(this)">×</button></td></tr>'+details+'</tbody>';
+  return '<tbody class="rp-item" data-rp-id="'+x.id+'" data-receipt="'+esc(x.orderReceiptKey||'')+'"><tr><td>'+(index+1)+'</td>'+cells.map((c,i)=>'<td data-label="'+esc(rpItemHeaders(kind)[i+1])+'">'+c+'</td>').join('')+'<td data-label="Actions"><button type="button" aria-label="Remove purchase item" onclick="rpRemoveItem(this)">×</button></td></tr>'+details+'</tbody>';
 }
 
 function rpReadItems(form){
@@ -394,14 +406,7 @@ window.rpRemoveItem=function(button){
 
 function rpItemsView(doc,kind){
   const items=doc?.items?.length?doc.items:[{pieces:1,purity:100,rate:db.rates.gold24,gstRate:3}];
-  let heads=[];
-  if(kind==='bill-entry'){
-    heads=['No.','Item / description','HSN','Qty','UOM','Rate ₹','Discount ₹','Ledger','Tax group','Item GST %','Base amount ₹','Tax ₹','Total ₹',''];
-  } else if(kind==='old-purchase'){
-    heads=['No.','Scrap Description','Metal','Gross g','Less g','Net g','Melt Loss %','Touch %','Pure g','Rate / pure g ₹','Testing Fee / Other ₹','Line amount ₹',''];
-  } else {
-    heads=['No.','Product','HUID / Tag','Metal','Pcs','Gross g','Less g','Net g','Melt Loss %','Touch %','Pure g','Wst %','Payable pure g','Pure rate / g ₹','Making by','Making ₹','Stone ₹','Other ₹','Amount ₹',''];
-  }
+  const heads=rpItemHeaders(kind);
   return '<section class="panel rb-items">'
     +'<div class="rb-section-head"><h2>'+(kind==='old-purchase'?'Scrap old jewellery items':kind==='bill-entry'?'Billed expense items':'Purchase inward items')+'</h2><button type="button" onclick="rpAddItem()">＋ Add item</button></div>'
     +(kind==='bill-entry'?'<details><summary>New purchase tax group</summary><div class="rb-record-grid"><label>Group name<input name="newBillTaxName" maxlength="80"></label><label>GST %<input name="newBillTaxRate" type="number" min="0" max="100" step=".01"></label><button type="button" onclick="rpCreateBillTaxGroup(this)">Save tax group</button></div></details>':'')
@@ -412,7 +417,7 @@ function rpItemsView(doc,kind){
 
 function rpItemTotalsMarkup(kind){
   const total=(id,initial='0.000')=>'<td id="'+id+'">'+initial+'</td>';
-  if(kind==='bill-entry')return '<tfoot><tr><td colspan="3">Totals</td>'+total('rpTotalPieces','0')+'<td colspan="4"></td>'+total('rpItemsValue','₹ 0.00')+'<td></td></tr></tfoot>';
+  if(kind==='bill-entry')return '<tfoot><tr><td colspan="3">Totals</td>'+total('rpTotalPieces','0')+'<td colspan="6"></td>'+total('rpItemsValue','₹ 0.00')+total('rpItemsTax','₹ 0.00')+total('rpItemsTotal','₹ 0.00')+'<td></td></tr></tfoot>';
   if(kind==='old-purchase')return '<tfoot><tr><td colspan="3">Totals</td>'+total('rpTotalGross')+total('rpTotalLess')+total('rpTotalNet')+'<td colspan="2"></td>'+total('rpTotalPure')+'<td></td>'+total('rpTotalOther','₹ 0.00')+total('rpItemsValue','₹ 0.00')+'<td></td></tr></tfoot>';
   return '<tfoot><tr><td colspan="4">Totals</td>'+total('rpTotalPieces','0')+total('rpTotalGross')+total('rpTotalLess')+total('rpTotalNet')+'<td colspan="2"></td>'+total('rpTotalPure')+'<td></td>'+total('rpTotalPayable')+'<td colspan="3"></td>'+total('rpTotalStone','₹ 0.00')+total('rpTotalOther','₹ 0.00')+total('rpItemsValue','₹ 0.00')+'<td></td></tr></tfoot>';
 }
@@ -725,7 +730,8 @@ function rpFormView(){
     +'<label class="rb-field"><span>TDS / TCS Withholding Tax</span><select name="tdsTcsMode">'
     +[['none','None (Standard Purchase)'],['tds194q','TDS deduction'],['tcs206c','TCS addition']].map(([v,l])=>'<option value="'+v+'" '+((x.tdsTcsMode||'none')===v?'selected':'')+'>'+l+'</option>').join('')
     +'</select></label>'
-    +'<label class="rb-field"><span>Round off</span><select name="roundMode">'+rbOptions(['none','nearest','down','up'],x.roundMode||'none')+'</select></label>'
+    +'<label class="rb-field"><span>Round off</span><select name="roundMode">'+rbOptions(['none','nearest','down','up','Add','Sub'],x.roundMode||'none')+'</select></label>'
+    +rbInput('Manual round-off amount · ₹','manualRound',x.manualRound??'','number','min="0" max=".99" step=".01"')
     +multiModeMarkup : '';
 
   return '<div class="rb-screen rp-screen">'+rpHeader()
@@ -782,7 +788,7 @@ function rpReadDocument(form){
       kind,basis:f.basis?.value,discount:f.discount?.value,otherCharges:f.otherCharges?.value,
       extraCharges:rpReadExtras(form,'charge'),taxGroups:rpReadExtras(form,'tax'),
       gstEnabled:f.gstEnabled?.checked,gstRate:f.gstRate?.value,taxTreatment:f.taxTreatment?.value,
-      tdsTcsMode:f.tdsTcsMode?.value,roundMode:f.roundMode?.value,
+      tdsTcsMode:f.tdsTcsMode?.value,roundMode:f.roundMode?.value,manualRound:n(f.manualRound?.value),
       paidCash:f.paidCash?.value,paidBank:f.paidBank?.value,paidBankRef:f.paidBankRef?.value,
       paidCard:f.paidCard?.value,paidUpi:f.paidUpi?.value,paidUpiRef:f.paidUpiRef?.value,
       metalDelivered:f.metalDelivered?.value,metalDeliveredMetal:f.metalDeliveredMetal?.value,
@@ -791,7 +797,7 @@ function rpReadDocument(form){
     const taxPayments=rpReadTaxPayments(form,t);
     return Object.assign(base,t,{
       taxPayments,
-      items:t.rows,metal:t.rows[0]?.metal||'Gold',roundMode:f.roundMode?.value||'none',
+      items:t.rows,metal:t.rows[0]?.metal||'Gold',roundMode:f.roundMode?.value||'none',manualRound:n(f.manualRound?.value),
       taxPaidAmount:taxPayments.length?rbRound(taxPayments.reduce((sum,row)=>sum+row.amount,0)):n(f.taxPaidAmount?.value),taxPaidReference:f.taxPaidReference?.value?.trim()||'',taxPaidRemarks:f.taxPaidRemarks?.value?.trim()||'',
       paidMethod:t.paidBank>0?'Bank':t.paidUpi>0?'UPI':t.paidCard>0?'Card':'Cash'
     });
@@ -930,6 +936,7 @@ function rpValidate(d){
   }
   if(old&&rpDependencies(d.id)&&['purchase','old-purchase','bill-entry'].includes(d.kind)&&rpFinancialSignature(old)!==rpFinancialSignature(d))return 'This purchase is linked to a return, exchange or conversion. Its financial fields are locked; reference and notes can still be corrected.';
   if(['purchase','old-purchase','bill-entry'].includes(d.kind)){
+    if(['Add','Sub'].includes(d.roundMode)&&(d.manualRound<=0||d.manualRound>.99))return 'Enter a manual round-off amount between ₹0.01 and ₹0.99.';
     if(!d.items.length)return 'Add at least one purchase item.';
     for(let i=0;i<d.items.length;i++){
       const x=d.items[i];
@@ -1032,7 +1039,7 @@ window.rpRecalc=function(form){
         if(e)e.textContent=['subtotal','lineTax','lineTotal'].includes(key)?rateMoney(d.items[i][key]):fmt(d.items[i][key]);
       }
     });
-    const totals={rpTotalPieces:String(d.pieces),rpTotalGross:fmt(d.grossWeight),rpTotalLess:fmt(d.items.reduce((sum,item)=>sum+n(item.lessWeight),0)),rpTotalNet:fmt(d.netWeight),rpTotalPure:fmt(d.items.reduce((sum,item)=>sum+n(item.pureWeight),0)),rpTotalPayable:fmt(d.items.reduce((sum,item)=>sum+n(item.payablePure),0)),rpTotalStone:rateMoney(d.items.reduce((sum,item)=>sum+n(item.stoneAmount),0)),rpTotalOther:rateMoney(d.items.reduce((sum,item)=>sum+n(item.otherAmount),0)),rpItemsValue:rateMoney(d.subtotal)};
+    const totals={rpTotalPieces:String(d.pieces),rpTotalGross:fmt(d.grossWeight),rpTotalLess:fmt(d.items.reduce((sum,item)=>sum+n(item.lessWeight),0)),rpTotalNet:fmt(d.netWeight),rpTotalPure:fmt(d.items.reduce((sum,item)=>sum+n(item.pureWeight),0)),rpTotalPayable:fmt(d.items.reduce((sum,item)=>sum+n(item.payablePure),0)),rpTotalStone:rateMoney(d.items.reduce((sum,item)=>sum+n(item.stoneAmount),0)),rpTotalOther:rateMoney(d.items.reduce((sum,item)=>sum+n(item.otherAmount),0)),rpItemsValue:rateMoney(d.subtotal),rpItemsTax:rateMoney(d.items.reduce((sum,item)=>sum+n(item.lineTax),0)),rpItemsTotal:rateMoney(d.items.reduce((sum,item)=>sum+n(item.lineTotal),0))};
     for(const [id,value] of Object.entries(totals)){const out=form.querySelector('#'+id);if(out)out.textContent=value;}
 
     html=row('Net jewellery weight',fmt(d.netWeight)+' g')

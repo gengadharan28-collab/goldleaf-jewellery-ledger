@@ -4675,3 +4675,11 @@ body.dark .rb-total-history tbody tr:last-child {
 @media (max-width: 760px) {
   .rb-total-history tbody tr:last-child { border: 2px solid #2c7554; border-radius: 12px; }
 }
+
+/* Labels follow the rendered columns for all purchase item variants. */
+@media screen and (max-width:760px){
+ html body #rpDocumentForm #rpItemsTable .rp-item>tr:first-child>td[data-label]::before{content:attr(data-label)!important}
+ html body #rpDocumentForm #rpItemsTable .rp-item-detail-row{display:block!important}
+ html body #rpDocumentForm #rpItemsTable .rp-item-detail-row>td{display:block!important}
+ html body #rpDocumentForm #rpItemsTable .rp-item-detail-row>td::before{content:none!important}
+}
