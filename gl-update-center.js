@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.16.7';
-  const CURRENT_BUILD = 'goldleaf-shell-v2438';
+  const CURRENT_VERSION = '2.16.8';
+  const CURRENT_BUILD = 'goldleaf-shell-v2439';
   const CURRENT_DATE = '03 Dec 2026';
 
   window.GOLDLEAF_VERSION = CURRENT_VERSION;
@@ -14,9 +14,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.16.7',
+      version: '2.16.8',
       date: '03 Dec 2026',
       tag: 'Current',
+      category: 'Accounts & Reports',
+      title: 'Accounts Ledger Statement Filters, Ledger Controls & Favorite Reports Hub',
+      notes: [
+        'Accounts -> Ledger Lists: Added Only Primary and Show OB filters alongside Inc. 0 Balance, Show Disabled, and Include Customers & Suppliers.',
+        'Accounts -> Ledger Create & Statement: Added Skip Received Cash Validation, Mobile Catalogue Enabled, Reset button, and Statement Date Range, Narration Search, Skip Opening Balance, Skip Advance, and Show Running Balance controls.',
+        'Reports Hub (32 Categories, 128 Reports): Added ★ Favorite / Pinned Reports toggles for 1-click access to your most-used reports.'
+      ]
+    },
+    {
+      version: '2.16.7',
+      date: '03 Dec 2026',
+      tag: 'Previous',
       category: 'Retail ERP Modules',
       title: 'Complete Field-by-Field Parity: Products, Chit, Stock & Tagging, and Suppliers',
       notes: [

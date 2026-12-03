@@ -2750,11 +2750,36 @@
       + (q || curDomain !== 'All' ? '<button type="button" onclick="rarState.dirSearch=\'\';rarState.domainFilter=\'All\';render()">Reset</button>' : '')
       + '</div><div class="rco-toolbar-right"><button type="button" onclick="rarOpen(\'DayBook Report\',\'V2\')">📒 DayBook V2</button><button type="button" onclick="rarOpen(\'Trial Balance Report\')">⚖️ Trial Balance</button><button type="button" onclick="rarOpen(\'GSTR1 Report\')">🧾 GSTR-1</button><button type="button" onclick="rarOpen(\'Business Dashboard\')">📈 Business Dashboard</button></div></div></div>';
 
+    let favs = [];
+    try { favs = JSON.parse(localStorage.getItem('gl_report_favs') || '[]'); if (!Array.isArray(favs)) favs = []; } catch(_) { favs = []; }
+    const favSet = new Set(favs);
+    window.rarToggleFav = (name, ev) => {
+      if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+      let cur = [];
+      try { cur = JSON.parse(localStorage.getItem('gl_report_favs') || '[]'); if (!Array.isArray(cur)) cur = []; } catch(_) { cur = []; }
+      const idx = cur.indexOf(name);
+      if (idx >= 0) cur.splice(idx, 1); else cur.push(name);
+      try { localStorage.setItem('gl_report_favs', JSON.stringify(cur)); } catch(_) {}
+      render();
+    };
+    const allItemsMap = new Map();
+    sections.forEach(([, items]) => items.forEach(([lbl, act]) => allItemsMap.set(lbl, act)));
+    const favItems = favs.filter(lbl => allItemsMap.has(lbl)).map(lbl => [lbl, allItemsMap.get(lbl)]);
+    const favSection = favItems.length
+      ? '<section class="rco-section-card" style="margin-bottom:10px;border-color:#d4af37;background:#fdfaf2"><h3>★ Favorite Reports <small class="muted">(' + favItems.length + ')</small></h3><div style="display:flex;flex-wrap:wrap;gap:7px">'
+        + favItems.map(([lbl, act]) => '<span style="display:inline-flex;align-items:center;gap:2px"><button type="button" class="gl-dt-btn" style="padding:7px 11px;font-size:12.5px;white-space:nowrap" onclick="' + act + '">📊 ' + esc(lbl) + '</button><button type="button" title="Remove favorite" onclick="rarToggleFav(\'' + esc(lbl).replace(/'/g,"\\'") + '\',event)" style="min-height:30px;padding:2px 6px;border-radius:7px;color:#b45309;font-size:13px">★</button></span>').join('')
+        + '</div></section>'
+      : '';
+
     return header(sections.length + ' Categories · ' + totalReportsCount + ' Reports · Accounts, Stock, Tag, Chit, Sales, Purchase, GST, Loan & CRM', '')
       + domainBar
+      + favSection
       + filteredSections.map(([secTitle, items]) =>
         '<section class="rco-section-card" style="margin-bottom:10px"><h3>' + esc(secTitle) + ' <small class="muted">(' + items.length + ')</small></h3><div style="display:flex;flex-wrap:wrap;gap:7px">'
-        + items.map(([lbl, act]) => '<button type="button" class="gl-dt-btn" style="padding:7px 13px;font-size:12.5px;white-space:nowrap" onclick="' + act + '">📊 ' + esc(lbl) + '</button>').join('')
+        + items.map(([lbl, act]) => {
+          const isFav = favSet.has(lbl);
+          return '<span style="display:inline-flex;align-items:center;gap:2px"><button type="button" class="gl-dt-btn" style="padding:7px 11px;font-size:12.5px;white-space:nowrap" onclick="' + act + '">📊 ' + esc(lbl) + '</button><button type="button" title="' + (isFav ? 'Remove from favorites' : 'Pin to favorites') + '" onclick="rarToggleFav(\'' + esc(lbl).replace(/'/g,"\\'") + '\',event)" style="min-height:30px;padding:2px 6px;border-radius:7px;font-size:13px;color:' + (isFav ? '#b45309' : '#9ca3af') + '">' + (isFav ? '★' : '☆') + '</button></span>';
+        }).join('')
         + '</div></section>'
       ).join('');
   };

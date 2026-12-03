@@ -569,6 +569,8 @@
       openingAmount: n(f.openingAmount.value), openingSide: f.openingSide.value,
       pureWeight: n(f.pureWeight.value), pureSide: f.pureSide.value,
       creditDays: f.creditDays.value, creditLimit: n(f.creditLimit.value), remarks: f.remarks.value.trim(),
+      skipReceivedCashValidation: !!f.skipReceivedCashValidation?.checked,
+      mobileCatalogueEnabled: !!f.mobileCatalogueEnabled?.checked,
       disabled: !!f.disabled?.checked
     });
     rgaState.ledShowForm = false; rgaState.ledEditId = '';
@@ -589,17 +591,42 @@
       const st = rgaLedgerStatementEntries(rgaState.ledViewId);
       if (!st) rgaState.ledViewId = '';
       else {
-        let run = 0;
-        const totDr = st.rows.reduce((s, r) => s + r.dr, 0);
-        const totCr = st.rows.reduce((s, r) => s + r.cr, 0);
-        const rows = st.rows.map(r => {
-          run += (r.dr - r.cr);
-          return [esc(r.date), '<b>' + esc(r.ref) + '</b>', esc(r.type), esc(r.particulars), rateMoney(r.dr), rateMoney(r.cr), r.wt ? fmt(r.wt) + ' g' : '—', '<b>' + rateMoney(Math.abs(run)) + ' ' + (run >= 0 ? 'DR' : 'CR') + '</b>'];
+        const sFrom = rgaState.ledStmtFrom || '', sTo = rgaState.ledStmtTo || '', sQ = (rgaState.ledStmtSearch || '').trim().toLowerCase();
+        const skipOb = !!rgaState.ledStmtSkipOb, skipAdv = !!rgaState.ledStmtSkipAdv, showRun = rgaState.ledStmtShowRun !== false;
+        const filteredRows = st.rows.filter(r => {
+          if (skipOb && /opening/i.test(String(r.type || '') + ' ' + String(r.particulars || ''))) return false;
+          if (skipAdv && /advance/i.test(String(r.type || '') + ' ' + String(r.particulars || ''))) return false;
+          if (sFrom && r.date && r.date < sFrom) return false;
+          if (sTo && r.date && r.date > sTo) return false;
+          if (sQ && ![r.ref, r.type, r.particulars].join(' ').toLowerCase().includes(sQ)) return false;
+          return true;
         });
+        let run = 0;
+        const totDr = filteredRows.reduce((s, r) => s + r.dr, 0);
+        const totCr = filteredRows.reduce((s, r) => s + r.cr, 0);
+        const rows = filteredRows.map(r => {
+          run += (r.dr - r.cr);
+          const base = [esc(r.date), '<b>' + esc(r.ref) + '</b>', esc(r.type), esc(r.particulars), rateMoney(r.dr), rateMoney(r.cr), r.wt ? fmt(r.wt) + ' g' : '—'];
+          if (showRun) base.push('<b>' + rateMoney(Math.abs(run)) + ' ' + (run >= 0 ? 'DR' : 'CR') + '</b>');
+          return base;
+        });
+        const heads = showRun
+          ? ['Date','Voucher / Ref','Type','Particulars','Debit ₹','Credit ₹','Weight g','Running Balance']
+          : ['Date','Voucher / Ref','Type','Particulars','Debit ₹','Credit ₹','Weight g'];
         return '<div class="rco-toolbar"><div class="rco-toolbar-left"><h3>Ledger Statement :: ' + esc(st.name) + ' <small class="muted">(' + esc(st.group) + ')</small></h3></div>'
           + '<div class="rco-toolbar-right"><button type="button" class="primary" onclick="rgaPrintLedgerStatement(\'' + esc(rgaState.ledViewId) + '\')">Print Statement</button><button type="button" onclick="rgaState.ledViewId=\'\';render()">← Back to Ledgers</button></div></div>'
+          + '<div class="rco-toolbar" style="padding:0 0 8px"><div class="rco-toolbar-left">'
+          + '<input type="date" value="' + esc(sFrom) + '" onchange="rgaState.ledStmtFrom=this.value;render()" title="From date">'
+          + '<input type="date" value="' + esc(sTo) + '" onchange="rgaState.ledStmtTo=this.value;render()" title="To date">'
+          + '<input type="search" class="rco-search" placeholder="Search narration / ref..." value="' + esc(rgaState.ledStmtSearch || '') + '" oninput="rgaState.ledStmtSearch=this.value;render()">'
+          + '<button type="button" onclick="rgaState.ledStmtFrom=rgaState.ledStmtTo=rgaState.ledStmtSearch=\'\';rgaState.ledStmtSkipOb=rgaState.ledStmtSkipAdv=false;rgaState.ledStmtShowRun=true;render()">Reset</button>'
+          + '</div><div class="rco-check-row">'
+          + '<label><input type="checkbox" ' + (skipOb ? 'checked' : '') + ' onchange="rgaState.ledStmtSkipOb=this.checked;render()"> Skip Opening Balance</label>'
+          + '<label><input type="checkbox" ' + (skipAdv ? 'checked' : '') + ' onchange="rgaState.ledStmtSkipAdv=this.checked;render()"> Skip Advance</label>'
+          + '<label><input type="checkbox" ' + (showRun ? 'checked' : '') + ' onchange="rgaState.ledStmtShowRun=this.checked;render()"> Show Running Balance</label>'
+          + '</div></div>'
           + '<div class="rga-kpis"><div class="rga-kpi"><small>Total Debit</small><b>' + rateMoney(totDr) + '</b></div><div class="rga-kpi"><small>Total Credit</small><b>' + rateMoney(totCr) + '</b></div><div class="rga-kpi"><small>Closing Balance</small><b>' + rateMoney(Math.abs(totDr - totCr)) + ' ' + (totDr >= totCr ? 'DR' : 'CR') + '</b></div></div>'
-          + (rows.length ? table(['Date','Voucher / Ref','Type','Particulars','Debit ₹','Credit ₹','Weight g','Running Balance'], rows) : '<p class="empty">No transactions posted to this ledger yet.</p>');
+          + (rows.length ? table(heads, rows) : '<p class="empty">No matching transactions posted to this ledger.</p>');
       }
     }
 
@@ -635,14 +662,20 @@
         + '<label class="rco-field"><span>Credit Days</span><input name="creditDays" type="number" value="' + esc(l?.creditDays || '') + '"></label>'
         + '<label class="rco-field"><span>Credit Limit ₹</span><input name="creditLimit" type="number" step=".01" value="' + (l?.creditLimit || 0) + '"></label>'
         + '<label class="rco-field wide"><span>Remarks</span><textarea name="remarks" rows="2">' + esc(l?.remarks || '') + '</textarea></label>'
-        + '<div class="rco-field wide"><label><input name="disabled" type="checkbox" ' + (l?.disabled ? 'checked' : '') + '> Disable Ledger</label></div>'
-        + '</div><div class="right" style="margin-top:12px"><button type="button" onclick="rgaState.ledShowForm=false;rgaState.ledEditId=\'\';render()">Cancel</button> <button type="submit" class="primary">Save Ledger</button></div></form></section>';
+        + '<div class="rco-field wide"><div class="rco-check-row">'
+        + '<label><input name="skipReceivedCashValidation" type="checkbox" ' + (l?.skipReceivedCashValidation ? 'checked' : '') + '> Skip Received Cash Validation</label>'
+        + '<label><input name="mobileCatalogueEnabled" type="checkbox" ' + (l?.mobileCatalogueEnabled ? 'checked' : '') + '> Mobile Catalogue Enabled</label>'
+        + '<label><input name="disabled" type="checkbox" ' + (l?.disabled ? 'checked' : '') + '> Disable Ledger</label>'
+        + '</div></div>'
+        + '</div><div class="right" style="margin-top:12px"><button type="reset">Reset</button> <button type="button" onclick="rgaState.ledShowForm=false;rgaState.ledEditId=\'\';render()">Cancel</button> <button type="submit" class="primary">Save Ledger</button></div></form></section>';
     }
 
     const q = rgaState.ledSearch.trim().toLowerCase();
     const combinedRows = [];
     list.forEach(l => {
       const b = rgaLedgerCurrentBalance(l);
+      if (rgaState.ledOnlyPrimary && !['Cash in hand','Bank Accounts','Capital Account','Sales Accounts','Purchase Accounts','Direct Expenses','Indirect Expenses','Duties & Taxes','Stock in hand'].includes(l.parentGroup)) return;
+      if (rgaState.ledShowObOnly && n(l.openingAmount) === 0 && n(l.pureWeight) === 0) return;
       if (!rgaState.ledShowDisabled && l.disabled) return;
       if (!rgaState.ledShowZero && b.absAmt === 0 && b.absWt === 0 && n(l.openingAmount) === 0) return;
       if (rgaState.ledFilterGroup && l.parentGroup !== rgaState.ledFilterGroup) return;
@@ -711,8 +744,10 @@
       + '<button type="button" onclick="rgaState.ledSearch=\'\';rgaState.ledFilterGroup=\'\';render()">Reset</button></div>'
       + '<div class="rco-toolbar-right">' + seedBtn + '<button type="button" onclick="rgaExportLedgers()">Export CSV</button><button type="button" onclick="window.print()">Print</button><button type="button" class="primary" onclick="rgaState.ledEditId=\'\';rgaState.ledShowForm=true;render()">＋ Create</button></div></div>'
       + '<div class="rco-check-row" style="margin-bottom:10px">'
+      + '<label><input type="checkbox" ' + (rgaState.ledOnlyPrimary ? 'checked' : '') + ' onchange="rgaState.ledOnlyPrimary=this.checked;render()"> Only Primary</label>'
       + '<label><input type="checkbox" ' + (rgaState.ledShowZero ? 'checked' : '') + ' onchange="rgaState.ledShowZero=this.checked;render()"> Inc. 0 Balance</label>'
       + '<label><input type="checkbox" ' + (rgaState.ledShowDisabled ? 'checked' : '') + ' onchange="rgaState.ledShowDisabled=this.checked;render()"> Show Disabled</label>'
+      + '<label><input type="checkbox" ' + (rgaState.ledShowObOnly ? 'checked' : '') + ' onchange="rgaState.ledShowObOnly=this.checked;render()"> Show OB</label>'
       + '<label><input type="checkbox" ' + (rgaState.ledIncludeParties ? 'checked' : '') + ' onchange="rgaState.ledIncludeParties=this.checked;render()"> Include Customers &amp; Suppliers</label>'
       + '</div>'
       + (combinedRows.length ? table(['Ledger Name','Print Name','Parent Group','Mobile','Opening Balance','Current Balance','Pure Weight','Status','Actions'], combinedRows) : '<p class="empty">No matching ledgers. Click <b>＋ Create</b> or <b>⚡ Setup Cash/Bank/Expense Ledgers</b> to add ledgers.</p>');
