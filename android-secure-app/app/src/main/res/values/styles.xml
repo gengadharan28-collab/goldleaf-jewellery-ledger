@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Goldleaf" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:statusBarColor">#0F2E20</item>
+        <item name="android:navigationBarColor">#0F2E20</item>
+    </style>
+</resources>
