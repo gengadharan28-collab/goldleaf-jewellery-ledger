@@ -1320,6 +1320,7 @@ function rpLedgerModel(id){
     reference:'All dates',date:'',
     heads:['Date','Entry','Reference','Details','Amount ±₹','Gold ±g','Silver ±g','Amount balance ₹','Gold balance g','Silver balance g'],
     rows,
+    eventIds:events.map(x=>x.id||''),
     totals:[
       ['Opening amount',rateMoney(supplier.openingAmount)],
       ['Opening Gold',fmt(supplier.openingGold)+' g'],
@@ -1335,9 +1336,19 @@ function rpLedgerContent(id){
   const m=rpLedgerModel(id);
   if(!m)return '<p class="hint">Select a supplier to see the transaction report.</p>';
   const b=rpSupplierBalance(id);
+  const displayRows=m.rows.map((row,idx)=>{
+    const docId=m.eventIds?.[idx]||'';
+    const cells=row.map((cell,ci)=>ci===2&&docId
+      ?'<a href="javascript:void(0)" onclick="rpPrintDocument(\''+esc(docId)+'\')" title="View PDF" style="font-weight:700;text-decoration:underline;color:#18392a">'+esc(cell)+'</a>'
+      :esc(cell));
+    cells.push(docId
+      ?'<span style="white-space:nowrap"><button type="button" onclick="rpPrintDocument(\''+esc(docId)+'\')">PDF</button> <button type="button" onclick="rpPrintDocument(\''+esc(docId)+'\',\'thermal-80\')">Print</button></span>'
+      :'—');
+    return cells;
+  });
   return '<div class="rp-metrics"><span>Amount balance<b>'+rateMoney(b.amount)+'</b></span><span>Gold balance<b>'+fmt(b.gold)+' g</b></span><span>Silver balance<b>'+fmt(b.silver)+' g</b></span></div>'
-    +table(m.heads,m.rows.map(row=>row.map(esc)))
-    +'<div class="right"><button type="button" onclick="rpPrintLedger(\''+id+'\')">View PDF</button><button type="button" onclick="rpShareLedger(\''+id+'\')">Share report</button></div>';
+    +table([...m.heads,'Actions'],displayRows)
+    +'<div class="right" style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button type="button" class="primary" onclick="rpPrintLedger(\''+id+'\')">📄 View PDF</button><button type="button" onclick="window.print()">🖨 Print</button><button type="button" onclick="rpShareLedger(\''+id+'\')">Share report</button></div>';
 }
 
 window.rpSupplierBalance=rpSupplierBalance;

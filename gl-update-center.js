@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.17.2';
-  const CURRENT_BUILD = 'goldleaf-shell-v2443';
+  const CURRENT_VERSION = '2.17.3';
+  const CURRENT_BUILD = 'goldleaf-shell-v2444';
   const CURRENT_DATE = '03 Dec 2026';
 
   window.GOLDLEAF_VERSION = CURRENT_VERSION;
@@ -14,9 +14,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.17.2',
+      version: '2.17.3',
       date: '03 Dec 2026',
       tag: 'Current',
+      category: 'Suppliers & Purchase Ledger',
+      title: 'Clickable Reference PDF Links & Dedicated Print/PDF Actions on Supplier Ledger',
+      notes: [
+        'Made every Purchase / Payment Reference number (e.g. PURCHASE-MX74OQXK) in Supplier Ledger & Statement a clickable link that immediately opens its PDF preview.',
+        'Added dedicated PDF and Print buttons to each transaction row Actions column as well as the Supplier Ledger toolbar and footer.'
+      ]
+    },
+    {
+      version: '2.17.2',
+      date: '03 Dec 2026',
+      tag: 'Previous',
       category: 'Customer App & Digi Chit',
       title: 'End-to-End Two-Way Customer Branded App Sync (Digi Gold, Digi Silver & Chit)',
       notes: [
