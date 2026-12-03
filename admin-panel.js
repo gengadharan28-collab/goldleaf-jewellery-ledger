@@ -440,7 +440,7 @@ window.glGetLoginRates = function() {
   }
   const g24 = Number(r.gold24) || 7850;
   const g22 = Number(r.gold22) || Math.round(g24 * 0.916);
-  const slv = Number(r.silver) || Number(r.silverBoard) || 95;
+  const slv = Number(r.silverBoard) || Number(r.silver) || 95;
   const fmtR = v => '₹' + Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + '/g';
   return { g24: fmtR(g24), g22: fmtR(g22), slv: fmtR(slv) };
 };

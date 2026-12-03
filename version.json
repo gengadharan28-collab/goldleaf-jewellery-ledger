@@ -1,8 +1,8 @@
 {
-  "version": "2.17.7",
-  "build": "goldleaf-shell-v2448",
+  "version": "2.17.8",
+  "build": "goldleaf-shell-v2449",
   "releasedAt": "2026-12-03",
-  "title": "Flexible Shared Rate Sync: Auto-Sync When ON + Manual Shop Override Anytime, Full Manual Mode When OFF",
+  "title": "Display Silver Board Rate in Header & Login Rate Bar",
   "highlights": [
     "Products (Group, Product, Model): Added search/filter/reset, CSV export, safe dependency-checked delete, Parent Group & HSN inheritance, Default Counter/Tray, HUID mandatory flag, Cost Structure shortcut, Live Tag Stock counts, and Model default MC",
     "Chit Management: Added auto-fill instalment/dues/maturity/passbook number on scheme select, real Cash/Bank ledger dropdown, 1-click Collect Due, WhatsApp updates & receipts, CSV export, and Chit Reports (11) shortcut",
