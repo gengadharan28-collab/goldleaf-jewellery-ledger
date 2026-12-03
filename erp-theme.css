@@ -1055,105 +1055,83 @@ button.gl-icon-act {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  width: 31px !important;
-  min-width: 31px !important;
-  height: 31px !important;
-  min-height: 31px !important;
+  width: 32px !important;
+  min-width: 32px !important;
+  height: 32px !important;
+  min-height: 32px !important;
   padding: 0 !important;
-  border-radius: 7px !important;
-  border: 1.5px solid #9ca3af !important;
-  background: #ffffff !important;
-  color: #111827 !important;
+  border-radius: 999px !important;
+  border: 0 !important;
+  background: linear-gradient(135deg, #3b82f6, #1d4ed8) !important;
+  color: #ffffff !important;
   font-size: 14px !important;
   font-weight: 700 !important;
   line-height: 1 !important;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08) !important;
-  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2) !important;
+  transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
 }
 button.gl-icon-act svg {
   width: 16px !important;
   height: 16px !important;
   display: block !important;
-  stroke: currentColor !important;
-  stroke-width: 2.2 !important;
-  fill: none !important;
+  fill: currentColor !important;
+  stroke: none !important;
   flex-shrink: 0;
 }
 button.gl-icon-act:hover {
-  transform: translateY(-1px);
-  background: #e5e7eb !important;
-  border-color: #111827 !important;
-  color: #000000 !important;
+  transform: translateY(-1px) scale(1.04);
+  filter: brightness(1.08);
+  color: #ffffff !important;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.26) !important;
 }
 button.gl-icon-act.gl-icon-act-lg {
   width: 40px !important;
   min-width: 40px !important;
-  height: 38px !important;
-  min-height: 38px !important;
-  border-radius: 9px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  border-radius: 999px !important;
   font-size: 17px !important;
 }
 button.gl-icon-act.gl-icon-act-lg svg {
   width: 19px !important;
   height: 19px !important;
 }
-button.gl-icon-act.wa {
-  background: #15803d !important;
-  border-color: #14532d !important;
-  color: #ffffff !important;
-}
-button.gl-icon-act.wa:hover {
-  background: #166534 !important;
-  border-color: #052e16 !important;
-  color: #ffffff !important;
-}
-button.gl-icon-act.convert {
-  background: #b45309 !important;
-  border-color: #78350f !important;
-  color: #ffffff !important;
-}
-button.gl-icon-act.convert:hover {
-  background: #92400e !important;
-  border-color: #451a03 !important;
-  color: #ffffff !important;
-}
-button.gl-icon-act.primary {
-  background: #143d2b !important;
-  border-color: #0b2419 !important;
-  color: #ffffff !important;
-}
-button.gl-icon-act.primary:hover {
-  background: #0b2419 !important;
-  color: #ffffff !important;
-}
+/* Option D: Per-Action Circular Solid Gradient Colors (crisp on both Light & Dark Mode) */
+button.gl-icon-act[data-gl-ico="edit"] { background: linear-gradient(135deg, #3b82f6, #1d4ed8) !important; }
+button.gl-icon-act[data-gl-ico="view"],
+button.gl-icon-act[data-gl-ico="ledger"],
+button.gl-icon-act[data-gl-ico="history"] { background: linear-gradient(135deg, #6366f1, #4338ca) !important; }
+button.gl-icon-act[data-gl-ico="pdf"],
+button.gl-icon-act[data-gl-ico="note"] { background: linear-gradient(135deg, #14b8a6, #0f766e) !important; }
+button.gl-icon-act[data-gl-ico="pos"],
+button.gl-icon-act[data-gl-ico="print"],
+button.gl-icon-act[data-gl-ico="copy"],
+button.gl-icon-act[data-gl-ico="lock"] { background: linear-gradient(135deg, #64748b, #334155) !important; }
+button.gl-icon-act[data-gl-ico="wa"],
+button.gl-icon-act.wa,
+button.gl-icon-act[data-gl-ico="call"] { background: linear-gradient(135deg, #22c55e, #15803d) !important; color: #ffffff !important; }
+button.gl-icon-act[data-gl-ico="convert"],
+button.gl-icon-act.convert,
+button.gl-icon-act[data-gl-ico="reset"],
+button.gl-icon-act[data-gl-ico="ret"] { background: linear-gradient(135deg, #f59e0b, #b45309) !important; color: #ffffff !important; }
+button.gl-icon-act[data-gl-ico="save"],
+button.gl-icon-act[data-gl-ico="plus"],
+button.gl-icon-act[data-gl-ico="collect"],
+button.gl-icon-act[data-gl-ico="check"],
+button.gl-icon-act[data-gl-ico="tag"],
+button.gl-icon-act.primary { background: linear-gradient(135deg, #15803d, #14532d) !important; color: #ffffff !important; }
+button.gl-icon-act[data-gl-ico="del"],
+button.gl-icon-act[data-gl-ico="close"],
 button.gl-icon-act.danger,
-button.gl-icon-act.rb-delete-btn {
-  background: #fee2e2 !important;
-  color: #991b1b !important;
-  border-color: #dc2626 !important;
-}
-button.gl-icon-act.danger:hover,
-button.gl-icon-act.rb-delete-btn:hover {
-  background: #fecaca !important;
-  border-color: #991b1b !important;
-  color: #7f1d1d !important;
-}
+button.gl-icon-act.rb-delete-btn { background: linear-gradient(135deg, #ef4444, #b91c1c) !important; color: #ffffff !important; }
 html[data-theme="dark"] button.gl-icon-act {
-  background: #1f2924 !important;
-  border-color: #6b7f74 !important;
-  color: #f8fafc !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.16) !important;
 }
 html[data-theme="dark"] button.gl-icon-act:hover {
-  background: #2c3b34 !important;
-  border-color: #e5c158 !important;
   color: #ffffff !important;
-}
-html[data-theme="dark"] button.gl-icon-act.danger,
-html[data-theme="dark"] button.gl-icon-act.rb-delete-btn {
-  background: #4c1d1d !important;
-  color: #fecaca !important;
-  border-color: #ef4444 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65), 0 0 0 1.5px rgba(250, 204, 21, 0.55) !important;
 }
 @media screen and (max-width: 760px) {
   button.gl-icon-act {

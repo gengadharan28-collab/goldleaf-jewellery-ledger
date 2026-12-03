@@ -1,13 +1,13 @@
 {
-  "version": "2.18.9",
-  "build": "goldleaf-shell-v2460",
+  "version": "2.19.0",
+  "build": "goldleaf-shell-v2461",
   "releasedAt": "2026-12-03",
-  "title": "Full Dark Mode styling for Login / Sign-up page (.c2-auth-card) & remaining light inline boxes",
+  "title": "Option D: Circular Solid Filled Badge Action Icons across entire ERP (Light & Dark Mode)",
   "highlights": [
+    "Action Icons (Option D): Upgraded all table & quotation action buttons across every module to circular solid color-coded gradient badges with bold filled white glyph SVGs",
+    "Dark Mode Contrast: Added crisp subtle border ring & elevation shadow on circular solid badges so every icon pops cleanly in both Light and Dark Mode",
     "Login & Sign-up Page Dark Mode: Styled .c2-auth-card, live rate bar, tabs, inputs, buttons, and links for crisp dark atelier contrast (no more white card / white text)",
     "Global Dark Mode Sweep: Catch remaining inline white/light backgrounds across all ERP screens while preserving white printable PDFs",
-    "3x Faster Cloud Saves: pushCloud() now writes in 1 optimistic round trip using cached updated_at (auto-merges on conflict) instead of 3 full-ledger round trips per save",
-    "Fast Cross-Device Mobile Sync: Fixed commented-out fallback interval and reduced cross-device poll from 60s to 10s alongside instant Supabase Realtime",
-    "Rate Book History: Stores createdAt + exact live IST HH:MM time and sorts newest-saved entry #1 at the top (no longer pinned behind older 18:00 entries)"
+    "3x Faster Cloud Saves: pushCloud() now writes in 1 optimistic round trip using cached updated_at (auto-merges on conflict) instead of 3 full-ledger round trips per save"
   ]
 }
