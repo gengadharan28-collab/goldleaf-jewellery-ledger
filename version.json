@@ -1,9 +1,10 @@
 {
-  "version": "2.17.8",
-  "build": "goldleaf-shell-v2449",
+  "version": "2.17.9",
+  "build": "goldleaf-shell-v2450",
   "releasedAt": "2026-12-03",
-  "title": "Display Silver Board Rate in Header & Login Rate Bar",
+  "title": "Keep new Purchase balances scoped to the selected supplier",
   "highlights": [
+    "New Purchase forms show zero supplier balances until a supplier is selected; existing supplier and bank statement calculations remain unchanged.",
     "Products (Group, Product, Model): Added search/filter/reset, CSV export, safe dependency-checked delete, Parent Group & HSN inheritance, Default Counter/Tray, HUID mandatory flag, Cost Structure shortcut, Live Tag Stock counts, and Model default MC",
     "Chit Management: Added auto-fill instalment/dues/maturity/passbook number on scheme select, real Cash/Bank ledger dropdown, 1-click Collect Due, WhatsApp updates & receipts, CSV export, and Chit Reports (11) shortcut",
     "Stock & Tagging + Lot Entry: Added Import Purchase to Lot (up to 100 tags/batch), Model/Color/Section/Purchase Rate on Tagging Create with Supplier/Counter/Tray autocomplete, and Bulk Status Change, Bulk Counter/Tray Move, & TOTAL footer on Tagging Lists",

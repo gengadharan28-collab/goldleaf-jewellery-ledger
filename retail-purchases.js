@@ -221,6 +221,7 @@ function rpSupplierEvents(id){
   return events.sort((a,b)=>whenStr(a).localeCompare(whenStr(b))||(a.createdAt||'').localeCompare(b.createdAt||'')||String(a.id||'').localeCompare(String(b.id||'')));
 }
 function rpSupplierBalance(id,exclude='',asOf=''){
+  if(!id)return {amount:0,gold:0,silver:0};
   const supplier=rpSupplier(id)||{},includeOpening=!asOf||!supplier.openingEffectiveDate||supplier.openingEffectiveDate<=asOf;
   let amount=includeOpening?n(supplier.openingAmount):0,gold=includeOpening?n(supplier.openingGold):0,silver=includeOpening?n(supplier.openingSilver):0;
   for(const d of rpSupplierEvents(id)){
