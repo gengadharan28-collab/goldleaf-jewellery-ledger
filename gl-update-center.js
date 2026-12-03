@@ -1,8 +1,34 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.20.2';
-  const CURRENT_BUILD = 'goldleaf-shell-v2469';
-  const CURRENT_DATE = '03 Dec 2026';
+  const CURRENT_VERSION = '2.20.3';
+  const CURRENT_BUILD = 'goldleaf-shell-v2470';
+  const CURRENT_DATE = '04 Dec 2026';
+  const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
+
+  function getInstalledApkCode() {
+    try {
+      const ua = navigator.userAgent || '';
+      const m = ua.match(/GoldleafAPK\/(\d+)/i);
+      if (m) return parseInt(m[1], 10) || 1;
+      if (/; wv\)/i.test(ua) && /Android/i.test(ua)) return 1;
+    } catch (_) {}
+    return 0;
+  }
+
+  function isApkUpdateNeeded() {
+    const installed = getInstalledApkCode();
+    if (!installed) return false;
+    const remoteCode = Number(updateState.remoteRelease?.apkVersionCode || 2);
+    return remoteCode > installed;
+  }
+
+  window.glDownloadApkUpdate = function () {
+    const url = updateState.remoteRelease?.apkUrl || APK_UPDATE_URL;
+    if (typeof window.say === 'function') {
+      window.say('Downloading Goldleaf Android App update… Tap the file to update in-place.');
+    }
+    window.location.href = url;
+  };
 
   window.GOLDLEAF_VERSION = CURRENT_VERSION;
   window.GL_APP_VERSION = CURRENT_VERSION;
@@ -14,9 +40,20 @@
 
   const GL_RELEASES = [
     {
+      version: '2.20.3',
+      date: '04 Dec 2026',
+      tag: 'Current',
+      category: 'Mobile & Android',
+      title: 'Android App Auto-Fit Notch Fix + 1-Click In-App APK Update',
+      notes: [
+        'Fixed Android 15 Edge-to-Edge top notch / camera cutout overlap so headers, status bar, gesture bar, and keyboard auto-fit cleanly on every Android phone.',
+        'Added 1-click In-App Android APK Update inside the Update Popup and Update Center so existing APK users can tap Update directly inside the app.'
+      ]
+    },
+    {
       version: '2.20.2',
       date: '03 Dec 2026',
-      tag: 'Current',
+      tag: 'Previous',
       category: 'Header & Rates',
       title: 'Display Silver Board Rate in Header & Login Page Rate Bar',
       notes: [
@@ -557,7 +594,7 @@
       + '<button type="button" onclick="glCloseUpdatePrompt();go(\'Update History\')" style="background:transparent;border:0;color:var(--gold,#b89559);font-size:11.5px;font-weight:600;padding:4px 6px;cursor:pointer;text-decoration:underline">Open Update Center</button>'
       + '<div style="display:flex;gap:8px">'
       + '<button type="button" class="gl-update-not-now-btn" onclick="glDismissUpdate()" style="min-height:38px;padding:8px 18px;font-size:12.5px;font-weight:650;border-radius:8px;border:1px solid var(--line,#cbd5e1);background:#f8fafc;color:var(--ink,#334155);cursor:pointer">Later</button>'
-      + '<button type="button" class="primary gl-update-now-btn" onclick="glApplyUpdate()" style="min-height:38px;padding:8px 22px;font-size:12.5px;font-weight:750;border-radius:8px;background:linear-gradient(135deg,#059669,#047857);border:1px solid #059669;color:#fff;cursor:pointer;box-shadow:0 3px 12px rgba(5,150,105,0.3)">⚡ Update Now</button>'
+      + '<button type="button" class="primary gl-update-now-btn" onclick="glApplyUpdate()" style="min-height:38px;padding:8px 22px;font-size:12.5px;font-weight:750;border-radius:8px;background:linear-gradient(135deg,#059669,#047857);border:1px solid #059669;color:#fff;cursor:pointer;box-shadow:0 3px 12px rgba(5,150,105,0.3)">' + (isApkUpdateNeeded() ? '📲 Update Android App' : '⚡ Update Now') + '</button>'
       + '</div>'
       + '</div>'
       + '</div>'
@@ -572,6 +609,12 @@
     localStorage.setItem('gl_last_promoted_version', targetVer);
     localStorage.removeItem('gl_update_snooze');
     sessionStorage.setItem('gl_update_success_banner', targetVer);
+
+    if (isApkUpdateNeeded()) {
+      if (typeof window.glCloseUpdatePrompt === 'function') window.glCloseUpdatePrompt();
+      window.glDownloadApkUpdate();
+      return;
+    }
 
     const waitingWorker = window.glPendingWorker || window.glSwRegistration?.waiting || null;
     window.glUpdateAvailable = false;
@@ -666,7 +709,7 @@
       if (res.ok) {
         const data = await res.json();
         updateState.remoteRelease = data;
-        if (isRemoteNewer(data)) {
+        if (isRemoteNewer(data) || isApkUpdateNeeded()) {
           window.glUpdateAvailable = true;
           updateState.status = 'update-available';
           try { window.dispatchEvent(new CustomEvent('gl:update-detected', { detail: { version: data.version || '' } })); } catch (_) {}
@@ -762,8 +805,10 @@
       + '<p class="muted" style="margin:0">Build <code>' + esc(CURRENT_BUILD) + '</code> · Released ' + esc(CURRENT_DATE) + ' · Angular <code>v' + esc(window.glAngularVersion || '22.3') + '</code> · SW: ' + esc(updateState.swState) + '</p>'
       + '</div>'
       + '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">'
-      + (updateReady ? '<button type="button" class="primary" onclick="glApplyUpdate()">⚡ Install Update Now</button>' : '')
-      + '<button type="button" class="' + (updateReady ? '' : 'primary') + '" onclick="glCheckForUpdate(true)" ' + (updateState.status === 'checking' ? 'disabled' : '') + '>' + (updateState.status === 'checking' ? 'Checking…' : '↻ Check for Updates') + '</button>'
+      + (isApkUpdateNeeded() ? '<button type="button" class="primary" onclick="glDownloadApkUpdate()">📲 Update Android App (v' + esc(updateState.remoteRelease?.apkVersion || CURRENT_VERSION) + ')</button>' : '')
+      + (updateReady && !isApkUpdateNeeded() ? '<button type="button" class="primary" onclick="glApplyUpdate()">⚡ Install Update Now</button>' : '')
+      + '<button type="button" class="' + (updateReady || isApkUpdateNeeded() ? '' : 'primary') + '" onclick="glCheckForUpdate(true)" ' + (updateState.status === 'checking' ? 'disabled' : '') + '>' + (updateState.status === 'checking' ? 'Checking…' : '↻ Check for Updates') + '</button>'
+      + (!isApkUpdateNeeded() ? '<button type="button" onclick="glDownloadApkUpdate()" title="Download latest Goldleaf Secure Android APK">📲 Android APK</button>' : '')
       + '<button type="button" onclick="glForceHardRefresh()" title="Clears cached shell files and reloads fresh from server">⚡ Force Refresh Cache</button>'
       + '</div>'
       + '</div>'

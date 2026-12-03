@@ -1,13 +1,16 @@
 {
-  "version": "2.20.2",
-  "build": "goldleaf-shell-v2469",
-  "releasedAt": "2026-12-03",
-  "title": "Add Local Device & Google Drive Backup / Restore module inside Settings",
+  "version": "2.20.3",
+  "build": "goldleaf-shell-v2470",
+  "releasedAt": "2026-12-04",
+  "apkVersionCode": 2,
+  "apkVersion": "2.20.3",
+  "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
+  "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
+  "title": "Android App Auto-Fit Notch Fix + 1-Click In-App APK Update",
   "highlights": [
-    "Settings → Backup & Restore (Drive / Local): 1-click Local JSON Backup & Restore, Save Backup & Open Google Drive (zero setup), optional Direct Google Drive OAuth Upload, live record/size stats, and IST Backup History log",
-    "Desktop Snipping Tool Defense: Instantly blurs the ERP screen with the privacy curtain on window.blur (e.g. Win+Shift+S Snipping Tool or external screen-capture tools), while staying print-dialog safe",
-    "Security Shield v3: Strict Domain/Origin Lock, Iframe Block, AI-Crawler & Scraper Block, DevTools Docked-Window Detection, Bulk Copy & Shortcut Blocking, and Dynamic Per-User Forensic Watermark",
-    "Real-Time Super Admin Security Breach Monitor: Every breach attempt logs to Supabase (goldleaf_security_alerts) and pushes an instant 🚨 Push Notification to Super Admin browser & mobile in real time",
-    "Security Shield v2: Added strict Domain/Origin Lock against cloned mirrors, AI-crawler & scraper bot blocking (JS + robots.txt), dynamic per-user Forensic Watermark (Shop Name + Email), and instant browser/mobile Push Notification alerts + security log on restricted actions"
+    "Android App Safe-Area Auto-Fit: Automatically adapts to every phone's top camera notch, punch-hole, status bar, bottom gesture bar, and keyboard (Android 7 to Android 15+)",
+    "1-Click In-App Android APK Update: Tap Update inside the existing app or Update Center to download and install the latest secure APK directly in-place without uninstalling",
+    "Settings → Backup & Restore (Drive / Local): 1-click Local JSON Backup & Restore, Save & Open Google Drive, optional Direct Google Drive OAuth Upload, and Backup History log",
+    "OS-Level FLAG_SECURE Screenshot & Screen-Recording Block + Real-Time Super Admin Security Breach Push Alerts"
   ]
 }
