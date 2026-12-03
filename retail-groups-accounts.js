@@ -442,6 +442,7 @@
         else { wtDr += n(line.debit); wtCr += n(line.credit); }
       }
     }
+    for(const e of (typeof rpCashBankEvents==='function'?rpCashBankEvents():[]).filter(e=>e.ledgerId===ledger.id)){dr+=Math.max(0,e.amount);cr+=Math.max(0,-e.amount);}
     const netAmt = dr - cr;
     const netWt = wtDr - wtCr;
     return { dr, cr, netAmt, side: netAmt >= 0 ? 'DR' : 'CR', absAmt: Math.abs(netAmt), netWt, wtSide: netWt >= 0 ? 'DR' : 'CR', absWt: Math.abs(netWt) };
@@ -476,7 +477,8 @@
           });
         }
       }
-      txRows.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      for(const e of (typeof rpCashBankEvents==='function'?rpCashBankEvents():[]).filter(e=>e.ledgerId===led.id))txRows.push({date:e.when,ref:e.ref,type:e.kind,particulars:e.method+(e.details?' · '+e.details:''),dr:Math.max(0,e.amount),cr:Math.max(0,-e.amount),wt:0});
+      txRows.sort((a,b)=>(a.ref==='OB'?-1:b.ref==='OB'?1:String(a.date).localeCompare(String(b.date))));
       return { name: led.name, group: led.parentGroup, mobile: led.mobile || '', rows: txRows };
     }
     const cust = (db.customers || []).find(c => 'cust:' + c.id === targetId || c.id === targetId);
@@ -514,7 +516,7 @@
         const usedAdv = p.retailKind === 'advance' && typeof rbCashUsed === 'function' ? rbCashUsed(p.id) : 0;
         txRows.push({ date: String(p.when || p.date || '').slice(0, 10), ref: p.documentNo || p.id.slice(0, 8), type: p.kind || 'Receipt', particulars: [p.method, p.product, p.reference, p.notes].filter(Boolean).join(' · '), dr: usedAdv > 0 ? usedAdv : 0, cr: n(p.amount), wt: n(p.pureGrams) });
       });
-      txRows.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      txRows.sort((a,b)=>(a.ref==='OB'?-1:b.ref==='OB'?1:String(a.date).localeCompare(String(b.date))));
       return { name: cust.name, group: cust.parentGroup || 'Sundry Debtors', mobile: cust.phone || '', rows: txRows };
     }
     const sup = (db.retailSuppliers || []).find(s => 'sup:' + s.id === targetId || s.id === targetId);
@@ -526,7 +528,7 @@
       if(typeof rpSupplierEvents==='function')rpSupplierEvents(sup.id).forEach(p=>{
         txRows.push({date:String(p.when||'').slice(0,10),ref:p.ref,type:p.kind,particulars:p.details||'',dr:p.amount<0?-p.amount:0,cr:p.amount>0?p.amount:0,wt:n(p.gold)+n(p.silver)});
       });
-      txRows.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      txRows.sort((a,b)=>(a.ref==='OB'?-1:b.ref==='OB'?1:String(a.date).localeCompare(String(b.date))));
       return { name: sup.name, group: sup.parentGroup || 'Sundry Creditors', mobile: sup.phone || '', rows: txRows };
     }
     return null;
@@ -1154,6 +1156,9 @@
       }
     });
 
+    for(const e of typeof rpCashBankEvents==='function'?rpCashBankEvents():[]){
+      if(bTab==='DayBook'||(bTab==='Cashbook'&&isCashMode(e.method))||(bTab==='Bankbook'&&!isCashMode(e.method)))pushTx(e.when,e.ref,e.kind,ledMap.get(e.ledgerId)?.name||'Unassigned account',e.method,Math.max(0,e.amount),Math.max(0,-e.amount));
+    }
     entries.sort((a, b) => String(a.date).localeCompare(String(b.date)));
     let run = 0;
     const totDr = entries.reduce((s, e) => s + e.dr, 0), totCr = entries.reduce((s, e) => s + e.cr, 0);
@@ -1265,15 +1270,12 @@
         else bankNet -= n(r.refundAmount);
       }
     });
-    allPurDocs.forEach(p => {
-      const bPaid = n(p.paidBank) + n(p.paidCard) + n(p.paidUpi);
-      const cPaid = n(p.paidCash) || Math.max(0, n(p.paidAmount) - bPaid);
-      cashNet -= cPaid; bankNet -= bPaid;
-    });
-    docs('payment').filter(p => String(p.when || p.date || p.createdAt || '').slice(0, 10) <= asOf).forEach(sp => {
-      const cols = sp.collections?.length ? sp.collections : [{ method: sp.method || 'Cash', amount: sp.amountCredit }];
-      cols.forEach(col => { if (isCashM(col.method)) cashNet -= n(col.amount); else bankNet -= n(col.amount); });
-    });
+    for(const e of typeof rpCashBankEvents==='function'?rpCashBankEvents(asOf):[]){
+      const ledger=postingLedgers.find(l=>l.id===e.ledgerId);
+      if(ledger)addLine(ledger.name,ledger.parentGroup,Math.max(0,e.amount),Math.max(0,-e.amount));
+      else if(isCashM(e.method))cashNet+=e.amount;
+      else bankNet+=e.amount;
+    }
     cashNet = rbRound(cashNet); bankNet = rbRound(bankNet);
     if (cashNet !== 0) addLine('Retail Cash Counter', cashGroup, cashNet > 0 ? cashNet : 0, cashNet < 0 ? Math.abs(cashNet) : 0);
     if (bankNet !== 0) addLine('Retail Bank & UPI Settlements', bankGroup, bankNet > 0 ? bankNet : 0, bankNet < 0 ? Math.abs(bankNet) : 0);

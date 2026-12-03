@@ -15,6 +15,42 @@ function rpSupplier(id){
   rpEnsure();
   return db.retailSuppliers.find(x=>x.id===id);
 }
+// Account references stay on the source voucher, so edits cannot create duplicate postings.
+function rpPaymentLedgers(method){
+  const groups=method==='Cash'?['Cash in hand']:['Bank Accounts','Bank OD A/c'];
+  return (db.retailDocuments||[]).filter(x=>(x.kind==='retail-ledger'||x.type==='retail-ledger')&&groups.includes(x.parentGroup));
+}
+function rpPaymentAccountOptions(method,selected=''){
+  return '<option value="">Select '+(method==='Cash'?'cash':'bank')+' account</option>'+rpPaymentLedgers(method).filter(x=>!x.disabled||x.id===selected).map(x=>'<option value="'+esc(x.id)+'" '+(x.id===selected?'selected':'')+'>'+esc(x.name)+(x.disabled?' (disabled)':'')+'</option>').join('');
+}
+function rpPaymentAccountField(method,name,selected=''){
+  return '<label class="rb-field"><span>'+method+' account</span><select name="'+name+'">'+rpPaymentAccountOptions(method,selected)+'</select></label>';
+}
+function rpPaymentAccountError(method,id){
+  return id&&!rpPaymentLedgers(method).some(x=>x.id===id)?'Select a valid '+(method==='Cash'?'cash':'bank')+' account for '+method+' payment.':'';
+}
+window.rpRefreshPaymentAccount=function(select){
+  const row=select.closest('.rb-collection-row'),account=row?.querySelector('[data-rp-account]');
+  if(account)account.innerHTML=rpPaymentAccountOptions(select.value,account.value);
+};
+function rpCashBankEvents(asOf=''){
+  const events=[];
+  const add=(d,method,amount,ledgerId,refund=false,reference='')=>{
+    if(!n(amount))return;
+    events.push({id:d.id,when:String(d.when||d.date||d.createdAt||'').slice(0,10),ref:d.documentNo||d.id,kind:d.kind||d.type,method,ledgerId:ledgerId||'',amount:rbRound((refund?1:-1)*n(amount)),details:reference||d.reference||''});
+  };
+  for(const d of rpDocs()){
+    if(asOf&&String(d.when||d.date||d.createdAt||'').slice(0,10)>asOf)continue;
+    if(['purchase','old-purchase','bill-entry','retail-purchase'].includes(d.kind||d.type)){
+      add(d,'Cash',rpInvoiceCashPaid(d),d.paidCashAccount);
+      for(const [method,key] of [['Bank','Bank'],['Card','Card'],['UPI','Upi'],['Cheque','Cheque']])add(d,method,d['paid'+key],d['paid'+key+'Account'],false,d['paid'+key+'Ref']);
+    }else if(d.kind==='payment'&&d.paymentMode!=='apply-advance'&&d.paymentMode!=='metal'){
+      for(const row of d.collections||[])add(d,row.method,row.amount,row.accountId,d.direction==='refund',row.reference);
+    }else if(['purchase-return','old-return'].includes(d.kind))add(d,d.refundMethod||'Cash',d.refundReceived,d.refundAccount,true);
+    else if(d.kind==='conversion')add(d,d.paidMethod||'Cash',d.paidAmount,d.paidAccount);
+  }
+  return events;
+}
 function rpSupplierOptions(id='',empty='Select supplier / seller'){
   rpEnsure();
   return '<option value="">'+empty+'</option>'+db.retailSuppliers.map(x=>'<option value="'+esc(x.id)+'" '+(id===x.id?'selected':'')+'>'+esc(x.name)+'</option>').join('');
@@ -135,7 +171,8 @@ function rpPurchaseCalc(items,options={}){
   const paidCard=n(options.paidCard||0);
   const paidUpi=n(options.paidUpi||0);
   const legacyPaid=n(options.paidAmount||0);
-  const totalPaidMoney=rbRound(paidCash+paidBank+paidCard+paidUpi+(legacyPaid&&!paidCash&&!paidBank&&!paidCard&&!paidUpi?legacyPaid:0));
+  const paidCheque=n(options.paidCheque||0);
+  const totalPaidMoney=rbRound(paidCash+paidBank+paidCard+paidUpi+paidCheque+(legacyPaid&&!paidCash&&!paidBank&&!paidCard&&!paidUpi&&!paidCheque?legacyPaid:0));
   const metalDelivered=rbGrams(options.metalDelivered||0);
   const metalDeliveredMetal=options.metalDeliveredMetal||'Gold';
 
@@ -146,7 +183,7 @@ function rpPurchaseCalc(items,options={}){
     rows,subtotal,discount,otherCharges,extraCharges,taxGroups,extraTax,gstEnabled,gstRate,taxTreatment:inclusive?'inclusive':'exclusive',
     taxableValue:taxable,gstAmount:tax,tdsTcsMode,tdsAmount,tcsAmount,roundOff,totalAmount,basis,
     goldPure,silverPure,amountDebit,goldDebit,silverDebit,
-    paidCash,paidBank,paidCard,paidUpi,paidAmount:totalPaidMoney,
+    paidCash,paidBank,paidCard,paidUpi,paidCheque,paidAmount:totalPaidMoney,
     paidBankRef:String(options.paidBankRef||'').trim(),paidUpiRef:String(options.paidUpiRef||'').trim(),
     metalDelivered,metalDeliveredMetal,
     balance:rbRound(amountDebit-totalPaidMoney),
@@ -280,7 +317,7 @@ window.rpCreateBillTaxGroup=function(button){
   save();say('Purchase tax group saved.');
 };
 function rpInvoiceCashPaid(doc){
-  return ['paidCash','paidBank','paidCard','paidUpi'].some(key=>doc[key]!==undefined)?n(doc.paidCash):n(doc.paidAmount);
+  return ['paidCash','paidBank','paidCard','paidUpi','paidCheque'].some(key=>doc[key]!==undefined)?n(doc.paidCash):n(doc.paidAmount);
 }
 
 function rpItemHeaders(kind){
@@ -564,6 +601,8 @@ function rpReturnView(doc={},kind){
       +rbInput('IGST · ₹','returnIgst',doc.returnTax?.igst??'','number','min="0" step=".01"')
       +'</div><p class="hint">Optional breakdown of the final return credit. Leave all fields blank to show the original bill share.</p></fieldset>':'')
     +rbInput('Supplier refund received · ₹','refundReceived',doc.refundReceived||0,'number','min="0" step=".01"')
+    +'<label>Refund method<select name="refundMethod" onchange="this.form.elements.refundAccount.innerHTML=rpPaymentAccountOptions(this.value)">'+rbOptions(RB_METHODS,doc.refundMethod||'Cash')+'</select></label>'
+    +'<label>Refund account<select name="refundAccount">'+rpPaymentAccountOptions(doc.refundMethod||'Cash',doc.refundAccount)+'</select></label>'
     +rbInput('Reason','reason',doc.reason||'')
     +'<p class="hint rb-wide" id="rpReturnLimit">Select the original record to see remaining return quantity and value.</p>'
     +'</div><p class="hint">The return reduces supplier payable. A refund received settles supplier credit and does not reduce payable twice.</p></section>';
@@ -574,9 +613,11 @@ function rpPaymentBillOptions(supplierId,selected=''){
   return '<option value="">Select bill</option>'+bills.map(d=>'<option value="'+esc(d.id)+'" '+(selected===d.id?'selected':'')+'>'+esc(d.documentNo)+'</option>').join('');
 }
 function rpPaymentRow(row={},supplierId=''){
-  return rbCollectionRow(row).replace('</div>',
+  return rbCollectionRow(row).replace('data-collection="method"', 'data-collection="method" onchange="rpRefreshPaymentAccount(this)"').replace('</div>',
+    '<label>Cash / Bank account<select data-rp-account>'+rpPaymentAccountOptions(row.method||'Cash',row.accountId)+'</select></label>'+
     '<label>Row discount · ₹'+'<input data-rp-cash-discount type="number" min="0" step=".01" value="'+esc(row.discount||0)+'">'+'</label>'
-    +'<label>Card type<input data-rp-card-type value="'+esc(row.cardType||'')+'"></label>'
+    +'<label>Card type<select data-rp-card-type>'+rbOptions(['','Credit Card','Debit Card'],row.cardType||'')+'</select></label>'
+    +'<label>Card network / UPI provider<input data-rp-provider value="'+esc(row.provider||'')+'" placeholder="VISA / RUPAY / UPI provider"></label>'
     +'<label>Bill reference<select data-rp-bill-reference>'+rpPaymentBillOptions(supplierId,row.billId)+'</select></label></div>');
 }
 function rpReadPaymentRows(form){
@@ -585,6 +626,8 @@ function rpReadPaymentRows(form){
     amount:n(node.querySelector('[data-collection="amount"]').value),
     reference:node.querySelector('[data-collection="reference"]').value.trim(),
     discount:n(node.querySelector('[data-rp-cash-discount]')?.value),
+    accountId:node.querySelector('[data-rp-account]')?.value||'',
+    provider:node.querySelector('[data-rp-provider]')?.value.trim()||'',
     cardType:node.querySelector('[data-rp-card-type]')?.value.trim()||'',
     billId:node.querySelector('[data-rp-bill-reference]')?.value||''
   })).filter(row=>row.amount||row.discount);
@@ -631,7 +674,8 @@ function rpPaymentView(doc={}){
     +rbInput('Agreed pure rate / g · ₹','paymentRate',doc.paymentRate||db.rates.gold24||0,'number','min="0" step=".01"')
     +'</div><h3 data-rp-payment="mixed">Cutoff · Cash against metal balance</h3><div class="rb-record-grid" data-rp-payment="mixed">'
     +rbInput('Cutoff amount paid · ₹','mixedCutoffAmount',doc.mixedCutoffAmount||0,'number','min="0" step=".01"')
-    +'<label class="rb-field"><span>Cutoff payment method</span><select name="mixedCutoffMethod">'+rbOptions(RB_METHODS,doc.mixedCutoffMethod||'Cash')+'</select></label>'
+    +'<label class="rb-field"><span>Cutoff payment method</span><select name="mixedCutoffMethod" onchange="this.form.elements.mixedCutoffAccount.innerHTML=rpPaymentAccountOptions(this.value)">'+rbOptions(RB_METHODS,doc.mixedCutoffMethod||'Cash')+'</select></label>'
+    +'<label>Cutoff Cash / Bank account<select name="mixedCutoffAccount">'+rpPaymentAccountOptions(doc.mixedCutoffMethod||'Cash',doc.mixedCutoffAccount)+'</select></label>'
     +rbInput('Cutoff payment reference','mixedCutoffReference',doc.mixedCutoffReference||'')
     +rbInput('Metal product / description','mixedMetalProduct',doc.mixedMetalProduct||'')
     +'</div><p class="hint">Rupee payments settle amount payable. Cutoff settles only the chosen metal balance; metal entries keep grams separate from cash.</p></section>';
@@ -703,10 +747,20 @@ function rpFormView(){
     +'<div class="rp-multimode-head"><span>Payments · Cash / Bank / Card / UPI</span><span>Inward Payout</span></div>'
     +'<div class="rp-multimode-grid">'
     +rbInput('Cash paid ₹','paidCash',rpInvoiceCashPaid(x),'number','min="0" step=".01"')
+    +rpPaymentAccountField('Cash','paidCashAccount',x.paidCashAccount)
     +rbInput('Bank / NEFT ₹','paidBank',x.paidBank||0,'number','min="0" step=".01"')
+    +rpPaymentAccountField('Bank','paidBankAccount',x.paidBankAccount)
     +rbInput('Bank reference / Cheque','paidBankRef',x.paidBankRef||'','text','placeholder="Cheque / UTR"')
     +rbInput('Card / POS ₹','paidCard',x.paidCard||0,'number','min="0" step=".01"')
+    +rpPaymentAccountField('Card','paidCardAccount',x.paidCardAccount)
     +rbInput('UPI paid ₹','paidUpi',x.paidUpi||0,'number','min="0" step=".01"')
+    +rpPaymentAccountField('UPI','paidUpiAccount',x.paidUpiAccount)
+    +'<label class="rb-field"><span>Card type</span><select name="paidCardType">'+rbOptions(['','Credit Card','Debit Card'],x.paidCardType||'')+'</select></label>'
+    +rbInput('Card approval / reference','paidCardRef',x.paidCardRef||'')
+    +rbInput('Card network','paidCardProvider',x.paidCardProvider||'')
+    +rbInput('Cheque paid ₹','paidCheque',x.paidCheque||0,'number','min="0" step=".01"')
+    +rpPaymentAccountField('Cheque','paidChequeAccount',x.paidChequeAccount)
+    +rbInput('Cheque number','paidChequeRef',x.paidChequeRef||'')
     +rbInput('UPI UTR / Ref','paidUpiRef',x.paidUpiRef||'','text','placeholder="UPI Txn ID"')
     +'</div>'
     +'<div class="rp-multimode-head" style="margin-top:8px"><span>Pure Metal Bullion Delivery</span><span>Bar Settlement</span></div>'
@@ -794,13 +848,14 @@ function rpReadDocument(form){
       gstEnabled:f.gstEnabled?.checked,gstRate:f.gstRate?.value,taxTreatment:f.taxTreatment?.value,
       tdsTcsMode:f.tdsTcsMode?.value,roundMode:f.roundMode?.value,manualRound:n(f.manualRound?.value),
       paidCash:f.paidCash?.value,paidBank:f.paidBank?.value,paidBankRef:f.paidBankRef?.value,
-      paidCard:f.paidCard?.value,paidUpi:f.paidUpi?.value,paidUpiRef:f.paidUpiRef?.value,
+      paidCheque:f.paidCheque?.value,paidCard:f.paidCard?.value,paidUpi:f.paidUpi?.value,paidUpiRef:f.paidUpiRef?.value,
       metalDelivered:f.metalDelivered?.value,metalDeliveredMetal:f.metalDeliveredMetal?.value,
       paidAmount:f.paidAmount?.value
     });
     const taxPayments=rpReadTaxPayments(form,t);
     return Object.assign(base,t,{
       taxPayments,
+      ...Object.fromEntries(['paidCashAccount','paidBankAccount','paidCardAccount','paidUpiAccount','paidChequeAccount','paidCardType','paidCardRef','paidCardProvider','paidChequeRef'].map(key=>[key,String(f[key]?.value||'').trim()])),
       items:t.rows,metal:t.rows[0]?.metal||'Gold',roundMode:f.roundMode?.value||'none',manualRound:n(f.manualRound?.value),
       taxPaidAmount:taxPayments.length?rbRound(taxPayments.reduce((sum,row)=>sum+row.amount,0)):n(f.taxPaidAmount?.value),taxPaidReference:f.taxPaidReference?.value?.trim()||'',taxPaidRemarks:f.taxPaidRemarks?.value?.trim()||'',
       paidMethod:t.paidBank>0?'Bank':t.paidUpi>0?'UPI':t.paidCard>0?'Card':'Cash'
@@ -809,7 +864,7 @@ function rpReadDocument(form){
 
   if(['purchase-return','old-return'].includes(kind)){
     const sourceId=f.sourceId.value,sourceItemId=f.sourceItemId.value,limit=rpReturnLimit(sourceId,sourceItemId,id),quantity=n(f.returnQuantity.value),ratio=limit?.originalQuantity>0?quantity/limit.originalQuantity:0,weight=limit?.byQty?0:quantity,pure=limit?.item?n(limit.item.payablePure)*ratio:0;
-    const first=Object.assign({},base,{sourceId,sourceItemId,returnQuantity:limit?.byQty?quantity:0,returnWeight:weight,creditAmount:rbRound(n(f.creditAmount.value)),refundReceived:rbRound(n(f.refundReceived.value)),goldCredit:limit?.source.basis==='metal'&&limit.item.metal==='Gold'?rbGrams(pure):0,silverCredit:limit?.source.basis==='metal'&&limit.item.metal==='Silver'?rbGrams(pure):0,product:limit?.item.product||'',reason:f.reason.value.trim(),basis:limit?.source.basis||'amount'});
+    const first=Object.assign({},base,{sourceId,sourceItemId,returnQuantity:limit?.byQty?quantity:0,returnWeight:weight,creditAmount:rbRound(n(f.creditAmount.value)),refundReceived:rbRound(n(f.refundReceived.value)),refundMethod:f.refundMethod?.value||'Cash',refundAccount:f.refundAccount?.value||'',goldCredit:limit?.source.basis==='metal'&&limit.item.metal==='Gold'?rbGrams(pure):0,silverCredit:limit?.source.basis==='metal'&&limit.item.metal==='Silver'?rbGrams(pure):0,product:limit?.item.product||'',reason:f.reason.value.trim(),basis:limit?.source.basis||'amount'});
     const extra=[...form.querySelectorAll('[data-extra-return]')];
     const returnRoundMode=f.returnRoundMode?.value||'none';
     if([f.returnCgst,f.returnSgst,f.returnIgst].some(field=>field?.value!==undefined&&field.value!=='')){
@@ -846,14 +901,15 @@ function rpReadDocument(form){
       const mixedCutoffAmount=n(f.mixedCutoffAmount.value);
       const mixedCutoffMethod=f.mixedCutoffMethod.value;
       const mixedCutoffReference=f.mixedCutoffReference.value.trim();
+      const mixedCutoffAccount=f.mixedCutoffAccount?.value||'';
       const mixedMetalProduct=f.mixedMetalProduct.value.trim();
       const discount=rbRound(n(f.paymentDiscount.value)+collections.reduce((sum,row)=>sum+row.discount,0));
       const metalPure=rbGrams((paymentWeight-paymentLess)*paymentPurity/100);
       const cutoffPure=paymentRate>0?rbGrams(mixedCutoffAmount/paymentRate):0;
       const gramCredit=rbGrams(cutoffPure+(allocation==='metal'?metalPure:0));
       const amountCredit=rbRound(paidAmount+discount+(allocation==='amount'?metalPure*paymentRate:0));
-      if(mixedCutoffAmount>0)collections.push({method:mixedCutoffMethod,amount:mixedCutoffAmount,reference:mixedCutoffReference});
-      return Object.assign(base,{paymentMode,direction,collections,paidAmount:rbRound(paidAmount+mixedCutoffAmount),paymentDiscount:discount,paymentMetal,paymentWeight,paymentLess,paymentPurity,paymentRate,pureWeight:rbGrams(metalPure+cutoffPure),metalPure,cutoffPure,allocation,amountCredit,mixedCutoffAmount,mixedCutoffMethod,mixedCutoffReference,mixedMetalProduct,goldCredit:paymentMetal==='Gold'?gramCredit:0,silverCredit:paymentMetal==='Silver'?gramCredit:0});
+      if(mixedCutoffAmount>0)collections.push({method:mixedCutoffMethod,amount:mixedCutoffAmount,reference:mixedCutoffReference,accountId:mixedCutoffAccount});
+      return Object.assign(base,{paymentMode,direction,collections,paidAmount:rbRound(paidAmount+mixedCutoffAmount),paymentDiscount:discount,paymentMetal,paymentWeight,paymentLess,paymentPurity,paymentRate,pureWeight:rbGrams(metalPure+cutoffPure),metalPure,cutoffPure,allocation,amountCredit,mixedCutoffAmount,mixedCutoffMethod,mixedCutoffReference,mixedCutoffAccount,mixedMetalProduct,goldCredit:paymentMetal==='Gold'?gramCredit:0,silverCredit:paymentMetal==='Silver'?gramCredit:0});
     }
     return Object.assign(base,{paymentMode,direction,collections,paidAmount,paymentDiscount:discount,paymentMetal,paymentWeight,paymentLess,paymentPurity,paymentRate,pureWeight,allocation,amountCredit,goldCredit:allocation==='metal'&&paymentMode!=='money'&&paymentMetal==='Gold'?pureWeight:0,silverCredit:allocation==='metal'&&paymentMode!=='money'&&paymentMetal==='Silver'?pureWeight:0});
   }
@@ -866,7 +922,7 @@ function rpDependencies(id){
   return rpDocs().some(x=>x.sourceId===id||(x.sources||[]).some(s=>s.sourceId===id))||rbCustomerSales().some(x=>(x.oldGoldItems||[]).some(p=>p.purchaseDocId===id));
 }
 function rpFinancialSignature(d){
-  return JSON.stringify(['kind','supplierId','items','basis','discount','otherCharges','extraCharges','taxGroups','gstEnabled','gstRate','taxTreatment','roundMode','totalAmount','amountDebit','goldDebit','silverDebit','paidAmount','tdsTcsMode','tdsAmount','tcsAmount','paidCash','paidBank','paidCard','paidUpi','metalDelivered'].map(k=>d[k]));
+  return JSON.stringify(['kind','supplierId','items','basis','discount','otherCharges','extraCharges','taxGroups','gstEnabled','gstRate','taxTreatment','roundMode','totalAmount','amountDebit','goldDebit','silverDebit','paidAmount','tdsTcsMode','tdsAmount','tcsAmount','paidCash','paidBank','paidCard','paidUpi','paidCheque','metalDelivered'].map(k=>d[k]));
 }
 
 function rpLinkedBill(key,exclude){
@@ -908,6 +964,13 @@ function rpImportReceipts(f,rows){
   f.querySelector('#rpOrderChoices').replaceChildren();rpRecalc(f);
 }
 function rpValidate(d){
+  const refundError=rpPaymentAccountError(d.refundMethod||'Cash',d.refundAccount);if(refundError)return refundError;
+  for(const [method,key] of [['Cash','Cash'],['Bank','Bank'],['Card','Card'],['UPI','Upi'],['Cheque','Cheque']]){
+    if(n(d['paid'+key])<0)return 'Payment amounts cannot be negative.';
+    const error=rpPaymentAccountError(method,d['paid'+key+'Account']);if(error)return error;
+  }
+  for(const row of d.collections||[]){const error=rpPaymentAccountError(row.method,row.accountId);if(error)return error;}
+
   if(d.kind==='purchase'){
     const linked=(d.items||[]).filter(x=>x.orderReceiptKey);
     if(linked.length){
@@ -1350,6 +1413,7 @@ function rpDocumentModel(d){
       ['Amount payable', rateMoney(d.amountDebit)]
     );
 
+    if(d.paidCheque > 0) totals.push(['Paid via Cheque'+(d.paidChequeRef?' ('+d.paidChequeRef+')':''),rateMoney(d.paidCheque)]);
     if(d.paidCash > 0) totals.push(['Paid via Cash', rateMoney(d.paidCash)]);
     if(d.paidBank > 0) totals.push(['Paid via Bank / NEFT' + (d.paidBankRef ? ' ('+d.paidBankRef+')' : ''), rateMoney(d.paidBank)]);
     if(d.paidCard > 0) totals.push(['Paid via Card / POS', rateMoney(d.paidCard)]);
@@ -1616,4 +1680,3 @@ window.go=function(target){
   if(workspaceMode==='retail')window.scrollTo?.(0,0);
   return result;
 };
-

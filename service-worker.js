@@ -1,4 +1,4 @@
-const CACHE = 'goldleaf-shell-v2433';
+const CACHE = 'goldleaf-shell-v2434';
 const CORE_SHELL = [
   './',
   './index.html',
@@ -14,9 +14,9 @@ const CORE_SHELL = [
   './admin-panel.js?v=2.14.2&cloudfix=6&loanaccess=5&customerapp=3',
   './erp-ui.js?v=2.16.0&clean=7&tamil=5',
   './retail-sales.js?v=2.16.0&termsfilter=1&srfull=4&customersearch=1&cashchange=1',
-  './retail-purchases.js?v=2.16.2&rcmhistory=1&payment=31',
+  './retail-purchases.js?v=2.16.3&rcmhistory=1&payment=32',
   './retail-estimate-chit.js?v=2.16.0&chitfull=1&srfull=4&digitalterms=1&customersearch=1&quoteround=1&cashchange=1&oldlabel=1&sharedlayout=1',
-  './retail-groups-accounts.js?v=2.16.2&compactroof=1&srfull=2&supplierledger=31',
+  './retail-groups-accounts.js?v=2.16.3&compactroof=1&srfull=2&supplierledger=32',
   './retail-all-reports.js?v=2.13.6&reportsroof=2&srfull=1',
   './retail-jewel-loan.js?v=10&loanfix=4',
   './gl-update-center.js?v=2.16.1',
