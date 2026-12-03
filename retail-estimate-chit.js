@@ -1992,6 +1992,8 @@ function rcQuoteModel(q){
     date: pdfDateText(q.when),
     validUntil: q.validUntil || '',
     taxEnabled: q.gstEnabled,
+    goldRate: n(db?.rates?.gold22) || (n(db?.rates?.gold24) ? Math.round(n(db.rates.gold24)*22/24) : 0),
+    silverRate: n(db?.rates?.silverBoard) || n(db?.rates?.silver) || 0,
     invoiceItems: bill.rows.map(x=>{
       const isSilver = String(x.metalType||'').toLowerCase()==='silver' || String(x.product||'').toLowerCase().includes('silver');
       return Object.assign({}, x, {purityValue:x.purity,purity: isSilver ? '—' : x.purity + '%'});
@@ -2054,9 +2056,11 @@ function rcQuoteWhatsAppText(q,c){
   const field=(key,label,value)=>(grid?selected.has(key):generalVisible[key]!==false)?label+': '+value:null;
   const lines=['*'+shop.toUpperCase()+'*',compact?'*ESTIMATE* · Not a tax invoice':'*ESTIMATION / QUOTATION*'];
   if(compact){
-    const gold=model.invoiceItems.find(it=>String(it.metalType||'').toLowerCase()==='gold');
-    const silver=model.invoiceItems.find(it=>String(it.metalType||'').toLowerCase()==='silver');
-    lines.push('Gold '+(n(gold?.rate)||n(db.rates?.gold22)||n(db.rates?.gold24)?money(n(gold?.rate)||n(db.rates?.gold22)||n(db.rates?.gold24))+'/g':'—')+' | Silver '+(n(silver?.rate)||n(db.rates?.silver)?money(n(silver?.rate)||n(db.rates?.silver))+'/g':'—'));
+    const gold=model.invoiceItems.find(it=>String(it.metalType||it.metal||'').toLowerCase()!=='silver'&&!/silver|chandi|925|999/i.test(String(it.product||'')));
+    const silver=model.invoiceItems.find(it=>String(it.metalType||it.metal||'').toLowerCase()==='silver'||/silver|chandi|925|999/i.test(String(it.product||'')));
+    const gRate=n(gold?.rate)||n(model.goldRate)||n(db.rates?.gold22)||(n(db.rates?.gold24)?Math.round(n(db.rates.gold24)*22/24):0);
+    const sRate=n(silver?.rate)||n(model.silverRate)||n(db.rates?.silverBoard)||n(db.rates?.silver);
+    lines.push('Gold '+(gRate>0?money(gRate)+'/g':'—')+' | Silver '+(sRate>0?money(sRate)+'/g':'—'));
   }
   lines.push('No: '+(q.documentNo||'Draft')+' | '+(q.when?String(q.when).replace('T',' '):'Today'));
   lines.push('Customer: '+(c?.name||'Customer')+(c?.phone?' | '+c.phone:''));

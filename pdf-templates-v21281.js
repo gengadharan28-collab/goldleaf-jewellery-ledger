@@ -423,10 +423,13 @@ function pdfThermalMarkup(model,c,size='80mm'){
   const singleDivHtml = isEstThermal ? '<div class="thermal-divider is-single"></div>' : '<div class="thermal-divider">'+divider+'</div>';
   const doubleDivHtml = isEstThermal ? '<div class="thermal-divider is-double"></div>' : '<div class="thermal-divider">'+doubleDivider+'</div>';
   const items = model.invoiceItems?.length ? model.invoiceItems : (model.item ? [model.item] : []);
-  const estGoldItem = items.find(it => !/silver|chandi|925|999/i.test(String(it.product||'')));
-  const estSilverItem = items.find(it => /silver|chandi|925|999/i.test(String(it.product||'')));
-  const hdrGoldRate = n(estGoldItem?.rate || estGoldItem?.ratePerGram) || n(model.goldRate) || n(typeof db!=='undefined'&&db?.rates?.gold22) || n(typeof db!=='undefined'&&db?.rates?.gold24);
-  const hdrSilverRate = n(estSilverItem?.rate || estSilverItem?.ratePerGram) || n(typeof db!=='undefined'&&db?.rates?.silverBoard) || n(typeof db!=='undefined'&&db?.rates?.silver);
+  const isSilverItem = it => String(it?.metalType || it?.metal || '').toLowerCase() === 'silver' || /silver|chandi|925|999/i.test(String(it?.product||''));
+  const estGoldItem = items.find(it => !isSilverItem(it));
+  const estSilverItem = items.find(it => isSilverItem(it));
+  const liveGold22 = n(typeof db!=='undefined'&&db?.rates?.gold22) || (n(typeof db!=='undefined'&&db?.rates?.gold24) ? Math.round(n(db.rates.gold24)*22/24) : 0);
+  const liveSilverBoard = n(typeof db!=='undefined'&&db?.rates?.silverBoard) || n(typeof db!=='undefined'&&db?.rates?.silver);
+  const hdrGoldRate = n(estGoldItem?.rate || estGoldItem?.ratePerGram) || n(model.goldRate) || liveGold22;
+  const hdrSilverRate = n(estSilverItem?.rate || estSilverItem?.ratePerGram) || n(model.silverRate) || liveSilverBoard;
 
   let html = '<div class="pdf-thermal-ticket '+(is58?'pdf-thermal-58':'pdf-thermal-80')+'">'
     +(isEstThermal ? '' : '<div class="thermal-center thermal-bold thermal-title">'+esc(c.shopName)+'</div>'
