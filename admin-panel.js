@@ -279,13 +279,80 @@ function platformRolesView() {
       `<button type="button" onclick="platformRoleEditId='${esc(r.id)}';render()">Edit</button> <button type="button" class="rb-delete-btn" onclick="platformDeleteRole('${esc(r.id)}')">Delete</button>`
     ])) + `</section>`;
 }
+let platformSecurityAlerts = [], platformSecRealtimeActive = false, platformSecAlertsLoaded = false;
+window.platformRefreshSecurityAlerts = async function(silent = false) {
+  if (!client || !goldleafContext?.is_super_admin) return;
+  try {
+    const { data, error } = await client.rpc('goldleaf_admin_list_security_alerts', { p_limit: 100 });
+    if (!error && Array.isArray(data)) {
+      platformSecurityAlerts = data;
+      platformSecAlertsLoaded = true;
+      if (platformPage === 'Audit & security') render();
+      if (!silent) say('Security breach feed refreshed (' + data.length + ' events).');
+    }
+  } catch (_) {}
+};
+window.platformAckSecurityAlert = async function(id) {
+  if (!client || !goldleafContext?.is_super_admin) return;
+  try {
+    await client.rpc('goldleaf_admin_ack_security_alert', { p_id: id });
+    platformSecurityAlerts = platformSecurityAlerts.map(a => a.id === id ? Object.assign({}, a, { acknowledged: true }) : a);
+    render();
+    say('Security alert acknowledged.');
+  } catch (e) { say('Could not acknowledge alert: ' + (e.message || e)); }
+};
+window.platformSetupSecurityRealtime = function() {
+  if (!client || !goldleafContext?.is_super_admin || platformSecRealtimeActive) return;
+  platformSecRealtimeActive = true;
+  try {
+    client.channel('public:goldleaf_security_alerts')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'goldleaf_security_alerts' }, payload => {
+        const row = payload?.new;
+        if (!row) return;
+        platformSecurityAlerts.unshift(row);
+        platformSecurityAlerts = platformSecurityAlerts.slice(0, 150);
+        if (typeof window.glNotifyDevice === 'function') {
+          window.glNotifyDevice(
+            '🚨 BREACH ALERT: ' + (row.event_type || 'Security Event'),
+            (row.shop_name || 'Shop') + ' (' + (row.user_email || 'Guest') + ') · ' + (row.detail || row.host || ''),
+            'gl-admin-breach-' + (row.id || Date.now()),
+            'Dashboard',
+            true
+          );
+        }
+        if (typeof say === 'function') say('🚨 Security Breach Alert: ' + (row.event_type || '') + ' · ' + (row.shop_name || ''));
+        if (platformPage === 'Audit & security') render();
+      })
+      .subscribe();
+  } catch (_) {}
+};
+
 function platformAuditView() {
   const pol = platformGetSecurityPolicy();
+  if (goldleafContext?.is_super_admin) {
+    platformSetupSecurityRealtime();
+    if (!platformSecAlertsLoaded) { platformSecAlertsLoaded = true; setTimeout(() => platformRefreshSecurityAlerts(true), 40); }
+  }
   let logs = [];
   try { logs = JSON.parse(localStorage.getItem('goldleaf_admin_audit_logs') || '[]'); } catch {}
   const q = platformAuditSearch.trim().toLowerCase();
   const filtered = q ? logs.filter(l => [l.actor, l.action, l.target, l.details].join(' ').toLowerCase().includes(q)) : logs;
-  return platformTop('Audit & security', 'Manage platform login security policies and inspect Super Admin activity audit logs.')
+  const openBreaches = platformSecurityAlerts.filter(a => !a.acknowledged).length;
+  const breachPanel = `<section class="panel" style="border-left:4px solid #dc2626"><div class="goldleaf-admin-head"><div><h2>🚨 Real-Time Security Breach &amp; Anti-Mirror Alerts (${openBreaches} unacknowledged · ${platformSecurityAlerts.length} total)</h2><p class="muted">Instant cloud telemetry for Screenshot attempts, DevTools inspection, View Source, Save Page, AI Scraper bots &amp; Unauthorized Mirror domains.</p></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" onclick="if(window.glEnableMobileNotifications)glEnableMobileNotifications()">🔔 Enable Breach Push Alerts</button><button type="button" onclick="platformRefreshSecurityAlerts(false)">↻ Refresh Feed</button></div></div>`
+    + (platformSecurityAlerts.length
+      ? table(['Time','Severity','Event','Shop / User','Page / Host','Details','Status'], platformSecurityAlerts.map(a => [
+          platformDateTime(a.created_at),
+          '<span class="pill ' + (a.severity === 'CRITICAL' ? 'platform-pill-expired' : 'platform-pill-warn') + '">' + esc(a.severity || 'HIGH') + '</span>',
+          '<b>' + esc(a.event_type) + '</b>',
+          esc(a.shop_name || 'Unknown') + '<br><small class="muted">' + esc(a.user_email || 'Guest') + '</small>',
+          esc(a.page_name || '—') + '<br><small class="muted">' + esc(a.host || '') + '</small>',
+          esc(a.detail || '—'),
+          a.acknowledged ? '<span class="pill platform-pill-ok">✓ Ack</span>' : '<button type="button" class="primary" onclick="platformAckSecurityAlert(\'' + esc(a.id) + '\')">Ack</button>'
+        ]))
+      : '<div class="empty">No security breach alerts recorded yet. All shops are clean.</div>')
+    + `</section>`;
+  return platformTop('Audit & security', 'Monitor real-time security breach alerts, manage login policies, and inspect Super Admin activity logs.')
+    + breachPanel
     + `<section class="panel"><h2>Platform Security &amp; Session Policy</h2><form onsubmit="platformSaveSecurityPolicy(event)"><div class="grid">`
     + platformInput('Wrong login lockout limit', 'maxWrongLogins', 'number', pol.maxWrongLogins, 'min="3" max="20" required')
     + platformInput('Auto-lock idle timeout (mins)', 'idleLockMins', 'number', pol.idleLockMins, 'min="5" max="120" required')
@@ -669,6 +736,7 @@ window.pullCloud=async function(){
       adminRequests
     ]);
     if(adminResponses){
+      platformSetupSecurityRealtime();
       const [shops,onboarding,plans,loanAccess,customerAccess]=adminResponses;
       if(!platformCustomerAppSaving&&typeof customerAccess?.data?.enabled==='boolean')platformCustomerAppEnabled=customerAccess.data.enabled;
       for(const result of [shops,onboarding,plans])if(result.error)throw result.error;

@@ -1,13 +1,13 @@
 {
-  "version": "2.19.5",
-  "build": "goldleaf-shell-v2466",
+  "version": "2.20.0",
+  "build": "goldleaf-shell-v2467",
   "releasedAt": "2026-12-03",
-  "title": "Security Shield v2: Domain Lock, AI-Bot Blocker, Forensic Watermark & Real-Time Security Push Alerts",
+  "title": "Security Shield v3 + Real-Time Super Admin Security Breach Push Alerts (Supabase Realtime)",
   "highlights": [
+    "Security Shield v3: Strict Domain/Origin Lock, Iframe Block, AI-Crawler & Scraper Block, DevTools Docked-Window Detection, Bulk Copy & Shortcut Blocking, and Dynamic Per-User Forensic Watermark",
+    "Real-Time Super Admin Security Breach Monitor: Every breach attempt logs to Supabase (goldleaf_security_alerts) and pushes an instant 🚨 Push Notification to Super Admin browser & mobile in real time",
     "Security Shield v2: Added strict Domain/Origin Lock against cloned mirrors, AI-crawler & scraper bot blocking (JS + robots.txt), dynamic per-user Forensic Watermark (Shop Name + Email), and instant browser/mobile Push Notification alerts + security log on restricted actions",
     "Print Settings → Field Visibility: Added 3 new checkboxes — Wastage Amount (₹ below Wst), Customer Name (Estimation), and Customer Phone (Estimation) — tick or untick anytime",
-    "Print Settings: Added \"Wastage Amount (₹ below Wst)\" checkbox under Print Field & Column Visibility to show or hide the ₹ wastage amount beneath Wst % on Estimation PDFs & WhatsApp",
-    "Estimation PDF Header: Keeps ESTIMATION / QUOTATION heading and displays Customer Name and Phone Number cleanly without redundant labels",
-    "Quotation Manual Mode: Items without weight (0.000 g) priced by Per-Piece / Fixed Making ₹ or Stone Amount ₹ now save, print PDF, and share on WhatsApp cleanly"
+    "Print Settings: Added \"Wastage Amount (₹ below Wst)\" checkbox under Print Field & Column Visibility to show or hide the ₹ wastage amount beneath Wst % on Estimation PDFs & WhatsApp"
   ]
 }
