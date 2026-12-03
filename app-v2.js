@@ -760,6 +760,88 @@ const goldleafHistory290=window.updateHistoryView;
 window.updateHistoryView=function(){let html=goldleafHistory290();html=html.replace('Goldleaf v2.9.0','Goldleaf v2.10.1').replace('<h2>Update history</h2>','<h2>Update history</h2><article class="release-note"><h3>v2.9.1 · 8 Nov 2026</h3><ul><li>Reordered Retail Chit steps as Group, Type, Mapping, then Entry; Chit opens at Group first.</li></ul></article>').replace('<h3>v2.9.0 · 8 Nov 2026 · Current</h3>','<h3>v2.9.0 · 8 Nov 2026</h3>');return html};
 const goldleafTenantStyle=document.createElement('style');goldleafTenantStyle.textContent='.goldleaf-admin-shop{margin:12px 0;padding:14px}.goldleaf-admin-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:10px}.goldleaf-admin-head .muted{font-size:12px;margin-top:3px}.goldleaf-plan-card{background:#f5efe3;border-color:#d8c59e}.goldleaf-admin{border-color:#b89559}html[data-theme="dark"] .goldleaf-plan-card{background:#302e28;border-color:#65543a}';document.head.append(goldleafTenantStyle);
 
+/* Mobile & Desktop PWA Push Notification Engine (Rate Pop-ups, Live Rate Updates & Critical Alerts) */
+(function(){
+  const NOTIF_LAST_RATE_KEY='goldleaf-last-notified-rate-ts';
+  window.glNotifyDevice=async function(title,body,tag='goldleaf-alert',route='Rate Book',critical=false){
+    try{
+      if(typeof Notification==='undefined'||Notification.permission!=='granted')return false;
+      const opts={
+        body:String(body||''),
+        icon:'./icon-192.png',
+        badge:'./icon-192.png',
+        tag:tag||'goldleaf-alert',
+        renotify:true,
+        requireInteraction:!!critical,
+        vibrate:[180,80,180],
+        data:{route:route||'Rate Book'}
+      };
+      if('serviceWorker' in navigator){
+        const reg=await navigator.serviceWorker.ready;
+        if(reg&&typeof reg.showNotification==='function'){
+          await reg.showNotification(title||'Goldleaf ERP',opts);
+          return true;
+        }
+      }
+      new Notification(title||'Goldleaf ERP',opts);
+      return true;
+    }catch(_){return false;}
+  };
+  window.glEnableMobileNotifications=async function(){
+    if(typeof Notification==='undefined')return say('Notifications are not supported in this browser. Install Goldleaf to your Home Screen first.');
+    const perm=Notification.permission==='granted'?'granted':await Notification.requestPermission();
+    if(perm!=='granted')return say('Notification permission was blocked. Please allow notifications in browser/app settings.');
+    await window.glNotifyDevice('Goldleaf ERP · Alerts Enabled','Daily Rate reminders, live Board Rate updates, and critical alerts will now appear on this device.','goldleaf-enabled','Rate Book',false);
+    render();
+    say('✓ Mobile & Desktop push notifications enabled!');
+  };
+  const prevShowRateReminder=window.showRateReminder;
+  if(typeof prevShowRateReminder==='function'){
+    window.showRateReminder=function(slot,date){
+      const res=prevShowRateReminder.apply(this,arguments);
+      window.glNotifyDevice(
+        'Goldleaf · Rate Reminder ('+(slot?.label||'Now')+')',
+        'Time to update today’s 22K Gold & Silver Board Rate in Rate Book.',
+        'goldleaf-rate-reminder-'+(date||'')+'-'+(slot?.key||''),
+        'Rate Book',
+        true
+      );
+      return res;
+    };
+  }
+  const prevApplyRates=window.glApplySharedOrShopRates;
+  if(typeof prevApplyRates==='function'){
+    window.glApplySharedOrShopRates=function(sharedRates){
+      const beforeTs=String(db?.rates?.updatedAt||'');
+      const res=prevApplyRates.apply(this,arguments);
+      const afterTs=String(db?.rates?.updatedAt||'');
+      const lastNotified=localStorage.getItem(NOTIF_LAST_RATE_KEY)||'';
+      if(afterTs && afterTs!==beforeTs && afterTs!==lastNotified && Number(db?.rates?.gold22)>0){
+        localStorage.setItem(NOTIF_LAST_RATE_KEY,afterTs);
+        const g22=Number(db.rates.gold22).toLocaleString('en-IN');
+        const slv=Number(db.rates.silverBoard||db.rates.silver||0).toLocaleString('en-IN');
+        window.glNotifyDevice('Goldleaf · Board Rate Updated','22K Gold: ₹'+g22+'/g · Silver Board: ₹'+slv+'/g','goldleaf-rate-update','Rate Book',false);
+      }
+      return res;
+    };
+  }
+  const prevRateBookViewNotif=window.rateBookView;
+  if(typeof prevRateBookViewNotif==='function'){
+    window.rateBookView=function(){
+      let html=prevRateBookViewNotif.apply(this,arguments);
+      const granted=typeof Notification!=='undefined'&&Notification.permission==='granted';
+      const btn='<button type="button" onclick="glEnableMobileNotifications()" style="margin-left:8px;min-height:30px;padding:4px 10px;font-size:11.5px;border-radius:999px" title="Enable mobile & desktop push notifications for Rate Reminders and live Rate Updates">'+(granted?'🔔 Push Alerts ON':'🔔 Enable Push Alerts')+'</button>';
+      return html.replace('<span class="pill">Retail</span>','<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="pill">Retail</span>'+btn+'</div>');
+    };
+  }
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.addEventListener('message',e=>{
+      if(e.data?.type==='GL_NAVIGATE_ROUTE'&&typeof go==='function'){
+        go(e.data.route||'Rate Book');
+      }
+    });
+  }
+})();
 
 window.render();
 
