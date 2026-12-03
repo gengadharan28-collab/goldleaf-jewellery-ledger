@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.17.6';
-  const CURRENT_BUILD = 'goldleaf-shell-v2447';
+  const CURRENT_VERSION = '2.17.7';
+  const CURRENT_BUILD = 'goldleaf-shell-v2448';
   const CURRENT_DATE = '03 Dec 2026';
 
   window.GOLDLEAF_VERSION = CURRENT_VERSION;
@@ -14,9 +14,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.17.6',
+      version: '2.17.7',
       date: '03 Dec 2026',
       tag: 'Current',
+      category: 'Rates & Super Admin',
+      title: 'Flexible Shared Rate Sync: Auto-Sync + Manual Override When ON, Full Manual When OFF',
+      notes: [
+        'When Super Admin enables Live Shared Rate for a shop, Super Admin rates auto-update the shop Login Page, Header, Rate Book, and Billing — while still allowing the shop admin to save manual rate overrides anytime (or click Sync Super Admin Rate).',
+        'When Super Admin turns Live Shared Rate OFF for a shop, Super Admin rates never overwrite that shop; it operates exclusively on its own manual rates everywhere including its Login Page.'
+      ]
+    },
+    {
+      version: '2.17.6',
+      date: '03 Dec 2026',
+      tag: 'Previous',
       category: 'Security & Privacy',
       title: 'Security Shield: Screenshot Deterrence, Anti-Mirroring & AI Crawler Lock',
       notes: [

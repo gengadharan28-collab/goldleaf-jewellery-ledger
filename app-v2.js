@@ -624,7 +624,11 @@ function glApplySharedOrShopRates(sharedRates){
   const live=goldleafContext?.shared_rates_enabled!==false;
   if(!live){
     if(db.shopRates?.enabled){db.rates=Object.assign({},db.shopRates);}
-    else{db.rates=Object.assign({},db.rates,{gold24Cash:0});}
+    return;
+  }
+  const hasManualOverride=!!(db.shopRates?.enabled && String(db.shopRates.sharedUpdatedAt||'')===String(shared.updatedAt||''));
+  if(hasManualOverride){
+    db.rates=Object.assign({},db.shopRates);
     return;
   }
   const merged=Object.assign({},shared);
@@ -633,7 +637,9 @@ function glApplySharedOrShopRates(sharedRates){
     merged.gold24Cash=n(ov.gold24Cash);
   }
   db.rates=merged;
+  if(Number(merged.gold24)>0){try{localStorage.setItem('goldleaf-cached-public-rates',JSON.stringify(merged));}catch{}}
 }
+window.glApplySharedOrShopRates=glApplySharedOrShopRates;
 const goldleafPreviousRateBookView=window.rateBookView,goldleafPreviousSaveRateBook=window.saveRateBook;
 window.rateBookView=function(){
   let html=goldleafPreviousRateBookView();
@@ -643,9 +649,12 @@ window.rateBookView=function(){
   if(isAdmin){
     html=html.replace('<button class="primary">Save rates</button>','<button class="primary">Save Shared Rates</button>');
   }else{
-    const status=live?'Live shared rate is ON (managed by Super Admin). You can still edit & Save Cash Rate below.':'Live shared rate is OFF. This shop maintains its own rates & cash rate.';
+    const hasOv=live&&!!(db.shopRates?.enabled && String(db.shopRates.sharedUpdatedAt||'')===String(db.sharedRates?.updatedAt||''));
+    const status=live
+      ?(hasOv?'Live shared rate is ON (manual shop override active for this cycle). Next Super Admin update will auto-sync, or click Sync Super Admin Rate.':'Live shared rate is ON (auto-synced from Super Admin). You can also enter & Save manual rates anytime.')
+      :'Live shared rate is OFF. This shop maintains its own manual rates exclusively.';
     html=html.replace('<form id="rateBookForm"','<p class="muted">'+status+'</p><form id="rateBookForm"');
-    html=html.replace('<button class="primary">Save rates</button>',live?'<button type="button" class="primary" onclick="glSaveShopCashRate()">Save Cash Rate</button> <button class="primary" disabled title="Board rates managed by Super Admin">Managed by Super Admin</button>':'<button class="primary">Save Shop Rates</button>');
+    html=html.replace('<button class="primary">Save rates</button>',live?'<button class="primary">Save Manual Override</button> <button type="button" onclick="useSharedRates()">↻ Sync Super Admin Rate</button>':'<button class="primary">Save Shop Rates</button>');
   }
   return html;
 };
@@ -658,15 +667,31 @@ window.glSaveShopCashRate=async function(){
   delete form.dataset.dirty;
   await save();render();say('Gold Pure Cash Rate saved.');
 };
-window.useSharedRates=function(){say('Live shared rate access is controlled by Super Admin.');};
+window.useSharedRates=async function(){
+  if(goldleafContext?.shared_rates_enabled===false)return say('Live shared rate is OFF for this shop. Ask Super Admin to enable it.');
+  db.shopRates=Object.assign({},db.shopRates,{enabled:false,sharedUpdatedAt:''});
+  db.shopCashRateOverride={active:false};
+  glApplySharedOrShopRates(db.sharedRates);
+  await save();render();say('Synced to latest Super Admin live rate.');
+};
 window.saveRateBook=async function(event){
   if(!session){event.preventDefault();say('Sign in to save rates.');return}
   event.preventDefault();const form=event.target,f=new FormData(form),rates={gold24:n(f.get('gold24')),gold24Cash:n(f.get('gold24Cash')),gold22:n(f.get('gold22')),gold18:n(f.get('gold18')),gold14:n(f.get('gold14')),silver:n(f.get('silver')),silverBoard:n(f.get('silverBoard')),diamond:n(f.get('diamond')),oldSilver:n(db.rates.oldSilver),oldGold:n(db.rates.oldGold),entryDate:String(f.get('rateDate')||istDateTime(new Date()).date),entrySlot:String(f.get('rateSlot')||'AM'),updatedAt:new Date().toISOString()};
   if(['gold24','gold22','gold18','gold14','silver','silverBoard'].some(k=>rates[k]<=0))return say('Enter valid gold and silver rates.');
   delete form.dataset.dirty;
-  if(!goldleafContext?.is_super_admin){if(goldleafContext?.shared_rates_enabled!==false){return glSaveShopCashRate();}db.shopRates=Object.assign({enabled:true},rates);db.rates=Object.assign({},rates);db.rateHistory.unshift({id:crypto.randomUUID(),date:rates.entryDate,time:rates.entrySlot==='AM'?'11:00':'18:00',slot:rates.entrySlot,rates:Object.assign({},rates)});db.rateHistory=db.rateHistory.slice(0,100);await save();render();say('Shop rates saved.');return}
+  if(!goldleafContext?.is_super_admin){
+    const live=goldleafContext?.shared_rates_enabled!==false;
+    db.shopRates=Object.assign({enabled:true,sharedUpdatedAt:live?String(db.sharedRates?.updatedAt||''):''},rates);
+    db.rates=Object.assign({},rates);
+    if(!live){try{localStorage.setItem('goldleaf-cached-public-rates',JSON.stringify(rates));}catch{}}
+    db.rateHistory.unshift({id:crypto.randomUUID(),date:rates.entryDate,time:rates.entrySlot==='AM'?'11:00':'18:00',slot:rates.entrySlot,rates:Object.assign({},rates)});
+    db.rateHistory=db.rateHistory.slice(0,100);
+    await save();render();
+    say(live?'Manual shop rate override saved (stays active until next Super Admin rate update).':'Shop manual rates saved.');
+    return;
+  }
   const {error}=await client.rpc('goldleaf_admin_set_shared_rates',{p_rates:rates});if(error)return say('Could not update shared rates: '+error.message);
-  db.sharedRates=Object.assign({},rates);db.rates=rates;db.rateHistory.unshift({id:crypto.randomUUID(),date:rates.entryDate,time:rates.entrySlot==='AM'?'11:00':'18:00',slot:rates.entrySlot,rates:Object.assign({},rates)});db.rateHistory=db.rateHistory.slice(0,100);localStorage.setItem(dbkey,JSON.stringify(db));await pushCloud();render();say('Shared rates (including Cash Rate) updated for all shops.');
+  db.sharedRates=Object.assign({},rates);db.rates=rates;db.rateHistory.unshift({id:crypto.randomUUID(),date:rates.entryDate,time:rates.entrySlot==='AM'?'11:00':'18:00',slot:rates.entrySlot,rates:Object.assign({},rates)});db.rateHistory=db.rateHistory.slice(0,100);localStorage.setItem(dbkey,JSON.stringify(db));try{localStorage.setItem('goldleaf-cached-public-rates',JSON.stringify(rates));}catch{}await pushCloud();render();say('Shared rates (including Cash Rate) updated for all enabled shops.');
 };
 const glPrevFocusedEdit=window.v2HasFocusedEdit;
 window.v2HasFocusedEdit=function(){return (typeof glPrevFocusedEdit==='function'&&glPrevFocusedEdit())||!!document.getElementById('rateBookForm')?.dataset?.dirty;};
