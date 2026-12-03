@@ -1016,7 +1016,7 @@ function rpValidate(d){
       if(!x.product)return 'Enter the product in item '+(i+1)+'.';
       if(d.kind==='bill-entry'){
         if(x.quantity<=0||x.rate<0||x.discount<0||x.discount>x.base||x.gstRate<0||x.gstRate>100)return 'Check quantity, rate, discount and GST in item '+(i+1)+'.';
-      }else if(x.grossWeight<=0||x.lessWeight<0||x.stoneWeight<0||x.diamondLessWeight<0||x.netWeight<=0||x.valueAddedWeight<0||x.purity<1||x.purity>100||x.wastage<0||x.rate<=0||x.makingRate<0||x.otherAmount<0||x.diamondAmount<0||x.itemDiscount<0||x.subtotal<0||n(x.gstRate)>100||!Number.isInteger(x.pieces)||x.pieces<1)return 'Check weight, touch purity, pieces and charges in item '+(i+1)+'.';
+      }else if(x.grossWeight<=0||x.lessWeight<0||x.stoneWeight<0||x.diamondLessWeight<0||x.netWeight<=0||x.valueAddedWeight<0||x.purity<1||x.purity>100||x.wastage<0||(d.basis==='metal'?x.rate<0:x.rate<=0)||x.makingRate<0||x.otherAmount<0||x.diamondAmount<0||x.itemDiscount<0||x.subtotal<0||n(x.gstRate)>100||!Number.isInteger(x.pieces)||x.pieces<0)return 'Check weight, touch purity, pieces and charges in item '+(i+1)+'.';
     }
     if(d.kind==='old-purchase'&&new Set(d.items.map(x=>x.metal)).size>1)return 'Record Gold and Silver old purchases separately so source weights stay distinct.';
     if((d.taxPayments||[]).some(row=>!row.group||!['TCS','TDS'].includes(row.type)||row.rate<0||row.rate>100||row.manualAmount<0||row.amount<=0))return 'Complete a tax group and a positive amount or rate for each tax payment.';
@@ -1343,7 +1343,7 @@ function rpLedgerContent(id){
       ?'<a href="javascript:void(0)" onclick="rpPrintDocument(\''+esc(docId)+'\')" title="View PDF" style="font-weight:700;text-decoration:underline;color:#18392a">'+esc(cell)+'</a>'
       :esc(cell));
     cells.push(docId
-      ?'<span style="white-space:nowrap"><button type="button" onclick="rpPrintDocument(\''+esc(docId)+'\')">PDF</button> <button type="button" onclick="rpPrintDocument(\''+esc(docId)+'\',\'thermal-80\')">Print</button></span>'
+      ?'<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act" title="View / Print PDF" aria-label="View or Print PDF" onclick="rpPrintDocument(\''+esc(docId)+'\')">📄</button><button type="button" class="gl-icon-act" title="Print 80mm POS" aria-label="Print 80mm POS" onclick="rpPrintDocument(\''+esc(docId)+'\',\'thermal-80\')">🧾</button></div>'
       :'—');
     return cells;
   });
@@ -1547,11 +1547,11 @@ window.rpHistory=function(){
     esc(d.supplierBillNo||d.reference||d.product||(d.items||[]).map(x=>x.product).join(' + ')),
     value(d),
     ...(billSection?[rateMoney(rpBillCashApplied(d)),rateMoney(rpBillReturnCredit(d)),rateMoney(rpBillRemainingAmount(d))]:[]),
-    '<div class="rb-history-actions">'
-    +'<button type="button" onclick="rbDialog(\'rpHistoryPanel\',false);rpEditDocument(\''+d.id+'\')">Edit</button> '
-    +'<button type="button" onclick="rpPrintDocument(\''+d.id+'\')">PDF</button> '
-    +'<button type="button" onclick="rpPrintDocument(\''+d.id+'\',\'thermal-80\')">POS</button> '
-    +'<button type="button" class="rb-delete-btn" onclick="rpDeleteDocument(\''+d.id+'\')">×</button>'
+    '<div class="rb-history-actions gl-icon-act-bar">'
+    +'<button type="button" class="gl-icon-act" title="Edit Entry" aria-label="Edit Entry" onclick="rbDialog(\'rpHistoryPanel\',false);rpEditDocument(\''+d.id+'\')">✏️</button>'
+    +'<button type="button" class="gl-icon-act" title="View / Print PDF" aria-label="View or Print PDF" onclick="rpPrintDocument(\''+d.id+'\')">📄</button>'
+    +'<button type="button" class="gl-icon-act" title="Print 80mm POS" aria-label="Print 80mm POS" onclick="rpPrintDocument(\''+d.id+'\',\'thermal-80\')">🧾</button>'
+    +'<button type="button" class="gl-icon-act danger rb-delete-btn" title="Delete Entry" aria-label="Delete Entry" onclick="rpDeleteDocument(\''+d.id+'\')">🗑️</button>'
     +'</div>'
   ]);
   const total=docs.reduce((s,d)=>s+n(d.kind==='conversion'?d.pureReceived:kind==='payment'?d.amountCredit:(d.totalAmount??d.creditAmount??d.amountCredit)),0);

@@ -1038,3 +1038,108 @@ html.gl-no-boot-anim *,html.gl-no-boot-anim *::before,html.gl-no-boot-anim *::af
     background: #0b2419 !important;
   }
 }
+
+/* Unified Icon-Only Action Buttons across tables & Quotation actions */
+.gl-icon-act-bar,
+.rc-history-actions,
+.rb-history-actions,
+.rc-og-item-btns,
+.rc-og-settings-actions {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  flex-wrap: nowrap !important;
+  white-space: nowrap !important;
+}
+button.gl-icon-act {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 30px !important;
+  min-width: 30px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 !important;
+  border-radius: 7px !important;
+  border: 1px solid var(--line, #d8d3c8) !important;
+  background: var(--paper, #faf8f4) !important;
+  color: var(--ink, #1f2937) !important;
+  font-size: 14px !important;
+  line-height: 1 !important;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+}
+button.gl-icon-act:hover {
+  transform: translateY(-1px);
+  background: var(--soft, #f1ece1) !important;
+  border-color: var(--gold, #b88a36) !important;
+}
+button.gl-icon-act.gl-icon-act-lg {
+  width: 40px !important;
+  min-width: 40px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  border-radius: 9px !important;
+  font-size: 17px !important;
+}
+button.gl-icon-act.wa {
+  background: #25d366 !important;
+  border-color: #25d366 !important;
+  color: #ffffff !important;
+}
+button.gl-icon-act.wa:hover {
+  background: #1ebe5b !important;
+  border-color: #1ebe5b !important;
+}
+button.gl-icon-act.convert {
+  background: #e88a1a !important;
+  border-color: #e88a1a !important;
+  color: #ffffff !important;
+}
+button.gl-icon-act.convert:hover {
+  background: #cf7710 !important;
+  border-color: #cf7710 !important;
+}
+button.gl-icon-act.primary {
+  background: var(--green, #18392a) !important;
+  border-color: var(--green, #18392a) !important;
+  color: #ffffff !important;
+}
+button.gl-icon-act.primary:hover {
+  background: #0f291e !important;
+}
+button.gl-icon-act.danger,
+button.gl-icon-act.rb-delete-btn {
+  background: #fff2ef !important;
+  color: #a23b32 !important;
+  border-color: #e4b8b2 !important;
+}
+button.gl-icon-act.danger:hover,
+button.gl-icon-act.rb-delete-btn:hover {
+  background: #fde4de !important;
+  border-color: #d49289 !important;
+}
+html[data-theme="dark"] button.gl-icon-act {
+  background: #1c2420 !important;
+  border-color: #314038 !important;
+  color: #f0ece1 !important;
+}
+html[data-theme="dark"] button.gl-icon-act:hover {
+  background: #26332d !important;
+  border-color: #c89d3c !important;
+}
+html[data-theme="dark"] button.gl-icon-act.danger,
+html[data-theme="dark"] button.gl-icon-act.rb-delete-btn {
+  background: #402523 !important;
+  color: #ffc2b9 !important;
+  border-color: #744943 !important;
+}
+@media screen and (max-width: 760px) {
+  button.gl-icon-act {
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    font-size: 15px !important;
+  }
+}

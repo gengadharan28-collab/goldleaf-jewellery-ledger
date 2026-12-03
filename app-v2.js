@@ -302,7 +302,7 @@ window.ledgerPage=function(type){
           saleCollectionValue(row)?v2Money(saleCollectionValue(row)):'—',
           billPending>0?'<b style="color:#b45309">'+v2Money(billPending)+'</b>':'<span style="color:#059669">Paid</span>',
           '<b>'+v2Money(closing)+'</b>',
-          '<button type="button" onclick="rbPrintSavedSale(\''+esc(row.id)+'\')">View Bill</button> <button type="button" onclick="rbEdit(\''+esc(row.id)+'\')">Edit</button> <button type="button" class="rb-delete-btn" onclick="rbDeleteSale(\''+esc(row.id)+'\')">Delete</button>'
+          '<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act" title="View / Print Bill" aria-label="View or Print Bill" onclick="rbPrintSavedSale(\''+esc(row.id)+'\')">👁️</button><button type="button" class="gl-icon-act" title="Edit Bill" aria-label="Edit Bill" onclick="rbEdit(\''+esc(row.id)+'\')">✏️</button><button type="button" class="gl-icon-act danger rb-delete-btn" title="Delete Bill" aria-label="Delete Bill" onclick="rbDeleteSale(\''+esc(row.id)+'\')">🗑️</button></div>'
         ];
       }
       if(row.retailKind==='return'){

@@ -463,7 +463,7 @@ function rbRecordView(returnPanel=false,returnId=''){
   if(returnPanel)return recordForm;
   const rows=rbRecords(kind).sort(whenCmp).map(p=>{
     const settleBadge=ret?(p.appliedToBillNo?'Adjusted in '+esc(p.appliedToBillNo):(n(p.refundAmount)>0?'Refunded '+rateMoney(p.refundAmount)+' ('+esc(p.refundMethod||'Cash')+')':'Credit · '+rateMoney(window.rbReturnUnallocatedCredit(p))+' avail')):esc(p.method||p.kind);
-    return [p.documentNo||p.id.slice(0,8),whenShow(p),esc(accountName(p.partyId,'customer')),ret?esc((p.product||'Return')+(p.tagCode?' ['+p.tagCode+']':'')+' · '+fmt(p.returnWeight)+' g'):metal?fmt(p.pureGrams)+' pure g':settleBadge,metal?fmt(Math.max(0,n(p.pureGrams)-rbMetalUsed(p.id)))+' g available':(ret?rateMoney(p.amount)+'<br><small class="muted">'+settleBadge+'</small>':rateMoney(p.amount)),'<button type="button" onclick="rbEdit(\''+p.id+'\',\''+title+'\')">Edit</button> <button type="button" onclick="rbPrintRecord(\''+p.id+'\')">PDF</button> <button type="button" class="rb-delete-btn" onclick="rbDeleteRecord(\''+esc(p.id)+'\')">Delete</button>'];
+    return [p.documentNo||p.id.slice(0,8),whenShow(p),esc(accountName(p.partyId,'customer')),ret?esc((p.product||'Return')+(p.tagCode?' ['+p.tagCode+']':'')+' · '+fmt(p.returnWeight)+' g'):metal?fmt(p.pureGrams)+' pure g':settleBadge,metal?fmt(Math.max(0,n(p.pureGrams)-rbMetalUsed(p.id)))+' g available':(ret?rateMoney(p.amount)+'<br><small class="muted">'+settleBadge+'</small>':rateMoney(p.amount)),'<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act" title="Edit" aria-label="Edit" onclick="rbEdit(\''+p.id+'\',\''+title+'\')">✏️</button><button type="button" class="gl-icon-act" title="View / Print PDF" aria-label="View or Print PDF" onclick="rbPrintRecord(\''+p.id+'\')">📄</button><button type="button" class="gl-icon-act danger" title="Delete" aria-label="Delete" onclick="rbDeleteRecord(\''+esc(p.id)+'\')">🗑️</button></div>'];
   });
   const records=rbRecords(kind),totalValue=metal?records.reduce((s,p)=>s+Math.max(0,n(p.pureGrams)-rbMetalUsed(p.id)),0):records.reduce((s,p)=>s+n(p.amount),0);
   const totalRow=['TOTAL · '+records.length,'','',metal?fmt(records.reduce((s,p)=>s+n(p.pureGrams),0))+' pure g':'',metal?fmt(totalValue)+' g available':rateMoney(totalValue),''];
@@ -757,11 +757,11 @@ function rbSalesHistoryTable(sales){
   if(!sales.length)return '<div class="empty">No sales bills yet.</div>';
   const rows=sales.map(sale=>{
     const id=esc(sale.id);
-    const actions='<div class="rb-history-actions">'
-      +'<button type="button" data-bill-id="'+id+'" onclick="rbEdit(this.dataset.billId)">Edit</button>'
-      +'<button type="button" data-bill-id="'+id+'" onclick="rbPrintSaved(this.dataset.billId)">PDF</button>'
-      +'<button type="button" data-bill-id="'+id+'" onclick="rbPrintSaved(this.dataset.billId,\'thermal-80\')">POS</button>'
-      +'<button type="button" class="rb-delete-btn" data-bill-id="'+id+'" onclick="rbDeleteSale(this.dataset.billId)">Delete</button></div>';
+    const actions='<div class="rb-history-actions gl-icon-act-bar">'
+      +'<button type="button" class="gl-icon-act" title="Edit Sales Bill" aria-label="Edit Sales Bill" data-bill-id="'+id+'" onclick="rbEdit(this.dataset.billId)">✏️</button>'
+      +'<button type="button" class="gl-icon-act" title="View / Print PDF" aria-label="View or Print PDF" data-bill-id="'+id+'" onclick="rbPrintSaved(this.dataset.billId)">📄</button>'
+      +'<button type="button" class="gl-icon-act" title="Print 80mm POS Receipt" aria-label="Print 80mm POS Receipt" data-bill-id="'+id+'" onclick="rbPrintSaved(this.dataset.billId,\'thermal-80\')">🧾</button>'
+      +'<button type="button" class="gl-icon-act danger rb-delete-btn" title="Delete Sales Bill" aria-label="Delete Sales Bill" data-bill-id="'+id+'" onclick="rbDeleteSale(this.dataset.billId)">🗑️</button></div>';
     return [esc(sale.documentNo||String(sale.id).slice(0,8)),esc(String(sale.when||'').replace('T',' ')),
       esc(accountName(sale.partyId,'customer')),esc(sale.product),fmt(sale.weight)+' g',
       rateMoney(sale.saleAmount??sale.amount),rateMoney(sale.exchangeAmount),
