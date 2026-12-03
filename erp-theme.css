@@ -1174,7 +1174,7 @@ html[data-theme="dark"] {
   --line: #2e4238;
   --ink: #f3f4f6;
   --muted: #cbd5e1;
-  --green: #6ee7b7;
+  --green: #14532d;
   --gold: #eab308;
 }
 html[data-theme="dark"] body[data-erp] {
@@ -1194,7 +1194,21 @@ html[data-theme="dark"] body[data-erp] .retail-modal,
 html[data-theme="dark"] body[data-erp] .rc-quote-meta-card,
 html[data-theme="dark"] body[data-erp] .rc-og-list-box,
 html[data-theme="dark"] body[data-erp] .rc-est-chit-box,
-html[data-theme="dark"] body[data-erp] .rc-balance-box {
+html[data-theme="dark"] body[data-erp] .rc-balance-box,
+html[data-theme="dark"] body[data-erp] .rc-pos-summary,
+html[data-theme="dark"] body[data-erp] .rc-pos-payment,
+html[data-theme="dark"] body[data-erp] .rc-payment-section,
+html[data-theme="dark"] body[data-erp] .rc-quote-summary,
+html[data-theme="dark"] body[data-erp] .rc-quote-settlement,
+html[data-theme="dark"] body[data-erp] .rc-pos-header-total,
+html[data-theme="dark"] body[data-erp] .rc-pos-header-paid,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm section,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm .rc-summary-box,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm .rc-pay-box,
+html[data-theme="dark"] body[data-erp] [role="tablist"],
+html[data-theme="dark"] body[data-erp] .rc-mode-tabs,
+html[data-theme="dark"] body[data-erp] .rc-quote-mode-tabs,
+html[data-theme="dark"] body[data-erp] .rate-mode-switch {
   background: #15201b !important;
   border-color: #2e4238 !important;
   color: #f3f4f6 !important;
@@ -1215,7 +1229,33 @@ html[data-theme="dark"] body[data-erp] #app small,
 html[data-theme="dark"] body[data-erp] #app .eyebrow,
 html[data-theme="dark"] body[data-erp] #app .rb-field > span,
 html[data-theme="dark"] body[data-erp] #app .rco-field > span {
+  background: transparent !important;
   color: #cbd5e1 !important;
+}
+html[data-theme="dark"] body[data-erp] #app button.primary,
+html[data-theme="dark"] body[data-erp] .retail-modal button.primary {
+  background: #14532d !important;
+  border-color: #22c55e !important;
+  color: #ffffff !important;
+}
+html[data-theme="dark"] body[data-erp] #app button.primary:hover,
+html[data-theme="dark"] body[data-erp] .retail-modal button.primary:hover {
+  background: #166534 !important;
+  color: #ffffff !important;
+}
+html[data-theme="dark"] body[data-erp] #app button.active,
+html[data-theme="dark"] body[data-erp] #app .active:is(button, a, .card, .tab) {
+  background: #14532d !important;
+  border-color: #eab308 !important;
+  color: #ffffff !important;
+}
+html[data-theme="dark"] body[data-erp] #app button.active *,
+html[data-theme="dark"] body[data-erp] #app .active:is(button, a, .card, .tab) * {
+  color: #ffffff !important;
+}
+html[data-theme="dark"] body[data-erp] #rcEstimateForm > div,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm .panel > div[style*="background"] {
+  background-color: #15201b !important;
 }
 html[data-theme="dark"] body[data-erp] #app input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
 html[data-theme="dark"] body[data-erp] #app select,

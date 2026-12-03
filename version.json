@@ -1,13 +1,13 @@
 {
-  "version": "2.18.3",
-  "build": "goldleaf-shell-v2454",
+  "version": "2.18.4",
+  "build": "goldleaf-shell-v2455",
   "releasedAt": "2026-12-03",
-  "title": "Dark high-contrast SVG action icons, full Dark Mode polish, and Silver Board Rate cloud sync fix",
+  "title": "Fix Dark Mode active buttons, Rate Book, Products, Quotation summary, and Cashbook contrast",
   "highlights": [
+    "Dark Mode Contrast Fix: Fixed white-on-white active tabs/buttons on Rate Book & Products, mint-on-white Cashbook button, cream Quotation mode track/payment summary boxes, and Sales bill label strips",
     "Action Icons: Upgraded all table & quotation action buttons to razor-sharp dark high-contrast SVG vector icons",
     "Dark Mode: Full eye-friendly high-contrast dark theme polish across all pages, tables, inputs, modals, cards, and KPIs",
     "Silver Board Rate Sync: Fixed pullCloud() wiping manual shop rate overrides on Desktop and Mobile, and busted cached CSS/JS bundles",
-    "Estimation PDF & WhatsApp summary: Detect Silver items by metalType/metal (not only product name) so Gold header always displays the true 22K Gold rate and Silver displays the Silver Board rate",
-    "Mobile header (<=390px): Keep live 24K / 22K / Silver Board rate chip visible instead of hiding it on narrow phones"
+    "Estimation PDF & WhatsApp summary: Detect Silver items by metalType/metal (not only product name) so Gold header always displays the true 22K Gold rate and Silver displays the Silver Board rate"
   ]
 }
