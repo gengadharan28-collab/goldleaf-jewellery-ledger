@@ -1362,7 +1362,7 @@ window.rpLedger=function(){
 };
 window.rpPrintLedger=function(id){
   const model=rpLedgerModel(id);
-  if(model)pdfPrintModel(model,'retail');
+  if(model)pdfPrintModel(model,'retail',null,{preview:true});
 };
 window.rpShareLedger=async function(id){
   const model=rpLedgerModel(id);

@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.17.3';
-  const CURRENT_BUILD = 'goldleaf-shell-v2444';
+  const CURRENT_VERSION = '2.17.4';
+  const CURRENT_BUILD = 'goldleaf-shell-v2445';
   const CURRENT_DATE = '03 Dec 2026';
 
   window.GOLDLEAF_VERSION = CURRENT_VERSION;
@@ -14,9 +14,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.17.3',
+      version: '2.17.4',
       date: '03 Dec 2026',
       tag: 'Current',
+      category: 'PDF & Print Alignment',
+      title: 'Single-Line Zero-Wrap PDF Tables & Direct Supplier Ledger PDF Preview',
+      notes: [
+        'Enforced single-line non-wrapping table headers and cells across Purchase Invoice and Supplier Ledger PDFs for crisp horizontal alignment.',
+        'Updated Supplier Ledger View PDF button to open directly in the PDF preview modal so you can inspect before printing or downloading.'
+      ]
+    },
+    {
+      version: '2.17.3',
+      date: '03 Dec 2026',
+      tag: 'Previous',
       category: 'Suppliers & Purchase Ledger',
       title: 'Clickable Reference PDF Links & Dedicated Print/PDF Actions on Supplier Ledger',
       notes: [
