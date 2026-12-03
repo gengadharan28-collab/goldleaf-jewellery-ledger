@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.17.1';
-  const CURRENT_BUILD = 'goldleaf-shell-v2442';
+  const CURRENT_VERSION = '2.17.2';
+  const CURRENT_BUILD = 'goldleaf-shell-v2443';
   const CURRENT_DATE = '03 Dec 2026';
 
   window.GOLDLEAF_VERSION = CURRENT_VERSION;
@@ -14,9 +14,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.17.1',
+      version: '2.17.2',
       date: '03 Dec 2026',
       tag: 'Current',
+      category: 'Customer App & Digi Chit',
+      title: 'End-to-End Two-Way Customer Branded App Sync (Digi Gold, Digi Silver & Chit)',
+      notes: [
+        'Customer Branded App (sri-renuga-savings.html): Added inline Pay / Contribute Now forms on every active Digi Gold, Digi Silver & Chit passbook (quick-amount pills, live Board Rate weight calculation, UPI/Bank UTR ref), Join New Plan enrollment requests, and My Requests status tracking.',
+        'Goldleaf ERP (Chit -> App Requests): Added a dedicated Customer App Approval Inbox where staff can Approve & Post customer Digi Gold, Digi Silver & Chit payments or enrollments in 1 click directly into Chit Mapping and Chit Entry.',
+        'Included secure Supabase SQL migration (supabase_sri_renuga_two_way_sync.sql) with RLS-protected customer request storage and staff approval RPCs.'
+      ]
+    },
+    {
+      version: '2.17.1',
+      date: '03 Dec 2026',
+      tag: 'Previous',
       category: 'Settings Hub',
       title: 'Unified 8-Category Retail Settings Hub (All 29 Modules Directly Inside Settings)',
       notes: [

@@ -83,8 +83,30 @@ new MutationObserver(()=>{
  queueMicrotask(()=>{languagePending=false;applyLanguage()});
 }).observe(document.querySelector('main'),{childList:true,characterData:true,subtree:true});
 applyLanguage();
-const categories=['Digi Gold','Digi Silver','Chit Schemes','Transactions'];
-let active=categories[0],data=null,request=0,boardRates=null;
+const categories=['Digi Gold','Digi Silver','Chit Schemes','Transactions','My Requests'];
+let active=categories[0],data=null,request=0,boardRates=null,customerRequests=[],availableSchemes=[],payFormPlan=null,showJoinForm=false;
+const isDemoPortal=new URLSearchParams(location.search).has('demo');
+const reqRpc=async(p_action,p_payload={})=>{
+ if(isDemoPortal){
+  let saved=[];try{saved=JSON.parse(localStorage.getItem('sri-renuga-demo-requests')||'[]')}catch{}
+  if(p_action==='submit_payment'){
+   const amt=Number(p_payload.amount)||0,rate=Number(p_payload.boardRate)||0;
+   saved.unshift({id:'req-'+Date.now().toString(36),requestType:'payment',mappingId:p_payload.mappingId||'',chitNumber:p_payload.chitNumber||'',schemeName:p_payload.schemeName||'',metal:p_payload.metal||'Gold',amount:amt,estimatedWeight:rate>0?Number((amt/rate).toFixed(4)):0,boardRate:rate,paymentMethod:p_payload.paymentMethod||'UPI',utrReference:p_payload.utrReference||'',notes:p_payload.notes||'',status:'Pending',createdAt:new Date().toISOString()});
+   try{localStorage.setItem('sri-renuga-demo-requests',JSON.stringify(saved))}catch{}
+  }else if(p_action==='submit_join'){
+   saved.unshift({id:'req-'+Date.now().toString(36),requestType:'join',schemeTypeId:p_payload.schemeTypeId||'',schemeName:p_payload.schemeName||'',metal:p_payload.metal||'Gold',amount:Number(p_payload.amount)||0,nomineeName:p_payload.nomineeName||'',notes:p_payload.notes||'',status:'Pending',createdAt:new Date().toISOString()});
+   try{localStorage.setItem('sri-renuga-demo-requests',JSON.stringify(saved))}catch{}
+  }
+  return {ok:true,requests:saved,availableSchemes:[
+   {id:'type-gold-digi-weight',name:'Digi Gold Weight Accumulator',scheme:'Digi Gold',mode:'Digital Gold',metal:'Gold',frequency:'Flexible',installments:11,installmentAmount:2000},
+   {id:'type-silver-digi',name:'Digi Silver Flexi Savings',scheme:'Digi Silver',mode:'Digital Silver',metal:'Silver',frequency:'Flexible',installments:11,installmentAmount:1000},
+   {id:'type-swarna-11',name:'Swarna Nidhi 11+1',scheme:'Fixed',mode:'Amount',metal:'Gold',frequency:'Monthly',installments:11,installmentAmount:5000}
+  ]};
+ }
+ const {data:res,error}=await api.rpc('goldleaf_sri_renuga_customer_request',{p_action,p_payload});
+ if(error)throw Error(error.message);
+ return res;
+};
 const rpc=async(action,parameters={})=>{
  const {data,error}=await api.rpc('goldleaf_sri_renuga_savings',{action,...parameters});
  if(error)throw Error(error.message);
@@ -143,20 +165,52 @@ function schemeTerms(plan){
  ].filter(([,value])=>value);
  return rows.length?'<details><summary>Scheme terms</summary><dl>'+rows.map(([label,value])=>'<dt>'+label+'</dt><dd>'+safe(value)+'</dd>').join('')+'</dl></details>':'';
 }
-function passbook(plan){
+ function passbook(plan){
  const entries=plan.entries||[];
  const tally=key=>entries.reduce((sum,row)=>sum+(row.type==='Closure'?0:(row.type==='Refund'?-1:1)*(Number(row[key])||0)),0);
  const metal=category(plan)!==categories[2]||tally('weight')>0;
  const duesPaid=entries.filter(row=>['Instalment','Advance Due Payment'].includes(row.type)).length;
  const status=plan.status==='Active'&&Number(plan.dues)>0&&duesPaid>=Number(plan.dues)?'Matured':plan.status||'Active';
+ const isPayOpen=payFormPlan===plan.number;
+ const planMetal=category(plan)==='Digi Silver'||plan.metal==='Silver'?'Silver':'Gold';
+ const liveRate=Number(planMetal==='Silver'?boardRates?.silver:boardRates?.gold22)||0;
+ const quickAmts=[500,1000,2000,5000,Number(plan.instalment)||0].filter((v,i,a)=>v>0&&a.indexOf(v)===i);
+ const payFormHtml=isPayOpen?'<form class="sri-pay-form" data-plan-num="'+safe(plan.number||'')+'" data-plan-name="'+safe(plan.name||category(plan))+'" data-plan-metal="'+safe(planMetal)+'" data-plan-rate="'+liveRate+'" style="margin-top:12px;padding:12px;border:1px solid #a9bdb1;border-radius:10px;background:#f4f9f6">'
+  +'<h4 style="margin:0 0 8px">Submit Payment / Contribution Request</h4>'
+  +(liveRate>0?'<small>Today’s '+safe(planMetal)+' Board Rate: <b>'+rupees.format(liveRate)+' / g</b></small>':'')
+  +'<div class="actions" style="margin:8px 0">'+quickAmts.map(v=>'<button type="button" data-quick-amt="'+v+'">'+rupees.format(v)+'</button>').join('')+'</div>'
+  +'<label>Amount ₹ *<input name="amount" type="number" min="1" step=".01" required value="'+(Number(plan.instalment)||1000)+'"></label>'
+  +'<label>Payment method<select name="paymentMethod"><option value="UPI">UPI (GPay / PhonePe / Paytm)</option><option value="Bank Transfer">Bank Transfer (IMPS / NEFT)</option></select></label>'
+  +'<label>UPI / UTR Transaction Ref *<input name="utrReference" required placeholder="e.g. UTR 432198765432"></label>'
+  +'<label>Note (optional)<input name="notes" placeholder="Instalment / Digi contribution note"></label>'
+  +'<div class="actions"><button type="submit" class="primary">Submit Payment for Verification</button><button type="button" data-action="close-pay">Cancel</button></div>'
+  +'<small>Once confirmed by shop staff in Goldleaf ERP, your passbook and metal weight update automatically.</small></form>':'';
  return '<section><h2>'+(plan.name?'<span data-private-value>'+safe(plan.name)+'</span>':safe(category(plan)))+'</h2><p>'+(plan.number?'<span data-private-value>'+safe(plan.number)+'</span>':'<span>Passbook</span>')+' · <span>'+safe(status)+'</span></p>'
  +'<small>Joined '+safe(plan.start||'—')+' · Maturity '+safe(plan.maturity||'—')+'</small>'
  +'<div class="metrics"><span>Total paid<b>'+rupees.format(tally('amount'))+'</b></span>'
  +(metal?'<span>Metal credited<b>'+grams.format(tally('weight'))+' g</b></span>':'')
  +(plan.dues?'<span>Instalments paid<b>'+duesPaid+' / '+safe(plan.dues)+'</b></span>':'')+'</div>'+schemeTerms(plan)
+ +(status==='Active'?'<div class="actions"><button type="button" class="primary" data-pay-open="'+safe(plan.number||'')+'">💳 Pay / Contribute Now</button></div>':'')+payFormHtml
  +'<h3>Passbook</h3>'+(entries.length?'<div class="table"><table><thead><tr><th>Date</th><th>Entry</th><th>Amount</th>'
  +(metal?'<th>Rate / g</th><th>Weight</th>':'')+'</tr></thead><tbody>'+entries.map(row=>'<tr><td>'+safe((row.date||'').slice(0,10))+'</td><td>'+safe(row.type||'Payment')+'</td><td>'+rupees.format((row.type==='Refund'?-1:1)*Number(row.amount||0))+'</td>'
  +(metal?'<td>'+(Number(row.rate)>0?rupees.format(row.rate):'—')+'</td><td>'+grams.format((row.type==='Refund'?-1:1)*Number(row.weight||0))+' g</td>':'')+'</tr>').join('')+'</tbody></table></div>':'<p>No entries yet.</p>')+'</section>';
+}
+function requestsView(){
+ return '<section><h2>My Submitted Requests ('+customerRequests.length+')</h2>'
+ +(customerRequests.length?'<div class="table"><table><thead><tr><th>Date</th><th>Type</th><th>Plan / Passbook</th><th>Amount</th><th>Est. Weight</th><th>Ref / Nominee</th><th>Status</th></tr></thead><tbody>'
+ +customerRequests.map(r=>'<tr><td>'+safe((r.createdAt||'').slice(0,10))+'</td><td>'+safe(r.requestType==='join'?'Join New Plan':'Payment')+'</td><td><span data-private-value>'+safe(r.schemeName||r.chitNumber||'—')+'</span></td><td>'+rupees.format(Number(r.amount||0))+'</td><td>'+(Number(r.estimatedWeight)>0?grams.format(r.estimatedWeight)+' g':'—')+'</td><td><span data-private-value>'+safe(r.utrReference||r.nomineeName||'—')+'</span></td><td><b>'+safe(r.status||'Pending')+'</b></td></tr>').join('')
+ +'</tbody></table></div>':'<p>No payment or enrollment requests submitted yet.</p>')+'</section>';
+}
+function joinPlanSection(){
+ const catSchemes=availableSchemes.filter(s=>category(s)===active);
+ const list=catSchemes.length?catSchemes:availableSchemes;
+ if(!list.length)return '';
+ return '<section><div class="actions" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Join a New '+safe(active)+' Plan</h3><button type="button" data-action="toggle-join">'+(showJoinForm?'Close':'＋ Join New Plan')+'</button></div>'
+ +(showJoinForm?'<form id="join-plan-form" style="margin-top:10px"><label>Choose Scheme *<select name="schemeTypeId" required>'+list.map(s=>'<option value="'+safe(s.id)+'" data-name="'+safe(s.name)+'" data-metal="'+safe(s.metal||'Gold')+'" data-amt="'+(Number(s.installmentAmount)||1000)+'">'+safe(s.name)+' ('+safe(s.metal||'Gold')+' · '+rupees.format(Number(s.installmentAmount)||0)+')</option>').join('')+'</select></label>'
+ +'<label>Preferred Instalment / Starting Amount ₹ *<input name="amount" type="number" min="100" step=".01" required value="'+(Number(list[0]?.installmentAmount)||1000)+'"></label>'
+ +'<label>Nominee Name<input name="nomineeName" placeholder="Optional nominee full name"></label>'
+ +'<label>Notes<input name="notes" placeholder="Preferred start date or remarks"></label>'
+ +'<div class="actions"><button type="submit" class="primary">Submit Enrollment Request</button></div></form>':'')+'</section>';
 }
 function transactions(){
  const rows=data.transactions||[];
@@ -168,21 +222,40 @@ function transactions(){
 }
 function render(){
  if(!data){home();return}
+ const pendingCnt=customerRequests.filter(r=>r.status==='Pending').length;
  app.innerHTML='<div class="actions"><button data-action="refresh">Refresh</button><button data-action="logout">Sign out</button></div>'
  +(data.linked?'<p><span>Welcome</span>, <span data-private-value>'+safe(data.customer)+'</span></p><nav aria-label="Savings categories">'
- +categories.map((label,index)=>'<button data-category="'+index+'" aria-pressed="'+(label===active)+'">'+label+'</button>').join('')+'</nav>'
- + (active==='Transactions'?transactions():((data.schemes||[]).filter(plan=>category(plan)===active).map(passbook).join('')||'<section>No enrolments in this category.</section>'))
+ +categories.map((label,index)=>'<button data-category="'+index+'" aria-pressed="'+(label===active)+'">'+label+(label==='My Requests'&&pendingCnt?' ('+pendingCnt+')':'')+'</button>').join('')+'</nav>'
+ + (active==='Transactions'?transactions():active==='My Requests'?requestsView():(((data.schemes||[]).filter(plan=>category(plan)===active).map(passbook).join('')||'<section>No enrolments in this category.</section>')+joinPlanSection()))
  :'<section><h2>Passbook access</h2><p>Ask Sri Renuga Jewellery staff to link this email to your customer record.</p></section>');
 }
 async function refresh(){
  const id=++request;
+ if(!boardRates)await loadBoardRates().catch(()=>{});
+ if(isDemoPortal){
+  const reqData=await reqRpc('list');
+  customerRequests=reqData.requests||[];
+  availableSchemes=reqData.availableSchemes||[];
+  data={linked:true,customer:'Ananya Sharma (Demo)',schemes:[
+   {number:'DG-2026-001',status:'Active',start:'2026-06-01',maturity:'2027-05-01',name:'Digi Gold Weight Accumulator',scheme:'Digi Gold',mode:'Digital Gold',metal:'Gold',dues:11,instalment:2000,entries:[{type:'Instalment',date:'2026-06-05',amount:2000,rate:11770,weight:0.1699}]},
+   {number:'DS-2026-001',status:'Active',start:'2026-07-01',maturity:'2027-06-01',name:'Digi Silver Flexi Savings',scheme:'Digi Silver',mode:'Digital Silver',metal:'Silver',dues:11,instalment:1000,entries:[{type:'Instalment',date:'2026-07-05',amount:1000,rate:200,weight:5.000}]},
+   {number:'SN-11-AMT-0001',status:'Active',start:'2026-08-01',maturity:'2027-07-01',name:'Swarna Nidhi 11+1',scheme:'Fixed',mode:'Amount',metal:'Gold',dues:11,instalment:5000,entries:[{type:'Instalment',date:'2026-08-05',amount:5000,rate:0,weight:0}]}
+  ],transactions:[]};
+  render();notice.textContent='';return;
+ }
  const {data:auth}=await api.auth.getSession();
  if(id!==request)return;
  if(!auth.session){data=null;render();notice.textContent='';return}
  try{
   const next=await rpc('passbook');
   if(id!==request)return;
-  data=next;render();notice.textContent='';
+  data=next;
+  try{
+   const reqData=await reqRpc('list');
+   customerRequests=reqData.requests||[];
+   availableSchemes=reqData.availableSchemes||[];
+  }catch(_){}
+  render();notice.textContent='';
  }catch(error){
   if(id!==request)return;
   data=null;
@@ -210,13 +283,33 @@ app.addEventListener('submit',event=>{
    const {error}=await api.auth.signInWithOtp({email:fields.get('email').trim(),options:{emailRedirectTo:location.origin+location.pathname}});
    if(error)throw error;
    notice.textContent='Check your email for the sign-in link.';
+  }else if(form.classList.contains('sri-pay-form')){
+   const res=await reqRpc('submit_payment',{
+    chitNumber:form.dataset.planNum,schemeName:form.dataset.planName,metal:form.dataset.planMetal,
+    boardRate:Number(form.dataset.planRate)||0,amount:Number(fields.get('amount')),
+    paymentMethod:fields.get('paymentMethod'),utrReference:fields.get('utrReference'),notes:fields.get('notes')
+   });
+   customerRequests=res.requests||customerRequests;payFormPlan=null;active='My Requests';render();
+   notice.textContent='Payment request submitted! It is now visible in Goldleaf ERP for shop confirmation.';
+  }else if(form.id==='join-plan-form'){
+   const sel=form.elements.schemeTypeId,opt=sel?.selectedOptions?.[0];
+   const res=await reqRpc('submit_join',{
+    schemeTypeId:sel?.value||'',schemeName:opt?.dataset?.name||'',metal:opt?.dataset?.metal||'Gold',
+    amount:Number(fields.get('amount')),nomineeName:fields.get('nomineeName'),notes:fields.get('notes')
+   });
+   customerRequests=res.requests||customerRequests;showJoinForm=false;active='My Requests';render();
+   notice.textContent='Enrollment request submitted! Shop staff can now approve it in Goldleaf ERP.';
   }
  });
 });
 app.addEventListener('click',event=>{
  const button=event.target.closest('button');if(!button)return;
- if(button.dataset.category!==undefined){active=categories[Number(button.dataset.category)];render();app.querySelector('[aria-pressed="true"]')?.focus();return}
+ if(button.dataset.quickAmt){const inp=button.closest('form')?.elements?.amount;if(inp){inp.value=button.dataset.quickAmt;inp.focus();}return}
+ if(button.dataset.payOpen!==undefined){payFormPlan=button.dataset.payOpen;render();return}
+ if(button.dataset.category!==undefined){active=categories[Number(button.dataset.category)];payFormPlan=null;showJoinForm=false;render();app.querySelector('[aria-pressed="true"]')?.focus();return}
  const action=button.dataset.action;if(!action)return;
+ if(action==='close-pay'){payFormPlan=null;render();return;}
+ if(action==='toggle-join'){showJoinForm=!showJoinForm;render();return;}
  if(action==='home'){notice.textContent='';home();return;}
  if(action==='passbook'){notice.textContent='';login();return;}
  if(['digi-gold','digi-silver','chit'].includes(action)){

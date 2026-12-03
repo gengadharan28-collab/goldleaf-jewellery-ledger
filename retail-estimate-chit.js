@@ -3485,8 +3485,85 @@ function rcProductsView(){const list=rcDocs('retail-product'),x=list.find(p=>p.i
 window.rcSaveProduct=function(e){e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f)),name=String(d.name||'').trim(),purity=n(d.purity);if(!name||!d.group||purity<1||purity>100)return say('Enter a product group, product name and purity from 1 to 100%.');if(d.productCode&&rcDocs('retail-product').some(p=>p.id!==d.id&&String(p.productCode||'').toLowerCase()===d.productCode.trim().toLowerCase()))return say('That product code already exists.');if(d.id&&!confirm('Save changes to this product?'))return;const old=rcDocs('retail-product').find(p=>p.id===d.id),p={...(old||{}),id:d.id||crypto.randomUUID(),kind:'retail-product',accountType:'customer',productCode:String(d.productCode||'').trim(),group:String(d.group||'').trim(),category:String(d.category||'').trim(),name,printName:String(d.printName||'').trim(),metalType:d.metalType||'Gold',unit:d.unit||'piece',purity,wastage:n(d.wastage),wastageMode:d.wastageMode==='grams'?'grams':'percent',makingRate:n(d.makingRate),makingMode:d.makingMode||'piece',hsn:String(d.hsn||'').trim(),size:String(d.size||'').trim(),huid:String(d.huid||'').trim(),stoneType:d.stoneType||'none',stonePieces:n(d.stonePieces),stoneCarat:n(d.stoneCarat),stoneCharge:n(d.stoneCharge),ornamentPurity:n(d.ornamentPurity),openingPieces:n(d.openingPieces),openingGross:n(d.openingGross),openingNet:n(d.openingNet),isEcommerce:f.elements.isEcommerce.checked,description:String(d.description||'').trim(),createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()},i=db.retailDocuments.findIndex(z=>z.id===p.id);if(i<0)db.retailDocuments.push(p);else db.retailDocuments[i]=p;rcProductEdit='';const pending=save();render();rcSaveStatus(pending,'Retail product')};
 window.rcEditTag=id=>{rcTagEdit=id;if(window.rvToggleTagCreate)window.rvToggleTagCreate(true,true);render()};window.rcSaveTag=function(e,printAfter=false){e.preventDefault();const f=e.target.closest('form'),d=Object.fromEntries(new FormData(f)),code=String(d.tagCode||'').trim(),product=String(d.product||'').trim(),purity=n(d.purity),gross=n(d.grossWeight),net=n(d.netWeight||Math.max(0,gross-n(d.lessWeight)));if(!code||!product||gross<=0||net<0||purity<1||purity>100)return say('Enter tag, product, positive gross weight, net weight and purity from 1 to 100%.');if(rcDocs('retail-tagging').some(t=>t.id!==d.id&&String(t.tagCode).toLowerCase()===code.toLowerCase()))return say('That tag / barcode already exists.');if(d.id&&!confirm('Save changes to this tag?'))return;const old=rcDocs('retail-tagging').find(t=>t.id===d.id),tag={...(old||{}),id:d.id||crypto.randomUUID(),kind:'retail-tagging',accountType:'customer',tagCode:code,tagDate:d.tagDate,entryMode:d.entryMode==='item'?'item':'gram',lotEntry:String(d.lotEntry||'').trim(),group:String(d.group||'').trim(),product,printName:String(d.printName||'').trim(),pieces:n(d.pieces)||1,grossWeight:gross,netWeight:net,lessWeight:n(d.lessWeight),purity,wastage:n(d.wastage),wastageMode:d.wastageMode==='grams'?'grams':'percent',makingMode:['fixed','piece','gram','percent'].includes(d.makingMode)?d.makingMode:'fixed',makingRate:n(d.makingRate),rate:n(d.rate),huid:String(d.huid||'').trim(),ornamentPurity:n(d.ornamentPurity),size:String(d.size||'').trim(),stoneType:d.stoneType||'none',stonePieces:n(d.stonePieces),stoneCarat:n(d.stoneCarat),stoneCharge:n(d.stoneCharge),reference1:String(d.reference1||'').trim(),reference2:String(d.reference2||'').trim(),status:d.status||'In stock',location:String(d.location||'').trim(),remarks:String(d.remarks||'').trim(),createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};const i=db.retailDocuments.findIndex(t=>t.id===tag.id);if(i<0)db.retailDocuments.push(tag);else db.retailDocuments[i]=tag;rcTagEdit='';const cloudSave=save();render();rcSaveStatus(cloudSave,'Retail tag');if(printAfter)rcPrintTagBatch([tag]);};
 const RC_SCHEMES=['Digi Gold','Digi Silver','Fixed','Flexi','One Time Investment','Fixed Interest','Custom'];
-function rcChitNav(){return '<nav class="rc-subtabs" aria-label="Retail chit sections">'+['Group','Type','Mapping','Entry'].map(x=>'<button type="button" class="'+(x===rcChitTab?'active':'')+'" onclick="rcChitOpen(\''+x+'\')">'+x+'</button>').join('')+'</nav>'}
-window.rcChitOpen=function(tab){if(!rbCanLeave())return;rcChitTab=tab;rcChitEdit='';render()};let rcChitEdit='',rcChitSearch='',rcChitStatusFilter='All';
+let rcAppRequests=[],rcAppReqLoaded=false;
+function rcGetDemoAppRequests(){
+  try{const arr=JSON.parse(localStorage.getItem('sri-renuga-demo-requests')||'[]');return Array.isArray(arr)?arr:[];}catch{return[];}
+}
+window.rcRefreshAppRequests=async function(announce=false){
+  if(session?.user?.id==='demo-shop-1'&&session?.access_token==='demo'){
+    rcAppRequests=rcGetDemoAppRequests();rcAppReqLoaded=true;render();if(announce)say('Refreshed Customer App requests ('+rcAppRequests.length+').');return;
+  }
+  try{
+    if(typeof client!=='undefined'&&client){
+      const {data,error}=await client.rpc('goldleaf_sri_renuga_staff_requests',{p_action:'list'});
+      if(!error&&data?.requests){rcAppRequests=data.requests;rcAppReqLoaded=true;render();if(announce)say('Loaded '+rcAppRequests.length+' Customer App request(s).');return;}
+    }
+  }catch(_){}
+  rcAppReqLoaded=true;render();
+};
+window.rcDecideAppRequest=async function(reqId,decision){
+  const isDemo=session?.user?.id==='demo-shop-1'&&session?.access_token==='demo';
+  const list=isDemo?rcGetDemoAppRequests():rcAppRequests;
+  const req=list.find(r=>String(r.id)===String(reqId));
+  if(!req)return say('Request not found.');
+  if(decision==='Approved'){
+    const cust=(db.customers||[]).find(c=>c.id===req.customerId)||db.customers?.[0];
+    const maps=rcDocs('retail-chit-mapping'),types=rcDocs('retail-chit-type');
+    if(req.requestType==='payment'){
+      const map=maps.find(m=>m.id===req.mappingId||String(m.chitNumber||'').toLowerCase()===String(req.chitNumber||'').toLowerCase())||maps[0];
+      if(!map)return say('No matching chit passbook found to post this payment.');
+      const t=types.find(z=>z.id===map.typeId);
+      const s=rcChitSummary(map.id);
+      const rate=n(req.boardRate)||n(db?.rates?.gold22)||0;
+      const amt=n(req.amount);
+      const wt=n(req.estimatedWeight)||(rate>0?Number((amt/rate).toFixed(3)):0);
+      const entry={
+        id:crypto.randomUUID(),kind:'retail-chit-entry',accountType:'customer',
+        customerId:map.customerId,mappingId:map.id,when:new Date().toISOString().slice(0,10),
+        entryType:'Instalment',installmentNo:(s?.duesPaid||0)+1,amount:amt,
+        goldRate:(t?.mode==='Amount')?0:rate,metalWeight:(t?.mode==='Amount')?0:wt,
+        method:req.paymentMethod||'UPI',collectionType:'Customer App',drawerLedger:'Shop UPI QR',
+        reference:req.utrReference||'App Request',remarks:'Approved from Customer App'+(req.notes?' · '+req.notes:''),
+        createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()
+      };
+      db.retailDocuments.push(entry);
+    }else if(req.requestType==='join'){
+      const t=types.find(z=>z.id===req.schemeTypeId||String(z.name||'').toLowerCase()===String(req.schemeName||'').toLowerCase())||types[0];
+      const prefix=(t?.chitPrefix||t?.chitCode||'APP').replace(/[^A-Za-z0-9-]/g,'');
+      const nextNum=maps.filter(m=>m.typeId===t?.id).length+1;
+      const start=new Date().toISOString().slice(0,10);
+      const mat=new Date(Date.now()+Math.max(30,n(t?.durationDays)||330)*86400000).toISOString().slice(0,10);
+      const mapRow={
+        id:crypto.randomUUID(),kind:'retail-chit-mapping',accountType:'customer',
+        customerId:cust?.id||'',groupId:rcDocs('retail-chit-group')[0]?.id||'',typeId:t?.id||'',
+        chitNumber:prefix+'-'+String(nextNum).padStart(4,'0'),joinName:req.customerName||cust?.name||'',
+        startDate:start,maturityDate:mat,installmentAmount:n(req.amount)||n(t?.installmentAmount)||0,
+        totalDues:n(t?.installments)||11,nomineeName:req.nomineeName||'',status:'Active',
+        isSmsEnabled:true,isShownCustomerApp:true,notes:'Joined via Customer App'+(req.notes?' · '+req.notes:''),
+        createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()
+      };
+      db.retailDocuments.push(mapRow);
+    }
+    save();
+  }
+  if(isDemo){
+    req.status=decision;
+    try{localStorage.setItem('sri-renuga-demo-requests',JSON.stringify(list));}catch{}
+    rcAppRequests=list;
+  }else if(typeof client!=='undefined'&&client){
+    try{
+      const {data}=await client.rpc('goldleaf_sri_renuga_staff_requests',{p_action:'decide',p_request_id:reqId,p_status:decision});
+      if(data?.requests)rcAppRequests=data.requests;
+    }catch(_){}
+  }
+  render();
+  say(decision==='Approved'?'✓ Customer App request approved and posted into Chit!':'Customer App request rejected.');
+};
+function rcChitNav(){
+  const pending=(session?.user?.id==='demo-shop-1'?rcGetDemoAppRequests():rcAppRequests).filter(r=>r.status==='Pending').length;
+  return '<nav class="rc-subtabs" aria-label="Retail chit sections">'+['Group','Type','Mapping','Entry','App Requests'].map(x=>'<button type="button" class="'+(x===rcChitTab?'active':'')+'" onclick="rcChitOpen(\''+x+'\')">'+x+(x==='App Requests'&&pending?' ('+pending+')':'')+'</button>').join('')+'</nav>';
+}
+window.rcChitOpen=function(tab){if(!rbCanLeave())return;rcChitTab=tab;rcChitEdit='';if(tab==='App Requests'){rcRefreshAppRequests(false);return;}render()};let rcChitEdit='',rcChitSearch='',rcChitStatusFilter='All';
 window.rcDeleteChitDoc=function(id,label='record'){
   const row=(db.retailDocuments||[]).find(x=>x&&x.id===id);
   if(!row)return;
@@ -3636,6 +3713,31 @@ window.rcExportChitCsv=function(){
   const a=document.createElement('a');a.href=url;a.download='goldleaf-chit-'+tab.toLowerCase()+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 function rcChitView(){
+ if(rcChitTab==='App Requests'){
+  const isDemo=session?.user?.id==='demo-shop-1'&&session?.access_token==='demo';
+  const reqs=isDemo?rcGetDemoAppRequests():rcAppRequests;
+  if(!rcAppReqLoaded&&!isDemo){rcAppReqLoaded=true;setTimeout(()=>rcRefreshAppRequests(false),50);}
+  const reqRows=reqs.map(r=>[
+    esc((r.createdAt||'').slice(0,16).replace('T',' ')),
+    '<b>'+esc(r.requestType==='join'?'Join New Plan':'Payment')+'</b>',
+    esc(r.customerName||r.customerEmail||'Linked Customer'),
+    esc(r.schemeName||r.chitNumber||'—')+(r.metal?' · '+esc(r.metal):''),
+    '<b>'+rateMoney(r.amount)+'</b>',
+    n(r.estimatedWeight)>0?fmt(r.estimatedWeight)+' g':'—',
+    esc(r.utrReference||r.nomineeName||'—')+(r.notes?'<br><small class="muted">'+esc(r.notes)+'</small>':''),
+    '<span class="pill">'+esc(r.status||'Pending')+'</span>',
+    r.status==='Pending'
+      ?'<span style="white-space:nowrap"><button type="button" class="primary" onclick="rcDecideAppRequest(\''+esc(r.id)+'\',\'Approved\')">✓ Approve &amp; Post</button> <button type="button" class="rb-delete-btn" onclick="rcDecideAppRequest(\''+esc(r.id)+'\',\'Rejected\')">✕ Reject</button></span>'
+      :'<span class="muted">Processed</span>'
+  ]);
+  const maps=rcDocs('retail-chit-mapping'),entries=rcDocs('retail-chit-entry');
+  const collectedEntries=entries.filter(p=>p.entryType!=='Closure');
+  const dashboard='<section class="panel rc-chit-overview"><h2>Chit overview</h2><div class="rc-totals"><span>Active plans <b>'+maps.filter(m=>(m.status||'Active')!=='Closed').length+'</b></span><span>Customers enrolled <b>'+new Set(maps.map(m=>m.customerId)).size+'</b></span><span>Entries received <b>'+collectedEntries.length+'</b></span><span>Total collected <b>'+rateMoney(collectedEntries.reduce((s,p)=>s+(p.entryType==='Refund'?-1:1)*n(p.amount),0))+'</b></span></div></section>';
+  return dashboard+'<section class="panel"><div class="rc-section-title" style="flex-wrap:wrap;gap:8px"><div><h2>Retail Chit · Customer Branded App Inbox</h2><p class="muted">Review Digi Gold, Digi Silver &amp; Chit payment and enrollment requests submitted by customers in the Customer App. Click Approve &amp; Post to credit their passbook instantly.</p></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" onclick="window.open(\'./sri-renuga-savings.html'+(isDemo?'?demo=1':'')+'\',\'_blank\',\'noopener\')">📱 Open Customer App</button><button type="button" onclick="rcRefreshAppRequests(true)">↻ Refresh Requests</button></div></div>'+rcChitNav()+'</section>'
+    +'<section class="panel"><h2>Customer App Requests ('+reqs.length+' total · '+reqs.filter(r=>r.status==='Pending').length+' pending)</h2>'
+    +(reqRows.length?table(['Date','Type','Customer','Scheme / Passbook','Amount ₹','Est. Weight','UTR Ref / Nominee','Status','Actions'],reqRows):'<p class="muted">No Customer App requests yet. Customers can submit Digi Gold, Digi Silver, or Chit payment &amp; join requests from the Customer Branded App.</p>')
+    +'</section>';
+ }
  const all=rcDocs('retail-chit-'+rcChitTab.toLowerCase()),x=all.find(z=>z.id===rcChitEdit),groups=rcDocs('retail-chit-group'),types=rcDocs('retail-chit-type'),maps=rcDocs('retail-chit-mapping'),entries=rcDocs('retail-chit-entry');
  const val=(key,fallback='')=>esc(x?.[key]??fallback),num=(key,fallback=0)=>x?.[key]??fallback,check=key=>x?.[key]?'checked':'';
  let form='';
