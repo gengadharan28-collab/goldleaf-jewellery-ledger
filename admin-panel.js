@@ -45,8 +45,10 @@ window.platformSignOut = async function() {
     return;
   }
   try {
+    if (typeof window.glReleaseScreenSlot === 'function') await window.glReleaseScreenSlot();
     const result = await client.auth.signOut();
     if (result.error) throw result.error;
+    window.glScreenState = { checked: false, allowed: true, activeCount: 0, maxScreens: 1, screens: [], screenId: '' };
     session = null; goldleafContext = null; platformLoadedUser = ''; platformLedgerShop = ''; platformPage = 'Dashboard'; platformError = '';
     localStorage.removeItem(dbkey); localStorage.removeItem(V2_CLOUD_PENDING_KEY); localStorage.removeItem('goldleaf-ctx-v2'); db = init(); ensureExtendedData(); render();
   } catch (error) { say('Could not sign out. '+error.message); }
@@ -386,7 +388,14 @@ function platformDashboard() {
 }
 function platformUsersView(){
   const shops=goldleafAdminShops,totalOwners=shops.reduce((s,x)=>s+n(x.owner_count),0),totalMembers=shops.reduce((s,x)=>s+n(x.member_count),0);
-  return platformTop('Users & seats','Review shop owners, staff usage and Super Admin-controlled seat limits.')+`<div class="cards platform-metrics">${card('TOTAL OWNERS',totalOwners)}${card('TOTAL STAFF',totalMembers)}${card('OWNER SEATS',shops.reduce((s,x)=>s+n(x.owner_seats),0))}${card('USER SEATS',shops.reduce((s,x)=>s+n(x.user_seats),0))}</div><section class="panel"><div class="goldleaf-admin-head"><h2>Seat usage by shop</h2><button type="button" onclick="platformExportShopsCsv()">Export CSV</button></div>${shops.length?table(['Shop','Owner email','Owners used / allowed','Users used / allowed','Access'],shops.map(x=>[esc(x.shop_name),esc(x.email),n(x.owner_count)+' / '+n(x.owner_seats),n(x.member_count)+' / '+n(x.user_seats),platformModules(x)])):'<div class="empty">No registered shops yet.</div>'}</section>`;
+  const liveScreens = Array.isArray(window.platformActiveScreens) ? window.platformActiveScreens : [];
+  const shopNameById = new Map(shops.map(s => [s.id, s.shop_name]));
+  const screenCountByShop = new Map();
+  liveScreens.forEach(sc => screenCountByShop.set(sc.shop_id, (screenCountByShop.get(sc.shop_id) || 0) + 1));
+  return platformTop('Users & seats','Review shop owners, staff usage, live concurrent screens and Super Admin-controlled limits.')
+    + `<div class="cards platform-metrics">${card('LIVE SCREENS',liveScreens.length)}${card('TOTAL OWNERS',totalOwners)}${card('TOTAL STAFF',totalMembers)}${card('OWNER SEATS',shops.reduce((s,x)=>s+n(x.owner_seats),0))}${card('MAX SCREEN SEATS',shops.reduce((s,x)=>s+Math.max(1,n(x.user_seats)>0?n(x.user_seats):n(x.owner_seats)),0))}</div>`
+    + `<section class="panel"><div class="goldleaf-admin-head"><h2>Seat &amp; active screen limits by shop</h2><button type="button" onclick="platformExportShopsCsv()">Export CSV</button></div>${shops.length?table(['Shop','Owner email','Live screens / Allowed','Owners used / allowed','Users used / allowed','Access'],shops.map(x=>{const maxSc=Math.max(1,n(x.user_seats)>0?n(x.user_seats):n(x.owner_seats));const curSc=screenCountByShop.get(x.id)||0;return [esc(x.shop_name),esc(x.email),`<b style="color:${curSc>=maxSc?'#b45309':'#059669'}">${curSc} / ${maxSc}</b>`,n(x.owner_count)+' / '+n(x.owner_seats),n(x.member_count)+' / '+n(x.user_seats),platformModules(x)];})):'<div class="empty">No registered shops yet.</div>'}</section>`
+    + `<section class="panel"><div class="goldleaf-admin-head"><h2>Live open screens right now (${liveScreens.length})</h2><button type="button" onclick="platformRefresh(true)">↻ Refresh live screens</button></div>${liveScreens.length?table(['Shop','User Email','Device / App','Opened','Last Seen','Action'],liveScreens.map(sc=>[esc(shopNameById.get(sc.shop_id)||sc.shop_id),esc(sc.user_email||'-'),`${sc.app_type==='apk'?'📱':'💻'} ${esc(sc.device_label||'Browser')}`,platformDateTime(sc.created_at),platformDateTime(sc.last_seen_at),`<button type="button" class="platform-icon-action danger" title="Disconnect this screen" onclick="platformKickScreen('${esc(sc.screen_id)}')">✕</button>`])):'<div class="empty">No active shop screens open right now.</div>'}</section>`;
 }
 function platformPaymentsView(){
   const shops=goldleafAdminShops,paid=shops.filter(x=>n(x.payment_count)>0),total=shops.reduce((s,x)=>s+n(x.total_paid),0);
@@ -425,7 +434,10 @@ function platformShops() {
         : !st.hasWorkspace
           ? `<div class="platform-expiry-alert platform-expiry-warn"><b>Workspace approval needed.</b> Enable Retail, Wholesale, or both below and click <b>Save access &amp; seats</b>.</div>`
           : '';
-    return `<section class="panel platform-shop"><div class="goldleaf-admin-head"><div><h2>${esc(s.shop_name)}</h2><div>${esc(s.email)} · ${esc(s.phone)}</div><div class="muted">GST ${esc(s.gst_number)} · ${esc(s.address)}</div></div><span class="pill ${pillClass}">${esc(pillLabel)}</span></div><p>Registered ${platformDate(s.created_at)} · Expires <b>${platformDateTime(s.expires_at)}</b>${st.isExpired ? ' (EXPIRED)' : ''} · ${platformModules(s)} · ${s.payment_count > 0 ? 'Paid ' + rateMoney(s.total_paid) : 'No payment recorded'}</p>${alertHtml}<form onsubmit="platformSaveAccess(event)"><input type="hidden" name="shop_id" value="${s.id}"><div class="grid"><div class="field wide" style="grid-column:1/-1"><label>Allowed workspaces &amp; modules</label>${platformAccessFields(s)}</div><div class="field"><label>Account status<select name="status">${['trial','active','expired','suspended'].map(v=>`<option ${v===s.subscription_status?'selected':''}>${v}</option>`).join('')}</select></label></div>${platformExtendSelectHtml(s, st.isExpired)}${platformInput('User seats','user_seats','number',s.user_seats,'min="0" step="1" required')}${platformInput('Owner seats','owner_seats','number',s.owner_seats,'min="1" step="1" required')}</div><div class="right"><button class="primary">Save access &amp; seats</button></div></form><div class="platform-shop-actions"><form onsubmit="platformRenew(event)"><input type="hidden" name="shop_id" value="${s.id}"><label>Quick renew subscription<select name="plan">${platformPlanOptions(s.plan)}</select></label><button>Apply renewal</button></form><form onsubmit="platformRecordPayment(event)"><input type="hidden" name="shop_id" value="${s.id}"><label>Received payment · ₹<input name="amount" type="number" min=".01" step=".01" required></label><label>Receipt / reference<input name="reference" maxlength="160" required></label><button>Record received payment</button></form></div></section>`;
+    const liveShopScreens = (Array.isArray(window.platformActiveScreens) ? window.platformActiveScreens : []).filter(sc => sc.shop_id === s.id);
+    const maxShopScreens = Math.max(1, n(s.user_seats) > 0 ? n(s.user_seats) : n(s.owner_seats));
+    const screenBadge = `<span class="pill ${liveShopScreens.length >= maxShopScreens ? 'platform-pill-warn' : 'platform-pill-ok'}" style="font-size:11px">🖥️ Live Screens: ${liveShopScreens.length} / ${maxShopScreens}</span>${liveShopScreens.length > 0 ? ` <button type="button" style="min-height:26px;padding:2px 8px;font-size:11px" onclick="platformKickShopScreens('${s.id}','${esc(s.shop_name)}')">Disconnect screens</button>` : ''}`;
+    return `<section class="panel platform-shop"><div class="goldleaf-admin-head"><div><h2>${esc(s.shop_name)}</h2><div>${esc(s.email)} · ${esc(s.phone)}</div><div class="muted">GST ${esc(s.gst_number)} · ${esc(s.address)}</div></div><span class="pill ${pillClass}">${esc(pillLabel)}</span></div><p>Registered ${platformDate(s.created_at)} · Expires <b>${platformDateTime(s.expires_at)}</b>${st.isExpired ? ' (EXPIRED)' : ''} · ${platformModules(s)} · ${s.payment_count > 0 ? 'Paid ' + rateMoney(s.total_paid) : 'No payment recorded'} · ${screenBadge}</p>${alertHtml}<form onsubmit="platformSaveAccess(event)"><input type="hidden" name="shop_id" value="${s.id}"><div class="grid"><div class="field wide" style="grid-column:1/-1"><label>Allowed workspaces &amp; modules</label>${platformAccessFields(s)}</div><div class="field"><label>Account status<select name="status">${['trial','active','expired','suspended'].map(v=>`<option ${v===s.subscription_status?'selected':''}>${v}</option>`).join('')}</select></label></div>${platformExtendSelectHtml(s, st.isExpired)}${platformInput('Max Users / Active Screens','user_seats','number',s.user_seats,'min="1" step="1" required title="Maximum simultaneous screens (web or mobile app) allowed for this shop; extra screens show Subscription Needed"')}${platformInput('Owner seats','owner_seats','number',s.owner_seats,'min="1" step="1" required')}</div><div class="right"><button class="primary">Save access &amp; seats</button></div></form><div class="platform-shop-actions"><form onsubmit="platformRenew(event)"><input type="hidden" name="shop_id" value="${s.id}"><label>Quick renew subscription<select name="plan">${platformPlanOptions(s.plan)}</select></label><button>Apply renewal</button></form><form onsubmit="platformRecordPayment(event)"><input type="hidden" name="shop_id" value="${s.id}"><label>Received payment · ₹<input name="amount" type="number" min=".01" step=".01" required></label><label>Receipt / reference<input name="reference" maxlength="160" required></label><button>Record received payment</button></form></div></section>`;
   }).join('') || '<section class="panel empty">No shop registrations yet. Share the signup link from your Dashboard.</section>');
 }
 async function platformMutation(name, args, message) {
@@ -575,7 +587,7 @@ const platformOriginalDash=window.dash;
 window.dash=function(){
   let html=platformOriginalDash().replace(/<section class="panel goldleaf-plan-card">[\s\S]*?<\/section>/g,'');
   if(session&&goldleafContext){
-    const c=goldleafContext,text=[c.shop_name,c.plan+' · '+c.subscription_status,'Expires '+platformDate(c.expires_at),'Access: '+platformModules(c),Number(c.owner_seats||1)+' owner / '+Number(c.user_seats??1)+' user',c.plan_description,c.plan_price!=null?rateMoney(c.plan_price):'Contact Super Admin for pricing'].filter(Boolean).join('  ·  ');
+    const c=goldleafContext,maxSc=Math.max(1,Number(c.user_seats)>0?Number(c.user_seats):Number(c.owner_seats||1)),curSc=window.glScreenState?.activeCount||1,text=[c.shop_name,c.plan+' · '+c.subscription_status,'Expires '+platformDate(c.expires_at),'Access: '+platformModules(c),`Screens: ${curSc}/${maxSc} (extra screens need subscription)`,c.plan_description,c.plan_price!=null?rateMoney(c.plan_price):'Contact Super Admin for pricing'].filter(Boolean).join('  ·  ');
     html+='<div class="platform-subscription-runner" role="note" aria-label="Shop subscription" tabindex="0"><span class="subscription-readable">'+esc(text)+'</span><div class="subscription-ticker" aria-hidden="true" style="--ticker-duration:'+Math.max(28,Math.ceil(text.length/4))+'s"><span>'+esc(text)+'</span><span>'+esc(text)+'</span></div></div>';
   }
   return html;
@@ -620,6 +632,22 @@ window.render=function(){
     if(platformLoadedUser!==session.user.id){platformLoadedUser=session.user.id;if(goldleafContext.is_super_admin)platformPage='Dashboard';else{platformPage='';let saved=null;try{saved=JSON.parse(localStorage.getItem(platformViewStateKey())||'null')}catch{}if(saved&&['retail','wholesale'].includes(saved.workspaceMode)&&goldleafContext[saved.workspaceMode+'_enabled']){workspaceMode=saved.workspaceMode;if(typeof saved.page==='string'&&saved.page.length<80)page=saved.page;if(saved.retailSection)localStorage.setItem('goldleaf-retail-section',saved.retailSection)}else if(goldleafContext.retail_enabled&&!goldleafContext.wholesale_enabled)workspaceMode='retail';else if(goldleafContext.wholesale_enabled)workspaceMode='wholesale';}if(!goldleafContext.is_super_admin)window.history.replaceState(null,'',platformLink());}
     if(goldleafContext.is_super_admin){if(!platformPage)platformPage='Dashboard';platformNav(platformPage);let html=platformPage==='Shops & access'?platformShops():platformPage==='Create shop'?platformCreateShop():platformPage==='Users & seats'?platformUsersView():platformPage==='Roles & permissions'?platformRolesView():platformPage==='Payments'?platformPaymentsView():platformPage==='Subscription plans'?platformPlansView():platformPage==='Shared rates'?platformTop('Shared rates','Save rates here to update every shop’s Rate Book.')+rateBookView().replace(/^[\s\S]*?<\/header>/,''):platformPage==='Audit & security'?platformAuditView():platformPage==='Platform reports'?platformReportsView():platformDashboard();document.getElementById('app').innerHTML=html+(platformError?'<section class="panel" role="alert">'+esc(platformError)+'</section>':'')+'<footer class="app-version">Goldleaf v'+(window.GOLDLEAF_VERSION||'2.17.0')+'</footer>';return;}
     if(!goldleafContext.is_super_admin&&(!goldleafContext.has_access||!goldleafContext.retail_enabled&&!goldleafContext.wholesale_enabled)){document.getElementById('nav').innerHTML='<button class="active">My subscription</button><button onclick="platformRefresh(true)">Refresh access</button><button onclick="platformSignOut()">Sign out</button>';document.getElementById('app').innerHTML=platformTop(goldleafContext.has_access?'Waiting for workspace approval':'Subscription needs renewal',goldleafContext.shop_name)+`<section class="panel"><h2>${esc(goldleafContext.plan)} plan</h2><p>Expires ${platformDateTime(goldleafContext.expires_at)} · Status: <b>${esc(goldleafContext.subscription_status||'trial')}</b> · Workspaces: <b>${platformModules(goldleafContext)}</b></p><p>${esc(goldleafContext.plan_description||'')}</p><p>${goldleafContext.has_access?'Your shop is registered. Super Admin will enable Retail, Wholesale, or both.':'Your records remain saved. Ask Super Admin to extend validity / apply renewal (changing Account status without extending the expiry date will still show expired).'}</p><div class="platform-subscription"><button type="button" class="primary" onclick="platformRefresh(true)">↻ Refresh access</button><a href="mailto:gengadharan28@gmail.com">Contact Super Admin</a></div></section>`;return;}
+    if(!goldleafContext.is_super_admin && window.glScreenState && window.glScreenState.checked && !window.glScreenState.allowed){
+      const st = window.glScreenState;
+      const listHtml = (st.screens || []).map((sc, idx) => `<li style="padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px"><span><b>Screen #${idx + 1}</b> · ${sc.app_type === 'apk' ? '📱 Android App' : '💻 Web Browser'} (${esc(sc.device_label || 'Device')}) · ${esc(sc.user_email || '')}</span><span class="muted">Active ${platformDateTime(sc.last_seen_at)}</span></li>`).join('');
+      const reqSubject = encodeURIComponent(`Extra Screen Subscription Request — ${goldleafContext.shop_name || 'Shop'}`);
+      const reqBody = encodeURIComponent(`Hello Super Admin,\n\nWe need extra concurrent screens for ${goldleafContext.shop_name || 'our shop'}.\nCurrent allowed screens: ${st.maxScreens}\nCurrently open screens: ${st.activeCount}\nPlease upgrade our screen subscription.\n`);
+      document.getElementById('nav').innerHTML='<button class="active">🔒 Screen Limit</button><button onclick="glClaimScreenSlot(true)">↻ Check Free Slot</button><button onclick="platformSignOut()">↪ Sign out</button>';
+      document.getElementById('app').innerHTML = platformTop('Extra Screen Subscription Needed', goldleafContext.shop_name)
+        + `<section class="panel" style="border-left:4px solid #d97706">`
+        + `<h2 style="margin-top:0;color:#b45309">🔒 Screen Limit Reached (${st.activeCount} / ${st.maxScreens} Screens Active)</h2>`
+        + `<p style="font-size:14px;line-height:1.55">Your current plan allows only <b>${st.maxScreens} active screen${st.maxScreens === 1 ? '' : 's'}</b> at the same time on website or mobile app. <b>Every extra screen requires an additional screen subscription.</b></p>`
+        + `<p class="muted">To continue on this device, either close one of the active screens below and tap <b>Check Free Slot</b>, or contact Super Admin to add more screens to your subscription.</p>`
+        + (listHtml ? `<div style="margin:14px 0"><div style="font-size:12px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Currently Open Screens (${st.activeCount})</div><ul style="list-style:none;padding:0;margin:0">${listHtml}</ul></div>` : '')
+        + `<div class="platform-subscription" style="margin-top:16px"><button type="button" class="primary" onclick="glClaimScreenSlot(true)">↻ Check Free Slot</button><a class="button" style="display:inline-flex;align-items:center;padding:8px 14px;border-radius:8px;border:1px solid #059669;background:#ecfdf5;color:#065f46;font-weight:700;text-decoration:none" href="mailto:gengadharan28@gmail.com?subject=${reqSubject}&body=${reqBody}">📞 Request Extra Screen Subscription</a><button type="button" class="platform-sign-out" onclick="platformSignOut()">↪ Sign out</button></div>`
+        + `</section>`;
+      return;
+    }
     if(!goldleafContext.is_super_admin&&!goldleafContext[workspaceMode+'_enabled']){workspaceMode=goldleafContext.retail_enabled?'retail':'wholesale';page='Dashboard';}
   }
   platformBaseRender();
@@ -728,7 +756,7 @@ window.pullCloud=async function(){
     if(!goldleafContext?.shop_id&&!goldleafContext?.is_super_admin)throw new Error('This login does not have a shop. Contact Super Admin.');
     const needsLedger=goldleafContext.has_access&&(goldleafContext.retail_enabled||goldleafContext.wholesale_enabled);
     const adminRequests=goldleafContext.is_super_admin
-      ? Promise.all([client.rpc('goldleaf_admin_list_shops'),client.rpc('goldleaf_admin_list_onboarding'),client.rpc('goldleaf_list_plans'),client.from('goldleaf_jewel_loan_access').select('shop_id,enabled'),client.rpc('goldleaf_sri_renuga_portal_access')])
+      ? Promise.all([client.rpc('goldleaf_admin_list_shops'),client.rpc('goldleaf_admin_list_onboarding'),client.rpc('goldleaf_list_plans'),client.from('goldleaf_jewel_loan_access').select('shop_id,enabled'),client.rpc('goldleaf_sri_renuga_portal_access'),client.rpc('goldleaf_admin_list_screens')])
       : Promise.resolve(null);
     const [shared,response,adminResponses]=await Promise.all([
       client.rpc('goldleaf_get_shared_rates'),
@@ -737,7 +765,8 @@ window.pullCloud=async function(){
     ]);
     if(adminResponses){
       platformSetupSecurityRealtime();
-      const [shops,onboarding,plans,loanAccess,customerAccess]=adminResponses;
+      const [shops,onboarding,plans,loanAccess,customerAccess,activeScreensRes]=adminResponses;
+      if(!activeScreensRes?.error && Array.isArray(activeScreensRes?.data)) window.platformActiveScreens = activeScreensRes.data;
       if(!platformCustomerAppSaving&&typeof customerAccess?.data?.enabled==='boolean')platformCustomerAppEnabled=customerAccess.data.enabled;
       for(const result of [shops,onboarding,plans])if(result.error)throw result.error;
       [goldleafAdminShops,platformInvites,platformPlans]=[shops,onboarding,plans].map(result=>result.data||[]);
@@ -761,7 +790,8 @@ window.pullCloud=async function(){
     }else if(previous?.retail_enabled!==goldleafContext.retail_enabled||previous?.wholesale_enabled!==goldleafContext.wholesale_enabled){db=Object.assign(init(),remote.payload||{});localStorage.removeItem(V2_CLOUD_PENDING_KEY);}
     else if(!unchangedHydrated){const pending=localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1';db=v2MergeCloudLedgers(remote.payload,db,pending);if(JSON.stringify(db.retailDocuments||[])!==JSON.stringify(remote.payload?.retailDocuments||[])||JSON.stringify(db.retailSuppliers||[])!==JSON.stringify(remote.payload?.retailSuppliers||[])||JSON.stringify(db.wholesaleLots||[])!==JSON.stringify(remote.payload?.wholesaleLots||[])||JSON.stringify(db.wholesalePacketSales||[])!==JSON.stringify(remote.payload?.wholesalePacketSales||[]))localStorage.setItem(V2_CLOUD_PENDING_KEY,'1');}
     ensureExtendedData();db.sharedRates=shared.data||{};if(typeof glApplySharedOrShopRates==='function')glApplySharedOrShopRates(db.sharedRates);else db.rates=goldleafContext?.shared_rates_enabled!==false?Object.assign({},db.sharedRates):(db.shopRates?.enabled?Object.assign({},db.shopRates):db.rates);if(goldleafContext?.shared_rates_enabled===false && db.shopRates?.enabled && Number(db.shopRates.gold24)>0){try{localStorage.setItem('goldleaf-cached-public-rates',JSON.stringify(db.shopRates));}catch{}}v2LastCloudUpdatedAt=remote.updated_at||'';platformStoreLedger();platformWriteContextCache();platformError='';
-    setCloudStatus(localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1'?'Entry saved here · waiting to sync':'Cloud · '+goldleafContext.shop_name);if(resetApplied||(!unchangedHydrated&&!v2HasFocusedEdit())||!previous||previous.retail_enabled!==goldleafContext.retail_enabled||previous.wholesale_enabled!==goldleafContext.wholesale_enabled||previous.jewel_loan_enabled!==goldleafContext.jewel_loan_enabled)render();
+    if (!goldleafContext.is_super_admin && typeof window.glClaimScreenSlot === 'function') await window.glClaimScreenSlot(false);
+    setCloudStatus(localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1'?'Entry saved here · waiting to sync':'Cloud · '+goldleafContext.shop_name);if(resetApplied||(!unchangedHydrated&&!v2HasFocusedEdit())||!previous||previous.retail_enabled!==goldleafContext.retail_enabled||previous.wholesale_enabled!==goldleafContext.wholesale_enabled||previous.jewel_loan_enabled!==goldleafContext.jewel_loan_enabled||(window.glScreenState&&!window.glScreenState.allowed))render();
   }catch(error){platformError=error.message;window.v2LastSyncError=error.message;setCloudStatus('Cloud connection needs attention');if(!v2HasFocusedEdit())render();}
   finally{v2CloudBusy=false;}
 };
@@ -807,5 +837,101 @@ window.updateHistoryView=function(){return subscriptionFooterHistory().replace('
 const subscriptionFooterStyle=document.createElement('style');subscriptionFooterStyle.textContent='.platform-subscription-runner{max-width:100%;margin:18px 0 0;padding:7px 0;border-top:1px solid #d9d5cb;overflow:hidden;color:#686c64;font-size:10px;line-height:1.5;white-space:nowrap}.subscription-ticker{display:flex;width:max-content;animation:subscription-scroll var(--ticker-duration,40s) linear infinite}.subscription-ticker>span{flex-shrink:0;padding-right:60px}.platform-subscription-runner:hover .subscription-ticker,.platform-subscription-runner:focus .subscription-ticker{animation-play-state:paused}.subscription-readable{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}html[data-theme="dark"] .platform-subscription-runner{color:#b5b9b1;border-color:#454b45}@keyframes subscription-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}@media(prefers-reduced-motion:reduce){.platform-subscription-runner{overflow-x:auto}.subscription-ticker{animation:none}.subscription-ticker>span+span{display:none}}';document.head.append(subscriptionFooterStyle);
 const registrationActionStyle=document.createElement('style');registrationActionStyle.textContent='.platform-row-actions{display:flex;align-items:center;gap:6px;white-space:nowrap}.platform-icon-action{width:32px!important;height:32px!important;min-height:32px!important;padding:0!important;border-radius:9px!important;font-size:17px!important;display:inline-grid!important;place-items:center;background:#f7f3e9;color:#72562a;border-color:#dfd2b8}.platform-icon-action.danger{background:#fff2ef;color:#a23b32;border-color:#e4b8b2}.platform-dialog-backdrop{position:fixed;inset:0;z-index:500;background:rgba(15,25,21,.62);display:grid;place-items:center;padding:16px}.platform-dialog{width:min(680px,100%);max-height:90dvh;overflow:auto;background:var(--white);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 24px 80px rgba(0,0,0,.32)}.platform-dialog textarea{width:100%;min-height:88px;margin-top:6px}html[data-theme="dark"] .platform-icon-action{background:#302d25;color:#f1dca9;border-color:#5b523f}html[data-theme="dark"] .platform-icon-action.danger{background:#402523;color:#ffc2b9;border-color:#744943}@media(max-width:760px){.platform-row-actions{gap:4px}.platform-icon-action{width:29px!important;height:29px!important;min-height:29px!important;font-size:15px!important}.platform-dialog{padding:13px;border-radius:13px}}';document.head.append(registrationActionStyle);
 const platformLayoutStyle=document.createElement('style');platformLayoutStyle.textContent='.platform-metrics{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(145px,1fr))!important;gap:10px!important;margin:0 0 14px!important}.platform-metrics .card{min-width:0!important;min-height:74px!important;padding:12px 13px!important;border-radius:10px!important;overflow:hidden}.platform-metrics .card label{min-height:0!important;font-size:9px!important;line-height:1.25!important;letter-spacing:.035em!important;white-space:normal!important}.platform-metrics .card b,.platform-metrics .card:last-child b{font-size:18px!important;line-height:1.15!important;white-space:normal!important;overflow-wrap:anywhere}.platform-shop{padding:15px!important}.platform-shop .goldleaf-admin-head{gap:10px;align-items:flex-start}.platform-shop .goldleaf-admin-head h2{font-size:17px!important;margin:0 0 3px}.platform-shop>p{margin:8px 0;font-size:12px;line-height:1.45}.platform-shop .grid{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))!important;gap:9px!important}.platform-shop .field{min-width:0}.platform-shop .field label{font-size:10px}.platform-shop .field input,.platform-shop .field select{min-height:36px!important;font-size:12px!important}.platform-shop-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px!important;margin-top:12px!important;padding-top:12px!important}.platform-shop-actions form{display:grid!important;grid-template-columns:minmax(130px,1fr) auto;gap:8px!important;align-items:end}.platform-shop-actions label{min-width:0}.platform-shop-actions input,.platform-shop-actions select{width:100%;min-width:0}.platform-shop-actions button{white-space:nowrap}.platform-link{align-items:center}.platform-link input{min-height:38px}.main>.panel>.table,.main>.panel .table{max-width:100%;overflow-x:auto}.main>.panel table{width:100%}.main>.panel th,.main>.panel td{vertical-align:middle}.top{align-items:center}.top .header-actions{align-items:center}@media(min-width:1180px){.platform-metrics{grid-template-columns:repeat(6,minmax(0,1fr))!important}}@media(max-width:900px){.platform-metrics{grid-template-columns:repeat(3,minmax(0,1fr))!important}.platform-shop-actions{grid-template-columns:1fr!important}}@media(max-width:760px){.platform-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}.platform-metrics .card{min-height:72px!important;padding:10px!important}.platform-metrics .card label{font-size:8px!important}.platform-metrics .card b,.platform-metrics .card:last-child b{font-size:16px!important}.platform-shop{padding:11px!important}.platform-shop .goldleaf-admin-head{display:grid!important;grid-template-columns:minmax(0,1fr) auto}.platform-shop .goldleaf-admin-head>div{min-width:0;overflow-wrap:anywhere}.platform-shop .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}.platform-shop .field.wide{grid-column:1/-1}.platform-shop-actions form{grid-template-columns:1fr!important}.platform-shop-actions button{width:100%}.platform-checks{padding:6px 0!important;gap:10px!important;flex-wrap:wrap}.platform-checks input{width:17px!important;height:17px!important}.platform-expiry-alert{font-size:10px!important;padding:8px!important}.platform-link{display:grid!important;grid-template-columns:1fr 1fr!important}.platform-link input{grid-column:1/-1;min-width:0!important;width:100%}.platform-link button{width:100%!important}.top{padding:9px 10px!important;margin-bottom:9px!important}.top h1{font-size:17px!important}.top .muted{font-size:9px!important}.top .header-actions button{min-height:33px!important;padding:5px 8px!important;font-size:9px!important}}@media(max-width:390px){.platform-shop .grid{grid-template-columns:1fr!important}.platform-shop .field.wide{grid-column:auto}.platform-metrics .card b,.platform-metrics .card:last-child b{font-size:14px!important}}';document.head.append(platformLayoutStyle);
+
+// --- Concurrent Active Screen / Device Limit Enforcement (v2.20.4) ---
+window.platformActiveScreens = window.platformActiveScreens || [];
+window.glScreenState = window.glScreenState || { checked: false, allowed: true, activeCount: 0, maxScreens: 1, screens: [], screenId: '' };
+
+function glGetScreenId() {
+  try {
+    let id = sessionStorage.getItem('gl_active_screen_id');
+    if (!id) {
+      id = (typeof crypto !== 'undefined' && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : ('scr-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));
+      sessionStorage.setItem('gl_active_screen_id', id);
+    }
+    return id;
+  } catch (_) {
+    return 'scr-fallback-' + Math.random().toString(36).slice(2, 10);
+  }
+}
+
+function glGetScreenMeta() {
+  const ua = navigator.userAgent || '';
+  const isApk = /GoldleafAPK\/|; wv\)/i.test(ua) && /Android/i.test(ua);
+  const os = /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iOS' : /Windows/i.test(ua) ? 'Windows' : /Mac OS/i.test(ua) ? 'Mac' : 'Device';
+  const browser = isApk ? 'Goldleaf APK' : /Edg\//i.test(ua) ? 'Edge' : /Chrome\//i.test(ua) ? 'Chrome' : /Safari\//i.test(ua) ? 'Safari' : /Firefox\//i.test(ua) ? 'Firefox' : 'Browser';
+  return { appType: isApk ? 'apk' : 'web', deviceLabel: `${os} · ${browser}` };
+}
+
+window.glClaimScreenSlot = async function (forceRender = false) {
+  if (!session || !client || !goldleafContext?.shop_id || goldleafContext.is_super_admin || platformIsDemo()) return true;
+  const screenId = glGetScreenId();
+  const meta = glGetScreenMeta();
+  try {
+    const res = await client.rpc('goldleaf_claim_screen', {
+      p_shop_id: goldleafContext.shop_id,
+      p_screen_id: screenId,
+      p_device_label: meta.deviceLabel,
+      p_app_type: meta.appType
+    });
+    if (res.error || !res.data) return true;
+    const prevAllowed = window.glScreenState.allowed;
+    window.glScreenState = {
+      checked: true,
+      allowed: res.data.allowed !== false,
+      activeCount: Number(res.data.active_count || 0),
+      maxScreens: Number(res.data.max_screens || 1),
+      screens: Array.isArray(res.data.screens) ? res.data.screens : [],
+      screenId
+    };
+    if (forceRender || prevAllowed !== window.glScreenState.allowed) render();
+    return window.glScreenState.allowed;
+  } catch (_) {
+    return true;
+  }
+};
+
+window.glReleaseScreenSlot = async function () {
+  const screenId = window.glScreenState?.screenId || (() => { try { return sessionStorage.getItem('gl_active_screen_id'); } catch (_) { return ''; } })();
+  if (!screenId || !client || !session || platformIsDemo()) return;
+  try { await client.rpc('goldleaf_release_screen', { p_screen_id: screenId }); } catch (_) {}
+};
+
+window.platformKickScreen = async function (screenId) {
+  if (!screenId || !confirm('Disconnect this active screen immediately?')) return;
+  await platformMutation('goldleaf_admin_kick_screen', { p_screen_id: screenId, p_shop_id: null }, 'Screen disconnected.');
+};
+
+window.platformKickShopScreens = async function (shopId, shopName) {
+  if (!shopId || !confirm(`Disconnect ALL currently open screens for ${shopName}?`)) return;
+  await platformMutation('goldleaf_admin_kick_screen', { p_screen_id: null, p_shop_id: shopId }, `All active screens disconnected for ${shopName}.`);
+};
+
+if (!window.__glScreenHeartbeatStarted) {
+  window.__glScreenHeartbeatStarted = true;
+  setInterval(() => {
+    if (session && goldleafContext && !goldleafContext.is_super_admin && !platformIsDemo() && document.visibilityState === 'visible') {
+      window.glClaimScreenSlot(false);
+    }
+  }, 25000);
+  window.addEventListener('pagehide', () => {
+    try {
+      const screenId = sessionStorage.getItem('gl_active_screen_id');
+      if (!screenId || !session?.access_token || !db?.cloud?.url || !db?.cloud?.key || goldleafContext?.is_super_admin) return;
+      fetch(`${db.cloud.url.replace(/\/$/, '')}/rest/v1/rpc/goldleaf_release_screen`, {
+        method: 'POST',
+        keepalive: true,
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': db.cloud.key,
+          'Authorization': 'Bearer ' + session.access_token
+        },
+        body: JSON.stringify({ p_screen_id: screenId })
+      });
+    } catch (_) {}
+  });
+}
 
 

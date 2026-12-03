@@ -1,16 +1,16 @@
 {
-  "version": "2.20.3",
-  "build": "goldleaf-shell-v2470",
+  "version": "2.20.4",
+  "build": "goldleaf-shell-v2471",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Android App Auto-Fit Notch Fix + 1-Click In-App APK Update",
+  "title": "Super Admin Concurrent Screen Limit Enforcement + Extra Screen Subscription Lock",
   "highlights": [
-    "Android App Safe-Area Auto-Fit: Automatically adapts to every phone's top camera notch, punch-hole, status bar, bottom gesture bar, and keyboard (Android 7 to Android 15+)",
-    "1-Click In-App Android APK Update: Tap Update inside the existing app or Update Center to download and install the latest secure APK directly in-place without uninstalling",
-    "Settings → Backup & Restore (Drive / Local): 1-click Local JSON Backup & Restore, Save & Open Google Drive, optional Direct Google Drive OAuth Upload, and Backup History log",
-    "OS-Level FLAG_SECURE Screenshot & Screen-Recording Block + Real-Time Super Admin Security Breach Push Alerts"
+    "Strict Concurrent Active Screen Limit: If Super Admin sets Max Users / Active Screens = 2, only 2 screens (website tabs or Android APK devices) can open at the same time",
+    "Extra Screen Subscription Lock: Every extra screen beyond the allowed count displays an 'Extra Screen Subscription Needed' screen listing open devices and a 1-click subscription request",
+    "Super Admin Live Screen Monitor & 1-Click Disconnect: View live active screens per shop in Shops & Access and Users & Seats, and force-disconnect any screen immediately",
+    "Android App Safe-Area Auto-Fit (v2.20.3) + 1-Click In-App APK Update"
   ]
 }

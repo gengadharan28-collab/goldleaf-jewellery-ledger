@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.20.3';
-  const CURRENT_BUILD = 'goldleaf-shell-v2470';
+  const CURRENT_VERSION = '2.20.4';
+  const CURRENT_BUILD = 'goldleaf-shell-v2471';
   const CURRENT_DATE = '04 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
 
@@ -40,9 +40,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.20.3',
+      version: '2.20.4',
       date: '04 Dec 2026',
       tag: 'Current',
+      category: 'Security & Privacy',
+      title: 'Super Admin Concurrent Screen Limit Lock & Extra Screen Subscription Gate',
+      notes: [
+        'Enforced strict server-side concurrent screen limits (website + Android APK) based on Super Admin Max Users / Active Screens.',
+        'Any extra screen beyond the allowed count displays an Extra Screen Subscription Needed notice with active device list and 1-click subscription request.',
+        'Added live open screen monitoring and 1-click Force Disconnect controls in Super Admin (Shops & access + Users & seats).'
+      ]
+    },
+    {
+      version: '2.20.3',
+      date: '04 Dec 2026',
+      tag: 'Previous',
       category: 'Mobile & Android',
       title: 'Android App Auto-Fit Notch Fix + 1-Click In-App APK Update',
       notes: [
