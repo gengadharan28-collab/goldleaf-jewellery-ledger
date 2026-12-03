@@ -1,13 +1,13 @@
 {
-  "version": "2.19.1",
-  "build": "goldleaf-shell-v2462",
+  "version": "2.19.2",
+  "build": "goldleaf-shell-v2463",
   "releasedAt": "2026-12-03",
-  "title": "Mobile & Desktop PWA Push Notifications for Rate Reminders, Live Rate Updates & Alerts",
+  "title": "Allow zero-weight per-piece / fixed-amount items in Quotation Manual Mode (Save, PDF & WhatsApp)",
   "highlights": [
+    "Quotation Manual Mode: Items without weight (0.000 g) priced by Per-Piece / Fixed Making ₹ or Stone Amount ₹ now save, print PDF, and share on WhatsApp cleanly",
     "Mobile & Desktop PWA Push Notifications: Daily 11:00 AM / 6:00 PM Rate Reminder popups and live Board Rate updates now fire native device notifications with tap-to-open Rate Book",
     "1-Tap Enable Button: Added \"🔔 Enable Push Alerts\" toggle right inside Rate Book to activate notifications on your phone and laptop",
     "Action Icons (Option D): Upgraded all table & quotation action buttons across every module to circular solid color-coded gradient badges with bold filled white glyph SVGs",
-    "Dark Mode Contrast: Added crisp subtle border ring & elevation shadow on circular solid badges so every icon pops cleanly in both Light and Dark Mode",
-    "Login & Sign-up Page Dark Mode: Styled .c2-auth-card, live rate bar, tabs, inputs, buttons, and links for crisp dark atelier contrast (no more white card / white text)"
+    "Dark Mode Contrast: Added crisp subtle border ring & elevation shadow on circular solid badges so every icon pops cleanly in both Light and Dark Mode"
   ]
 }

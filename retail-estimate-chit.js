@@ -1192,8 +1192,10 @@ window.rcQuoteAddManualItem = function(){
   const valAdded = n(f.querySelector('[name="mValAdded"]').value);
   const huid = f.querySelector('[name="mHuid"]').value.trim();
 
-  if(!prod || gross <= 0 || rate <= 0){
-    return say('Please enter Product, gross weight (>0) and rate per gram.');
+  const hasWeight = gross > 0 && rate > 0;
+  const hasPieceAmt = gross <= 0 && (mcRate > 0 || stoneAmt > 0);
+  if(!prod || (!hasWeight && !hasPieceAmt)){
+    return say('Enter Product name and either Gross Weight + Rate, or Per-Piece / Fixed Making or Stone Amount.');
   }
 
   const item = {
@@ -1464,7 +1466,7 @@ function rcQuoteForm(){
       +'<label style="font-size:11px">Purity %<input name="mPurity" type="number" min="1" max="100" step=".01" value="92" oninput="rcManualPurityChange(this)"></label>'
       +'<label style="font-size:11px">Product Name *<input name="mProduct" list="rcQuoteProdList" placeholder="Ring, Chain..."></label>'
       +'<label style="font-size:11px">HUID<input name="mHuid" placeholder="Alphanumeric"></label>'
-      +'<label style="font-size:11px">Gross Wt (g) *<input name="mGross" type="number" min="0" step=".001" placeholder="0.000"></label>'
+      +'<label style="font-size:11px">Gross Wt (g) <small class="muted">(opt for /pc)</small><input name="mGross" type="number" min="0" step=".001" placeholder="0.000"></label>'
       +'<label style="font-size:11px">Stone Wt (g)<input name="mStoneWt" type="number" min="0" step=".001" value="0"></label>'
       +'<label style="font-size:11px">Stone Amt ₹<input name="mStoneAmt" type="number" min="0" step=".01" value="0"></label>'
       +'<label style="font-size:11px">Wastage %<div style="display:flex"><select name="mWstMode" style="width:38px"><option value="percent">%</option><option value="grams">g</option></select><input name="mWst" type="number" min="0" step=".01" value="0"></div></label>'
@@ -1881,17 +1883,22 @@ function rcEstimateRead(form){
   };
 }
 
+function rcQuoteItemValid(x){
+  if(!x || !String(x.product||'').trim()) return false;
+  const isSil = String(x.metalType||'').toLowerCase()==='silver' || String(x.product||'').toLowerCase().includes('silver');
+  const pVal = isSil ? (n(x.purity)||92.5) : n(x.purity);
+  const hasWeight = n(x.netWeight) > 0 && n(x.rate) > 0 && pVal >= 1 && pVal <= 100;
+  const hasPieceAmount = n(x.netWeight) <= 0 && (n(x.subtotal) > 0 || n(x.makingTotal) > 0 || n(x.makingRate) > 0 || n(x.stoneAmount) > 0 || n(x.otherAmount) > 0);
+  return hasWeight || hasPieceAmount;
+}
+
 window.rcSaveEstimate = function(e){
   e.preventDefault();
   const f = e.target;
   if(!f.reportValidity()) return;
   const d = rcEstimateRead(f);
-  if(!d.customerId || !d.items.length || d.items.some(x=>{
-    const isSil = (x.metalType==='Silver')||String(x.product||'').toLowerCase().includes('silver');
-    const pVal = isSil ? (n(x.purity)||92.5) : n(x.purity);
-    return !x.product || x.netWeight<=0 || x.rate<=0 || pVal<1 || pVal>100;
-  })){
-    return say('Complete the customer and each item, including product, positive net weight, and rate.');
+  if(!d.customerId || !d.items.length || d.items.some(x => !rcQuoteItemValid(x))){
+    return say('Complete the customer and each item (product + either weight & rate, or per-piece / fixed amount).');
   }
   if(d.discount < 0 || d.discount > d.discountBase + .001){
     return say('Discount cannot exceed net payable before discount.');
@@ -2009,7 +2016,7 @@ window.rcViewEstimate = function(forcedTemplate=null){
   const f = document.getElementById('rcEstimateForm');
   if(!f?.reportValidity()) return;
   const q = rcEstimateRead(f);
-  if(!q.customerId || q.items.some(x=>!x.product || x.netWeight<=0)){
+  if(!q.customerId || q.items.some(x=>!rcQuoteItemValid(x))){
     return say('Complete the customer and jewellery items before viewing PDF.');
   }
   const cfg = pdfConfig('retail');
@@ -2029,7 +2036,7 @@ window.rcPrintEstimate = function(forcedTemplate){
   const f = document.getElementById('rcEstimateForm');
   if(!f) return say('Open a quotation first.');
   const q = rcEstimateRead(f);
-  if(!q.customerId || !q.items?.length || q.items.some(x=>!x.product || x.netWeight<=0)){
+  if(!q.customerId || !q.items?.length || q.items.some(x=>!rcQuoteItemValid(x))){
     f.reportValidity?.();
     return say('Complete the customer and jewellery items before viewing PDF.');
   }
@@ -2086,7 +2093,7 @@ function rcQuoteWhatsAppText(q,c){
 window.rcShareQuoteWhatsApp = function(id){
   const q=id?rcDocs('retail-estimate').find(x=>x.id===id):rcEstimateRead(document.getElementById('rcEstimateForm'));
   if(!q)return say('Quotation not found.');
-  if(!q.customerId||!q.items?.length||q.items.some(item=>!item.product||n(item.netWeight)<=0))return say('Select a customer and complete the jewellery items first.');
+  if(!q.customerId||!q.items?.length||q.items.some(item=>!rcQuoteItemValid(item)))return say('Select a customer and complete the jewellery items first.');
   const customer=account(q.customerId,'customer');
   const raw=String(customer?.whatsapp||customer?.phone||'').replace(/\D/g,'');
   const phone=raw.length===10?'91'+raw:raw;
