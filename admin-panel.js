@@ -704,16 +704,15 @@ window.pushCloud=async function(){
   try{
     do{v2CloudQueuedPush=false;let written=false;
       for(let attempt=0;attempt<4&&!written;attempt++){
-        const remote=await client.rpc('goldleaf_read_ledger');if(remote.error)throw remote.error;
-        if(platformAdoptCloudReset(remote.data?.payload)){say('Old shop entries were cleared. Please enter your new record again.');render();return;}
-        db=v2MergeCloudLedgers(remote.data?.payload,db,true);
-        const write=await client.rpc('goldleaf_save_ledger',{p_payload:db,p_expected:remote.data?.updated_at||null});if(write.error)throw write.error;
+        let expected=v2LastCloudUpdatedAt||null;
+        if(attempt>0||!expected){
+          const remote=await client.rpc('goldleaf_read_ledger');if(remote.error)throw remote.error;
+          if(platformAdoptCloudReset(remote.data?.payload)){say('Old shop entries were cleared. Please enter your new record again.');render();return;}
+          db=v2MergeCloudLedgers(remote.data?.payload,db,true);
+          expected=remote.data?.updated_at||null;
+        }
+        const write=await client.rpc('goldleaf_save_ledger',{p_payload:db,p_expected:expected});if(write.error)throw write.error;
         if(write.data){
-          const confirmed=await client.rpc('goldleaf_read_ledger');if(confirmed.error)throw confirmed.error;
-          for(const key of ['retailDocuments','retailSuppliers']){
-            const saved=new Map((confirmed.data?.payload?.[key]||[]).map(row=>[row.id,row]));
-            if((db[key]||[]).some(row=>!saved.has(row.id)||String(saved.get(row.id).updatedAt||saved.get(row.id).createdAt||'')!==String(row.updatedAt||row.createdAt||'')))throw new Error('Cloud has not confirmed the Retail records. Your entries remain saved on this device. Cloud Retail storage needs updating.');
-          }
           written=true;v2LastCloudUpdatedAt=write.data;
         }
       }

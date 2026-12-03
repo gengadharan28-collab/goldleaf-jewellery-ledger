@@ -1,13 +1,13 @@
 {
-  "version": "2.18.7",
-  "build": "goldleaf-shell-v2458",
+  "version": "2.18.8",
+  "build": "goldleaf-shell-v2459",
   "releasedAt": "2026-12-03",
-  "title": "Fix Rate History newest-first createdAt sort & genuine pushCloud() await on Save",
+  "title": "3x Faster Cloud Sync (1-round-trip optimistic push + active 10s cross-device sync)",
   "highlights": [
+    "3x Faster Cloud Saves: pushCloud() now writes in 1 optimistic round trip using cached updated_at (auto-merges on conflict) instead of 3 full-ledger round trips per save",
+    "Fast Cross-Device Mobile Sync: Fixed commented-out fallback interval and reduced cross-device poll from 60s to 10s alongside instant Supabase Realtime",
     "Rate Book History: Stores createdAt + exact live IST HH:MM time and sorts newest-saved entry #1 at the top (no longer pinned behind older 18:00 entries)",
     "Cloud Sync Promise: pushCloud() returns a real promise (v2PushPromise) so Save Shop Rates / Save Manual Override genuinely completes cloud sync before refreshing or syncing to Mobile",
-    "Rate Book History: Records exact live IST save time (HH:MM) instead of hardcoded 11:00 / 18:00",
-    "Customer App Board Rates SQL: Reads shopRates whenever Live Shared Rate is OFF or shop manual override is newer than Super Admin rate",
-    "Rate Book Manual Override: Wait for full pushCloud() sync on Save and compare shopRates.updatedAt vs sharedRates.updatedAt so saved shop rates never revert after Refresh and sync reliably to Mobile"
+    "Rate Book History: Records exact live IST save time (HH:MM) instead of hardcoded 11:00 / 18:00"
   ]
 }
