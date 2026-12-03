@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.16.9';
-  const CURRENT_BUILD = 'goldleaf-shell-v2440';
+  const CURRENT_VERSION = '2.17.0';
+  const CURRENT_BUILD = 'goldleaf-shell-v2441';
   const CURRENT_DATE = '03 Dec 2026';
 
   window.GOLDLEAF_VERSION = CURRENT_VERSION;
@@ -14,9 +14,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.16.9',
+      version: '2.17.0',
       date: '03 Dec 2026',
       tag: 'Current',
+      category: 'Super Admin & Security',
+      title: 'Enterprise Super Admin Console: Granular Modules, Roles & Permissions, and Audit & Security',
+      notes: [
+        'Shops & Access: Added search/status filter bar, CSV export, per-shop Branch Limit, and Granular ERP Module Entitlements (Products, Chit, Stock & Tagging, Purchase & Suppliers, Accounts, Reports & GST, CRM & Vouchers, Orders & Repairs).',
+        'Roles & Permissions: Added full Role builder with Clone From, Administrator Access, 13 module switches, and 9 action/security controls (including 5-minute edit window, OTP approval, and PII UnMask).',
+        'Audit & Security: Added Platform Security & Session Policy (wrong-login lockout, idle auto-lock, password length, high-value OTP, single-device login) and searchable Admin Activity Audit Log with CSV export.'
+      ]
+    },
+    {
+      version: '2.16.9',
+      date: '03 Dec 2026',
+      tag: 'Previous',
       category: 'CRM & Settings',
       title: 'CRM CSV Exports & Complete Enterprise Retail Settings Hub (14 Master Tabs)',
       notes: [

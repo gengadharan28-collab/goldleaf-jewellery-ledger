@@ -1,8 +1,8 @@
 {
-  "version": "2.16.9",
-  "build": "goldleaf-shell-v2440",
+  "version": "2.17.0",
+  "build": "goldleaf-shell-v2441",
   "releasedAt": "2026-12-03",
-  "title": "Complete CRM Exports & Enterprise Retail Settings Hub (14 Master Tabs)",
+  "title": "Enterprise Super Admin Console: Granular Module Entitlements, Roles & Permissions, and Audit & Security",
   "highlights": [
     "Products (Group, Product, Model): Added search/filter/reset, CSV export, safe dependency-checked delete, Parent Group & HSN inheritance, Default Counter/Tray, HUID mandatory flag, Cost Structure shortcut, Live Tag Stock counts, and Model default MC",
     "Chit Management: Added auto-fill instalment/dues/maturity/passbook number on scheme select, real Cash/Bank ledger dropdown, 1-click Collect Due, WhatsApp updates & receipts, CSV export, and Chit Reports (11) shortcut",

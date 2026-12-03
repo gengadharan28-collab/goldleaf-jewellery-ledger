@@ -1,4 +1,4 @@
-const CACHE = 'goldleaf-shell-v2440';
+const CACHE = 'goldleaf-shell-v2441';
 const CORE_SHELL = [
   './',
   './index.html',
@@ -11,7 +11,7 @@ const CORE_SHELL = [
   './supabase.min.js?v=2.119.2',
   './qrcode.min.js?v=2.10.54',
   './app-v2.js?v=2.12.12&delpay=1&sr=1',
-  './admin-panel.js?v=2.14.2&cloudfix=6&loanaccess=5&customerapp=3',
+  './admin-panel.js?v=2.17.0&cloudfix=6&loanaccess=5&customerapp=3',
   './erp-ui.js?v=2.16.0&clean=7&tamil=5',
   './retail-sales.js?v=2.16.0&termsfilter=1&srfull=4&customersearch=1&cashchange=1',
   './retail-purchases.js?v=2.16.5&rcmhistory=1&payment=34',
@@ -23,7 +23,7 @@ const CORE_SHELL = [
   './retail-groups-accounts.js?v=2.16.9&compactroof=1&srfull=2&supplierledger=34',
   './retail-all-reports.js?v=2.16.8&reportsroof=2&srfull=1',
   './retail-jewel-loan.js?v=10&loanfix=4',
-  './gl-update-center.js?v=2.16.9',
+  './gl-update-center.js?v=2.17.0',
   './ng-engine/main.js?v=2429',
   './ng-engine/styles.css?v=2429'
 ];

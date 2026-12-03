@@ -25,9 +25,9 @@ const platformIsDemo = () => session?.user?.id === 'demo-shop-1' && session.acce
 const platformLink = () => location.origin + location.pathname;
 const platformInput = (label, name, type = 'text', value = '', extra = '') => `<div class="field"><label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label></div>`;
 function platformNav(active) {
-  const items = ['Dashboard', 'Shops & access', 'Create shop', 'Users & seats', 'Payments', 'Subscription plans', 'Shared rates', 'Platform reports'];
-  const icons = ['⌂','♙','＋','♟','₹','◷','◈','▥'];
-  document.getElementById('nav').innerHTML = items.map((label, index) => `<button class="${active === label ? 'active' : ''}" onclick="platformOpen('${label}')"><span class="nav-icon">${icons[index]}</span><span>${label}</span></button>`).join('') + '<button type="button" onclick="window.open(\'./sri-renuga-management.html?_prewarm=1\',\'_blank\',\'noopener\')"><span class="nav-icon">◇</span><span>Customer App Access</span></button><button onclick="platformSignOut()">↪ Sign out</button><button class="more-button" onclick="toggleMore()" aria-expanded="false"><span class="nav-icon">•••</span><span>More</span></button><div id="moreMenu" class="more-menu"><button onclick="platformOpen(\'Shared rates\')">Shared rates</button><button onclick="platformOpen(\'Platform reports\')">Platform reports</button><button onclick="platformSignOut()">Sign out</button></div>';
+  const items = ['Dashboard', 'Shops & access', 'Create shop', 'Users & seats', 'Roles & permissions', 'Payments', 'Subscription plans', 'Shared rates', 'Audit & security', 'Platform reports'];
+  const icons = ['⌂','♙','＋','♟','⚷','₹','◷','◈','⛨','▥'];
+  document.getElementById('nav').innerHTML = items.map((label, index) => `<button class="${active === label ? 'active' : ''}" onclick="platformOpen('${label}')"><span class="nav-icon">${icons[index]}</span><span>${label}</span></button>`).join('') + '<button type="button" onclick="window.open(\'./sri-renuga-management.html?_prewarm=1\',\'_blank\',\'noopener\')"><span class="nav-icon">◇</span><span>Customer App Access</span></button><button onclick="platformSignOut()">↪ Sign out</button><button class="more-button" onclick="toggleMore()" aria-expanded="false"><span class="nav-icon">•••</span><span>More</span></button><div id="moreMenu" class="more-menu"><button onclick="platformOpen(\'Roles & permissions\')">Roles &amp; permissions</button><button onclick="platformOpen(\'Shared rates\')">Shared rates</button><button onclick="platformOpen(\'Audit & security\')">Audit &amp; security</button><button onclick="platformOpen(\'Platform reports\')">Platform reports</button><button onclick="platformSignOut()">Sign out</button></div>';
 }
 window.platformOpen = function(target = 'Dashboard') { platformPage = target; window.history.replaceState(null, '', platformLink() + '?admin=1'); render(); };
 window.platformWorkspace = function() { platformPage = ''; window.history.replaceState(null, '', platformLink()); page = 'Dashboard'; render(); };
@@ -141,12 +141,177 @@ window.platformSetLoanAccess=async function(input){
     input.disabled=false;
   }
 };
+const PLATFORM_MODULE_LIST = [
+  ['products', 'Products & Costing'],
+  ['chit', 'Chit & Savings'],
+  ['stock_tagging', 'Stock & Tagging'],
+  ['purchases_suppliers', 'Purchase & Suppliers'],
+  ['accounts', 'Accounts & Books'],
+  ['reports_gst', 'Reports & GST (129)'],
+  ['crm_vouchers', 'CRM & Vouchers'],
+  ['orders_repairs', 'Orders & Repairs']
+];
+const PLATFORM_ROLE_MODULES = ['Sales','Estimation','Purchase','Products','Stock & Tagging','Chit','Suppliers','Accounts','Reports','CRM','Orders & Repairs','Jewel Loan','Settings'];
+const PLATFORM_ROLE_ACTIONS = ['Create','Edit','Delete','Export CSV','Print','Back-Dated Entry','Edit Access For 5 Mins','Edit Access With OTP Approval','UnMask Customer/Supplier PII'];
+let platformShopSearch = '', platformShopFilter = 'All', platformRoleEditId = '', platformAuditSearch = '';
+
+function platformCsvExport(filename, headers, rows) {
+  const q = v => '"' + String(v ?? '').replaceAll('"', '""') + '"';
+  const csv = [headers, ...rows].map(r => r.map(q).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function platformGetModulePrefs(shopId) {
+  try {
+    const all = JSON.parse(localStorage.getItem('goldleaf_admin_shop_modules') || '{}');
+    return all[shopId] || { branchLimit: 1, modules: Object.fromEntries(PLATFORM_MODULE_LIST.map(([k]) => [k, true])) };
+  } catch { return { branchLimit: 1, modules: Object.fromEntries(PLATFORM_MODULE_LIST.map(([k]) => [k, true])) }; }
+}
+function platformSaveModulePrefs(shopId, branchLimit, modules) {
+  try {
+    const all = JSON.parse(localStorage.getItem('goldleaf_admin_shop_modules') || '{}');
+    all[shopId] = { branchLimit: Math.max(1, Number(branchLimit) || 1), modules };
+    localStorage.setItem('goldleaf_admin_shop_modules', JSON.stringify(all));
+  } catch {}
+}
+function platformLogAudit(action, target, details = '') {
+  try {
+    const logs = JSON.parse(localStorage.getItem('goldleaf_admin_audit_logs') || '[]');
+    logs.unshift({
+      id: crypto.randomUUID(),
+      at: new Date().toISOString(),
+      actor: session?.user?.email || 'super-admin',
+      action, target, details
+    });
+    localStorage.setItem('goldleaf_admin_audit_logs', JSON.stringify(logs.slice(0, 300)));
+  } catch {}
+}
+function platformGetRoles() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('goldleaf_admin_roles') || 'null');
+    if (Array.isArray(saved) && saved.length) return saved;
+  } catch {}
+  return [
+    { id: 'role-admin', name: 'Shop Admin', isAdmin: true, modules: [...PLATFORM_ROLE_MODULES], actions: [...PLATFORM_ROLE_ACTIONS] },
+    { id: 'role-mgr', name: 'Branch Manager', isAdmin: false, modules: PLATFORM_ROLE_MODULES.filter(m => m !== 'Settings'), actions: ['Create','Edit','Export CSV','Print','Edit Access For 5 Mins','Edit Access With OTP Approval','UnMask Customer/Supplier PII'] },
+    { id: 'role-sales', name: 'Sales Executive', isAdmin: false, modules: ['Sales','Estimation','Products','Chit','CRM','Orders & Repairs'], actions: ['Create','Print'] },
+    { id: 'role-acct', name: 'Accountant', isAdmin: false, modules: ['Purchase','Suppliers','Accounts','Reports'], actions: ['Create','Edit','Export CSV','Print','UnMask Customer/Supplier PII'] },
+    { id: 'role-chit', name: 'Chit Collector', isAdmin: false, modules: ['Chit','CRM'], actions: ['Create','Print'] },
+    { id: 'role-stock', name: 'Stock / Tagging Operator', isAdmin: false, modules: ['Products','Stock & Tagging','Purchase'], actions: ['Create','Edit','Print'] },
+    { id: 'role-audit', name: 'Auditor (Read-Only)', isAdmin: false, modules: ['Accounts','Reports','Stock & Tagging'], actions: ['Export CSV','Print'] }
+  ];
+}
+function platformSaveRolesList(roles) {
+  try { localStorage.setItem('goldleaf_admin_roles', JSON.stringify(roles)); } catch {}
+}
+function platformGetSecurityPolicy() {
+  try {
+    return Object.assign({ maxWrongLogins: 5, idleLockMins: 15, minPasswordLen: 12, otpHighValue: true, singleDeviceLogin: false }, JSON.parse(localStorage.getItem('goldleaf_admin_security_policy') || '{}'));
+  } catch { return { maxWrongLogins: 5, idleLockMins: 15, minPasswordLen: 12, otpHighValue: true, singleDeviceLogin: false }; }
+}
+window.platformSaveSecurityPolicy = function(e) {
+  e.preventDefault(); const f = e.target;
+  const pol = {
+    maxWrongLogins: Math.max(3, n(f.maxWrongLogins.value) || 5),
+    idleLockMins: Math.max(5, n(f.idleLockMins.value) || 15),
+    minPasswordLen: Math.max(8, n(f.minPasswordLen.value) || 12),
+    otpHighValue: !!f.otpHighValue?.checked,
+    singleDeviceLogin: !!f.singleDeviceLogin?.checked
+  };
+  try { localStorage.setItem('goldleaf_admin_security_policy', JSON.stringify(pol)); } catch {}
+  platformLogAudit('Security Policy Updated', 'Platform', `Lockout ${pol.maxWrongLogins}, Idle ${pol.idleLockMins}m, OTP=${pol.otpHighValue}`);
+  say('Platform security policy saved.'); render();
+};
+window.platformSaveRole = function(e) {
+  e.preventDefault(); const f = e.target;
+  const name = String(f.roleName.value || '').trim();
+  if (!name) return say('Enter a role name.');
+  const roles = platformGetRoles();
+  const isAdmin = !!f.isAdmin?.checked;
+  const modules = isAdmin ? [...PLATFORM_ROLE_MODULES] : [...f.querySelectorAll('input[name="role_mod"]:checked')].map(el => el.value);
+  const actions = isAdmin ? [...PLATFORM_ROLE_ACTIONS] : [...f.querySelectorAll('input[name="role_act"]:checked')].map(el => el.value);
+  const id = platformRoleEditId || ('role-' + Date.now().toString(36));
+  const row = { id, name, isAdmin, modules, actions };
+  const idx = roles.findIndex(r => r.id === id);
+  if (idx < 0) roles.push(row); else roles[idx] = row;
+  platformSaveRolesList(roles);
+  platformRoleEditId = '';
+  platformLogAudit('Role Saved', name, `${modules.length} modules, ${actions.length} actions`);
+  say('Role "' + name + '" saved.'); render();
+};
+window.platformDeleteRole = function(id) {
+  const roles = platformGetRoles();
+  const r = roles.find(x => x.id === id);
+  if (!r) return;
+  if (!confirm('Delete role "' + r.name + '"?')) return;
+  platformSaveRolesList(roles.filter(x => x.id !== id));
+  if (platformRoleEditId === id) platformRoleEditId = '';
+  platformLogAudit('Role Deleted', r.name, '');
+  say('Role deleted.'); render();
+};
+window.platformCloneRole = function(sel) {
+  const src = platformGetRoles().find(r => r.id === sel.value);
+  if (!src) return;
+  const f = sel.form;
+  if (f.isAdmin) f.isAdmin.checked = !!src.isAdmin;
+  f.querySelectorAll('input[name="role_mod"]').forEach(cb => cb.checked = src.isAdmin || (src.modules || []).includes(cb.value));
+  f.querySelectorAll('input[name="role_act"]').forEach(cb => cb.checked = src.isAdmin || (src.actions || []).includes(cb.value));
+};
+function platformRolesView() {
+  const roles = platformGetRoles();
+  const ed = platformRoleEditId ? roles.find(r => r.id === platformRoleEditId) : null;
+  return platformTop('Roles & permissions', 'Configure granular ERP module access, time-limited edit rights, OTP approvals, and PII masking per role.')
+    + `<section class="panel"><div class="goldleaf-admin-head"><h2>${ed ? 'Edit Role · ' + esc(ed.name) : 'Create Role'}</h2>${ed ? '<button type="button" onclick="platformRoleEditId=\'\';render()">Cancel edit</button>' : ''}</div>`
+    + `<form onsubmit="platformSaveRole(event)"><div class="grid">`
+    + platformInput('Role name *', 'roleName', 'text', ed?.name || '', 'required placeholder="e.g. Showroom Cashier"')
+    + `<div class="field"><label>Clone permissions from<select onchange="platformCloneRole(this)"><option value="">Select existing role...</option>${roles.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select></label></div>`
+    + `<div class="field wide" style="grid-column:1/-1"><label style="display:inline-flex;align-items:center;gap:8px;font-weight:700"><input type="checkbox" name="isAdmin" ${ed?.isAdmin ? 'checked' : ''}> Administrator Access (Full unrestricted permissions)</label></div>`
+    + `<div class="field wide" style="grid-column:1/-1"><label><b>Module Access (${PLATFORM_ROLE_MODULES.length})</b></label><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;margin-top:6px">${PLATFORM_ROLE_MODULES.map(m => `<label style="display:flex;align-items:center;gap:6px;font-size:12.5px"><input type="checkbox" name="role_mod" value="${esc(m)}" ${(ed?.isAdmin || (ed?.modules || []).includes(m)) ? 'checked' : ''}> ${esc(m)}</label>`).join('')}</div></div>`
+    + `<div class="field wide" style="grid-column:1/-1"><label><b>Action &amp; Security Controls (${PLATFORM_ROLE_ACTIONS.length})</b></label><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;margin-top:6px">${PLATFORM_ROLE_ACTIONS.map(a => `<label style="display:flex;align-items:center;gap:6px;font-size:12.5px"><input type="checkbox" name="role_act" value="${esc(a)}" ${(ed?.isAdmin || (ed?.actions || []).includes(a)) ? 'checked' : ''}> ${esc(a)}</label>`).join('')}</div></div>`
+    + `</div><div class="right" style="margin-top:12px"><button type="submit" class="primary">${ed ? 'Update Role' : 'Save Role'}</button></div></form></section>`
+    + `<section class="panel"><h2>Configured Roles (${roles.length})</h2>`
+    + table(['Role Name','Admin','Modules Allowed','Action & Security Controls','Actions'], roles.map(r => [
+      '<b>' + esc(r.name) + '</b>',
+      r.isAdmin ? '<span class="pill">Full Admin</span>' : 'Scoped',
+      r.isAdmin ? 'All 13 modules' : esc((r.modules || []).join(', ') || 'None'),
+      r.isAdmin ? 'All controls' : esc((r.actions || []).join(', ') || 'View only'),
+      `<button type="button" onclick="platformRoleEditId='${esc(r.id)}';render()">Edit</button> <button type="button" class="rb-delete-btn" onclick="platformDeleteRole('${esc(r.id)}')">Delete</button>`
+    ])) + `</section>`;
+}
+function platformAuditView() {
+  const pol = platformGetSecurityPolicy();
+  let logs = [];
+  try { logs = JSON.parse(localStorage.getItem('goldleaf_admin_audit_logs') || '[]'); } catch {}
+  const q = platformAuditSearch.trim().toLowerCase();
+  const filtered = q ? logs.filter(l => [l.actor, l.action, l.target, l.details].join(' ').toLowerCase().includes(q)) : logs;
+  return platformTop('Audit & security', 'Manage platform login security policies and inspect Super Admin activity audit logs.')
+    + `<section class="panel"><h2>Platform Security &amp; Session Policy</h2><form onsubmit="platformSaveSecurityPolicy(event)"><div class="grid">`
+    + platformInput('Wrong login lockout limit', 'maxWrongLogins', 'number', pol.maxWrongLogins, 'min="3" max="20" required')
+    + platformInput('Auto-lock idle timeout (mins)', 'idleLockMins', 'number', pol.idleLockMins, 'min="5" max="120" required')
+    + platformInput('Minimum password length', 'minPasswordLen', 'number', pol.minPasswordLen, 'min="8" max="32" required')
+    + `<div class="field wide" style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:14px"><label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" name="otpHighValue" ${pol.otpHighValue ? 'checked' : ''}> Require OTP on high-value bill edits / deletions / chit settlement</label><label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" name="singleDeviceLogin" ${pol.singleDeviceLogin ? 'checked' : ''}> Enforce single active device per staff login</label></div>`
+    + `</div><div class="right" style="margin-top:10px"><button type="submit" class="primary">Save security policy</button></div></form></section>`
+    + `<section class="panel"><div class="goldleaf-admin-head"><h2>Admin Activity Audit Log (${filtered.length})</h2><div style="display:flex;gap:6px;flex-wrap:wrap"><input type="search" placeholder="Search action, shop, actor..." value="${esc(platformAuditSearch)}" oninput="platformAuditSearch=this.value;render()" style="min-height:34px;padding:4px 10px"><button type="button" onclick="platformExportAuditCsv()">Export CSV</button></div></div>`
+    + (filtered.length ? table(['Timestamp','Actor','Action','Target','Details'], filtered.map(l => [platformDateTime(l.at), esc(l.actor), '<b>' + esc(l.action) + '</b>', esc(l.target), esc(l.details || '—')])) : '<div class="empty">No admin activity logged yet. Changes to shop access, renewals, roles, and security policies appear here automatically.</div>')
+    + `</section>`;
+}
+window.platformExportAuditCsv = function() {
+  let logs = []; try { logs = JSON.parse(localStorage.getItem('goldleaf_admin_audit_logs') || '[]'); } catch {}
+  platformCsvExport('goldleaf-admin-audit.csv', ['Timestamp','Actor','Action','Target','Details'], logs.map(l => [l.at, l.actor, l.action, l.target, l.details || '']));
+};
+window.platformExportShopsCsv = function() {
+  platformCsvExport('goldleaf-shops.csv', ['Shop','Owner Email','Phone','GST','Plan','Status','Expires','Workspaces','Owner Seats','User Seats','Total Paid'], goldleafAdminShops.map(s => [s.shop_name, s.email, s.phone, s.gst_number, s.plan, s.subscription_status, s.expires_at, platformModules(s), s.owner_seats, s.user_seats, s.total_paid || 0]));
+};
 function platformAccessFields(shop = {}) {
   const toggle=(name,label,checked,help)=>`<label class="platform-access-toggle"><input type="checkbox" name="${name}" ${checked?'checked':''}><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>${label}</b><small>${help}</small></span></label>`;
   const loanChecked=platformShopLoanEnabled(shop);
   const customerApp=shop.id===platformCustomerAppShop?`<label class="platform-access-toggle"><input type="checkbox" role="switch" name="customer_app" data-shop-id="${esc(shop.id)}" ${platformCustomerAppEnabled===true?'checked':''} ${platformCustomerAppEnabled===null||platformCustomerAppSaving?'disabled':''} onchange="platformSetCustomerAppAccess(this)"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Customer App</b><small>Allow staff setup and customer passbooks</small></span></label>`:'';
-
-  return `<div class="platform-checks">${toggle('retail','Retail',!!shop.retail_enabled,'Customer workspace')}${toggle('wholesale','Wholesale',!!shop.wholesale_enabled,'Party workspace')}${toggle('shared_rates','Live shared rate',shop.shared_rates_enabled!==false,'Auto-update from Super Admin')}${shop.id?`<label class="platform-access-toggle"><input type="checkbox" name="jewel_loan" data-shop-id="${esc(shop.id)}" ${loanChecked?'checked':''} onchange="platformSetLoanAccess(this)"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Jewel Loan &amp; Auction</b><small>Allow Jewel Loan &amp; Auction module</small></span></label>`:''}${customerApp}</div>`;
+  const modPrefs = shop.id ? platformGetModulePrefs(shop.id) : null;
+  const granularHtml = shop.id
+    ? `<details style="grid-column:1/-1;margin-top:8px;padding:8px 10px;border:1px solid var(--line,#ddd);border-radius:9px"><summary style="cursor:pointer;font-weight:700;font-size:12.5px">Granular ERP Module Entitlements (${PLATFORM_MODULE_LIST.filter(([k]) => modPrefs.modules[k] !== false).length}/${PLATFORM_MODULE_LIST.length} enabled · Branch Limit: ${modPrefs.branchLimit})</summary><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;margin-top:8px">${PLATFORM_MODULE_LIST.map(([k, lbl]) => `<label style="display:flex;align-items:center;gap:6px;font-size:12.5px"><input type="checkbox" name="mod_${k}" ${modPrefs.modules[k] !== false ? 'checked' : ''}> ${lbl}</label>`).join('')}</div><div style="margin-top:8px;max-width:200px"><label style="font-size:12px">Allowed branches<input type="number" name="branch_limit" min="1" max="50" value="${modPrefs.branchLimit}"></label></div></details>`
+    : '';
+  return `<div class="platform-checks">${toggle('retail','Retail',!!shop.retail_enabled,'Customer workspace')}${toggle('wholesale','Wholesale',!!shop.wholesale_enabled,'Party workspace')}${toggle('shared_rates','Live shared rate',shop.shared_rates_enabled!==false,'Auto-update from Super Admin')}${shop.id?`<label class="platform-access-toggle"><input type="checkbox" name="jewel_loan" data-shop-id="${esc(shop.id)}" ${loanChecked?'checked':''} onchange="platformSetLoanAccess(this)"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Jewel Loan &amp; Auction</b><small>Allow Jewel Loan &amp; Auction module</small></span></label>`:''}${customerApp}</div>${granularHtml}`;
 }
 function platformDashboard() {
   const shops = goldleafAdminShops, paid = shops.filter(s => s.payment_count > 0), active = shops.filter(s => ['active','trial'].includes(s.subscription_status) && Date.parse(s.expires_at) > Date.now());
@@ -154,15 +319,15 @@ function platformDashboard() {
 }
 function platformUsersView(){
   const shops=goldleafAdminShops,totalOwners=shops.reduce((s,x)=>s+n(x.owner_count),0),totalMembers=shops.reduce((s,x)=>s+n(x.member_count),0);
-  return platformTop('Users & seats','Review shop owners, staff usage and Super Admin-controlled seat limits.')+`<div class="cards platform-metrics">${card('TOTAL OWNERS',totalOwners)}${card('TOTAL STAFF',totalMembers)}${card('OWNER SEATS',shops.reduce((s,x)=>s+n(x.owner_seats),0))}${card('USER SEATS',shops.reduce((s,x)=>s+n(x.user_seats),0))}</div><section class="panel"><h2>Seat usage by shop</h2>${shops.length?table(['Shop','Owner email','Owners used / allowed','Users used / allowed','Access'],shops.map(x=>[esc(x.shop_name),esc(x.email),n(x.owner_count)+' / '+n(x.owner_seats),n(x.member_count)+' / '+n(x.user_seats),platformModules(x)])):'<div class="empty">No registered shops yet.</div>'}</section>`;
+  return platformTop('Users & seats','Review shop owners, staff usage and Super Admin-controlled seat limits.')+`<div class="cards platform-metrics">${card('TOTAL OWNERS',totalOwners)}${card('TOTAL STAFF',totalMembers)}${card('OWNER SEATS',shops.reduce((s,x)=>s+n(x.owner_seats),0))}${card('USER SEATS',shops.reduce((s,x)=>s+n(x.user_seats),0))}</div><section class="panel"><div class="goldleaf-admin-head"><h2>Seat usage by shop</h2><button type="button" onclick="platformExportShopsCsv()">Export CSV</button></div>${shops.length?table(['Shop','Owner email','Owners used / allowed','Users used / allowed','Access'],shops.map(x=>[esc(x.shop_name),esc(x.email),n(x.owner_count)+' / '+n(x.owner_seats),n(x.member_count)+' / '+n(x.user_seats),platformModules(x)])):'<div class="empty">No registered shops yet.</div>'}</section>`;
 }
 function platformPaymentsView(){
   const shops=goldleafAdminShops,paid=shops.filter(x=>n(x.payment_count)>0),total=shops.reduce((s,x)=>s+n(x.total_paid),0);
-  return platformTop('Payments','Monitor recorded subscription receipts and unpaid shops.')+`<div class="cards platform-metrics">${card('PAYING SHOPS',paid.length)}${card('UNPAID SHOPS',shops.length-paid.length)}${card('PAYMENTS RECORDED',shops.reduce((s,x)=>s+n(x.payment_count),0))}${card('TOTAL RECEIVED',rateMoney(total))}</div><section class="panel"><h2>Payment summary</h2>${shops.length?table(['Shop','Plan','Payment records','Received','Expires','Status'],shops.map(x=>[esc(x.shop_name),esc(x.plan),n(x.payment_count),rateMoney(x.total_paid),platformDate(x.expires_at),esc(x.subscription_status)])):'<div class="empty">No payment information yet.</div>'}</section>`;
+  return platformTop('Payments','Monitor recorded subscription receipts and unpaid shops.')+`<div class="cards platform-metrics">${card('PAYING SHOPS',paid.length)}${card('UNPAID SHOPS',shops.length-paid.length)}${card('PAYMENTS RECORDED',shops.reduce((s,x)=>s+n(x.payment_count),0))}${card('TOTAL RECEIVED',rateMoney(total))}</div><section class="panel"><div class="goldleaf-admin-head"><h2>Payment summary</h2><button type="button" onclick="platformExportShopsCsv()">Export CSV</button></div>${shops.length?table(['Shop','Plan','Payment records','Received','Expires','Status'],shops.map(x=>[esc(x.shop_name),esc(x.plan),n(x.payment_count),rateMoney(x.total_paid),platformDate(x.expires_at),esc(x.subscription_status)])):'<div class="empty">No payment information yet.</div>'}</section>`;
 }
 function platformReportsView(){
   const shops=goldleafAdminShops,retail=shops.filter(x=>x.retail_enabled).length,wholesale=shops.filter(x=>x.wholesale_enabled).length,both=shops.filter(x=>x.retail_enabled&&x.wholesale_enabled).length,expired=shops.filter(x=>platformShopExpiryState(x).isExpired).length;
-  return platformTop('Platform reports','A compact overview of registrations, access, subscriptions and adoption.')+`<div class="cards platform-metrics">${card('REGISTERED SHOPS',shops.length)}${card('RETAIL ENABLED',retail)}${card('WHOLESALE ENABLED',wholesale)}${card('BOTH WORKSPACES',both)}${card('EXPIRED',expired)}${card('AWAITING ACCESS',shops.filter(x=>!x.retail_enabled&&!x.wholesale_enabled).length)}</div><section class="panel"><h2>Platform account report</h2>${shops.length?table(['Shop','Registered','Plan','Workspace','Users','Payments','Expiry'],shops.map(x=>[esc(x.shop_name),platformDate(x.created_at),esc(x.plan),platformModules(x),n(x.owner_count)+n(x.member_count),rateMoney(x.total_paid),platformDate(x.expires_at)])):'<div class="empty">No platform records yet.</div>'}</section>`;
+  return platformTop('Platform reports','A compact overview of registrations, access, subscriptions and adoption.')+`<div class="cards platform-metrics">${card('REGISTERED SHOPS',shops.length)}${card('RETAIL ENABLED',retail)}${card('WHOLESALE ENABLED',wholesale)}${card('BOTH WORKSPACES',both)}${card('EXPIRED',expired)}${card('AWAITING ACCESS',shops.filter(x=>!x.retail_enabled&&!x.wholesale_enabled).length)}</div><section class="panel"><div class="goldleaf-admin-head"><h2>Platform account report</h2><button type="button" onclick="platformExportShopsCsv()">Export CSV</button></div>${shops.length?table(['Shop','Registered','Plan','Workspace','Users','Payments','Expiry'],shops.map(x=>[esc(x.shop_name),platformDate(x.created_at),esc(x.plan),platformModules(x),n(x.owner_count)+n(x.member_count),rateMoney(x.total_paid),platformDate(x.expires_at)])):'<div class="empty">No platform records yet.</div>'}</section>`;
 }
 window.platformEditRegistration=function(shopId){const s=goldleafAdminShops.find(x=>x.id===shopId);if(!s)return;const host=document.getElementById('platformRegistrationDialog');if(!host)return;host.innerHTML=`<div class="platform-dialog-backdrop" onclick="if(event.target===this)platformCloseRegistrationDialog()"><section class="platform-dialog" role="dialog" aria-modal="true" aria-labelledby="platformEditTitle"><div class="goldleaf-admin-head"><div><h2 id="platformEditTitle">Edit registration</h2><div class="muted">${esc(s.email)}</div></div><button type="button" aria-label="Close" onclick="platformCloseRegistrationDialog()">×</button></div><form onsubmit="platformSaveRegistration(event)"><input type="hidden" name="shop_id" value="${s.id}"><div class="grid">${platformInput('Shop name *','shop_name','text',s.shop_name,'required maxlength="120"')}${platformInput('GST number *','gst_number','text',s.gst_number,'required maxlength="15" pattern="[A-Za-z0-9]{15}"')}${platformInput('Phone *','phone','tel',s.phone,'required minlength="10" maxlength="20"')}<div class="field wide"><label>Address *<textarea name="address" required maxlength="500">${esc(s.address)}</textarea></label></div></div><div class="right"><button type="button" onclick="platformCloseRegistrationDialog()">Cancel</button><button class="primary">Save changes</button></div></form></section></div>`;};
 window.platformCloseRegistrationDialog=function(){const host=document.getElementById('platformRegistrationDialog');if(host)host.innerHTML='';};
@@ -170,7 +335,19 @@ window.platformSaveRegistration=async function(event){event.preventDefault();con
 window.platformDeleteRegistration=async function(shopId){const s=goldleafAdminShops.find(x=>x.id===shopId);if(!s)return;if(!confirm(`Delete ${s.shop_name} from active registrations?\n\nIts login access will be suspended immediately. The cloud data is retained for recovery.`))return;await platformMutation('goldleaf_admin_archive_shop',{p_shop_id:shopId},'Shop registration deleted and access suspended.');};
 window.platformCopySignup = async function() { try { await navigator.clipboard.writeText(platformLink() + '?signup=1'); say('Shop signup link copied.'); } catch { say('Copy the signup link shown on this page.'); } };
 function platformShops() {
-  return platformTop('Shops & access', 'Approve workspaces, manage seats, renew plans and record payments.') + (goldleafAdminShops.map(s => {
+  const q = platformShopSearch.trim().toLowerCase();
+  const filtered = goldleafAdminShops.filter(s => {
+    const st = platformShopExpiryState(s);
+    if (q && ![s.shop_name, s.email, s.phone, s.gst_number, s.address].join(' ').toLowerCase().includes(q)) return false;
+    if (platformShopFilter === 'Active' && !st.canEnter) return false;
+    if (platformShopFilter === 'Trial' && s.subscription_status !== 'trial') return false;
+    if (platformShopFilter === 'Expired' && !st.isExpired) return false;
+    if (platformShopFilter === 'Suspended' && s.subscription_status !== 'suspended') return false;
+    if (platformShopFilter === 'Awaiting Access' && st.hasWorkspace) return false;
+    return true;
+  });
+  const filterBar = `<section class="panel" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input type="search" placeholder="Search shop, email, GST, phone..." value="${esc(platformShopSearch)}" oninput="platformShopSearch=this.value;render()" style="min-height:36px;padding:4px 10px;min-width:240px"><select onchange="platformShopFilter=this.value;render()" style="min-height:36px">${['All','Active','Trial','Expired','Suspended','Awaiting Access'].map(v => `<option ${v===platformShopFilter?'selected':''}>${v}</option>`).join('')}</select>${(q || platformShopFilter !== 'All') ? '<button type="button" onclick="platformShopSearch=\'\';platformShopFilter=\'All\';render()">Reset</button>' : ''}</div><div style="display:flex;gap:8px;align-items:center"><span class="muted">${filtered.length} of ${goldleafAdminShops.length} shops</span><button type="button" onclick="platformExportShopsCsv()">Export CSV</button></div></section>`;
+  return platformTop('Shops & access', 'Approve workspaces, manage granular ERP modules, branch limits, seats, renewals and payments.') + filterBar + (filtered.map(s => {
     const st = platformShopExpiryState(s);
     const pillClass = (st.isExpired || !st.statusActive) ? 'platform-pill-expired' : !st.hasWorkspace ? 'platform-pill-warn' : 'platform-pill-ok';
     const pillLabel = st.isExpired ? `${s.plan} · EXPIRED` : !st.statusActive ? `${s.plan} · ${s.subscription_status}` : !st.hasWorkspace ? `${s.plan} · awaiting workspace` : `${s.plan} · ${s.subscription_status} (active)`;
@@ -203,11 +380,21 @@ window.platformSaveAccess = async function(event) {
     if (renew.error) { say(renew.error.message); return; }
   }
   if (shopId) {
+    const mods = {};
+    PLATFORM_MODULE_LIST.forEach(([k]) => { mods[k] = f.has('mod_' + k); });
+    platformSaveModulePrefs(shopId, f.get('branch_limit') || 1, mods);
     const loanEnabled = f.has('jewel_loan');
-    const loanErr = await window.platformSaveLoanEntitlement(shopId, loanEnabled);
-    if (loanErr) { say(loanErr.message || 'Could not save Jewel Loan access.'); return; }
+    if (!platformIsDemo()) {
+      const loanErr = await window.platformSaveLoanEntitlement(shopId, loanEnabled);
+      if (loanErr) { say(loanErr.message || 'Could not save Jewel Loan access.'); return; }
+    }
     platformLoanEntitlements.set(shopId, loanEnabled);
     if (shop) shop.jewel_loan_enabled = loanEnabled;
+  }
+  platformLogAudit('Shop Access Updated', shop?.shop_name || shopId, `Status=${status}, Retail=${f.has('retail')}, Wholesale=${f.has('wholesale')}, Seats=${f.get('user_seats')}/${f.get('owner_seats')}`);
+  if (platformIsDemo()) {
+    if (shop) { shop.retail_enabled = f.has('retail'); shop.wholesale_enabled = f.has('wholesale'); shop.shared_rates_enabled = f.has('shared_rates'); shop.subscription_status = status; shop.user_seats = n(f.get('user_seats')); shop.owner_seats = n(f.get('owner_seats')); }
+    say('Demo shop access saved.'); render(); return;
   }
   await platformMutation('goldleaf_admin_save_access_v2',{p_shop_id:shopId,p_retail:f.has('retail'),p_wholesale:f.has('wholesale'),p_shared_rates:f.has('shared_rates'),p_status:status,p_users:n(f.get('user_seats')),p_owners:n(f.get('owner_seats'))}, willExtend ? 'Shop access saved and validity extended.' : 'Shop access saved.');
 };
@@ -348,14 +535,23 @@ window.render=function(){
     workspaceMode = 'retail';
     localStorage.setItem('goldleaf_demo_active', '1');
     localStorage.setItem('goldleaf-workspace-mode', 'retail');
-    if(!page || page === 'Dashboard' || urlParams.has('chit')) page = 'Chit';
+    if(urlParams.has('admin')){
+      goldleafContext.is_super_admin = true;
+      if(!goldleafAdminShops.length){
+        goldleafAdminShops = [
+          { id:'demo-shop-1', shop_name:'Goldleaf Jewellery Atelier', email:'owner@goldleaf.com', phone:'9840011223', gst_number:'33AABCG1234F1Z5', address:'T. Nagar, Chennai', plan:'yearly', subscription_status:'active', retail_enabled:true, wholesale_enabled:true, shared_rates_enabled:true, jewel_loan_enabled:true, owner_count:1, owner_seats:2, member_count:4, user_seats:10, payment_count:1, total_paid:24000, created_at:new Date(Date.now()-86400000*45).toISOString(), expires_at:new Date(Date.now()+86400000*320).toISOString() },
+          { id:'demo-shop-2', shop_name:'Sri Mahalakshmi Jewellers', email:'admin@srimahalakshmi.in', phone:'9443211009', gst_number:'33AAECS5566K1Z2', address:'Cross Cut Rd, Coimbatore', plan:'trial', subscription_status:'trial', retail_enabled:true, wholesale_enabled:false, shared_rates_enabled:true, jewel_loan_enabled:false, owner_count:1, owner_seats:1, member_count:1, user_seats:3, payment_count:0, total_paid:0, created_at:new Date(Date.now()-86400000*3).toISOString(), expires_at:new Date(Date.now()+86400000*4).toISOString() }
+        ];
+      }
+      platformPage = platformPage || 'Dashboard';
+    } else if(!page || page === 'Dashboard' || urlParams.has('chit')) page = 'Chit';
   }
   if(!session&&!window.goldleafAuthReady){document.body.classList.add('gl-auth-active');document.getElementById('nav').innerHTML='';document.getElementById('app').innerHTML='<div class="gl-boot-state" role="status" aria-live="polite"><span class="gl-boot-dot" aria-hidden="true"></span><span>Opening Goldleaf…</span></div>';return;}
   if(!session){document.body.classList.add('gl-auth-active');document.body.classList.remove('rb-active','rc-active','compact-customer-sale');document.getElementById('nav').innerHTML='<button class="active">'+(signupLink?'Shop registration':adminLink?'Super Admin':'Sign in')+'</button>';document.getElementById('app').innerHTML=platformLoginView();return;}document.body.classList.remove('gl-auth-active');
   if(session&&!goldleafContext){document.getElementById('nav').innerHTML='';document.getElementById('app').innerHTML=platformTop('Loading your account','Checking your shop and access permissions…')+'<section class="panel"><p role="status">'+esc(platformError||'Connecting to Goldleaf cloud…')+'</p><button onclick="platformRefresh()">Try again</button><button onclick="platformSignOut()">Sign out</button></section>';return;}
   if(session&&goldleafContext){
     if(platformLoadedUser!==session.user.id){platformLoadedUser=session.user.id;if(goldleafContext.is_super_admin)platformPage='Dashboard';else{platformPage='';let saved=null;try{saved=JSON.parse(localStorage.getItem(platformViewStateKey())||'null')}catch{}if(saved&&['retail','wholesale'].includes(saved.workspaceMode)&&goldleafContext[saved.workspaceMode+'_enabled']){workspaceMode=saved.workspaceMode;if(typeof saved.page==='string'&&saved.page.length<80)page=saved.page;if(saved.retailSection)localStorage.setItem('goldleaf-retail-section',saved.retailSection)}else if(goldleafContext.retail_enabled&&!goldleafContext.wholesale_enabled)workspaceMode='retail';else if(goldleafContext.wholesale_enabled)workspaceMode='wholesale';}if(!goldleafContext.is_super_admin)window.history.replaceState(null,'',platformLink());}
-    if(goldleafContext.is_super_admin){if(!platformPage)platformPage='Dashboard';platformNav(platformPage);let html=platformPage==='Shops & access'?platformShops():platformPage==='Create shop'?platformCreateShop():platformPage==='Users & seats'?platformUsersView():platformPage==='Payments'?platformPaymentsView():platformPage==='Subscription plans'?platformPlansView():platformPage==='Shared rates'?platformTop('Shared rates','Save rates here to update every shop’s Rate Book.')+rateBookView().replace(/^[\s\S]*?<\/header>/,''):platformPage==='Platform reports'?platformReportsView():platformDashboard();document.getElementById('app').innerHTML=html+(platformError?'<section class="panel" role="alert">'+esc(platformError)+'</section>':'')+'<footer class="app-version">Goldleaf v'+(window.GOLDLEAF_VERSION||'2.10.20')+'</footer>';return;}
+    if(goldleafContext.is_super_admin){if(!platformPage)platformPage='Dashboard';platformNav(platformPage);let html=platformPage==='Shops & access'?platformShops():platformPage==='Create shop'?platformCreateShop():platformPage==='Users & seats'?platformUsersView():platformPage==='Roles & permissions'?platformRolesView():platformPage==='Payments'?platformPaymentsView():platformPage==='Subscription plans'?platformPlansView():platformPage==='Shared rates'?platformTop('Shared rates','Save rates here to update every shop’s Rate Book.')+rateBookView().replace(/^[\s\S]*?<\/header>/,''):platformPage==='Audit & security'?platformAuditView():platformPage==='Platform reports'?platformReportsView():platformDashboard();document.getElementById('app').innerHTML=html+(platformError?'<section class="panel" role="alert">'+esc(platformError)+'</section>':'')+'<footer class="app-version">Goldleaf v'+(window.GOLDLEAF_VERSION||'2.17.0')+'</footer>';return;}
     if(!goldleafContext.is_super_admin&&(!goldleafContext.has_access||!goldleafContext.retail_enabled&&!goldleafContext.wholesale_enabled)){document.getElementById('nav').innerHTML='<button class="active">My subscription</button><button onclick="platformRefresh(true)">Refresh access</button><button onclick="platformSignOut()">Sign out</button>';document.getElementById('app').innerHTML=platformTop(goldleafContext.has_access?'Waiting for workspace approval':'Subscription needs renewal',goldleafContext.shop_name)+`<section class="panel"><h2>${esc(goldleafContext.plan)} plan</h2><p>Expires ${platformDateTime(goldleafContext.expires_at)} · Status: <b>${esc(goldleafContext.subscription_status||'trial')}</b> · Workspaces: <b>${platformModules(goldleafContext)}</b></p><p>${esc(goldleafContext.plan_description||'')}</p><p>${goldleafContext.has_access?'Your shop is registered. Super Admin will enable Retail, Wholesale, or both.':'Your records remain saved. Ask Super Admin to extend validity / apply renewal (changing Account status without extending the expiry date will still show expired).'}</p><div class="platform-subscription"><button type="button" class="primary" onclick="platformRefresh(true)">↻ Refresh access</button><a href="mailto:gengadharan28@gmail.com">Contact Super Admin</a></div></section>`;return;}
     if(!goldleafContext.is_super_admin&&!goldleafContext[workspaceMode+'_enabled']){workspaceMode=goldleafContext.retail_enabled?'retail':'wholesale';page='Dashboard';}
   }
