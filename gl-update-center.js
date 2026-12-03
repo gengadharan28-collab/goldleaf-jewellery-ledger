@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.19.2';
-  const CURRENT_BUILD = 'goldleaf-shell-v2463';
+  const CURRENT_VERSION = '2.19.3';
+  const CURRENT_BUILD = 'goldleaf-shell-v2464';
   const CURRENT_DATE = '03 Dec 2026';
 
   window.GOLDLEAF_VERSION = CURRENT_VERSION;
@@ -14,7 +14,7 @@
 
   const GL_RELEASES = [
     {
-      version: '2.19.2',
+      version: '2.19.3',
       date: '03 Dec 2026',
       tag: 'Current',
       category: 'Header & Rates',

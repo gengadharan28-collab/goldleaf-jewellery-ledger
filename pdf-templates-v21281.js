@@ -58,6 +58,7 @@ function pdfConfig(mode=pdfMode()){
     showGrossLess: true,
     showNetWeight: true,
     showWastage: true,
+    showWastageAmount: true,
     showRate: true,
     showMaking: true,
     showHuid: true,
@@ -144,6 +145,7 @@ function pdfSettingsPanel(){
     +'<label class="pdf-checkbox"><input type="checkbox" name="showGrossLess" '+(c.showGrossLess?'checked':'')+'> Gross Wt & Less Wt</label>'
     +'<label class="pdf-checkbox"><input type="checkbox" name="showNetWeight" '+(c.showNetWeight?'checked':'')+'> Net Gold / Silver Weight</label>'
     +'<label class="pdf-checkbox"><input type="checkbox" name="showWastage" '+(c.showWastage?'checked':'')+'> Wastage % & Wastage Wt</label>'
+    +'<label class="pdf-checkbox"><input type="checkbox" name="showWastageAmount" '+(c.showWastageAmount!==false?'checked':'')+'> Wastage Amount (₹ below Wst)</label>'
     +'<label class="pdf-checkbox"><input type="checkbox" name="showRate" '+(c.showRate!==false?'checked':'')+'> Metal Rate / Gram</label>'
     +'<label class="pdf-checkbox"><input type="checkbox" name="showMaking" '+(c.showMaking?'checked':'')+'> Making Charges / Labour</label>'
     +'<label class="pdf-checkbox"><input type="checkbox" name="showHuid" '+(c.showHuid?'checked':'')+'> HUID / Tag Barcode</label>'
@@ -260,6 +262,7 @@ function pdfReadSettingsForm(){
     showGrossLess: f.has('showGrossLess'),
     showNetWeight: f.has('showNetWeight'),
     showWastage: f.has('showWastage'),
+    showWastageAmount: f.has('showWastageAmount'),
     showRate: f.has('showRate'),
     showMaking: f.has('showMaking'),
     showHuid: f.has('showHuid'),
@@ -442,9 +445,9 @@ function pdfThermalMarkup(model,c,size='80mm'){
       ? '<div class="thermal-row thermal-rate-row"><span>Gold:'+(hdrGoldRate>0?pdfMoney(hdrGoldRate)+'/g':'—')+'</span><span class="thermal-right">Silver:'+(hdrSilverRate>0?pdfMoney(hdrSilverRate)+'/g':'—')+'</span></div>'
         +'<div class="thermal-row"><span>Date: '+esc(model.date)+'</span></div>'
         +(model.reference?'<div class="thermal-row"><span>Quotation No: '+esc(model.reference)+'</span></div>':'')
-        +'<div class="thermal-row"><span>'+esc(model.entityLabel||'Cust')+': '+esc(model.entityName)+'</span>'+(model.entityDetails?'<span>'+esc(model.entityDetails)+'</span>':'')+'</div>'
+        +'<div class="thermal-row"><span>'+esc(model.entityName||'')+'</span>'+(model.customerPhone?'<span class="thermal-right">'+esc(model.customerPhone)+'</span>':'')+'</div>'
       : '<div class="thermal-row"><span>Date: '+esc(model.date)+'</span><span>'+esc(model.reference||'')+'</span></div>'
-        +'<div class="thermal-row"><span>'+esc(model.entityLabel||'Cust')+': '+esc(model.entityName)+'</span>'+(model.entityDetails?'<span>'+esc(model.entityDetails)+'</span>':'')+'</div>'
+        +'<div class="thermal-row"><span>'+esc(model.entityName||'')+'</span>'+(model.customerPhone?'<span class="thermal-right">'+esc(model.customerPhone)+'</span>':'')+'</div>'
         +(model.validUntil ? '<div class="thermal-row thermal-bold"><span>ESTIMATE VALIDITY:</span><span>'+esc(model.validUntil)+'</span></div>' : ''))
     +singleDivHtml;
 
@@ -476,7 +479,7 @@ function pdfThermalMarkup(model,c,size='80mm'){
       if (showCol(c.showGrossLess, 'gross')) estCols.push({ lbl:'Gross', val:fmt(grossWt), fr:'1.05fr' });
       if (showCol(c.showGrossLess, 'less')) estCols.push({ lbl:'Less', val:fmt(lessWt), fr:'0.90fr' });
       if (showCol(c.showNetWeight, 'net')) estCols.push({ lbl:'Net', val:fmt(netWt), fr:'1.05fr' });
-      if (showCol(c.showWastage, 'wastage')) estCols.push({ lbl:'Wst', val:esc(wstLabel), sub:(wstAmt>0?esc(moneyShort(wstAmt)):''), fr:'1.00fr' });
+      if (showCol(c.showWastage, 'wastage')) estCols.push({ lbl:'Wst', val:esc(wstLabel), sub:(c.showWastageAmount!==false && wstAmt>0?esc(moneyShort(wstAmt)):''), fr:'1.00fr' });
       if (showCol(c.showRate, 'rate')) estCols.push({ lbl:'Rate', val:(rateVal>0?esc(moneyShort(rateVal)):'—'), fr:'1.05fr' });
       if (showCol(c.showMaking, 'making')) estCols.push({ lbl:'MC', val:(mcVal>0?esc(moneyShort(mcVal)):'₹0'), fr:'0.95fr' });
 
@@ -662,7 +665,7 @@ function pdfEstimatePlainMarkup(model,c){
     }
     if(showNet) specs.push('Net: '+fmt(it.netWeight??it.weight)+' g');
     if(n(it.rate)>0) specs.push('Rate: '+pdfMoney(it.rate)+'/g');
-    if(showWst) specs.push('Wastage: '+(it.wastage||'0')+(it.wastageMode==='grams'?'g':'%')+(n(it.wastageAmount)>0?' ('+pdfMoney(it.wastageAmount)+')':''));
+    if(showWst) specs.push('Wastage: '+(it.wastage||'0')+(it.wastageMode==='grams'?'g':'%')+(c.showWastageAmount!==false && n(it.wastageAmount)>0?' ('+pdfMoney(it.wastageAmount)+')':''));
     if(showMc) specs.push('Making: '+pdfMoney(it.makingTotal??it.making??0));
     if(showStones && (n(it.stoneWeight)>0 || n(it.stoneAmount||it.stoneCharge)>0)){
       specs.push('Stone: '+(n(it.stoneWeight)>0?fmt(it.stoneWeight)+'g ':'')+pdfMoney(it.stoneAmount||it.stoneCharge||0));

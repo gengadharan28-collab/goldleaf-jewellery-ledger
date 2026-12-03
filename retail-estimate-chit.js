@@ -1994,6 +1994,7 @@ function rcQuoteModel(q){
     title: 'ESTIMATION / QUOTATION',
     entityLabel: 'Customer',
     entityName: c?.name || 'Customer',
+    customerPhone: c?.phone || c?.mobile || '',
     entityDetails: [c?.address, c?.city, c?.phone, q.chitNumber ? 'Chit: ' + q.chitNumber : '', bill.chitUsedWeight > 0 ? 'Chit Wt: ' + fmt(bill.chitUsedWeight) + ' g' : '', bill.chitTotalBenefit > 0 ? 'Chit Savings: ' + rateMoney(bill.chitTotalBenefit) : (bill.chitTotalBenefit < 0 ? 'Chit Rate Diff: −' + rateMoney(Math.abs(bill.chitTotalBenefit)) : '')].filter(Boolean).join(' · '),
     reference: q.documentNo,
     date: pdfDateText(q.when),
@@ -2074,7 +2075,7 @@ function rcQuoteWhatsAppText(q,c){
   if(!compact&&q.validUntil)lines.push('Valid until: '+q.validUntil);
   lines.push('────────────────');
   model.invoiceItems.forEach((it,i)=>{
-    const details=[field('product','Product',it.product||'—'),field('purity','Purity',it.purity==='—'?(it.purityValue||'—'):it.purity),field('huid','HUID',it.huid||'—'),field('pieces','Pcs',it.pieces||1),field('gross','Gross',grams(it.grossWeight)),field('less','Less',grams(it.lessWeight)),field('net','Net',grams(it.netWeight)),field('wastage','Wastage',n(it.wastage)+(it.wastageMode==='grams'?'g':'%')+'\n  Amount: '+money(it.wastageAmount)),field('making','Making',money(it.makingTotal)),field('hallmark','Hallmark',it.hallmarkCharge!=null?money(it.hallmarkCharge):'—'),field('stone','Stone',n(it.stoneWeight)>0?grams(it.stoneWeight):'—'),field('stoneCharge','Stone charge',money(it.stoneAmount)),field('itemTotal','Item total',money(it.subtotal))].filter(Boolean);
+    const details=[field('product','Product',it.product||'—'),field('purity','Purity',it.purity==='—'?(it.purityValue||'—'):it.purity),field('huid','HUID',it.huid||'—'),field('pieces','Pcs',it.pieces||1),field('gross','Gross',grams(it.grossWeight)),field('less','Less',grams(it.lessWeight)),field('net','Net',grams(it.netWeight)),field('wastage','Wastage',n(it.wastage)+(it.wastageMode==='grams'?'g':'%')+(cfg.showWastageAmount!==false?'\n  Amount: '+money(it.wastageAmount):'')),field('making','Making',money(it.makingTotal)),field('hallmark','Hallmark',it.hallmarkCharge!=null?money(it.hallmarkCharge):'—'),field('stone','Stone',n(it.stoneWeight)>0?grams(it.stoneWeight):'—'),field('stoneCharge','Stone charge',money(it.stoneAmount)),field('itemTotal','Item total',money(it.subtotal))].filter(Boolean);
     lines.push('*Item '+(i+1)+'*');
     if(compact){for(let j=0;j<details.length;j+=3)lines.push(details.slice(j,j+3).join(' | '));}
     else lines.push(...details);
