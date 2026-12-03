@@ -244,14 +244,33 @@
     }
   }, 4000);
 
-  // 9. Privacy-blur when tab is hidden OR window loses focus (blocks Snipping Tool / OS capture switch)
-  document.addEventListener('visibilitychange', function () {
+  // 9. Privacy-blur when tab is hidden OR window loses focus (blocks Win+Shift+S Snipping Tool / OS capture switch; exempts print dialog)
+  let isPrinting = false;
+  window.addEventListener('beforeprint', function () {
+    isPrinting = true;
+    document.body?.classList.remove('gl-privacy-masked');
+  });
+  window.addEventListener('afterprint', function () {
+    setTimeout(function () { isPrinting = false; }, 600);
+  });
+  function showCurtainNow() {
+    if (!document.body || isPrinting) return;
+    ensureCurtain();
+    document.body.classList.add('gl-privacy-masked');
+  }
+  function hideCurtainNow() {
     if (!document.body) return;
-    if (document.hidden) {
-      ensureCurtain();
-      document.body.classList.add('gl-privacy-masked');
-    } else {
-      document.body.classList.remove('gl-privacy-masked');
-    }
+    document.body.classList.remove('gl-privacy-masked');
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) showCurtainNow();
+    else hideCurtainNow();
+  });
+  window.addEventListener('blur', function () {
+    if (isPrinting || document.body?.classList.contains('printing-customer-bill')) return;
+    showCurtainNow();
+  });
+  window.addEventListener('focus', function () {
+    if (!document.hidden) hideCurtainNow();
   });
 })();
