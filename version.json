@@ -1,13 +1,13 @@
 {
-  "version": "2.18.6",
-  "build": "goldleaf-shell-v2457",
+  "version": "2.18.7",
+  "build": "goldleaf-shell-v2458",
   "releasedAt": "2026-12-03",
-  "title": "Exact IST save timestamp in Rate History & Sri Renuga shopRates sync for Customer App",
+  "title": "Fix Rate History newest-first createdAt sort & genuine pushCloud() await on Save",
   "highlights": [
+    "Rate Book History: Stores createdAt + exact live IST HH:MM time and sorts newest-saved entry #1 at the top (no longer pinned behind older 18:00 entries)",
+    "Cloud Sync Promise: pushCloud() returns a real promise (v2PushPromise) so Save Shop Rates / Save Manual Override genuinely completes cloud sync before refreshing or syncing to Mobile",
     "Rate Book History: Records exact live IST save time (HH:MM) instead of hardcoded 11:00 / 18:00",
     "Customer App Board Rates SQL: Reads shopRates whenever Live Shared Rate is OFF or shop manual override is newer than Super Admin rate",
-    "Rate Book Manual Override: Wait for full pushCloud() sync on Save and compare shopRates.updatedAt vs sharedRates.updatedAt so saved shop rates never revert after Refresh and sync reliably to Mobile",
-    "Dark Mode: Cleaned remaining Quotation Payment Received row strip and Sales Entry label strip",
-    "Dark Mode Contrast Fix: Fixed white-on-white active tabs/buttons on Rate Book & Products, mint-on-white Cashbook button, cream Quotation mode track/payment summary boxes, and Sales bill label strips"
+    "Rate Book Manual Override: Wait for full pushCloud() sync on Save and compare shopRates.updatedAt vs sharedRates.updatedAt so saved shop rates never revert after Refresh and sync reliably to Mobile"
   ]
 }

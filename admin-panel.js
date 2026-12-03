@@ -699,7 +699,8 @@ window.pullCloud=async function(){
 };
 window.pushCloud=async function(){
   if(!session||!client||!goldleafContext?.shop_id||!goldleafContext.has_access||platformIsDemo())return;
-  if(v2CloudBusy){v2CloudQueuedPush=true;return;}v2CloudBusy=true;localStorage.setItem(V2_CLOUD_PENDING_KEY,'1');
+  if(v2CloudBusy){v2CloudQueuedPush=true;return window.v2PushPromise;}v2CloudBusy=true;localStorage.setItem(V2_CLOUD_PENDING_KEY,'1');
+  let resolvePush;window.v2PushPromise=new Promise(r=>{resolvePush=r;});
   try{
     do{v2CloudQueuedPush=false;let written=false;
       for(let attempt=0;attempt<4&&!written;attempt++){
@@ -720,7 +721,7 @@ window.pushCloud=async function(){
       platformStoreLedger();platformWriteContextCache();localStorage.removeItem(V2_CLOUD_PENDING_KEY);window.v2LastSyncError='';const cloudEl=document.getElementById('cloudState');if(cloudEl)cloudEl.title='';setCloudStatus('Cloud · '+goldleafContext.shop_name);
     }while(v2CloudQueuedPush);
   }catch(error){const rawMsg=String(error?.message||'');const needsSql=/Retail supplier is missing/i.test(rawMsg)&&(db.retailDocuments||[]).some(d=>d?.kind==='retail-product-group'||d?.kind==='retail-model');platformError=needsSql?'Cloud Retail schema needs supabase_retail_features.sql update to sync Product Group / Model records.':rawMsg;window.v2LastSyncError=platformError;const cloudEl=document.getElementById('cloudState');if(cloudEl)cloudEl.title=platformError;setCloudStatus('Entry saved here · waiting to sync');}
-  finally{v2CloudBusy=false;}
+  finally{v2CloudBusy=false;if(resolvePush)resolvePush();window.v2PushPromise=null;}
 };
 window.v2CheckCloudForChanges=async function(){if(!session||!client||platformIsDemo()||v2CloudBusy||v2CloudCheckBusy||document.visibilityState!=='visible')return;v2CloudCheckBusy=true;try{await pullCloud();if(localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1')await pushCloud();}finally{v2CloudCheckBusy=false;}};
 // Prevent rate reminders from covering the platform sign-in and control screens.
