@@ -1302,6 +1302,17 @@
     else Promise.resolve(saving).then(()=>say(batch.length+' gift voucher(s) saved.')).catch(()=>say('Saved here. Cloud sync needs attention.'));
   };
 
+  window.rcoExportCrmCsv = (tab) => {
+    const q = v => '"'+String(v??'').replaceAll('"','""')+'"';
+    let cols = [], rows = [];
+    if(tab === 'Call Logs'){ cols = ['Date','Type','Name','Mobile','Call Type','Response','Employee','Follow-up','Notes']; rows = docs('crm-call-log').map(c=>[c.callDate||'',c.callTargetType||'',c.name||'',c.mobile||'',c.callType||'',c.callResponse||'',c.employee||'',c.followupDate||'',c.notes||'']); }
+    else if(tab === 'Feedback'){ cols = ['Customer','Mobile','Campaign','Source','Bill No','Sent On','Response','Status','Description']; rows = docs('crm-feedback').map(f=>[f.customerName||'',f.mobile||'',f.campaign||'',f.source||'',f.saleBillNo||'',f.sentOn||'',f.response||'',f.status||'',f.description||'']); }
+    else if(tab === 'Campaign'){ cols = ['Campaign Name','Description','Questions Count']; rows = docs('crm-campaign').map(c=>[c.name||'',c.description||'',c.questionIds?.length||0]); }
+    else if(tab === 'Questions'){ cols = ['Question','Type','Required']; rows = docs('crm-question').map(x=>[x.question||'',x.questionType||'',x.isRequired||'Yes']); }
+    const csv = [cols, ...rows].map(r=>r.map(q).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8'}));
+    const a = document.createElement('a'); a.href = url; a.download = 'goldleaf-crm-'+tab.toLowerCase().replace(/\s+/g,'-')+'.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(url), 1000);
+  };
   function rcoCrmView(){
     const subTabs = ['Leads','Visitors','Call Logs','Calendar','Feedback','Campaign','Questions','Gift Voucher'];
     let body = '';
@@ -1395,7 +1406,7 @@
     }
     else if(rcoState.crmTab === 'Call Logs'){
       const list = docs('crm-call-log').filter(c=>(rcoState.callTypeFilter==='All'||c.callTargetType===rcoState.callTypeFilter) && (!rcoState.crmSearch || (c.name+c.mobile+c.notes).toLowerCase().includes(rcoState.crmSearch.toLowerCase())));
-      body = '<div class="rco-toolbar"><div class="rco-toolbar-left"><input class="rco-search" placeholder="Search Customer Name / Mobile..." value="'+esc(rcoState.crmSearch)+'" oninput="rcoState.crmSearch=this.value;render()"><select onchange="rcoState.callTypeFilter=this.value;render()">'+opts(['All','Customers','Visitors','Leads'], rcoState.callTypeFilter)+'</select></div><button type="button" class="primary" onclick="rcoOpenCallModal()">＋ Log Call</button></div>'
+      body = '<div class="rco-toolbar"><div class="rco-toolbar-left"><input class="rco-search" placeholder="Search Customer Name / Mobile..." value="'+esc(rcoState.crmSearch)+'" oninput="rcoState.crmSearch=this.value;render()"><select onchange="rcoState.callTypeFilter=this.value;render()">'+opts(['All','Customers','Visitors','Leads'], rcoState.callTypeFilter)+'</select></div><div class="rco-toolbar-right"><button type="button" onclick="rcoExportCrmCsv(\'Call Logs\')">Export CSV</button><button type="button" class="primary" onclick="rcoOpenCallModal()">＋ Log Call</button></div></div>'
         + (list.length ? table(['Date','Type','Name','Mobile','Call Type','Response','Employee','Follow-up','Notes',''], list.map(c=>[esc(c.callDate), esc(c.callTargetType), '<b>'+esc(c.name)+'</b>', esc(c.mobile), esc(c.callType), '<span class="rco-badge rco-badge-open">'+esc(c.callResponse)+'</span>', esc(c.employee), esc(c.followupDate||'—'), esc(c.notes||'—'), '<button type="button" class="rb-delete-btn" onclick="rcoDelCrm(\'crm-call-log\',\''+esc(c.id)+'\')">×</button>'])) : '<p class="empty">No call logs yet.</p>');
     }
     else if(rcoState.crmTab === 'Calendar'){
@@ -1438,7 +1449,7 @@
           + '<label class="rco-field wide"><span>Description / Comments</span><textarea name="description" rows="2"></textarea></label>'
           + '</div><div class="right" style="margin-top:12px"><button type="submit" class="primary">Save Feedback</button></div></form></section>';
       } else {
-        body = '<div class="rco-toolbar"><span>Customer Feedback Responses</span><button type="button" class="primary" onclick="rcoOpenCrmForm()">＋ Record Feedback</button></div>'
+        body = '<div class="rco-toolbar"><span>Customer Feedback Responses</span><div class="rco-toolbar-right"><button type="button" onclick="rcoExportCrmCsv(\'Feedback\')">Export CSV</button><button type="button" class="primary" onclick="rcoOpenCrmForm()">＋ Record Feedback</button></div></div>'
           + (list.length ? table(['Customer','Mobile','Campaign','Source','Bill No','Sent On','Response','Status','Description',''], list.map(f=>['<b>'+esc(f.customerName)+'</b>', esc(f.mobile), esc(f.campaign), esc(f.source), esc(f.saleBillNo||'—'), esc(f.sentOn), '<span class="rco-badge rco-badge-open">'+esc(f.response)+'</span>', esc(f.status), esc(f.description||'—'), '<button type="button" class="rb-delete-btn" onclick="rcoDelCrm(\'crm-feedback\',\''+esc(f.id)+'\')">×</button>'])) : '<p class="empty">No feedback entries yet.</p>');
       }
     }
@@ -1452,7 +1463,7 @@
           + '</div><div class="rco-field" style="margin-top:10px"><span>Select Questions</span><div class="rco-check-row">'+(qs.length?qs.map(q=>'<label><input type="checkbox" name="camp_q" value="'+esc(q.id)+'" '+((c?.questionIds||[]).includes(q.id)?'checked':'')+'> '+esc(q.question)+' ('+esc(q.questionType)+')</label>').join(''):'<span class="muted">Create questions in the Questions tab first.</span>')+'</div></div>'
           + '<div class="right" style="margin-top:12px"><button type="submit" class="primary">Save Campaign</button></div></form></section>';
       } else {
-        body = '<div class="rco-toolbar"><span>Campaigns</span><button type="button" class="primary" onclick="rcoOpenCrmForm()">＋ Create Campaign</button></div>'
+        body = '<div class="rco-toolbar"><span>Campaigns</span><div class="rco-toolbar-right"><button type="button" onclick="rcoExportCrmCsv(\'Campaign\')">Export CSV</button><button type="button" class="primary" onclick="rcoOpenCrmForm()">＋ Create Campaign</button></div></div>'
           + (list.length ? table(['Campaign Name','Description','Questions','Actions'], list.map(c=>['<b>'+esc(c.name)+'</b>', esc(c.description||'—'), (c.questionIds?.length||0)+' questions', '<button type="button" onclick="rcoOpenCrmForm(\''+esc(c.id)+'\')">Edit</button> <button type="button" class="rb-delete-btn" onclick="rcoDelCrm(\'crm-campaign\',\''+esc(c.id)+'\')">×</button>'])) : '<p class="empty">No campaigns yet.</p>');
       }
     }
@@ -1466,7 +1477,7 @@
           + '<label class="rco-field"><span>Is Required</span><select name="isRequired">'+opts(['Yes','No'], q?.isRequired||'Yes')+'</select></label>'
           + '</div><div class="right" style="margin-top:12px"><button type="submit" class="primary">Save Question</button></div></form></section>';
       } else {
-        body = '<div class="rco-toolbar"><span>Feedback Questions</span><button type="button" class="primary" onclick="rcoOpenCrmForm()">＋ Create Question</button></div>'
+        body = '<div class="rco-toolbar"><span>Feedback Questions</span><div class="rco-toolbar-right"><button type="button" onclick="rcoExportCrmCsv(\'Questions\')">Export CSV</button><button type="button" class="primary" onclick="rcoOpenCrmForm()">＋ Create Question</button></div></div>'
           + (list.length ? table(['Question','Type','Required','Actions'], list.map(q=>['<b>'+esc(q.question)+'</b>', esc(q.questionType), esc(q.isRequired), '<button type="button" onclick="rcoOpenCrmForm(\''+esc(q.id)+'\')">Edit</button> <button type="button" class="rb-delete-btn" onclick="rcoDelCrm(\'crm-question\',\''+esc(q.id)+'\')">×</button>'])) : '<p class="empty">No questions yet.</p>');
       }
     }

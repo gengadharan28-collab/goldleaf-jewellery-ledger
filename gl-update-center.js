@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.16.8';
-  const CURRENT_BUILD = 'goldleaf-shell-v2439';
+  const CURRENT_VERSION = '2.16.9';
+  const CURRENT_BUILD = 'goldleaf-shell-v2440';
   const CURRENT_DATE = '03 Dec 2026';
 
   window.GOLDLEAF_VERSION = CURRENT_VERSION;
@@ -14,9 +14,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.16.8',
+      version: '2.16.9',
       date: '03 Dec 2026',
       tag: 'Current',
+      category: 'CRM & Settings',
+      title: 'CRM CSV Exports & Complete Enterprise Retail Settings Hub (14 Master Tabs)',
+      notes: [
+        'CRM: Added Export CSV across Call Logs, Feedback, Campaigns, and Feedback Questions alongside full Leads, Visitors, Calendar, and Gift Voucher workflows.',
+        'Retail Settings & Shop Masters: Expanded from 7 to 14 synced configuration tabs — adding App & Rules (cash limits, e-way limit, thermal size, mandatory references), OTP & Security (10 approval toggles), Numbering & Thresholds, Print Footer Templates, Voucher Types, Repair Services, and Lookups & Dropdowns.'
+      ]
+    },
+    {
+      version: '2.16.8',
+      date: '03 Dec 2026',
+      tag: 'Previous',
       category: 'Accounts & Reports',
       title: 'Accounts Ledger Statement Filters, Ledger Controls & Favorite Reports Hub',
       notes: [

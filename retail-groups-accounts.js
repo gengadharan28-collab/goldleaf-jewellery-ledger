@@ -1550,8 +1550,39 @@
 
   window.rgaDel = (t, id) => { delDoc(t, id); render(); };
 
-  // ======================== 8. SHOP MASTERS ========================
-  const RGA_MASTER_TABS = ['Ornament Purity','Tax Groups','Other Charges','Expense Types','Branches & Counters','Employees & Teams','Lock Dates'];
+  // ======================== 8. SHOP MASTERS & RETAIL SETTINGS HUB ========================
+  const RGA_MASTER_TABS = [
+    'Ornament Purity','Tax Groups','Other Charges','Expense Types','Branches & Counters','Employees & Teams','Lock Dates',
+    'App & Rules','OTP & Security','Numbering & Thresholds','Print Footer Templates','Voucher Types','Repair Services','Lookups & Dropdowns'
+  ];
+  window.rgaSaveRetailConfig = (e, sectionKey) => {
+    e.preventDefault();
+    const f = e.target;
+    const oldCfg = docs('retail-app-config')[0] || { id: 'retail-app-config-main', kind: 'retail-app-config', accountType: 'customer' };
+    const next = Object.assign({}, oldCfg);
+    if (sectionKey === 'app') {
+      next.oldSilverDeduction = n(f.oldSilverDeduction?.value);
+      next.ewayBillLimit = n(f.ewayBillLimit?.value || 50000);
+      next.maxCashReceived = n(f.maxCashReceived?.value || 200000);
+      next.maxCashPerDay = n(f.maxCashPerDay?.value || 200000);
+      next.maxCashPerFy = n(f.maxCashPerFy?.value || 200000);
+      next.maxCashPayment = n(f.maxCashPayment?.value || 10000);
+      next.thermalPrinterSize = f.thermalPrinterSize?.value || '3 Inch';
+      next.autoLockTime = f.autoLockTime?.value || '';
+      next.estimateBottomText = f.estimateBottomText?.value?.trim() || '';
+      next.considerReceiptInClosing = !!f.considerReceiptInClosing?.checked;
+      next.allowFeedbackBillDownload = !!f.allowFeedbackBillDownload?.checked;
+      next.enableChitAutoPay = !!f.enableChitAutoPay?.checked;
+      next.refMandatoryReceipt = !!f.refMandatoryReceipt?.checked;
+      next.refMandatoryIssue = !!f.refMandatoryIssue?.checked;
+    } else if (sectionKey === 'otp') {
+      const otpKeys = ['otpTillDiscount','otpMinWastageMc','otpCreditOutstanding','otpSaleCancelDelete','otpSaleEdit','otpChitClose','otpTagEdit','otpChitSettlement','otpBranchIssue','otpChitEntryEdit'];
+      otpKeys.forEach(k => { next[k] = !!f.elements[k]?.checked; });
+    }
+    saveDoc('retail-app-config', next);
+    say((sectionKey === 'otp' ? 'OTP & Security' : 'App & Rules') + ' settings saved.');
+    render();
+  };
   window.rgaSaveMasterItem = (e) => {
     e.preventDefault(); const f = e.target;
     const cat = rgaState.masterCat || 'Ornament Purity';
@@ -1563,6 +1594,8 @@
       metalType: f.metalType?.value || 'Gold',
       valueNum: f.valueNum ? n(f.valueNum.value) : 0,
       extraText: f.extraText?.value?.trim() || '',
+      extraFlag1: !!f.extraFlag1?.checked,
+      extraFlag2: !!f.extraFlag2?.checked,
       status: f.status?.value || 'Active'
     });
     rgaState.masterEditId = '';
@@ -1571,9 +1604,49 @@
   };
   function rgaMastersView() {
     const cat = rgaState.masterCat || 'Ornament Purity';
+    const tabsHtml = '<div class="rco-tabs" style="margin-bottom:12px;flex-wrap:wrap">' + RGA_MASTER_TABS.map(t => '<button type="button" class="' + (cat === t ? 'active' : '') + '" onclick="rgaState.masterCat=\'' + t + '\';rgaState.masterEditId=\'\';render()">' + esc(t) + '</button>').join('') + '</div>';
+
+    if (cat === 'App & Rules') {
+      const cfg = docs('retail-app-config')[0] || {};
+      return tabsHtml + '<form onsubmit="rgaSaveRetailConfig(event,\'app\')" class="rco-section-card"><h3>App Settings, Cash Limits, Printing &amp; Mandatory References</h3><div class="rco-grid">'
+        + '<label class="rco-field"><span>Old Jewel Silver Deduction (₹/g)</span><input name="oldSilverDeduction" type="number" step=".01" value="' + esc(cfg.oldSilverDeduction ?? 0) + '"></label>'
+        + '<label class="rco-field"><span>E-Way Bill Limit (₹)</span><input name="ewayBillLimit" type="number" step="1" value="' + esc(cfg.ewayBillLimit ?? 50000) + '"></label>'
+        + '<label class="rco-field"><span>Max Received Cash / Bill (₹)</span><input name="maxCashReceived" type="number" step="1" value="' + esc(cfg.maxCashReceived ?? 200000) + '"></label>'
+        + '<label class="rco-field"><span>Max Cash / Ledger / Day (₹)</span><input name="maxCashPerDay" type="number" step="1" value="' + esc(cfg.maxCashPerDay ?? 200000) + '"></label>'
+        + '<label class="rco-field"><span>Max Cash / Ledger / FY (₹)</span><input name="maxCashPerFy" type="number" step="1" value="' + esc(cfg.maxCashPerFy ?? 200000) + '"></label>'
+        + '<label class="rco-field"><span>Max Payment Cash (₹)</span><input name="maxCashPayment" type="number" step="1" value="' + esc(cfg.maxCashPayment ?? 10000) + '"></label>'
+        + '<label class="rco-field"><span>Default Thermal Printer Size</span><select name="thermalPrinterSize">' + opts(['2 Inch','3 Inch','4 Inch','Custom'], cfg.thermalPrinterSize || '3 Inch') + '</select></label>'
+        + '<label class="rco-field"><span>Auto Lock Schedule Time</span><input name="autoLockTime" type="time" value="' + esc(cfg.autoLockTime || '') + '"></label>'
+        + '<label class="rco-field wide"><span>Default Estimation Bottom Margin Text</span><input name="estimateBottomText" value="' + esc(cfg.estimateBottomText || '') + '" placeholder="e.g. Valid for today only · Subject to metal rate change"></label>'
+        + '<div class="rco-field wide"><div class="rco-check-row">'
+        + '<label><input name="considerReceiptInClosing" type="checkbox" ' + (cfg.considerReceiptInClosing ? 'checked' : '') + '> Consider Receipt Voucher in closing stock avg rate</label>'
+        + '<label><input name="allowFeedbackBillDownload" type="checkbox" ' + (cfg.allowFeedbackBillDownload ? 'checked' : '') + '> Allow customer bill download from feedback link</label>'
+        + '<label><input name="enableChitAutoPay" type="checkbox" ' + (cfg.enableChitAutoPay ? 'checked' : '') + '> Enable Chit Auto Pay</label>'
+        + '<label><input name="refMandatoryReceipt" type="checkbox" ' + (cfg.refMandatoryReceipt ? 'checked' : '') + '> Receipt Voucher: Reference mandatory</label>'
+        + '<label><input name="refMandatoryIssue" type="checkbox" ' + (cfg.refMandatoryIssue ? 'checked' : '') + '> Issue Voucher: Reference mandatory</label>'
+        + '</div></div></div><div class="right" style="margin-top:12px"><button type="submit" class="primary">Save App &amp; Rules</button></div></form>';
+    }
+
+    if (cat === 'OTP & Security') {
+      const cfg = docs('retail-app-config')[0] || {};
+      const sw = (k, lbl) => '<label style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line,#ddd);border-radius:8px"><input name="' + k + '" type="checkbox" ' + (cfg[k] ? 'checked' : '') + '><span>' + lbl + '</span></label>';
+      return tabsHtml + '<form onsubmit="rgaSaveRetailConfig(event,\'otp\')" class="rco-section-card"><h3>OTP Approval Controls (Sale Bill, Tagging, Chit &amp; Vouchers)</h3>'
+        + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin-top:10px">'
+        + sw('otpTillDiscount', 'Sale Bill · Till Discount OTP')
+        + sw('otpMinWastageMc', 'Sale Bill · Min Wastage / MC OTP')
+        + sw('otpCreditOutstanding', 'Sale Bill · Credit Sale With Outstanding')
+        + sw('otpSaleCancelDelete', 'Sale Bill · Cancel & Delete OTP')
+        + sw('otpSaleEdit', 'Sale Bill · Edit OTP')
+        + sw('otpChitClose', 'Sale Bill · Chit Close OTP')
+        + sw('otpTagEdit', 'Tagging · Tag Edit OTP')
+        + sw('otpChitSettlement', 'Chit Mapping · Settlement OTP')
+        + sw('otpBranchIssue', 'Issue Voucher · Branch Issued OTP')
+        + sw('otpChitEntryEdit', 'Chit Entry · Edit / Delete / Cancel OTP')
+        + '</div><div class="right" style="margin-top:12px"><button type="submit" class="primary">Save OTP Rules</button></div></form>';
+    }
+
     const items = docs('retail-master-item').filter(x => x.masterCat === cat);
     const ed = rgaState.masterEditId ? items.find(x => x.id === rgaState.masterEditId) : null;
-    const tabsHtml = '<div class="rco-tabs" style="margin-bottom:12px">' + RGA_MASTER_TABS.map(t => '<button type="button" class="' + (cat === t ? 'active' : '') + '" onclick="rgaState.masterCat=\'' + t + '\';rgaState.masterEditId=\'\';render()">' + esc(t) + '</button>').join('') + '</div>';
     let fieldsHtml = '';
     if (cat === 'Ornament Purity') {
       fieldsHtml = '<label class="rco-field"><span>Purity Name *</span><input name="name" required placeholder="e.g. 22K 916 Hallmark" value="' + esc(ed?.name || '') + '"></label>'
@@ -1589,7 +1662,7 @@
       fieldsHtml = '<label class="rco-field"><span>' + esc(cat.slice(0, -1)) + ' Name *</span><input name="name" required placeholder="e.g. Hallmark / Cert / EB Bill" value="' + esc(ed?.name || '') + '"></label>'
         + '<label class="rco-field"><span>Default Amount ₹</span><input name="valueNum" type="number" step=".01" value="' + esc(ed?.valueNum || 0) + '"></label>'
         + '<label class="rco-field"><span>Ledger Group</span><input name="extraText" placeholder="Direct / Indirect Expenses" value="' + esc(ed?.extraText || 'Indirect Expenses') + '"></label>'
-        + '<label class="rco-field"><span>Code</span><input name="code" placeholder="Optional code" value="' + esc(ed?.code || '') + '"></label>';
+        + '<label class="rco-field"><span>Code / HSN</span><input name="code" placeholder="Optional code" value="' + esc(ed?.code || '') + '"></label>';
     } else if (cat === 'Branches & Counters') {
       fieldsHtml = '<label class="rco-field"><span>Branch / Counter Name *</span><input name="name" required placeholder="e.g. Ground Floor Gold Counter" value="' + esc(ed?.name || '') + '"></label>'
         + '<label class="rco-field"><span>Counter Code</span><input name="code" placeholder="CTR-01" value="' + esc(ed?.code || '') + '"></label>'
@@ -1600,6 +1673,31 @@
         + '<label class="rco-field"><span>Staff Code</span><input name="code" placeholder="EMP-01" value="' + esc(ed?.code || '') + '"></label>'
         + '<label class="rco-field"><span>Role / Counter</span><input name="extraText" placeholder="Sales Executive · Counter 1" value="' + esc(ed?.extraText || '') + '"></label>'
         + '<label class="rco-field"><span>Monthly Target (g)</span><input name="valueNum" type="number" step=".1" value="' + esc(ed?.valueNum || 0) + '"></label>';
+    } else if (cat === 'Numbering & Thresholds') {
+      fieldsHtml = '<label class="rco-field"><span>Document Type *</span><select name="name" required>' + opts(['Sale Bill','Sales Return','Retail Purchase Bill','Purchase Return','Estimation','Order Tracking','Repair','Jewel Loan','Chit Passbook','Receipt Voucher','Issue Voucher','Tagging'], ed?.name || 'Sale Bill') + '</select></label>'
+        + '<label class="rco-field"><span>Prefix / Format</span><input name="code" placeholder="e.g. INV-2627-" value="' + esc(ed?.code || '') + '"></label>'
+        + '<label class="rco-field"><span>Next Number</span><input name="valueNum" type="number" min="1" step="1" value="' + esc(ed?.valueNum || 1) + '"></label>'
+        + '<label class="rco-field"><span>Suffix / Leading Zeros</span><input name="extraText" placeholder="e.g. 4 digits · /HO" value="' + esc(ed?.extraText || '4 digits') + '"></label>';
+    } else if (cat === 'Print Footer Templates') {
+      fieldsHtml = '<label class="rco-field"><span>Module Name *</span><select name="name" required>' + opts(['SALE BILL','SALE BILL RETURN','ESTIMATION','REPAIR','ORDER TRACKING','JEWEL LOAN','CHIT RECEIPT','PURCHASE BILL','RECEIPT VOUCHER','ISSUE VOUCHER'], ed?.name || 'SALE BILL') + '</select></label>'
+        + '<label class="rco-field wide"><span>Footer Template Text</span><textarea name="extraText" rows="2" placeholder="Terms & conditions printed at the bottom of bills...">' + esc(ed?.extraText || '') + '</textarea></label>';
+    } else if (cat === 'Voucher Types') {
+      fieldsHtml = '<label class="rco-field"><span>Voucher Type Name *</span><input name="name" required placeholder="e.g. B2B Tax Invoice" value="' + esc(ed?.name || '') + '"></label>'
+        + '<label class="rco-field"><span>Prefix / Format</span><input name="code" placeholder="e.g. B2B-26-" value="' + esc(ed?.code || '') + '"></label>'
+        + '<label class="rco-field"><span>Next No</span><input name="valueNum" type="number" min="1" step="1" value="' + esc(ed?.valueNum || 1) + '"></label>'
+        + '<label class="rco-field"><span>Entry Type / Ledger</span><input name="extraText" placeholder="Sale Bill · Sales Accounts" value="' + esc(ed?.extraText || '') + '"></label>'
+        + '<label class="rco-check"><input name="extraFlag1" type="checkbox" ' + (ed?.extraFlag1 ? 'checked' : '') + '> Is B2B Bill</label>';
+    } else if (cat === 'Repair Services') {
+      fieldsHtml = '<label class="rco-field"><span>Service Name *</span><input name="name" required placeholder="e.g. Polishing / Soldering / Stone Fixing" value="' + esc(ed?.name || '') + '"></label>'
+        + '<label class="rco-field"><span>Ornaments Type</span><select name="metalType">' + opts(['Gold','Silver','Diamond','Platinum','All'], ed?.metalType || 'Gold') + '</select></label>'
+        + '<label class="rco-field"><span>GST %</span><input name="valueNum" type="number" step=".01" value="' + esc(ed?.valueNum ?? 18) + '"></label>'
+        + '<label class="rco-field"><span>Default Fare / Notes</span><input name="extraText" placeholder="e.g. ₹ 150 per piece" value="' + esc(ed?.extraText || '') + '"></label>'
+        + '<label class="rco-check"><input name="extraFlag1" type="checkbox" ' + (ed?.extraFlag1 ? 'checked' : '') + '> Count required</label>'
+        + '<label class="rco-check"><input name="extraFlag2" type="checkbox" ' + (ed?.extraFlag2 ? 'checked' : '') + '> Weight required</label>';
+    } else if (cat === 'Lookups & Dropdowns') {
+      fieldsHtml = '<label class="rco-field"><span>Lookup Group *</span><select name="extraText" required>' + opts(['Agent','Area Ranges','Business Type','Call Response','Call Type','Card Types','City','Color','Customer Base','Customer Segment','Design','Event Type','Festival Types','Influence By','Metal Color','Occasion','Product Sizes','Profession','Religion','Section','Staff Type','Tray','UPI Payment Types','Visit Status','Visitor Type','WhatsApp Group'], ed?.extraText || 'Tray') + '</select></label>'
+        + '<label class="rco-field"><span>Lookup Value *</span><input name="name" required placeholder="e.g. Tray A1 / Bridal / VIP" value="' + esc(ed?.name || '') + '"></label>'
+        + '<label class="rco-field"><span>Short Code</span><input name="code" placeholder="Optional code" value="' + esc(ed?.code || '') + '"></label>';
     } else {
       fieldsHtml = '<label class="rco-field"><span>Module / Voucher Scope *</span><input name="name" required placeholder="e.g. All Accounting & Sales" value="' + esc(ed?.name || 'All Vouchers') + '"></label>'
         + '<label class="rco-field"><span>Lock Up To Date *</span><input name="code" type="date" required value="' + esc(ed?.code || '') + '"></label>'
