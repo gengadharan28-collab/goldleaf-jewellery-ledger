@@ -1825,6 +1825,7 @@
       ['Printer', 'Printer', 'Default printer, thermal size & invoice templates'],
       ['Lock Dates', 'Lock Dates', 'Lock accounting & voucher dates'],
       ['Account / Shop Profile', 'Account', 'Company profile, GST, UPI, purities, sync & backup'],
+      ['Backup & Restore (Drive / Local)', 'Backup', 'Download local JSON backup, restore file, or backup to Google Drive'],
       ['Reference Numbers', 'App & Rules', 'Mandatory reference controls on Receipt & Issue vouchers'],
       ['OTP', 'OTP & Security', '10 OTP approval controls across bills, tags & chit']
     ]],
@@ -1874,6 +1875,175 @@
     render();
     window.scrollTo?.(0, 0);
   };
+  // ======================== 10B. BACKUP & RESTORE (LOCAL + GOOGLE DRIVE) ========================
+  const RGA_BACKUP_LOG_KEY = 'goldleaf-backup-history';
+  const RGA_GDRIVE_CLIENT_KEY = 'goldleaf-gdrive-client-id';
+
+  function rgaBackupPayload() {
+    const shopSlug = String((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || db?.shopName || 'goldleaf-shop')
+      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'goldleaf-shop';
+    const now = new Date();
+    const istDate = new Date(now.getTime() + 5.5 * 3600000).toISOString().slice(0, 16).replace('T', '-').replace(':', '');
+    const filename = 'goldleaf-backup-' + shopSlug + '-' + istDate + '.json';
+    const envelope = {
+      format: 'goldleaf-erp-backup-v1',
+      exportedAt: now.toISOString(),
+      version: window.GOLDLEAF_VERSION || '2.20.2',
+      shopName: (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || db?.shopName || 'Goldleaf Shop',
+      data: db
+    };
+    const json = JSON.stringify(envelope, null, 2);
+    return { filename, json, bytes: new Blob([json]).size };
+  }
+  function rgaLogBackup(destination, filename, bytes) {
+    try {
+      const list = JSON.parse(localStorage.getItem(RGA_BACKUP_LOG_KEY) || '[]');
+      list.unshift({
+        at: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' IST',
+        destination,
+        filename,
+        size: (bytes / 1024).toFixed(1) + ' KB'
+      });
+      localStorage.setItem(RGA_BACKUP_LOG_KEY, JSON.stringify(list.slice(0, 20)));
+    } catch (_) {}
+  }
+  window.rgaDownloadLocalBackup = function(silentToast = false) {
+    const { filename, json, bytes } = rgaBackupPayload();
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    rgaLogBackup('Local Device', filename, bytes);
+    if (!silentToast) { render(); say('✓ Local backup downloaded: ' + filename + ' (' + (bytes / 1024).toFixed(1) + ' KB)'); }
+    return { filename, json, bytes };
+  };
+  window.rgaRestoreLocalBackup = function(input) {
+    const file = input?.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async function() {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        const restored = parsed?.format === 'goldleaf-erp-backup-v1' && parsed?.data ? parsed.data : parsed;
+        if (!restored || typeof restored !== 'object' || (!Array.isArray(restored.sales) && !Array.isArray(restored.retailDocuments) && !Array.isArray(restored.customers))) {
+          return say('Invalid Goldleaf backup file. Please choose a valid .json backup.');
+        }
+        if (!confirm('Restore backup "' + file.name + '"? This will replace current shop records on this device and sync to cloud.')) {
+          input.value = '';
+          return;
+        }
+        Object.keys(db).forEach(k => delete db[k]);
+        Object.assign(db, restored);
+        if (typeof ensureExtendedData === 'function') ensureExtendedData();
+        if (typeof save === 'function') await save();
+        if (typeof window.pushCloud === 'function') await window.pushCloud();
+        render();
+        say('✓ Backup restored successfully from ' + file.name + '!');
+      } catch (e) {
+        say('Could not restore backup: ' + (e.message || e));
+      } finally {
+        input.value = '';
+      }
+    };
+    reader.readAsText(file);
+  };
+  window.rgaBackupSaveAndOpenDrive = function() {
+    const { filename, bytes } = window.rgaDownloadLocalBackup(true);
+    rgaLogBackup('Google Drive (Save & Open)', filename, bytes);
+    window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener');
+    render();
+    say('✓ Backup saved (' + filename + ') & Google Drive opened — drag or upload the file into your Drive folder.');
+  };
+  window.rgaSaveGDriveClientId = function(e) {
+    e.preventDefault();
+    const id = String(e.target.elements.gdriveClientId?.value || '').trim();
+    if (id) localStorage.setItem(RGA_GDRIVE_CLIENT_KEY, id);
+    else localStorage.removeItem(RGA_GDRIVE_CLIENT_KEY);
+    render();
+    say(id ? '✓ Google Drive OAuth Client ID saved.' : 'Google Drive OAuth Client ID cleared.');
+  };
+  window.rgaDirectUploadGoogleDrive = async function() {
+    const clientId = (localStorage.getItem(RGA_GDRIVE_CLIENT_KEY) || '').trim();
+    if (!clientId) {
+      return say('Enter your Google OAuth Client ID below first, or use "Save Backup & Open Google Drive" for instant zero-setup backup.');
+    }
+    try {
+      if (!window.google?.accounts?.oauth2) {
+        await new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'https://accounts.google.com/gsi/client';
+          s.onload = resolve;
+          s.onerror = () => reject(new Error('Could not load Google Identity Services.'));
+          document.head.appendChild(s);
+        });
+      }
+      const token = await new Promise((resolve, reject) => {
+        const tc = window.google.accounts.oauth2.initTokenClient({
+          client_id: clientId,
+          scope: 'https://www.googleapis.com/auth/drive.file',
+          callback: resp => resp.error ? reject(new Error(resp.error)) : resolve(resp.access_token)
+        });
+        tc.requestAccessToken({ prompt: 'consent' });
+      });
+      const { filename, json, bytes } = rgaBackupPayload();
+      const boundary = 'goldleaf_drive_boundary_' + Date.now();
+      const metadata = JSON.stringify({ name: filename, mimeType: 'application/json' });
+      const multipart = '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'
+        + metadata + '\r\n--' + boundary + '\r\nContent-Type: application/json\r\n\r\n'
+        + json + '\r\n--' + boundary + '--';
+      const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'multipart/related; boundary=' + boundary
+        },
+        body: multipart
+      });
+      if (!res.ok) throw new Error('Google Drive upload failed (HTTP ' + res.status + ').');
+      rgaLogBackup('Google Drive (Direct API)', filename, bytes);
+      render();
+      say('✓ Uploaded directly to Google Drive: ' + filename + ' (' + (bytes / 1024).toFixed(1) + ' KB)');
+    } catch (e) {
+      say('Google Drive direct upload error: ' + (e.message || e));
+    }
+  };
+  function rgaBackupView() {
+    let logs = [];
+    try { logs = JSON.parse(localStorage.getItem(RGA_BACKUP_LOG_KEY) || '[]'); } catch (_) {}
+    const savedCid = localStorage.getItem(RGA_GDRIVE_CLIENT_KEY) || '';
+    const snapSize = (new Blob([JSON.stringify(db || {})]).size / 1024).toFixed(1);
+    const salesCnt = (db?.sales || []).length;
+    const custCnt = (db?.customers || []).length;
+    const suppCnt = (db?.retailSuppliers || []).length;
+    const docsCnt = (db?.retailDocuments || []).length;
+    return '<section class="panel"><div class="rco-toolbar" style="padding:0;margin-bottom:10px"><div><h2>💾 Backup &amp; Restore · Local Device &amp; Google Drive</h2><p class="muted">Export a full encrypted-ready snapshot of your showroom ledger, customers, suppliers, stock tags, chit passbooks &amp; settings.</p></div></div>'
+      + '<div class="rc-totals" style="margin-bottom:14px"><span>Sales Bills <b>' + salesCnt + '</b></span><span>Customers <b>' + custCnt + '</b></span><span>Suppliers <b>' + suppCnt + '</b></span><span>Tags / Chit / Docs <b>' + docsCnt + '</b></span><span>Snapshot Size <b>' + snapSize + ' KB</b></span></div>'
+      + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px">'
+      + '<div class="rco-section-card" style="border-left:4px solid #14532d"><h3>💻 Local Device Backup &amp; Restore</h3><p class="muted" style="margin:4px 0 10px">Download a complete <code>.json</code> backup file directly to your computer, pen drive, or phone storage, or restore any previous backup.</p>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+      + '<button type="button" class="primary" onclick="rgaDownloadLocalBackup()">⬇ Download Local Backup (.json)</button>'
+      + '<label style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--line,#ccc);border-radius:8px;cursor:pointer;font-size:12.5px;font-weight:600">⬆ Restore Backup (.json)<input type="file" accept=".json,application/json" style="display:none" onchange="rgaRestoreLocalBackup(this)"></label>'
+      + '</div></div>'
+      + '<div class="rco-section-card" style="border-left:4px solid #2563eb"><h3>☁️ Google Drive Backup</h3><p class="muted" style="margin:4px 0 10px">Save your complete shop backup to Google Drive in 1 click (instant Save &amp; Open Drive, or direct API upload via your OAuth Client ID).</p>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">'
+      + '<button type="button" class="primary" onclick="rgaBackupSaveAndOpenDrive()">☁️ Save Backup &amp; Open Google Drive</button>'
+      + '<button type="button" onclick="rgaDirectUploadGoogleDrive()">🚀 Direct Upload to Google Drive</button>'
+      + '</div>'
+      + '<details><summary style="font-size:12px;cursor:pointer">Optional: Configure Direct Google Drive OAuth Client ID</summary>'
+      + '<form onsubmit="rgaSaveGDriveClientId(event)" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'
+      + '<input name="gdriveClientId" value="' + esc(savedCid) + '" placeholder="xxxx.apps.googleusercontent.com" style="flex:1;min-width:200px">'
+      + '<button type="submit">Save ID</button></form></details></div>'
+      + '</div></section>'
+      + '<section class="panel"><h3>Recent Backup History (' + logs.length + ')</h3>'
+      + (logs.length ? table(['Date & Time (IST)','Destination','Backup File','Size'], logs.map(l => [esc(l.at), '<b>' + esc(l.destination) + '</b>', '<code>' + esc(l.filename) + '</code>', esc(l.size)])) : '<p class="empty">No local or Google Drive backups recorded yet. Click Download Local Backup or Save Backup &amp; Open Google Drive above.</p>')
+      + '</section>';
+  }
+
   const rgaPrevSettingsView = window.settingsView;
   window.settingsView = function() {
     if (typeof workspaceMode === 'undefined' || workspaceMode !== 'retail') {
@@ -1884,6 +2054,8 @@
       let body = '';
       if (active === 'Account') {
         body = typeof rgaPrevSettingsView === 'function' ? rgaPrevSettingsView().replace(/^[\s\S]*?<\/header>/, '') : '';
+      } else if (active === 'Backup') {
+        body = rgaBackupView();
       } else if (active === 'Accounting Groups') {
         body = '<section class="panel">' + rgaAccountingGroupsView() + '</section>';
       } else if (active === 'Printer') {
@@ -1938,7 +2110,7 @@
       + '<section class="panel" style="margin-bottom:12px"><div class="rco-toolbar" style="padding:0"><div class="rco-toolbar-left">'
       + '<input type="search" class="rco-search" placeholder="Search all ' + totalCount + ' settings (App, OTP, Branch, Tax, Threshold, Lookup...)" value="' + esc(rgaState.settingsSearch || '') + '" oninput="rgaState.settingsSearch=this.value;render()" style="min-width:290px">'
       + (q ? '<button type="button" onclick="rgaState.settingsSearch=\'\';render()">Reset</button>' : '')
-      + '</div><div class="rco-toolbar-right"><button type="button" class="primary" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">🏪 Shop Profile, GST &amp; Backup</button><button type="button" onclick="rgaOpenSetting(\'App & Rules\',\'App\')">⚙ App &amp; Cash Limits</button><button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP\')">🔐 OTP Controls</button></div></div></section>'
+      + '</div><div class="rco-toolbar-right"><button type="button" class="primary" onclick="rgaOpenSetting(\'Backup\',\'Backup & Restore (Drive / Local)\')">💾 Backup (Drive / Local)</button><button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">🏪 Shop Profile &amp; GST</button><button type="button" onclick="rgaOpenSetting(\'App & Rules\',\'App\')">⚙ App &amp; Cash Limits</button><button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP\')">🔐 OTP Controls</button></div></div></section>'
       + filteredCats.map(([catName, items]) =>
         '<section class="rco-section-card" style="margin-bottom:12px"><h3>' + esc(catName) + ' <small class="muted">(' + items.length + ')</small></h3>'
         + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:8px">'
