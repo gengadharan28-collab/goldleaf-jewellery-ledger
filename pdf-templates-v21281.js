@@ -59,6 +59,8 @@ function pdfConfig(mode=pdfMode()){
     showNetWeight: true,
     showWastage: true,
     showWastageAmount: true,
+    showEstCustomerName: true,
+    showEstCustomerPhone: true,
     showRate: true,
     showMaking: true,
     showHuid: true,
@@ -146,6 +148,8 @@ function pdfSettingsPanel(){
     +'<label class="pdf-checkbox"><input type="checkbox" name="showNetWeight" '+(c.showNetWeight?'checked':'')+'> Net Gold / Silver Weight</label>'
     +'<label class="pdf-checkbox"><input type="checkbox" name="showWastage" '+(c.showWastage?'checked':'')+'> Wastage % & Wastage Wt</label>'
     +'<label class="pdf-checkbox"><input type="checkbox" name="showWastageAmount" '+(c.showWastageAmount!==false?'checked':'')+'> Wastage Amount (₹ below Wst)</label>'
+    +'<label class="pdf-checkbox"><input type="checkbox" name="showEstCustomerName" '+(c.showEstCustomerName!==false?'checked':'')+'> Customer Name (Estimation)</label>'
+    +'<label class="pdf-checkbox"><input type="checkbox" name="showEstCustomerPhone" '+(c.showEstCustomerPhone!==false?'checked':'')+'> Customer Phone (Estimation)</label>'
     +'<label class="pdf-checkbox"><input type="checkbox" name="showRate" '+(c.showRate!==false?'checked':'')+'> Metal Rate / Gram</label>'
     +'<label class="pdf-checkbox"><input type="checkbox" name="showMaking" '+(c.showMaking?'checked':'')+'> Making Charges / Labour</label>'
     +'<label class="pdf-checkbox"><input type="checkbox" name="showHuid" '+(c.showHuid?'checked':'')+'> HUID / Tag Barcode</label>'
@@ -263,6 +267,8 @@ function pdfReadSettingsForm(){
     showNetWeight: f.has('showNetWeight'),
     showWastage: f.has('showWastage'),
     showWastageAmount: f.has('showWastageAmount'),
+    showEstCustomerName: f.has('showEstCustomerName'),
+    showEstCustomerPhone: f.has('showEstCustomerPhone'),
     showRate: f.has('showRate'),
     showMaking: f.has('showMaking'),
     showHuid: f.has('showHuid'),
@@ -445,9 +451,19 @@ function pdfThermalMarkup(model,c,size='80mm'){
       ? '<div class="thermal-row thermal-rate-row"><span>Gold:'+(hdrGoldRate>0?pdfMoney(hdrGoldRate)+'/g':'—')+'</span><span class="thermal-right">Silver:'+(hdrSilverRate>0?pdfMoney(hdrSilverRate)+'/g':'—')+'</span></div>'
         +'<div class="thermal-row"><span>Date: '+esc(model.date)+'</span></div>'
         +(model.reference?'<div class="thermal-row"><span>Quotation No: '+esc(model.reference)+'</span></div>':'')
-        +'<div class="thermal-row"><span>'+esc(model.entityName||'')+'</span>'+(model.customerPhone?'<span class="thermal-right">'+esc(model.customerPhone)+'</span>':'')+'</div>'
+        +((c.showEstCustomerName!==false || (c.showEstCustomerPhone!==false && model.customerPhone))
+          ? '<div class="thermal-row">'
+            +(c.showEstCustomerName!==false?'<span>'+esc(model.entityName||'')+'</span>':'<span></span>')
+            +(c.showEstCustomerPhone!==false && model.customerPhone?'<span class="thermal-right">'+esc(model.customerPhone)+'</span>':'')
+            +'</div>'
+          : '')
       : '<div class="thermal-row"><span>Date: '+esc(model.date)+'</span><span>'+esc(model.reference||'')+'</span></div>'
-        +'<div class="thermal-row"><span>'+esc(model.entityName||'')+'</span>'+(model.customerPhone?'<span class="thermal-right">'+esc(model.customerPhone)+'</span>':'')+'</div>'
+        +((c.showEstCustomerName!==false || (c.showEstCustomerPhone!==false && model.customerPhone))
+          ? '<div class="thermal-row">'
+            +(c.showEstCustomerName!==false?'<span>'+esc(model.entityName||'')+'</span>':'<span></span>')
+            +(c.showEstCustomerPhone!==false && model.customerPhone?'<span class="thermal-right">'+esc(model.customerPhone)+'</span>':'')
+            +'</div>'
+          : '')
         +(model.validUntil ? '<div class="thermal-row thermal-bold"><span>ESTIMATE VALIDITY:</span><span>'+esc(model.validUntil)+'</span></div>' : ''))
     +singleDivHtml;
 
