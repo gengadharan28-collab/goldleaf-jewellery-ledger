@@ -1,11 +1,12 @@
 {
-  "version": "2.16.4",
-  "build": "goldleaf-shell-v2435",
+  "version": "2.16.5",
+  "build": "goldleaf-shell-v2436",
   "releasedAt": "2026-12-03",
-  "title": "Compact 10-Digit Purchase Inward Item Details Card & Column Sizing",
+  "title": "Complete Jewellery ERP Parity: Products, Chit, Stock & Tagging, and Suppliers",
   "highlights": [
-    "Compacted Purchase Inward More Item Details card to a crisp 10-digit-sized 4-column grid with tight 31px inputs and reduced padding",
-    "Sized Purchase Inward table numeric columns cleanly for 10-digit values so more columns fit on screen without excess horizontal stretching",
-    "Includes all v2.16.3 purchase payment account selection and supplier ledger reconciliation updates"
+    "Products (Group, Product, Model): Added search/filter/reset, CSV export, safe dependency-checked delete, Parent Group & HSN inheritance, Default Counter/Tray, HUID mandatory flag, Cost Structure shortcut, Live Tag Stock counts, and Model default MC",
+    "Chit Management: Added auto-fill instalment/dues/maturity/passbook number on scheme select, real Cash/Bank ledger dropdown, 1-click Collect Due, WhatsApp updates & receipts, CSV export, and Chit Reports (11) shortcut",
+    "Stock & Tagging + Lot Entry: Added Import Purchase to Lot (up to 100 tags/batch), Model/Color/Section/Purchase Rate on Tagging Create with Supplier/Counter/Tray autocomplete, and Bulk Status Change, Bulk Counter/Tray Move, & TOTAL footer on Tagging Lists",
+    "Suppliers: Added Bank & UPI details, Linked Customer, Active/Inactive status, live Cash/Gold/Silver balance KPI strip & table columns, chronological Ledger & Statement view with Purchase/Payment/PDF actions, CSV export, safe delete, and unified field sync"
   ]
 }

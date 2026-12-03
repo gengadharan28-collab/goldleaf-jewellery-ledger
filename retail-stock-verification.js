@@ -185,40 +185,85 @@ window.rvRenderTagInventoryPanel = function(rows) {
   const totPcs = filtered.reduce((s, t) => s + rvQty(t), 0);
   const totGross = filtered.reduce((s, t) => s + rvNum(t.grossWeight), 0);
   const totNet = filtered.reduce((s, t) => s + rvNum(t.netWeight), 0);
+  const totValue = filtered.reduce((s, t) => s + rvNum(t.totalAmount), 0);
 
-  const allCols = ['Tag Date','Tag No','Lot No','Product','Group','Metal','Qty','Grs Wt','Net Wt','Wst','MC','Rate/G','Sales Value','Product Size','Di.Pcs','Di.Carat','HUID','Tray','Reference 1','Status'];
+  const allCols = ['Tag Date','Tag No','Lot No','Product','Model','Group','Metal','Qty','Grs Wt','Net Wt','Wst','MC','Rate/G','Sales Value','Product Size','Di.Pcs','Di.Carat','HUID','Counter','Tray','Reference 1','Status'];
   const keepIdx = allCols.map((c, i) => !rvTagHiddenCols.has(c) ? i : -1).filter(i => i >= 0);
   const colPicker = '<details id="rvTagColPicker" style="position:relative;display:inline-block"><summary class="gl-dt-btn" style="padding:5px 10px;font-size:12px;cursor:pointer;white-space:nowrap">Display Columns (' + keepIdx.length + '/' + allCols.length + ')</summary><div style="position:absolute;right:0;z-index:40;min-width:210px;max-height:260px;overflow:auto;padding:10px;border:1px solid var(--line,#ccc);border-radius:8px;background:var(--white,#fff);box-shadow:0 8px 24px rgba(0,0,0,.14);display:grid;gap:5px">'
     + allCols.map(c => '<label style="font-size:12px;display:flex;align-items:center;gap:6px"><input type="checkbox" ' + (!rvTagHiddenCols.has(c) ? 'checked' : '') + ' onchange="rvToggleTagCol(\'' + esc(c) + '\',this.checked)"> ' + esc(c) + '</label>').join('')
     + '</div></details>';
 
-  return '<section class="panel"><div class="rc-section-title" style="flex-wrap:wrap;gap:8px"><div><h2>Tagging :: Lists (' + filtered.length + ' of ' + rows.length + ' · ' + totPcs + ' pcs · Net ' + rvF(totNet) + ' g)</h2><p class="muted">Search, customize columns, bulk-print QR labels, or click ＋ Create to add tags.</p></div>'
+  const bulkBar = rvSelectedTagIds.size > 0
+    ? '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;margin-bottom:8px;border:1px solid #d4af37;border-radius:9px;background:#fdf8ea"><b>' + rvSelectedTagIds.size + ' selected:</b>'
+      + '<select id="rvBulkStatusSel" style="min-height:32px;height:32px;padding:2px 8px"><option value="">Change Status...</option><option value="In stock">In stock</option><option value="Reserved">Reserved</option><option value="Removed">Removed</option></select>'
+      + '<button type="button" onclick="rvBulkUpdateTagStatus()">Apply Status</button>'
+      + '<input id="rvBulkCounterIn" placeholder="Move to Counter / Tray" style="min-height:32px;height:32px;padding:2px 8px;max-width:180px">'
+      + '<button type="button" onclick="rvBulkMoveTagCounter()">Move</button>'
+      + '<button type="button" onclick="rvSelectedTagIds.clear();rvRefreshStockHub()">Clear</button></div>'
+    : '';
+
+  return '<section class="panel"><div class="rc-section-title" style="flex-wrap:wrap;gap:8px"><div><h2>Tagging :: Lists (' + filtered.length + ' of ' + rows.length + ' · ' + totPcs + ' pcs · Net ' + rvF(totNet) + ' g)</h2><p class="muted">Search, customize columns, bulk-print QR labels, update status/counter, or click ＋ Create to add tags.</p></div>'
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" id="rvBulkPrintBtn" onclick="rvPrintSelectedTags()">🖨 Print QR (' + rvSelectedTagIds.size + ')</button>' + colPicker + '<button type="button" onclick="rvExportTagsCsv()">Export CSV</button><button type="button" class="primary" onclick="rvToggleTagCreate(true)">＋ Create</button></div></div>'
+    + bulkBar
     + '<div class="rv-filters">'
     + '<label>Search<input type="search" value="' + esc(rvTagListSearch) + '" onchange="rvTagListSearch=this.value;rvRefreshStockHub()" placeholder="Tag, HUID, Lot, Product, Tray"></label>'
     + '<label>From<input type="date" value="' + esc(rvTagListFrom) + '" onchange="rvTagListFrom=this.value;rvRefreshStockHub()"></label>'
     + '<label>To<input type="date" value="' + esc(rvTagListTo) + '" onchange="rvTagListTo=this.value;rvRefreshStockHub()"></label>'
     + '<label>Group<select onchange="rvTagListGroup=this.value;rvRefreshStockHub()">' + rvOptions(groups, rvTagListGroup, 'All Groups') + '</select></label>'
     + '<label>Metal<select onchange="rvTagListMetal=this.value;rvRefreshStockHub()">' + rvOptions(['Gold','Silver','Platinum','Other'], rvTagListMetal, 'All Metals') + '</select></label>'
-    + '<label>Status<select onchange="rvTagListStatus=this.value;rvRefreshStockHub()">' + rvOptions(['In stock','Reserved','Sold'], rvTagListStatus, 'All Status') + '</select></label>'
+    + '<label>Status<select onchange="rvTagListStatus=this.value;rvRefreshStockHub()">' + rvOptions(['In stock','Reserved','Sold','Removed'], rvTagListStatus, 'All Status') + '</select></label>'
     + '<button type="button" onclick="rvTagListSearch=rvTagListFrom=rvTagListTo=rvTagListGroup=rvTagListMetal=rvTagListStatus=\'\';rvRefreshStockHub()">Reset</button>'
     + '</div>'
     + (filtered.length ? '<div class="rv-table-wrap"><table class="rv-table"><thead><tr><th><input type="checkbox" title="Select all" onchange="rvToggleSelectAllTags(this.checked)"></th>'
       + keepIdx.map(i => '<th>' + esc(allCols[i]) + '</th>').join('') + '<th>Actions</th></tr></thead><tbody>'
       + filtered.map(t => {
         const cells = [
-          esc(t.tagDate || '—'), '<b>' + esc(t.tagCode) + '</b>', esc(t.lotEntry || '—'), esc(t.product), esc(t.group || '—'),
+          esc(t.tagDate || '—'), '<b>' + esc(t.tagCode) + '</b>', esc(t.lotEntry || '—'), esc(t.product), esc(t.model || '—'), esc(t.group || '—'),
           esc(t.metalType || 'Gold'), rvQty(t), rvF(t.grossWeight), '<b>' + rvF(t.netWeight) + '</b>',
           (t.wastage || 0) + (t.wastageMode === 'grams' ? 'g' : '%'), rateMoney(t.makingRate || 0),
           rateMoney(t.rate), '<b>' + rateMoney(t.totalAmount) + '</b>', esc(t.size || '—'),
-          n(t.stonePieces || 0), rvF(t.stoneCarat || 0), esc(t.huid || '—'), esc(t.tray || '—'), esc(t.reference1 || '—'), esc(t.status || 'In stock')
+          n(t.stonePieces || 0), rvF(t.stoneCarat || 0), esc(t.huid || '—'), esc(t.counter || '—'), esc(t.tray || '—'), esc(t.reference1 || '—'), esc(t.status || 'In stock')
         ];
         return '<tr><td><input type="checkbox" data-rv-tag-chk="' + esc(t.id) + '" ' + (rvSelectedTagIds.has(t.id) ? 'checked' : '') + ' onchange="rvToggleSelectTag(\'' + esc(t.id) + '\',this.checked)"></td>'
           + keepIdx.map(i => '<td>' + cells[i] + '</td>').join('')
           + '<td style="white-space:nowrap"><button type="button" onclick="rcEditTag(\'' + esc(t.id) + '\')">Edit</button> <button type="button" onclick="rcPrintOneTag(\'' + esc(t.id) + '\')">Print</button> <button type="button" onclick="rcDuplicateTag(\'' + esc(t.id) + '\')">Copy</button> <button type="button" class="rb-delete-btn" onclick="rcDeleteTag(\'' + esc(t.id) + '\')">Delete</button></td></tr>';
       }).join('')
-      + '</tbody></table></div>' : '<p class="rv-no-tags">No tags match these filters. Click <b>＋ Create</b> to build a tag batch.</p>')
+      + '</tbody><tfoot><tr><th></th>' + keepIdx.map(i => {
+        const col = allCols[i];
+        if (col === 'Tag Date' || col === 'Tag No') return i === keepIdx[0] ? '<th>TOTAL (' + filtered.length + ')</th>' : '<th></th>';
+        if (col === 'Qty') return '<th>' + totPcs + '</th>';
+        if (col === 'Grs Wt') return '<th>' + rvF(totGross) + '</th>';
+        if (col === 'Net Wt') return '<th>' + rvF(totNet) + '</th>';
+        if (col === 'Sales Value') return '<th>' + rateMoney(totValue) + '</th>';
+        return '<th></th>';
+      }).join('') + '<th></th></tr></tfoot></table></div>' : '<p class="rv-no-tags">No tags match these filters. Click <b>＋ Create</b> to build a tag batch.</p>')
     + '</section>';
+};
+window.rvBulkUpdateTagStatus = function() {
+  const st = document.getElementById('rvBulkStatusSel')?.value;
+  if (!st) return say('Choose a target status first.');
+  if (!rvSelectedTagIds.size) return say('Select at least one tag.');
+  let count = 0;
+  const now = new Date().toISOString();
+  for (const t of rcDocs('retail-tagging')) {
+    if (rvSelectedTagIds.has(t.id)) { t.status = st; t.updatedAt = now; count++; }
+  }
+  rvSelectedTagIds.clear();
+  save(); rvRefreshStockHub();
+  say('Updated status to "' + st + '" for ' + count + ' tag(s).');
+};
+window.rvBulkMoveTagCounter = function() {
+  const val = String(document.getElementById('rvBulkCounterIn')?.value || '').trim();
+  if (!val) return say('Enter a Counter or Tray name to move selected tags.');
+  if (!rvSelectedTagIds.size) return say('Select at least one tag.');
+  let count = 0;
+  const now = new Date().toISOString();
+  for (const t of rcDocs('retail-tagging')) {
+    if (rvSelectedTagIds.has(t.id)) { t.counter = val; t.updatedAt = now; count++; }
+  }
+  rvSelectedTagIds.clear();
+  save(); rvRefreshStockHub();
+  say('Moved ' + count + ' tag(s) to "' + val + '".');
 };
 
 // ======================== STOCK VERIFICATION (5 WORKFLOWS) ========================

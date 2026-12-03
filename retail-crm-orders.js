@@ -1703,28 +1703,56 @@
   }
 
   // ======================== 4. RETAIL SUPPLIER REGISTRATION & VIEW ========================
+  window.rcoDeleteRetailSupplier = (id) => {
+    const s = (db.retailSuppliers||[]).find(x=>x.id===id);
+    if(!s) return;
+    const hasDocs = (db.retailDocuments||[]).some(d=>d&&d.supplierId===id);
+    if(hasDocs) return say('Cannot delete supplier "'+s.name+'" because purchases or payments exist in their ledger.');
+    if(!confirm('Delete supplier "'+s.name+'"? This cannot be undone.')) return;
+    db.retailSuppliers = (db.retailSuppliers||[]).filter(x=>x.id!==id);
+    if(rcoState.supViewId===id) rcoState.supViewId = '';
+    save(); pushCloud();
+    say('Supplier deleted.'); render();
+  };
+  window.rcoExportSuppliersCsv = () => {
+    const q = v => '"'+String(v??'').replaceAll('"','""')+'"';
+    const cols = ['Supplier No','Name','Code','Mobile','WhatsApp','Ornaments','GST','PAN','Hallmark Lic','City','Bank Name','Account No','IFSC','Cash Balance ₹','Gold Balance g','Silver Balance g','Status'];
+    const rows = (db.retailSuppliers||[]).map(s => {
+      const b = typeof window.rpSupplierBalance==='function' ? window.rpSupplierBalance(s.id) : {amount:n(s.openingAmount),gold:n(s.openingGold),silver:n(s.openingSilver)};
+      return [s.supplierNo||'',s.name,s.supplierCode||'',s.phone||'',s.whatsapp||'',s.ornamentsType||'',s.gst||'',s.pan||'',s.hallmarkLicense||'',s.city||'',s.bankName||'',s.bankAccountNo||'',s.bankIfsc||'',b.amount,fmt(b.gold),fmt(b.silver),s.status||'Active'];
+    });
+    const csv = [cols,...rows].map(r=>r.map(q).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
+    const a = document.createElement('a'); a.href = url; a.download = 'goldleaf-suppliers.csv'; a.click();
+    setTimeout(()=>URL.revokeObjectURL(url), 1000);
+  };
   window.rcoSaveRetailSupplier = (e) => {
     e.preventDefault(); const f = e.target;
     const name = f.name.value.trim(), city = f.city.value.trim();
     if(!name || !city) return say('Supplier Name and City are required.');
     const phone = f.phone.value.trim();
-    if(!f.allowMobileDuplicate?.checked && phone && (db.retailSuppliers||[]).some(s=>s.id!==rcoState.supEditId && String(s.phone||'')===phone)){
+    const allowDup = !!f.allowMobileDuplicate?.checked;
+    if(!allowDup && phone && (db.retailSuppliers||[]).some(s=>s.id!==rcoState.supEditId && String(s.phone||'')===phone)){
       return say('Mobile number already exists for another supplier.');
     }
     const old = rcoState.supEditId ? (db.retailSuppliers||[]).find(s=>s.id===rcoState.supEditId) : null;
+    const dobVal = f.dob.value, gstRegVal = f.gstRegType.value, excelVal = f.excelRef.value.trim();
     const row = Object.assign({}, old || {}, {
       id: old?.id || crypto.randomUUID(),
       supplierNo: f.supplierNo.value.trim() || old?.supplierNo || ('SUP-' + Date.now().toString().slice(-5)),
       salutation: f.salutation.value, name, printName: f.printName.value.trim() || name,
       supplierCode: f.supplierCode.value.trim(), contactPerson: f.contactPerson.value.trim(),
       phone, alternatePhone: f.alternatePhone.value.trim(), whatsapp: f.whatsapp.value.trim(), email: f.email.value.trim(),
-      team: f.team.value, dob: f.dob.value, anniversary: f.anniversary.value,
+      team: f.team.value, dob: dobVal, dateOfBirth: dobVal, anniversary: f.anniversary.value,
       businessType: f.businessType.value, tcsTds: f.tcsTds.value, ornamentsType: f.ornamentsType.value,
       stdCode: f.stdCode.value.trim(), landline: f.landline.value.trim(),
-      gstRegType: f.gstRegType.value, gst: f.gst.value.trim().toUpperCase(), pan: f.pan.value.trim().toUpperCase(),
-      excelRef: f.excelRef.value.trim(), whatsappGroup: f.whatsappGroup.value.trim(),
+      gstRegType: gstRegVal, gstRegistrationType: gstRegVal, gst: f.gst.value.trim().toUpperCase(), pan: f.pan.value.trim().toUpperCase(),
+      excelRef: excelVal, excelReference: excelVal, whatsappGroup: f.whatsappGroup.value.trim(),
       hallmarkLicense: f.hallmarkLicense.value.trim(), creditDays: f.creditDays.value.trim(),
-      allowMobileDuplicate: !!f.allowMobileDuplicate?.checked,
+      bankName: f.bankName?.value?.trim() || '', bankAccountNo: f.bankAccountNo?.value?.trim() || '',
+      bankIfsc: f.bankIfsc?.value?.trim().toUpperCase() || '', bankBranch: f.bankBranch?.value?.trim() || '',
+      upiId: f.upiId?.value?.trim() || '', customerId: f.customerId?.value || '', status: f.status?.value || 'Active',
+      allowMobileDuplicate: allowDup, allowDuplicateMobile: allowDup,
       address: f.address.value.trim(), city, pinCode: f.pinCode.value.trim(), district: f.district.value.trim(), state: f.state.value, remarks: f.remarks.value.trim(),
       parentGroup: f.parentGroup?.value || 'Sundry Creditors',
       openingAmount: n(f.openingAmount.value), openingGold: n(f.openingGold.value), openingSilver: n(f.openingSilver.value),
@@ -1743,14 +1771,21 @@
       const s = (db.retailSuppliers||[]).find(x=>x.id===rcoState.supViewId);
       if(!s) { rcoState.supViewId = ''; }
       else {
+        const bal = typeof window.rpSupplierBalance==='function' ? window.rpSupplierBalance(s.id) : {amount:n(s.openingAmount),gold:n(s.openingGold),silver:n(s.openingSilver)};
+        const ledgerModel = typeof window.rpLedgerModel==='function' ? window.rpLedgerModel(s.id) : null;
         return header('Supplier · ' + s.name, '')
-          + '<div class="rco-toolbar"><div class="rco-toolbar-left"><b>'+esc(s.name)+'</b></div><div class="rco-toolbar-right"><button type="button" onclick="rcoState.supEditId=\''+esc(s.id)+'\';rcoState.supShowForm=true;rcoState.supViewId=\'\';render()">Edit</button><button type="button" onclick="rcoState.supViewId=\'\';render()">← Back</button></div></div>'
-          + '<div class="rco-tabs"><button type="button" class="'+(rcoState.supViewTab==='Details'?'active':'')+'" onclick="rcoState.supViewTab=\'Details\';render()">Details</button><button type="button" class="'+(rcoState.supViewTab==='History'?'active':'')+'" onclick="rcoState.supViewTab=\'History\';render()">History</button></div>'
+          + '<div class="rco-toolbar"><div class="rco-toolbar-left"><b>'+esc(s.name)+'</b> <span class="pill">'+esc(s.status||'Active')+'</span></div><div class="rco-toolbar-right"><button type="button" onclick="if(window.rpOpen)rpOpen(\'Purchase\')">＋ New Purchase</button><button type="button" onclick="if(window.rpOpen)rpOpen(\'Payment\')">↙ Record Payment</button>'+(typeof window.rpPrintLedger==='function'?'<button type="button" onclick="rpPrintLedger(\''+esc(s.id)+'\')">Print Ledger PDF</button>':'')+'<button type="button" onclick="rcoState.supEditId=\''+esc(s.id)+'\';rcoState.supShowForm=true;rcoState.supViewId=\'\';render()">Edit</button><button type="button" onclick="rcoState.supViewId=\'\';render()">← Back</button></div></div>'
+          + '<div class="cards" style="margin-bottom:12px">'
+          + '<div class="card"><label>CASH BALANCE</label><b>'+rateMoney(Math.abs(bal.amount))+'</b><small class="muted">'+(bal.amount>0.01?'Payable':bal.amount<-0.01?'Credit / Advance':'Settled')+'</small></div>'
+          + '<div class="card"><label>PURE GOLD BALANCE</label><b>'+fmt(Math.abs(bal.gold))+' g</b><small class="muted">'+(bal.gold>0.0001?'Payable':bal.gold<-0.0001?'Credit':'Clear')+'</small></div>'
+          + '<div class="card"><label>PURE SILVER BALANCE</label><b>'+fmt(Math.abs(bal.silver))+' g</b><small class="muted">'+(bal.silver>0.0001?'Payable':bal.silver<-0.0001?'Credit':'Clear')+'</small></div>'
+          + '</div>'
+          + '<div class="rco-tabs"><button type="button" class="'+(rcoState.supViewTab==='Details'?'active':'')+'" onclick="rcoState.supViewTab=\'Details\';render()">Details</button><button type="button" class="'+(rcoState.supViewTab==='History'?'active':'')+'" onclick="rcoState.supViewTab=\'History\';render()">Ledger &amp; Statement ('+(ledgerModel?.rows?.length||0)+')</button></div>'
           + (rcoState.supViewTab==='History'
-            ? '<section class="panel"><p><b>Created On:</b> '+esc(s.createdAt||'—')+'</p><p><b>Updated On:</b> '+esc(s.updatedAt||'—')+'</p></section>'
+            ? '<section class="panel">'+(ledgerModel?.rows?.length ? table(ledgerModel.heads, ledgerModel.rows.map(r=>r.map(esc))) : '<p class="empty">No purchase or payment transactions recorded for this supplier yet.</p>')+'<p class="muted" style="margin-top:10px">Created: '+esc(s.createdAt||'—')+' · Updated: '+esc(s.updatedAt||'—')+'</p></section>'
             : '<div class="rco-grid-2">'
               + '<section class="rco-section-card"><h3>Supplier Information</h3><p><b>Supplier No:</b> '+esc(s.supplierNo||'—')+'</p><p><b>Name:</b> '+esc(s.name)+'</p><p><b>Code:</b> '+esc(s.supplierCode||'—')+'</p><p><b>Hallmark License No:</b> '+esc(s.hallmarkLicense||'—')+'</p><p><b>Mobile:</b> '+esc(s.phone||'—')+' | <b>WhatsApp:</b> '+esc(s.whatsapp||'—')+'</p><p><b>Ornaments Type:</b> '+esc(s.ornamentsType||'—')+'</p><p><b>GST / PAN:</b> '+esc(s.gst||'—')+' / '+esc(s.pan||'—')+'</p><p><b>Credit Days:</b> '+esc(s.creditDays||'—')+'</p></section>'
-              + '<section class="rco-section-card"><h3>Address & Opening Balances</h3><p><b>Address:</b> '+esc([s.address,s.city,s.district,s.state,s.pinCode].filter(Boolean).join(', '))+'</p><p><b>Opening Amount:</b> '+rateMoney(s.openingAmount)+'</p><p><b>Opening Gold / Silver:</b> '+fmt(s.openingGold)+' g / '+fmt(s.openingSilver)+' g</p><p><b>Remarks:</b> '+esc(s.remarks||'—')+'</p></section>'
+              + '<section class="rco-section-card"><h3>Address, Bank &amp; Opening Balances</h3><p><b>Address:</b> '+esc([s.address,s.city,s.district,s.state,s.pinCode].filter(Boolean).join(', '))+'</p><p><b>Bank / A/c:</b> '+esc([s.bankName,s.bankAccountNo,s.bankIfsc,s.bankBranch].filter(Boolean).join(' · ')||'—')+'</p><p><b>UPI ID:</b> '+esc(s.upiId||'—')+'</p><p><b>Opening Amount:</b> '+rateMoney(s.openingAmount)+'</p><p><b>Opening Gold / Silver:</b> '+fmt(s.openingGold)+' g / '+fmt(s.openingSilver)+' g</p><p><b>Remarks:</b> '+esc(s.remarks||'—')+'</p></section>'
               + '</div>');
       }
     }
@@ -1772,26 +1807,35 @@
         + '<label class="rco-field"><span>WhatsApp</span><input name="whatsapp" type="tel" value="'+esc(s?.whatsapp||'')+'"></label>'
         + '<label class="rco-field"><span>Email ID</span><input name="email" type="email" value="'+esc(s?.email||'')+'"></label>'
         + '<label class="rco-field"><span>Team *</span><select name="team" required>'+opts(['AK','Arjeeth','SSJ','SSN','VKL'], s?.team||'AK')+'</select></label>'
-        + '<label class="rco-field"><span>Date of Birth</span><input name="dob" type="date" value="'+esc(s?.dob||'')+'"></label>'
+        + '<label class="rco-field"><span>Date of Birth</span><input name="dob" type="date" value="'+esc(s?.dob||s?.dateOfBirth||'')+'"></label>'
         + '<label class="rco-field"><span>Anniversary Date</span><input name="anniversary" type="date" value="'+esc(s?.anniversary||'')+'"></label>'
         + '<label class="rco-field"><span>Business Type</span><select name="businessType">'+opts(['','LARGE','MEDIUM','SMALL'], s?.businessType||'')+'</select></label>'
-        + '<label class="rco-field"><span>TCS / TDS</span><select name="tcsTds">'+opts(['','TCS @ 0.01%'], s?.tcsTds||'')+'</select></label>'
+        + '<label class="rco-field"><span>TCS / TDS</span><select name="tcsTds">'+opts(['','TCS @ 0.01%','TDS @ 0.1%'], s?.tcsTds||'')+'</select></label>'
         + '<label class="rco-field"><span>Ornaments Type</span><select name="ornamentsType">'+opts(['-- None --','GOLD','SILVER','ALLOY','DIAMOND','STONE','PLATINUM','GIFT ITEM'], s?.ornamentsType||'-- None --')+'</select></label>'
         + '<label class="rco-field"><span>STD Code</span><input name="stdCode" value="'+esc(s?.stdCode||'')+'"></label>'
         + '<label class="rco-field"><span>LandLine Number</span><input name="landline" value="'+esc(s?.landline||'')+'"></label>'
-        + '<label class="rco-field"><span>GST Registration Type</span><select name="gstRegType">'+opts(['Regular','Un Registered'], s?.gstRegType||'Regular')+'</select></label>'
+        + '<label class="rco-field"><span>GST Registration Type</span><select name="gstRegType">'+opts(['Regular','Un Registered','Composition'], s?.gstRegType||s?.gstRegistrationType||'Regular')+'</select></label>'
         + '<label class="rco-field"><span>GST No</span><input name="gst" maxlength="15" value="'+esc(s?.gst||'')+'"></label>'
         + '<label class="rco-field"><span>PAN Number</span><input name="pan" maxlength="10" value="'+esc(s?.pan||'')+'"></label>'
         + '<label class="rco-field"><span>Hallmark License No</span><input name="hallmarkLicense" value="'+esc(s?.hallmarkLicense||'')+'"></label>'
         + '<label class="rco-field"><span>Credit Days</span><input name="creditDays" type="number" value="'+esc(s?.creditDays||'')+'"></label>'
-        + '<label class="rco-field"><span>Excel Sheet Reference</span><input name="excelRef" value="'+esc(s?.excelRef||'')+'"></label>'
+        + '<label class="rco-field"><span>Excel Sheet Reference</span><input name="excelRef" value="'+esc(s?.excelRef||s?.excelReference||'')+'"></label>'
         + '<label class="rco-field"><span>WhatsApp Group</span><input name="whatsappGroup" value="'+esc(s?.whatsappGroup||'')+'"></label>'
+        + '<label class="rco-field"><span>Status</span><select name="status">'+opts(['Active','Inactive'], s?.status||'Active')+'</select></label>'
         + '<label class="rco-field"><span>Opening Amount ₹</span><input name="openingAmount" type="number" step=".01" value="'+(s?.openingAmount||0)+'"></label>'
         + '<label class="rco-field"><span>Opening Gold g</span><input name="openingGold" type="number" step=".001" value="'+(s?.openingGold||0)+'"></label>'
         + '<label class="rco-field"><span>Opening Silver g</span><input name="openingSilver" type="number" step=".001" value="'+(s?.openingSilver||0)+'"></label>'
-        + '<div class="rco-field wide"><div class="rco-check-row"><label><input name="allowMobileDuplicate" type="checkbox" '+(s?.allowMobileDuplicate?'checked':'')+'> Is Allow Mobile Duplicate</label></div></div>'
+        + '<label class="rco-field"><span>Linked Retail Customer</span><select name="customerId">'+(typeof rbCustomerOptions==='function'?rbCustomerOptions(s?.customerId,'Supplier only · no link'):'<option value="">None</option>')+'</select></label>'
+        + '<div class="rco-field wide"><div class="rco-check-row"><label><input name="allowMobileDuplicate" type="checkbox" '+(s?.allowMobileDuplicate||s?.allowDuplicateMobile?'checked':'')+'> Is Allow Mobile Duplicate</label></div></div>'
         + '</div></section>'
-        + '<section class="rco-section-card"><h3>2. Address Information</h3><div class="rco-grid">'
+        + '<section class="rco-section-card"><h3>2. Bank &amp; Settlement Details</h3><div class="rco-grid">'
+        + '<label class="rco-field"><span>Bank Name</span><input name="bankName" value="'+esc(s?.bankName||'')+'" placeholder="e.g. HDFC Bank"></label>'
+        + '<label class="rco-field"><span>Account Number</span><input name="bankAccountNo" value="'+esc(s?.bankAccountNo||'')+'"></label>'
+        + '<label class="rco-field"><span>IFSC Code</span><input name="bankIfsc" maxlength="15" value="'+esc(s?.bankIfsc||'')+'" placeholder="HDFC0001234"></label>'
+        + '<label class="rco-field"><span>Branch</span><input name="bankBranch" value="'+esc(s?.bankBranch||'')+'"></label>'
+        + '<label class="rco-field"><span>UPI ID</span><input name="upiId" value="'+esc(s?.upiId||'')+'" placeholder="supplier@upi"></label>'
+        + '</div></section>'
+        + '<section class="rco-section-card"><h3>3. Address Information</h3><div class="rco-grid">'
         + '<label class="rco-field wide"><span>Address</span><input name="address" value="'+esc(s?.address||'')+'"></label>'
         + '<label class="rco-field"><span>City *</span><input name="city" required value="'+esc(s?.city||'')+'"></label>'
         + '<label class="rco-field"><span>Pin Code</span><input name="pinCode" value="'+esc(s?.pinCode||'')+'"></label>'
@@ -1804,16 +1848,22 @@
 
     const list = (db.retailSuppliers||[]).filter(s => {
       const q = rcoState.supSearch.trim().toLowerCase();
-      if(q && !(String(s.name||'').toLowerCase().includes(q) || String(s.phone||'').includes(q) || String(s.supplierCode||'').toLowerCase().includes(q))) return false;
+      if(q && !(String(s.name||'').toLowerCase().includes(q) || String(s.phone||'').includes(q) || String(s.supplierCode||'').toLowerCase().includes(q) || String(s.gst||'').toLowerCase().includes(q))) return false;
       if(rcoState.supFilter.ornament && s.ornamentsType !== rcoState.supFilter.ornament) return false;
       if(rcoState.supFilter.businessType && s.businessType !== rcoState.supFilter.businessType) return false;
       if(rcoState.supFilter.city && !String(s.city||'').toLowerCase().includes(rcoState.supFilter.city.toLowerCase())) return false;
       return true;
     });
+    const balOf = s => typeof window.rpSupplierBalance==='function' ? window.rpSupplierBalance(s.id) : {amount:n(s.openingAmount),gold:n(s.openingGold),silver:n(s.openingSilver)};
+    const totCash = list.reduce((a,s)=>a+balOf(s).amount, 0), totGold = list.reduce((a,s)=>a+balOf(s).gold, 0), totSilver = list.reduce((a,s)=>a+balOf(s).silver, 0);
     return header('Retail Suppliers', '')
-      + '<section class="panel"><div class="rco-toolbar"><div class="rco-toolbar-left"><input class="rco-search" placeholder="Search Supplier Name, Code, Mobile..." value="'+esc(rcoState.supSearch)+'" oninput="rcoState.supSearch=this.value;render()"></div><div class="rco-toolbar-right"><button type="button" class="primary" onclick="rcoState.supEditId=\'\';rcoState.supShowForm=true;render()">＋ New Supplier</button><button type="button" onclick="rcoState.supFilterOpen=!rcoState.supFilterOpen;render()">🔍 Filter</button></div></div>'
+      + '<div class="cards" style="margin-bottom:12px"><div class="card"><label>SUPPLIERS</label><b>'+list.length+'</b></div><div class="card"><label>NET CASH BALANCE</label><b>'+rateMoney(totCash)+'</b></div><div class="card"><label>NET PURE GOLD</label><b>'+fmt(totGold)+' g</b></div><div class="card"><label>NET PURE SILVER</label><b>'+fmt(totSilver)+' g</b></div></div>'
+      + '<section class="panel"><div class="rco-toolbar"><div class="rco-toolbar-left"><input class="rco-search" placeholder="Search Supplier Name, Code, Mobile, GST..." value="'+esc(rcoState.supSearch)+'" oninput="rcoState.supSearch=this.value;render()"></div><div class="rco-toolbar-right"><button type="button" onclick="rcoExportSuppliersCsv()">Export CSV</button><button type="button" onclick="rcoState.supFilterOpen=!rcoState.supFilterOpen;render()">🔍 Filter</button><button type="button" class="primary" onclick="rcoState.supEditId=\'\';rcoState.supShowForm=true;render()">＋ New Supplier</button></div></div>'
       + (rcoState.supFilterOpen ? '<div class="rco-filter-box"><label class="rco-field"><span>Ornaments Type</span><select onchange="rcoState.supFilter.ornament=this.value;render()">'+opts(['','GOLD','SILVER','ALLOY','DIAMOND','STONE','PLATINUM','GIFT ITEM'], rcoState.supFilter.ornament)+'</select></label><label class="rco-field"><span>Business Type</span><select onchange="rcoState.supFilter.businessType=this.value;render()">'+opts(['','LARGE','MEDIUM','SMALL'], rcoState.supFilter.businessType)+'</select></label><label class="rco-field"><span>City</span><input value="'+esc(rcoState.supFilter.city)+'" oninput="rcoState.supFilter.city=this.value;render()"></label></div>' : '')
-      + (list.length ? table(['Supplier No','Supplier Name','Hallmark Lic','Code','Mobile','Ornaments','City','Actions'], list.map(s=>[esc(s.supplierNo||'—'), '<b>'+esc(s.name)+'</b>', esc(s.hallmarkLicense||'—'), esc(s.supplierCode||'—'), esc(s.phone||'—'), esc(s.ornamentsType||'—'), esc(s.city||'—'), '<button type="button" onclick="rcoState.supEditId=\''+esc(s.id)+'\';rcoState.supShowForm=true;render()">Edit</button> <button type="button" class="primary" onclick="rcoState.supViewId=\''+esc(s.id)+'\';rcoState.supViewTab=\'Details\';render()">View</button>'])) : '<p class="empty">No retail suppliers yet.</p>')
+      + (list.length ? table(['Supplier No','Supplier Name','Code','Mobile','Ornaments','City','Cash Bal ₹','Gold g','Silver g','Actions'], list.map(s=>{
+          const b = balOf(s);
+          return [esc(s.supplierNo||'—'), '<b>'+esc(s.name)+'</b>', esc(s.supplierCode||'—'), esc(s.phone||'—'), esc(s.ornamentsType||'—'), esc(s.city||'—'), '<b>'+rateMoney(b.amount)+'</b>', fmt(b.gold)+' g', fmt(b.silver)+' g', '<span style="white-space:nowrap"><button type="button" onclick="rcoState.supEditId=\''+esc(s.id)+'\';rcoState.supShowForm=true;render()">Edit</button> <button type="button" class="primary" onclick="rcoState.supViewId=\''+esc(s.id)+'\';rcoState.supViewTab=\'Details\';render()">View</button> '+(typeof window.rpLedgerFor==='function'?'<button type="button" onclick="rpLedgerFor(\''+esc(s.id)+'\')">Ledger</button> ':'')+'<button type="button" class="rb-delete-btn" onclick="rcoDeleteRetailSupplier(\''+esc(s.id)+'\')">×</button></span>'];
+        })) : '<p class="empty">No retail suppliers yet.</p>')
       + '</section>';
   }
 

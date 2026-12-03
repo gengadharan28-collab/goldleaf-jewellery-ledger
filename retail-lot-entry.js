@@ -58,7 +58,7 @@ window.rvGenerateTagsFromLot = function(lotId) {
   for (const it of (lot.items || [])) {
     const p = products.find(z => String(z.name || '').toLowerCase() === String(it.product || '').toLowerCase())
       || products.find(z => String(z.group || '').toLowerCase() === String(it.group || '').toLowerCase());
-    const count = Math.max(1, Math.min(25, rvLotNumber(it.qty) || 1));
+    const count = Math.max(1, Math.min(100, rvLotNumber(it.qty) || 1));
     const avgWt = count > 0 ? Number((rvLotNumber(it.weight) / count).toFixed(3)) : rvLotNumber(it.weight);
     for (let k = 0; k < count; k++) {
       tagItems.push({
@@ -71,6 +71,8 @@ window.rvGenerateTagsFromLot = function(lotId) {
         lessWeight: 0,
         netWeight: avgWt,
         purity: rvLotNumber(it.touch) || p?.purity || 92,
+        ornamentPurity: rvLotNumber(it.touch) || p?.ornamentPurity || 0,
+        purchaseRate: rvLotNumber(it.rate) || 0,
         rate: rvLotNumber(it.rate) || 0,
         wastage: rvLotNumber(it.wastage) || p?.wastage || 0,
         wastageMode: 'percent',
@@ -178,11 +180,61 @@ function rvLotList() {
 
   const { colMenu, tbl } = rvLotColFilteredTable(heads, dataRows, footRow);
 
-  return '<section class="panel"><div class="rc-section-title" style="flex-wrap:wrap;gap:8px"><div><h2>Lot Entry :: ' + (rvLotDetailMode ? 'Detail Lists' : 'Lists') + ' (' + rows.length + ')</h2><p class="muted">Compare entered lots with generated tags, switch to Detail Lists, or click ＋ Tag Lot.</p></div>'
-    + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" class="' + (rvLotDetailMode ? 'primary' : '') + '" onclick="rvLotDetailMode=!rvLotDetailMode;rvLotHiddenCols.clear();rvLotRefresh()">' + (rvLotDetailMode ? 'Summary Lists' : 'Detail Lists') + '</button>' + colMenu + '<button type="button" onclick="rvLotExport()">Export CSV</button><button type="button" onclick="window.print()">Print</button><button class="primary" type="button" onclick="rvLotOpen(\'create\')">＋ Create</button></div></div>'
+  return '<section class="panel"><div class="rc-section-title" style="flex-wrap:wrap;gap:8px"><div><h2>Lot Entry :: ' + (rvLotDetailMode ? 'Detail Lists' : 'Lists') + ' (' + rows.length + ')</h2><p class="muted">Compare entered lots with generated tags, import from Purchase Inward, or click ＋ Tag Lot.</p></div>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" onclick="rvOpenImportPurchaseToLot()">📥 Import Purchase</button><button type="button" class="' + (rvLotDetailMode ? 'primary' : '') + '" onclick="rvLotDetailMode=!rvLotDetailMode;rvLotHiddenCols.clear();rvLotRefresh()">' + (rvLotDetailMode ? 'Summary Lists' : 'Detail Lists') + '</button>' + colMenu + '<button type="button" onclick="rvLotExport()">Export CSV</button><button type="button" onclick="window.print()">Print</button><button class="primary" type="button" onclick="rvLotOpen(\'create\')">＋ Create</button></div></div>'
     + '<div class="rv-filters"><label>Search<input type="search" value="' + esc(rvLotSearch) + '" onchange="rvLotSearch=this.value;rvLotRefresh()" placeholder="Entry no, ledger or product"></label><label>From date<input type="date" value="' + esc(rvLotFrom) + '" onchange="rvLotFrom=this.value;rvLotRefresh()"></label><label>To date<input type="date" value="' + esc(rvLotTo) + '" onchange="rvLotTo=this.value;rvLotRefresh()"></label><label>Status<select onchange="rvLotStatusFilter=this.value;rvLotRefresh()"><option value="">All</option><option ' + (rvLotStatusFilter === 'Open' ? 'selected' : '') + '>Open</option><option ' + (rvLotStatusFilter === 'Closed' ? 'selected' : '') + '>Closed</option></select></label><button type="button" onclick="rvLotSearch=rvLotFrom=rvLotTo=rvLotStatusFilter=\'\';rvLotHiddenCols.clear();rvLotRefresh()">Reset</button></div>'
     + tbl + '</section>';
 }
+window.rvOpenImportPurchaseToLot = function() {
+  document.getElementById('rvImportPurchModal')?.remove();
+  const purchases = (db.retailDocuments || []).filter(d => d && d.kind === 'purchase' && (d.items || []).length).sort((a, b) => String(b.when || b.createdAt || '').localeCompare(String(a.when || a.createdAt || '')));
+  const existingIds = new Set(rvLots().map(l => l.purchaseId).filter(Boolean));
+  const body = purchases.length
+    ? table(['Bill No', 'Date', 'Supplier', 'Items', 'Net g', 'Total ₹', 'Action'], purchases.map(p => {
+        const sup = (db.retailSuppliers || []).find(s => s.id === p.supplierId)?.name || '—';
+        const imported = existingIds.has(p.id);
+        return ['<b>' + esc(p.documentNo || p.id.slice(0, 8)) + '</b>', esc(String(p.when || '').slice(0, 10)), esc(sup), (p.items || []).length, rvLotFixed(p.netWeight), rvLotMoney(p.totalAmount),
+          '<button type="button" class="' + (imported ? '' : 'primary') + '" onclick="rvApplyPurchaseToLot(\'' + esc(p.id) + '\')">' + (imported ? 'Import Again' : 'Create Lot') + '</button>'];
+      }))
+    : '<p class="empty">No saved Purchase Inward entries found yet.</p>';
+  document.body.insertAdjacentHTML('beforeend', rbModal('rvImportPurchModal', 'Import Purchase Inward to Lot Entry', '<p class="hint">Select a saved Purchase Inward bill to automatically create a Lot Entry with all items ready for tagging.</p>' + body));
+  rbDialog('rvImportPurchModal');
+};
+window.rvApplyPurchaseToLot = function(purchaseId) {
+  const p = (db.retailDocuments || []).find(d => d && d.id === purchaseId);
+  if (!p) return say('Purchase entry not found.');
+  const sup = (db.retailSuppliers || []).find(s => s.id === p.supplierId)?.name || 'Supplier';
+  const prods = rcDocs('retail-product');
+  const items = (p.items || []).map(it => {
+    const prod = prods.find(z => String(z.name || '').toLowerCase() === String(it.product || '').toLowerCase());
+    return {
+      group: it.productGroup || prod?.group || 'Gold',
+      product: prod?.name || it.product || 'Jewellery',
+      qty: rvLotNumber(it.pieces) || 1,
+      weight: rvLotNumber(it.grossWeight || it.netWeight),
+      touch: rvLotNumber(it.purity),
+      rate: rvLotNumber(it.rate),
+      wastage: rvLotNumber(it.wastage),
+      mc: rvLotNumber(it.makingTotal || it.makingRate),
+      amount: rvLotNumber(it.subtotal)
+    };
+  });
+  const now = new Date().toISOString();
+  const entryNo = 'LOT-' + String(p.documentNo || Date.now().toString(36)).replace(/[^A-Za-z0-9-]/g, '').slice(-10).toUpperCase();
+  const lot = {
+    id: crypto.randomUUID(), kind: 'retail-lot', accountType: 'customer', purchaseId: p.id,
+    entryNo: rvLots().some(l => l.entryNo === entryNo) ? entryNo + '-' + Math.floor(Math.random() * 90 + 10) : entryNo,
+    date: String(p.when || rvLotToday()).slice(0, 10), ledgerName: sup, entryType: 'By Product',
+    rowCount: items.length, remarks: 'Imported from Purchase ' + (p.documentNo || ''), status: 'Open',
+    items, createdAt: now, updatedAt: now
+  };
+  db.retailDocuments.push(lot);
+  rbDialog('rvImportPurchModal', false);
+  const pending = save();
+  rvLotTab = 'list'; rvLotEdit = '';
+  rvLotRefresh();
+  rcSaveStatus(pending, 'Lot ' + lot.entryNo + ' imported from Purchase');
+};
 function rvLotInput(label, key, value, type = 'text', extra = '') { return '<label>' + label + '<input data-lot="' + key + '" type="' + type + '" value="' + esc(value ?? '') + '" ' + extra + '></label>'; }
 function rvLotRow(x = {}, i = 0) {
   const groups = rvProductGroups(), products = rvProducts(x.group), options = (xs, v) => '<option value="">Select</option>' + xs.map(a => '<option ' + (a === v ? 'selected' : '') + '>' + esc(a) + '</option>').join('');

@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.16.4';
-  const CURRENT_BUILD = 'goldleaf-shell-v2435';
+  const CURRENT_VERSION = '2.16.5';
+  const CURRENT_BUILD = 'goldleaf-shell-v2436';
   const CURRENT_DATE = '03 Dec 2026';
 
   window.GOLDLEAF_VERSION = CURRENT_VERSION;
@@ -14,9 +14,22 @@
 
   const GL_RELEASES = [
     {
-      version: '2.16.4',
+      version: '2.16.5',
       date: '03 Dec 2026',
       tag: 'Current',
+      category: 'Retail ERP Modules',
+      title: 'Complete Jewellery ERP Upgrades: Products, Chit, Stock & Tagging, and Suppliers',
+      notes: [
+        'Products (Group, Product, Model): Added search/filter bars, CSV export, safe delete with linked-record checks, Parent Group & HSN auto-inheritance, Default Counter/Tray, HUID mandatory flag, Live Available Tag Stock, and Model default MC.',
+        'Chit Management: Added automatic instalment/dues/maturity/passbook number calculation, real Cash/Bank ledgers on entries, 1-click Collect Due, WhatsApp updates & receipts, CSV export, and Chit Reports (11) shortcut.',
+        'Stock & Tagging + Lot Entry: Added 1-click Import Purchase to Lot (up to 100 tags per batch), Model/Color/Section/Purchase Rate on Tagging Create, and Bulk Status/Counter actions + TOTAL footer on Tagging Lists.',
+        'Suppliers: Added Bank & UPI details, Linked Customer, live Cash/Gold/Silver balance KPI strip & table columns, chronological Ledger & Statement tab, CSV export, safe delete, and unified Purchase modal sync.'
+      ]
+    },
+    {
+      version: '2.16.4',
+      date: '03 Dec 2026',
+      tag: 'Previous',
       category: 'Purchase & Inventory',
       title: 'Compact 10-Digit Purchase Inward Item Details Card & Column Sizing',
       notes: [
