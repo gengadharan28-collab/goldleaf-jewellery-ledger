@@ -4892,7 +4892,7 @@ body.dark .rb-total-history tbody tr:last-child {
   #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(5),
   #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(5) { width: 62px; min-width: 58px; }
   #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(n+6):nth-child(-n+12),
-  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(n+6):nth-child(-n+12) { width: 88px; min-width: 84px; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(n+6):nth-child(-n+12) { width: 102px; min-width: 98px; }
   #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(13),
   #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(13) { width: 96px; min-width: 92px; }
   #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(14),
