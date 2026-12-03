@@ -1388,28 +1388,29 @@ function rpDocumentModel(d){
       heads=['Scrap Description','Metal','Gross g','Less g','Net g','Melt Loss %','Touch %','Pure g','Rate / pure g ₹','Testing / Other ₹','Line amount ₹'];
       rows=d.items.map(x=>[x.product,x.metal,fmt(x.grossWeight),fmt(x.lessWeight),fmt(x.netWeight),n(x.meltingLossPercent)+'%',n(x.purity)+'%',fmt(x.pureWeight),rateMoney(x.rate),rateMoney(x.otherAmount),rateMoney(x.subtotal)]);
     } else {
-      heads=['Product / HUID','Group / HSN','Metal','Pcs','Gross g','Stone less g','Diamond less g','Net g','Touch %','Pure g','Wst %','V.A. g','Payable pure g','Pure rate / g ₹','Making ₹','Stone ₹','Diamond ₹','Discount ₹','Line total ₹'];
-      rows=d.items.map(x=>[
-        [x.product, x.huid].filter(Boolean).join(' · HUID: '),
-        [x.productGroup,x.hsn].filter(Boolean).join(' / ')||'—',
-        x.metal,
-        x.pieces,
-        fmt(x.grossWeight),
-        fmt(x.stoneWeight),
-        fmt(x.diamondLessWeight),
-        fmt(x.netWeight),
-        n(x.purity)+'%',
-        fmt(x.pureWeight),
-        n(x.wastage)+'%',
-        fmt(x.valueAddedWeight),
-        fmt(x.payablePure),
-        rateMoney(x.rate),
-        rateMoney(x.makingTotal),
-        rateMoney(x.stoneAmount),
-        rateMoney(x.diamondAmount),
-        rateMoney(x.itemDiscount),
-        rateMoney(x.subtotal)
-      ]);
+      const colDefs=[
+        ['Product\nHUID', x=>[x.product, x.huid].filter(Boolean).join(' · '), true],
+        ['Group\nHSN', x=>[x.productGroup,x.hsn].filter(Boolean).join(' / ')||'—', d.items.some(x=>x.productGroup||x.hsn)],
+        ['Metal', x=>x.metal, true],
+        ['Pcs', x=>x.pieces, true],
+        ['Gross\ng', x=>fmt(x.grossWeight), true],
+        ['Stone Less\ng', x=>fmt(x.stoneWeight), d.items.some(x=>n(x.stoneWeight)>0)],
+        ['Dia Less\ng', x=>fmt(x.diamondLessWeight), d.items.some(x=>n(x.diamondLessWeight)>0)],
+        ['Net\ng', x=>fmt(x.netWeight), true],
+        ['Touch\n%', x=>n(x.purity)+'%', true],
+        ['Pure\ng', x=>fmt(x.pureWeight), true],
+        ['Wst\n%', x=>n(x.wastage)+'%', d.items.some(x=>n(x.wastage)>0)],
+        ['V.A.\ng', x=>fmt(x.valueAddedWeight), d.items.some(x=>n(x.valueAddedWeight)>0)],
+        ['Payable\nPure g', x=>fmt(x.payablePure), true],
+        ['Pure\nRate/g ₹', x=>rateMoney(x.rate), true],
+        ['Making\n₹', x=>rateMoney(x.makingTotal), d.items.some(x=>n(x.makingTotal)>0)],
+        ['Stone\n₹', x=>rateMoney(x.stoneAmount), d.items.some(x=>n(x.stoneAmount)>0)],
+        ['Diamond\n₹', x=>rateMoney(x.diamondAmount), d.items.some(x=>n(x.diamondAmount)>0)],
+        ['Discount\n₹', x=>rateMoney(x.itemDiscount), d.items.some(x=>n(x.itemDiscount)>0)],
+        ['Line\nTotal ₹', x=>rateMoney(x.subtotal), true]
+      ].filter(c=>c[2]);
+      heads=colDefs.map(c=>c[0]);
+      rows=d.items.map(x=>colDefs.map(c=>c[1](x)));
     }
 
     totals=[

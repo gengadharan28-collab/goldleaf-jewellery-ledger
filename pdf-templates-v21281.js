@@ -1219,9 +1219,9 @@ const PDF_DOCUMENT_CSS=`
 .gl-pdf thead{display:table-header-group!important;position:static!important;width:auto!important;height:auto!important;clip:auto!important;overflow:visible!important}
 .gl-pdf tbody{display:table-row-group!important}
 .gl-pdf tr{display:table-row!important;break-inside:avoid;page-break-inside:avoid;box-shadow:none!important;padding:0!important}
-.gl-pdf th,.gl-pdf td{display:table-cell!important;border:1px solid #bbb!important;padding:5px 5px!important;text-align:left!important;vertical-align:middle;font-size:8.5px;line-height:1.3;white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important}
+.gl-pdf th,.gl-pdf td{display:table-cell!important;border:1px solid #bbb!important;padding:5px 4px!important;text-align:left!important;vertical-align:middle;font-size:8.5px;line-height:1.3;white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important}
 .gl-pdf td:before{display:none!important}
-.gl-pdf th{background:#f2ede3!important;color:#242820!important;font-size:8px;font-weight:700;letter-spacing:.15px;text-transform:none;white-space:nowrap!important}
+.gl-pdf th{background:#f2ede3!important;color:#242820!important;font-size:8px;font-weight:700;letter-spacing:.1px;text-transform:none;white-space:pre-line!important;overflow-wrap:break-word!important;word-break:normal!important;line-height:1.2;vertical-align:bottom!important}
 .pdf-section-title{font-size:11px;font-weight:750;margin:16px 0 6px;color:#1e2d25;border-bottom:1px solid #ccc;padding-bottom:4px}
 
 .gl-pdf .pdf-totals{margin:18px 0 0 auto;width:58%!important;min-width:270px!important}

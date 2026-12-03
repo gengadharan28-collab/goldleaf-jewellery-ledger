@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.17.4';
-  const CURRENT_BUILD = 'goldleaf-shell-v2445';
+  const CURRENT_VERSION = '2.17.5';
+  const CURRENT_BUILD = 'goldleaf-shell-v2446';
   const CURRENT_DATE = '03 Dec 2026';
 
   window.GOLDLEAF_VERSION = CURRENT_VERSION;
@@ -14,9 +14,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.17.4',
+      version: '2.17.5',
       date: '03 Dec 2026',
       tag: 'Current',
+      category: 'PDF & Print Alignment',
+      title: 'Wrapped PDF Headings, Single-Line Data Cells & Auto-Fit Purchase Columns',
+      notes: [
+        'Configured PDF table headings (th) to wrap neatly while keeping all data cells (td) strictly single-line with zero wrapping.',
+        'Auto-fit Purchase Voucher PDF columns by hiding empty zero-value optional columns so every column fits inside A4 without right-edge clipping.'
+      ]
+    },
+    {
+      version: '2.17.4',
+      date: '03 Dec 2026',
+      tag: 'Previous',
       category: 'PDF & Print Alignment',
       title: 'Single-Line Zero-Wrap PDF Tables & Direct Supplier Ledger PDF Preview',
       notes: [
