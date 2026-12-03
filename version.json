@@ -1,13 +1,13 @@
 {
-  "version": "2.18.4",
-  "build": "goldleaf-shell-v2455",
+  "version": "2.18.5",
+  "build": "goldleaf-shell-v2456",
   "releasedAt": "2026-12-03",
-  "title": "Fix Dark Mode active buttons, Rate Book, Products, Quotation summary, and Cashbook contrast",
+  "title": "Bulletproof Manual Rate Override cloud sync (Desktop + Mobile) & final Dark Mode polish",
   "highlights": [
+    "Rate Book Manual Override: Wait for full pushCloud() sync on Save and compare shopRates.updatedAt vs sharedRates.updatedAt so saved shop rates never revert after Refresh and sync reliably to Mobile",
+    "Dark Mode: Cleaned remaining Quotation Payment Received row strip and Sales Entry label strip",
     "Dark Mode Contrast Fix: Fixed white-on-white active tabs/buttons on Rate Book & Products, mint-on-white Cashbook button, cream Quotation mode track/payment summary boxes, and Sales bill label strips",
     "Action Icons: Upgraded all table & quotation action buttons to razor-sharp dark high-contrast SVG vector icons",
-    "Dark Mode: Full eye-friendly high-contrast dark theme polish across all pages, tables, inputs, modals, cards, and KPIs",
-    "Silver Board Rate Sync: Fixed pullCloud() wiping manual shop rate overrides on Desktop and Mobile, and busted cached CSS/JS bundles",
-    "Estimation PDF & WhatsApp summary: Detect Silver items by metalType/metal (not only product name) so Gold header always displays the true 22K Gold rate and Silver displays the Silver Board rate"
+    "Dark Mode: Full eye-friendly high-contrast dark theme polish across all pages, tables, inputs, modals, cards, and KPIs"
   ]
 }

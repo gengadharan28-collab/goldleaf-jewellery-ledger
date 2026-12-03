@@ -626,7 +626,12 @@ function glApplySharedOrShopRates(sharedRates){
     if(db.shopRates?.enabled){db.rates=Object.assign({},db.shopRates);}
     return;
   }
-  const hasManualOverride=!!(db.shopRates?.enabled && String(db.shopRates.sharedUpdatedAt||'')===String(shared.updatedAt||''));
+  const shopTs=Date.parse(db.shopRates?.updatedAt||'')||0;
+  const sharedTs=Date.parse(shared.updatedAt||'')||0;
+  const hasManualOverride=!!(db.shopRates?.enabled && (
+    (shared.updatedAt && String(db.shopRates.sharedUpdatedAt||'')===String(shared.updatedAt||'')) ||
+    (shopTs>0 && shopTs>sharedTs)
+  ));
   if(hasManualOverride){
     db.rates=Object.assign({},db.shopRates);
     return;
@@ -649,7 +654,8 @@ window.rateBookView=function(){
   if(isAdmin){
     html=html.replace('<button class="primary">Save rates</button>','<button class="primary">Save Shared Rates</button>');
   }else{
-    const hasOv=live&&!!(db.shopRates?.enabled && String(db.shopRates.sharedUpdatedAt||'')===String(db.sharedRates?.updatedAt||''));
+    const shopTs=Date.parse(db.shopRates?.updatedAt||'')||0,sharedTs=Date.parse(db.sharedRates?.updatedAt||'')||0;
+    const hasOv=live&&!!(db.shopRates?.enabled && ((db.sharedRates?.updatedAt && String(db.shopRates.sharedUpdatedAt||'')===String(db.sharedRates?.updatedAt||'')) || (shopTs>0 && shopTs>sharedTs)));
     const status=live
       ?(hasOv?'Live shared rate is ON (manual shop override active for this cycle). Next Super Admin update will auto-sync, or click Sync Super Admin Rate.':'Live shared rate is ON (auto-synced from Super Admin). You can also enter & Save manual rates anytime.')
       :'Live shared rate is OFF. This shop maintains its own manual rates exclusively.';
@@ -686,8 +692,10 @@ window.saveRateBook=async function(event){
     if(!live){try{localStorage.setItem('goldleaf-cached-public-rates',JSON.stringify(rates));}catch{}}
     db.rateHistory.unshift({id:crypto.randomUUID(),date:rates.entryDate,time:rates.entrySlot==='AM'?'11:00':'18:00',slot:rates.entrySlot,rates:Object.assign({},rates)});
     db.rateHistory=db.rateHistory.slice(0,100);
-    await save();render();
-    say(live?'Manual shop rate override saved (stays active until next Super Admin rate update).':'Shop manual rates saved.');
+    await save();
+    if(typeof pushCloud==='function')await pushCloud();
+    render();
+    say(live?'Manual shop rate override saved & synced to cloud (stays active until next Super Admin update).':'Shop manual rates saved & synced to cloud.');
     return;
   }
   const {error}=await client.rpc('goldleaf_admin_set_shared_rates',{p_rates:rates});if(error)return say('Could not update shared rates: '+error.message);
