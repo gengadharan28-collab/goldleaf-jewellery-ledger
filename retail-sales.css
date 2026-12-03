@@ -4853,10 +4853,10 @@ body.dark .rb-total-history tbody tr:last-child {
   }
   #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child input:not([type="checkbox"]),
   #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child select {
-    min-height: 36px !important;
-    height: 36px !important;
-    padding: 5px 8px !important;
-    border-radius: 7px !important;
+    min-height: 32px !important;
+    height: 32px !important;
+    padding: 4px 7px !important;
+    border-radius: 6px !important;
     font-variant-numeric: tabular-nums;
   }
   #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child input[type="number"] {
@@ -4864,56 +4864,59 @@ body.dark .rb-total-history tbody tr:last-child {
   }
   #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child output {
     display: block;
-    min-height: 36px;
-    line-height: 24px;
-    padding: 5px 8px;
-    border-radius: 7px;
+    min-height: 32px;
+    line-height: 22px;
+    padding: 4px 7px;
+    border-radius: 6px;
     background: var(--erp-soft-2, #faf6ed);
     border: 1px dashed var(--line, #dbd3c3);
     font-weight: 600;
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
+  html[data-theme="dark"] #rpDocumentForm #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child output,
   html[data-theme="dark"] #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child output {
     background: #1f2523;
     border-color: #3f4743;
   }
 
-  /* Well-proportioned column widths for Purchase Inward (20 columns) */
+  /* Compact 10-digit column widths for Purchase Inward (20 columns) */
   #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(1),
-  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(1) { width: 38px; min-width: 38px; text-align: center !important; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(1) { width: 34px; min-width: 34px; text-align: center !important; }
   #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(2),
-  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(2) { min-width: 185px; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(2) { width: 165px; min-width: 155px; }
   #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(3),
-  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(3) { min-width: 158px; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(3) { width: 152px; min-width: 148px; }
   #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(4),
-  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(4) { min-width: 92px; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(4) { width: 82px; min-width: 78px; }
   #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(5),
-  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(5) { min-width: 68px; }
-  #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(n+6):nth-child(-n+13),
-  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(n+6):nth-child(-n+13) { min-width: 92px; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(5) { width: 62px; min-width: 58px; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(n+6):nth-child(-n+12),
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(n+6):nth-child(-n+12) { width: 88px; min-width: 84px; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(13),
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(13) { width: 96px; min-width: 92px; }
   #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(14),
-  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(14) { min-width: 112px; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(14) { width: 98px; min-width: 94px; }
   #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(15),
-  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(15) { min-width: 96px; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(15) { width: 84px; min-width: 80px; }
   #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(n+16):nth-child(-n+18),
-  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(n+16):nth-child(-n+18) { min-width: 96px; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(n+16):nth-child(-n+18) { width: 92px; min-width: 88px; }
   #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(19),
-  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(19) { min-width: 122px; text-align: right !important; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(19) { width: 116px; min-width: 112px; text-align: right !important; }
   #rpDocumentForm[data-kind="purchase"] #rpItemsTable th:nth-child(20),
-  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(20) { width: 42px; min-width: 42px; text-align: center !important; }
+  #rpDocumentForm[data-kind="purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(20) { width: 38px; min-width: 38px; text-align: center !important; }
 
   /* Old Jewel Purchase & Bill Entry column proportions */
   #rpDocumentForm[data-kind="old-purchase"] #rpItemsTable th:nth-child(2),
   #rpDocumentForm[data-kind="old-purchase"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(2),
   #rpDocumentForm[data-kind="bill-entry"] #rpItemsTable th:nth-child(2),
-  #rpDocumentForm[data-kind="bill-entry"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(2) { min-width: 195px; }
+  #rpDocumentForm[data-kind="bill-entry"] #rpItemsTable tbody.rp-item > tr:first-child > td:nth-child(2) { min-width: 175px; }
   #rpDocumentForm[data-kind="old-purchase"] #rpItemsTable th:nth-child(n+3):nth-child(-n+12),
-  #rpDocumentForm[data-kind="bill-entry"] #rpItemsTable th:nth-child(n+3):nth-child(-n+13) { min-width: 96px; }
+  #rpDocumentForm[data-kind="bill-entry"] #rpItemsTable th:nth-child(n+3):nth-child(-n+13) { min-width: 90px; }
 
   /* Totals row right-aligned numeric cells */
   #rpDocumentForm #rpItemsTable.rp-items-table tfoot td {
-    padding: 8px 8px !important;
+    padding: 7px 8px !important;
     font-weight: 650 !important;
     font-variant-numeric: tabular-nums;
   }
@@ -4921,7 +4924,7 @@ body.dark .rb-total-history tbody tr:last-child {
     text-align: right !important;
   }
 
-  /* Contained & sticky "More item details" card so all 4 columns stay inside viewport without clipping */
+  /* Compact 10-digit "More item details" card (sticky to left edge so never clipped) */
   #rpDocumentForm #rpItemsTable .rp-item-detail-row > td {
     padding: 0 !important;
     border-top: 0 !important;
@@ -4930,30 +4933,48 @@ body.dark .rb-total-history tbody tr:last-child {
     position: sticky;
     left: 0;
     box-sizing: border-box;
-    width: min(100%, calc(100vw - var(--erp-sidebar, 246px) - 72px));
-    max-width: 1180px;
-    padding: 8px 12px 10px;
+    width: fit-content;
+    max-width: min(100%, calc(100vw - var(--erp-sidebar, 246px) - 72px));
+    padding: 6px 10px 8px;
   }
   body.erp-sidebar-collapsed #rpDocumentForm #rpItemsTable .rp-item-details {
-    width: min(100%, calc(100vw - 148px));
-    max-width: 1280px;
+    max-width: min(100%, calc(100vw - 148px));
   }
   #rpDocumentForm #rpItemsTable .rp-item-details > .rp-detail-grid {
     display: grid !important;
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-    gap: 10px 12px !important;
-    margin-top: 9px !important;
-    padding: 12px !important;
+    grid-template-columns: repeat(4, minmax(126px, 148px)) !important;
+    gap: 6px 10px !important;
+    margin-top: 6px !important;
+    padding: 9px 10px !important;
     background: var(--white, #fff);
     border: 1px solid var(--line, #e4ddd0);
-    border-radius: 10px;
+    border-radius: 9px;
+  }
+  #rpDocumentForm #rpItemsTable .rp-detail-field {
+    gap: 2px !important;
+  }
+  #rpDocumentForm #rpItemsTable .rp-detail-field > span {
+    font-size: 11.5px !important;
+    line-height: 1.15 !important;
   }
   #rpDocumentForm #rpItemsTable .rp-detail-field input:not([type="checkbox"]),
   #rpDocumentForm #rpItemsTable .rp-detail-field select {
-    min-height: 36px !important;
-    height: 36px !important;
-    padding: 5px 9px !important;
-    border-radius: 7px !important;
+    min-height: 31px !important;
+    height: 31px !important;
+    padding: 3px 8px !important;
+    border-radius: 6px !important;
+    font-variant-numeric: tabular-nums;
+  }
+  #rpDocumentForm #rpItemsTable .rp-lot-label {
+    min-height: 31px !important;
+    height: 31px !important;
+    padding: 0 8px !important;
+    border-radius: 6px !important;
+  }
+  #rpDocumentForm #rpItemsTable .rp-item-details > p.hint {
+    margin: 5px 0 0 !important;
+    font-size: 11.5px !important;
+    line-height: 1.3 !important;
   }
 }
 

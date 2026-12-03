@@ -1,8 +1,8 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.16.1';
-  const CURRENT_BUILD = 'goldleaf-shell-v2432';
-  const CURRENT_DATE = '02 Dec 2026';
+  const CURRENT_VERSION = '2.16.4';
+  const CURRENT_BUILD = 'goldleaf-shell-v2435';
+  const CURRENT_DATE = '03 Dec 2026';
 
   window.GOLDLEAF_VERSION = CURRENT_VERSION;
   window.GL_APP_VERSION = CURRENT_VERSION;
@@ -14,9 +14,30 @@
 
   const GL_RELEASES = [
     {
+      version: '2.16.4',
+      date: '03 Dec 2026',
+      tag: 'Current',
+      category: 'Purchase & Inventory',
+      title: 'Compact 10-Digit Purchase Inward Item Details Card & Column Sizing',
+      notes: [
+        'Compacted Purchase Inward More Item Details card to a crisp 10-digit-sized 4-column grid with tight 31px inputs and reduced spacing.',
+        'Sized Purchase Inward table numeric columns cleanly for 10-digit values so more columns fit on screen at once.'
+      ]
+    },
+    {
+      version: '2.16.3',
+      date: '03 Dec 2026',
+      tag: 'Previous',
+      category: 'Purchase & Accounts',
+      title: 'Purchase Payment Accounts & Supplier Statement Reconciliation',
+      notes: [
+        'Connected purchase payment accounts, cheque/card details, and supplier ledger reconciliation to Cashbook and Bankbook.'
+      ]
+    },
+    {
       version: '2.16.1',
       date: '02 Dec 2026',
-      tag: 'Current',
+      tag: 'Previous',
       category: 'Purchase & Inventory',
       title: 'Purchase Inward Item Details Alignment, Full-Width Table & Settlement Polish',
       notes: [

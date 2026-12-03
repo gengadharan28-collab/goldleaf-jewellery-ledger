@@ -1,15 +1,11 @@
 {
-  "version": "2.16.3",
-  "build": "goldleaf-shell-v2434",
+  "version": "2.16.4",
+  "build": "goldleaf-shell-v2435",
   "releasedAt": "2026-12-03",
-  "title": "Purchase payment accounts and statement reconciliation",
+  "title": "Compact 10-Digit Purchase Inward Item Details Card & Column Sizing",
   "highlights": [
-    "Added payment account selection, cheque amounts, card type, provider and approval reference",
-    "Linked selected accounts to ledger balances, statements, cashbook and bankbook without duplicate edit postings",
-    "Included supplier refunds and cash cutoff account selection",
-    "Fixed multi-item purchase returns blocking cloud saves while preserving original item limits",
-    "Aligned purchase field labels and totals; added manual Add/Sub round-off",
-    "Prevented bank, card and UPI payments copying into cash when editing bills",
-    "Unified supplier account balances and statements with purchase bills, returns, refunds and dated settlements"
+    "Compacted Purchase Inward More Item Details card to a crisp 10-digit-sized 4-column grid with tight 31px inputs and reduced padding",
+    "Sized Purchase Inward table numeric columns cleanly for 10-digit values so more columns fit on screen without excess horizontal stretching",
+    "Includes all v2.16.3 purchase payment account selection and supplier ledger reconciliation updates"
   ]
 }
