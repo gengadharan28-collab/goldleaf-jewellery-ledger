@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.17.0';
-  const CURRENT_BUILD = 'goldleaf-shell-v2441';
+  const CURRENT_VERSION = '2.17.1';
+  const CURRENT_BUILD = 'goldleaf-shell-v2442';
   const CURRENT_DATE = '03 Dec 2026';
 
   window.GOLDLEAF_VERSION = CURRENT_VERSION;
@@ -14,9 +14,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.17.0',
+      version: '2.17.1',
       date: '03 Dec 2026',
       tag: 'Current',
+      category: 'Settings Hub',
+      title: 'Unified 8-Category Retail Settings Hub (All 29 Modules Directly Inside Settings)',
+      notes: [
+        'Moved all 29 Retail ERP settings modules directly into the main Settings page organized into 8 searchable categories: Shop & App (6), Business & Users (6), Rules & Audit (6), Print & Messages (1), Sales Setup (1), Jewel Loan Setup (2), Product Setup (2), and Accounts Setup (5).',
+        'Includes App & Cash Limits, Printer, Lock Dates, Account/Shop Profile, Reference Numbers, OTP Controls, Branch, Employees, Login Users, Roles, Team, Counter, Activities, User Logins, Wrong Login History, Upload History, Thresholds, Lookups, Print Footer Templates, Repair Services, Jewel Loan Schemes & Doc Charges, Ornament Purity, Cost Structure, Groups, Tax Groups, Other Charges, Expense Types, and Voucher Types.'
+      ]
+    },
+    {
+      version: '2.17.0',
+      date: '03 Dec 2026',
+      tag: 'Previous',
       category: 'Super Admin & Security',
       title: 'Enterprise Super Admin Console: Granular Modules, Roles & Permissions, and Audit & Security',
       notes: [

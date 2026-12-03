@@ -1553,7 +1553,8 @@
   // ======================== 8. SHOP MASTERS & RETAIL SETTINGS HUB ========================
   const RGA_MASTER_TABS = [
     'Ornament Purity','Tax Groups','Other Charges','Expense Types','Branches & Counters','Employees & Teams','Lock Dates',
-    'App & Rules','OTP & Security','Numbering & Thresholds','Print Footer Templates','Voucher Types','Repair Services','Lookups & Dropdowns'
+    'App & Rules','OTP & Security','Numbering & Thresholds','Print Footer Templates','Voucher Types','Repair Services','Lookups & Dropdowns',
+    'Login Users','Jewel Loan Schemes','Jewel Loan Document Charges'
   ];
   window.rgaSaveRetailConfig = (e, sectionKey) => {
     e.preventDefault();
@@ -1698,6 +1699,22 @@
       fieldsHtml = '<label class="rco-field"><span>Lookup Group *</span><select name="extraText" required>' + opts(['Agent','Area Ranges','Business Type','Call Response','Call Type','Card Types','City','Color','Customer Base','Customer Segment','Design','Event Type','Festival Types','Influence By','Metal Color','Occasion','Product Sizes','Profession','Religion','Section','Staff Type','Tray','UPI Payment Types','Visit Status','Visitor Type','WhatsApp Group'], ed?.extraText || 'Tray') + '</select></label>'
         + '<label class="rco-field"><span>Lookup Value *</span><input name="name" required placeholder="e.g. Tray A1 / Bridal / VIP" value="' + esc(ed?.name || '') + '"></label>'
         + '<label class="rco-field"><span>Short Code</span><input name="code" placeholder="Optional code" value="' + esc(ed?.code || '') + '"></label>';
+    } else if (cat === 'Login Users') {
+      fieldsHtml = '<label class="rco-field"><span>Full Name *</span><input name="name" required placeholder="e.g. Arjun Kumar" value="' + esc(ed?.name || '') + '"></label>'
+        + '<label class="rco-field"><span>Username / Email *</span><input name="code" required placeholder="staff@showroom.com" value="' + esc(ed?.code || '') + '"></label>'
+        + '<label class="rco-field"><span>Assigned Role</span><select name="extraText">' + opts(['Shop Admin','Branch Manager','Sales Executive','Accountant','Chit Collector','Stock / Tagging Operator','Auditor (Read-Only)'], ed?.extraText || 'Sales Executive') + '</select></label>'
+        + '<label class="rco-field"><span>Branch / Counter</span><input name="metalType" placeholder="Main Showroom" value="' + esc(ed?.metalType || 'Main Showroom') + '"></label>';
+    } else if (cat === 'Jewel Loan Schemes') {
+      fieldsHtml = '<label class="rco-field"><span>Scheme Name *</span><input name="name" required placeholder="e.g. Gold Loan 12% Regular" value="' + esc(ed?.name || '') + '"></label>'
+        + '<label class="rco-field"><span>Ornaments Type</span><select name="metalType">' + opts(['Gold','Silver','Diamond','Platinum'], ed?.metalType || 'Gold') + '</select></label>'
+        + '<label class="rco-field"><span>Interest % (Monthly)</span><input name="valueNum" type="number" step=".01" value="' + esc(ed?.valueNum ?? 1.5) + '"></label>'
+        + '<label class="rco-field"><span>Duration / Type</span><input name="code" placeholder="e.g. 1–12 Months · Simple" value="' + esc(ed?.code || '1–12 Months · Simple') + '"></label>'
+        + '<label class="rco-field wide"><span>Min / Max Amount &amp; Doc Charge Note</span><input name="extraText" placeholder="e.g. Min ₹5,000 · Max ₹10,00,000 · Doc ₹200" value="' + esc(ed?.extraText || '') + '"></label>';
+    } else if (cat === 'Jewel Loan Document Charges') {
+      fieldsHtml = '<label class="rco-field"><span>Slab Name *</span><input name="name" required placeholder="e.g. ₹0 – ₹50,000" value="' + esc(ed?.name || '') + '"></label>'
+        + '<label class="rco-field"><span>From – To Amount (₹)</span><input name="code" placeholder="0 - 50000" value="' + esc(ed?.code || '') + '"></label>'
+        + '<label class="rco-field"><span>Document Charge (₹) *</span><input name="valueNum" type="number" step=".01" required value="' + esc(ed?.valueNum ?? 100) + '"></label>'
+        + '<label class="rco-field"><span>Remarks</span><input name="extraText" placeholder="Optional note" value="' + esc(ed?.extraText || '') + '"></label>';
     } else {
       fieldsHtml = '<label class="rco-field"><span>Module / Voucher Scope *</span><input name="name" required placeholder="e.g. All Accounting & Sales" value="' + esc(ed?.name || 'All Vouchers') + '"></label>'
         + '<label class="rco-field"><span>Lock Up To Date *</span><input name="code" type="date" required value="' + esc(ed?.code || '') + '"></label>'
@@ -1800,6 +1817,136 @@
     }
     if (typeof erpFilterNavigation === 'function') erpFilterNavigation(window.erpNavQuery || '');
   }
+
+  // ======================== 10. UNIFIED RETAIL SETTINGS HUB (8 CATEGORIES · 29 MODULES) ========================
+  const RGA_SETTINGS_HUB = [
+    ['Shop & App', [
+      ['App', 'App & Rules', 'Cash limits, e-way limit, silver deduction, printing & auto-lock'],
+      ['Printer', 'Printer', 'Default printer, thermal size & invoice templates'],
+      ['Lock Dates', 'Lock Dates', 'Lock accounting & voucher dates'],
+      ['Account / Shop Profile', 'Account', 'Company profile, GST, UPI, purities, sync & backup'],
+      ['Reference Numbers', 'App & Rules', 'Mandatory reference controls on Receipt & Issue vouchers'],
+      ['OTP', 'OTP & Security', '10 OTP approval controls across bills, tags & chit']
+    ]],
+    ['Business & Users', [
+      ['Branch', 'Branches & Counters', 'Branches, codes & showroom locations'],
+      ['Employees', 'Employees & Teams', 'Staff profiles, codes, roles & monthly targets'],
+      ['Login Users', 'Login Users', 'Staff login accounts & assigned roles'],
+      ['Roles', 'Roles', 'Granular module & action permission roles'],
+      ['Team', 'Employees & Teams', 'Sales teams & counter assignments'],
+      ['Counter', 'Branches & Counters', 'Sales counters & metal focus']
+    ]],
+    ['Rules & Audit', [
+      ['Activities', 'Activities', 'Live activity history & change trail'],
+      ['User Logins', 'User Logins', 'Active device sessions & login history'],
+      ['Wrong Login History', 'Wrong Login History', 'Failed login attempts & security alerts'],
+      ['Upload History', 'Upload History', 'Bulk CSV import & upload processing logs'],
+      ['Threshold', 'Numbering & Thresholds', 'Document prefixes, next numbers & suffixes'],
+      ['Lookup', 'Lookups & Dropdowns', '47 customizable dropdown lists (Tray, City, Section, etc.)']
+    ]],
+    ['Print & Messages', [
+      ['Print Footer Template', 'Print Footer Templates', 'Module-wise footer text & terms for bills and receipts']
+    ]],
+    ['Sales Setup', [
+      ['Service', 'Repair Services', 'Repair & polishing services, GST % & weight/count rules']
+    ]],
+    ['Jewel Loan Setup', [
+      ['Schemes', 'Jewel Loan Schemes', 'Loan interest rates, slabs, duration & limits'],
+      ['Jewel Loan Document Charges', 'Jewel Loan Document Charges', 'Amount-slab document charges']
+    ]],
+    ['Product Setup', [
+      ['Ornament Purity', 'Ornament Purity', '22K 916, 18K 750, 925 Silver & custom purities'],
+      ['Cost Structure', 'Cost Structure', '22-column weight-slab wastage, MC & VA rules']
+    ]],
+    ['Accounts Setup', [
+      ['Groups', 'Accounting Groups', 'Expandable chart-of-accounts group hierarchy'],
+      ['Tax Group', 'Tax Groups', 'GST, TCS, TDS & HSN tax groups'],
+      ['Other Charges', 'Other Charges', 'Hallmark, certificate & custom billing charges'],
+      ['Expense Type', 'Expense Types', 'Shop expense categories & ledger mapping'],
+      ['Voucher Type', 'Voucher Types', 'Custom B2B/B2C voucher series & prefixes']
+    ]]
+  ];
+  window.rgaOpenSetting = function(key, label) {
+    if (key === 'Cost Structure') { if (typeof go === 'function') go('Cost Structure'); return; }
+    rgaState.settingsActive = key;
+    rgaState.settingsLabel = label || key;
+    if (RGA_MASTER_TABS.includes(key)) { rgaState.masterCat = key; rgaState.masterEditId = ''; }
+    render();
+    window.scrollTo?.(0, 0);
+  };
+  const rgaPrevSettingsView = window.settingsView;
+  window.settingsView = function() {
+    if (typeof workspaceMode === 'undefined' || workspaceMode !== 'retail') {
+      return typeof rgaPrevSettingsView === 'function' ? rgaPrevSettingsView() : '';
+    }
+    const active = rgaState.settingsActive || '';
+    if (active) {
+      let body = '';
+      if (active === 'Account') {
+        body = typeof rgaPrevSettingsView === 'function' ? rgaPrevSettingsView().replace(/^[\s\S]*?<\/header>/, '') : '';
+      } else if (active === 'Accounting Groups') {
+        body = '<section class="panel">' + rgaAccountingGroupsView() + '</section>';
+      } else if (active === 'Printer') {
+        const cfg = docs('retail-app-config')[0] || {};
+        body = '<section class="panel"><form onsubmit="rgaSaveRetailConfig(event,\'app\')" class="rco-section-card"><h3>General :: Printer Settings</h3><div class="rco-grid">'
+          + '<label class="rco-field"><span>Default Thermal Printer Size</span><select name="thermalPrinterSize">' + opts(['2 Inch','3 Inch','4 Inch','Custom'], cfg.thermalPrinterSize || '3 Inch') + '</select></label>'
+          + '<label class="rco-field wide"><span>Default Estimation Bottom Margin Text</span><input name="estimateBottomText" value="' + esc(cfg.estimateBottomText || '') + '" placeholder="Printed at the bottom of thermal estimates"></label>'
+          + '</div><div class="right" style="margin-top:12px"><button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">Open PDF Bill Templates</button> <button type="submit" class="primary">Save Printer Settings</button></div></form></section>';
+      } else if (active === 'Roles') {
+        let roles = [];
+        try { roles = JSON.parse(localStorage.getItem('goldleaf_admin_roles') || 'null') || []; } catch {}
+        if (!roles.length) roles = [
+          { name:'Shop Admin', isAdmin:true, modules:['All 13 modules'], actions:['All controls'] },
+          { name:'Branch Manager', isAdmin:false, modules:['Sales','Estimation','Purchase','Products','Stock','Chit','Accounts','Reports'], actions:['Create','Edit','Export CSV','Print','OTP Approval'] },
+          { name:'Sales Executive', isAdmin:false, modules:['Sales','Estimation','Products','Chit','CRM','Orders & Repairs'], actions:['Create','Print'] },
+          { name:'Accountant', isAdmin:false, modules:['Purchase','Suppliers','Accounts','Reports'], actions:['Create','Edit','Export CSV','Print'] },
+          { name:'Auditor (Read-Only)', isAdmin:false, modules:['Accounts','Reports','Stock'], actions:['Export CSV','Print'] }
+        ];
+        body = '<section class="panel"><div class="rco-toolbar"><h3>Showroom Roles &amp; Permissions (' + roles.length + ')</h3><button type="button" onclick="rgaOpenSetting(\'Login Users\',\'Login Users\')">Manage Login Users</button></div>'
+          + table(['Role Name','Scope','Modules','Actions'], roles.map(r => ['<b>' + esc(r.name) + '</b>', r.isAdmin ? '<span class="pill">Admin</span>' : 'Scoped', esc((r.modules || []).join(', ')), esc((r.actions || []).join(', '))]))
+          + '</section>';
+      } else if (['Activities','User Logins','Wrong Login History','Upload History'].includes(active)) {
+        let auditLogs = [];
+        try { auditLogs = JSON.parse(localStorage.getItem('goldleaf_admin_audit_logs') || '[]'); } catch {}
+        const recentDocs = (db.retailDocuments || []).slice(-20).reverse().map(d => [esc((d.updatedAt || d.createdAt || '').slice(0,16).replace('T',' ')), esc(session?.user?.email || 'owner'), esc(d.kind || 'record'), esc(d.name || d.number || d.tagCode || d.chitNumber || d.id)]);
+        body = '<section class="panel"><h3>' + esc(active) + '</h3>'
+          + (active === 'Activities'
+            ? (recentDocs.length ? table(['Timestamp','User','Module','Record'], recentDocs) : '<p class="empty">No recent activity recorded yet.</p>')
+            : active === 'User Logins'
+              ? table(['User','Session','Browser','Status'], [[esc(session?.user?.email || 'owner'), 'Current session', esc(navigator.userAgent.slice(0,48)), '<span class="rco-badge rco-badge-open">Active</span>']])
+              : auditLogs.length
+                ? table(['Timestamp','Actor','Action','Target'], auditLogs.map(l => [esc(l.at), esc(l.actor), esc(l.action), esc(l.target)]))
+                : '<p class="empty">No ' + esc(active.toLowerCase()) + ' records yet.</p>')
+          + '</section>';
+      } else if (RGA_MASTER_TABS.includes(active)) {
+        rgaState.masterCat = active;
+        body = '<section class="panel">' + rgaMastersView() + '</section>';
+      }
+      return header('Settings · ' + (rgaState.settingsLabel || active), '')
+        + '<div class="rco-toolbar" style="margin-bottom:10px"><div class="rco-toolbar-left"><button type="button" class="primary" onclick="rgaState.settingsActive=\'\';render()">← All Settings (8 Categories · 29 Modules)</button></div><div class="rco-toolbar-right"><button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">Shop Profile &amp; Backup</button></div></div>'
+        + body;
+    }
+
+    const q = (rgaState.settingsSearch || '').trim().toLowerCase();
+    const filteredCats = RGA_SETTINGS_HUB.map(([catName, items]) => [
+      catName,
+      !q ? items : items.filter(([lbl, key, desc]) => (catName + ' ' + lbl + ' ' + key + ' ' + desc).toLowerCase().includes(q))
+    ]).filter(([, items]) => items.length > 0);
+    const totalCount = RGA_SETTINGS_HUB.reduce((s, [, it]) => s + it.length, 0);
+
+    return header('Retail Settings Hub · 8 Categories · ' + totalCount + ' Modules', '')
+      + '<section class="panel" style="margin-bottom:12px"><div class="rco-toolbar" style="padding:0"><div class="rco-toolbar-left">'
+      + '<input type="search" class="rco-search" placeholder="Search all ' + totalCount + ' settings (App, OTP, Branch, Tax, Threshold, Lookup...)" value="' + esc(rgaState.settingsSearch || '') + '" oninput="rgaState.settingsSearch=this.value;render()" style="min-width:290px">'
+      + (q ? '<button type="button" onclick="rgaState.settingsSearch=\'\';render()">Reset</button>' : '')
+      + '</div><div class="rco-toolbar-right"><button type="button" class="primary" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">🏪 Shop Profile, GST &amp; Backup</button><button type="button" onclick="rgaOpenSetting(\'App & Rules\',\'App\')">⚙ App &amp; Cash Limits</button><button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP\')">🔐 OTP Controls</button></div></div></section>'
+      + filteredCats.map(([catName, items]) =>
+        '<section class="rco-section-card" style="margin-bottom:12px"><h3>' + esc(catName) + ' <small class="muted">(' + items.length + ')</small></h3>'
+        + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:8px">'
+        + items.map(([lbl, key, desc]) => '<button type="button" onclick="rgaOpenSetting(\'' + esc(key) + '\',\'' + esc(lbl) + '\')" style="display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:3px;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px;background:var(--white,#fff);cursor:pointer"><b style="font-size:13px">' + esc(lbl) + '</b><small class="muted" style="font-size:11.5px;line-height:1.3">' + esc(desc) + '</small></button>').join('')
+        + '</div></section>'
+      ).join('')
+      + (!filteredCats.length ? '<section class="panel"><p class="empty">No settings match "' + esc(q) + '".</p></section>' : '');
+  };
 
   const rgaPrevRender = window.render;
   window.render = function() {
