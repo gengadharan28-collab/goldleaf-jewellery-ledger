@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.16.6';
-  const CURRENT_BUILD = 'goldleaf-shell-v2437';
+  const CURRENT_VERSION = '2.16.7';
+  const CURRENT_BUILD = 'goldleaf-shell-v2438';
   const CURRENT_DATE = '03 Dec 2026';
 
   window.GOLDLEAF_VERSION = CURRENT_VERSION;
@@ -14,9 +14,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.16.6',
+      version: '2.16.7',
       date: '03 Dec 2026',
       tag: 'Current',
+      category: 'Retail ERP Modules',
+      title: 'Complete Field-by-Field Parity: Products, Chit, Stock & Tagging, and Suppliers',
+      notes: [
+        'Products: Added Is Parent, Product Count & E-Commerce flags on Product Group; Item Type, Tag Print Name, Default Qty, Only Special & Show Disabled filters, plus collapsible Advanced Jewellery, 12 Behaviour Switches, Less Configs, Sales/Print Hide Flags, Valuation (FIFO/LIFO/STANDARD), GST %, and E-Commerce Info on Product Master; Show in Print & Show Disabled on Model Master.',
+        'Chit: Added Background Color & Join Name Needed on Group; Code Prefix/Suffix, One-Time Investment, Allow Metal Adjustment & No-Matured on Type; Rate Type, Transaction Ledger, Assignee, Agent & Gift/Card/GST/App flags on Mapping; Attend By, Agent & Collection Type on Entry.',
+        'Suppliers: Added Tax Group, Reset button on Create, and UnMask / Mask privacy toggle on Supplier View alongside Bank/UPI & Ledger Statement.'
+      ]
+    },
+    {
+      version: '2.16.6',
+      date: '03 Dec 2026',
+      tag: 'Previous',
       category: 'Retail ERP Modules',
       title: 'Complete Jewellery ERP Upgrades: Products, Chit, Stock & Tagging, and Suppliers',
       notes: [
