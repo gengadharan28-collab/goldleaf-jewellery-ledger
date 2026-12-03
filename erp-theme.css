@@ -1385,3 +1385,88 @@ html[data-theme="dark"] body[data-erp] .erp-rate-chip b {
 html[data-theme="dark"] body[data-erp] .erp-rate-chip small {
   color: #cbd5e1 !important;
 }
+/* Dark Mode for Login & Sign-Up Page (.c2-auth-card) */
+html[data-theme="dark"] body.gl-auth-active {
+  background: linear-gradient(145deg, #0a110e 0%, #101a15 50%, #14221c 100%) !important;
+  color: #f3f4f6 !important;
+}
+html[data-theme="dark"] .c2-auth-card,
+html[data-theme="dark"] .c2-body {
+  background: #15201b !important;
+  border-color: #32493d !important;
+  color: #f3f4f6 !important;
+  box-shadow: 0 22px 55px rgba(0, 0, 0, 0.55) !important;
+}
+html[data-theme="dark"] .c2-rate-bar {
+  background: linear-gradient(90deg, #192721 0%, #14201b 100%) !important;
+  border-bottom-color: #2e4238 !important;
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] .c2-rate-items b {
+  color: #fde68a !important;
+}
+html[data-theme="dark"] .c2-live-pill {
+  background: #1d2d25 !important;
+  border-color: #eab308 !important;
+  color: #fde68a !important;
+}
+html[data-theme="dark"] .c2-title {
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .c2-sub {
+  color: #d4af37 !important;
+}
+html[data-theme="dark"] .c2-tabs {
+  background: #0e1612 !important;
+  border: 1px solid #2a3d33 !important;
+}
+html[data-theme="dark"] .c2-tab {
+  color: #cbd5e1 !important;
+  background: transparent !important;
+}
+html[data-theme="dark"] .c2-tab.active {
+  background: #14532d !important;
+  color: #ffffff !important;
+  border: 1px solid #eab308 !important;
+}
+html[data-theme="dark"] .c2-label {
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] .c2-input,
+html[data-theme="dark"] .c2-auth-card input:not([type="hidden"]),
+html[data-theme="dark"] .c2-auth-card textarea {
+  background: #1d2b24 !important;
+  color: #f8fafc !important;
+  border-color: #3a5246 !important;
+}
+html[data-theme="dark"] .c2-btn {
+  background: #14532d !important;
+  color: #ffffff !important;
+  border: 1px solid #22c55e !important;
+}
+html[data-theme="dark"] .c2-btn:hover {
+  background: #166534 !important;
+}
+html[data-theme="dark"] .c2-links,
+html[data-theme="dark"] .c2-links a,
+html[data-theme="dark"] .c2-links button,
+html[data-theme="dark"] .c2-msg {
+  color: #cbd5e1 !important;
+  border-top-color: #2e4238 !important;
+}
+html[data-theme="dark"] .c2-links a:hover,
+html[data-theme="dark"] .c2-links button:hover {
+  color: #fde68a !important;
+}
+/* Catch any remaining light inline backgrounds in Dark Mode (excluding printable PDFs) */
+html[data-theme="dark"] body[data-erp] #app [style*="background:white"],
+html[data-theme="dark"] body[data-erp] #app [style*="background: white"],
+html[data-theme="dark"] body[data-erp] #app [style*="background-color:#fff"],
+html[data-theme="dark"] body[data-erp] #app [style*="background-color: #fff"],
+html[data-theme="dark"] body[data-erp] #app [style*="background:#f9"],
+html[data-theme="dark"] body[data-erp] #app [style*="background:#f1"],
+html[data-theme="dark"] body[data-erp] #app [style*="background:#fef"],
+html[data-theme="dark"] body[data-erp] #app [style*="background:#eef"] {
+  background: #182520 !important;
+  color: #f3f4f6 !important;
+}

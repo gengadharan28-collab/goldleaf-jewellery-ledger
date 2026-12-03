@@ -1,13 +1,13 @@
 {
-  "version": "2.18.8",
-  "build": "goldleaf-shell-v2459",
+  "version": "2.18.9",
+  "build": "goldleaf-shell-v2460",
   "releasedAt": "2026-12-03",
-  "title": "3x Faster Cloud Sync (1-round-trip optimistic push + active 10s cross-device sync)",
+  "title": "Full Dark Mode styling for Login / Sign-up page (.c2-auth-card) & remaining light inline boxes",
   "highlights": [
+    "Login & Sign-up Page Dark Mode: Styled .c2-auth-card, live rate bar, tabs, inputs, buttons, and links for crisp dark atelier contrast (no more white card / white text)",
+    "Global Dark Mode Sweep: Catch remaining inline white/light backgrounds across all ERP screens while preserving white printable PDFs",
     "3x Faster Cloud Saves: pushCloud() now writes in 1 optimistic round trip using cached updated_at (auto-merges on conflict) instead of 3 full-ledger round trips per save",
     "Fast Cross-Device Mobile Sync: Fixed commented-out fallback interval and reduced cross-device poll from 60s to 10s alongside instant Supabase Realtime",
-    "Rate Book History: Stores createdAt + exact live IST HH:MM time and sorts newest-saved entry #1 at the top (no longer pinned behind older 18:00 entries)",
-    "Cloud Sync Promise: pushCloud() returns a real promise (v2PushPromise) so Save Shop Rates / Save Manual Override genuinely completes cloud sync before refreshing or syncing to Mobile",
-    "Rate Book History: Records exact live IST save time (HH:MM) instead of hardcoded 11:00 / 18:00"
+    "Rate Book History: Stores createdAt + exact live IST HH:MM time and sorts newest-saved entry #1 at the top (no longer pinned behind older 18:00 entries)"
   ]
 }
