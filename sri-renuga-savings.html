@@ -116,7 +116,7 @@ const rpc=async(action,parameters={})=>{
 const category=scheme=>scheme.scheme==='Digi Gold'||scheme.mode==='Digital Gold'?categories[0]:
  scheme.scheme==='Digi Silver'||scheme.mode==='Digital Silver'?categories[1]:categories[2];
 function updateBoardRates(){
- const gold=Number(boardRates?.gold22),silver=Number(boardRates?.silver);
+ const gold=Number(boardRates?.gold22),silver=Number(boardRates?.silverBoard)||Number(boardRates?.silver);
  const rate=value=>value>0?rupees.format(value)+' / g':'Unavailable';
  const goldLabel=document.querySelector('#sriGoldBoard');
  const silverLabel=document.querySelector('#sriSilverBoard');
@@ -128,11 +128,12 @@ function updateBoardRates(){
 async function loadBoardRates(){
  try{
   const {data,error}=await api.rpc('goldleaf_sri_renuga_board_rates');
-  if(!error)boardRates=data;
+  if(!error&&data)boardRates=data;
  }finally{updateBoardRates()}
 }
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')loadBoardRates().catch(()=>{});});
 function savingsCalculator(action){
- const rate=Number(action==='digi-gold'?boardRates?.gold22:boardRates?.silver);
+ const rate=Number(action==='digi-gold'?boardRates?.gold22:(boardRates?.silverBoard||boardRates?.silver));
  return rate>0?'<form id="weight-check"><p>Board rate '+rupees.format(rate)+' / g</p>'
  +'<label>Contribution amount ₹<input type="number" name="amount" inputmode="decimal" min=".01" step=".01" required></label>'
  +'<button type="submit">Estimate weight</button><p id="sriWeightEstimate" role="status"></p>'
@@ -174,7 +175,7 @@ function schemeTerms(plan){
  const status=plan.status==='Active'&&Number(plan.dues)>0&&duesPaid>=Number(plan.dues)?'Matured':plan.status||'Active';
  const isPayOpen=payFormPlan===plan.number;
  const planMetal=category(plan)==='Digi Silver'||plan.metal==='Silver'?'Silver':'Gold';
- const liveRate=Number(planMetal==='Silver'?boardRates?.silver:boardRates?.gold22)||0;
+ const liveRate=Number(planMetal==='Silver'?(boardRates?.silverBoard||boardRates?.silver):boardRates?.gold22)||0;
  const quickAmts=[500,1000,2000,5000,Number(plan.instalment)||0].filter((v,i,a)=>v>0&&a.indexOf(v)===i);
  const payFormHtml=isPayOpen?'<form class="sri-pay-form" data-plan-num="'+safe(plan.number||'')+'" data-plan-name="'+safe(plan.name||category(plan))+'" data-plan-metal="'+safe(planMetal)+'" data-plan-rate="'+liveRate+'" style="margin-top:12px;padding:12px;border:1px solid #a9bdb1;border-radius:10px;background:#f4f9f6">'
   +'<h4 style="margin:0 0 8px">Submit Payment / Contribution Request</h4>'
@@ -274,7 +275,7 @@ app.addEventListener('submit',event=>{
  event.preventDefault();
  const form=event.target,fields=new FormData(form);
  if(form.id==='weight-check'){
-  const rate=Number(active==='Digi Gold'?boardRates?.gold22:boardRates?.silver),amount=Number(fields.get('amount'));
+  const rate=Number(active==='Digi Gold'?boardRates?.gold22:(boardRates?.silverBoard||boardRates?.silver)),amount=Number(fields.get('amount'));
   const estimate=document.querySelector('#sriWeightEstimate');
   if(estimate)estimate.textContent=Number.isFinite(amount)&&amount>0&&rate>0?'Estimated weight '+grams.format(amount/rate)+' g':'Enter a positive amount.';
   return;

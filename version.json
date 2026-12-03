@@ -1,13 +1,13 @@
 {
-  "version": "2.18.0",
-  "build": "goldleaf-shell-v2451",
+  "version": "2.18.1",
+  "build": "goldleaf-shell-v2452",
   "releasedAt": "2026-12-03",
-  "title": "Icon-only table & quotation actions + Purchase pure-metal zero-rate support",
+  "title": "Ensure Board Rate syncs visibly on <=390px mobile headers and auto-refreshes in Customer App",
   "highlights": [
+    "Mobile header (<=390px): Keep live 24K / 22K / Silver Board rate chip visible instead of hiding it on narrow phones",
+    "Customer Branded App: Prefer silverBoard with fallback to silver and auto-refresh live Board Rates on tab focus",
     "Icon-only action buttons across Quotation actions and all table Actions columns (Quotations, Sales, Purchases, Chit, Orders, CRM, Customers, Suppliers, Products, Accounts, Stock, Jewel Loan) with hover tooltips",
     "Purchase module: Allow Rate = ₹0.00 under Metal grams + charges settlement and 0 pcs for bulk weight items, matching real bullion/karigar inward workflows",
-    "New Purchase forms show zero supplier balances until a supplier is selected; existing supplier and bank statement calculations remain unchanged.",
-    "Products (Group, Product, Model): Added search/filter/reset, CSV export, safe dependency-checked delete, Parent Group & HSN inheritance, Default Counter/Tray, HUID mandatory flag, Cost Structure shortcut, Live Tag Stock counts, and Model default MC",
-    "Chit Management: Added auto-fill instalment/dues/maturity/passbook number on scheme select, real Cash/Bank ledger dropdown, 1-click Collect Due, WhatsApp updates & receipts, CSV export, and Chit Reports (11) shortcut"
+    "New Purchase forms show zero supplier balances until a supplier is selected; existing supplier and bank statement calculations remain unchanged."
   ]
 }
