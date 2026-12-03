@@ -131,18 +131,25 @@ window.rvDeleteCustomDoc = function(id, label = 'Record') {
 };
 
 // ======================== TAG INVENTORY LISTS PANEL (INSIDE TAGGING) ========================
+function rvSyncBulkTagUi() {
+  const n = rvSelectedTagIds.size;
+  const btn = document.getElementById('rvBulkPrintBtn');
+  if (btn) btn.textContent = '🖨 Print Selected QR (' + n + ')';
+  const bar = document.getElementById('rvBulkActionBar');
+  if (bar) bar.style.display = n > 0 ? 'flex' : 'none';
+  const cnt = document.getElementById('rvBulkSelCount');
+  if (cnt) cnt.textContent = n + ' selected:';
+}
 window.rvToggleSelectTag = function(id, checked) {
   if (checked) rvSelectedTagIds.add(id); else rvSelectedTagIds.delete(id);
-  const btn = document.getElementById('rvBulkPrintBtn');
-  if (btn) btn.textContent = '🖨 Print Selected QR (' + rvSelectedTagIds.size + ')';
+  rvSyncBulkTagUi();
 };
 window.rvToggleSelectAllTags = function(checked) {
   document.querySelectorAll('input[data-rv-tag-chk]').forEach(chk => {
     chk.checked = checked;
     if (checked) rvSelectedTagIds.add(chk.dataset.rvTagChk); else rvSelectedTagIds.delete(chk.dataset.rvTagChk);
   });
-  const btn = document.getElementById('rvBulkPrintBtn');
-  if (btn) btn.textContent = '🖨 Print Selected QR (' + rvSelectedTagIds.size + ')';
+  rvSyncBulkTagUi();
 };
 window.rvPrintSelectedTags = function() {
   const selected = rcDocs('retail-tagging').filter(t => rvSelectedTagIds.has(t.id));
@@ -193,14 +200,12 @@ window.rvRenderTagInventoryPanel = function(rows) {
     + allCols.map(c => '<label style="font-size:12px;display:flex;align-items:center;gap:6px"><input type="checkbox" ' + (!rvTagHiddenCols.has(c) ? 'checked' : '') + ' onchange="rvToggleTagCol(\'' + esc(c) + '\',this.checked)"> ' + esc(c) + '</label>').join('')
     + '</div></details>';
 
-  const bulkBar = rvSelectedTagIds.size > 0
-    ? '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;margin-bottom:8px;border:1px solid #d4af37;border-radius:9px;background:#fdf8ea"><b>' + rvSelectedTagIds.size + ' selected:</b>'
-      + '<select id="rvBulkStatusSel" style="min-height:32px;height:32px;padding:2px 8px"><option value="">Change Status...</option><option value="In stock">In stock</option><option value="Reserved">Reserved</option><option value="Removed">Removed</option></select>'
-      + '<button type="button" onclick="rvBulkUpdateTagStatus()">Apply Status</button>'
-      + '<input id="rvBulkCounterIn" placeholder="Move to Counter / Tray" style="min-height:32px;height:32px;padding:2px 8px;max-width:180px">'
-      + '<button type="button" onclick="rvBulkMoveTagCounter()">Move</button>'
-      + '<button type="button" onclick="rvSelectedTagIds.clear();rvRefreshStockHub()">Clear</button></div>'
-    : '';
+  const bulkBar = '<div id="rvBulkActionBar" style="display:' + (rvSelectedTagIds.size > 0 ? 'flex' : 'none') + ';flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;margin-bottom:8px;border:1px solid #d4af37;border-radius:9px;background:#fdf8ea"><b id="rvBulkSelCount">' + rvSelectedTagIds.size + ' selected:</b>'
+    + '<select id="rvBulkStatusSel" style="min-height:32px;height:32px;padding:2px 8px"><option value="">Change Status...</option><option value="In stock">In stock</option><option value="Reserved">Reserved</option><option value="Removed">Removed</option></select>'
+    + '<button type="button" onclick="rvBulkUpdateTagStatus()">Apply Status</button>'
+    + '<input id="rvBulkCounterIn" placeholder="Move to Counter / Tray" style="min-height:32px;height:32px;padding:2px 8px;max-width:180px">'
+    + '<button type="button" onclick="rvBulkMoveTagCounter()">Move</button>'
+    + '<button type="button" onclick="rvSelectedTagIds.clear();rvRefreshStockHub()">Clear</button></div>';
 
   return '<section class="panel"><div class="rc-section-title" style="flex-wrap:wrap;gap:8px"><div><h2>Tagging :: Lists (' + filtered.length + ' of ' + rows.length + ' · ' + totPcs + ' pcs · Net ' + rvF(totNet) + ' g)</h2><p class="muted">Search, customize columns, bulk-print QR labels, update status/counter, or click ＋ Create to add tags.</p></div>'
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" id="rvBulkPrintBtn" onclick="rvPrintSelectedTags()">🖨 Print QR (' + rvSelectedTagIds.size + ')</button>' + colPicker + '<button type="button" onclick="rvExportTagsCsv()">Export CSV</button><button type="button" class="primary" onclick="rvToggleTagCreate(true)">＋ Create</button></div></div>'
