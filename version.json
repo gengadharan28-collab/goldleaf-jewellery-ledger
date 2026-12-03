@@ -1,13 +1,13 @@
 {
-  "version": "2.18.5",
-  "build": "goldleaf-shell-v2456",
+  "version": "2.18.6",
+  "build": "goldleaf-shell-v2457",
   "releasedAt": "2026-12-03",
-  "title": "Bulletproof Manual Rate Override cloud sync (Desktop + Mobile) & final Dark Mode polish",
+  "title": "Exact IST save timestamp in Rate History & Sri Renuga shopRates sync for Customer App",
   "highlights": [
+    "Rate Book History: Records exact live IST save time (HH:MM) instead of hardcoded 11:00 / 18:00",
+    "Customer App Board Rates SQL: Reads shopRates whenever Live Shared Rate is OFF or shop manual override is newer than Super Admin rate",
     "Rate Book Manual Override: Wait for full pushCloud() sync on Save and compare shopRates.updatedAt vs sharedRates.updatedAt so saved shop rates never revert after Refresh and sync reliably to Mobile",
     "Dark Mode: Cleaned remaining Quotation Payment Received row strip and Sales Entry label strip",
-    "Dark Mode Contrast Fix: Fixed white-on-white active tabs/buttons on Rate Book & Products, mint-on-white Cashbook button, cream Quotation mode track/payment summary boxes, and Sales bill label strips",
-    "Action Icons: Upgraded all table & quotation action buttons to razor-sharp dark high-contrast SVG vector icons",
-    "Dark Mode: Full eye-friendly high-contrast dark theme polish across all pages, tables, inputs, modals, cards, and KPIs"
+    "Dark Mode Contrast Fix: Fixed white-on-white active tabs/buttons on Rate Book & Products, mint-on-white Cashbook button, cream Quotation mode track/payment summary boxes, and Sales bill label strips"
   ]
 }
