@@ -1,13 +1,13 @@
 {
-  "version": "2.19.4",
-  "build": "goldleaf-shell-v2465",
+  "version": "2.19.5",
+  "build": "goldleaf-shell-v2466",
   "releasedAt": "2026-12-03",
-  "title": "Add Print Settings checkboxes for Estimation Wastage Amount, Customer Name & Customer Phone",
+  "title": "Security Shield v2: Domain Lock, AI-Bot Blocker, Forensic Watermark & Real-Time Security Push Alerts",
   "highlights": [
+    "Security Shield v2: Added strict Domain/Origin Lock against cloned mirrors, AI-crawler & scraper bot blocking (JS + robots.txt), dynamic per-user Forensic Watermark (Shop Name + Email), and instant browser/mobile Push Notification alerts + security log on restricted actions",
     "Print Settings → Field Visibility: Added 3 new checkboxes — Wastage Amount (₹ below Wst), Customer Name (Estimation), and Customer Phone (Estimation) — tick or untick anytime",
     "Print Settings: Added \"Wastage Amount (₹ below Wst)\" checkbox under Print Field & Column Visibility to show or hide the ₹ wastage amount beneath Wst % on Estimation PDFs & WhatsApp",
     "Estimation PDF Header: Keeps ESTIMATION / QUOTATION heading and displays Customer Name and Phone Number cleanly without redundant labels",
-    "Quotation Manual Mode: Items without weight (0.000 g) priced by Per-Piece / Fixed Making ₹ or Stone Amount ₹ now save, print PDF, and share on WhatsApp cleanly",
-    "Mobile & Desktop PWA Push Notifications: Daily 11:00 AM / 6:00 PM Rate Reminder popups and live Board Rate updates now fire native device notifications with tap-to-open Rate Book"
+    "Quotation Manual Mode: Items without weight (0.000 g) priced by Per-Piece / Fixed Making ₹ or Stone Amount ₹ now save, print PDF, and share on WhatsApp cleanly"
   ]
 }
