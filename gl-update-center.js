@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.17.5';
-  const CURRENT_BUILD = 'goldleaf-shell-v2446';
+  const CURRENT_VERSION = '2.17.6';
+  const CURRENT_BUILD = 'goldleaf-shell-v2447';
   const CURRENT_DATE = '03 Dec 2026';
 
   window.GOLDLEAF_VERSION = CURRENT_VERSION;
@@ -14,9 +14,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.17.5',
+      version: '2.17.6',
       date: '03 Dec 2026',
       tag: 'Current',
+      category: 'Security & Privacy',
+      title: 'Security Shield: Screenshot Deterrence, Anti-Mirroring & AI Crawler Lock',
+      notes: [
+        'Added Goldleaf Security Shield (gl-security-shield.js) across ERP and Customer Branded App: blocks PrintScreen / DevTools / View-Source / Save-Page shortcuts, disables right-click & drag-copy outside inputs, masks screen on tab hide, and blocks third-party iframe mirroring.',
+        'Added robots.txt and strict noindex/noarchive/nosnippet meta tags to block web scrapers and AI crawling/mirroring bots.'
+      ]
+    },
+    {
+      version: '2.17.5',
+      date: '03 Dec 2026',
+      tag: 'Previous',
       category: 'PDF & Print Alignment',
       title: 'Wrapped PDF Headings, Single-Line Data Cells & Auto-Fit Purchase Columns',
       notes: [
