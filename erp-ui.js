@@ -315,56 +315,110 @@ render();
   });
 })();
 
-/* Global Icon-Only Table Actions Normalizer */
+/* Global Icon-Only Table & Action SVG Normalizer (High-Contrast Dark Vector Icons) */
 (function(){
+  const svg=d=>'<svg viewBox="0 0 24 24" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>';
+  const ICONS={
+    edit:svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/>'),
+    view:svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'),
+    pdf:svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M9 15h6"/><path d="M9 11h3"/>'),
+    pos:svg('<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/>'),
+    print:svg('<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>'),
+    wa:svg('<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z"/>'),
+    convert:svg('<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>'),
+    del:svg('<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>'),
+    plus:svg('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>'),
+    save:svg('<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>'),
+    collect:svg('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>'),
+    ledger:svg('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/>'),
+    tag:svg('<path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z"/><line x1="7" y1="7" x2="7.01" y2="7"/>'),
+    check:svg('<polyline points="20 6 9 17 4 12"/>'),
+    close:svg('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>'),
+    lock:svg('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'),
+    copy:svg('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'),
+    reset:svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),
+    call:svg('<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.37 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.33 1.85.58 2.81.7A2 2 0 0 1 22 16.92Z"/>'),
+    note:svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>'),
+    toggle:svg('<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>'),
+    history:svg('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>'),
+    cart:svg('<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>'),
+    ret:svg('<polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/>')
+  };
+  const EMOJI_MAP={
+    '✏️':'edit','✏':'edit','✎':'edit',
+    '👁️':'view','👁':'view',
+    '📄':'pdf',
+    '🧾':'pos',
+    '🖨️':'print','🖨':'print',
+    '💬':'wa','📲':'wa',
+    '⚡':'convert',
+    '🗑️':'del','🗑':'del',
+    '＋':'plus','+':'plus',
+    '💾':'save',
+    '💰':'collect',
+    '📒':'ledger',
+    '🏷️':'tag','🏷':'tag','📥':'tag',
+    '✓':'check','✅':'check',
+    '✕':'close','×':'del',
+    '🔒':'lock',
+    '📋':'copy',
+    '↺':'reset',
+    '📞':'call',
+    '📝':'note',
+    '🔄':'toggle',
+    '🕒':'history',
+    '🛒':'cart',
+    '↩️':'ret','↩':'ret'
+  };
   const RULES=[
-    [/^(delete|del|remove|×|✕|🗑)$/i,'🗑️','danger'],
-    [/^(cancel|reject|close|✕\s*reject)$/i,'✕','danger'],
-    [/^(edit|modify|✎\s*edit|✏)$/i,'✏️',''],
-    [/^(view|view bill|open|details|preview|👁)$/i,'👁️',''],
-    [/^(pdf|view pdf|download pdf|invoice|bill|📄)$/i,'📄',''],
-    [/^(pos|thermal|receipt|80mm|🧾)$/i,'🧾',''],
-    [/^(print|print \/ pdf|print label|🖨)$/i,'🖨️',''],
-    [/^(wa|whatsapp|share|💬|📲)$/i,'💬','wa'],
-    [/^(convert|convert to|⚡)$/i,'⚡','convert'],
-    [/^(collect|pay|payment|receive|💰)$/i,'💰','primary'],
-    [/^(ledger|statement|passbook|📒)$/i,'📒',''],
-    [/^(tag|tag lot|label|barcode|import|🏷|📥)$/i,'🏷️','primary'],
-    [/^(approve|verify|verified|settle|✓|✅)$/i,'✓','primary'],
-    [/^(copy|duplicate|clone|📋)$/i,'📋',''],
-    [/^(reset|restore|undo|↺)$/i,'↺',''],
-    [/^(call|log call|phone|📞)$/i,'📞',''],
-    [/^(feedback|note|notes|📝)$/i,'📝',''],
-    [/^(disable|enable|toggle|active|inactive|🔄)$/i,'🔄',''],
-    [/^(history|audit|log|🕒)$/i,'🕒',''],
-    [/^(purchase|order|cart|🛒)$/i,'🛒',''],
-    [/^(return|↩)$/i,'↩️','']
+    [/^(delete|del|remove|×)$/i,'del','danger'],
+    [/^(cancel|reject|close|✕\s*reject|✕)$/i,'close','danger'],
+    [/^(edit|modify|✎\s*edit)$/i,'edit',''],
+    [/^(view|view bill|open|details|preview)$/i,'view',''],
+    [/^(pdf|view pdf|download pdf|invoice|bill)$/i,'pdf',''],
+    [/^(pos|thermal|receipt|80mm)$/i,'pos',''],
+    [/^(print|print \/ pdf|print label)$/i,'print',''],
+    [/^(wa|whatsapp|share)$/i,'wa','wa'],
+    [/^(convert|convert to)$/i,'convert','convert'],
+    [/^(collect|pay|payment|receive)$/i,'collect','primary'],
+    [/^(ledger|statement|passbook)$/i,'ledger',''],
+    [/^(tag|tag lot|label|barcode|import)$/i,'tag','primary'],
+    [/^(approve|verify|verified|settle|✓)$/i,'check','primary'],
+    [/^(copy|duplicate|clone)$/i,'copy',''],
+    [/^(reset|restore|undo|↺)$/i,'reset',''],
+    [/^(call|log call|phone)$/i,'call',''],
+    [/^(feedback|note|notes)$/i,'note',''],
+    [/^(disable|enable|toggle|active|inactive)$/i,'toggle',''],
+    [/^(history|audit|log)$/i,'history',''],
+    [/^(purchase|order|cart)$/i,'cart',''],
+    [/^(return)$/i,'ret','']
   ];
   function matchIcon(raw){
     const text=String(raw||'').replace(/\s+/g,' ').trim();
     if(!text)return null;
+    if(EMOJI_MAP[text])return {key:EMOJI_MAP[text],cls:'',label:text};
     const stripped=text.replace(/^[^\w]+/,'').trim();
-    for(const [re,icon,cls] of RULES){
-      if(re.test(text)||re.test(stripped))return {icon,cls,label:stripped||text};
+    for(const [re,key,cls] of RULES){
+      if(re.test(text)||re.test(stripped))return {key,cls,label:stripped||text};
     }
     const low=stripped.toLowerCase();
-    if(low.includes('delete')||low.includes('remove'))return {icon:'🗑️',cls:'danger',label:stripped||text};
-    if(low.includes('edit'))return {icon:'✏️',cls:'',label:stripped||text};
-    if(low.includes('whatsapp'))return {icon:'💬',cls:'wa',label:stripped||text};
-    if(low.includes('convert'))return {icon:'⚡',cls:'convert',label:stripped||text};
-    if(low.includes('print'))return {icon:'🖨️',cls:'',label:stripped||text};
-    if(low.includes('pdf'))return {icon:'📄',cls:'',label:stripped||text};
-    if(low.includes('receipt')||low.includes('pos'))return {icon:'🧾',cls:'',label:stripped||text};
-    if(low.includes('ledger')||low.includes('statement')||low.includes('passbook'))return {icon:'📒',cls:'',label:stripped||text};
-    if(low.includes('tag')||low.includes('label')||low.includes('import'))return {icon:'🏷️',cls:'primary',label:stripped||text};
-    if(low.includes('collect')||low.includes('pay')||low.includes('receive'))return {icon:'💰',cls:'primary',label:stripped||text};
-    if(low.includes('approve')||low.includes('verify')||low.includes('settle'))return {icon:'✓',cls:'primary',label:stripped||text};
-    if(low.includes('view')||low.includes('detail'))return {icon:'👁️',cls:'',label:stripped||text};
-    if(low.includes('call'))return {icon:'📞',cls:'',label:stripped||text};
-    if(low.includes('reset'))return {icon:'↺',cls:'',label:stripped||text};
-    if(low.includes('cancel')||low.includes('reject'))return {icon:'✕',cls:'danger',label:stripped||text};
-    if(low.includes('disable')||low.includes('enable'))return {icon:'🔄',cls:'',label:stripped||text};
-    if(low.includes('copy')||low.includes('duplicate'))return {icon:'📋',cls:'',label:stripped||text};
+    if(low.includes('delete')||low.includes('remove'))return {key:'del',cls:'danger',label:stripped||text};
+    if(low.includes('edit'))return {key:'edit',cls:'',label:stripped||text};
+    if(low.includes('whatsapp'))return {key:'wa',cls:'wa',label:stripped||text};
+    if(low.includes('convert'))return {key:'convert',cls:'convert',label:stripped||text};
+    if(low.includes('print'))return {key:'print',cls:'',label:stripped||text};
+    if(low.includes('pdf'))return {key:'pdf',cls:'',label:stripped||text};
+    if(low.includes('receipt')||low.includes('pos'))return {key:'pos',cls:'',label:stripped||text};
+    if(low.includes('ledger')||low.includes('statement')||low.includes('passbook'))return {key:'ledger',cls:'',label:stripped||text};
+    if(low.includes('tag')||low.includes('label')||low.includes('import'))return {key:'tag',cls:'primary',label:stripped||text};
+    if(low.includes('collect')||low.includes('pay')||low.includes('receive'))return {key:'collect',cls:'primary',label:stripped||text};
+    if(low.includes('approve')||low.includes('verify')||low.includes('settle'))return {key:'check',cls:'primary',label:stripped||text};
+    if(low.includes('view')||low.includes('detail'))return {key:'view',cls:'',label:stripped||text};
+    if(low.includes('call'))return {key:'call',cls:'',label:stripped||text};
+    if(low.includes('reset'))return {key:'reset',cls:'',label:stripped||text};
+    if(low.includes('cancel')||low.includes('reject'))return {key:'close',cls:'danger',label:stripped||text};
+    if(low.includes('disable')||low.includes('enable'))return {key:'toggle',cls:'',label:stripped||text};
+    if(low.includes('copy')||low.includes('duplicate'))return {key:'copy',cls:'',label:stripped||text};
     return null;
   }
   function isActionHeader(th){
@@ -376,6 +430,14 @@ render();
     if(busy)return;
     busy=true;
     try{
+      // 1. Upgrade any existing .gl-icon-act button that still has emoji text to crisp dark SVG
+      document.querySelectorAll('button.gl-icon-act').forEach(btn=>{
+        if(btn.querySelector('svg'))return;
+        const txt=(btn.textContent||'').trim();
+        const key=EMOJI_MAP[txt];
+        if(key&&ICONS[key])btn.innerHTML=ICONS[key];
+      });
+      // 2. Convert remaining text action buttons inside table Actions columns to crisp SVG .gl-icon-act
       document.querySelectorAll('table').forEach(tbl=>{
         const ths=[...tbl.querySelectorAll('thead tr:last-child th')];
         if(!ths.length)return;
@@ -390,14 +452,14 @@ render();
             const btns=[...td.querySelectorAll('button:not(.gl-icon-act):not([data-gl-keep-text])')];
             if(!btns.length)continue;
             for(const btn of btns){
-              if(btn.querySelector('input,select'))continue;
+              if(btn.querySelector('input,select,svg'))continue;
               const origText=(btn.textContent||'').replace(/\s+/g,' ').trim();
               if(!origText||origText.length>36)continue;
               const mapped=matchIcon(origText);
-              if(!mapped)continue;
+              if(!mapped||!ICONS[mapped.key])continue;
               if(!btn.getAttribute('title'))btn.setAttribute('title',mapped.label);
               if(!btn.getAttribute('aria-label'))btn.setAttribute('aria-label',mapped.label);
-              btn.textContent=mapped.icon;
+              btn.innerHTML=ICONS[mapped.key];
               btn.classList.add('gl-icon-act');
               if(mapped.cls)btn.classList.add(mapped.cls);
             }

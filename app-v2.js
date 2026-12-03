@@ -709,7 +709,7 @@ window.pullCloud=async function(){
     const {data,error}=await client.from('goldleaf_shop_ledgers').select('payload,updated_at').eq('shop_id',goldleafContext.shop_id).maybeSingle();if(error)throw error;
     if(data?.payload){const pending=localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1';db=v2MergeCloudLedgers(data.payload,db,pending);ensureExtendedData();needsPush=JSON.stringify(db)!==JSON.stringify(data.payload);v2LastCloudUpdatedAt=data.updated_at||''}
     else needsPush=true;
-    db.sharedRates=sharedRates;if(goldleafContext.shared_rates_enabled!==false){db.shopRates=Object.assign({},db.shopRates,{enabled:false});}glApplySharedOrShopRates(sharedRates);localStorage.setItem(dbkey,JSON.stringify(db));
+    db.sharedRates=sharedRates;glApplySharedOrShopRates(sharedRates);localStorage.setItem(dbkey,JSON.stringify(db));
     setCloudStatus('Cloud sync · '+(goldleafContext.shop_name||session.user.email));if(window.setupGoldleafRealtimeSync)setupGoldleafRealtimeSync();if(!v2HasFocusedEdit())render();
     if(needsPush){v2CloudBusy=false;setTimeout(()=>window.pushCloud(),0)}
   }catch(error){setCloudStatus('Cloud setup needed');const message=document.getElementById('cloudMsg');if(message)message.textContent='Cloud account could not load: '+error.message}

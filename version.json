@@ -1,13 +1,13 @@
 {
-  "version": "2.18.2",
-  "build": "goldleaf-shell-v2453",
+  "version": "2.18.3",
+  "build": "goldleaf-shell-v2454",
   "releasedAt": "2026-12-03",
-  "title": "Fix Estimation PDF showing Silver rate in place of Gold rate",
+  "title": "Dark high-contrast SVG action icons, full Dark Mode polish, and Silver Board Rate cloud sync fix",
   "highlights": [
+    "Action Icons: Upgraded all table & quotation action buttons to razor-sharp dark high-contrast SVG vector icons",
+    "Dark Mode: Full eye-friendly high-contrast dark theme polish across all pages, tables, inputs, modals, cards, and KPIs",
+    "Silver Board Rate Sync: Fixed pullCloud() wiping manual shop rate overrides on Desktop and Mobile, and busted cached CSS/JS bundles",
     "Estimation PDF & WhatsApp summary: Detect Silver items by metalType/metal (not only product name) so Gold header always displays the true 22K Gold rate and Silver displays the Silver Board rate",
-    "Mobile header (<=390px): Keep live 24K / 22K / Silver Board rate chip visible instead of hiding it on narrow phones",
-    "Customer Branded App: Prefer silverBoard with fallback to silver and auto-refresh live Board Rates on tab focus",
-    "Icon-only action buttons across Quotation actions and all table Actions columns (Quotations, Sales, Purchases, Chit, Orders, CRM, Customers, Suppliers, Products, Accounts, Stock, Jewel Loan) with hover tooltips",
-    "Purchase module: Allow Rate = ₹0.00 under Metal grams + charges settlement and 0 pcs for bulk weight items, matching real bullion/karigar inward workflows"
+    "Mobile header (<=390px): Keep live 24K / 22K / Silver Board rate chip visible instead of hiding it on narrow phones"
   ]
 }
