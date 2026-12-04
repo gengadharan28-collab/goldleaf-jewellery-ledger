@@ -82,7 +82,8 @@
     tbl.querySelectorAll('tr').forEach(tr => {
       if(tr.classList.contains('gl-drill-row') || tr.classList.contains('rco-subtable-row')) return;
       Array.from(tr.children).forEach((cell, ci) => {
-        cell.style.display = hiddenSet.has(ci) ? 'none' : '';
+        if (hiddenSet.has(ci)) cell.style.setProperty('display', 'none', 'important');
+        else cell.style.removeProperty('display');
       });
     });
   }
