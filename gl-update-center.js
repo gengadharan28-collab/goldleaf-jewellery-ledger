@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.21.13';
-  const CURRENT_BUILD = 'goldleaf-shell-v2485';
+  const CURRENT_VERSION = '2.21.17';
+  const CURRENT_BUILD = 'goldleaf-shell-v2489';
   const CURRENT_DATE = '04 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
 
@@ -40,9 +40,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.21.13',
+      version: '2.21.17',
       date: '04 Dec 2026',
       tag: 'Current',
+      category: 'Suppliers',
+      title: 'Supplier Register and update status',
+      notes: [
+        'Filter suppliers by creation date or supplier fields, sort results, choose visible columns and navigate pages.',
+        'Update Center now reports the installed release after the supplier register update.'
+      ]
+    },
+    {
+      version: '2.21.13',
+      date: '04 Dec 2026',
+      tag: 'Previous',
       category: 'Estimation & Sync',
       title: 'Zero-Blink Mode Switch, Realtime Cloud Delta Sync, Single Customer Search & Complete Dark Mode',
       notes: [
