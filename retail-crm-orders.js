@@ -1870,27 +1870,67 @@
 
     const list = (db.retailSuppliers||[]).filter(s => {
       const q = rcoState.supSearch.trim().toLowerCase();
-      if(q && !(String(s.name||'').toLowerCase().includes(q) || String(s.phone||'').includes(q) || String(s.supplierCode||'').toLowerCase().includes(q) || String(s.gst||'').toLowerCase().includes(q))) return false;
-      if(rcoState.supFilter.ornament && s.ornamentsType !== rcoState.supFilter.ornament) return false;
-      if(rcoState.supFilter.businessType && s.businessType !== rcoState.supFilter.businessType) return false;
+      if(q && ![s.name,s.phone,s.supplierCode,s.supplierNo,s.gst,s.hallmarkLicense,s.city,s.address].some(value=>String(value||'').toLowerCase().includes(q))) return false;
+      if(rcoState.supFilter.ornament && String(s.ornamentsType||'').toUpperCase() !== rcoState.supFilter.ornament.toUpperCase()) return false;
+      if(rcoState.supFilter.businessType && String(s.businessType||'').toUpperCase() !== rcoState.supFilter.businessType.toUpperCase()) return false;
       if(rcoState.supFilter.city && !String(s.city||'').toLowerCase().includes(rcoState.supFilter.city.toLowerCase())) return false;
       return true;
     });
     const balOf = s => typeof window.rpSupplierBalance==='function' ? window.rpSupplierBalance(s.id) : {amount:n(s.openingAmount),gold:n(s.openingGold),silver:n(s.openingSilver)};
-    const totCash = list.reduce((a,s)=>a+balOf(s).amount, 0), totGold = list.reduce((a,s)=>a+balOf(s).gold, 0), totSilver = list.reduce((a,s)=>a+balOf(s).silver, 0);
+    const headings=['Supplier No','Supplier Name','Hallmark License No','Code','Mobile','Ornaments','Business Type','City','Address','Cash Bal ₹','Gold g','Silver g'];
+    const entries=list.map(supplier=>{
+      const balance=balOf(supplier);
+      return {supplier,created:String(supplier.createdAt||'').slice(0,10),values:[
+        supplier.supplierNo,supplier.name,supplier.hallmarkLicense,supplier.supplierCode,supplier.phone,
+        supplier.ornamentsType,supplier.businessType,supplier.city,supplier.address,balance.amount,balance.gold,balance.silver
+      ].map(value=>String(value??''))};
+    });
+    const {visible,page,pageCount,matched}=rpSupplierPageData(entries,{
+      search:'',filters:[],sort:rcoState.supSort??'',direction:rcoState.supDirection??1,
+      from:rcoState.supFilter.from,through:rcoState.supFilter.through,page:rcoState.supPage??0
+    });
+    const displayed=headings.map((label,index)=>({label,index})).filter(({index})=>!rcoState.supHiddenColumns?.includes(index));
+    const updateFilter=";rcoState.supPage=0;render()";
+    const dateInput=(label,key)=>'<label class="rco-field"><span>'+label+'</span><input type="date" value="'+esc(rcoState.supFilter[key]||'')+'" onchange="rcoState.supFilter.'+key+'=this.value'+updateFilter+'"></label>';
+    const tools='<details id="rcoSupplierColumns"><summary>Display Columns</summary>'+headings.map((label,index)=>'<label style="margin-right:12px"><input type="checkbox" '+(displayed.some(col=>col.index===index)?'checked':'')+' onchange="rcoSetSupplierColumn('+index+',this.checked)"> '+label+'</label>').join('')+'</details>'
+      + '<label>Sort by <select onchange="rcoState.supSort=this.value'+updateFilter+'"><option value="">Default order</option>'+headings.map((label,index)=>'<option value="'+index+'" '+(String(index)===rcoState.supSort?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'
+      + '<label>Order <select onchange="rcoState.supDirection=Number(this.value)'+updateFilter+'"><option value="1">Ascending</option><option value="-1" '+(rcoState.supDirection===-1?'selected':'')+'>Descending</option></select></label>';
+    const pager='<nav aria-label="Supplier pages">'+[['First Page',0],['Previous Page',page-1],['Next Page',page+1],['Last Page',pageCount-1]].map(([label,target],index)=>'<button type="button" '+((index<2?page===0:page===pageCount-1)?'disabled':'')+' onclick="rcoState.supPage='+target+';render()">'+label+'</button>').join(' ')+' <span>Page '+(page+1)+' of '+pageCount+' · '+matched.length+' suppliers</span></nav>';
+    const matching=matched.map(entry=>entry.supplier);
+    const totCash = matching.reduce((a,s)=>a+balOf(s).amount, 0), totGold = matching.reduce((a,s)=>a+balOf(s).gold, 0), totSilver = matching.reduce((a,s)=>a+balOf(s).silver, 0);
     return header('Retail Suppliers', '')
-      + '<div class="cards" style="margin-bottom:12px"><div class="card"><label>SUPPLIERS</label><b>'+list.length+'</b></div><div class="card"><label>NET CASH BALANCE</label><b>'+rateMoney(totCash)+'</b></div><div class="card"><label>NET PURE GOLD</label><b>'+fmt(totGold)+' g</b></div><div class="card"><label>NET PURE SILVER</label><b>'+fmt(totSilver)+' g</b></div></div>'
-      + '<section class="panel"><div class="rco-toolbar"><div class="rco-toolbar-left"><input class="rco-search" placeholder="Search Supplier Name, Code, Mobile, GST..." value="'+esc(rcoState.supSearch)+'" oninput="rcoState.supSearch=this.value;render()"></div><div class="rco-toolbar-right"><button type="button" onclick="rcoExportSuppliersCsv()">Export CSV</button><button type="button" onclick="rcoState.supFilterOpen=!rcoState.supFilterOpen;render()">🔍 Filter</button><button type="button" class="primary" onclick="rcoState.supEditId=\'\';rcoState.supShowForm=true;render()">＋ New Supplier</button></div></div>'
-      + (rcoState.supFilterOpen ? '<div class="rco-filter-box"><label class="rco-field"><span>Ornaments Type</span><select onchange="rcoState.supFilter.ornament=this.value;render()">'+opts(['','GOLD','SILVER','ALLOY','DIAMOND','STONE','PLATINUM','GIFT ITEM'], rcoState.supFilter.ornament)+'</select></label><label class="rco-field"><span>Business Type</span><select onchange="rcoState.supFilter.businessType=this.value;render()">'+opts(['','LARGE','MEDIUM','SMALL'], rcoState.supFilter.businessType)+'</select></label><label class="rco-field"><span>City</span><input value="'+esc(rcoState.supFilter.city)+'" oninput="rcoState.supFilter.city=this.value;render()"></label></div>' : '')
-      + (list.length ? table(['Supplier No','Supplier Name','Code','Mobile','Ornaments','City','Cash Bal ₹','Gold g','Silver g','Actions'], list.map(s=>{
+      + '<div class="cards" style="margin-bottom:12px"><div class="card"><label>SUPPLIERS</label><b>'+matched.length+'</b></div><div class="card"><label>NET CASH BALANCE</label><b>'+rateMoney(totCash)+'</b></div><div class="card"><label>NET PURE GOLD</label><b>'+fmt(totGold)+' g</b></div><div class="card"><label>NET PURE SILVER</label><b>'+fmt(totSilver)+' g</b></div></div>'
+      + '<section class="panel"><div class="rco-toolbar"><form class="rco-toolbar-left" onsubmit="event.preventDefault();rcoState.supSearch=this.elements.supplierSearch.value;rcoState.supPage=0;render()"><input class="rco-search" name="supplierSearch" placeholder="Search Supplier Name, Code, Mobile, GST..." value="'+esc(rcoState.supSearch)+'"><button type="submit">Search</button></form><div class="rco-toolbar-right"><button type="button" onclick="rcoExportSuppliersCsv()">Export CSV</button><button type="button" onclick="rcoState.supFilterOpen=!rcoState.supFilterOpen;render()">🔍 Filter</button><button type="button" class="primary" onclick="rcoState.supEditId=\'\';rcoState.supShowForm=true;render()">＋ New Supplier</button></div></div>'
+      + (rcoState.supFilterOpen ? '<div class="rco-filter-box"><label class="rco-field"><span>Ornaments Type</span><select onchange="rcoState.supFilter.ornament=this.value;rcoState.supPage=0;render()">'+opts(['','GOLD','SILVER','ALLOY','DIAMOND','STONE','PLATINUM','GIFT ITEM'], rcoState.supFilter.ornament)+'</select></label><label class="rco-field"><span>Business Type</span><select onchange="rcoState.supFilter.businessType=this.value;rcoState.supPage=0;render()">'+opts(['','LARGE','MEDIUM','SMALL'], rcoState.supFilter.businessType)+'</select></label><label class="rco-field"><span>City</span><input value="'+esc(rcoState.supFilter.city)+'" onchange="rcoState.supFilter.city=this.value;rcoState.supPage=0;render()"></label>'+dateInput('Created from','from')+dateInput('Created through','through')+'<button type="button" onclick="rcoResetSupplierFilters()">Reset filters</button></div>' : '')
+      + tools
+      + (visible.length ? table([...displayed.map(col=>col.label),'Actions'], visible.map(({supplier:s,values})=>{
           const b = balOf(s);
-          return [esc(s.supplierNo||'—'), '<b>'+esc(s.name)+'</b>', esc(s.supplierCode||'—'), esc(s.phone||'—'), esc(s.ornamentsType||'—'), esc(s.city||'—'), '<b>'+rateMoney(b.amount)+'</b>', fmt(b.gold)+' g', fmt(b.silver)+' g', '<span style="white-space:nowrap"><button type="button" onclick="rcoState.supEditId=\''+esc(s.id)+'\';rcoState.supShowForm=true;render()">Edit</button> <button type="button" class="primary" onclick="rcoState.supViewId=\''+esc(s.id)+'\';rcoState.supViewTab=\'Details\';render()">View</button> '+(typeof window.rpLedgerFor==='function'?'<button type="button" onclick="rpLedgerFor(\''+esc(s.id)+'\')">Ledger</button> ':'')+'<button type="button" class="rb-delete-btn" onclick="rcoDeleteRetailSupplier(\''+esc(s.id)+'\')">×</button></span>'];
-        })) : '<p class="empty">No retail suppliers yet.</p>')
+          const cells=values.map(value=>esc(value||'—'));
+          cells[9]=rateMoney(b.amount);
+          cells[10]=fmt(b.gold)+' g';
+          cells[11]=fmt(b.silver)+' g';
+          return [...displayed.map(col=>cells[col.index]),'<span style="white-space:nowrap"><button type="button" onclick="rcoState.supEditId=\''+esc(s.id)+'\';rcoState.supShowForm=true;render()">Edit</button> <button type="button" class="primary" onclick="rcoState.supViewId=\''+esc(s.id)+'\';rcoState.supViewTab=\'Details\';render()">View</button> '+(typeof window.rpLedgerFor==='function'?'<button type="button" onclick="rpLedgerFor(\''+esc(s.id)+'\')">Ledger</button> ':'')+'<button type="button" class="rb-delete-btn" onclick="rcoDeleteRetailSupplier(\''+esc(s.id)+'\')">×</button></span>'];
+        })) : '<p class="empty">No suppliers match these filters.</p>')
+      + pager
       + '</section>';
   }
 
   window.rcoOrderTrackingView = rcoOrderTrackingView;
   window.rcoCrmView = rcoCrmView;
+  window.rcoSetSupplierColumn = (index,visible) => {
+    const hidden=new Set(rcoState.supHiddenColumns||[]);
+    if(visible) hidden.delete(index);
+    else hidden.add(index);
+    rcoState.supHiddenColumns=[...hidden];
+    render();
+    document.getElementById('rcoSupplierColumns')?.setAttribute('open','');
+  };
+  window.rcoResetSupplierFilters = () => {
+    rcoState.supFilter={ornament:'',businessType:'',city:'',from:'',through:''};
+    rcoState.supSearch='';
+    rcoState.supPage=0;
+    render();
+  };
   window.rcoRetailSupplierView = rcoRetailSupplierView;
   window.rcoRetailCustomerView = rcoRetailCustomerView;
 
