@@ -1,13 +1,14 @@
 {
-  "version": "2.22.6",
-  "build": "goldleaf-shell-v2499",
+  "version": "2.22.7",
+  "build": "goldleaf-shell-v2500",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Purchase History date filters and pagination",
+  "title": "Purchase ornament filter and report download",
   "highlights": [
+    "Filter by ornament and download Purchase by Detail or By Date as PDF.",
     "Choose Purchase Date, Created On or Updated On and display 10, 25, 50 or 100 entries per page.",
     "Open the PDF voucher above Payment History to download, print or close it.",
     "Dedicated supplier advance voucher with the source, bill and amount applied.",

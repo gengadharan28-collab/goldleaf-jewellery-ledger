@@ -1713,8 +1713,9 @@ window.rpShowHistoryReport=function(byDate){
   const ids=new Set([...panel.querySelectorAll('tr[data-document-id]')].filter(row=>row.dataset.historyMatch!=='no').map(row=>row.dataset.documentId));
   const model=rpHistoryReport(rpDocs('purchase').filter(doc=>ids.has(doc.id)),byDate);
   const title=byDate?'Purchase by date':'Purchase by detail';
+  const pdfModel={kind:'purchase',retail:true,title,heads:model.heads,rows:model.rows,totals:[]};
   document.getElementById('rpSummaryPanel')?.remove();
-  document.body.insertAdjacentHTML('beforeend',rbModal('rpSummaryPanel',title,'<button type="button" id="rpSummaryExcel">Export Excel</button><button type="button" id="rpSummaryCsv">Export CSV</button><button type="button" id="rpSummaryPrint">Print / Save PDF</button>'+table(model.heads,model.rows.map(row=>row.map(x=>esc(String(x??'')))))));
+  document.body.insertAdjacentHTML('beforeend',rbModal('rpSummaryPanel',title,'<button type="button" id="rpSummaryExcel">Export Excel</button><button type="button" id="rpSummaryCsv">Export CSV</button><button type="button" id="rpSummaryPrint">Print / Save PDF</button><button type="button" id="rpSummaryDownload">Download PDF</button>'+table(model.heads,model.rows.map(row=>row.map(x=>esc(String(x??'')))))));
   document.getElementById('rpSummaryExcel').onclick=()=>{
     const url=URL.createObjectURL(rpExcelWorkbook(model.heads,model.rows));
     const link=document.createElement('a');link.href=url;link.download=title+'.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -1725,7 +1726,8 @@ window.rpShowHistoryReport=function(byDate){
     const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
     const a=document.createElement('a');a.href=url;a.download=title+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
-  document.getElementById('rpSummaryPrint').onclick=()=>pdfPrintModel({kind:'purchase',retail:true,title,heads:model.heads,rows:model.rows,totals:[]},'retail',null,{preview:true});
+  document.getElementById('rpSummaryPrint').onclick=()=>pdfPrintModel(pdfModel,'retail',null,{preview:true});
+  document.getElementById('rpSummaryDownload').onclick=()=>pdfShareOrDownload(pdfModel,'retail',null,'',title+'.pdf',{downloadOnly:true});
   rbDialog('rpSummaryPanel');
 };
 function rpHistoryTotals(kind,docs){
@@ -1734,10 +1736,18 @@ function rpHistoryTotals(kind,docs){
   const totalDisplay=kind==='conversion'?fmt(total)+' pure g':kind==='payment'?rateMoney(total)+' · '+fmt(docs.reduce((s,d)=>s+n(d.pureWeight),0))+' pure g':rateMoney(total);
   return ['TOTAL · '+docs.length,'','','',totalDisplay,...(paymentSection?['','','','',rateMoney(docs.reduce((a,d)=>a+n(d.paidAmount),0)),rateMoney(docs.reduce((a,d)=>a+n(d.paymentDiscount),0)),fmt(docs.reduce((a,d)=>a+n(d.goldCredit),0)),fmt(docs.reduce((a,d)=>a+n(d.silverCredit),0)),rateMoney(docs.reduce((a,d)=>a+(d.paymentMode==='apply-advance'?n(d.advanceAmount):0),0))]:[]),...(billSection?[rateMoney(docs.reduce((s,d)=>s+n(d.paidAmount)+rpBillCashApplied(d),0)),rateMoney(docs.reduce((s,d)=>s+rpBillReturnCredit(d),0)),rateMoney(docs.reduce((s,d)=>s+rpBillRemainingAmount(d),0))]:[]),''];
 }
+function rpHistoryItemFields(doc){
+  return (doc.items||[]).map(item=>[
+    String(item.product||'').toLowerCase(),
+    String(item.productGroup||'').toLowerCase(),
+    String(item.ornament||item.metal||doc.metal||'').trim().toLowerCase()
+  ]);
+}
 window.rpFilterHistory=function(form,requestedPage=0){
   const term=form.elements.query.value.trim().toLowerCase();
   const verified=form.elements.verifyFilter?.value||'',cancelled=!!form.elements.cancelFilter?.checked;
   const counter=form.elements.counter?.value||'';
+  const ornament=form.elements.ornament?.value||'';
   const product=(form.elements.product?.value||'').trim().toLowerCase();
   const group=(form.elements.productGroup?.value||'').trim().toLowerCase();
   const {supplier,from,to}=form.elements;
@@ -1751,7 +1761,7 @@ window.rpFilterHistory=function(form,requestedPage=0){
       (!supplier.value||supplier.value===row.dataset.supplierId) &&
       (!verified||row.dataset.verification===verified) && (!cancelled||row.dataset.cancelled==='yes') &&
       (!counter||row.dataset.counter===counter) &&
-      (!(product||group)||JSON.parse(row.dataset.items||'[]').some(([name,category])=>name.includes(product)&&category.includes(group))) &&
+      (!(product||group||ornament)||JSON.parse(row.dataset.items||'[]').some(([name,category,metal])=>name.includes(product)&&category.includes(group)&&(!ornament||metal===ornament))) &&
       (!from.value||date&&date>=from.value) &&
       (!to.value||date&&date<=to.value) &&
       (!form.elements.paymentMode?.value||form.elements.paymentMode.value===row.dataset.paymentMode) &&
@@ -1826,6 +1836,7 @@ window.rpHistory=function(){
     +'<label>Supplier<select name="supplier">'+rpSupplierOptions('','All suppliers')+'</select></label>'
     +(kind==='purchase'?'<label>Verify status<select name="verifyFilter"><option value="">All</option>'+[...new Set(docs.map(d=>String(d.verifyStatus||d.verificationStatus||(d.verified===true?'Verified':'Unverified'))))].sort().map(v=>'<option>'+esc(v)+'</option>').join('')+'</select></label><label><input type="checkbox" name="cancelFilter"> Show cancelled only</label>':'')
     +(billSection?'<label>Counter<select name="counter"><option value="">All counters</option>'+[...new Set(docs.map(d=>d.counter).filter(Boolean))].sort().map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label><label>Product<input type="search" name="product"></label><label>Product group<input type="search" name="productGroup"></label>':'')
+    +(kind==='purchase'?'<label>Ornament<select name="ornament"><option value="">All ornaments</option>'+[...new Set(docs.flatMap(rpHistoryItemFields).map(fields=>fields[2]).filter(Boolean))].sort().map(metal=>'<option value="'+esc(metal)+'">'+esc(metal.charAt(0).toUpperCase()+metal.slice(1))+'</option>').join('')+'</select></label>':'')
     +(kind==='purchase'?'<label>Date filter by<select name="dateBasis"><option value="purchase">Purchase Date</option><option value="created">Created On</option><option value="updated">Updated On</option></select></label>':'')
     +'<label>From date<input name="from" type="date"></label><label>To date<input name="to" type="date"></label>'
     +(paymentSection?'<label>Entry type<select name="paymentMode">'+rbOptions(['','money','metal','cutoff','mixed','apply-advance'],'')+'</select></label><label>Payment purpose<select name="paymentPurpose">'+rbOptions(['','balance','advance'],'')+'</select></label>':'')
@@ -1845,7 +1856,7 @@ window.rpHistory=function(){
     row.dataset.verification=String(entry.verifyStatus||entry.verificationStatus||(entry.verified===true?'Verified':'Unverified'));
     row.dataset.cancelled=(entry.cancelled===true||entry.isCancelled===true||/^cancelled$/i.test(entry.status||''))?'yes':'no';
     row.dataset.counter=entry.counter||'';
-    row.dataset.items=JSON.stringify((entry.items||[]).map(item=>[String(item.product||'').toLowerCase(),String(item.productGroup||'').toLowerCase()]));
+    row.dataset.items=JSON.stringify(rpHistoryItemFields(entry));
     row.dataset.paymentMode=entry.paymentMode||'money';
     row.dataset.paymentPurpose=entry.paymentPurpose||'balance';
     const supplier=rpSupplier(entry.supplierId);
