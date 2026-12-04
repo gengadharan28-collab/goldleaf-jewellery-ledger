@@ -159,28 +159,40 @@
     body.type-4 .acc-head { display: flex; }
     body.type-4 .acc-body.collapsed { display: none !important; }
 
-    /* Desktop Website View with Draggable Splitter */
+    /* Desktop Website View with Visible Draggable Splitter + Mobile 390px Frame Mode */
     .split-host { display: block; }
     .split-bar { display: none; }
     .split-right { min-width: 0; }
-    @media (min-width: 901px) {
-      body.desk-split .wrap { max-width: 1440px; }
-      body.desk-split .split-host { display: flex; align-items: flex-start; gap: 0; }
-      body.desk-split .split-left { width: var(--split-left, 62%); min-width: 420px; flex-shrink: 0; }
-      body.desk-split .split-bar {
-        display: flex; align-items: center; justify-content: center;
-        width: 14px; flex-shrink: 0; cursor: col-resize; align-self: stretch;
-        user-select: none; position: relative;
+    body.preview-mobile .wrap { max-width: 404px !important; margin: 10px auto !important; padding: 8px !important; border: 2px solid var(--gold-line); border-radius: 22px; background: var(--bg); box-shadow: 0 18px 50px rgba(0,0,0,0.2); }
+    body.preview-mobile .cust-grid { grid-template-columns: 1fr 1fr !important; gap: 6px !important; }
+    body.preview-mobile .cust-rate-cell { grid-column: 1 / -1 !important; display: flex !important; justify-content: space-between !important; align-items: center !important; }
+    body.preview-mobile .grid-auto { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    body.preview-mobile .desk-items { display: none !important; }
+    body.preview-mobile .mob-items { display: block !important; }
+    body.preview-mobile .totals-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    body.preview-mobile .split-host { display: block !important; }
+    body.preview-mobile .split-left { width: 100% !important; min-width: 0 !important; }
+    body.preview-mobile .split-bar { display: none !important; }
+    body.preview-mobile .fixed-dock { max-width: 404px; margin: 0 auto; border-radius: 14px 14px 0 0; }
+
+    @media (min-width: 720px) {
+      body.desk-split:not(.preview-mobile) .wrap { max-width: 1440px; }
+      body.desk-split:not(.preview-mobile) .split-host { display: flex; align-items: flex-start; gap: 0; }
+      body.desk-split:not(.preview-mobile) .split-left { width: var(--split-left, 60%); min-width: 360px; flex-shrink: 0; }
+      body.desk-split:not(.preview-mobile) .split-bar {
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+        width: 18px; flex-shrink: 0; cursor: col-resize; align-self: stretch;
+        user-select: none; margin: 0 2px; border-radius: 8px;
+        background: var(--gold-soft); border: 1px dashed var(--gold-line);
       }
-      body.desk-split .split-bar::before {
-        content: ""; width: 4px; height: 56px; border-radius: 999px;
-        background: var(--gold-line); transition: background .15s, height .15s;
+      body.desk-split:not(.preview-mobile) .split-bar:hover, body.desk-split:not(.preview-mobile) .split-bar.dragging {
+        background: rgba(182, 137, 40, 0.28); border-color: var(--gold);
       }
-      body.desk-split .split-bar:hover::before, body.desk-split .split-bar.dragging::before {
-        background: var(--gold); height: 96px;
+      body.desk-split:not(.preview-mobile) .split-bar i {
+        width: 4px; height: 4px; border-radius: 999px; background: var(--gold); display: block;
       }
-      body.desk-split .split-right { flex: 1; min-width: 320px; position: sticky; top: 8px; }
-      body.desk-split.type-2:not(.t3c-hist-tab) .hist-section { display: block; }
+      body.desk-split:not(.preview-mobile) .split-right { flex: 1; min-width: 300px; position: sticky; top: 8px; }
+      body.desk-split:not(.preview-mobile).type-2:not(.t3c-hist-tab) .hist-section { display: block; }
     }
 
     @media (max-width: 760px) {
@@ -197,13 +209,16 @@
 </head>
 <body class="type-1 desk-split">
   <div class="wrap">
-    <!-- 4-TYPE MOBILE & DESKTOP LAYOUT SWITCHER + WEBSITE SPLITTER TOGGLE -->
+    <!-- 4-TYPE MOBILE & DESKTOP LAYOUT SWITCHER + DEVICE / SPLITTER TOGGLE -->
     <div class="card type-bar" role="tablist" aria-label="Layout styles">
-      <button id="tb-1" class="type-btn active" onclick="setType(1)">1 · 2C Compact Cards</button>
-      <button id="tb-2" class="type-btn" onclick="setType(2)">2 · 3C Tabbed Deck</button>
-      <button id="tb-3" class="type-btn" onclick="setType(3)">3 · 3C+ Bottom Dock</button>
+      <button id="tb-1" class="type-btn active" onclick="setType(1)">1 · 2C Cards</button>
+      <button id="tb-2" class="type-btn" onclick="setType(2)">2 · 3C Tabbed</button>
+      <button id="tb-3" class="type-btn" onclick="setType(3)">3 · 3C+ Dock</button>
       <button id="tb-4" class="type-btn" onclick="setType(4)">4 · 2C+ Accordion</button>
-      <button id="tb-split" class="type-btn active" style="margin-left:auto" onclick="toggleSplit()">⇄ Web Splitter: ON</button>
+      <div style="margin-left:auto;display:flex;gap:4px;flex-shrink:0">
+        <button id="dev-web" class="type-btn active" onclick="setDevice('web')">💻 Website Split</button>
+        <button id="dev-mob" class="type-btn" onclick="setDevice('mob')">📱 Mobile (390px)</button>
+      </div>
     </div>
 
     <div class="split-host" id="splitHost">
@@ -457,7 +472,9 @@
     </div><!-- /split-left -->
 
     <!-- DRAGGABLE DESKTOP WEBSITE SPLITTER HANDLE -->
-    <div id="splitBar" class="split-bar" title="Drag left or right to resize panels" aria-label="Resize panels"></div>
+    <div id="splitBar" class="split-bar" title="Drag left or right to resize Website Split" aria-label="Resize panels">
+      <i></i><i></i><i></i><i></i><i></i>
+    </div>
 
     <div class="split-right">
     <!-- 7. EXACT PUBLISHED QUOTATION HISTORY (SAME STYLE AS LIVE SITE) -->
@@ -624,11 +641,13 @@
       const s = document.getElementById(id + '-s');
       if (s) s.textContent = isCol ? '▸' : '▾';
     }
-    function toggleSplit() {
-      const on = document.body.classList.toggle('desk-split');
-      const b = document.getElementById('tb-split');
-      b.classList.toggle('active', on);
-      b.textContent = on ? '⇄ Web Splitter: ON' : '⇄ Web Splitter: OFF';
+    function setDevice(mode) {
+      const isMob = mode === 'mob';
+      document.body.classList.toggle('preview-mobile', isMob);
+      document.body.classList.toggle('desk-split', !isMob);
+      document.getElementById('dev-web').classList.toggle('active', !isMob);
+      document.getElementById('dev-mob').classList.toggle('active', isMob);
+      toast(isMob ? 'Switched to Mobile 390px Preview' : 'Switched to Website Splitter View — drag center gold bar!');
     }
     // Draggable Website Splitter
     (function initSplitter() {
