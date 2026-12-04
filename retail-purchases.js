@@ -1531,17 +1531,22 @@ window.rpDeleteDocument=function(id){
 };
 window.rpFilterHistory=function(form){
   const term=form.elements.query.value.trim().toLowerCase();
+  const counter=form.elements.counter?.value||'';
+  const product=(form.elements.product?.value||'').trim().toLowerCase();
+  const group=(form.elements.productGroup?.value||'').trim().toLowerCase();
   const {supplier,from,to}=form.elements;
   const rows=[...document.querySelectorAll('#rpHistoryPanel tbody tr')];
   rows.forEach(row=>{
     const match=row.dataset.historyDate!==undefined &&
       (!term||row.textContent.toLowerCase().includes(term)||row.dataset.supplierPhone.includes(term)) &&
       (!supplier.value||supplier.value===row.dataset.supplierId) &&
+      (!counter||row.dataset.counter===counter) &&
+      (!(product||group)||JSON.parse(row.dataset.items||'[]').some(([name,category])=>name.includes(product)&&category.includes(group))) &&
       (!from.value||row.dataset.historyDate>=from.value) &&
       (!to.value||row.dataset.historyDate<=to.value) &&
       (!form.elements.paymentMode?.value||form.elements.paymentMode.value===row.dataset.paymentMode) &&
       (!form.elements.paymentPurpose?.value||form.elements.paymentPurpose.value===row.dataset.paymentPurpose);
-    row.hidden=row.dataset.historyDate===undefined?Boolean(term||supplier.value||from.value||to.value||form.elements.paymentMode?.value||form.elements.paymentPurpose?.value):!match;
+    row.hidden=row.dataset.historyDate===undefined?Boolean(term||counter||product||group||supplier.value||from.value||to.value||form.elements.paymentMode?.value||form.elements.paymentPurpose?.value):!match;
     if(row.hidden)row.style.setProperty('display','none','important');
     else row.style.removeProperty('display');
   });
@@ -1584,6 +1589,7 @@ window.rpHistory=function(){
   const searchBar='<form class="rb-record-grid" onsubmit="event.preventDefault()" oninput="rpFilterHistory(this)" onchange="rpFilterHistory(this)">'
     +'<label>Search<input name="query" type="search" placeholder="Entry, supplier, mobile or product"></label>'
     +'<label>Supplier<select name="supplier">'+rpSupplierOptions('','All suppliers')+'</select></label>'
+    +(billSection?'<label>Counter<select name="counter"><option value="">All counters</option>'+[...new Set(docs.map(d=>d.counter).filter(Boolean))].sort().map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label><label>Product<input type="search" name="product"></label><label>Product group<input type="search" name="productGroup"></label>':'')
     +'<label>From date<input name="from" type="date"></label><label>To date<input name="to" type="date"></label>'
     +(paymentSection?'<label>Entry type<select name="paymentMode">'+rbOptions(['','money','metal','cutoff','mixed','apply-advance'],'')+'</select></label><label>Payment purpose<select name="paymentPurpose">'+rbOptions(['','balance','advance'],'')+'</select></label>':'')
     +'<button type="button" onclick="this.form.reset();rpFilterHistory(this.form)">Reset filters</button></form>';
@@ -1594,6 +1600,8 @@ window.rpHistory=function(){
     if(!entry)return;
     row.dataset.historyDate=String(entry.when||'').slice(0,10);
     row.dataset.supplierId=entry.supplierId||'';
+    row.dataset.counter=entry.counter||'';
+    row.dataset.items=JSON.stringify((entry.items||[]).map(item=>[String(item.product||'').toLowerCase(),String(item.productGroup||'').toLowerCase()]));
     row.dataset.paymentMode=entry.paymentMode||'money';
     row.dataset.paymentPurpose=entry.paymentPurpose||'balance';
     const supplier=rpSupplier(entry.supplierId);
