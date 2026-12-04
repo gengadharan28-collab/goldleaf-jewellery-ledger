@@ -931,7 +931,7 @@ function rpReadDocument(form){
 }
 
 function rpDependencies(id){
-  return rpDocs().some(x=>x.sourceId===id||(x.sources||[]).some(s=>s.sourceId===id))||rbCustomerSales().some(x=>(x.oldGoldItems||[]).some(p=>p.purchaseDocId===id));
+  return rpDocs().some(x=>x.sourceId===id||(x.kind==='retail-lot'&&x.purchaseId===id)||(x.sources||[]).some(s=>s.sourceId===id))||rbCustomerSales().some(x=>(x.oldGoldItems||[]).some(p=>p.purchaseDocId===id));
 }
 function rpFinancialSignature(d){
   return JSON.stringify(['kind','supplierId','items','basis','discount','otherCharges','extraCharges','taxGroups','gstEnabled','gstRate','taxTreatment','roundMode','totalAmount','amountDebit','goldDebit','silverDebit','paidAmount','tdsTcsMode','tdsAmount','tcsAmount','paidCash','paidBank','paidCard','paidUpi','paidCheque','metalDelivered'].map(k=>d[k]));
@@ -1013,7 +1013,7 @@ function rpValidate(d){
       }
     }
   }
-  if(old&&rpDependencies(d.id)&&['purchase','old-purchase','bill-entry'].includes(d.kind)&&rpFinancialSignature(old)!==rpFinancialSignature(d))return 'This purchase is linked to a return, exchange or conversion. Its financial fields are locked; reference and notes can still be corrected.';
+  if(old&&rpDependencies(d.id)&&['purchase','old-purchase','bill-entry'].includes(d.kind)&&rpFinancialSignature(old)!==rpFinancialSignature(d))return 'This purchase is linked to a stock lot, return, exchange or conversion. Its financial fields are locked; reference and notes can still be corrected.';
   if(['purchase','old-purchase','bill-entry'].includes(d.kind)){
     if(['Add','Sub'].includes(d.roundMode)&&(d.manualRound<=0||d.manualRound>.99))return 'Enter a manual round-off amount between ₹0.01 and ₹0.99.';
     if(!d.items.length)return 'Add at least one purchase item.';
@@ -1524,7 +1524,7 @@ window.rpDeleteDocument=function(id){
   const doc=rpDocs().find(x=>x.id===id);
   if(!doc)return;
   if(rpDocs('payment',doc.supplierId).some(p=>p.advanceSourceId===id||p.advanceBillId===id||p.collections?.some(row=>row.billId===id)))return say('Remove linked supplier payment allocations before deleting this entry.');
-  if(rpDependencies(id))return say('Remove linked returns, conversions or exchanges before deleting this entry.');
+  if(rpDependencies(id))return say('Resolve linked stock lots, returns, conversions or exchanges before deleting this entry.');
   if(!confirm('Delete '+doc.documentNo+'? This action cannot be undone.'))return;
   if(!Array.isArray(db.deletedRetailDocumentIds))db.deletedRetailDocumentIds=[];
   if(!db.deletedRetailDocumentIds.includes(String(id)))db.deletedRetailDocumentIds.push(String(id));
@@ -1598,6 +1598,12 @@ window.rpShowHistoryReport=function(byDate){
   document.getElementById('rpSummaryPrint').onclick=()=>pdfPrintModel({kind:'purchase',retail:true,title,heads:model.heads,rows:model.rows,totals:[]},'retail',null,{preview:true});
   rbDialog('rpSummaryPanel');
 };
+function rpHistoryTotals(kind,docs){
+  const paymentSection=kind==='payment',billSection=['purchase','old-purchase','bill-entry'].includes(kind);
+  const total=docs.reduce((s,d)=>s+n(d.kind==='conversion'?d.pureReceived:kind==='payment'?d.amountCredit:(d.totalAmount??d.creditAmount??d.amountCredit)),0);
+  const totalDisplay=kind==='conversion'?fmt(total)+' pure g':kind==='payment'?rateMoney(total)+' · '+fmt(docs.reduce((s,d)=>s+n(d.pureWeight),0))+' pure g':rateMoney(total);
+  return ['TOTAL · '+docs.length,'','','',totalDisplay,...(paymentSection?['','','','',rateMoney(docs.reduce((a,d)=>a+n(d.paidAmount),0)),rateMoney(docs.reduce((a,d)=>a+n(d.paymentDiscount),0)),fmt(docs.reduce((a,d)=>a+n(d.goldCredit),0)),fmt(docs.reduce((a,d)=>a+n(d.silverCredit),0))]:[]),...(billSection?[rateMoney(docs.reduce((s,d)=>s+n(d.paidAmount)+rpBillCashApplied(d),0)),rateMoney(docs.reduce((s,d)=>s+rpBillReturnCredit(d),0)),rateMoney(docs.reduce((s,d)=>s+rpBillRemainingAmount(d),0))]:[]),''];
+}
 window.rpFilterHistory=function(form){
   const term=form.elements.query.value.trim().toLowerCase();
   const verified=form.elements.verifyFilter?.value||'',cancelled=!!form.elements.cancelFilter?.checked;
@@ -1617,10 +1623,19 @@ window.rpFilterHistory=function(form){
       (!to.value||row.dataset.historyDate<=to.value) &&
       (!form.elements.paymentMode?.value||form.elements.paymentMode.value===row.dataset.paymentMode) &&
       (!form.elements.paymentPurpose?.value||form.elements.paymentPurpose.value===row.dataset.paymentPurpose);
-    row.hidden=row.dataset.historyDate===undefined?Boolean(term||verified||cancelled||counter||product||group||supplier.value||from.value||to.value||form.elements.paymentMode?.value||form.elements.paymentPurpose?.value):!match;
+    if(row.dataset.historyDate===undefined)return;
+    row.hidden=!match;
     if(row.hidden)row.style.setProperty('display','none','important');
     else row.style.removeProperty('display');
   });
+  const footer=rows.find(row=>row.dataset.historyDate===undefined);
+  if(footer){
+    const ids=new Set(rows.filter(row=>row.dataset.documentId&&!row.hidden).map(row=>row.dataset.documentId));
+    const kind=RP_KINDS[RP_SECTIONS.indexOf(rpSection)];
+    rpHistoryTotals(kind,rpDocs(kind).filter(doc=>ids.has(String(doc.id)))).forEach((value,index)=>{
+      if(footer.cells[index])footer.cells[index].textContent=value;
+    });
+  }
 };
 window.rpToggleHistoryColumn=function(index,visible){
   document.querySelectorAll('#rpHistoryPanel table tr').forEach(row=>{
@@ -1654,9 +1669,7 @@ window.rpHistory=function(){
     +'<button type="button" class="gl-icon-act danger rb-delete-btn" title="Delete Entry" aria-label="Delete Entry" onclick="rpDeleteDocument(\''+d.id+'\')">🗑️</button>'
     +'</div>'
   ]);
-  const total=docs.reduce((s,d)=>s+n(d.kind==='conversion'?d.pureReceived:kind==='payment'?d.amountCredit:(d.totalAmount??d.creditAmount??d.amountCredit)),0);
-  const totalDisplay=kind==='conversion'?fmt(total)+' pure g':kind==='payment'?rateMoney(total)+' · '+fmt(docs.reduce((s,d)=>s+n(d.pureWeight),0))+' pure g':rateMoney(total);
-  if(rows.length)rows.push(['TOTAL · '+docs.length,'','','',totalDisplay,...(paymentSection?['','','','',rateMoney(docs.reduce((a,d)=>a+n(d.paidAmount),0)),rateMoney(docs.reduce((a,d)=>a+n(d.paymentDiscount),0)),fmt(docs.reduce((a,d)=>a+n(d.goldCredit),0)),fmt(docs.reduce((a,d)=>a+n(d.silverCredit),0))]:[]),...(billSection?['','','']:[]),'']);
+  if(rows.length)rows.push(rpHistoryTotals(kind,docs));
   const searchBar='<form class="rb-record-grid" onsubmit="event.preventDefault()" oninput="rpFilterHistory(this)" onchange="rpFilterHistory(this)">'
     +'<label>Search<input name="query" type="search" placeholder="Entry, supplier, mobile or product"></label>'
     +'<label>Supplier<select name="supplier">'+rpSupplierOptions('','All suppliers')+'</select></label>'
