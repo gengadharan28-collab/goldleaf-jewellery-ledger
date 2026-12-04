@@ -191,9 +191,31 @@
       body.desk-split:not(.preview-mobile) .split-bar i {
         width: 4px; height: 4px; border-radius: 999px; background: var(--gold); display: block;
       }
-      body.desk-split:not(.preview-mobile) .split-right { flex: 1; min-width: 300px; position: sticky; top: 8px; }
+      body.desk-split:not(.preview-mobile) .split-right { flex: 1; min-width: 320px; position: sticky; top: 8px; }
+      body.desk-split:not(.preview-mobile) .split-right .totals-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       body.desk-split:not(.preview-mobile).type-2:not(.t3c-hist-tab) .hist-section { display: block; }
     }
+
+    /* Angular Material 3 Motion & Micro-Animations */
+    @keyframes ngFadeSlide { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes ngRowIn { from { opacity: 0; transform: translateX(-8px); background: rgba(5,150,105,0.16); } to { opacity: 1; transform: translateX(0); background: transparent; } }
+    @keyframes ngDrawerIn { from { opacity: 0; transform: translateY(-6px) scaleY(0.96); } to { opacity: 1; transform: translateY(0) scaleY(1); } }
+    @keyframes ngModalPop { from { opacity: 0; transform: translate(-50%,-47%) scale(0.93); } to { opacity: 1; transform: translate(-50%,-50%) scale(1); } }
+    @keyframes ngToastPop { from { opacity: 0; transform: translate(-50%, 14px) scale(0.95); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+    @keyframes ngPulseGold { 0% { transform: scale(1); } 45% { transform: scale(1.06); color: #fde047; } 100% { transform: scale(1); } }
+    @keyframes ngRipple { to { transform: scale(2.8); opacity: 0; } }
+
+    .wrap { transition: max-width 280ms cubic-bezier(0.2, 0, 0, 1), padding 220ms ease; }
+    .split-left { transition: width 260ms cubic-bezier(0.2, 0, 0, 1); }
+    .split-bar.dragging ~ .split-left, .split-host.is-dragging .split-left { transition: none !important; }
+    .ng-anim-tab { animation: ngFadeSlide 210ms cubic-bezier(0.2, 0, 0, 1); }
+    .ng-row-enter { animation: ngRowIn 260ms cubic-bezier(0.2, 0, 0, 1); }
+    .adj-drawer { transform-origin: top center; animation: ngDrawerIn 190ms cubic-bezier(0.2, 0, 0, 1); }
+    .modal { animation: ngModalPop 220ms cubic-bezier(0.2, 0, 0, 1); }
+    .toast { animation: ngToastPop 200ms cubic-bezier(0.2, 0, 0, 1); }
+    .ng-pulse { animation: ngPulseGold 340ms cubic-bezier(0.2, 0, 0, 1); display: inline-block; }
+    .ico-btn, .type-btn, .adj-pill, .ctab { position: relative; overflow: hidden; }
+    .ng-ripple-dot { position: absolute; border-radius: 999px; background: rgba(255,255,255,0.42); width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none; transform: scale(0); animation: ngRipple 420ms cubic-bezier(0.2, 0, 0, 1); }
 
     @media (max-width: 760px) {
       .wrap { padding: 6px; }
@@ -341,10 +363,21 @@
       </div>
 
       </div><!-- /acc-items -->
+      </div><!-- /entry-sections -->
+    </div><!-- /left card -->
+    </div><!-- /split-left -->
 
+    <!-- DRAGGABLE DESKTOP WEBSITE SPLITTER HANDLE -->
+    <div id="splitBar" class="split-bar" title="Drag left or right to resize Website Split" aria-label="Resize panels">
+      <i></i><i></i><i></i><i></i><i></i>
+    </div>
+
+    <!-- RIGHT SPLIT PANE: ALL PAYMENT, ADJUSTMENT & TOTALS SECTIONS -->
+    <div class="split-right">
+    <div class="card entry-sections" style="overflow:hidden;margin-bottom:9px">
       <!-- 5. ADJUSTMENT PILLS + ICON-ONLY DRAWERS (OLD GOLD, RETURN, CHIT, GST, ADVANCE, DISCOUNT) -->
       <div class="acc-head" onclick="toggleAcc('acc-adj')"><span>3 · Old Gold, Return, Chit, GST &amp; Discount</span><span id="acc-adj-s" style="color:var(--muted)">▾</span></div>
-      <div id="acc-adj" class="acc-body" style="padding:8px 10px;border-top:1px solid var(--line)">
+      <div id="acc-adj" class="acc-body" style="padding:8px 10px">
         <div class="adj-bar">
           <button id="p-og" class="adj-pill has" onclick="openAdj('og')">🪙 Old (<b class="sum-og-pos">₹0</b>) ▾</button>
           <button id="p-sr" class="adj-pill" onclick="openAdj('sr')">↩ Return (<b class="sum-sr-pos">₹0</b>) ▾</button>
@@ -466,18 +499,12 @@
             <button class="ico-btn ico-lg c-em" onclick="saveSlip()" title="Save Quotation" aria-label="Save Quotation" data-ico="save"></button>
           </div>
         </div>
-      </div>
-      </div><!-- /entry-sections -->
-    </div>
-    </div><!-- /split-left -->
+      </div><!-- /totals & balance -->
+    </div><!-- /right payment card -->
+    </div><!-- /split-right -->
+    </div><!-- /split-host -->
 
-    <!-- DRAGGABLE DESKTOP WEBSITE SPLITTER HANDLE -->
-    <div id="splitBar" class="split-bar" title="Drag left or right to resize Website Split" aria-label="Resize panels">
-      <i></i><i></i><i></i><i></i><i></i>
-    </div>
-
-    <div class="split-right">
-    <!-- 7. EXACT PUBLISHED QUOTATION HISTORY (SAME STYLE AS LIVE SITE) -->
+    <!-- 7. FULL-WIDTH BOTTOM: EXACT PUBLISHED QUOTATION HISTORY (SAME STYLE AS LIVE SITE) -->
     <section class="card hist-section" style="overflow:hidden">
       <div style="padding:8px 11px;background:var(--sub);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center">
         <b style="font-size:13px">Quotation History · <span id="histCnt">5</span></b>
@@ -491,8 +518,6 @@
         </table>
       </div>
     </section>
-    </div><!-- /split-right -->
-    </div><!-- /split-host -->
   </div>
 
   <!-- Backdrop & Modals -->
@@ -654,14 +679,14 @@
       const bar = document.getElementById('splitBar'), host = document.getElementById('splitHost');
       if (!bar || !host) return;
       let dragging = false;
-      bar.addEventListener('pointerdown', e => { dragging = true; bar.classList.add('dragging'); bar.setPointerCapture(e.pointerId); });
+      bar.addEventListener('pointerdown', e => { dragging = true; bar.classList.add('dragging'); host.classList.add('is-dragging'); bar.setPointerCapture(e.pointerId); });
       bar.addEventListener('pointermove', e => {
         if (!dragging) return;
         const rect = host.getBoundingClientRect();
         const pct = Math.min(76, Math.max(38, ((e.clientX - rect.left) / rect.width) * 100));
         host.style.setProperty('--split-left', pct.toFixed(1) + '%');
       });
-      const stop = () => { dragging = false; bar.classList.remove('dragging'); };
+      const stop = () => { dragging = false; bar.classList.remove('dragging'); host.classList.remove('is-dragging'); };
       bar.addEventListener('pointerup', stop);
       bar.addEventListener('pointercancel', stop);
     })();
@@ -679,7 +704,30 @@
         </div>
       `).join('');
     }
-    function switchTab(id) { activeTabId = id; syncInputsFromTab(); render(); }
+    function triggerAnim(el, cls) {
+      if (!el) return;
+      el.classList.remove(cls);
+      void el.offsetWidth;
+      el.classList.add(cls);
+    }
+
+    // Angular Material Ripple on buttons, tabs & pills
+    document.addEventListener('pointerdown', e => {
+      const btn = e.target.closest('.ico-btn, .type-btn, .adj-pill, .ctab');
+      if (!btn) return;
+      const r = btn.getBoundingClientRect();
+      const dot = document.createElement('span');
+      dot.className = 'ng-ripple-dot';
+      dot.style.left = (e.clientX - r.left) + 'px';
+      dot.style.top = (e.clientY - r.top) + 'px';
+      btn.appendChild(dot);
+      setTimeout(() => dot.remove(), 450);
+    });
+
+    function switchTab(id) {
+      activeTabId = id; syncInputsFromTab(); render();
+      triggerAnim(document.querySelector('.entry-sections'), 'ng-anim-tab');
+    }
     function addNewCustomerTab() {
       nextTabSeq++;
       const id = 'tab-' + Date.now();
@@ -867,7 +915,10 @@
       document.querySelectorAll('.sum-sr-pos').forEach(e => e.textContent = inr(t.sr));
       document.querySelectorAll('.sum-chit').forEach(e => e.textContent = t.chit ? '− ' + inr(t.chit) : '₹ 0');
       document.querySelectorAll('.sum-chit-pos').forEach(e => e.textContent = inr(t.chit));
-      document.querySelectorAll('.sum-net').forEach(e => e.textContent = inr(t.net));
+      document.querySelectorAll('.sum-net').forEach(e => {
+        const next = inr(t.net);
+        if (e.textContent !== next) { e.textContent = next; triggerAnim(e, 'ng-pulse'); }
+      });
       document.querySelectorAll('.sum-paid').forEach(e => e.textContent = inr(t.paid));
       document.getElementById('totSrBox').style.display = t.sr > 0 ? 'block' : 'none';
       document.getElementById('totChitBox').style.display = t.chit > 0 ? 'block' : 'none';
@@ -877,7 +928,7 @@
 
       // Desktop Items
       document.getElementById('deskItemsBody').innerHTML = s.items.map((it, i) => `
-        <tr>
+        <tr class="ng-row-enter">
           <td style="color:var(--muted)">${i + 1}</td>
           <td><b>${it.name}</b> <span style="font-size:10px;color:var(--muted)">${it.tag} · ${it.metal} ${it.purity}%</span></td>
           <td class="r"><input type="number" step="0.001" value="${it.gross.toFixed(3)}" onchange="editIt(${it.id},'gross',this.value)" class="mini-inp" style="width:60px;font-weight:700" /></td>
@@ -893,7 +944,7 @@
 
       // Mobile Aligned Micro-Cards (Zero Overflow!)
       document.getElementById('mobItemsBody').innerHTML = s.items.map(it => `
-        <div class="mob-item-card tabular">
+        <div class="mob-item-card ng-row-enter tabular">
           <div class="mob-item-top">
             <div style="min-width:0">
               <b>${it.name}</b> <span class="pill pill-gold" style="font-size:9.5px;padding:1px 6px">${it.metal}</span>
