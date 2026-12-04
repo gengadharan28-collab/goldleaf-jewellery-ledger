@@ -105,6 +105,82 @@
     }
   } catch (_) {}
 
+  let screenProtectionEnabled = true;
+  let policyKnown = false;
+  let policyRequest = 0;
+  let policySaving = false;
+
+  function applyScreenProtection(enabled) {
+    screenProtectionEnabled = enabled;
+    policyKnown = true;
+    if (!enabled) hideCurtainNow();
+    updateScreenProtectionControl();
+  }
+  function updateScreenProtectionControl() {
+    const toggle = document.getElementById('glScreenProtectionToggle');
+    if (!toggle) return;
+    toggle.checked = screenProtectionEnabled;
+    toggle.disabled = !policyKnown || policySaving;
+    const status = document.getElementById('glScreenProtectionStatus');
+    if (status) status.textContent = policySaving ? 'Saving…' : policyKnown ? (screenProtectionEnabled ? 'On' : 'Off') : 'Policy unavailable';
+  }
+  async function refreshScreenProtection() {
+    if (policySaving || typeof client === 'undefined' || !client) return;
+    if (typeof session === 'undefined' || !session?.user) {
+      ++policyRequest;
+      screenProtectionEnabled = true;
+      policyKnown = false;
+      return;
+    }
+    const request = ++policyRequest;
+    const userId = session.user.id;
+    try {
+      const {data, error} = await client.rpc('goldleaf_get_screen_protection');
+      if (request !== policyRequest || userId !== session?.user?.id) return;
+      if (error || typeof data !== 'boolean') throw error || new Error('Invalid screen policy');
+      applyScreenProtection(data);
+    } catch (_) {
+      if (request !== policyRequest) return;
+      applyScreenProtection(true);
+      policyKnown = false;
+      updateScreenProtectionControl();
+    }
+  }
+  window.glRefreshScreenProtectionControl = function () {
+    updateScreenProtectionControl();
+    return refreshScreenProtection();
+  };
+  window.glSaveScreenProtection = async function (toggle) {
+    const enabled = toggle.checked;
+    if (!isSuperAdminUser() || !policyKnown || policySaving) {
+      updateScreenProtectionControl();
+      return;
+    }
+    if (!enabled && !window.confirm('Turn off the privacy curtain and screenshot shortcut restrictions for all Goldleaf ERP shops?')) {
+      updateScreenProtectionControl();
+      return;
+    }
+    ++policyRequest;
+    policySaving = true;
+    updateScreenProtectionControl();
+    try {
+      const {data, error} = await client.rpc('goldleaf_set_screen_protection', {p_enabled: enabled});
+      if (error || data !== enabled) throw error || new Error('Screen protection was not saved');
+      applyScreenProtection(data);
+      if (typeof window.say === 'function') window.say('Screen protection turned '+(data?'on.':'off.'));
+    } catch (_) {
+      if (typeof window.say === 'function') window.say('Could not save screen protection. Please try again.');
+    } finally {
+      policySaving = false;
+      updateScreenProtectionControl();
+      void refreshScreenProtection();
+    }
+  };
+  setInterval(refreshScreenProtection, 30000);
+  window.addEventListener('focus', refreshScreenProtection);
+  window.addEventListener('DOMContentLoaded', refreshScreenProtection);
+  setTimeout(refreshScreenProtection, 1500);
+
   // 4. Inject non-selection, privacy blur & forensic watermark styles (exempts inputs & @media print)
   const style = document.createElement('style');
   style.id = 'glSecurityShieldCss';
@@ -156,8 +232,10 @@
 
   let flashTimer = null;
   function flashShield(msg, eventType, severity = 'HIGH') {
-    ensureCurtain();
-    document.body?.classList.add('gl-privacy-masked');
+    if (screenProtectionEnabled) {
+      ensureCurtain();
+      document.body?.classList.add('gl-privacy-masked');
+    }
     try { if (navigator.clipboard?.writeText) navigator.clipboard.writeText('').catch(() => {}); } catch (_) {}
     if (eventType) logAndNotifySecurity(eventType, msg || 'Restricted action blocked', severity);
     if (typeof window.say === 'function' && msg) { try { window.say(msg); } catch (_) {} }
@@ -192,6 +270,7 @@
     const k = String(e.key || '').toLowerCase();
     const ctrl = e.ctrlKey || e.metaKey;
     if (k === 'printscreen' || e.keyCode === 44) {
+      if (!screenProtectionEnabled) return;
       e.preventDefault();
       flashShield('Screenshots are restricted on Goldleaf ERP.', 'Screenshot Attempt (PrintScreen)', 'HIGH');
       return;
@@ -202,6 +281,7 @@
       return;
     }
     if (ctrl && e.shiftKey && ['i', 'j', 'c', 's', 'k'].includes(k)) {
+      if (k === 's' && !screenProtectionEnabled) return;
       e.preventDefault();
       flashShield(
         k === 's' ? 'Screen capture shortcut is disabled.' : 'Developer inspection is restricted.',
@@ -222,7 +302,7 @@
   }, true);
 
   document.addEventListener('keyup', function (e) {
-    if (String(e.key || '').toLowerCase() === 'printscreen' || e.keyCode === 44) {
+    if (screenProtectionEnabled && (String(e.key || '').toLowerCase() === 'printscreen' || e.keyCode === 44)) {
       flashShield('Screenshots are restricted on Goldleaf ERP.', 'Screenshot Attempt (PrintScreen)', 'HIGH');
     }
   }, true);
@@ -254,7 +334,7 @@
     setTimeout(function () { isPrinting = false; }, 600);
   });
   function showCurtainNow() {
-    if (!document.body || isPrinting) return;
+    if (!document.body || isPrinting || !screenProtectionEnabled) return;
     ensureCurtain();
     document.body.classList.add('gl-privacy-masked');
   }

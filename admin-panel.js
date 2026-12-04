@@ -333,6 +333,7 @@ function platformAuditView() {
   const pol = platformGetSecurityPolicy();
   if (goldleafContext?.is_super_admin) {
     platformSetupSecurityRealtime();
+    setTimeout(() => window.glRefreshScreenProtectionControl?.(), 0);
     if (!platformSecAlertsLoaded) { platformSecAlertsLoaded = true; setTimeout(() => platformRefreshSecurityAlerts(true), 40); }
   }
   let logs = [];
@@ -354,6 +355,10 @@ function platformAuditView() {
       : '<div class="empty">No security breach alerts recorded yet. All shops are clean.</div>')
     + `</section>`;
   return platformTop('Audit & security', 'Monitor real-time security breach alerts, manage login policies, and inspect Super Admin activity logs.')
+    + `<section class="panel"><h2>Screen protection</h2>
+      <label><input id="glScreenProtectionToggle" type="checkbox" role="switch" checked disabled onchange="glSaveScreenProtection(this)"> Screen protection for all Goldleaf ERP shops</label>
+      <output id="glScreenProtectionStatus" aria-live="polite">Loading…</output>
+      <p class="muted">Controls the privacy curtain and screenshot shortcuts across signed-in ERP sessions. Open sessions receive changes within 30 seconds.</p></section>`
     + breachPanel
     + `<section class="panel"><h2>Platform Security &amp; Session Policy</h2><form onsubmit="platformSaveSecurityPolicy(event)"><div class="grid">`
     + platformInput('Wrong login lockout limit', 'maxWrongLogins', 'number', pol.maxWrongLogins, 'min="3" max="20" required')

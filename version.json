@@ -1,13 +1,14 @@
 {
-  "version": "2.21.17",
-  "build": "goldleaf-shell-v2489",
+  "version": "2.21.18",
+  "build": "goldleaf-shell-v2490",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Supplier Register and update status",
+  "title": "Super Admin screen protection switch",
   "highlights": [
+    "Control the ERP privacy curtain and screenshot shortcuts from Audit & security.",
     "Update Center recognizes the installed release after updating.",
     "Filter suppliers by creation date alongside search and column filters.",
     "Sort supplier records and navigate filtered results in pages of 25.",
