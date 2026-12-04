@@ -1,15 +1,15 @@
 {
-  "version": "2.24.1",
-  "build": "goldleaf-shell-v2506",
+  "version": "2.24.2",
+  "build": "goldleaf-shell-v2507",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Switch Pill Compact Estimation UI & Micro-Heading Totals",
+  "title": "Switch Pill Estimation, Micro-Heading Totals & 2C+ Quick Slip Modal",
   "highlights": [
-    "Applied the selected 1 · Switch Pill layout to Estimation / Quotation: crisp SVG icon toggle pills for Tag, Manual, and Multi, plus widened readable table columns (Tag, Product, Gross, Net, Rate, Tax, Amount) on Desktop & Mobile.",
-    "Updated all Bill Totals cards (Items Subtotal, Discount, GST, Purchase Value, Old Gold Credit, Sales Return, Net Payable, Collected, Balance Due) to micro-sized headings with bold amounts stacked directly beneath.",
-    "Skipped auto background print polling on mobile UAs while keeping v2.23.3 zero-loop cloud sync stability intact."
+    "Applied the selected 1 · Switch Pill layout with widened unmerged item columns (Tag, Product, Gross, Net, Rate, Tax, Amount) and a compact 2-Box summary bar across Desktop & Mobile.",
+    "Redesigned Bill Totals cards with clean micro-headings directly above bold amounts (fixing full-label visibility & Mobile Dark Mode contrast).",
+    "Updated Quotation History so the Eye (👁️) icon opens the 2C+ Centered Modal Window Overlay slip immediately, and added a dedicated Print (🖨️) icon right beside it for normal printing/PDF."
   ]
 }
