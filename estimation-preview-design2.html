@@ -45,11 +45,11 @@
     .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
     .gold-grad { background: linear-gradient(135deg, #0d2a1d 0%, #164631 60%, #1d593e 100%); color: #fff; }
 
-    /* Live-Site Option-D Circular Solid Filled SVG Action Buttons — EXACT QUOTATION HISTORY SIZE EVERYWHERE (28px Desktop / 26px Mobile) */
+    /* Live-Site Option-D Circular Solid Filled SVG Action Buttons — EXACT QUOTATION HISTORY SIZE & SHARP GLYPHS EVERYWHERE */
     .ico-bar { display: inline-flex; gap: 5px; align-items: center; flex-wrap: wrap; }
-    .ico-btn, .ico-sm, .ico-lg { width: 28px; height: 28px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,0.28); color: #ffffff !important; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: transform .12s, filter .12s, box-shadow .12s; box-shadow: 0 2px 7px rgba(0,0,0,0.22); padding: 0; line-height: 0; }
-    .ico-btn svg, .ico-sm svg, .ico-lg svg { width: 15px; height: 15px; display: block; fill: #ffffff !important; stroke: #ffffff; stroke-width: 0.55; shape-rendering: geometricPrecision; }
-    .ico-btn:hover { transform: translateY(-1px) scale(1.06); filter: brightness(1.12); box-shadow: 0 4px 12px rgba(0,0,0,0.28); }
+    .ico-btn, .ico-sm, .ico-lg { width: 28px; height: 28px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.22); color: #ffffff !important; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: transform .12s, filter .12s, box-shadow .12s; box-shadow: 0 2px 6px rgba(0,0,0,0.2); padding: 0; line-height: 0; }
+    .ico-btn svg, .ico-sm svg, .ico-lg svg { width: 15px; height: 15px; display: block; fill: #ffffff !important; stroke: none; }
+    .ico-btn:hover { transform: translateY(-1px) scale(1.06); filter: brightness(1.1); box-shadow: 0 4px 10px rgba(0,0,0,0.26); }
     .ico-btn:active { transform: scale(0.95); }
     @media (max-width: 760px) {
       .ico-btn, .ico-sm, .ico-lg { width: 26px; height: 26px; }
@@ -136,10 +136,9 @@
     .mob-item-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
     .mob-item-grid .mini-inp { width: 100%; height: 26px; text-align: center; font-weight: 700; }
 
-    /* Adjustment Pills */
-    .adj-bar { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
-    .adj-bar::-webkit-scrollbar { display: none; }
-    .adj-pill { padding: 5px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--sub); font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+    /* Adjustment Pills (Wrapped Cleanly so Old, Return, Chit, GST, Paid, Discount are ALL visible!) */
+    .adj-bar { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+    .adj-pill { padding: 5px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--sub); font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
     .adj-pill.on { background: rgba(5,150,105,.14); border-color: var(--em-bright); color: var(--em-bright); }
     .adj-pill.has { background: var(--amber-bg); border-color: var(--gold-line); color: var(--amber-ink); }
     .adj-drawer { margin-top: 7px; padding: 9px; border-radius: 9px; background: var(--sub); border: 1px solid var(--line); }
@@ -322,7 +321,10 @@
       <div class="acc-head" onclick="toggleAcc('acc-cust')"><span>1 · Customer &amp; Rates</span><span id="acc-cust-s" style="color:var(--muted)">▾</span></div>
       <div id="acc-cust" class="acc-body" style="padding:9px 10px;border-bottom:1px solid var(--line)">
         <div class="cust-grid">
-          <input id="custName" class="inp" style="font-weight:700" placeholder="Customer Name" oninput="curTab().custName=this.value;renderTabs()" />
+          <div style="display:flex;gap:5px;align-items:center;min-width:0">
+            <input id="custName" class="inp" style="font-weight:700" placeholder="Customer Name" oninput="curTab().custName=this.value;renderTabs()" />
+            <button class="ico-btn c-em" onclick="openAddCustomerModal()" title="Add New Customer" aria-label="Add New Customer" data-ico="plus"></button>
+          </div>
           <input id="custPhone" class="inp tabular" placeholder="Mobile / WhatsApp" oninput="curTab().custPhone=this.value" />
           <div class="cust-rate-cell" style="display:flex;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap">
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
@@ -352,8 +354,7 @@
           </div>
           <div class="ico-bar">
             <span style="font-size:11px;color:var(--muted)" class="tabular"><b id="itemCnt">3</b> pcs · <b class="sum-wt">0g</b></span>
-            <button class="ico-btn ico-sm c-slate" onclick="toast('📷 Camera QR Scanner opened!')" title="Scan QR / Barcode" aria-label="Scan QR" data-ico="scan"></button>
-            <button class="ico-btn ico-sm c-em" onclick="addBlankRow()" title="Add Blank Row" aria-label="Add Blank Row" data-ico="plus"></button>
+            <button class="ico-btn c-slate" onclick="toast('📷 Camera QR Scanner opened!')" title="Scan QR / Barcode" aria-label="Scan QR" data-ico="scan"></button>
           </div>
         </div>
 
@@ -605,11 +606,34 @@
     <div id="multiRows" style="display:flex;flex-direction:column;gap:5px;margin-bottom:10px"></div>
     <div style="text-align:right"><button class="ico-btn c-em" onclick="applyMultiTags()" title="Add Selected Tags" data-ico="check"></button></div>
   </div>
-  <div id="thermalModal" class="modal" style="width:min(340px,94vw);background:#fff;color:#000;font-family:monospace">
-    <div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:6px;margin-bottom:6px"><b>SRI RENUGA JEWELLERY</b><br><small id="thMeta"></small></div>
-    <div id="thBody" style="font-size:11.5px;line-height:1.55"></div>
-    <div style="border-top:1px dashed #000;margin-top:6px;padding-top:6px;display:flex;justify-content:space-between;font-weight:700;font-size:13px"><span>NET PAYABLE</span><span id="thNet"></span></div>
-    <div style="margin-top:9px;text-align:right"><button class="ico-btn c-dark" onclick="closeModals()" title="Close" data-ico="close"></button></div>
+  <!-- Live-Site Exact Quotation Slip Format Preview Modal -->
+  <div id="thermalModal" class="modal" style="width:min(460px,95vw);background:#fff;color:#000;font-family:monospace">
+    <div style="text-align:center;border-bottom:1.5px solid #000;padding-bottom:6px;margin-bottom:7px">
+      <div style="font-size:15px;font-weight:800;letter-spacing:.5px">SRI RENUGA JEWELLERY</div>
+      <div style="font-size:11px;font-weight:700;margin-top:2px">ESTIMATION / QUOTATION SLIP</div>
+      <div id="thMeta" style="font-size:10.5px;margin-top:3px"></div>
+    </div>
+    <div id="thBody" style="font-size:11px;line-height:1.45"></div>
+    <div style="border-top:1.5px solid #000;margin-top:7px;padding-top:6px;display:flex;justify-content:space-between;font-weight:800;font-size:14px"><span>NET ESTIMATE PAYABLE</span><span id="thNet"></span></div>
+    <div id="thFootExtra" style="font-size:11px;margin-top:4px;line-height:1.5"></div>
+    <div style="margin-top:10px;display:flex;justify-content:flex-end;gap:6px">
+      <button class="ico-btn c-dark" onclick="closeModals()" title="Close" data-ico="close"></button>
+    </div>
+  </div>
+  <!-- Quick Add New Customer Modal -->
+  <div id="addCustModal" class="modal" style="width:min(360px,92vw)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <b style="font-size:13.5px">Add New Customer</b>
+      <button class="ico-btn c-red" onclick="closeModals()" title="Close" data-ico="close"></button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:7px">
+      <div><label class="lbl">Customer Name *</label><input id="ncName" class="inp" placeholder="e.g. Meenakshi S" /></div>
+      <div><label class="lbl">Mobile / WhatsApp *</label><input id="ncPhone" class="inp tabular" placeholder="10-digit mobile" /></div>
+      <div><label class="lbl">City / Address</label><input id="ncAddr" class="inp" placeholder="Optional" /></div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:11px">
+      <button class="ico-btn c-em" onclick="saveNewCustomer()" title="Save Customer" data-ico="check"></button>
+    </div>
   </div>
   <!-- Delete Confirmation Popup Modal -->
   <div id="confirmModal" class="modal" style="width:min(350px,92vw)">
@@ -1005,18 +1029,60 @@
       render(); toast('Saved ' + s.slipNo);
     }
     function convertActive() { const s = curTab(); const ex = historyData.find(h => h.no === s.slipNo); if (ex) ex.status = 'Converted'; render(); toast(s.slipNo + ' converted to Sale!'); }
+    function openAddCustomerModal() {
+      document.getElementById('ncName').value = '';
+      document.getElementById('ncPhone').value = '';
+      document.getElementById('ncAddr').value = '';
+      document.getElementById('backdrop').style.display = 'block';
+      document.getElementById('addCustModal').style.display = 'block';
+      setTimeout(() => document.getElementById('ncName').focus(), 40);
+    }
+    function saveNewCustomer() {
+      const name = document.getElementById('ncName').value.trim();
+      const phone = document.getElementById('ncPhone').value.trim();
+      if (!name) return toast('Enter Customer Name');
+      const s = curTab();
+      s.custName = name; s.custPhone = phone;
+      document.getElementById('custName').value = name;
+      document.getElementById('custPhone').value = phone;
+      closeModals(); render(); toast('Customer added: ' + name);
+    }
     function openThermal() {
       const s = curTab(), t = totals();
-      document.getElementById('thMeta').textContent = s.slipNo + ' · ' + s.custName;
-      document.getElementById('thBody').innerHTML = s.items.map(it => `<div style="display:flex;justify-content:space-between"><span>${it.name} (${netOf(it).toFixed(2)}g)</span><span>${inr(lineAmt(it))}</span></div>`).join('')
-        + `<div style="border-top:1px dotted #999;margin-top:5px;padding-top:4px;display:flex;justify-content:space-between"><span>Purchase Value</span><span>${inr(t.purch)}</span></div>`
-        + (t.og ? `<div style="display:flex;justify-content:space-between"><span>Less Old Gold</span><span>- ${inr(t.og)}</span></div>` : '')
-        + (t.paid ? `<div style="display:flex;justify-content:space-between"><span>Paid</span><span>${inr(t.paid)}</span></div>` : '')
-        + (t.bal < 0 ? `<div style="display:flex;justify-content:space-between;font-weight:700"><span>Excess Returned (${s.excessMode || 'Cash'})</span><span>${inr(Math.abs(t.bal))}</span></div>` : '');
+      const totN = s.items.reduce((a, it) => a + netOf(it), 0);
+      document.getElementById('thMeta').innerHTML = `<b>${s.slipNo}</b> · 04-12-2026<br>Gold 22K: ₹8,950/g · Silver: ₹112/g<br>Customer: <b>${s.custName}</b>${s.custPhone ? ' · ' + s.custPhone : ''}`;
+      const rowsHtml = s.items.map(it => {
+        const nw = netOf(it);
+        const wstAmt = it.wstMode === 'g' ? (it.wst || 0) * (it.rate || 0) : nw * ((it.wst || 0) / 100) * (it.rate || 0);
+        return `<tr>
+          <td style="padding:3px 2px;border-bottom:1px dotted #aaa"><b>${it.name}</b><br><span style="font-size:9.5px">${it.tag} · ${it.metal}</span></td>
+          <td style="padding:3px 2px;text-align:right;border-bottom:1px dotted #aaa">${nw.toFixed(3)}g</td>
+          <td style="padding:3px 2px;text-align:right;border-bottom:1px dotted #aaa">${it.wst}${it.wstMode}<br><span style="font-size:9px">(${inr(wstAmt)})</span></td>
+          <td style="padding:3px 2px;text-align:right;border-bottom:1px dotted #aaa">${inr(it.mc)}</td>
+          <td style="padding:3px 2px;text-align:right;border-bottom:1px dotted #aaa"><b>${inr(lineAmt(it))}</b></td>
+        </tr>`;
+      }).join('');
+      document.getElementById('thBody').innerHTML = `
+        <table style="width:100%;border-collapse:collapse;font-size:10.5px;margin-bottom:6px">
+          <thead><tr style="border-bottom:1px solid #000"><th style="text-align:left;padding:3px 2px">Item</th><th style="text-align:right;padding:3px 2px">Net</th><th style="text-align:right;padding:3px 2px">Wst</th><th style="text-align:right;padding:3px 2px">MC</th><th style="text-align:right;padding:3px 2px">Amt</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div style="display:flex;justify-content:space-between"><span>Items Subtotal (${s.items.length} pcs · ${totN.toFixed(3)}g)</span><span>${inr(t.sub)}</span></div>
+        ${t.disc ? `<div style="display:flex;justify-content:space-between"><span>Discount</span><span>- ${inr(t.disc)}</span></div>` : ''}
+        <div style="display:flex;justify-content:space-between"><span>GST (3%)</span><span>${inr(t.gst)}</span></div>
+        <div style="display:flex;justify-content:space-between;font-weight:700;border-top:1px dotted #888;margin-top:3px;padding-top:3px"><span>Purchase Value</span><span>${inr(t.purch)}</span></div>
+        ${t.og ? `<div style="display:flex;justify-content:space-between"><span>Less Old Gold (${s.oldGolds.length})</span><span>- ${inr(t.og)}</span></div>` : ''}
+        ${t.sr ? `<div style="display:flex;justify-content:space-between"><span>Less Sales Return</span><span>- ${inr(t.sr)}</span></div>` : ''}
+        ${t.chit ? `<div style="display:flex;justify-content:space-between"><span>Less Chit</span><span>- ${inr(t.chit)}</span></div>` : ''}
+      `;
       document.getElementById('thNet').textContent = inr(t.net);
+      document.getElementById('thFootExtra').innerHTML =
+        (t.paid ? `<div style="display:flex;justify-content:space-between"><span>Paid Collected</span><span>${inr(t.paid)}</span></div>` : '')
+        + (t.bal > 0 ? `<div style="display:flex;justify-content:space-between;font-weight:700"><span>Balance To Pay</span><span>${inr(t.bal)}</span></div>` : '')
+        + (t.bal < 0 ? `<div style="display:flex;justify-content:space-between;font-weight:700"><span>Excess Returned (${s.excessMode || 'Cash'})</span><span>${inr(Math.abs(t.bal))}</span></div>` : '');
       document.getElementById('backdrop').style.display = 'block'; document.getElementById('thermalModal').style.display = 'block';
     }
-    function closeModals() { ['backdrop','multiModal','thermalModal','confirmModal'].forEach(id => document.getElementById(id).style.display = 'none'); }
+    function closeModals() { ['backdrop','multiModal','thermalModal','confirmModal','addCustModal'].forEach(id => document.getElementById(id).style.display = 'none'); }
 
     function renderHist() {
       document.getElementById('histCnt').textContent = historyData.length;
