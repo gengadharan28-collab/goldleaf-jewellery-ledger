@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.21.12';
-  const CURRENT_BUILD = 'goldleaf-shell-v2484';
+  const CURRENT_VERSION = '2.21.13';
+  const CURRENT_BUILD = 'goldleaf-shell-v2485';
   const CURRENT_DATE = '04 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
 
@@ -40,9 +40,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.21.12',
+      version: '2.21.13',
       date: '04 Dec 2026',
       tag: 'Current',
+      category: 'Estimation & Sync',
+      title: 'Zero-Blink Mode Switch, Realtime Cloud Delta Sync, Single Customer Search & Complete Dark Mode',
+      notes: [
+        'Replaced full-page re-renders on Tag / Manual / Multi switching with smooth in-place CSS transitions, and eliminated redundant background sync & access-check re-renders.',
+        'Unified the Customer field into a single type-ahead autocomplete input (by Name or Phone, no separate dropdown) with duplicate customer name & phone validation.',
+        'Applied uniform 14.5px normal-weight (no bold) typography across Desktop & Mobile, fixed Mobile Pure ₹/g clipping, darkened Saved Old Gold & Chit panels, and aligned Conversion Analysis Net Weight.'
+      ]
+    },
+    {
+      version: '2.21.12',
+      date: '04 Dec 2026',
+      tag: 'Previous',
       category: 'Estimation & Reports',
       title: 'Estimation 14.5px Typography, Uniform Round Icons, Mobile Dark Mode & Reports Sync',
       notes: [

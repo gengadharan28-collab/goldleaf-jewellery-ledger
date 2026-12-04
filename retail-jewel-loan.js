@@ -655,15 +655,23 @@
     return result;
   };
   setInterval(()=>{
-    if(document.visibilityState==='visible'&&currentShop()&&!checking)checkAccess().then(()=>{
-      if(page===title&&!allowed){page='Dashboard';render();}else navigation();
-    });
+    if(document.visibilityState==='visible'&&currentShop()&&!checking){
+      const was=allowed;
+      checkAccess().then(()=>{
+        if(page===title&&!allowed){page='Dashboard';render();}
+        else if(allowed!==was)navigation();
+      });
+    }
   },15000);
   window.addEventListener('focus',()=>{
-    if(currentShop()&&!checking)checkAccess(true).then(()=>{
-      if(allowed&&!drafts.length)loadCloudDrafts();
-      if(page===title&&!allowed){page='Dashboard';render();}else navigation();
-    });
+    if(currentShop()&&!checking){
+      const was=allowed;
+      checkAccess(true).then(()=>{
+        if(allowed&&!drafts.length)loadCloudDrafts();
+        if(page===title&&!allowed){page='Dashboard';render();}
+        else if(allowed!==was)navigation();
+      });
+    }
   });
   render();
 })();

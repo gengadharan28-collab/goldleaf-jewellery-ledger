@@ -2300,10 +2300,11 @@
         rows.push(['<b>Total ('+reps.length+' Repairs)</b>','','','','','','',fmt(totWt)+' g',rateMoney(totChg),rateMoney(totAdv),'<b>'+rateMoney(Math.max(0,totChg-totAdv))+'</b>','']);
         content = rarTable(['Date','Repair No','Delivery Date','Customer','Mobile','Ornament','Work / Defect','Gross Wt g','Est. Charges ₹','Advance ₹','Balance ₹','Status'], rows);
       } else if(name === 'Estimation / Quotation Register'){
+        const estWt = e => n(e.weight||e.totalNetWt||(e.invoiceItems||e.items||[]).reduce((a,x)=>a+n(x.netWeight||x.weight),0));
         const ests = [...docs('retail-estimate'), ...docs('estimate')].filter((e, idx, arr) => arr.findIndex(x => x.id === e.id) === idx && inRange(e.when||e.date||e.createdAt));
         let totWt=0, totOg=0, totAmt=0;
         const rows = ests.map(e=>{
-          const c = getCust(e.partyId||e.customerId), wt = n(e.weight||e.totalNetWt||(e.invoiceItems||e.items||[]).reduce((a,x)=>a+n(x.netWeight||x.weight),0));
+          const c = getCust(e.partyId||e.customerId), wt = estWt(e);
           const og = n(e.exchangeAmount), amt = n(e.amount||e.totalAmount||e.netAmount);
           totWt+=wt; totOg+=og; totAmt+=amt;
           const conv = e.convertedSaleId || e.status==='Converted';
@@ -2312,13 +2313,14 @@
         rows.push(['<b>Total ('+ests.length+' Quotations)</b>','','','','',fmt(totWt)+' g',rateMoney(totOg),'<b>'+rateMoney(totAmt)+'</b>','']);
         content = rarTable(['Date','Estimate No','Customer','Mobile','Items','Net Wt g','Old Gold Credit ₹','Quotation Value ₹','Status'], rows);
       } else {
+        const estWt = e => n(e.weight||e.totalNetWt||(e.invoiceItems||e.items||[]).reduce((a,x)=>a+n(x.netWeight||x.weight),0));
         const ests = [...docs('retail-estimate'), ...docs('estimate')].filter((e, idx, arr) => arr.findIndex(x => x.id === e.id) === idx && inRange(e.when||e.date||e.createdAt));
         const conv = ests.filter(e=>e.convertedSaleId||e.status==='Converted');
         const pend = ests.filter(e=>!(e.convertedSaleId||e.status==='Converted'));
         const rows = [
-          ['<b>Total Quotations Generated</b>', ests.length, fmt(ests.reduce((a,e)=>a+n(e.weight||e.totalNetWt),0))+' g', rateMoney(ests.reduce((a,e)=>a+n(e.amount||e.totalAmount),0)), '100%'],
-          ['<b>Converted to Sales Bills</b>', conv.length, fmt(conv.reduce((a,e)=>a+n(e.weight||e.totalNetWt),0))+' g', rateMoney(conv.reduce((a,e)=>a+n(e.amount||e.totalAmount),0)), ests.length?(conv.length/ests.length*100).toFixed(1)+'%':'0%'],
-          ['<b>Pending / Open Quotations</b>', pend.length, fmt(pend.reduce((a,e)=>a+n(e.weight||e.totalNetWt),0))+' g', rateMoney(pend.reduce((a,e)=>a+n(e.amount||e.totalAmount),0)), ests.length?(pend.length/ests.length*100).toFixed(1)+'%':'0%'],
+          ['<b>Total Quotations Generated</b>', ests.length, fmt(ests.reduce((a,e)=>a+estWt(e),0))+' g', rateMoney(ests.reduce((a,e)=>a+n(e.amount||e.totalAmount||e.netAmount),0)), '100%'],
+          ['<b>Converted to Sales Bills</b>', conv.length, fmt(conv.reduce((a,e)=>a+estWt(e),0))+' g', rateMoney(conv.reduce((a,e)=>a+n(e.amount||e.totalAmount||e.netAmount),0)), ests.length?(conv.length/ests.length*100).toFixed(1)+'%':'0%'],
+          ['<b>Pending / Open Quotations</b>', pend.length, fmt(pend.reduce((a,e)=>a+estWt(e),0))+' g', rateMoney(pend.reduce((a,e)=>a+n(e.amount||e.totalAmount||e.netAmount),0)), ests.length?(pend.length/ests.length*100).toFixed(1)+'%':'0%'],
           ['<b>Direct Counter Sales Bills</b>', sales.length, fmt(sales.reduce((a,s)=>a+n(s.weight),0))+' g', '<b>'+rateMoney(sales.reduce((a,s)=>a+n(s.amount),0))+'</b>', 'Realized Sales']
         ];
         content = rarTable(['Quotation Funnel Stage','Count','Net Weight g','Value ₹','Conversion Share'], rows);

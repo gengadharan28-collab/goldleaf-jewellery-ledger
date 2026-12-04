@@ -1,15 +1,15 @@
 {
-  "version": "2.21.12",
-  "build": "goldleaf-shell-v2484",
+  "version": "2.21.13",
+  "build": "goldleaf-shell-v2485",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Estimation 14.5px Typography, Uniform Round Icons, Mobile Dark Mode & Reports Sync",
+  "title": "Zero-Blink Mode Switch, Realtime Cloud Delta Sync, Single Customer Search & Complete Dark Mode",
   "highlights": [
-    "Enforced uniform 14.5px typography across all Estimation / Quotation controls, tables, totals, and history on Website & Mobile",
-    "Aligned Tag / Manual / Multi tabs strictly inline with Scan & Add circular icons and standardized all Estimation & History action icons to uniform 30px circles",
-    "Eliminated mobile dark-mode white backgrounds, 390px input clipping, tab-switch confirmation prompts, and connected Quotation Register & Conversion reports to retail-estimate records"
+    "Replaced full-page re-renders on Tag / Manual / Multi switching with smooth in-place CSS transitions, and eliminated unnecessary background sync & access-check re-renders",
+    "Unified the Customer field into a single type-ahead autocomplete input (by Name or Phone, no separate dropdown) with duplicate customer name & phone prevention",
+    "Applied uniform 14.5px normal-weight (no bold) typography across Desktop & Mobile, fixed Mobile Pure ₹/g clipping, darkened Saved Old Gold & Chit panels completely, and aligned Conversion Analysis Net Weight"
   ]
 }

@@ -1,6 +1,6 @@
 // Retail-only estimation, product master, tagging and chit workflows.
 const RC_SECTIONS=['Bill','Sales Return','Receipt','Advance Amount','Metal Weight Advance'];
-const RC_VERSION='2.11.5';
+const RC_VERSION='2.21.13';
 let rcSection=RC_SECTIONS.includes(localStorage.getItem('goldleaf-retail-section'))&&localStorage.getItem('goldleaf-retail-section')!=='Sales Return'?localStorage.getItem('goldleaf-retail-section'):'Bill',rcChitTab='Group',rcProductEdit='',rcTagEdit='',rcEstimateEdit='';
 let rcOldGoldItems=[],rcOldGoldEditId='',rcOldGoldFormLocked=false,rcOldGoldSyncedQuoteId=null;
 
@@ -325,9 +325,9 @@ function rcRenderOldGoldItemsMarkup(form){
       + '<td data-label="Amount"><b class="rc-og-item-amt">' + rateMoney(d.amount) + '</b></td>'
       + '<td data-label="Remarks">' + esc(d.remarks || d.product || '—') + '</td>'
       + '<td data-label="Actions" class="rc-og-actions-cell">'
-      + '<div class="rc-og-item-btns">'
-      + '<button type="button" class="gl-icon-act rc-og-row-btn rc-og-row-edit" title="Edit old gold item" aria-label="Edit old gold item" onclick="rcOldGoldEditItem(\'' + esc(item.id) + '\')">✏️</button>'
-      + '<button type="button" class="gl-icon-act danger rc-og-row-btn rc-og-row-del" title="Remove item" aria-label="Remove item" onclick="rcOldGoldRemoveItem(\'' + esc(item.id) + '\')">🗑️</button>'
+      + '<div class="rc-og-item-btns gl-icon-act-bar">'
+      + '<button type="button" class="gl-icon-act rc-og-row-btn rc-og-row-edit" data-gl-ico="edit" title="Edit old gold item" aria-label="Edit old gold item" onclick="rcOldGoldEditItem(\'' + esc(item.id) + '\')">✏️</button>'
+      + '<button type="button" class="gl-icon-act danger rc-og-row-btn rc-og-row-del" data-gl-ico="del" title="Remove item" aria-label="Remove item" onclick="rcOldGoldRemoveItem(\'' + esc(item.id) + '\')">🗑️</button>'
       + '</div>'
       + '</td>'
       + '</tr>';
@@ -851,13 +851,61 @@ window.rcEstimateCustomerChanged = function(sel) {
 };
 
 let rcQuoteMode = 'tag';
+function rcQuoteModeBodyMarkup(mode, inStockTags){
+  if(mode === 'tag'){
+    return '<div id="rcQuoteTagBar" class="rc-v2c-tag-row">'
+      +'<input id="rcQuoteTagInput" list="rcQuoteTagDatalist" placeholder="Search Tag Code / HUID..." autocomplete="off" onkeydown="if(event.key===\'Enter\'){event.preventDefault();rcQuoteLoadTag()}">'
+      +'<datalist id="rcQuoteTagDatalist">'+inStockTags.map(t=>'<option value="'+esc(t.tagCode)+'">'+esc(t.product)+' · '+fmt(t.grossWeight)+'g · '+(t.metalType||'Gold')+'</option>').join('')+'</datalist>'
+      +'<button type="button" class="gl-icon-act primary" data-gl-ico="plus" onclick="rcQuoteLoadTag()" title="Add Selected Tag" aria-label="Add Selected Tag">＋</button>'
+      +'</div>';
+  }
+  if(mode === 'manual'){
+    return '<div id="rcQuoteManualCard" class="rc-v2c-manual-card">'
+      +'<div class="rc-v2c-manual-grid">'
+      +'<label><span>Metal</span><select name="mMetal" onchange="rcManualMetalChange(this)"><option value="Gold">Gold</option><option value="Silver">Silver</option><option value="Platinum">Platinum</option></select></label>'
+      +'<label><span>Purity %</span><input name="mPurity" type="number" min="1" max="100" step=".01" value="92" oninput="rcManualPurityChange(this)"></label>'
+      +'<label><span>Product *</span><input name="mProduct" list="rcQuoteProdList" placeholder="Ring, Chain..."></label>'
+      +'<label><span>HUID</span><input name="mHuid" placeholder="Optional"></label>'
+      +'<label><span>Gross g</span><input name="mGross" type="number" min="0" step=".001" placeholder="0.000"></label>'
+      +'<label><span>Stone g</span><input name="mStoneWt" type="number" min="0" step=".001" value="0"></label>'
+      +'<label><span>Stone ₹</span><input name="mStoneAmt" type="number" min="0" step=".01" value="0"></label>'
+      +'<label><span>Wastage</span><div class="rc-v2c-inline-pair"><select name="mWstMode"><option value="percent">%</option><option value="grams">g</option></select><input name="mWst" type="number" min="0" step=".01" value="0"></div></label>'
+      +'<label><span>Making ₹</span><div class="rc-v2c-inline-pair"><select name="mMcMode"><option value="piece">/pc</option><option value="gram">/g</option><option value="fixed">Fix</option></select><input name="mMcRate" type="number" min="0" step=".01" value="0"></div></label>'
+      +'<label><span>Rate ₹/g</span><input name="mRate" type="number" min="0" step=".01" value="'+(rcRateForMetal('Gold',92)).toFixed(2)+'"></label>'
+      +'<label><span>VA /g</span><input name="mValAdded" type="number" min="0" step=".01" value="0"></label>'
+      +'<div class="rc-v2c-manual-add"><button type="button" class="gl-icon-act primary" data-gl-ico="plus" onclick="rcQuoteAddManualItem()" title="Add Manual Item" aria-label="Add Manual Item">＋</button></div>'
+      +'</div>'
+      +'</div>';
+  }
+  return '<div id="rcQuoteMultiBar" class="rc-v2c-multi-bar">'
+    +'<span>Select multiple tags from stock ('+inStockTags.length+' available)</span>'
+    +'<button type="button" class="gl-icon-act primary" data-gl-ico="tag" onclick="rcQuoteOpenMultiTagModal()" title="Browse &amp; Select Multiple Tags" aria-label="Browse Tags">🏷</button>'
+    +'</div>';
+}
 window.rcSetQuoteMode = function(mode){
+  if(rcQuoteMode === mode) return;
   rcQuoteMode = mode;
-  const f = document.getElementById('rcEstimateForm');
-  if(!f) return;
-  const items = rcQuoteReadRows();
-  rcQuoteItemsCache = items;
-  render();
+  const form = document.getElementById('rcEstimateForm');
+  const panel = document.getElementById('rcQuoteModePanel');
+  if(!form || !panel){
+    if(form) rcQuoteItemsCache = rcQuoteReadRows();
+    render();
+    return;
+  }
+  form.querySelectorAll('.rc-quote-mode-tabs .rc-quote-mode-btn').forEach((btn, idx) => {
+    const key = idx === 0 ? 'tag' : idx === 1 ? 'manual' : 'multi';
+    const act = key === mode;
+    btn.classList.toggle('active', act);
+    btn.setAttribute('aria-selected', String(act));
+  });
+  const inStockTags = rcDocs('retail-tagging').filter(t => t.status === 'In stock');
+  panel.classList.remove('is-animating');
+  panel.innerHTML = rcQuoteModeBodyMarkup(mode, inStockTags);
+  void panel.offsetWidth;
+  panel.classList.add('is-animating');
+  if(typeof window.glIconifyTableActions === 'function') window.glIconifyTableActions();
+  const focusTarget = panel.querySelector('#rcQuoteTagInput, [name="mProduct"], button');
+  if(focusTarget && focusTarget.tagName === 'INPUT') focusTarget.focus({ preventScroll: true });
 };
 
 let rcQuoteItemsCache = [];
@@ -1394,6 +1442,9 @@ function rcQuoteForm(){
     collections = [{ method: 'Cash', amount: '', reference: '' }];
   }
 
+  const initCust = q?.customerId ? db.customers.find(c => c.id === q.customerId) : null;
+  const initCustLabel = initCust ? [initCust.name, initCust.mobile || initCust.phone || initCust.alternatePhone, initCust.city].filter(Boolean).join(' · ') : '';
+
   return '<form id="rcEstimateForm" class="rc-form rc-est-v2c" oninput="rcRecalc()" onchange="rcRecalc()" onsubmit="rcSaveEstimate(event)">'
     +'<input type="hidden" name="id" value="'+esc(q?.id||'')+'">'
     +'<input type="hidden" name="salesReturnItemsJson" value="'+esc(JSON.stringify(q?.salesReturnItems||[]))+'">'
@@ -1404,9 +1455,10 @@ function rcQuoteForm(){
     +'<div class="rc-acc-head" onclick="rcToggleEstAcc(\'rcAccCust\')"><span>1 · Customer &amp; Quotation Details</span><span id="rcAccCust_caret" class="rc-acc-caret">▾</span></div>'
     +'<div id="rcAccCust" class="rc-acc-body rc-v2c-acc-cust">'
     +'<div class="rc-v2c-cust-row">'
-    +'<div class="rc-v2c-cust-pick">'
-    +(typeof rbCustomerSearchField==='function'?rbCustomerSearchField():'')
-    +'<select name="customerId" required onchange="rcEstimateCustomerChanged(this)"><option value="">Select customer *</option>'+db.customers.map(c=>'<option value="'+esc(c.id)+'" '+(c.id===q?.customerId?'selected':'')+'>'+esc(c.name)+(c.city?' ('+esc(c.city)+')':'')+'</option>').join('')+'</select>'
+    +'<div class="rc-v2c-cust-combo">'
+    +'<input type="hidden" name="customerId" value="'+esc(q?.customerId||'')+'">'
+    +'<input id="rcQuoteCustInput" name="customerSearch" type="search" autocomplete="off" value="'+esc(initCustLabel)+'" placeholder="Type customer name or mobile *" aria-label="Type customer name or mobile" oninput="rcQuoteCustSearchInput(this)" onfocus="rcQuoteCustSearchInput(this)" onkeydown="rcQuoteCustSearchKey(event)">'
+    +'<div id="rcQuoteCustMatches" class="rc-v2c-cust-matches" hidden role="listbox" aria-label="Matching customers"></div>'
     +'</div>'
     +'<div class="rc-v2c-cust-acts gl-icon-act-bar">'
     +'<button type="button" class="gl-icon-act primary" data-gl-ico="plus" onclick="rbOpenCustomerAdd()" title="Add New Customer" aria-label="Add New Customer">＋</button>'
@@ -1451,37 +1503,9 @@ function rcQuoteForm(){
     +'<button type="button" class="gl-icon-act primary" data-gl-ico="plus" onclick="rcQuoteAddRow({})" title="Add Blank Row" aria-label="Add Blank Row">＋</button>'
     +'</div>'
     +'</div>'
-
-    // Interactive Entry Box according to mode
-    +(rcQuoteMode==='tag' ? (
-      '<div id="rcQuoteTagBar" class="rc-v2c-tag-row">'
-      +'<input id="rcQuoteTagInput" list="rcQuoteTagDatalist" placeholder="Search Tag Code / HUID..." autocomplete="off" onkeydown="if(event.key===\'Enter\'){event.preventDefault();rcQuoteLoadTag()}">'
-      +'<datalist id="rcQuoteTagDatalist">'+inStockTags.map(t=>'<option value="'+esc(t.tagCode)+'">'+esc(t.product)+' · '+fmt(t.grossWeight)+'g · '+(t.metalType||'Gold')+'</option>').join('')+'</datalist>'
-      +'<button type="button" class="gl-icon-act primary" data-gl-ico="plus" onclick="rcQuoteLoadTag()" title="Add Selected Tag" aria-label="Add Selected Tag">＋</button>'
-      +'</div>'
-    ) : rcQuoteMode==='manual' ? (
-      '<div id="rcQuoteManualCard" class="rc-v2c-manual-card">'
-      +'<div class="rc-v2c-manual-grid">'
-      +'<label><span>Metal</span><select name="mMetal" onchange="rcManualMetalChange(this)"><option value="Gold">Gold</option><option value="Silver">Silver</option><option value="Platinum">Platinum</option></select></label>'
-      +'<label><span>Purity %</span><input name="mPurity" type="number" min="1" max="100" step=".01" value="92" oninput="rcManualPurityChange(this)"></label>'
-      +'<label><span>Product *</span><input name="mProduct" list="rcQuoteProdList" placeholder="Ring, Chain..."></label>'
-      +'<label><span>HUID</span><input name="mHuid" placeholder="Optional"></label>'
-      +'<label><span>Gross g</span><input name="mGross" type="number" min="0" step=".001" placeholder="0.000"></label>'
-      +'<label><span>Stone g</span><input name="mStoneWt" type="number" min="0" step=".001" value="0"></label>'
-      +'<label><span>Stone ₹</span><input name="mStoneAmt" type="number" min="0" step=".01" value="0"></label>'
-      +'<label><span>Wastage</span><div class="rc-v2c-inline-pair"><select name="mWstMode"><option value="percent">%</option><option value="grams">g</option></select><input name="mWst" type="number" min="0" step=".01" value="0"></div></label>'
-      +'<label><span>Making ₹</span><div class="rc-v2c-inline-pair"><select name="mMcMode"><option value="piece">/pc</option><option value="gram">/g</option><option value="fixed">Fix</option></select><input name="mMcRate" type="number" min="0" step=".01" value="0"></div></label>'
-      +'<label><span>Rate ₹/g</span><input name="mRate" type="number" min="0" step=".01" value="'+(rcRateForMetal('Gold',92)).toFixed(2)+'"></label>'
-      +'<label><span>VA /g</span><input name="mValAdded" type="number" min="0" step=".01" value="0"></label>'
-      +'<div class="rc-v2c-manual-add"><button type="button" class="gl-icon-act primary" data-gl-ico="plus" onclick="rcQuoteAddManualItem()" title="Add Manual Item" aria-label="Add Manual Item">＋</button></div>'
-      +'</div>'
-      +'</div>'
-    ) : (
-      '<div id="rcQuoteMultiBar" class="rc-v2c-multi-bar">'
-      +'<span>Select multiple tags from stock ('+inStockTags.length+' available)</span>'
-      +'<button type="button" class="gl-icon-act primary" data-gl-ico="tag" onclick="rcQuoteOpenMultiTagModal()" title="Browse &amp; Select Multiple Tags" aria-label="Browse Tags">🏷</button>'
-      +'</div>'
-    ))
+    +'<div id="rcQuoteModePanel" class="rc-v2c-mode-panel">'
+    +rcQuoteModeBodyMarkup(rcQuoteMode, inStockTags)
+    +'</div>'
     +'</div>'
 
     // Flush Items Table (compact desktop rows, 2C+ compact micro-cards on mobile)
@@ -1899,8 +1923,23 @@ window.rcSaveEstimate = function(e){
   rcRevealInvalidFields(f);
   if(!f.reportValidity()) return;
   const d = rcEstimateRead(f);
-  if(!d.customerId || !d.items.length || d.items.some(x => !rcQuoteItemValid(x))){
-    return say('Complete the customer and each item (product + either weight & rate, or per-piece / fixed amount).');
+  if(!d.customerId){
+    const custAcc = document.getElementById('rcAccCust');
+    if(custAcc && custAcc.classList.contains('rc-acc-collapsed')){
+      custAcc.classList.remove('rc-acc-collapsed');
+      if(window.rcEstAccState) window.rcEstAccState.rcAccCust = false;
+      const c = document.getElementById('rcAccCust_caret');
+      if(c) c.textContent = '▾';
+    }
+    const custIn = document.getElementById('rcQuoteCustInput');
+    if(custIn){
+      custIn.focus();
+      if(typeof rcQuoteCustSearchInput === 'function') rcQuoteCustSearchInput(custIn);
+    }
+    return say('Type and select a customer (or tap ＋ to add one).');
+  }
+  if(!d.items.length || d.items.some(x => !rcQuoteItemValid(x))){
+    return say('Complete each jewellery item (product + either weight & rate, or per-piece / fixed amount).');
   }
   if(d.discount < 0 || d.discount > d.discountBase + .001){
     return say('Discount cannot exceed net payable before discount.');
@@ -4363,6 +4402,109 @@ window.settingsView = function(){
     if (typeof say === 'function') say('Opened new customer tab (Customer ' + num + ').');
   };
 
+  function customerDisplayLabel(c) {
+    if (!c) return '';
+    return [c.name, c.mobile || c.phone || c.alternatePhone, c.city].filter(Boolean).join(' · ');
+  }
+
+  window.rcQuoteCustSearchInput = function (input) {
+    const form = input?.closest('form');
+    const box = document.getElementById('rcQuoteCustMatches');
+    const hid = form?.elements?.customerId;
+    if (!form || !box || !hid) return;
+    const raw = String(input.value || '');
+    const query = raw.trim();
+    const curCust = hid.value ? (db.customers || []).find(c => c.id === hid.value) : null;
+    if (curCust && raw.trim() !== customerDisplayLabel(curCust)) {
+      hid.value = '';
+    }
+    const qLower = query.toLowerCase();
+    const digits = v => String(v || '').replace(/\D/g, '');
+    const qDigits = digits(query);
+    const words = qLower.split(/\s+/).filter(Boolean);
+    const matches = (db.customers || []).filter(c => {
+      if (!query) return true;
+      const name = String(c.name || '').toLowerCase();
+      const nums = [c.mobile, c.phone, c.alternatePhone].map(digits).filter(Boolean);
+      if (qDigits && /^[+()\d\s.-]+$/.test(query)) return nums.some(num => num.includes(qDigits));
+      return words.every(w => name.includes(w) || (digits(w) && /^[+()\d.-]+$/.test(w) && nums.some(num => num.includes(digits(w)))));
+    });
+    const seen = new Set();
+    const unique = [];
+    for (const c of matches) {
+      const k = String(c.name || '').trim().toLowerCase() + '::' + (digits(c.mobile || c.phone || c.alternatePhone) || c.id);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      unique.push(c);
+      if (unique.length >= 10) break;
+    }
+    if (!unique.length && !query) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    box.hidden = false;
+    box.innerHTML = unique.length
+      ? unique.map(c => '<button type="button" class="rc-v2c-cust-opt" role="option" data-customer-id="' + esc(c.id) + '" onclick="rcQuoteSelectCustMatch(this)">' + esc(customerDisplayLabel(c)) + '</button>').join('')
+      : '<small class="rc-v2c-cust-empty" role="status">No matching customer — tap ＋ to add</small>';
+  };
+
+  window.rcQuoteCustSearchKey = function (event) {
+    const box = document.getElementById('rcQuoteCustMatches');
+    if (!box) return;
+    if (event.key === 'Escape') { box.hidden = true; return; }
+    const first = box.hidden ? null : box.querySelector('button.rc-v2c-cust-opt');
+    if (event.key === 'Enter') event.preventDefault();
+    if (first && (event.key === 'ArrowDown' || event.key === 'Enter')) {
+      event.preventDefault();
+      if (event.key === 'Enter') first.click();
+      else first.focus();
+    }
+  };
+
+  window.rcQuoteSelectCustMatch = function (btn) {
+    const form = document.getElementById('rcEstimateForm');
+    const hid = form?.elements?.customerId;
+    const inp = document.getElementById('rcQuoteCustInput');
+    const box = document.getElementById('rcQuoteCustMatches');
+    const cid = btn?.dataset?.customerId || '';
+    const cust = (db.customers || []).find(c => c.id === cid);
+    if (!form || !hid || !cust) return;
+    hid.value = cust.id;
+    if (inp) inp.value = customerDisplayLabel(cust);
+    if (box) { box.hidden = true; box.innerHTML = ''; }
+    if (typeof window.rcEstimateCustomerChanged === 'function') window.rcEstimateCustomerChanged(hid);
+  };
+
+  if (!window.__rcCustComboCloseBound) {
+    window.__rcCustComboCloseBound = true;
+    document.addEventListener('click', e => {
+      if (!e.target?.closest?.('.rc-v2c-cust-combo')) {
+        const box = document.getElementById('rcQuoteCustMatches');
+        if (box) box.hidden = true;
+      }
+    });
+  }
+
+  const prevUseAddedCust = window.rbUseAddedCustomer;
+  window.rbUseAddedCustomer = function (customer) {
+    const estForm = document.getElementById('rcEstimateForm');
+    if (estForm && customer?.id) {
+      if (typeof rbDialog === 'function') rbDialog('rbAddCustomerPanel', false);
+      document.getElementById('rbAddCustomerPanel')?.remove();
+      if (estForm.elements.customerId) {
+        estForm.elements.customerId.value = customer.id;
+        const inp = document.getElementById('rcQuoteCustInput');
+        if (inp) inp.value = customerDisplayLabel(customer);
+        const box = document.getElementById('rcQuoteCustMatches');
+        if (box) box.hidden = true;
+        if (typeof window.rcEstimateCustomerChanged === 'function') window.rcEstimateCustomerChanged(estForm.elements.customerId);
+      }
+      return;
+    }
+    if (typeof prevUseAddedCust === 'function') return prevUseAddedCust(customer);
+  };
+
   window.rcQuoteSwitchTab = function (tabId) {
     if (tabId === window.rcQuoteActiveTabId) return;
     snapshotActiveTab();
@@ -4383,7 +4525,12 @@ window.settingsView = function(){
         if (f.elements.validUntil && d.validUntil) f.elements.validUntil.value = d.validUntil;
         if (f.elements.goldRate && d.goldRate !== undefined) f.elements.goldRate.value = d.goldRate;
         if (f.elements.reference && d.reference !== undefined) f.elements.reference.value = d.reference;
-        if (f.elements.customerId && d.customerId) f.elements.customerId.value = d.customerId;
+        if (f.elements.customerId && d.customerId) {
+          f.elements.customerId.value = d.customerId;
+          const cust = (db.customers || []).find(c => c.id === d.customerId);
+          const inp = document.getElementById('rcQuoteCustInput');
+          if (inp && cust) inp.value = customerDisplayLabel(cust);
+        }
         if (f.elements.chitMappingId && d.chitMappingId !== undefined) f.elements.chitMappingId.value = d.chitMappingId;
         if (f.elements.discount && d.discount !== undefined) f.elements.discount.value = d.discount || '';
         if (f.elements.roundMode && d.roundMode) f.elements.roundMode.value = d.roundMode;
