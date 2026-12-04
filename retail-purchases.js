@@ -1281,7 +1281,7 @@ window.rpSuppliers=function(id=''){
   const sortOptions=columns.map((label,index)=>'<option value="'+index+'">'+label+'</option>').join('');
   const pagination='<nav aria-label="Supplier pages">'+['First Page','Previous Page','Next Page','Last Page'].map((label,index)=>'<button type="button" data-supplier-page="'+index+'" onclick="rpSupplierPage(this)" disabled>'+label+'</button>').join(' ')+' <output id="rpSupplierPageStatus" aria-live="polite"></output></nav>';
   const filters='<form id="rpSupplierFilters" class="rb-record-grid" onsubmit="event.preventDefault();rpFilterSupplierRegister(this)" oninput="rpFilterSupplierRegister(this)">'
-    +'<label>Search suppliers<input name="search" type="search"></label>'
+    +'<label>Search suppliers<input name="search" type="search"></label><label>Created from<input name="createdFrom" type="date"></label><label>Created through<input name="createdThrough" type="date"></label>'
     +'<details><summary>Customize Filters</summary>'+columns.map((label,index)=>'<label>'+label+'<input type="search" data-supplier-filter="'+index+'"></label>').join('')+'</details>'
     +'<label>Sort by<select name="sort"><option value="">Default order</option>'+sortOptions+'</select></label>'
     +'<label>Order<select name="direction"><option value="1">Ascending</option><option value="-1">Descending</option></select></label>'
@@ -1289,14 +1289,20 @@ window.rpSuppliers=function(id=''){
   const display='<details><summary>Display Columns</summary>'+columns.map((label,index)=>'<label><input type="checkbox" checked onchange="rpToggleSupplierColumn('+index+',this.checked)"> '+label+'</label>').join(' ')+'</details>';
   document.body.insertAdjacentHTML('beforeend',rbModal('rpSupplierPanel',x.id?'Edit supplier / seller':'Supplier register','<form id="rpSupplierForm" onsubmit="rpSaveSupplier(event)"><input type="hidden" name="id" value="'+esc(x.id||'')+'"><div class="rb-record-grid">'+fields+'</div><div class="right"><button class="primary">Save supplier</button></div></form><p class="hint">Positive opening balances are payable to the supplier. Negative balances are supplier credit. A linked customer allows an unpaid old purchase to be applied as a sales exchange.</p>'+filters+display+'<div id="rpSupplierRegister" class="row">'+list+'</div>'+pagination));
   rbDialog('rpSupplierPanel');
+  const supplierRows=document.querySelectorAll('#rpSupplierRegister tbody tr');
+  db.retailSuppliers.forEach((supplier,index)=>{
+    if(supplierRows[index])supplierRows[index].dataset.supplierCreated=String(supplier.createdAt||'').slice(0,10);
+  });
   rpFilterSupplierRegister(document.getElementById('rpSupplierFilters'));
 };
 function rpSupplierPageData(entries,options){
   const normalize=value=>value.trim().toLowerCase();
   const term=normalize(options.search);
   const filters=options.filters.map(normalize);
-  const matched=entries.filter(({values})=>{
+  const matched=entries.filter(({values,created})=>{
     const normalized=values.map(normalize);
+    if(options.from&&(!created||created<options.from))return false;
+    if(options.through&&(!created||created>options.through))return false;
     return (!term||normalized.some(value=>value.includes(term)))&&filters.every((filter,index)=>!filter||normalized[index]?.includes(filter));
   });
   if(options.sort!==''){
@@ -1310,10 +1316,12 @@ function rpSupplierPageData(entries,options){
 window.rpFilterSupplierRegister=function(form,requestedPage=0){
   const entries=[...document.querySelectorAll('#rpSupplierRegister tbody tr')].filter(row=>row.cells.length>1).map((row,index)=>{
     row.dataset.supplierOrder??=index;
-    return {row,values:[...row.cells].slice(0,-1).map(cell=>cell.textContent)};
+    return {row,created:row.dataset.supplierCreated,values:[...row.cells].slice(0,-1).map(cell=>cell.textContent)};
   }).sort((a,b)=>Number(a.row.dataset.supplierOrder)-Number(b.row.dataset.supplierOrder));
   const {matched,visible,page,pageCount}=rpSupplierPageData(entries,{
     search:form.elements.search.value,
+    from:form.elements.createdFrom.value,
+    through:form.elements.createdThrough.value,
     filters:[...form.querySelectorAll('[data-supplier-filter]')].map(input=>input.value),
     sort:form.elements.sort.value,
     direction:Number(form.elements.direction.value),

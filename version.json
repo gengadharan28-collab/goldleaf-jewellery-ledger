@@ -1,13 +1,14 @@
 {
-  "version": "2.21.15",
-  "build": "goldleaf-shell-v2487",
+  "version": "2.21.16",
+  "build": "goldleaf-shell-v2488",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Supplier register sorting and pagination",
+  "title": "Supplier register date range",
   "highlights": [
+    "Filter suppliers by creation date alongside search and column filters.",
     "Sort supplier records and navigate filtered results in pages of 25.",
     "Search suppliers, filter individual fields and choose which columns to display.",
     "Replaced full-page re-renders on Tag / Manual / Multi switching with smooth in-place CSS transitions, and eliminated unnecessary background sync & access-check re-renders",
