@@ -1410,8 +1410,8 @@ function rcQuoteForm(){
     +'<select name="customerId" required onchange="rcEstimateCustomerChanged(this)"><option value="">Select customer *</option>'+db.customers.map(c=>'<option value="'+esc(c.id)+'" '+(c.id===q?.customerId?'selected':'')+'>'+esc(c.name)+(c.city?' ('+esc(c.city)+')':'')+'</option>').join('')+'</select>'
     +'</div>'
     +'<div class="rc-v2c-cust-acts gl-icon-act-bar">'
-    +'<button type="button" class="gl-icon-act primary" onclick="rbOpenCustomerAdd()" title="Add New Customer" aria-label="Add New Customer">＋</button>'
-    +'<button type="button" class="gl-icon-act" onclick="document.getElementById(\'rcV2cMetaDrawer\')?.classList.toggle(\'hidden\')" title="Quotation No, Date, Chit, Valid Until & 24K Rate" aria-label="More Details">📝</button>'
+    +'<button type="button" class="gl-icon-act primary" data-gl-ico="plus" onclick="rbOpenCustomerAdd()" title="Add New Customer" aria-label="Add New Customer">＋</button>'
+    +'<button type="button" class="gl-icon-act" data-gl-ico="note" onclick="document.getElementById(\'rcV2cMetaDrawer\')?.classList.toggle(\'hidden\')" title="Quotation No, Date, Chit, Valid Until & 24K Rate" aria-label="More Details">📝</button>'
     +'</div>'
     +'</div>'
     +'<div id="rcV2cMetaDrawer" class="rc-quote-meta-grid rc-v2c-meta-drawer hidden">'
@@ -1466,27 +1466,27 @@ function rcQuoteForm(){
       +'<button type="button" class="rc-unified-add-btn" onclick="rcQuoteLoadTag()" title="Load Tag into Quotation" aria-label="Load Tag">＋ Add Tag</button>'
       +'</div>'
     ) : rcQuoteMode==='manual' ? (
-      '<div id="rcQuoteManualCard" style="margin-top:12px;background:#fbf9f4;padding:12px;border-radius:6px;border:1px solid var(--line,#ddd)">'
-      +'<div style="font-size:12px;font-weight:700;margin-bottom:8px">Quick Manual Item Builder:</div>'
-      +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">'
-      +'<label style="font-size:11px">Metal<select name="mMetal" onchange="rcManualMetalChange(this)"><option value="Gold">Gold</option><option value="Silver">Silver</option><option value="Platinum">Platinum</option></select></label>'
-      +'<label style="font-size:11px">Purity %<input name="mPurity" type="number" min="1" max="100" step=".01" value="92" oninput="rcManualPurityChange(this)"></label>'
-      +'<label style="font-size:11px">Product Name *<input name="mProduct" list="rcQuoteProdList" placeholder="Ring, Chain..."></label>'
-      +'<label style="font-size:11px">HUID<input name="mHuid" placeholder="Alphanumeric"></label>'
-      +'<label style="font-size:11px">Gross Wt (g) <small class="muted">(opt for /pc)</small><input name="mGross" type="number" min="0" step=".001" placeholder="0.000"></label>'
-      +'<label style="font-size:11px">Stone Wt (g)<input name="mStoneWt" type="number" min="0" step=".001" value="0"></label>'
-      +'<label style="font-size:11px">Stone Amt ₹<input name="mStoneAmt" type="number" min="0" step=".01" value="0"></label>'
-      +'<label style="font-size:11px">Wastage %<div style="display:flex"><select name="mWstMode" style="width:38px"><option value="percent">%</option><option value="grams">g</option></select><input name="mWst" type="number" min="0" step=".01" value="0"></div></label>'
-      +'<label style="font-size:11px">Making ₹<div style="display:flex"><select name="mMcMode" style="width:42px"><option value="piece">/pc</option><option value="gram">/g</option><option value="fixed">Fix</option></select><input name="mMcRate" type="number" min="0" step=".01" value="0"></div></label>'
-      +'<label style="font-size:11px">Rate ₹/g *<input name="mRate" type="number" min="0" step=".01" value="'+(rcRateForMetal('Gold',92)).toFixed(2)+'"></label>'
-      +'<label style="font-size:11px">Value Added /g<input name="mValAdded" type="number" min="0" step=".01" value="0"></label>'
+      '<div id="rcQuoteManualCard" class="rc-v2c-manual-card">'
+      +'<div class="rc-v2c-manual-title">Quick Manual Item Builder</div>'
+      +'<div class="rc-v2c-manual-grid">'
+      +'<label><span>Metal</span><select name="mMetal" onchange="rcManualMetalChange(this)"><option value="Gold">Gold</option><option value="Silver">Silver</option><option value="Platinum">Platinum</option></select></label>'
+      +'<label><span>Purity %</span><input name="mPurity" type="number" min="1" max="100" step=".01" value="92" oninput="rcManualPurityChange(this)"></label>'
+      +'<label><span>Product Name *</span><input name="mProduct" list="rcQuoteProdList" placeholder="Ring, Chain..."></label>'
+      +'<label><span>HUID</span><input name="mHuid" placeholder="Alphanumeric"></label>'
+      +'<label><span>Gross Wt (g)</span><input name="mGross" type="number" min="0" step=".001" placeholder="0.000"></label>'
+      +'<label><span>Stone Wt (g)</span><input name="mStoneWt" type="number" min="0" step=".001" value="0"></label>'
+      +'<label><span>Stone Amt ₹</span><input name="mStoneAmt" type="number" min="0" step=".01" value="0"></label>'
+      +'<label><span>Wastage</span><div class="rc-v2c-inline-pair"><select name="mWstMode"><option value="percent">%</option><option value="grams">g</option></select><input name="mWst" type="number" min="0" step=".01" value="0"></div></label>'
+      +'<label><span>Making ₹</span><div class="rc-v2c-inline-pair"><select name="mMcMode"><option value="piece">/pc</option><option value="gram">/g</option><option value="fixed">Fix</option></select><input name="mMcRate" type="number" min="0" step=".01" value="0"></div></label>'
+      +'<label><span>Rate ₹/g *</span><input name="mRate" type="number" min="0" step=".01" value="'+(rcRateForMetal('Gold',92)).toFixed(2)+'"></label>'
+      +'<label><span>Value Added /g</span><input name="mValAdded" type="number" min="0" step=".01" value="0"></label>'
       +'</div>'
-      +'<div style="margin-top:10px;text-align:right"><button type="button" class="primary" onclick="rcQuoteAddManualItem()">＋ Add to Quotation Table</button></div>'
+      +'<div class="rc-v2c-manual-foot"><button type="button" class="primary" onclick="rcQuoteAddManualItem()">＋ Add to Quotation</button></div>'
       +'</div>'
     ) : (
-      '<div id="rcQuoteMultiBar" style="margin-top:12px;background:#f3f6f4;padding:12px;border-radius:6px;border:1px solid #c2d8c9;display:flex;justify-content:space-between;align-items:center">'
-      +'<div><b>Multi-Tag Batch Mode:</b> Select multiple tags from stock to add all at once.</div>'
-      +'<button type="button" class="primary" onclick="rcQuoteOpenMultiTagModal()">📑 Browse & Select Tags ('+inStockTags.length+' available)</button>'
+      '<div id="rcQuoteMultiBar" class="rc-v2c-multi-bar">'
+      +'<span><b>Multi-Tag Mode:</b> Select multiple in-stock tags at once.</span>'
+      +'<button type="button" class="primary" onclick="rcQuoteOpenMultiTagModal()">📑 Browse Tags ('+inStockTags.length+')</button>'
       +'</div>'
     ))
     +'</section>'
@@ -1495,8 +1495,8 @@ function rcQuoteForm(){
     +'<section class="panel rc-quote-items-panel">'
     +'<div class="rc-section-head rc-quote-items-head">'
     +'<h2>Quotation Items · <span id="rcQuoteItemCount">'+items.length+' item(s)</span></h2>'
-    +'<div class="rc-quote-items-actions">'
-    +'<button type="button" class="rc-quote-add-btn" onclick="rcQuoteAddRow({})">＋ Add Item Row</button>'
+    +'<div class="rc-quote-items-actions gl-icon-act-bar">'
+    +'<button type="button" class="gl-icon-act primary" data-gl-ico="plus" onclick="rcQuoteAddRow({})" title="Add Item Row" aria-label="Add Item Row">＋</button>'
     +'</div>'
     +'</div>'
     +'<div class="rb-item-scroll rc-quote-table-wrap">'
@@ -1544,58 +1544,53 @@ function rcQuoteForm(){
     +'<div class="rc-acc-head" onclick="rcToggleEstAcc(\'rcAccPay\')"><span>3 · Old Gold, Return, Chit, GST &amp; Payment</span><span id="rcAccPay_caret" class="rc-acc-caret">▾</span></div>'
     +'<div id="rcAccPay" class="rc-acc-body">'
 
-    // Adjustments & Old Gold (Single-Row POS Strip for Mobile + Preserved Desktop Layout)
-    +'<section class="panel rc-quote-adjustments-panel rc-pos-strip-container">'
-    +'<div class="rc-section-title rc-pos-desktop-head"><h2>Adjustments & Old Gold Exchange</h2></div>'
+    // Adjustments & Old Gold (2C+ Clean Pills & Single-Active Drawers)
+    +'<section class="panel rc-quote-adjustments-panel rc-pos-strip-container rc-v2c-card">'
+    +'<input type="hidden" name="collectedAmount" id="rcHiddenCollectedAmount" value="'+(q?.collectedAmount||0)+'">'
+    +'<input type="hidden" name="collectedMethod" id="rcHiddenCollectedMethod" value="'+esc(q?.collectedMethod||'Cash')+'">'
+    +'<input type="hidden" name="collectedReference" id="rcHiddenCollectedReference" value="'+esc(q?.collectedReference||'')+'">'
 
-    // Mobile Horizontal Pills Row (matches mockup 1 Single-Row POS Strip)
+    // Clean Single-Row Adjustment Pills Strip (Old, Return, Chit, GST 3%, Paid, Discount)
     +'<div class="rc-pos-pills-bar">'
     +'<button type="button" id="rcPill_oldgold" class="rc-pos-pill '+(hasOldGold?'has-value':'')+'" onclick="rcTogglePosDrawer(\'oldgold\')">'+(oldGoldCredit>0?'🪙 Old ('+rateMoney(oldGoldCredit)+') ▾':'+ Old ▾')+'</button>'
-    +'<button type="button" class="rc-pos-pill" aria-expanded="false" data-quote-return aria-controls="glSalesReturnPanel" onclick="rbOpenReturnPanel(this)">+ Sales Return ▾</button>'
+    +'<button type="button" class="rc-pos-pill '+(quoteSalesReturnAmt>0?'has-value':'')+'" aria-expanded="false" data-quote-return aria-controls="glSalesReturnPanel" onclick="rbOpenReturnPanel(this)">'+(quoteSalesReturnAmt>0?'↩ Return (−'+rateMoney(quoteSalesReturnAmt)+') ▾':'+ Return ▾')+'</button>'
     +'<button type="button" id="rcPill_chit" class="rc-pos-pill '+(q?.chitMappingId?'has-value':'')+'" onclick="rcTogglePosDrawer(\'chit\')">'+(q?.chitMappingId?'✓ Chit':'+ Chit')+'</button>'
     +'<button type="button" id="rcPill_gst" class="rc-pos-pill rc-gst-pill '+(quoteGstOn?'active':'')+'" onclick="rcToggleQuoteGST()" aria-pressed="'+quoteGstOn+'"><span>GST '+quoteGstRate+'%</span><span class="rc-gst-toggle-track" aria-hidden="true"><i></i></span></button>'
-    +'<button type="button" id="rcPill_advance" class="rc-pos-pill active" onclick="rcFocusAdvance()">💰 Advance</button>'
+    +'<button type="button" id="rcPill_advance" class="rc-pos-pill '+((q?.collectedAmount||0)>0?'has-value rc-drawer-trigger active':'')+'" onclick="rcTogglePosDrawer(\'advance\')">'+((q?.collectedAmount||0)>0?'💰 Paid ('+rateMoney(q.collectedAmount)+')':'💰 Paid')+'</button>'
     +'<button type="button" id="rcPill_discount" class="rc-pos-pill '+(q?.discount>0?'has-value':'')+'" onclick="rcTogglePosDrawer(\'discount\')">'+(q?.discount>0?'🏷️ Disc ('+rateMoney(q.discount)+')':'🏷️ Discount')+'</button>'
     +'</div>'
 
-    // Drawers / Cards: on Desktop, these render in the 2-column grid; on Mobile, they are drawers toggled by pills
-    +'<div class="rc-adj-cards-row rc-pos-drawers-wrap">'
+    // Collapsible Drawers (only the active pill's drawer expands cleanly)
+    +'<div class="rc-pos-drawers-wrap">'
     +'<div id="rcPosDrawer_discount" class="rc-adj-card rc-adj-discount-card rc-pos-drawer">'
     +'<div class="rc-adj-card-head rc-pos-drawer-head">'
-    +'<span class="rc-adj-card-title">🏷️ Discount</span>'
-    +'<b class="rc-adj-card-val" id="rcAdjDiscountVal">'+rateMoney(q?.discount||0)+'</b>'
+    +'<span class="rc-adj-card-title">🏷️ Discount &amp; Round Off · <b id="rcAdjDiscountVal">'+rateMoney(q?.discount||0)+'</b></span>'
+    +'<button type="button" class="gl-icon-act danger" data-gl-ico="close" onclick="rcTogglePosDrawer(\'discount\')" title="Save &amp; Close Discount" aria-label="Close Discount">✕</button>'
     +'</div>'
-    +'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:6px">'
-    +'<label class="rc-adj-label" style="min-width:0;margin:0">Discount ₹<input name="discount" class="rc-adj-input" style="width:100%;min-height:30px!important;height:30px!important;margin:0" type="number" min="0" step=".01" placeholder="0.00" value="'+(q?.discount||'')+'" oninput="rcRecalc()"></label>'
-    +'<label class="rc-adj-label" style="min-width:0;margin:0">Round off<select name="roundMode" style="width:100%;min-height:30px!important;height:30px!important;padding-block:2px" onchange="rcRecalc()" aria-label="Round payable to whole rupees">'+rcModeOptions([['none','No round off'],['up','Round up'],['down','Round down']],q?.roundMode||'none')+'</select></label>'
+    +'<div class="rc-v2c-disc-grid">'
+    +'<label class="rc-adj-label">Discount ₹<input name="discount" class="rc-adj-input" type="number" min="0" step=".01" placeholder="0.00" value="'+(q?.discount||'')+'" oninput="rcRecalc()"></label>'
+    +'<label class="rc-adj-label">Round off<select name="roundMode" class="rc-adj-input" onchange="rcRecalc()" aria-label="Round payable to whole rupees">'+rcModeOptions([['none','No round off'],['up','Round up'],['down','Round down']],q?.roundMode||'none')+'</select></label>'
     +'</div>'
-    +'<div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px">'
+    +'<div class="rc-v2c-disc-foot">'
     +'<span>Remaining <b id="rcDiscountRemaining" aria-live="polite">—</b></span>'
-    +'<button type="button" style="min-height:28px!important;padding:2px 7px" id="rcUseRemainingDiscount" disabled onclick="rcApplyRemainingDiscount()">Use remaining</button>'
+    +'<button type="button" id="rcUseRemainingDiscount" disabled onclick="rcApplyRemainingDiscount()">Use remaining</button>'
     +'</div>'
     +'</div>'
     +'<input name="gstEnabled" type="checkbox" hidden '+(quoteGstOn?'checked':'')+'>'
     +'<input name="gstRate" type="hidden" value="'+quoteGstRate+'">'
-    +'</div>'
 
-    // Old Gold Exchange Drawer / Block
+    // Old Gold Exchange Drawer (Clean 2C+ drawer, NO bulky banner/toggle button)
     +'<div id="rcPosDrawer_oldgold" class="rc-old-gold-wrap rc-pos-drawer '+(hasOldGold?'has-old-gold':'')+'">'
-    +'<button type="button" id="rcOldGoldToggleBtn" class="rc-old-gold-btn '+(hasOldGold?'active':'')+'" onclick="rcToggleOldGold()" aria-expanded="'+(hasOldGold?'true':'false')+'">'
-    +'<div class="rc-old-gold-btn-left">'
-    +'<span class="rc-old-gold-icon">🪙</span>'
-    +'<span class="rc-old-gold-title">Old</span>'
-    +'<b id="rcOldGoldBadge" class="rc-old-gold-badge">'+rateMoney(oldGoldCredit)+'</b>'
-    +'</div>'
-    +'<div class="rc-old-gold-btn-right">'
-    +'<span class="rc-old-gold-hint">'+(hasOldGold?'Click to collapse':'Click to enter Old Gold data')+'</span>'
-    +'<span id="rcOldGoldChevron" class="rc-old-gold-chevron">'+(hasOldGold?'▲':'▼')+'</span>'
-    +'</div>'
-    +'</button>'
-    +'<div class="rc-pos-desktop-head"><button type="button" class="rc-pos-pill" style="width:auto;min-height:30px;padding:4px 9px" aria-expanded="false" data-quote-return aria-controls="glSalesReturnPanel" onclick="rbOpenReturnPanel(this)">+ Sales Return ▾</button></div>'
-    +'<div id="rcOldGoldDropdown" class="rc-old-gold-dropdown '+(hasOldGold?'':'hidden')+'">'
+    +'<div id="rcOldGoldDropdown" class="rc-old-gold-dropdown">'
     +'<div class="rc-old-gold-dropdown-head">'
-    +'<div><span style="font-size:12px;font-weight:800;color:#92400e">Old Gold Exchange Details</span><small style="display:block;color:#b45309;font-size:11px">Net Wt = Weight − Less · Rate = Pure Rate (Rate Book) × Touch(%) ÷ 100 · Amount = Net Wt × Rate</small></div>'
-    +'<div class="rc-old-gold-credit-pill">Credit: <b id="rcOldGoldCreditSummary">'+rateMoney(oldGoldCredit)+'</b></div>'
+    +'<div class="rc-og-head-meta"><span class="rc-og-head-title">🪙 Old Gold</span> <span class="rc-old-gold-credit-pill">Credit: <b id="rcOldGoldCreditSummary">'+rateMoney(oldGoldCredit)+'</b></span><b id="rcOldGoldBadge" class="rc-old-gold-badge" hidden>'+rateMoney(oldGoldCredit)+'</b></div>'
+    +'<div class="rc-og-actions-bar gl-icon-act-bar">'
+    +'<button type="button" id="rcOgSaveBtn" class="gl-icon-act primary rc-og-btn rc-og-btn-save" data-gl-ico="save" onclick="rcOldGoldSaveItem()" title="Save Old Gold" aria-label="Save Old Gold">💾</button>'
+    +'<button type="button" id="rcOgEditBtn" class="gl-icon-act rc-og-btn rc-og-btn-edit" data-gl-ico="edit" onclick="rcOldGoldEditTrigger()" title="Edit Old Gold" aria-label="Edit Old Gold">✎</button>'
+    +'<button type="button" id="rcOgAddItemBtn" class="gl-icon-act primary rc-og-btn rc-og-btn-add" data-gl-ico="plus" onclick="rcOldGoldAddItem()" title="Add Another Old Gold Item" aria-label="Add Old Gold Item">＋</button>'
+    +'<button type="button" id="rcOgClearBtn" class="gl-icon-act rc-og-btn rc-og-btn-clear" data-gl-ico="reset" onclick="rcOldGoldClearForm()" title="Reset / Clear Old Gold Fields" aria-label="Clear Old Gold">↺</button>'
+    +'<button type="button" class="gl-icon-act danger" data-gl-ico="close" onclick="rcTogglePosDrawer(\'oldgold\')" title="Close Old Gold Drawer" aria-label="Close Old Gold">✕</button>'
+    +'</div>'
     +'</div>'
     +'<div id="rcOgFormStatus" class="rc-og-form-status rc-og-status-'+ogStatusClass+'">'+ogStatusText+'</div>'
     +'<div class="rc-grid rc-old-gold-fields-grid">'
@@ -1607,56 +1602,29 @@ function rcQuoteForm(){
     +'<label class="rc-og-field rc-og-less-type" style="margin:0"><span class="rc-og-label-text">Less Type</span><select name="exchangeLessType" class="rc-og-input'+ogLockedClass+'" onchange="rcOldGoldFieldChanged()"><option value="grams" '+(ogLessTypeVal==='grams'?'selected':'')+'>Grams (g)</option><option value="percent" '+(ogLessTypeVal==='percent'?'selected':'')+'>Percentage (%)</option></select></label>'
     +'<label class="rc-og-field rc-og-less" style="margin:0"><span class="rc-og-label-text" id="rcOgLessLabel">Less ('+(ogLessTypeVal==='percent'?'%':'g')+')</span><input name="exchangeLess" class="rc-og-input'+ogLockedClass+'"'+ogLockedAttr+' type="number" min="0" step=".001" placeholder="0.000" value="'+ogLessVal+'" oninput="rcOldGoldFieldChanged()"></label>'
     +'<label class="rc-og-field rc-og-net" style="margin:0"><span class="rc-og-label-text">Net Wt</span><input name="exchangeNet" class="rc-og-input rc-og-computed" readonly type="number" step=".001" placeholder="0.000 g" value="'+ogNetVal+'" tabindex="-1"></label>'
-    +'<label class="rc-og-field rc-og-purerate" style="margin:0"><div class="rc-og-label-row"><span class="rc-og-label-text">Pure Rate</span>'+(function(){const src=(typeof pdfConfig==='function'?pdfConfig('retail').oldGoldRateSource:'both')||'both';if(src==='both')return '<select name="exchangePureSource" class="rc-og-ratebook-tag" style="border:1px solid #d97706;border-radius:6px;padding:1px 4px;font-size:10.5px;background:#fffbeb;color:#92400e;font-weight:700;cursor:pointer;min-height:22px" onchange="rcOldGoldPureSourceChanged(this)"><option value="rateBook">Pure Rate Book</option><option value="cashRate">Gold Pure Cash Rate</option></select>';return '<small class="rc-og-ratebook-tag">'+(src==='cashRate'?'Gold Pure Cash Rate':'Pure Rate Book')+'</small>';})()+'</div><input name="exchangePureRate" class="rc-og-input'+ogLockedClass+'"'+ogLockedAttr+' type="number" min="0" step=".01" placeholder="Rate Book ₹/g" value="'+ogPureRateVal+'" oninput="rcOldGoldFieldChanged(\'pure\')"></label>'
+    +'<label class="rc-og-field rc-og-purerate" style="margin:0"><div class="rc-og-label-row"><span class="rc-og-label-text">Pure Rate</span>'+(function(){const src=(typeof pdfConfig==='function'?pdfConfig('retail').oldGoldRateSource:'both')||'both';if(src==='both')return '<select name="exchangePureSource" class="rc-og-ratebook-tag" onchange="rcOldGoldPureSourceChanged(this)"><option value="rateBook">Pure Rate Book</option><option value="cashRate">Gold Pure Cash Rate</option></select>';return '<small class="rc-og-ratebook-tag">'+(src==='cashRate'?'Gold Pure Cash Rate':'Pure Rate Book')+'</small>';})()+'</div><input name="exchangePureRate" class="rc-og-input'+ogLockedClass+'"'+ogLockedAttr+' type="number" min="0" step=".01" placeholder="Rate Book ₹/g" value="'+ogPureRateVal+'" oninput="rcOldGoldFieldChanged(\'pure\')"></label>'
     +'<label class="rc-og-field rc-og-touch" style="margin:0"><span class="rc-og-label-text">Touch(%)</span><input name="exchangeTesting" class="rc-og-input'+ogLockedClass+'"'+ogLockedAttr+' type="number" min="1" max="100" step=".01" placeholder="91.6" value="'+ogTestingVal+'" oninput="rcOldGoldFieldChanged(\'touch\')"></label>'
     +'<label class="rc-og-field rc-og-rate" style="margin:0"><span class="rc-og-label-text">Rate</span><input name="exchangeRate" class="rc-og-input'+ogLockedClass+'"'+ogLockedAttr+' type="number" min="0" step=".01" placeholder="0.00" value="'+ogRateVal+'" oninput="rcOldGoldRateManualChanged()"></label>'
     +'<label class="rc-og-field rc-og-amount" style="margin:0"><span class="rc-og-label-text">Amount</span><input name="exchangeAmount" id="rcExchangeAmountInput" class="rc-og-input'+ogLockedClass+'"'+ogLockedAttr+' type="number" min="0" step=".01" placeholder="0.00" value="'+ogAmtVal+'" oninput="rcOldGoldAmountChanged()"></label>'
     +'<label class="rc-og-field rc-og-remarks" style="margin:0"><span class="rc-og-label-text">Remarks</span><input name="exchangeProduct" class="rc-og-input'+ogLockedClass+'"'+ogLockedAttr+' value="'+esc(ogRemarksVal)+'" placeholder="e.g. Ring, Chain..." oninput="rcRecalc()"></label>'
     +'</div>'
-    +'<div class="rc-og-actions-bar">'
-    +'<button type="button" id="rcOgSaveBtn" class="rc-og-btn rc-og-btn-save" onclick="rcOldGoldSaveItem()">💾 Save</button>'
-    +'<button type="button" id="rcOgEditBtn" class="rc-og-btn rc-og-btn-edit" onclick="rcOldGoldEditTrigger()">✎ Edit</button>'
-    +'<button type="button" id="rcOgClearBtn" class="rc-og-btn rc-og-btn-clear" onclick="rcOldGoldClearForm()">✕ Clear</button>'
-    +'<button type="button" id="rcOgAddItemBtn" class="rc-og-btn rc-og-btn-add" onclick="rcOldGoldAddItem()">＋ Add Item</button>'
-    +'</div>'
     +'<div id="rcOldGoldItemsList" class="rc-og-items-list">'+rcRenderOldGoldItemsMarkup()+'</div>'
-    +'</div>'
-    +'<div id="rcOgAfterSaveSummary" class="rc-og-after-save-summary '+(oldGoldCredit>0?'':'hidden')+'">'
-    +'<span>Purchase Value: <b id="rcOgSumPurch">'+rateMoney(quotePurchaseValue)+'</b></span>'
-    +'<span class="rc-og-sum-op">−</span>'
-    +'<span>Old Gold: <b id="rcOgSumCredit" style="color:#92400e">'+rateMoney(oldGoldCredit)+'</b></span>'
-    +'<span class="rc-og-sum-op">=</span>'
-    +'<span>Total Amount: <b id="rcOgSumNet" style="color:var(--green,#143d2b)">'+rateMoney(quoteFinalVal)+'</b></span>'
     +'</div>'
     +'</div>'
 
-    // Payment Received Card (Single-Row POS Strip from mockup)
-    +'<div class="rc-advance-collection-card rc-pos-payment-card">'
-    +'<input type="hidden" name="collectedAmount" id="rcHiddenCollectedAmount" value="'+(q?.collectedAmount||0)+'">'
-    +'<input type="hidden" name="collectedMethod" id="rcHiddenCollectedMethod" value="'+esc(q?.collectedMethod||'Cash')+'">'
-    +'<input type="hidden" name="collectedReference" id="rcHiddenCollectedReference" value="'+esc(q?.collectedReference||'')+'">'
+    // Payment Received Drawer (Clean 2C+ drawer)
+    +'<div id="rcPosDrawer_advance" class="rc-advance-collection-card rc-pos-payment-card rc-pos-drawer '+((q?.collectedAmount||0)>0?'rc-drawer-open':'')+'">'
     +'<div class="rc-advance-card-head rc-pos-payment-head">'
     +'<div class="rc-pos-head-left">'
     +'<span class="rc-pos-payment-title">Payment Received</span>'
+    +'<span class="rc-pos-head-badges">Net: <b id="rcPosNetTotal">'+rateMoney(quoteFinalVal)+'</b> · Paid: <b id="rcCollectionsTotal">'+rateMoney(q?.collectedAmount||0)+'</b></span>'
     +'</div>'
-    +'<div class="rc-pos-payment-total-wrap">'
-    +'<span class="rc-pos-header-total" title="Total = Purchase Value − Old Gold">Total: <b id="rcPosNetTotal">'+rateMoney(quoteFinalVal)+'</b></span>'
-    +'<span class="rc-pos-pipe">|</span>'
-    +'<span class="rc-pos-header-paid" title="Amount Collected">Paid: <b id="rcCollectionsTotal">'+rateMoney(q?.collectedAmount||0)+'</b></span>'
-    +'<span class="rc-pos-pipe">|</span>'
-    +'<button type="button" class="rc-pos-split-btn" onclick="rcAddCollection()">+ Split</button>'
+    +'<div class="gl-icon-act-bar">'
+    +'<button type="button" class="gl-icon-act primary" data-gl-ico="plus" onclick="rcAddCollection()" title="Add Split Payment" aria-label="Add Split Payment">＋</button>'
+    +'<button type="button" class="gl-icon-act danger" data-gl-ico="close" onclick="rcTogglePosDrawer(\'advance\')" title="Done &amp; Close Payment" aria-label="Close Payment">✕</button>'
     +'</div>'
     +'</div>'
-    +'<div id="rcCashChangeDue" hidden aria-live="polite" style="padding:4px 8px;font-weight:600">Cash change to give <b>₹ 0.00</b></div>'
-    +'<div id="rcPosOldGoldBanner" class="rc-pos-oldgold-banner '+(oldGoldCredit>0?'':'hidden')+'">'
-    +'<div class="rc-pos-og-left">'
-    +'<span class="rc-pos-og-badge">🪙 Old Gold Credit</span>'
-    +'<b id="rcPosOldGoldVal" class="rc-pos-og-val">'+rateMoney(oldGoldCredit)+'</b>'
-    +'</div>'
-    +'<div class="rc-pos-og-formula">'
-    +'<span>Purchase (<b id="rcPosPurchVal">'+rateMoney(quotePurchaseValue)+'</b>) − Old Gold (<b id="rcPosOGVal">'+rateMoney(oldGoldCredit)+'</b>) = <b id="rcPosFormulaTotal" class="rc-pos-highlight-due">'+rateMoney(quoteFinalVal)+'</b></span>'
-    +'</div>'
-    +'</div>'
+    +'<div id="rcCashChangeDue" hidden aria-live="polite" class="rc-v2c-cash-change">Cash change to give <b>₹ 0.00</b></div>'
     +'<div class="rc-pos-labels-row">'
     +'<span>Collected (₹)</span><span>Method</span><span>Ref / Txn #</span><span></span>'
     +'</div>'
@@ -1664,38 +1632,40 @@ function rcQuoteForm(){
     +collections.map(c => rcCollectionRow(c)).join('')
     +'</div>'
     +'</div>'
+    +'</div>'
 
-    // Summary Totals
-    +'<div class="rc-notes-wrap" style="margin-top:10px;margin-bottom:8px">'
-    +'<label class="rc-notes-label" style="margin:0;display:block">'
-    +'<span style="font-size:11px;font-weight:700;color:#64748b">Quotation Notes / Terms</span>'
-    +'<input name="notes" class="rc-notes-input" type="text" placeholder="e.g. Rate valid for 48 hours. Subject to physical verification of old gold." value="'+esc(q?.notes||'')+'">'
+    // Compact Old Gold Credit Summary (only shown when Old Gold Credit > 0)
+    +'<div id="rcOgAfterSaveSummary" class="rc-og-after-save-summary '+(oldGoldCredit>0?'':'hidden')+'">'
+    +'<span>Purchase <b id="rcOgSumPurch">'+rateMoney(quotePurchaseValue)+'</b></span>'
+    +'<span class="rc-og-sum-op">−</span>'
+    +'<span>Old Gold <b id="rcOgSumCredit">'+rateMoney(oldGoldCredit)+'</b></span>'
+    +'<span class="rc-og-sum-op">=</span>'
+    +'<span>Net <b id="rcOgSumNet">'+rateMoney(quoteFinalVal)+'</b></span>'
+    +'</div>'
+
+    // Compact Notes Input
+    +'<div class="rc-notes-wrap">'
+    +'<label class="rc-notes-label">'
+    +'<span>Notes / Terms</span>'
+    +'<input name="notes" class="rc-notes-input" type="text" placeholder="Rate valid today · physical check..." value="'+esc(q?.notes||'')+'">'
     +'</label>'
     +'</div>'
-    +'<div class="rc-totals" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;background:#fbfaf6;padding:12px;border-radius:6px;margin-top:14px;border:1px solid var(--line,#ddd)">'
-    +'<span>Items Subtotal <b id="rcSubtotal" style="display:block;font-size:14px;color:#222">'+rateMoney(quoteSubtotal)+'</b></span>'
-    +'<span>Discount <b id="rcDiscount" style="display:block;font-size:14px;color:#888">'+rateMoney(quoteDiscount)+'</b></span>'
-    +'<span>GST Tax <b id="rcGST" style="display:block;font-size:14px;color:#222">'+rateMoney(quoteGst)+'</b></span>'
-    +'<span>Purchase Value <b id="rcPurchaseVal" style="display:block;font-size:14px;color:#1e293b;font-weight:700">'+rateMoney(quotePurchaseValue)+'</b></span>'
-    +'<span>Old Gold Credit <b id="rcOldGold" style="display:block;font-size:14px;color:#854d0e">'+(oldGoldCredit>0?'− '+rateMoney(oldGoldCredit):'₹ 0.00')+'</b></span>'
-    +'<span id="rcSalesReturnWrap" class="'+(quoteSalesReturnAmt>0?'':'hidden')+'">Sales Return Credit <b id="rcSalesReturnVal" style="display:block;font-size:14px;color:#0f766e">'+(quoteSalesReturnAmt>0?'− '+rateMoney(quoteSalesReturnAmt):'₹ 0.00')+'</b></span>'
-    +'<span id="rcChitCreditWrap" class="'+(initBill.chitAmount>0||initBill.chitUsedWeight>0||n(initBill.chitTotalBenefit)!==0?'':'hidden')+'">Chit Less <b id="rcChitCredit" style="display:block;font-size:14px;color:#15803d">'+(initBill.chitAmount>0?'− '+rateMoney(initBill.chitAmount):'₹ 0.00')+'</b><small id="rcChitSavingsSub" style="font-size:10px;color:'+(n(initBill.chitTotalBenefit)<0?'#b45309':'#166534')+';display:block">'+rcChitSavingsShortText(initBill)+'</small></span>'
-    +'<span>Net Estimate Payable <b id="rcFinal" style="display:block;font-size:15px;color:var(--green,#18392a);font-weight:800">'+rateMoney(quoteFinalVal)+'</b></span>'
-    +'<span class="rc-advance-total-badge">💵 Collected Amount <b id="rcCollected" style="display:block;font-size:16px;color:#1b5e20;font-weight:800">'+rateMoney(q?.collectedAmount||0)+'</b></span>'
+
+    // Compact 2C+ Summary Totals Grid
+    +'<div class="rc-totals rc-v2c-totals">'
+    +'<span><small class="rc-tk">Items Subtotal</small><b id="rcSubtotal">'+rateMoney(quoteSubtotal)+'</b></span>'
+    +'<span><small class="rc-tk">Discount</small><b id="rcDiscount">'+rateMoney(quoteDiscount)+'</b></span>'
+    +'<span><small class="rc-tk">GST ('+quoteGstRate+'%)</small><b id="rcGST">'+rateMoney(quoteGst)+'</b></span>'
+    +'<span><small class="rc-tk">Purchase Value</small><b id="rcPurchaseVal">'+rateMoney(quotePurchaseValue)+'</b></span>'
+    +'<span><small class="rc-tk">Old Gold Credit</small><b id="rcOldGold" class="rc-tv-amber">'+(oldGoldCredit>0?'− '+rateMoney(oldGoldCredit):'₹ 0.00')+'</b></span>'
+    +'<span id="rcSalesReturnWrap" class="'+(quoteSalesReturnAmt>0?'':'hidden')+'"><small class="rc-tk">Sales Return</small><b id="rcSalesReturnVal" class="rc-tv-teal">'+(quoteSalesReturnAmt>0?'− '+rateMoney(quoteSalesReturnAmt):'₹ 0.00')+'</b></span>'
+    +'<span id="rcChitCreditWrap" class="'+(initBill.chitAmount>0||initBill.chitUsedWeight>0||n(initBill.chitTotalBenefit)!==0?'':'hidden')+'"><small class="rc-tk">Chit Less</small><b id="rcChitCredit" class="rc-tv-em">'+(initBill.chitAmount>0?'− '+rateMoney(initBill.chitAmount):'₹ 0.00')+'</b><small id="rcChitSavingsSub" class="rc-tk-sub" style="color:'+(n(initBill.chitTotalBenefit)<0?'#b45309':'#166534')+'">'+rcChitSavingsShortText(initBill)+'</small></span>'
+    +'<span><small class="rc-tk">Net Payable</small><b id="rcFinal" class="rc-tv-em">'+rateMoney(quoteFinalVal)+'</b></span>'
+    +'<span><small class="rc-tk">Collected</small><b id="rcCollected" class="rc-tv-em">'+rateMoney(q?.collectedAmount||0)+'</b></span>'
+    +'<span><small id="rcBalanceLabel" class="rc-tk">Balance Due</small><b id="rcBalanceDue" class="rc-tv-amber">'+rateMoney(Math.abs(quoteFinalVal - (q?.collectedAmount||0)))+'</b></span>'
     +'</div>'
-    +'<div id="rcBalanceBox" class="rc-balance-box rc-balance-due">'
-    +'<div class="rc-balance-desktop-head">'
-    +'<span class="rc-balance-icon" style="font-size:24px">⚖️</span>'
-    +'<div><span id="rcBalanceLabel" class="rc-balance-title" style="font-size:13px;font-weight:850;text-transform:uppercase;letter-spacing:0.5px;color:#92400e;display:block">BALANCE TO PAY</span><small class="rc-balance-sub" style="font-size:11px;color:#b45309;font-weight:600">Net balance after payment collection</small></div>'
-    +'</div>'
-    +'<div class="rc-balance-linear-bar">'
-    +'<span class="rc-bal-item rc-bal-quote"><span class="rc-bal-lbl">Net Total: </span><b id="rcBalGrandTotal">'+rateMoney(quoteFinalVal)+'</b></span>'
-    +'<span class="rc-bal-pipe">|</span>'
-    +'<span class="rc-bal-item rc-bal-advance"><span class="rc-bal-lbl">Paid Amount: </span><b id="rcBalAdvance">'+rateMoney(q?.collectedAmount||0)+'</b></span>'
-    +'<span class="rc-bal-pipe">|</span>'
-    +'<span class="rc-bal-item rc-bal-remaining"><span class="rc-bal-lbl rc-bal-rem-text">Remaining: </span><b id="rcBalanceDue">'+rateMoney(Math.abs(quoteFinalVal - (q?.collectedAmount||0)))+'</b></span>'
-    +'</div>'
-    +'</div>'
+
+    // Excess / Change Return Box (auto-visible when Paid > Net Payable)
     +'<div id="rcExcessReturnBox" class="rc-excess-box '+((quoteFinalVal - (q?.collectedAmount||0)) < 0 ? '' : 'hidden')+'">'
     +'<div class="rc-excess-head"><span>↩ Excess / Change to Return</span><b id="rcExcessReturnAmt">'+rateMoney(Math.max(0, (q?.collectedAmount||0) - quoteFinalVal))+'</b></div>'
     +'<div class="rc-excess-grid">'
@@ -1704,16 +1674,23 @@ function rcQuoteForm(){
     +'</div>'
     +'<div id="rcExcessReturnNote" class="rc-excess-note"></div>'
     +'</div>'
-    +'</section>'
 
-    // Actions (Icon-Only)
-    +'<div class="rc-actions gl-icon-act-bar" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;margin-top:10px">'
-    +'<button type="button" class="gl-icon-act gl-icon-act-lg" title="New Quote" aria-label="New Quote" onclick="rcResetEstimate()">＋</button>'
-    +'<button type="button" class="gl-icon-act gl-icon-act-lg" title="Print / Save PDF" aria-label="Print or Save PDF" onclick="rcPrintEstimate()">📄</button>'
-    +'<button type="button" class="gl-icon-act gl-icon-act-lg wa" title="WhatsApp Customer" aria-label="WhatsApp Customer" onclick="rcShareQuoteWhatsApp('+(q?.id?'\''+esc(q.id)+'\'':'')+')">💬</button>'
-    +(q?.id ? '<button type="button" class="gl-icon-act gl-icon-act-lg convert" title="Convert to Sales Bill" aria-label="Convert to Sales Bill" onclick="rcConvert(\''+esc(q.id)+'\')">⚡</button>' : '')
-    +'<button type="submit" class="gl-icon-act gl-icon-act-lg primary" title="'+(q?'Save Changes':'Save Quotation')+'" aria-label="'+(q?'Save Changes':'Save Quotation')+'">💾</button>'
+    // 2C+ Emerald Net Payable & Icon-Only Action Bar
+    +'<div id="rcBalanceBox" class="rc-balance-box rc-v2c-net-bar rc-balance-due">'
+    +'<div class="rc-v2c-net-info">'
+    +'<div class="rc-v2c-net-kicker">NET PAYABLE · <span id="rcBalanceDocLbl">'+esc(q?.documentNo||'NEW')+'</span></div>'
+    +'<div id="rcBalGrandTotal" class="rc-v2c-net-amt">'+rateMoney(quoteFinalVal)+'</div>'
+    +'<div class="rc-v2c-net-sub">Paid: <b id="rcBalAdvance">'+rateMoney(q?.collectedAmount||0)+'</b> · <span class="rc-bal-rem-text">Remaining: </span><b id="rcBalBoxDue">'+rateMoney(Math.abs(quoteFinalVal - (q?.collectedAmount||0)))+'</b></div>'
     +'</div>'
+    +'<div class="rc-actions gl-icon-act-bar">'
+    +'<button type="button" class="gl-icon-act gl-icon-act-lg" data-gl-ico="plus" title="New Quote" aria-label="New Quote" onclick="rcResetEstimate()">＋</button>'
+    +'<button type="button" class="gl-icon-act gl-icon-act-lg" data-gl-ico="pdf" title="Print / Save PDF" aria-label="Print or Save PDF" onclick="rcPrintEstimate()">📄</button>'
+    +'<button type="button" class="gl-icon-act gl-icon-act-lg wa" data-gl-ico="wa" title="WhatsApp Customer" aria-label="WhatsApp Customer" onclick="rcShareQuoteWhatsApp('+(q?.id?'\''+esc(q.id)+'\'':'')+')">💬</button>'
+    +(q?.id ? '<button type="button" class="gl-icon-act gl-icon-act-lg convert" data-gl-ico="convert" title="Convert to Sales Bill" aria-label="Convert to Sales Bill" onclick="rcConvert(\''+esc(q.id)+'\')">⚡</button>' : '')
+    +'<button type="submit" class="gl-icon-act gl-icon-act-lg primary" data-gl-ico="save" title="'+(q?'Save Changes':'Save Quotation')+'" aria-label="'+(q?'Save Changes':'Save Quotation')+'">💾</button>'
+    +'</div>'
+    +'</div>'
+    +'</section>'
     +'</div>'
     +'</div>'
     +'</div>'
@@ -2831,11 +2808,19 @@ window.rcAddCollection = function(){
 
 window.rcTogglePosDrawer = function(type){
   if(type === 'chit'){
+    const accCust = document.getElementById('rcAccCust');
+    if(accCust){
+      accCust.classList.remove('rc-acc-collapsed');
+      const caret = document.getElementById('rcAccCust_caret');
+      if(caret) caret.textContent = '▾';
+    }
+    const metaDrawer = document.getElementById('rcV2cMetaDrawer');
+    if(metaDrawer) metaDrawer.classList.remove('hidden');
     const topChit = document.querySelector('select[name="chitMappingId"]');
     if(topChit){
       topChit.scrollIntoView({ behavior: 'smooth', block: 'center' });
       topChit.focus();
-      const wrap = topChit.closest('label') || topChit;
+      const wrap = topChit.closest('.rc-quote-meta-card') || topChit.closest('label') || topChit;
       wrap.classList.add('rc-highlight-pulse');
       setTimeout(() => wrap.classList.remove('rc-highlight-pulse'), 1500);
       return;
@@ -2857,15 +2842,9 @@ window.rcTogglePosDrawer = function(type){
     });
     drawer.classList.add('rc-drawer-open');
     if(pill) pill.classList.add('active');
-    if(type === 'oldgold'){
-      const dd = document.getElementById('rcOldGoldDropdown');
-      if(dd && dd.classList.contains('hidden')){
-        if(typeof window.rcToggleOldGold === 'function') window.rcToggleOldGold();
-      }
-    }
     rcRecalc();
-    const firstInput = drawer.querySelector('input:not([type="hidden"]), select, textarea');
-    if(firstInput) setTimeout(() => firstInput.focus(), 50);
+    const firstInput = drawer.querySelector('input:not([type="hidden"]):not([readonly]), select, textarea');
+    if(firstInput) setTimeout(() => firstInput.focus({ preventScroll: true }), 50);
   }
 };
 
@@ -2878,6 +2857,11 @@ window.rcToggleQuoteGST = function(){
 };
 
 window.rcFocusAdvance = function(){
+  const drawer = document.getElementById('rcPosDrawer_advance');
+  if(drawer && !drawer.classList.contains('rc-drawer-open')){
+    window.rcTogglePosDrawer('advance');
+    return;
+  }
   const inp = document.querySelector('#rcCollectionsList .rc-pos-amount-input');
   if(inp){
     inp.focus();
@@ -2912,21 +2896,7 @@ function rcReadCollections(form){
 }
 
 window.rcToggleOldGold = function() {
-  const dropdown = document.getElementById('rcOldGoldDropdown');
-  const btn = document.getElementById('rcOldGoldToggleBtn');
-  const chev = document.getElementById('rcOldGoldChevron');
-  const hint = btn?.querySelector('.rc-old-gold-hint');
-  if (!dropdown) return;
-  const isHidden = dropdown.classList.toggle('hidden');
-  if (btn) {
-    btn.setAttribute('aria-expanded', String(!isHidden));
-    btn.classList.toggle('active', !isHidden);
-  }
-  if (chev) chev.textContent = isHidden ? '▼' : '▲';
-  if (hint) hint.textContent = isHidden ? 'Click to enter Old Gold data' : 'Click to collapse';
-  if (!isHidden) {
-    dropdown.querySelector('input[name="exchangeProduct"]')?.focus({ preventScroll: true });
-  }
+  if(typeof window.rcTogglePosDrawer === 'function') window.rcTogglePosDrawer('oldgold');
 };
 
 function rcQuoteRoundMode(mode){return mode==='up'||mode==='down'?mode:'none';}
@@ -3036,7 +3006,7 @@ function rcRecalc(){
   if(elSrVal) elSrVal.textContent = bill.salesReturnAmount > 0 ? '− ' + rateMoney(bill.salesReturnAmount) : rateMoney(0);
   form.querySelectorAll('[data-quote-return]').forEach(btn => {
     const caret = btn.getAttribute('aria-expanded') === 'true' ? ' ▴' : ' ▾';
-    btn.textContent = bill.salesReturnAmount > 0 ? ('↩ Sales Return (−' + rateMoney(bill.salesReturnAmount) + ')' + caret) : ('+ Sales Return' + caret);
+    btn.textContent = bill.salesReturnAmount > 0 ? ('↩ Return (−' + rateMoney(bill.salesReturnAmount) + ')' + caret) : ('+ Return' + caret);
     btn.classList.toggle('has-value', bill.salesReturnAmount > 0);
   });
   const elChitWrap = document.getElementById('rcChitCreditWrap');
@@ -3064,17 +3034,6 @@ function rcRecalc(){
   const elColTot = document.getElementById('rcCollectionsTotal');
   if(elColTot) elColTot.textContent = rateMoney(bill.collectedAmount);
 
-  // Old Gold Banner in Payment Received Card
-  const elPurchVal = document.getElementById('rcPosPurchVal');
-  if(elPurchVal) elPurchVal.textContent = rateMoney(bill.saleWithGST);
-  const elOGVal = document.getElementById('rcPosOGVal');
-  if(elOGVal) elOGVal.textContent = rateMoney(bill.exchangeAmount);
-  const elOGValMain = document.getElementById('rcPosOldGoldVal');
-  if(elOGValMain) elOGValMain.textContent = rateMoney(bill.exchangeAmount);
-  const elFormulaTot = document.getElementById('rcPosFormulaTotal');
-  if(elFormulaTot) elFormulaTot.textContent = rateMoney(bill.amount);
-  const ogBanner = document.getElementById('rcPosOldGoldBanner');
-  if(ogBanner) ogBanner.classList.toggle('hidden', !(bill.exchangeAmount > 0));
   const ogAfterSave = document.getElementById('rcOgAfterSaveSummary');
   if(ogAfterSave) ogAfterSave.classList.toggle('hidden', !(bill.exchangeAmount > 0));
   const elOgSumPurch = document.getElementById('rcOgSumPurch');
@@ -3094,6 +3053,10 @@ function rcRecalc(){
   if(useRemaining)useRemaining.disabled=rcQuoteRemainingDiscount(discount,bill.balance,bill.roundOff)===null;
   const elBal = document.getElementById('rcBalanceDue');
   if(elBal) elBal.textContent = rateMoney(Math.abs(bill.balance));
+  const elBalDueBox = document.getElementById('rcBalBoxDue');
+  if(elBalDueBox) elBalDueBox.textContent = rateMoney(Math.abs(bill.balance));
+  const elBalDoc = document.getElementById('rcBalanceDocLbl');
+  if(elBalDoc) elBalDoc.textContent = String(form.elements.documentNo?.value || 'NEW').trim() || 'NEW';
   const elBalTot = document.getElementById('rcBalGrandTotal');
   if(elBalTot) elBalTot.textContent = rateMoney(bill.amount);
   const elBalAdv = document.getElementById('rcBalAdvance');
@@ -3105,15 +3068,15 @@ function rcRecalc(){
     const balRemText = balBox.querySelector('.rc-bal-rem-text');
     if(bill.balance === 0 && (bill.amount > 0 || bill.collectedAmount > 0)){
       balBox.classList.add('rc-balance-paid');
-      if(balLbl) balLbl.textContent = '✓ BALANCE FULLY SETTLED';
+      if(balLbl) balLbl.textContent = '✓ Settled';
       if(balRemText) balRemText.textContent = 'Settled: ';
     } else if(bill.balance < 0){
       balBox.classList.add('rc-balance-credit');
-      if(balLbl) balLbl.textContent = 'EXCESS TO RETURN';
+      if(balLbl) balLbl.textContent = 'Excess Return';
       if(balRemText) balRemText.textContent = 'Excess: ';
     } else {
       balBox.classList.add('rc-balance-due');
-      if(balLbl) balLbl.textContent = 'BALANCE TO PAY';
+      if(balLbl) balLbl.textContent = 'Balance Due';
       if(balRemText) balRemText.textContent = 'Remaining: ';
     }
   }
@@ -3170,6 +3133,18 @@ function rcRecalc(){
     } else {
       pChit.textContent = '+ Chit';
       pChit.classList.remove('has-value');
+    }
+  }
+  const pAdv = document.getElementById('rcPill_advance');
+  if(pAdv){
+    const isAdvOpen = document.getElementById('rcPosDrawer_advance')?.classList.contains('rc-drawer-open');
+    pAdv.classList.toggle('active', Boolean(isAdvOpen));
+    if(bill.collectedAmount > 0){
+      pAdv.textContent = '💰 Paid (' + rateMoney(bill.collectedAmount) + ')';
+      pAdv.classList.add('has-value');
+    } else {
+      pAdv.textContent = '💰 Paid';
+      pAdv.classList.remove('has-value');
     }
   }
   const elCount = document.getElementById('rcQuoteItemCount');

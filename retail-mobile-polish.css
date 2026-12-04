@@ -1,12 +1,9 @@
-/* Retail Sales and Estimation mobile card rhythm. Desktop remains unchanged. */
+/* Retail Sales mobile card rhythm. Desktop remains unchanged. Estimation 2C+ layout is styled in retail-estimate-chit.css. */
 @media screen and (max-width:760px){
-  #customerSaleForm,
-  #rcEstimateForm{width:100%;min-width:0;box-sizing:border-box}
-  #customerSaleForm *,
-  #rcEstimateForm *{box-sizing:border-box}
+  #customerSaleForm{width:100%;min-width:0;box-sizing:border-box}
+  #customerSaleForm *{box-sizing:border-box}
   body[data-erp] #customerSaleForm > .panel,
-  body[data-erp] #customerSaleForm .rb-settlement > .panel,
-  body[data-erp] #rcEstimateForm > .panel{
+  body[data-erp] #customerSaleForm .rb-settlement > .panel{
     width:100%;
     min-width:0;
     margin:0 0 12px!important;
@@ -18,23 +15,18 @@
     overflow:visible;
   }
   #customerSaleForm .rb-account-grid,
-  #customerSaleForm .rb-detail-grid,
-  #rcEstimateForm .rc-grid{
+  #customerSaleForm .rb-detail-grid{
     width:100%;
     grid-template-columns:repeat(2,minmax(0,1fr))!important;
     gap:8px!important;
     align-items:stretch;
   }
   #customerSaleForm .rb-account-grid > .rb-field,
-  #customerSaleForm .rb-detail-grid > .rb-field,
-  #rcEstimateForm .rc-grid > label,
-  #rcEstimateForm .rc-grid > div{
+  #customerSaleForm .rb-detail-grid > .rb-field{
     min-width:0;
   }
   #customerSaleForm .rb-account-grid input,
-  #customerSaleForm .rb-account-grid select,
-  #rcEstimateForm .rc-grid input,
-  #rcEstimateForm .rc-grid select{
+  #customerSaleForm .rb-account-grid select{
     width:100%;
     min-height:44px;
     border-radius:10px!important;
@@ -81,105 +73,6 @@
     margin:0!important;
     border-radius:11px!important;
   }
-  #rcEstimateForm .rc-totals[style]{
-    display:grid!important;
-    grid-template-columns:repeat(2,minmax(0,1fr))!important;
-    gap:8px!important;
-    width:100%;
-    margin:12px 0 8px!important;
-    padding:8px!important;
-    border-radius:13px!important;
-    background:#f8f6f0!important;
-  }
-  #rcEstimateForm .rc-totals[style] > span{
-    display:flex!important;
-    flex-direction:column;
-    justify-content:center;
-    align-items:flex-start;
-    min-width:0;
-    min-height:58px!important;
-    padding:9px 10px!important;
-    border:1px solid #e7decf!important;
-    border-radius:10px!important;
-    background:var(--white,#fffdf9)!important;
-    font-size:10px!important;
-    line-height:1.3;
-  }
-  #rcEstimateForm .rc-totals[style] > span b{
-    display:block!important;
-    width:100%;
-    margin-top:4px;
-    font-size:13px!important;
-    line-height:1.2;
-    white-space:nowrap;
-    text-overflow:ellipsis;
-    overflow:hidden;
-  }
-  #rcEstimateForm .rc-totals[style] > span:has(#rcFinal),
-  #rcEstimateForm .rc-totals[style] > span:has(#rcCollected){
-    grid-column:1/-1;
-    min-height:48px!important;
-    flex-direction:row!important;
-    justify-content:space-between!important;
-    align-items:center!important;
-  }
-  #rcEstimateForm .rc-totals[style] > span:has(#rcFinal) b,
-  #rcEstimateForm .rc-totals[style] > span:has(#rcCollected) b{
-    width:auto;
-    margin:0 0 0 8px;
-    text-align:right;
-    font-size:14px!important;
-  }
-  #rcEstimateForm .rc-balance-box{
-    width:100%;
-    margin:0 0 10px!important;
-    border-radius:12px!important;
-  }
-  #rcEstimateForm .rc-actions[style]{
-    display:grid!important;
-    grid-template-columns:repeat(2,minmax(0,1fr))!important;
-    gap:8px!important;
-    width:100%;
-    margin:10px 0 12px!important;
-    justify-content:stretch!important;
-  }
-  #rcEstimateForm .rc-actions[style] > button{
-    width:100%;
-    min-width:0;
-    min-height:48px!important;
-    margin:0!important;
-    padding:8px!important;
-    border-radius:11px!important;
-    white-space:normal;
-    line-height:1.2;
-    font-size:11px!important;
-  }
-  #rcEstimateForm .rc-actions[style] > button:last-child:nth-child(odd){grid-column:1/-1}
-  #rcEstimateForm .rc-actions[style] > button:nth-child(3){grid-column:1/-1}
-  #rcEstimateForm .rc-pos-payment-card{
-    width:100%;
-    padding:12px!important;
-    border-radius:13px!important;
-    box-shadow:none!important;
-  }
-  #rcEstimateForm .rc-pos-payment-total-wrap{
-    display:grid!important;
-    grid-template-columns:repeat(2,minmax(0,1fr));
-    gap:7px;
-    width:100%;
-  }
-  #rcEstimateForm .rc-pos-header-total,
-  #rcEstimateForm .rc-pos-header-paid,
-  #rcEstimateForm .rc-pos-split-btn{
-    min-width:0;
-    min-height:39px;
-    padding:6px 8px;
-    border:1px solid #cddfd1;
-    border-radius:9px;
-    background:#fff;
-  }
-  #rcEstimateForm .rc-pos-pipe{display:none!important}
-  #rcEstimateForm .rc-pos-split-btn{grid-column:1/-1;width:100%}
 }
 
 /* Customer Sales Entry: compact spacing and one restrained UI palette. */
@@ -331,25 +224,18 @@ html[data-theme="dark"] body.rb-active #customerSaleForm textarea{background:#1b
   body.rb-active #customerSaleForm .rb-bill-actions button{min-height:34px!important;padding:5px 6px!important;border-radius:7px!important;font-size:9px!important}
 }
 @media screen and (max-width:390px){
-  #customerSaleForm .rb-adjustment-grid > button,
-  #rcEstimateForm .rc-actions[style] > button{font-size:10px!important}
+  #customerSaleForm .rb-adjustment-grid > button{font-size:10px!important}
 }
 @media screen and (max-width:760px){
 html[data-theme="dark"] body[data-erp] #customerSaleForm > .panel,
-html[data-theme="dark"] body[data-erp] #customerSaleForm .rb-settlement > .panel,
-html[data-theme="dark"] body[data-erp] #rcEstimateForm > .panel{
+html[data-theme="dark"] body[data-erp] #customerSaleForm .rb-settlement > .panel{
   border-color:#465247!important;
   background:var(--white,#1e2821)!important;
   box-shadow:none!important;
 }
-html[data-theme="dark"] #rcEstimateForm .rc-totals[style]{background:#1a241e!important}
-html[data-theme="dark"] #rcEstimateForm .rc-totals[style] > span{
-  background:#263229!important;border-color:#455446!important;
-}
 }
 
-/* Compact quotation workspace and a single aligned mobile toolbar. */
-.rc-quote-scan-tab{display:none}
+/* Single aligned mobile toolbar (desktop/mobile chrome). */
 @media screen and (max-width:760px){
   body[data-erp] .erp-workbar{
     height:52px!important;min-height:52px!important;max-height:52px!important;
@@ -363,58 +249,10 @@ html[data-theme="dark"] #rcEstimateForm .rc-totals[style] > span{
   body[data-erp] .erp-workbar .erp-bar-right .erp-icon-button{width:30px!important;height:34px!important;min-height:34px!important;padding:5px!important}
   body[data-erp] .erp-workbar #erpUpdatePill{min-width:0!important;max-width:69px!important;height:32px!important;min-height:32px!important;padding:4px 6px!important;font-size:9px!important;white-space:nowrap!important}
   body[data-erp] #app.main{padding-top:8px!important}
-  #rcEstimateForm > .panel{padding:10px!important;margin-bottom:8px!important;border-radius:12px!important;box-shadow:0 2px 8px rgba(35,42,37,.04)!important}
-  #rcEstimateForm .rc-quote-meta-head{margin-bottom:7px!important}
-  #rcEstimateForm .rc-quote-meta-head h2,#rcEstimateForm .rc-quote-items-head h2{font-size:14px!important;line-height:1.2!important}
-  #rcEstimateForm .rc-quote-meta-grid{gap:6px!important}
-  #rcEstimateForm .rc-quote-meta-card{padding:6px!important;border-radius:8px!important;background:var(--white,#fffdf9)!important;border:1px solid var(--line,#e4dfd4)!important;box-shadow:none!important}
-  #rcEstimateForm .rc-quote-meta-lbl{font-size:8px!important;line-height:1.2!important;margin-bottom:3px!important}
-  #rcEstimateForm .rc-quote-meta-card input,#rcEstimateForm .rc-quote-meta-card select{min-height:36px!important;height:36px!important;padding:5px 7px!important;font-size:12px!important;border-radius:7px!important}
-  #rcEstimateForm .rc-quote-rate-card{background:var(--white,#fffdf9)!important;border-color:var(--line,#e4dfd4)!important}
-  #rcEstimateForm .rc-quote-rate-card .rc-quote-meta-lbl,#rcEstimateForm .rc-quote-rate-card input{color:var(--ink,#19382b)!important}
-  #rcEstimateForm .rc-quote-rate-card input{background:var(--white,#fffdf9)!important;border-color:var(--line,#e4dfd4)!important}
-  #rcEstimateForm .rc-quote-mode-section{padding:9px!important;background:var(--white,#fffdf9)!important}
-  #rcEstimateForm .rc-quote-mode-head{display:block!important;margin:0!important}
-  #rcEstimateForm .rc-quote-mode-title{display:block!important;font-size:10px!important;margin:0 0 5px!important;color:var(--muted,#6b716d)!important}
-  #rcEstimateForm .rc-quote-mode-tabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr)) 34px!important;gap:4px!important;width:100%!important;padding:3px!important;border-radius:9px!important;background:var(--mint,#f2f1eb)!important;border:1px solid var(--line,#e4dfd4)!important}
-  #rcEstimateForm .rc-quote-mode-btn,#rcEstimateForm .rc-quote-scan-tab{display:flex!important;align-items:center!important;justify-content:center!important;min-width:0!important;min-height:34px!important;height:34px!important;padding:3px!important;margin:0!important;border-radius:6px!important;border:0!important;background:var(--white,#fffdf9)!important;color:var(--ink,#19382b)!important;font-size:9px!important;font-weight:700!important;line-height:1.05!important;white-space:normal!important;text-align:center!important;box-shadow:none!important}
-  #rcEstimateForm .rc-quote-mode-btn.active{background:var(--erp-accent,#18392a)!important;color:#fff!important}
-  #rcEstimateForm .rc-quote-scan-tab{font-size:18px!important;line-height:1!important}
-  #rcEstimateForm .rc-quote-scan-tab svg{width:18px;height:18px}
-  #rcEstimateForm #rcQuoteTagBar{margin-top:6px!important;min-height:38px!important;padding:2px 5px!important;border:1px solid var(--line,#e4dfd4)!important;box-shadow:none!important;border-radius:8px!important}
-  #rcEstimateForm #rcQuoteTagBar .gl-scan-btn{display:none!important}
-  #rcEstimateForm #rcQuoteTagInput{height:32px!important;min-height:32px!important;font-size:11px!important}
-  #rcEstimateForm #rcQuoteTagBar .rc-unified-add-btn{height:32px!important;min-height:32px!important;padding:4px 8px!important;font-size:10px!important}
-  #rcEstimateForm .rc-quote-items-head{margin-bottom:6px!important}
-  #rcEstimateForm .rc-quote-items-head button{min-height:34px!important;padding:5px 8px!important;font-size:10px!important}
-  #rcQuoteTable.rc-quote-table tbody{gap:7px!important}
-  #rcQuoteTable.rc-quote-table tr.rc-quote-row{gap:6px!important;padding:34px 9px 9px!important;border:1px solid var(--line,#e4dfd4)!important;border-radius:10px!important;background:var(--white,#fffdf9)!important;box-shadow:none!important}
-  #rcQuoteTable.rc-quote-table tr.rc-quote-row > td::before{font-size:8px!important;color:var(--muted,#6b716d)!important}
-  #rcQuoteTable.rc-quote-table tr.rc-quote-row input,#rcQuoteTable.rc-quote-table tr.rc-quote-row select{min-height:34px!important;height:34px!important;padding:4px 6px!important;font-size:11px!important}
 }
 @media screen and (max-width:350px){
   body[data-erp] .erp-workbar .erp-page-tab span{font-size:9px!important}
   body[data-erp] .erp-workbar #erpUpdatePill{max-width:55px!important;padding:3px!important;font-size:8px!important}
-  #rcEstimateForm .rc-quote-mode-btn{font-size:8px!important}
-}
-@media screen and (max-width:760px){
-  html[data-theme="dark"] #rcEstimateForm .rc-quote-meta-card,
-  html[data-theme="dark"] #rcEstimateForm .rc-quote-mode-section,
-  html[data-theme="dark"] #rcQuoteTable.rc-quote-table tr.rc-quote-row{background:#222b26!important;border-color:#455249!important}
-  html[data-theme="dark"] #rcEstimateForm .rc-quote-mode-tabs{background:#1b241f!important;border-color:#455249!important}
-  html[data-theme="dark"] #rcEstimateForm .rc-quote-mode-btn,
-  html[data-theme="dark"] #rcEstimateForm .rc-quote-scan-tab{background:#2b3730!important;color:#f2eee5!important}
-  html[data-theme="dark"] #rcEstimateForm .rc-quote-mode-btn.active{background:#b99863!important;color:#18231c!important}
-  html[data-theme="dark"] #rcEstimateForm #rcQuoteTagBar{background:#222b26!important;border-color:#455249!important}
-  html[data-theme="dark"] #rcEstimateForm .rc-quote-rate-card .rc-quote-meta-lbl,
-  html[data-theme="dark"] #rcEstimateForm .rc-quote-rate-card input{color:#f2eee5!important}
-  html[data-theme="dark"] #rcEstimateForm .rc-quote-meta-card input,
-  html[data-theme="dark"] #rcEstimateForm .rc-quote-meta-card select,
-  html[data-theme="dark"] #rcEstimateForm #rcQuoteTagInput,
-  html[data-theme="dark"] #rcQuoteTable.rc-quote-table tr.rc-quote-row input,
-  html[data-theme="dark"] #rcQuoteTable.rc-quote-table tr.rc-quote-row select{background:#1b2520!important;border:1px solid #455249!important;color:#f2eee5!important;box-shadow:none!important}
-  html[data-theme="dark"] #rcEstimateForm .rc-quote-rate-card input{background:#1b2520!important;border-color:#455249!important}
-  html[data-theme="dark"] #rcQuoteTable.rc-quote-table tr.rc-quote-row{box-shadow:none!important;outline:none!important}
 }
 
 /* Keep scrolling native on phones without a permanent visual scrollbar. */
@@ -436,26 +274,10 @@ html[data-theme="dark"] #rcEstimateForm .rc-totals[style] > span{
   body[data-erp] .erp-shortcuts{display:none!important}
 }
 
-/* v2.11.1: keep every phone label and action inside its card, including 320px Android screens. */
+/* v2.11.1: keep every phone label and action inside its card on Retail Sales, Multi-Tag Modal & mobile screens. */
 @media screen and (max-width:760px){
-  #rcEstimateForm,#rcEstimateForm *,#customerSaleForm,#customerSaleForm *{box-sizing:border-box!important;min-width:0}
-  #rcEstimateForm button,#customerSaleForm button{max-width:100%;overflow-wrap:anywhere}
-  #rcEstimateForm #rcQuoteMultiBar[style]{display:block!important;margin-top:6px!important;padding:6px!important;border-radius:9px!important;background:var(--white,#fffdf9)!important;border:1px solid var(--line,#e4dfd4)!important;color:var(--ink,#19382b)!important}
-  #rcEstimateForm #rcQuoteMultiBar>div{display:none!important}
-  #rcEstimateForm #rcQuoteMultiBar>button{display:flex!important;width:100%!important;min-height:36px!important;height:auto!important;padding:6px 8px!important;align-items:center!important;justify-content:center!important;white-space:normal!important;line-height:1.15!important;font-size:10px!important;border-radius:7px!important}
-  #rcEstimateForm .rc-pos-pills-bar{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;overflow:visible!important;margin-bottom:5px!important}
-  #rcEstimateForm .rc-pos-pill{width:100%!important;min-width:0!important;padding:3px 4px!important;font-size:8px!important;overflow:hidden!important;text-overflow:ellipsis!important}
-  #rcEstimateForm .rc-pos-payment-head{display:grid!important;grid-template-columns:1fr!important;gap:4px!important}
-  #rcEstimateForm .rc-pos-payment-total-wrap{width:100%!important;margin:0!important;justify-content:space-between!important;gap:2px!important}
-  #rcEstimateForm .rc-pos-header-total,#rcEstimateForm .rc-pos-header-paid{min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important}
-  #rcEstimateForm .rc-collection-row{grid-template-columns:minmax(0,1fr) minmax(72px,.8fr)!important}
-  #rcEstimateForm .rc-collection-row>*{max-width:100%!important}
-  #rcEstimateForm .rc-notes-label{grid-template-columns:82px minmax(0,1fr)!important}
-  #rcEstimateForm .rc-notes-label>span{font-size:8px!important;line-height:1.15!important;overflow-wrap:anywhere!important}
-  #rcEstimateForm .rc-totals[style]>span{overflow:hidden!important;overflow-wrap:anywhere!important}
-  #rcEstimateForm .rc-actions[style]>button{overflow:hidden!important;text-overflow:ellipsis!important}
-  #rcEstimateForm .rc-quotation-history .table td:last-child{white-space:normal!important}
-  #rcEstimateForm .rc-quotation-history .table td:last-child button{margin:2px!important;padding:4px 5px!important;font-size:8px!important}
+  #customerSaleForm,#customerSaleForm *{box-sizing:border-box!important;min-width:0}
+  #customerSaleForm button{max-width:100%;overflow-wrap:anywhere}
   body.rb-active #customerSaleForm .rb-section-head{align-items:center!important;gap:4px!important;flex-wrap:wrap!important}
   body.rb-active #customerSaleForm .rb-section-head>div{min-width:0!important;display:flex!important;align-items:center!important;gap:4px!important;flex-wrap:wrap!important}
   body.rb-active #customerSaleForm .rb-tag-field-unified{display:grid!important;grid-template-columns:18px minmax(0,1fr) 30px 62px!important;gap:2px!important;padding:3px 4px!important;width:100%!important;overflow:hidden!important}
@@ -470,53 +292,12 @@ html[data-theme="dark"] #rcEstimateForm .rc-totals[style] > span{
   body.rb-active #customerSaleForm .rb-total-row>span,body.rb-active #customerSaleForm .rb-round>span{min-width:0!important;overflow-wrap:anywhere!important}
 }
 @media screen and (max-width:350px){
-  #rcEstimateForm .rc-quote-mode-btn{font-size:7px!important;padding:2px!important}
-  #rcEstimateForm .rc-pos-pill{font-size:7px!important}
-  #rcEstimateForm .rc-pos-pipe{display:none!important}
-  #rcEstimateForm .rc-notes-label{grid-template-columns:70px minmax(0,1fr)!important}
   body.rb-active #customerSaleForm .rb-tag-field-unified{grid-template-columns:16px minmax(0,1fr) 28px 56px!important}
   body.rb-active #customerSaleForm .rb-tag-field-unified .gl-add-tag-btn{width:56px!important;font-size:8px!important}
 }
 
-/* v2.11: compact luxury mobile treatment for quotations and Retail Sales. */
+/* v2.11: compact luxury mobile treatment for Multi-Tag Modal and Retail Sales. */
 @media screen and (max-width:760px){
-  #rcEstimateForm{gap:6px!important}
-  #rcEstimateForm>.panel{padding:8px!important;margin:0 0 6px!important;border-radius:10px!important}
-  #rcEstimateForm .rc-section-title,#rcEstimateForm .rc-section-head{min-height:26px!important;margin-bottom:5px!important}
-  #rcEstimateForm .rc-pos-strip-container{padding:7px!important}
-  #rcEstimateForm .rc-pos-pills-bar{gap:4px!important;padding:0!important;overflow-x:auto!important}
-  #rcEstimateForm .rc-pos-pill{min-height:31px!important;height:31px!important;padding:4px 7px!important;font-size:9px!important;border-radius:8px!important;white-space:nowrap!important}
-
-  #rcEstimateForm .rc-pos-payment-card{padding:7px!important;margin-top:6px!important;border-radius:10px!important;box-shadow:none!important}
-  #rcEstimateForm .rc-pos-payment-head{display:flex!important;align-items:center!important;gap:5px!important;min-height:30px!important;padding:0 0 5px!important}
-  #rcEstimateForm .rc-pos-payment-title{font-size:11px!important;white-space:nowrap!important}
-  #rcEstimateForm .rc-pos-payment-total-wrap{margin-left:auto!important;display:flex!important;align-items:center!important;gap:3px!important;font-size:8px!important;white-space:nowrap!important}
-  #rcEstimateForm .rc-pos-payment-total-wrap b{font-size:9px!important}
-  #rcEstimateForm .rc-pos-split-btn{min-height:27px!important;height:27px!important;padding:3px 6px!important;font-size:8px!important;border-radius:7px!important}
-  #rcEstimateForm .rc-pos-labels-row{display:none!important}
-  #rcEstimateForm .rc-pos-collections-list{display:grid!important;gap:5px!important}
-  #rcEstimateForm .rc-collection-row{gap:4px!important;padding:5px!important;border-radius:8px!important}
-  #rcEstimateForm .rc-collection-row input,#rcEstimateForm .rc-collection-row select{min-height:33px!important;height:33px!important;font-size:10px!important;padding:4px 6px!important}
-
-  #rcQuoteTable.rc-quote-table tr.rc-quote-row>td.rc-q-cell-ratetax{min-height:38px!important;padding:4px 6px!important;border-radius:7px!important}
-  #rcQuoteTable.rc-quote-table tr.rc-quote-row>td.rc-q-cell-ratetax .rc-q-ratetax{margin-top:1px!important;font-size:10px!important}
-  #rcQuoteTable.rc-quote-table .rc-quote-tfoot{display:block!important;margin-top:6px!important}
-  #rcQuoteTable.rc-quote-table .rc-quote-tfoot tr.rc-quote-totals-row{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important;padding:0!important;background:transparent!important}
-  #rcQuoteTable.rc-quote-table .rc-quote-tfoot .rc-qt-label,#rcQuoteTable.rc-quote-table .rc-quote-tfoot .rc-qt-spacer{display:none!important}
-  #rcQuoteTable.rc-quote-table .rc-quote-tfoot td[data-label]{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;min-height:45px!important;padding:6px 8px!important;border:1px solid var(--line,#e4dfd4)!important;border-radius:8px!important;background:var(--mint,#f2f5ef)!important;font-size:11px!important;font-weight:800!important}
-  #rcQuoteTable.rc-quote-table .rc-quote-tfoot td[data-label]::before{content:attr(data-label)!important;display:block!important;font-size:8px!important;font-weight:700!important;color:var(--muted,#6b716d)!important;margin-bottom:2px!important;text-transform:uppercase!important}
-
-  #rcEstimateForm .rc-notes-wrap{margin:6px 0!important}
-  #rcEstimateForm .rc-notes-label{display:grid!important;grid-template-columns:92px minmax(0,1fr)!important;align-items:center!important;gap:5px!important;padding:5px 7px!important;border:1px solid var(--line,#e4dfd4)!important;border-radius:8px!important;background:var(--white,#fffdf9)!important}
-  #rcEstimateForm .rc-notes-input{width:100%!important;min-width:0!important;height:32px!important;min-height:32px!important;padding:4px 7px!important;font-size:10px!important;resize:none!important}
-  #rcEstimateForm .rc-totals[style]{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important;padding:7px!important;margin-top:6px!important;border-radius:9px!important}
-  #rcEstimateForm .rc-totals[style]>span{min-height:42px!important;padding:5px 7px!important;border-radius:7px!important;font-size:8px!important}
-  #rcEstimateForm .rc-totals[style]>span b{font-size:11px!important;margin-top:2px!important}
-  #rcEstimateForm #rcBalanceBox{margin-top:6px!important;padding:7px!important;border-radius:9px!important}
-  #rcEstimateForm .rc-quotation-history{margin-top:8px!important;padding:7px!important}
-  #rcEstimateForm .rc-quotation-history .table{font-size:9px!important}
-  #rcEstimateForm .rc-history-delete{background:#fff5f3!important;border-color:#e6a49a!important;color:#9d2f22!important}
-
   .rc-multitag-modal{width:calc(100vw - 14px)!important;max-width:none!important;max-height:calc(100dvh - 14px)!important;border-radius:12px!important}
   .rc-multitag-modal .retail-modal-head{padding:9px!important}
   .rc-multitag-modal .retail-modal-head h2{font-size:13px!important}
@@ -548,32 +329,11 @@ html[data-theme="dark"] #rcEstimateForm .rc-totals[style] > span{
   body.rb-active #customerSaleForm .rb-item-scroll{border:0!important;background:transparent!important}
   body.rb-active #customerSaleForm #rbItemsTable tbody{display:grid!important;gap:7px!important}
   body.rb-active #customerSaleForm #rbItemsTable tbody>tr{border:1px solid #ddcfb7!important;border-radius:10px!important;background:#fffdf9!important;box-shadow:0 3px 9px rgba(53,40,23,.05)!important}
-  html[data-theme=dark] body.rb-active #customerSaleForm>.panel,html[data-theme=dark] .rc-multitag-table tr.rc-mt-row,html[data-theme=dark] #rcEstimateForm .rc-notes-label{background:#222c26!important;border-color:#4e594f!important}
+  html[data-theme=dark] body.rb-active #customerSaleForm>.panel,html[data-theme=dark] .rc-multitag-table tr.rc-mt-row{background:#222c26!important;border-color:#4e594f!important}
 }
 
-.rc-action-short{display:none}
+/* Final narrow-screen precedence for Retail Sales tag bar. */
 @media screen and (max-width:760px){
-  #rcEstimateForm .rc-actions[style]{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px!important;padding:6px!important;margin-top:7px!important}
-  #rcEstimateForm .rc-actions[style] > button{grid-column:auto!important;grid-row:auto!important;width:100%!important;min-width:0!important;min-height:39px!important;height:39px!important;padding:3px 2px!important;margin:0!important;font-size:9px!important;white-space:nowrap!important;line-height:1!important;border-radius:8px!important}
-  #rcEstimateForm .rc-actions[style] .rc-action-long{display:none!important}
-  #rcEstimateForm .rc-actions[style] .rc-action-short{display:inline!important}
-  #rcEstimateForm .rc-actions[style]:has(>button:nth-child(5)) > button:nth-child(4){grid-column:1/-1!important;grid-row:2!important}
-  #rcEstimateForm .rc-actions[style]:has(>button:nth-child(5)) > button:nth-child(5){grid-column:4!important;grid-row:1!important}
-  #rcQuoteTable.rc-quote-table tr.rc-quote-row > td.rc-q-cell-ratetax{display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:stretch!important;min-height:55px!important;padding:6px 8px!important;border:1px solid var(--line,#e4dfd4)!important;border-radius:8px!important;background:var(--white,#fffdf9)!important}
-  #rcQuoteTable.rc-quote-table tr.rc-quote-row > td.rc-q-cell-ratetax .rc-q-ratetax{display:block!important;margin-top:4px!important;font-size:12px!important;font-weight:750!important;color:var(--ink,#19382b)!important;white-space:nowrap!important}
-  html[data-theme="dark"] #rcQuoteTable.rc-quote-table tr.rc-quote-row > td.rc-q-cell-ratetax{background:#1b2520!important;border-color:#455249!important}
-  html[data-theme="dark"] #rcQuoteTable.rc-quote-table tr.rc-quote-row > td.rc-q-cell-ratetax .rc-q-ratetax{color:#f2eee5!important}
-  html[data-theme="dark"] #rcEstimateForm #rcBalanceBox{background:#2b2418!important;border-color:#8a6a35!important;color:#f2eee5!important}
-  html[data-theme="dark"] #rcEstimateForm #rcBalanceBox .rc-balance-sub{color:#edc88b!important}
-}
-
-/* Final narrow-screen precedence. */
-@media screen and (max-width:760px){
-  #rcEstimateForm #rcQuoteMultiBar[style]{display:block!important;margin-top:6px!important;padding:6px!important;background:var(--white,#fffdf9)!important;color:var(--ink,#19382b)!important;border:1px solid var(--line,#e4dfd4)!important;border-radius:9px!important}
-  #rcEstimateForm #rcQuoteMultiBar>div{display:none!important}
-  #rcEstimateForm #rcQuoteMultiBar>button{display:flex!important;width:100%!important;min-height:36px!important;height:auto!important;padding:6px 8px!important;justify-content:center!important;white-space:normal!important;line-height:1.15!important;font-size:10px!important}
-  #rcEstimateForm .rc-pos-pills-bar{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;overflow:visible!important;padding:0!important}
-  #rcEstimateForm .rc-pos-pill{width:100%!important;min-width:0!important;padding:3px 4px!important;font-size:8px!important;overflow:hidden!important;text-overflow:ellipsis!important}
   body.rb-active #customerSaleForm .rb-tag-field-unified{display:grid!important;grid-template-columns:18px minmax(0,1fr) 30px 62px!important;gap:2px!important;padding:3px 4px!important;width:100%!important;overflow:hidden!important}
   body.rb-active #customerSaleForm .rb-tag-field-unified input{width:100%!important;min-width:0!important;padding:3px 4px!important;font-size:10px!important;text-overflow:ellipsis!important}
   body.rb-active #customerSaleForm .rb-tag-field-unified .gl-scan-btn-embedded{width:30px!important;min-width:30px!important;padding:3px!important}
@@ -584,68 +344,8 @@ html[data-theme="dark"] #rcEstimateForm .rc-totals[style] > span{
   body.rb-active #customerSaleForm .rb-tag-field-unified .gl-add-tag-btn{width:56px!important;font-size:8px!important}
 }
 
-/* v2.12.30: clean desktop quotation settlement, full-width Old Gold & pills, and readable table columns. */
 @media screen and (min-width:761px){
-  #rcEstimateForm .rc-quote-adjustments-panel.rc-pos-strip-container{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:auto!important;align-items:start!important;gap:12px!important;padding:14px!important}
-  #rcEstimateForm .rc-pos-desktop-head{display:none!important}
-  #rcEstimateForm .rc-pos-pills-bar{display:flex!important;flex-wrap:wrap!important;grid-column:1/-1!important;grid-row:auto!important;gap:8px!important;margin:0!important;padding:0!important;overflow:visible!important}
-  #rcEstimateForm .rc-pos-pill{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:auto!important;flex:0 1 auto!important;min-width:max-content!important;min-height:34px!important;height:auto!important;padding:6px 14px!important;border-radius:8px!important;font-size:12px!important;font-weight:750!important;line-height:1.2!important;white-space:nowrap!important;overflow:visible!important}
-  #rcEstimateForm .rc-pos-drawers-wrap{display:block!important;grid-column:1/-1!important;grid-row:auto!important;margin:0!important}
-  #rcEstimateForm .rc-pos-drawer{display:none!important;margin:0!important}
-  #rcEstimateForm .rc-pos-drawer.rc-drawer-open{display:block!important}
-  #rcEstimateForm .rc-adj-cards-row .rc-adj-card{padding:10px 12px!important;border-radius:10px!important;box-shadow:none!important}
-  #rcEstimateForm .rc-adj-card-head{margin-bottom:6px!important}
-  #rcEstimateForm .rc-adj-card-title{font-size:12px!important}
-  #rcEstimateForm .rc-adj-label{font-size:11px!important;margin-bottom:3px!important}
-  #rcEstimateForm .rc-adj-input{height:34px!important;min-height:34px!important;padding:5px 8px!important;font-size:13px!important}
-  #rcEstimateForm #rcPosDrawer_oldgold{grid-column:1/-1!important;grid-row:auto!important}
-  #rcEstimateForm #rcOldGoldDropdown .rc-old-gold-fields-grid{display:grid!important;grid-template-columns:repeat(5,minmax(140px,1fr))!important;gap:10px 12px!important;align-items:end!important}
-  #rcEstimateForm #rcOldGoldDropdown .rc-og-field{min-width:0!important}
-  #rcEstimateForm #rcOldGoldDropdown .rc-og-field label{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:4px!important;white-space:nowrap!important}
-  #rcEstimateForm #rcOldGoldDropdown .rc-og-field input,#rcEstimateForm #rcOldGoldDropdown .rc-og-field select{width:100%!important;min-width:0!important;box-sizing:border-box!important}
-  #rcEstimateForm .rc-pos-payment-card{grid-column:1/2!important;grid-row:3!important;margin:0!important;padding:12px!important;border-radius:10px!important;box-shadow:none!important;border:1px solid var(--line,#d8d3c8)!important;height:100%!important}
-  #rcEstimateForm .rc-totals{grid-column:2/3!important;grid-row:3!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;margin:0!important;align-self:stretch!important}
-  #rcEstimateForm .rc-notes-wrap{grid-column:1/-1!important;grid-row:4!important;margin:0!important}
-  #rcEstimateForm .rc-balance-box{grid-column:1/-1!important;grid-row:5!important;margin:0!important}
-  #rcEstimateForm .rc-pos-split-btn{white-space:nowrap!important;width:auto!important;min-width:max-content!important;height:28px!important;min-height:28px!important;padding:4px 10px!important;font-size:11px!important}
-  #rcEstimateForm .rc-pos-payment-head{margin-bottom:8px!important;min-height:28px!important}
-  #rcEstimateForm .rc-pos-payment-title{font-size:12.5px!important}
-  #rcEstimateForm .rc-pos-payment-total-wrap{gap:6px!important;font-size:11px!important}
-  #rcEstimateForm .rc-pos-labels-row{grid-template-columns:1.1fr .9fr 1.2fr 28px!important;gap:6px!important;margin-bottom:4px!important;padding:0 3px!important;font-size:10px!important}
-  #rcEstimateForm .rc-pos-row{grid-template-columns:1.1fr .9fr 1.2fr 28px!important;gap:6px!important;margin-bottom:5px!important;padding:5px 6px!important;border-radius:8px!important}
-  #rcEstimateForm .rc-pos-row input,#rcEstimateForm .rc-pos-row select{height:32px!important;min-height:32px!important;padding:4px 7px!important;font-size:12px!important}
-  #rcEstimateForm .rc-pos-remove-btn{width:26px!important;height:26px!important;min-height:26px!important;padding:0!important}
-  #rcQuoteTable input,#rcQuoteTable select{min-width:0!important;max-width:110px!important}
-  #rcQuoteTable input[name="qProduct"],#rcQuoteTable select[name="qProduct"]{min-width:130px!important;max-width:170px!important}
   .rb-tools .theme-toggle{min-width:36px!important;padding:0 10px!important}
-}
-
-@media screen and (max-width:760px){
-  #rcEstimateForm .rc-pos-payment-card{padding:7px!important}
-  #rcEstimateForm .rc-pos-payment-head{display:grid!important;grid-template-columns:1fr!important;gap:4px!important;margin-bottom:5px!important}
-  #rcEstimateForm .rc-pos-payment-title{font-size:10px!important;line-height:1.1!important}
-  #rcEstimateForm .rc-pos-payment-total-wrap{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;width:100%!important;gap:4px!important;margin:0!important;font-size:8px!important}
-  #rcEstimateForm .rc-pos-pipe{display:none!important}
-  #rcEstimateForm .rc-pos-header-total,#rcEstimateForm .rc-pos-header-paid{display:flex!important;align-items:center!important;justify-content:center!important;gap:2px!important;min-height:29px!important;padding:3px!important;border:1px solid var(--line,#d7dfd9)!important;border-radius:7px!important;background:var(--white,#fffdf9)!important;overflow:visible!important;text-overflow:clip!important;white-space:nowrap!important;font-size:8px!important}
-  #rcEstimateForm .rc-pos-header-total b,#rcEstimateForm .rc-pos-header-paid b{font-size:8px!important;white-space:nowrap!important}
-  #rcEstimateForm .rc-pos-split-btn{display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-height:29px!important;height:29px!important;padding:3px!important;border:1px solid #b9cdbf!important;border-radius:7px!important;text-decoration:none!important;font-size:8px!important;white-space:nowrap!important}
-  #rcEstimateForm .rc-pos-collections-list{gap:4px!important}
-  #rcEstimateForm .rc-pos-row{padding:5px!important}
-}
-
-/* v2.11.4: denser two-column quotation item card on phones. */
-@media screen and (max-width:760px){
-  #rcQuoteTable.rc-quote-table tr.rc-quote-row{gap:5px!important;padding:32px 8px 8px!important}
-  #rcQuoteTable.rc-quote-table tr.rc-quote-row>td.rc-q-cell-product{grid-column:auto!important}
-  #rcQuoteTable.rc-quote-table tr.rc-quote-row>td.rc-q-cell-tag{grid-column:1/-1!important}
-  #rcQuoteTable.rc-quote-table tr.rc-quote-row>td{gap:2px!important}
-  #rcQuoteTable.rc-quote-table tr.rc-quote-row>td::before{font-size:7px!important;margin-bottom:1px!important;line-height:1!important}
-  #rcQuoteTable.rc-quote-table tr.rc-quote-row input,#rcQuoteTable.rc-quote-table tr.rc-quote-row select{min-height:32px!important;height:32px!important;padding:3px 5px!important;font-size:10px!important;border-radius:7px!important}
-  #rcQuoteTable.rc-quote-table tr.rc-quote-row>td.rc-q-cell-ratetax{min-height:32px!important;height:32px!important;padding:3px 6px!important;margin:0!important;border-radius:7px!important}
-  #rcQuoteTable.rc-quote-table tr.rc-quote-row>td.rc-q-cell-ratetax .rc-q-ratetax{margin:0!important;font-size:10px!important;line-height:1!important}
-  #rcQuoteTable.rc-quote-table tr.rc-quote-row>td.rc-q-cell-amount{min-height:36px!important;padding:5px 7px!important;margin-top:0!important}
-  #rcQuoteTable.rc-quote-table tr.rc-quote-row>td.rc-q-cell-amount .rc-q-lineamount{font-size:13px!important}
-  #rcQuoteTable.rc-quote-table .rc-q-tag-wrap .gl-scan-btn-embedded{width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important}
 }
 
 .rc-gst-pill{gap:4px!important}
@@ -655,35 +355,8 @@ html[data-theme="dark"] #rcEstimateForm .rc-totals[style] > span{
 .rc-gst-pill.active .rc-gst-toggle-track{background:#198754}
 .rc-gst-pill.active .rc-gst-toggle-track i{transform:translateX(11px)}
 .rc-gst-pill.active{background:#e6f5eb!important;border-color:#55a975!important;color:#146c3d!important}
-@media screen and (max-width:760px){
-  #rcEstimateForm .rc-gst-pill{padding-inline:3px!important}
-  #rcEstimateForm .rc-gst-pill>span:first-child{font-size:7px!important}
-  #rcEstimateForm .rc-gst-toggle-track{flex-basis:20px;width:20px;height:12px}
-  #rcEstimateForm .rc-gst-toggle-track i{width:8px;height:8px}
-  #rcEstimateForm .rc-gst-pill.active .rc-gst-toggle-track i{transform:translateX(8px)}
-}
 
-/* v2.11.6: preserve the Payment Received card size and compact only its summary row. */
-@media screen and (max-width:760px){
-  #rcEstimateForm .rc-pos-payment-total-wrap{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:stretch!important;gap:4px!important;width:100%!important}
-  #rcEstimateForm .rc-pos-header-total,#rcEstimateForm .rc-pos-header-paid{flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;gap:1px!important;min-width:0!important;height:29px!important;padding:3px 5px!important;line-height:1!important}
-  #rcEstimateForm .rc-pos-header-total b,#rcEstimateForm .rc-pos-header-paid b{display:block!important;max-width:100%!important;overflow:hidden!important;text-overflow:ellipsis!important;font-size:8px!important;line-height:1.1!important}
-  #rcEstimateForm .rc-pos-split-btn{width:100%!important;min-width:0!important;height:29px!important;min-height:29px!important;margin:0!important;padding:3px 5px!important;font-size:8px!important;line-height:1!important}
-}
-
-/* v2.11.8: emphasize Total/Paid and keep Split as a small right-side action. */
-@media screen and (max-width:760px){
-  #rcEstimateForm .rc-pos-payment-head{gap:4px!important;margin-bottom:6px!important}
-  #rcEstimateForm .rc-pos-payment-title{line-height:1.15!important;margin:0!important}
-  #rcEstimateForm .rc-pos-payment-total-wrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto!important;align-items:center!important;gap:6px!important}
-  #rcEstimateForm .rc-pos-header-total{grid-column:1!important;grid-row:1!important}
-  #rcEstimateForm .rc-pos-header-paid{grid-column:2!important;grid-row:1!important}
-  #rcEstimateForm .rc-pos-header-total,#rcEstimateForm .rc-pos-header-paid{height:auto!important;min-height:44px!important;padding:5px 8px!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;gap:2px!important}
-  #rcEstimateForm .rc-pos-split-btn{grid-column:3!important;grid-row:1!important;align-self:center!important;justify-self:end!important;width:auto!important;min-width:60px!important;height:36px!important;min-height:36px!important;margin-top:0!important;padding:4px 10px!important;border-radius:7px!important}
-}
-
-/* v2.16.0: Uniform 13.5px (font-weight 550) across ALL Estimation, Quotation & Sales Entry sections + Old Gold Purchase-minus-OldGold summary. */
-html body[data-erp] #rcEstimateForm .rc-og-after-save-summary,
+/* v2.16.0: Uniform 13.5px (font-weight 550) across Sales Entry & Old Gold Modal */
 html body[data-erp] #customerSaleForm .rb-og-summary-banner,
 html body[data-erp] #oldGoldPanel .rb-og-modal-formula {
   display: flex;
@@ -702,25 +375,18 @@ html body[data-erp] #oldGoldPanel .rb-og-modal-formula {
   line-height: 1.25 !important;
   color: var(--ink, #17231d);
 }
-html body[data-erp] #rcEstimateForm .rc-og-after-save-summary.hidden,
 html body[data-erp] #customerSaleForm .rb-og-summary-banner.hidden {
   display: none !important;
 }
-html body[data-erp] #rcEstimateForm .rc-og-after-save-summary span,
-html body[data-erp] #rcEstimateForm .rc-og-after-save-summary b,
 html body[data-erp] #customerSaleForm .rb-og-summary-banner span,
 html body[data-erp] #customerSaleForm .rb-og-summary-banner b,
 html body[data-erp] #oldGoldPanel .rb-og-modal-formula span,
-html body[data-erp] #oldGoldPanel .rb-og-modal-formula b,
-html body[data-erp] #rcEstimateForm #rcPosOldGoldBanner,
-html body[data-erp] #rcEstimateForm #rcPosOldGoldBanner span,
-html body[data-erp] #rcEstimateForm #rcPosOldGoldBanner b {
+html body[data-erp] #oldGoldPanel .rb-og-modal-formula b {
   font-size: 13.5px !important;
   font-weight: 550 !important;
   line-height: 1.25 !important;
   font-variant-numeric: tabular-nums;
 }
-html[data-theme="dark"] body[data-erp] #rcEstimateForm .rc-og-after-save-summary,
 html[data-theme="dark"] body[data-erp] #customerSaleForm .rb-og-summary-banner,
 html[data-theme="dark"] body[data-erp] #oldGoldPanel .rb-og-modal-formula {
   background: #232b26 !important;
@@ -728,75 +394,7 @@ html[data-theme="dark"] body[data-erp] #oldGoldPanel .rb-og-modal-formula {
   color: #f2eee5 !important;
 }
 
-/* Uniform 13.5px Typography across ALL Estimation, Quotation & Sales Entry modules (matching previous v2.12.37 standard) */
-html body[data-erp] #rcEstimateForm,
-html body[data-erp] #rcEstimateForm .rc-quote-top-card,
-html body[data-erp] #rcEstimateForm .rc-quote-top-card label,
-html body[data-erp] #rcEstimateForm .rc-quote-top-card input,
-html body[data-erp] #rcEstimateForm .rc-quote-top-card select,
-html body[data-erp] #rcEstimateForm .rc-quote-top-card button,
-html body[data-erp] #rcEstimateForm .rc-quote-top-card .muted,
-html body[data-erp] #rcEstimateForm .rc-quote-top-card .pill,
-html body[data-erp] #rcEstimateForm .rc-quote-mode-section,
-html body[data-erp] #rcEstimateForm .rc-quote-mode-title,
-html body[data-erp] #rcEstimateForm .rc-quote-mode-section button,
-html body[data-erp] #rcEstimateForm .rc-quote-mode-section input,
-html body[data-erp] #rcEstimateForm .rc-quote-mode-section select,
-html body[data-erp] #rcEstimateForm .rc-quote-mode-section label,
-html body[data-erp] #rcEstimateForm #rcQuoteManualCard div,
-html body[data-erp] #rcEstimateForm #rcQuoteManualCard label,
-html body[data-erp] #rcEstimateForm #rcQuoteManualCard input,
-html body[data-erp] #rcEstimateForm #rcQuoteManualCard select,
-html body[data-erp] #rcEstimateForm #rcQuoteTable,
-html body[data-erp] #rcEstimateForm #rcQuoteTable th,
-html body[data-erp] #rcEstimateForm #rcQuoteTable td,
-html body[data-erp] #rcEstimateForm #rcQuoteTable td::before,
-html body[data-erp] #rcEstimateForm #rcQuoteTable input,
-html body[data-erp] #rcEstimateForm #rcQuoteTable select,
-html body[data-erp] #rcEstimateForm #rcQuoteTable .rc-q-ratetax,
-html body[data-erp] #rcEstimateForm #rcQuoteTable .rc-q-lineamount,
-html body[data-erp] #rcEstimateForm .rc-quote-items-head button,
-html body[data-erp] #rcEstimateForm .rc-pos-pill,
-html body[data-erp] #rcEstimateForm .rc-pos-pill *,
-html body[data-erp] #rcEstimateForm .rc-old-gold-btn,
-html body[data-erp] #rcEstimateForm .rc-old-gold-title,
-html body[data-erp] #rcEstimateForm .rc-old-gold-badge,
-html body[data-erp] #rcEstimateForm .rc-old-gold-hint,
-html body[data-erp] #rcEstimateForm .rc-og-form-status,
-html body[data-erp] #rcEstimateForm .rc-og-label-text,
-html body[data-erp] #rcEstimateForm .rc-og-input,
-html body[data-erp] #rcEstimateForm .rc-og-btn,
-html body[data-erp] #rcEstimateForm .rc-adj-card-title,
-html body[data-erp] #rcEstimateForm .rc-adj-card-val,
-html body[data-erp] #rcEstimateForm .rc-adj-label,
-html body[data-erp] #rcEstimateForm .rc-adj-input,
-html body[data-erp] #rcEstimateForm .rc-pos-payment-title,
-html body[data-erp] #rcEstimateForm .rc-pos-header-total,
-html body[data-erp] #rcEstimateForm .rc-pos-header-total b,
-html body[data-erp] #rcEstimateForm .rc-pos-header-paid,
-html body[data-erp] #rcEstimateForm .rc-pos-header-paid b,
-html body[data-erp] #rcEstimateForm .rc-pos-split-btn,
-html body[data-erp] #rcEstimateForm .rc-pos-labels-row span,
-html body[data-erp] #rcEstimateForm .rc-pos-row input,
-html body[data-erp] #rcEstimateForm .rc-pos-row select,
-html body[data-erp] #rcEstimateForm .rc-totals span,
-html body[data-erp] #rcEstimateForm .rc-totals b,
-html body[data-erp] #rcEstimateForm .rc-notes-wrap,
-html body[data-erp] #rcEstimateForm .rc-notes-wrap label,
-html body[data-erp] #rcEstimateForm .rc-notes-wrap span,
-html body[data-erp] #rcEstimateForm .rc-notes-wrap input,
-html body[data-erp] #rcEstimateForm #rcBalanceBox .rc-balance-title,
-html body[data-erp] #rcEstimateForm #rcBalanceBox .rc-bal-lbl,
-html body[data-erp] #rcEstimateForm #rcBalanceBox .rc-bal-item b,
-html body[data-erp] #rcEstimateForm .rc-actions button,
-html body[data-erp] #rcEstimateForm .rc-actions button span,
-html body[data-erp] .rc-quotation-history,
-html body[data-erp] .rc-quotation-history .rc-section-title span,
-html body[data-erp] .rc-quotation-history table th,
-html body[data-erp] .rc-quotation-history table td,
-html body[data-erp] .rc-quotation-history table td b,
-html body[data-erp] .rc-quotation-history button,
-html body[data-erp] .rc-quotation-history .pill,
+/* Uniform 13.5px Typography across Sales Entry & shared panels */
 html body[data-erp] #customerSaleForm .rb-field > span,
 html body[data-erp] #customerSaleForm .rb-field label,
 html body[data-erp] #customerSaleForm .rb-account-grid input,
@@ -833,12 +431,12 @@ html body[data-erp] #customerSaleForm .rb-balance-breakdown span,
 html body[data-erp] #customerSaleForm .rb-balance-breakdown b,
 html body[data-erp] .rb-tabs > button,
 html body[data-erp] .rb-bill-actions button,
-html body[data-erp] .rc-actions button,
+html body[data-erp] .rc-actions button:not(.gl-icon-act),
 html body[data-erp] .rb-sales-history table th,
 html body[data-erp] .rb-sales-history table td,
 html body[data-erp] .rb-sales-history input,
 html body[data-erp] .rb-sales-history select,
-html body[data-erp] .rb-sales-history button {
+html body[data-erp] .rb-sales-history button:not(.gl-icon-act) {
   font-size: 13.5px !important;
   font-weight: 550 !important;
   line-height: 1.25 !important;
@@ -852,22 +450,14 @@ html body[data-erp] #app .panel select,
 html body[data-erp] #app .panel textarea,
 html body[data-erp] #app .panel table th,
 html body[data-erp] #app .panel table td,
-html body[data-erp] #app .panel button:not(.rc-pos-pill):not(.rb-adjustment-grid > button):not(.rc-pos-split-btn):not(.rc-actions button):not(.rb-bill-actions button) {
+html body[data-erp] #app .panel button:not(.rc-pos-pill):not(.rb-adjustment-grid > button):not(.rc-pos-split-btn):not(.rc-actions button):not(.rb-bill-actions button):not(.gl-icon-act):not(.rc-quote-mode-btn):not(.rc-quote-scan-tab):not(.rc-mtab):not(.rc-tag-remove) {
   font-size: 13.5px !important;
   line-height: 1.25 !important;
 }
 
-html body[data-erp] #rcEstimateForm h2,
-html body[data-erp] .rc-quotation-history h2,
 html body[data-erp] #app .panel h2 {
   font-size: 15px !important;
   font-weight: 600 !important;
-}
-
-html body[data-erp] #rcEstimateForm .rc-pos-pill {
-  min-height: 36px !important;
-  height: auto !important;
-  padding: 6px 8px !important;
 }
 
 html body[data-erp] #customerSaleForm .rb-adjustment-grid > button {
@@ -879,56 +469,11 @@ html body[data-erp] #customerSaleForm .rb-adjustment-grid > button {
   text-overflow: clip !important;
 }
 
-html body[data-erp] #rcEstimateForm .rc-actions button,
 html body[data-erp] .rb-bill-actions button,
-html body[data-erp] .rc-actions button {
+html body[data-erp] .rc-actions button:not(.gl-icon-act) {
   min-height: 40px !important;
   padding: 6px 8px !important;
   white-space: nowrap !important;
-}
-
-@media screen and (max-width:760px){
-  html body[data-erp] #rcEstimateForm .rc-pos-pills-bar {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 6px !important;
-  }
-  html body[data-erp] #rcEstimateForm #rcQuoteTable.rc-quote-table tr.rc-quote-row > td.rc-q-cell-ratetax {
-    align-self: end !important;
-    display: flex !important;
-    flex-direction: row !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    min-height: 36px !important;
-    height: auto !important;
-    padding: 4px 8px !important;
-    margin: 0 !important;
-  }
-  html body[data-erp] #rcEstimateForm #rcQuoteTable.rc-quote-table tr.rc-quote-row > td.rc-q-cell-ratetax::before {
-    margin: 0 !important;
-  }
-  html body[data-erp] #rcEstimateForm .rc-pos-payment-total-wrap {
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto !important;
-    align-items: stretch !important;
-    gap: 6px !important;
-  }
-  html body[data-erp] #rcEstimateForm .rc-pos-header-total,
-  html body[data-erp] #rcEstimateForm .rc-pos-header-paid {
-    height: auto !important;
-    min-height: 42px !important;
-    padding: 5px 8px !important;
-  }
-  html body[data-erp] #rcEstimateForm .rc-pos-split-btn {
-    width: auto !important;
-    min-width: 64px !important;
-    height: auto !important;
-    min-height: 42px !important;
-    padding: 5px 9px !important;
-  }
-  html body[data-erp] #rcEstimateForm .rc-actions {
-    grid-template-columns: 0.82fr 0.82fr 1.4fr 0.96fr !important;
-    gap: 5px !important;
-  }
 }
 
 /* v2.16.1: Purchase Inward typography & mobile label fit */

@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.21.8';
-  const CURRENT_BUILD = 'goldleaf-shell-v2480';
+  const CURRENT_VERSION = '2.21.10';
+  const CURRENT_BUILD = 'goldleaf-shell-v2482';
   const CURRENT_DATE = '04 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
 
@@ -40,9 +40,31 @@
 
   const GL_RELEASES = [
     {
-      version: '2.21.7',
+      version: '2.21.10',
       date: '04 Dec 2026',
       tag: 'Current',
+      category: 'Estimation & Billing',
+      title: 'Estimation 2C+ Accordion Full Cleanup & Responsive Website/Mobile Cutover',
+      notes: [
+        'Removed legacy pre-2C+ Estimation cards, bulky headers, duplicate Old Gold banners, and overriding CSS rules in entry-compact/retail-mobile-polish.',
+        'Applied complete 2C+ Accordion collapsible pills/drawers, compact Totals grid, emerald Net Payable bar, and circular icon-only action buttons across Desktop Split-Pane & Mobile (Light/Dark).',
+        'Verified Quotation History single-line rows, 80mm thermal slip printout, and complete Accounts/Reports isolation until Estimate conversion.'
+      ]
+    },
+    {
+      version: '2.21.9',
+      date: '04 Dec 2026',
+      tag: 'Previous',
+      category: 'Purchases & Reports',
+      title: 'Filtered purchase totals and linked stock lots',
+      notes: [
+        'Purchase history shows totals for matching entries and protects linked stock lots from deletion or financial edits.'
+      ]
+    },
+    {
+      version: '2.21.7',
+      date: '04 Dec 2026',
+      tag: 'Previous',
       category: 'Estimation & Billing',
       title: 'Estimation 2C+ Accordion Polish, Multi-Tab Draft Persistence & Excess Conversion Sync',
       notes: [

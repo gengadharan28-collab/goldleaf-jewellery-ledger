@@ -1,18 +1,15 @@
 {
-  "version": "2.21.9",
-  "build": "goldleaf-shell-v2481",
+  "version": "2.21.10",
+  "build": "goldleaf-shell-v2482",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Filtered purchase totals and linked stock lots",
+  "title": "Estimation 2C+ Accordion Full Cleanup & Responsive Website/Mobile Cutover",
   "highlights": [
-    "Purchase history shows totals for matching entries. Linked stock lots protect their source purchase from deletion or financial edits.",
-    "Purchase verification, workbook export and supplier register columns",
-    "Auto-expands collapsed accordion or meta sections if required customer/date/rate fields need attention on Save, View, or Print",
-    "Preserves full draft state across Multi-Customer Counter Tabs and caps converted Excess Return amounts cleanly so Sales, Accounts, Cashbook, and Reports stay 100% accurate",
-    "Review filtered purchases by item or date, export CSV and open the print or PDF preview.",
-    "Filter Purchase history by counter, product and product group"
+    "Removed legacy pre-2C+ Estimation cards, bulky headers, duplicate Old Gold banners, and overriding CSS rules across Desktop & Mobile",
+    "Applied complete 2C+ Accordion drawers, circular icon-only buttons, compact Totals grid, and emerald Net Payable bar in Light & Dark modes",
+    "Preserved Purchase totals & linked stock lots (v2.21.9) and Accounts/Cashbook/Reports isolation until Estimate conversion"
   ]
 }
