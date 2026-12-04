@@ -698,6 +698,57 @@ function rpReadDirectReturn(form,base){
     refundReceived:rbRound(n(f.refundReceived.value)),refundMethod:f.refundMethod.value,refundAccount:f.refundAccount.value,
     basis:'amount',goldCredit:0,silverCredit:0};
 }
+const RP_RETURNED_TAG_STATUS='Returned to supplier';
+function rpReturnTagCandidates(sourceId,itemId,returnId){
+  const source=rpDocs('purchase').find(doc=>doc.id===sourceId);
+  const item=source?.items?.find(row=>row.id===itemId);
+  if(!item)return [];
+  const normalize=value=>String(value||'').trim().toLowerCase();
+  const lotNames=new Set(rpDocs('retail-lot').filter(lot=>lot.purchaseId===sourceId).map(lot=>normalize(lot.entryNo)).filter(Boolean));
+  return rpDocs('retail-tagging').filter(tag=>
+    lotNames.has(normalize(tag.lotEntry))&&normalize(item.product)===normalize(tag.product)
+    &&normalize(item.metal||'Gold')===normalize(tag.metalType||tag.metal||'Gold')
+    &&!tag.soldBySaleId&&((tag.status||'In stock')==='In stock'||returnId&&tag.supplierReturnId===returnId)
+  );
+}
+function rpReturnTaggedWeight(tags){
+  return rbGrams(tags.reduce((sum,tag)=>sum+n(tag.netWeight??(n(tag.grossWeight)-n(tag.lessWeight))),0));
+}
+window.rpFillTaggedReturnWeight=function(button){
+  const f=button.form.elements;
+  const tags=rpReturnTagCandidates(f.sourceId.value,f.sourceItemId.value,f.id.value);
+  const codes=f.returnTags.value.split(/[;,\n]+/).map(code=>code.trim().toLowerCase()).filter(Boolean);
+  const chosen=tags.filter(tag=>codes.includes(String(tag.tagCode||'').trim().toLowerCase()));
+  if(!codes.length||chosen.length!==codes.length)return say('Enter distinct, available tag codes from this item’s purchase lot.');
+  f.returnQuantity.value=rpReturnTaggedWeight(chosen).toFixed(3);
+  rpReturnCalc(button.form,true);
+  rbMarkDirty(button.form);
+};
+function rpCheckReturnTags(doc){
+  const codes=doc.returnTagCodes||[];
+  if(!codes.length)return '';
+  const tags=rpReturnTagCandidates(doc.sourceId,doc.sourceItemId,doc.id);
+  const chosen=codes.map(code=>tags.find(tag=>String(tag.tagCode||'').trim().toLowerCase()===code));
+  if(chosen.some(tag=>!tag)||new Set(chosen).size!==chosen.length)return 'Choose distinct, available tags for the original purchase item.';
+  const first=doc.returnLines?.[0]||doc;
+  if(Math.abs(rpReturnTaggedWeight(chosen)-n(first.returnWeight))>.0005)return 'Return net weight must match the selected whole tags.';
+  doc.returnTagIds=chosen.map(tag=>tag.id);
+  return '';
+}
+function rpSyncReturnTags(voucher){
+  if(voucher.kind!=='purchase-return')return;
+  const selected=new Set(voucher.returnTagIds||[]);
+  const now=new Date().toISOString();
+  for(const tag of rpDocs('retail-tagging')){
+    if(selected.has(tag.id)){
+      Object.assign(tag,{status:RP_RETURNED_TAG_STATUS,supplierReturnId:voucher.id,updatedAt:now});
+    }else if(tag.supplierReturnId===voucher.id){
+      tag.status='In stock';
+      tag.updatedAt=now;
+      delete tag.supplierReturnId;
+    }
+  }
+}
 function rpReturnView(doc={},kind){
   const source=rpDocs().find(x=>x.id===doc.sourceId);
   const direct=kind==='purchase-return'&&doc.returnMode==='direct';
@@ -707,6 +758,7 @@ function rpReturnView(doc={},kind){
     +'<label class="rb-field rb-wide"><span>Original purchase *</span><select name="sourceId" required onchange="rpReturnItems(this.form)">'+rpSourcesOptions(kind,doc.sourceId,doc.supplierId)+'</select></label>'
     +'<label class="rb-field rb-wide"><span>Original item *</span><select name="sourceItemId" required onchange="rpReturnCalc(this.form,true)">'+(source?(source.items||[]).map(x=>'<option value="'+x.id+'" '+(x.id===doc.sourceItemId?'selected':'')+'>'+esc(x.product)+'</option>').join(''):'<option value="">Select an original purchase</option>')+'</select></label>'
     +rbInput('Quantity / net grams to return *','returnQuantity',(doc.returnLines?.[0]||doc).returnQuantity||(doc.returnLines?.[0]||doc).returnWeight||'','number','required min=".001" step="any" oninput="rpReturnCalc(this.form,true)"')
+    +(kind==='purchase-return'?'<label>Whole tag codes · first item<input name="returnTags" value="'+esc((doc.returnTagCodes||[]).join(', '))+'" placeholder="Separate multiple tag codes with commas"></label><button type="button" onclick="rpFillTaggedReturnWeight(this)">Use tag weight</button>':'')
     +rbInput('Return credit · ₹ *','creditAmount',(doc.returnBaseFirstCredit??(doc.returnLines?.[0]||doc).creditAmount)||'','number','min="0" step=".01" required')
     +(kind==='purchase-return'?'<div class="rb-wide" id="rpExtraReturns">'+(doc.returnLines||[]).slice(1).map(line=>rpExtraReturnRow(source,line)).join('')+'</div><button type="button" onclick="rpAddReturnLine(this.form)">＋ Add return item</button>':'')
     +'</div></fieldset>'
@@ -1030,6 +1082,7 @@ function rpReadDocument(form){
   if(['purchase-return','old-return'].includes(kind)){
     const sourceId=f.sourceId.value,sourceItemId=f.sourceItemId.value,limit=rpReturnLimit(sourceId,sourceItemId,id),quantity=n(f.returnQuantity.value),ratio=limit?.originalQuantity>0?quantity/limit.originalQuantity:0,weight=limit?.byQty?0:quantity,pure=limit?.item?n(limit.item.payablePure)*ratio:0;
     const first=Object.assign({},base,{sourceId,sourceItemId,returnQuantity:limit?.byQty?quantity:0,returnWeight:weight,creditAmount:rbRound(n(f.creditAmount.value)),refundReceived:rbRound(n(f.refundReceived.value)),refundMethod:f.refundMethod?.value||'Cash',refundAccount:f.refundAccount?.value||'',goldCredit:limit?.source.basis==='metal'&&limit.item.metal==='Gold'?rbGrams(pure):0,silverCredit:limit?.source.basis==='metal'&&limit.item.metal==='Silver'?rbGrams(pure):0,product:limit?.item.product||'',reason:f.reason.value.trim(),basis:limit?.source.basis||'amount'});
+    if(kind==='purchase-return')first.returnTagCodes=(f.returnTags?.value||'').split(/[;,\n]+/).map(code=>code.trim().toLowerCase()).filter(Boolean);
     const extra=[...form.querySelectorAll('[data-extra-return]')];
     const returnRoundMode=f.returnRoundMode?.value||'none';
     if([f.returnCgst,f.returnSgst,f.returnIgst].some(field=>field?.value!==undefined&&field.value!=='')){
@@ -1195,12 +1248,14 @@ function rpValidate(d){
       if(d.creditAmount<=0||d.refundReceived<0||d.refundReceived>d.creditAmount)return 'Refund cannot exceed the direct return credit.';
       return '';
     }
+    const tagError=rpCheckReturnTags(d);
+    if(tagError)return tagError;
     if(d.kind==='purchase-return'&&d.returnLines?.length){
       const seen=new Set();
       for(const line of d.returnLines){
         if(seen.has(line.sourceItemId))return 'Select each original item only once.';
         seen.add(line.sourceItemId);
-        const error=rpValidate({...d,...line,returnLines:null,returnTax:null,refundReceived:0});
+        const error=rpValidate({...d,...line,returnLines:null,returnTax:null,returnTagCodes:[],returnTagIds:[],refundReceived:0});
         if(error)return error;
       }
       return d.refundReceived<0||d.refundReceived>d.creditAmount+.01?'Refund cannot exceed the return credit.':'';
@@ -1413,6 +1468,7 @@ window.rpReturnItems=function(form){
   form.querySelector('#rpExtraReturns')?.replaceChildren();
   form.elements.returnQuantity.value='';
   form.elements.creditAmount.value='';
+  if(form.elements.returnTags)form.elements.returnTags.value='';
   rpRecalc(form);
 };
 window.rpReturnCalc=function(form,fill=false){
@@ -1430,6 +1486,7 @@ window.rpSaveDocument=function(event){
   const index=db.retailDocuments.findIndex(x=>x.id===d.id);
   if(index<0)db.retailDocuments.push(d);
   else db.retailDocuments[index]=d;
+  rpSyncReturnTags(d);
   rpEdit='';save();render();say(rpSection+' saved to the shop ledger.');
 };
 
@@ -1738,6 +1795,7 @@ function rpDocumentModel(d){
   if(kind==='payment'&&d.paymentPurpose==='advance'&&d.direction==='paid'&&['money','mixed'].includes(d.paymentMode)){
     totals.push(['Advance already allocated',rateMoney(rpAdvanceUsed(d))],['Advance remaining',rateMoney(rpAdvanceAvailable(d)),true]);
   }
+  if(d.returnTagCodes?.length)totals.push(['Tags returned to supplier',d.returnTagCodes.join(', ')]);
   return {
     kind: 'purchase',
     retail: true,
@@ -1782,6 +1840,7 @@ function rpVoucherDependencyError(doc){
   return '';
 }
 function rpRemoveActiveVoucher(doc){
+  rpSyncReturnTags({...doc,returnTagIds:[]});
   if(!Array.isArray(db.deletedRetailDocumentIds))db.deletedRetailDocumentIds=[];
   if(!db.deletedRetailDocumentIds.includes(String(doc.id)))db.deletedRetailDocumentIds.push(String(doc.id));
   db.retailDocuments=db.retailDocuments.filter(x=>x.id!==doc.id);

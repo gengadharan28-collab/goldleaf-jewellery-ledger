@@ -216,7 +216,7 @@ window.rvRenderTagInventoryPanel = function(rows) {
     + '<label>To<input type="date" value="' + esc(rvTagListTo) + '" onchange="rvTagListTo=this.value;rvRefreshStockHub()"></label>'
     + '<label>Group<select onchange="rvTagListGroup=this.value;rvRefreshStockHub()">' + rvOptions(groups, rvTagListGroup, 'All Groups') + '</select></label>'
     + '<label>Metal<select onchange="rvTagListMetal=this.value;rvRefreshStockHub()">' + rvOptions(['Gold','Silver','Platinum','Other'], rvTagListMetal, 'All Metals') + '</select></label>'
-    + '<label>Status<select onchange="rvTagListStatus=this.value;rvRefreshStockHub()">' + rvOptions(['In stock','Reserved','Sold','Removed'], rvTagListStatus, 'All Status') + '</select></label>'
+    + '<label>Status<select onchange="rvTagListStatus=this.value;rvRefreshStockHub()">' + rvOptions(['In stock','Reserved','Sold','Removed','Returned to supplier'], rvTagListStatus, 'All Status') + '</select></label>'
     + '<button type="button" onclick="rvTagListSearch=rvTagListFrom=rvTagListTo=rvTagListGroup=rvTagListMetal=rvTagListStatus=\'\';rvRefreshStockHub()">Reset</button>'
     + '</div>'
     + (filtered.length ? '<div class="rv-table-wrap"><table class="rv-table"><thead><tr><th><input type="checkbox" title="Select all" onchange="rvToggleSelectAllTags(this.checked)"></th>'
@@ -248,6 +248,7 @@ window.rvBulkUpdateTagStatus = function() {
   const st = document.getElementById('rvBulkStatusSel')?.value;
   if (!st) return say('Choose a target status first.');
   if (!rvSelectedTagIds.size) return say('Select at least one tag.');
+  if(rcDocs('retail-tagging').some(tag=>rvSelectedTagIds.has(tag.id)&&tag.supplierReturnId))return say('Deselect tags already returned to a supplier.');
   let count = 0;
   const now = new Date().toISOString();
   for (const t of rcDocs('retail-tagging')) {
@@ -261,6 +262,7 @@ window.rvBulkMoveTagCounter = function() {
   const val = String(document.getElementById('rvBulkCounterIn')?.value || '').trim();
   if (!val) return say('Enter a Counter or Tray name to move selected tags.');
   if (!rvSelectedTagIds.size) return say('Select at least one tag.');
+  if(rcDocs('retail-tagging').some(tag=>rvSelectedTagIds.has(tag.id)&&tag.supplierReturnId))return say('Deselect tags already returned to a supplier.');
   let count = 0;
   const now = new Date().toISOString();
   for (const t of rcDocs('retail-tagging')) {
@@ -1089,6 +1091,7 @@ window.rvSyncSoldTags = function(previous, sale) {
   const before = new Set((previous?.invoiceItems || []).map(x => String(x.tagCode || '').toLowerCase()).filter(Boolean));
   const now = new Set((sale?.invoiceItems || []).map(x => String(x.tagCode || '').toLowerCase()).filter(Boolean));
   for (const tag of rcDocs('retail-tagging')) {
+    if(tag.supplierReturnId)continue;
     const code = String(tag.tagCode || '').toLowerCase();
     if (now.has(code)) {
       tag.status = 'Sold'; tag.soldBySaleId = sale.id; tag.soldBillNo = sale.documentNo; tag.soldAt = sale.when; tag.updatedAt = new Date().toISOString();
