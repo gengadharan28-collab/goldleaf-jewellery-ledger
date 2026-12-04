@@ -39,7 +39,7 @@
       --shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; background: var(--bg); color: var(--ink); font-size: 12px; line-height: 1.35; -webkit-font-smoothing: antialiased; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; background: var(--bg); color: var(--ink); font-size: 13.5px; line-height: 1.4; -webkit-font-smoothing: antialiased; }
     .wrap { max-width: 1180px; margin: 0 auto; padding: 8px; }
     .tabular { font-variant-numeric: tabular-nums; }
     .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
@@ -51,12 +51,14 @@
     .ico-btn svg, .ico-sm svg, .ico-lg svg { width: 15px; height: 15px; display: block; fill: #ffffff !important; stroke: none; }
     .ico-btn:hover { transform: translateY(-1px) scale(1.06); filter: brightness(1.1); box-shadow: 0 4px 10px rgba(0,0,0,0.26); }
     .ico-btn:active { transform: scale(0.95); }
+    .ico-mini { width: 18px !important; height: 18px !important; border-width: 0; box-shadow: 0 1px 3px rgba(0,0,0,0.18); }
+    .ico-mini svg { width: 11px !important; height: 11px !important; }
     @media (max-width: 760px) {
-      .ico-btn, .ico-sm, .ico-lg { width: 26px; height: 26px; }
-      .ico-btn svg, .ico-sm svg, .ico-lg svg { width: 14px; height: 14px; }
+      .ico-btn, .ico-sm, .ico-lg { width: 28px; height: 28px; }
+      .ico-btn svg, .ico-sm svg, .ico-lg svg { width: 15px; height: 15px; }
     }
-    body.preview-mobile .ico-btn, body.preview-mobile .ico-sm, body.preview-mobile .ico-lg { width: 26px; height: 26px; }
-    body.preview-mobile .ico-btn svg, body.preview-mobile .ico-sm svg, body.preview-mobile .ico-lg svg { width: 14px; height: 14px; }
+    body.preview-mobile .ico-btn, body.preview-mobile .ico-sm, body.preview-mobile .ico-lg { width: 28px; height: 28px; }
+    body.preview-mobile .ico-btn svg, body.preview-mobile .ico-sm svg, body.preview-mobile .ico-lg svg { width: 15px; height: 15px; }
     .c-em { background: #059669; }
     .c-dark { background: #0d6b45; }
     .c-slate { background: #334155; }
@@ -100,54 +102,60 @@
     .ctab .x { width: 16px; height: 16px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; color: var(--muted); }
     .ctab .x:hover { background: rgba(220,38,38,.16); color: #dc2626; }
 
-    /* Compact Form Inputs */
-    button, input, select { font-family: inherit; font-size: 12px; color: var(--ink); }
-    .inp { padding: 4px 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: var(--ink); outline: none; width: 100%; height: 29px; min-width: 0; }
+    /* Compact Form Inputs (Matches Published Site Font Sizes on Mobile & Website) */
+    button, input, select { font-family: inherit; font-size: 13px; color: var(--ink); }
+    .inp { padding: 5px 9px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: var(--ink); outline: none; width: 100%; height: 34px; min-width: 0; font-size: 13px; }
     .inp:focus { border-color: var(--gold); }
-    .lbl { display: block; font-size: 9.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 2px; }
-    .lbl-row { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-bottom: 2px; }
-    .pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+    .lbl { display: block; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.02em; margin-bottom: 3px; line-height: 1.2; }
+    .lbl-row { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-bottom: 3px; min-height: 19px; }
+    .lbl-row .lbl { margin-bottom: 0; }
+    .og-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: end; }
+    .og-field { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
+    .og-field .lbl { min-height: 19px; display: flex; align-items: center; }
+    @media (max-width: 760px) { .og-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 7px; } }
+    body.preview-mobile .og-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 7px; }
+    .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
     .pill-gold { background: var(--gold-soft); color: var(--gold); border: 1px solid var(--gold-line); }
     .pill-em { background: rgba(5, 150, 105, 0.14); color: var(--em-bright); border: 1px solid rgba(5, 150, 105, 0.35); }
     .seg { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--sub); border: 1px solid var(--line); gap: 2px; }
-    .seg button { border: 0; background: transparent; padding: 4px 10px; border-radius: 7px; font-weight: 700; cursor: pointer; color: var(--muted); font-size: 11px; display: inline-flex; align-items: center; gap: 4px; }
+    .seg button { border: 0; background: transparent; padding: 5px 11px; border-radius: 7px; font-weight: 700; cursor: pointer; color: var(--muted); font-size: 12.5px; display: inline-flex; align-items: center; gap: 4px; }
     .seg button.active { background: #0f4c32; color: #fff; }
-    .seg button svg { width: 12px; height: 12px; }
+    .seg button svg { width: 13px; height: 13px; }
 
     /* Grids */
     .cust-grid { display: grid; grid-template-columns: 1.2fr 0.9fr auto; gap: 7px; align-items: center; }
-    .grid-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 6px; }
-    .flex-inp { display: flex; gap: 2px; }
-    .flex-inp select { width: 42px; padding: 1px 2px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); height: 29px; font-size: 10.5px; }
+    .grid-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 7px; align-items: end; }
+    .flex-inp { display: flex; gap: 3px; }
+    .flex-inp select { width: 46px; padding: 1px 3px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); height: 34px; font-size: 12px; flex-shrink: 0; }
 
     /* Desktop Items Table + Mobile Aligned Micro-Cards */
     .tbl-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
-    th { text-align: left; padding: 5px 7px; background: var(--sub); color: var(--muted); font-size: 10px; text-transform: uppercase; border-bottom: 1px solid var(--line); white-space: nowrap; }
-    td { padding: 5px 7px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th { text-align: left; padding: 6px 7px; background: var(--sub); color: var(--muted); font-size: 11px; text-transform: uppercase; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    td { padding: 6px 7px; border-bottom: 1px solid var(--line); vertical-align: middle; }
     .r { text-align: right; }
     .c { text-align: center; }
-    .mini-inp { height: 24px; padding: 1px 4px; font-size: 11px; border-radius: 5px; border: 1px solid var(--line); background: var(--card); text-align: right; }
-    .tfoot-row td { background: var(--sub); font-weight: 800; border-top: 1.5px solid var(--line); border-bottom: 0; padding: 6px 7px; }
+    .mini-inp { height: 28px; padding: 2px 5px; font-size: 12.5px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); text-align: right; }
+    .tfoot-row td { background: var(--sub); font-weight: 800; border-top: 1.5px solid var(--line); border-bottom: 0; padding: 7px; font-size: 13px; }
     .mob-items { display: none; }
-    .mob-item-card { padding: 8px 10px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+    .mob-item-card { padding: 9px 10px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 7px; font-size: 13px; }
     .mob-item-card:last-child { border-bottom: 0; }
     .mob-item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-    .mob-item-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
-    .mob-item-grid .mini-inp { width: 100%; height: 26px; text-align: center; font-weight: 700; }
+    .mob-item-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .mob-item-grid .mini-inp { width: 100%; height: 30px; text-align: center; font-weight: 700; font-size: 12.5px; }
 
     /* Adjustment Pills (Wrapped Cleanly so Old, Return, Chit, GST, Paid, Discount are ALL visible!) */
-    .adj-bar { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
-    .adj-pill { padding: 5px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--sub); font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .adj-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .adj-pill { padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--sub); font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
     .adj-pill.on { background: rgba(5,150,105,.14); border-color: var(--em-bright); color: var(--em-bright); }
     .adj-pill.has { background: var(--amber-bg); border-color: var(--gold-line); color: var(--amber-ink); }
-    .adj-drawer { margin-top: 7px; padding: 9px; border-radius: 9px; background: var(--sub); border: 1px solid var(--line); }
+    .adj-drawer { margin-top: 8px; padding: 10px; border-radius: 10px; background: var(--sub); border: 1px solid var(--line); }
     .adj-drawer.og { background: var(--amber-bg); border-color: var(--gold-line); }
 
     /* Totals & Balance */
-    .totals-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 8px 10px; background: var(--sub); border: 1px solid var(--line); border-radius: 9px; }
-    .totals-grid .tk { font-size: 9.5px; color: var(--muted); display: block; text-transform: uppercase; font-weight: 700; }
-    .totals-grid .tv { font-size: 13px; font-weight: 800; display: block; margin-top: 1px; }
+    .totals-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; padding: 9px 11px; background: var(--sub); border: 1px solid var(--line); border-radius: 9px; }
+    .totals-grid .tk { font-size: 11px; color: var(--muted); display: block; text-transform: uppercase; font-weight: 700; }
+    .totals-grid .tv { font-size: 14.5px; font-weight: 800; display: block; margin-top: 2px; }
     .bal-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; border-radius: 10px; margin-top: 7px; }
     .pay-row { display: grid; grid-template-columns: 1fr 0.85fr 1fr 26px; gap: 5px; align-items: center; }
 
@@ -438,34 +446,34 @@
           <button id="p-disc" class="adj-pill has" onclick="openAdj('disc')">🏷️ Disc (<b class="sum-disc-pos">₹500</b>) ▾</button>
         </div>
 
-        <!-- OLD GOLD DRAWER (ICON-ONLY BUTTONS) -->
+        <!-- OLD GOLD DRAWER (PIXEL-ALIGNED 2-COL MOBILE / 4-COL DESKTOP) -->
         <div id="d-og" class="adj-drawer og" style="display:none">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap">
-            <b style="color:var(--amber-ink);font-size:11.5px">Old Gold Exchange <span id="ogEditBadge" class="pill pill-em" style="display:none">Editing</span></b>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap">
+            <b style="color:var(--amber-ink);font-size:13px">Old Gold Exchange <span id="ogEditBadge" class="pill pill-em" style="display:none">Editing</span></b>
             <div class="ico-bar">
-              <button class="ico-btn ico-sm c-dark" onclick="saveOg()" title="Save Old Gold" aria-label="Save Old Gold" data-ico="save"></button>
-              <button class="ico-btn ico-sm c-em" onclick="editLatestOg()" title="Edit Saved Old Gold" aria-label="Edit Old Gold" data-ico="edit"></button>
-              <button class="ico-btn ico-sm c-gold" onclick="addAnotherOg()" title="Add Another Old Gold Item" aria-label="Add Old Gold" data-ico="plus"></button>
-              <button class="ico-btn ico-sm c-red" onclick="clearOgForm()" title="Clear Old Gold Form" aria-label="Clear" data-ico="close"></button>
+              <button class="ico-btn c-dark" onclick="saveOg()" title="Save Old Gold" aria-label="Save Old Gold" data-ico="save"></button>
+              <button class="ico-btn c-em" onclick="editLatestOg()" title="Edit Saved Old Gold" aria-label="Edit Old Gold" data-ico="edit"></button>
+              <button class="ico-btn c-gold" onclick="addAnotherOg()" title="Add Another Old Gold Item" aria-label="Add Old Gold" data-ico="plus"></button>
+              <button class="ico-btn c-red" onclick="clearOgForm()" title="Clear Old Gold Form" aria-label="Clear" data-ico="close"></button>
             </div>
           </div>
-          <div class="grid-auto">
-            <div>
-              <div class="lbl-row"><span class="lbl">Type</span><button class="ico-btn c-em" onclick="createOgType()" title="Create New Type" data-ico="plus"></button></div>
+          <div class="og-grid">
+            <div class="og-field">
+              <div class="lbl-row"><span class="lbl">Type</span><button class="ico-btn ico-mini c-em" onclick="createOgType()" title="Create New Type" data-ico="plus"></button></div>
               <select id="ogType" class="inp"></select>
             </div>
-            <div><label class="lbl">Weight (g)</label><input id="ogWt" type="number" step="0.001" value="5.100" class="inp tabular" oninput="recalcOg()" /></div>
-            <div><label class="lbl">Less</label><div class="flex-inp"><select id="ogLT" onchange="recalcOg()"><option value="g">g</option><option value="%">%</option></select><input id="ogLess" type="number" step="0.001" value="0.200" class="inp tabular" oninput="recalcOg()" /></div></div>
-            <div><label class="lbl">Net Wt</label><input id="ogNet" readonly class="inp tabular" value="4.900" /></div>
-            <div>
-              <div class="lbl-row"><span class="lbl">Pure ₹/g</span><select id="ogPureSrc" style="font-size:9.5px;border:1px solid var(--gold-line);border-radius:4px;background:var(--card)" onchange="onOgPureSrc()"><option value="rateBook">Book</option><option value="cashRate">Cash</option></select></div>
+            <div class="og-field"><label class="lbl">Weight (g)</label><input id="ogWt" type="number" step="0.001" value="5.100" class="inp tabular" oninput="recalcOg()" /></div>
+            <div class="og-field"><label class="lbl">Less</label><div class="flex-inp"><select id="ogLT" onchange="recalcOg()"><option value="g">g</option><option value="%">%</option></select><input id="ogLess" type="number" step="0.001" value="0.200" class="inp tabular" oninput="recalcOg()" /></div></div>
+            <div class="og-field"><label class="lbl">Net Wt</label><input id="ogNet" readonly class="inp tabular" value="4.900" /></div>
+            <div class="og-field">
+              <div class="lbl-row"><span class="lbl">Pure ₹/g</span><select id="ogPureSrc" style="font-size:10.5px;height:19px;border:1px solid var(--gold-line);border-radius:4px;background:var(--card)" onchange="onOgPureSrc()"><option value="rateBook">Book</option><option value="cashRate">Cash</option></select></div>
               <input id="ogPure" type="number" value="9760" class="inp tabular" oninput="recalcOg()" />
             </div>
-            <div><label class="lbl">Touch %</label><input id="ogTouch" type="number" step="0.1" value="91.6" class="inp tabular" oninput="recalcOg()" /></div>
-            <div><label class="lbl">Amount ₹</label><input id="ogAmt" readonly class="inp tabular" style="font-weight:800;color:var(--amber-ink)" value="43806" /></div>
-            <div><label class="lbl">Remarks</label><input id="ogRem" class="inp" value="Old 22K Chain" /></div>
+            <div class="og-field"><label class="lbl">Touch %</label><input id="ogTouch" type="number" step="0.1" value="91.6" class="inp tabular" oninput="recalcOg()" /></div>
+            <div class="og-field"><label class="lbl">Amount ₹</label><input id="ogAmt" readonly class="inp tabular" style="font-weight:800;color:var(--amber-ink)" value="43806" /></div>
+            <div class="og-field"><label class="lbl">Remarks</label><input id="ogRem" class="inp" value="Old 22K Chain" /></div>
           </div>
-          <div id="ogSavedWrap" style="margin-top:7px"></div>
+          <div id="ogSavedWrap" style="margin-top:8px"></div>
         </div>
 
         <!-- SALES RETURN DRAWER -->
