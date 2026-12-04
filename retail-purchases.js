@@ -1588,6 +1588,11 @@ function rpDocumentModel(d){
       rows=rpPurchaseReturnBreakdown(d).map(line=>[source?.documentNo||d.sourceId,line.product,line.hsn||'—',line.returnQuantity||'—',fmt(line.gross),fmt(line.stone),fmt(line.returnWeight),rateMoney(line.rate),rateMoney(line.making),line.gstRate,rateMoney(line.creditAmount),fmt(line.goldCredit),fmt(line.silverCredit)]);
     }
     totals=[['Reason',d.reason||'—'],...(kind==='purchase-return'?rpReturnSourceTaxRows(d):[]),...(d.returnRoundMode&&d.returnRoundMode!=='none'?[['Voucher round-off',rateMoney(d.returnRoundOff)]]:[]),['Supplier refund received',rateMoney(d.refundReceived)],['Unsettled rupee return credit',rateMoney(n(d.creditAmount)-n(d.refundReceived)),true]];
+  } else if(kind==='payment'&&d.paymentMode==='apply-advance'){
+    const {advance,bill}=rpAdvanceReferences(d);
+    heads=['Supplier advance reference','Applied to bill','Cash advance allocated'];
+    rows=[[advance,bill,rateMoney(d.advanceAmount)]];
+    totals=[['New cash / bank payment',rateMoney(0)],['Cash advance allocated',rateMoney(d.advanceAmount),true]];
   } else if(kind==='payment'){
     heads=['Entry type','Direction','Method','Reference','Cash / bank ₹','Amount balance credit ₹','Gold credit g','Silver credit g'];
     rows=(d.collections?.length?d.collections:[{method:'Metal',amount:0,reference:d.reference}]).map((x,i)=>[d.paymentMode,d.direction,x.method,x.reference||'—',rateMoney(x.amount),i===0?rateMoney(d.amountCredit):'—',i===0?fmt(d.goldCredit):'—',i===0?fmt(d.silverCredit):'—']);
@@ -1611,16 +1616,13 @@ function rpDocumentModel(d){
     const applied=rpBillCashApplied(d);
     totals.push(['Supplier payments applied',rateMoney(applied)],['Return credit applied',rateMoney(rpBillReturnCredit(d))],['Remaining bill amount',rateMoney(rpBillRemainingAmount(d)),true]);
   }
-  if(d.paymentMode==='apply-advance'){
-    const {advance,bill}=rpAdvanceReferences(d);
-    totals.push(['Supplier advance reference',advance],['Applied to bill',bill],['Cash advance allocated',rateMoney(d.advanceAmount),true]);
-  } else if(kind==='payment'&&d.paymentPurpose==='advance'&&d.direction==='paid'&&['money','mixed'].includes(d.paymentMode)){
+  if(kind==='payment'&&d.paymentPurpose==='advance'&&d.direction==='paid'&&['money','mixed'].includes(d.paymentMode)){
     totals.push(['Advance already allocated',rateMoney(rpAdvanceUsed(d))],['Advance remaining',rateMoney(rpAdvanceAvailable(d)),true]);
   }
   return {
     kind: 'purchase',
     retail: true,
-    title: RP_SECTIONS[RP_KINDS.indexOf(kind)].toUpperCase() + ' VOUCHER',
+    title: d.paymentMode==='apply-advance'?'SUPPLIER ADVANCE ALLOCATION VOUCHER':RP_SECTIONS[RP_KINDS.indexOf(kind)].toUpperCase() + ' VOUCHER',
     entityLabel: 'Supplier / Seller',
     entityName: supplier.name || 'Shop conversion',
     entityDetails: [supplier.address, supplier.city, supplier.phone, supplier.gst?'GSTIN: '+supplier.gst:''].filter(Boolean).join(' · '),
