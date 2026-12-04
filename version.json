@@ -1,13 +1,14 @@
 {
-  "version": "2.21.13",
-  "build": "goldleaf-shell-v2485",
+  "version": "2.21.14",
+  "build": "goldleaf-shell-v2486",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Zero-Blink Mode Switch, Realtime Cloud Delta Sync, Single Customer Search & Complete Dark Mode",
+  "title": "Supplier register filters and display columns",
   "highlights": [
+    "Search suppliers, filter individual fields and choose which columns to display.",
     "Replaced full-page re-renders on Tag / Manual / Multi switching with smooth in-place CSS transitions, and eliminated unnecessary background sync & access-check re-renders",
     "Unified the Customer field into a single type-ahead autocomplete input (by Name or Phone, no separate dropdown) with duplicate customer name & phone prevention",
     "Applied uniform 14.5px normal-weight (no bold) typography across Desktop & Mobile, fixed Mobile Pure ₹/g clipping, darkened Saved Old Gold & Chit panels completely, and aligned Conversion Analysis Net Weight"
