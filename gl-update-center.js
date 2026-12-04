@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.21.6';
-  const CURRENT_BUILD = 'goldleaf-shell-v2478';
+  const CURRENT_VERSION = '2.21.7';
+  const CURRENT_BUILD = 'goldleaf-shell-v2479';
   const CURRENT_DATE = '04 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
 
@@ -40,9 +40,31 @@
 
   const GL_RELEASES = [
     {
-      version: '2.21.0',
+      version: '2.21.7',
       date: '04 Dec 2026',
       tag: 'Current',
+      category: 'Estimation & Billing',
+      title: 'Estimation 2C+ Accordion Polish, Multi-Tab Draft Persistence & Excess Conversion Sync',
+      notes: [
+        'Auto-expands collapsed accordion or meta panels if required customer/date/rate fields need attention on Save, View, or Print.',
+        'Preserves complete draft state (items, Old Gold, GST, discount, round-off, collections, excess return mode) across Multi-Customer Counter Tabs and keeps dark-mode totals high-contrast.',
+        'Caps converted overpaid estimation collections cleanly on Retail Sales conversion while recording Excess Return details so Sales, Accounts, Cashbook, and Reports stay 100% accurate.'
+      ]
+    },
+    {
+      version: '2.21.6',
+      date: '04 Dec 2026',
+      tag: 'Previous',
+      category: 'Purchases & Reports',
+      title: 'Purchase detail and date reports + counter/product filters',
+      notes: [
+        'Added Purchase detail/date reports, CSV export, print/PDF preview, and Purchase history filters by counter, product, and product group.'
+      ]
+    },
+    {
+      version: '2.21.0',
+      date: '04 Dec 2026',
+      tag: 'Previous',
       category: 'Estimation & Billing',
       title: 'Estimation 2C+ Accordion, Multi-Customer Tabs, Website Splitter & Excess Return Mode',
       notes: [

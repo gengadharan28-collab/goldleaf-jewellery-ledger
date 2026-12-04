@@ -1918,9 +1918,31 @@ function rcQuoteItemValid(x){
   return hasWeight || hasPieceAmount;
 }
 
+function rcRevealInvalidFields(form){
+  if(!form) return;
+  for(const accId of ['rcAccCust','rcAccItems','rcAccPay']){
+    const acc = document.getElementById(accId);
+    if(acc && acc.classList.contains('rc-acc-collapsed')){
+      const hasInvalid = [...acc.querySelectorAll('input,select,textarea')].some(el => el.willValidate && !el.checkValidity());
+      if(hasInvalid){
+        acc.classList.remove('rc-acc-collapsed');
+        if(window.rcEstAccState) window.rcEstAccState[accId] = false;
+        const c = document.getElementById(accId + '_caret');
+        if(c) c.textContent = '▾';
+      }
+    }
+  }
+  const metaDrawer = document.getElementById('rcV2cMetaDrawer');
+  if(metaDrawer && metaDrawer.classList.contains('hidden')){
+    const hasInvalid = [...metaDrawer.querySelectorAll('input,select,textarea')].some(el => el.willValidate && !el.checkValidity());
+    if(hasInvalid) metaDrawer.classList.remove('hidden');
+  }
+}
+
 window.rcSaveEstimate = function(e){
   e.preventDefault();
   const f = e.target;
+  rcRevealInvalidFields(f);
   if(!f.reportValidity()) return;
   const d = rcEstimateRead(f);
   if(!d.customerId || !d.items.length || d.items.some(x => !rcQuoteItemValid(x))){
@@ -1939,6 +1961,14 @@ window.rcSaveEstimate = function(e){
   rcOldGoldEditId = '';
   rcOldGoldFormLocked = false;
   rcOldGoldSyncedQuoteId = null;
+  if(Array.isArray(window.rcQuoteTabs)){
+    const activeTab = window.rcQuoteTabs.find(t => t.id === window.rcQuoteActiveTabId);
+    if(activeTab){
+      activeTab.draft = null; activeTab.editId = null; activeTab.items = []; activeTab.ogItems = [];
+      const idx = window.rcQuoteTabs.indexOf(activeTab) + 1;
+      activeTab.label = 'Customer ' + idx;
+    }
+  }
   let cloudSave;
   try{ cloudSave = save(); }
   catch(err){ cloudSave = Promise.reject(err); }
@@ -2041,6 +2071,7 @@ function rcQuoteModel(q){
 
 window.rcViewEstimate = function(forcedTemplate=null){
   const f = document.getElementById('rcEstimateForm');
+  rcRevealInvalidFields(f);
   if(!f?.reportValidity()) return;
   const q = rcEstimateRead(f);
   if(!q.customerId || q.items.some(x=>!rcQuoteItemValid(x))){
@@ -2062,6 +2093,7 @@ window.rcViewSavedEstimate = function(id, forcedTemplate=null){
 window.rcPrintEstimate = function(forcedTemplate){
   const f = document.getElementById('rcEstimateForm');
   if(!f) return say('Open a quotation first.');
+  rcRevealInvalidFields(f);
   const q = rcEstimateRead(f);
   if(!q.customerId || !q.items?.length || q.items.some(x=>!rcQuoteItemValid(x))){
     f.reportValidity?.();
@@ -2220,37 +2252,45 @@ window.rcConvert = function(id){
         }
       }
     }
-    if(Array.isArray(q.collections) && q.collections.length > 0){
+    const netCap = Math.max(0, rbRound(q.amount));
+    const hasExcess = n(q.collectedAmount) > netCap && netCap >= 0;
+    const exAmt = hasExcess ? rbRound(n(q.collectedAmount) - netCap) : 0;
+    const exNote = hasExcess ? ('Excess ' + rateMoney(exAmt) + ' (' + (q.excessReturnMethod || 'Cash') + (q.excessReturnReference ? ': ' + q.excessReturnReference : '') + ')') : '';
+    const cappedCollections = hasExcess
+      ? [{ method: (q.collections?.[0]?.method || q.collectedMethod || 'Cash'), amount: netCap, reference: [q.collectedReference || ('Quote ' + q.documentNo), exNote].filter(Boolean).join(' · ') }]
+      : q.collections;
+    const cappedTotal = hasExcess ? netCap : n(q.collectedAmount);
+    if(Array.isArray(cappedCollections) && cappedCollections.length > 0){
       const cBox = f.querySelector('#rbCollections');
       if(cBox && typeof rbCollectionRow === 'function'){
-        cBox.innerHTML = q.collections.map(c => rbCollectionRow(c)).join('');
+        cBox.innerHTML = cappedCollections.map(c => rbCollectionRow(c)).join('');
       }
       const dirAmt = f.querySelector('#rbDirectAmount');
-      if(dirAmt) dirAmt.value = q.collectedAmount;
+      if(dirAmt) dirAmt.value = cappedTotal;
       const dirMeth = f.querySelector('#rbDirectMethod');
-      if(dirMeth && q.collections[0]) dirMeth.value = q.collections[0].method;
+      if(dirMeth && cappedCollections[0]) dirMeth.value = cappedCollections[0].method;
       const dirRef = f.querySelector('#rbDirectRef');
-      if(dirRef) dirRef.value = q.collectedReference || ('Advance from Quote ' + q.documentNo);
+      if(dirRef) dirRef.value = cappedCollections[0]?.reference || q.collectedReference || ('Advance from Quote ' + q.documentNo);
       const totIn = f.querySelector('#rbTotalCollectedInput');
-      if(totIn) totIn.value = q.collectedAmount;
-    } else if(n(q.collectedAmount) > 0){
+      if(totIn) totIn.value = cappedTotal;
+    } else if(cappedTotal > 0){
       const cRow = f.querySelector('#rbCollections .rb-collection-row');
       if(cRow){
         const amtIn = cRow.querySelector('[data-collection="amount"]');
-        if(amtIn) amtIn.value = q.collectedAmount;
+        if(amtIn) amtIn.value = cappedTotal;
         const methSel = cRow.querySelector('[data-collection="method"]');
         if(methSel && q.collectedMethod) methSel.value = q.collectedMethod;
         const refIn = cRow.querySelector('[data-collection="reference"]');
         if(refIn) refIn.value = q.collectedReference || ('Advance from Quote ' + q.documentNo);
       }
       const dirAmt = f.querySelector('#rbDirectAmount');
-      if(dirAmt) dirAmt.value = q.collectedAmount;
+      if(dirAmt) dirAmt.value = cappedTotal;
       const dirMeth = f.querySelector('#rbDirectMethod');
       if(dirMeth && q.collectedMethod) dirMeth.value = q.collectedMethod;
       const dirRef = f.querySelector('#rbDirectRef');
       if(dirRef) dirRef.value = q.collectedReference || ('Advance from Quote ' + q.documentNo);
       const totIn = f.querySelector('#rbTotalCollectedInput');
-      if(totIn) totIn.value = q.collectedAmount;
+      if(totIn) totIn.value = cappedTotal;
     }
     if(Array.isArray(q.salesReturnItems) && q.salesReturnItems.length > 0 && typeof window.glSetContextSalesReturns === 'function'){
       window.glSetContextSalesReturns(f, q.salesReturnItems);
@@ -4412,12 +4452,27 @@ window.settingsView = function(){
     if (next.draft && !next.editId) {
       const f = document.getElementById('rcEstimateForm');
       if (f) {
-        if (f.elements.documentNo && next.draft.documentNo) f.elements.documentNo.value = next.draft.documentNo;
-        if (f.elements.customerId && next.draft.customerId) f.elements.customerId.value = next.draft.customerId;
-        if (f.elements.discount && next.draft.discount) f.elements.discount.value = next.draft.discount;
-        if (f.elements.notes && next.draft.notes) f.elements.notes.value = next.draft.notes;
-        if (f.elements.excessReturnMethod && next.draft.excessReturnMethod) f.elements.excessReturnMethod.value = next.draft.excessReturnMethod;
-        if (f.elements.excessReturnReference && next.draft.excessReturnReference) f.elements.excessReturnReference.value = next.draft.excessReturnReference;
+        const d = next.draft;
+        if (f.elements.documentNo && d.documentNo) f.elements.documentNo.value = d.documentNo;
+        if (f.elements.when && d.when) f.elements.when.value = d.when;
+        if (f.elements.validUntil && d.validUntil) f.elements.validUntil.value = d.validUntil;
+        if (f.elements.goldRate && d.goldRate !== undefined) f.elements.goldRate.value = d.goldRate;
+        if (f.elements.reference && d.reference !== undefined) f.elements.reference.value = d.reference;
+        if (f.elements.customerId && d.customerId) f.elements.customerId.value = d.customerId;
+        if (f.elements.chitMappingId && d.chitMappingId !== undefined) f.elements.chitMappingId.value = d.chitMappingId;
+        if (f.elements.discount && d.discount !== undefined) f.elements.discount.value = d.discount || '';
+        if (f.elements.roundMode && d.roundMode) f.elements.roundMode.value = d.roundMode;
+        if (f.elements.gstEnabled) f.elements.gstEnabled.checked = !!d.gstEnabled;
+        if (f.elements.notes && d.notes !== undefined) f.elements.notes.value = d.notes;
+        if (f.elements.excessReturnMethod && d.excessReturnMethod) f.elements.excessReturnMethod.value = d.excessReturnMethod;
+        if (f.elements.excessReturnReference && d.excessReturnReference !== undefined) f.elements.excessReturnReference.value = d.excessReturnReference;
+        if (f.elements.salesReturnItemsJson && Array.isArray(d.salesReturnItems)) {
+          f.elements.salesReturnItemsJson.value = JSON.stringify(d.salesReturnItems);
+        }
+        const cList = document.getElementById('rcCollectionsList');
+        if (cList && Array.isArray(d.collections) && d.collections.length && typeof rcCollectionRow === 'function') {
+          cList.innerHTML = d.collections.map(c => rcCollectionRow(c)).join('');
+        }
         if (typeof rcRecalc === 'function') rcRecalc();
       }
     }
