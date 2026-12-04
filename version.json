@@ -1,17 +1,15 @@
 {
-  "version": "2.23.1",
-  "build": "goldleaf-shell-v2502",
+  "version": "2.23.2",
+  "build": "goldleaf-shell-v2503",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Supplier Payment History controls",
+  "title": "Print Routing Grid Fix, Dark Print Cards & Full-Width Tag Barcode Cell",
   "highlights": [
-    "Filter Payment History by date, method, account or direction, and page through the results.",
-    "Added per-shop Admin Print Routing (Auto / Browser 80mm / Universal Local Print Bridge with installed Windows printer detector) while preserving Sri Renuka Citizen CT-D150 end-to-end 80mm output.",
-    "Eliminated the HTTP 403 background cloud-pull loop, duplicate post-hydrate refresh re-render, premature 250ms boot curtain teardown, and APK webview focus curtain flashes.",
-    "Tightened Desktop Estimation Tag mode (compact Tag input & fixed-width table columns for Tag, Gross Wt, Stone Wt, Net Wt) and Micro-Card spacing on Mobile.",
-    "Preserved Purchase ornament filtering & PDF report export (2.22.7), Payment History preview fix (2.22.5), Cash advance allocation voucher (2.22.4), and Vue 3 KeepAlive Multi-Customer Tabs."
+    "Fixed Shop Printer Routing grid overlap in Settings and styled all Print Settings cards for Dark Theme.",
+    "Expanded Desktop Estimation Tag column so full barcodes show without truncation, and fixed Totals weight unit clipping.",
+    "Added per-shop Admin Print Routing (Auto / Browser 80mm / Universal Local Print Bridge) keeping Sri Renuka Citizen CT-D150 exact, eliminated background 403 polling loops and boot flashes, and preserved Supplier Payment History controls (2.23.1)."
   ]
 }

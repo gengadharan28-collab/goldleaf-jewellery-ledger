@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.23.1';
-  const CURRENT_BUILD = 'goldleaf-shell-v2502';
+  const CURRENT_VERSION = '2.23.2';
+  const CURRENT_BUILD = 'goldleaf-shell-v2503';
   const CURRENT_DATE = '04 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
 
@@ -40,9 +40,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.23.1',
+      version: '2.23.2',
       date: '04 Dec 2026',
       tag: 'Current',
+      category: 'Print & Smooth UI',
+      title: 'Print Routing Layout Grid, Dark Print Cards & Crisp Tag Row Alignment',
+      notes: [
+        'Fixed overlap in Settings Shop Printer Routing grid and darkened Print Settings panels in Dark Theme.',
+        'Expanded Estimation Tag column width so full barcode tags display cleanly and fixed Totals g-weight descender clipping.',
+        'Cached shop profile lookups on 403/RLS responses to stop repeated background shop queries.'
+      ]
+    },
+    {
+      version: '2.23.1',
+      date: '04 Dec 2026',
+      tag: 'Previous',
       category: 'Purchase',
       title: 'Supplier Payment History controls',
       notes: ['Filter by payment, creation or update date, payment method, account or voucher direction.']

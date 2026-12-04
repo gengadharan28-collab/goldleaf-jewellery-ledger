@@ -96,7 +96,7 @@ function pdfConfig(mode=pdfMode()){
 async function pdfLoadProfile(){
   if(!client||!session||!goldleafContext?.shop_id||pdfProfileLoading||pdfProfileShop===goldleafContext.shop_id)return;
   pdfProfileLoading=true;const shopId=goldleafContext.shop_id;
-  try{const {data,error}=await client.from('goldleaf_shops').select('shop_name,address,phone,gst_number').eq('id',shopId).single();if(!error&&goldleafContext?.shop_id===shopId){pdfProfile=data;pdfProfileShop=shopId;if(page==='Settings'&&!v2HasFocusedEdit()&&!document.getElementById('pdfSettingsForm')?.dataset.dirty)render();}}catch{}finally{pdfProfileLoading=false;}
+  try{const {data,error}=await client.from('goldleaf_shops').select('shop_name,address,phone,gst_number').eq('id',shopId).single();if(goldleafContext?.shop_id===shopId){pdfProfileShop=shopId;if(!error){pdfProfile=data;if(page==='Settings'&&!v2HasFocusedEdit()&&!document.getElementById('pdfSettingsForm')?.dataset.dirty)render();}}}catch{}finally{pdfProfileLoading=false;}
 }
 
 const pdfPreviousMerge=window.v2MergeCloudLedgers;
@@ -184,7 +184,7 @@ function pdfSettingsPanel(){
     +'<fieldset class="pdf-thermal-settings">'
     +'<legend>Shop Printer Routing (80mm Thermal + Separate A4)</legend>'
     +'<p class="hint">Scoped exclusively to this shop login (Sri Renuka CT-D150 &amp; multi-brand 80mm + A4 setup). A4/A5 bills print directly to your A4 printer; configure your shop’s 80mm thermal route below.</p>'
-    +'<div class="grid">'
+    +'<div class="pdf-printer-routing-grid">'
     +'<label class="field">80mm Thermal Print Mode<select name="thermalPrintMode">'
     +'<option value="auto" '+((c.thermalPrintMode||'auto')==='auto'?'selected':'')+'>Auto (Use Bridge if running, else Browser 80mm · Recommended)</option>'
     +'<option value="browser" '+(c.thermalPrintMode==='browser'?'selected':'')+'>Browser System Print (Any 80mm Brand · No Helper Needed)</option>'
@@ -195,8 +195,8 @@ function pdfSettingsPanel(){
     +'<option value="citizen-ctd150" '+(c.thermalDriverProfile==='citizen-ctd150'?'selected':'')+'>Citizen CT-D150 (72mm Fixed 279mm Form)</option>'
     +'<option value="universal-thermal" '+(c.thermalDriverProfile==='universal-thermal'?'selected':'')+'>Universal 80mm / 58mm (Epson, TVS, Rugtek, Posiflex, Star)</option>'
     +'</select></label>'
-    +'<label class="field">Thermal Printer Name (Windows)<div style="display:flex;gap:6px"><input name="thermalPrinterName" id="glThermalPrinterInput" list="glInstalledPrintersList" value="'+esc(c.thermalPrinterName||'')+'" placeholder="e.g. CITIZEN CT-D150 or EPSON TM-T82" style="flex:1;min-width:0"><button type="button" onclick="window.glDetectShopPrinters&&glDetectShopPrinters()" title="Load installed printers from local print bridge">↻ Detect</button></div><datalist id="glInstalledPrintersList"></datalist></label>'
-    +pdfSettingField('A4 / Laser Printer Label (Reference)','a4PrinterName',c.a4PrinterName||'','','placeholder="e.g. HP LaserJet / Canon (Browser Print)"')
+    +'<label class="field">Thermal Printer Name (Windows)<div style="display:flex;gap:6px;width:100%;min-width:0"><input name="thermalPrinterName" id="glThermalPrinterInput" list="glInstalledPrintersList" value="'+esc(c.thermalPrinterName||'')+'" placeholder="e.g. CITIZEN CT-D150 or EPSON TM-T82" style="flex:1;min-width:0;width:100%"><button type="button" style="flex-shrink:0;white-space:nowrap" onclick="window.glDetectShopPrinters&&glDetectShopPrinters()" title="Load installed printers from local print bridge">↻ Detect</button></div><datalist id="glInstalledPrintersList"></datalist></label>'
+    +pdfSettingField('A4 / Laser Printer Label (Reference)','a4PrinterName',c.a4PrinterName||'','','placeholder="e.g. HP LaserJet / Canon (Browser Print)" style="width:100%;min-width:0"')
     +'</div>'
     +'<p class="hint" id="glPrinterDetectStatus" style="margin-top:4px"></p>'
     +'</fieldset>'
@@ -1505,6 +1505,19 @@ pdfStyle.textContent=PDF_DOCUMENT_CSS+`
 .pdf-preview-pill.active{background:#18392a;color:#fff;border-color:#18392a}
 .pdf-preview-warning{padding:7px 10px;border-radius:6px;background:#fffbeb;border:1px solid #f59e0b;color:#92400e;font-size:12px;font-weight:600}
 .pdf-preview-modal iframe{flex:1;width:100%;min-height:0;border:1px solid #ddd;background:#fff;border-radius:6px}
+.pdf-printer-routing-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;align-items:end;margin-top:8px}
+.pdf-printer-routing-grid .field{min-width:0}
+html[data-theme="dark"] .pdf-settings-subhead h3,html[data-theme="dark"] .pdf-thermal-settings legend,html[data-theme="dark"] .pdf-toggles-fieldset legend,html[data-theme="dark"] .pdf-bank-settings legend,html[data-theme="dark"] .pdf-gst-settings legend{color:#eef3f0}
+html[data-theme="dark"] .pdf-choice{background:#1b2320;border-color:#33403a;color:#eef3f0}
+html[data-theme="dark"] .pdf-choice.selected{background:#232c25;border-color:#d1b078}
+html[data-theme="dark"] .pdf-choice b{color:#f5f2eb}
+html[data-theme="dark"] .pdf-choice small{color:#b9c2bc}
+html[data-theme="dark"] .pdf-mini{background:#141b18;border-color:#695b3f}
+html[data-theme="dark"] .pdf-mini i{border-color:#26322d;background:repeating-linear-gradient(#1b2420 0 10px,#28342f 11px 12px)}
+html[data-theme="dark"] .pdf-toggles-fieldset,html[data-theme="dark"] .pdf-thermal-settings,html[data-theme="dark"] .pdf-bank-settings,html[data-theme="dark"] .pdf-gst-settings{background:#18201d;border-color:#313d37;color:#eef3f0}
+html[data-theme="dark"] .pdf-preview-toolbar{background:#1a2420;border-color:#313d37}
+html[data-theme="dark"] .pdf-preview-pill{background:#242e2a;color:#eef3f0;border-color:#3d4b44}
+html[data-theme="dark"] .pdf-preview-pill.active{background:#10b981;color:#052e16;border-color:#10b981}
 @media(max-width:850px){
   .pdf-choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .pdf-toggle-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
