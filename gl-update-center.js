@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.21.11';
-  const CURRENT_BUILD = 'goldleaf-shell-v2483';
+  const CURRENT_VERSION = '2.21.12';
+  const CURRENT_BUILD = 'goldleaf-shell-v2484';
   const CURRENT_DATE = '04 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
 
@@ -40,9 +40,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.21.11',
+      version: '2.21.12',
       date: '04 Dec 2026',
       tag: 'Current',
+      category: 'Estimation & Reports',
+      title: 'Estimation 14.5px Typography, Uniform Round Icons, Mobile Dark Mode & Reports Sync',
+      notes: [
+        'Enforced uniform 14.5px font size across all Estimation / Quotation inputs, labels, tables, totals, pills, and Quotation History on Website & Mobile.',
+        'Kept Tag / Manual / Multi strictly aligned on one horizontal row with QR Scan & Add icons and standardized all action buttons into uniform 30px circles.',
+        'Fixed all mobile dark-mode white-box surfaces, 390px field clipping, clean New Customer Tab switching, and Estimation / Quotation Register & Conversion Analysis report queries.'
+      ]
+    },
+    {
+      version: '2.21.11',
+      date: '04 Dec 2026',
+      tag: 'Previous',
       category: 'Estimation & Billing',
       title: 'Exact 2C+ Accordion Parity (Unified Split-Pane Cards, Inline Chit & Mobile Micro-Cards)',
       notes: [

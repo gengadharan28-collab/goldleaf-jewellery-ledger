@@ -1,15 +1,15 @@
 {
-  "version": "2.21.11",
-  "build": "goldleaf-shell-v2483",
+  "version": "2.21.12",
+  "build": "goldleaf-shell-v2484",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Exact 2C+ Accordion Parity (Unified Split-Pane Cards, Inline Chit & Mobile Micro-Cards)",
+  "title": "Estimation 14.5px Typography, Uniform Round Icons, Mobile Dark Mode & Reports Sync",
   "highlights": [
-    "Replaced legacy nested panels and tall item cards with unified 2C+ Split-Pane cards matching the approved preview",
-    "Added inline Chit drawer inside Section 3, compact 4-col mobile item micro-cards, unified Totals grid, and emerald Net Payable bar",
-    "Verified Accounts, Cashbook, Sales & Reports isolation until Estimate conversion"
+    "Enforced uniform 14.5px typography across all Estimation / Quotation controls, tables, totals, and history on Website & Mobile",
+    "Aligned Tag / Manual / Multi tabs strictly inline with Scan & Add circular icons and standardized all Estimation & History action icons to uniform 30px circles",
+    "Eliminated mobile dark-mode white backgrounds, 390px input clipping, tab-switch confirmation prompts, and connected Quotation Register & Conversion reports to retail-estimate records"
   ]
 }

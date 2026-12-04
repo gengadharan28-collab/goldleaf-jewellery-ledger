@@ -2300,7 +2300,7 @@
         rows.push(['<b>Total ('+reps.length+' Repairs)</b>','','','','','','',fmt(totWt)+' g',rateMoney(totChg),rateMoney(totAdv),'<b>'+rateMoney(Math.max(0,totChg-totAdv))+'</b>','']);
         content = rarTable(['Date','Repair No','Delivery Date','Customer','Mobile','Ornament','Work / Defect','Gross Wt g','Est. Charges ₹','Advance ₹','Balance ₹','Status'], rows);
       } else if(name === 'Estimation / Quotation Register'){
-        const ests = docs('estimate').filter(e=>inRange(e.when||e.date||e.createdAt));
+        const ests = [...docs('retail-estimate'), ...docs('estimate')].filter((e, idx, arr) => arr.findIndex(x => x.id === e.id) === idx && inRange(e.when||e.date||e.createdAt));
         let totWt=0, totOg=0, totAmt=0;
         const rows = ests.map(e=>{
           const c = getCust(e.partyId||e.customerId), wt = n(e.weight||e.totalNetWt||(e.invoiceItems||e.items||[]).reduce((a,x)=>a+n(x.netWeight||x.weight),0));
@@ -2312,7 +2312,7 @@
         rows.push(['<b>Total ('+ests.length+' Quotations)</b>','','','','',fmt(totWt)+' g',rateMoney(totOg),'<b>'+rateMoney(totAmt)+'</b>','']);
         content = rarTable(['Date','Estimate No','Customer','Mobile','Items','Net Wt g','Old Gold Credit ₹','Quotation Value ₹','Status'], rows);
       } else {
-        const ests = docs('estimate').filter(e=>inRange(e.when||e.date||e.createdAt));
+        const ests = [...docs('retail-estimate'), ...docs('estimate')].filter((e, idx, arr) => arr.findIndex(x => x.id === e.id) === idx && inRange(e.when||e.date||e.createdAt));
         const conv = ests.filter(e=>e.convertedSaleId||e.status==='Converted');
         const pend = ests.filter(e=>!(e.convertedSaleId||e.status==='Converted'));
         const rows = [

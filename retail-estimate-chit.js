@@ -918,7 +918,7 @@ function rcQuoteItemRow(x={}, i=0){
     +'<td class="rc-q-cell-rate" data-label="Rate ₹/g"><input data-q="rate" type="number" min="0" step=".01" value="'+rateVal.toFixed(2)+'" oninput="rcQuoteRowCalc(this)"></td>'
     +'<td class="rc-q-cell-ratetax" data-label="Rate + GST"><span class="rc-q-ratetax">₹'+rateTax.toFixed(2)+'</span><input type="hidden" data-q="valueAdded" value="'+valAdded+'"><input type="hidden" data-q="pieces" value="'+pcs+'"></td>'
     +'<td class="rc-q-cell-amount" data-label="Line Amount"><b class="rc-q-lineamount">'+rateMoney(lineTotal)+'</b></td>'
-    +'<td class="rc-q-cell-remove" data-label=""><button type="button" class="rc-tag-remove" onclick="rcQuoteRemoveRow(this)" aria-label="Remove item">×</button></td>'
+    +'<td class="rc-q-cell-remove" data-label=""><button type="button" class="gl-icon-act danger rc-tag-remove" data-gl-ico="del" onclick="rcQuoteRemoveRow(this)" title="Remove item" aria-label="Remove item">🗑</button></td>'
     +'</tr>';
 }
 
@@ -1416,7 +1416,7 @@ function rcQuoteForm(){
     +'<div id="rcV2cMetaDrawer" class="rc-quote-meta-grid rc-v2c-meta-drawer hidden">'
     +'<div class="rc-quote-meta-card">'
     +'<label class="rc-quote-meta-lbl">Quotation No</label>'
-    +'<input name="documentNo" maxlength="60" value="'+esc(q?.documentNo||'Q-'+Date.now().toString(36).toUpperCase())+'" placeholder="Auto generated">'
+    +'<input name="documentNo" maxlength="60" value="'+esc(q?.documentNo||('Q-'+Date.now().toString(36).toUpperCase()+(window.rcQuoteTabs?.length>1?'-T'+window.rcQuoteTabs.length:'')))+'" placeholder="Auto generated">'
     +'</div>'
     +'<div class="rc-quote-meta-card">'
     +'<label class="rc-quote-meta-lbl">Date &amp; Time *</label>'
@@ -1437,7 +1437,7 @@ function rcQuoteForm(){
     +'</div>'
     +'</div>'
 
-    +'<div class="rc-acc-head" onclick="rcToggleEstAcc(\'rcAccItems\')"><span>2 · Items &amp; Entry Mode (<b id="rcAccItemsTotal">'+rateMoney(quoteSubtotal)+'</b>)</span><span id="rcAccItems_caret" class="rc-acc-caret">▾</span></div>'
+    +'<div class="rc-acc-head" onclick="rcToggleEstAcc(\'rcAccItems\')"><span>2 · Items &amp; Entry Mode · <span id="rcQuoteItemCount">'+items.length+' pcs</span> (<b id="rcAccItemsTotal">'+rateMoney(quoteSubtotal)+'</b>)</span><span id="rcAccItems_caret" class="rc-acc-caret">▾</span></div>'
     +'<div id="rcAccItems" class="rc-acc-body">'
     +'<div class="rc-v2c-mode-strip">'
     +'<div class="rc-quote-mode-head rc-v2c-mode-head">'
@@ -1446,8 +1446,7 @@ function rcQuoteForm(){
     +'<button type="button" class="rc-quote-mode-btn '+(rcQuoteMode==='manual'?'active':'')+'" onclick="rcSetQuoteMode(\'manual\')" role="tab" aria-selected="'+(rcQuoteMode==='manual')+'">✎ Manual</button>'
     +'<button type="button" class="rc-quote-mode-btn '+(rcQuoteMode==='multi'?'active':'')+'" onclick="rcSetQuoteMode(\'multi\')" role="tab" aria-selected="'+(rcQuoteMode==='multi')+'">📑 Multi</button>'
     +'</div>'
-    +'<div class="gl-icon-act-bar">'
-    +'<span id="rcQuoteItemCount" class="rc-v2c-item-cnt">'+items.length+' pcs</span>'
+    +'<div class="rc-v2c-mode-acts gl-icon-act-bar">'
     +'<button type="button" class="gl-icon-act" data-gl-ico="scan" onclick="openQrScannerForQuote()" title="Scan QR / Barcode" aria-label="Scan QR"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M2 4a2 2 0 0 1 2-2h4v2H4v4H2V4zm14-2h4a2 2 0 0 1 2 2v4h-2V4h-4V2zM2 16h2v4h4v2H4a2 2 0 0 1-2-2v-4zm18 4h-4v2h4a2 2 0 0 0 2-2v-4h-2v4zM5 8h4v4H5V8zm8 0h4v4h-4V8zm-8 6h4v4H5v-4zm8 0h4v4h-4v-4z"/></svg></button>'
     +'<button type="button" class="gl-icon-act primary" data-gl-ico="plus" onclick="rcQuoteAddRow({})" title="Add Blank Row" aria-label="Add Blank Row">＋</button>'
     +'</div>'
@@ -2769,7 +2768,7 @@ window.rcCollectionRow = function(c){
     + '<input type="number" class="rc-collection-amount rc-pos-amount-input" inputmode="decimal" placeholder="0.00" min="0" step="any" value="' + amount + '" oninput="rcRecalc()">'
     + '<select class="rc-collection-method rc-pos-method-select" onchange="rcRecalc()">' + methodOptions + '</select>'
     + '<input type="text" class="rc-collection-ref rc-pos-ref-input" placeholder="UPI / Cheque / Txn" value="' + esc(ref) + '" oninput="rcRecalc()">'
-    + '<button type="button" class="rc-collection-remove rc-pos-remove-btn" onclick="rcRemoveCollection(this)" title="Remove payment">✕</button>'
+    + '<button type="button" class="gl-icon-act danger rc-collection-remove rc-pos-remove-btn" data-gl-ico="close" onclick="rcRemoveCollection(this)" title="Remove payment" aria-label="Remove payment">✕</button>'
     + '</div>';
 };
 
@@ -4354,8 +4353,13 @@ window.settingsView = function(){
     const num = window.rcQuoteTabs.length + 1;
     window.rcQuoteTabs.push({ id, label: 'Customer ' + num, draft: null, editId: null, items: [], ogItems: [] });
     window.rcQuoteActiveTabId = id;
-    if (typeof rcResetEstimate === 'function') rcResetEstimate();
-    else render();
+    if (typeof rcEstimateEdit !== 'undefined') rcEstimateEdit = '';
+    if (typeof rcQuoteItemsCache !== 'undefined') rcQuoteItemsCache = [];
+    if (typeof rcOldGoldItems !== 'undefined') rcOldGoldItems = [];
+    if (typeof rcOldGoldEditId !== 'undefined') rcOldGoldEditId = '';
+    if (typeof rcOldGoldFormLocked !== 'undefined') rcOldGoldFormLocked = false;
+    if (typeof rcOldGoldSyncedQuoteId !== 'undefined') rcOldGoldSyncedQuoteId = '__tab_' + id;
+    render();
     if (typeof say === 'function') say('Opened new customer tab (Customer ' + num + ').');
   };
 
