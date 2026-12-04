@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.24.5';
-  const CURRENT_BUILD = 'goldleaf-shell-v2510';
+  const CURRENT_VERSION = '2.24.6';
+  const CURRENT_BUILD = 'goldleaf-shell-v2511';
   const CURRENT_DATE = '05 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
 
@@ -40,9 +40,17 @@
 
   const GL_RELEASES = [
     {
-      version: '2.24.5',
+      version: '2.24.6',
       date: '05 Dec 2026',
       tag: 'Current',
+      category: 'Purchase',
+      title: 'Purchase to Lot stock checks',
+      notes: ['Lot Entry imports eligible stock once and excludes fully returned items.']
+    },
+    {
+      version: '2.24.5',
+      date: '05 Dec 2026',
+      tag: 'Previous',
       category: 'Purchase',
       title: 'Direct supplier returns',
       notes: ['Enter a supplier return without an original bill, including amounts, GST, refunds, history and vouchers.']

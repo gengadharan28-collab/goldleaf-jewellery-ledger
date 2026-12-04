@@ -185,27 +185,42 @@ function rvLotList() {
     + '<div class="rv-filters"><label>Search<input type="search" value="' + esc(rvLotSearch) + '" onchange="rvLotSearch=this.value;rvLotRefresh()" placeholder="Entry no, ledger or product"></label><label>From date<input type="date" value="' + esc(rvLotFrom) + '" onchange="rvLotFrom=this.value;rvLotRefresh()"></label><label>To date<input type="date" value="' + esc(rvLotTo) + '" onchange="rvLotTo=this.value;rvLotRefresh()"></label><label>Status<select onchange="rvLotStatusFilter=this.value;rvLotRefresh()"><option value="">All</option><option ' + (rvLotStatusFilter === 'Open' ? 'selected' : '') + '>Open</option><option ' + (rvLotStatusFilter === 'Closed' ? 'selected' : '') + '>Closed</option></select></label><button type="button" onclick="rvLotSearch=rvLotFrom=rvLotTo=rvLotStatusFilter=\'\';rvLotHiddenCols.clear();rvLotRefresh()">Reset</button></div>'
     + tbl + '</section>';
 }
+function rvPurchaseLotAvailability(purchase,existingIds){
+  if(existingIds.has(purchase.id))return {message:'Lot already created'};
+  const items=purchase.items||[];
+  const remaining=items.map(item=>({item,limit:item.id?rpReturnLimit(purchase.id,item.id):null}));
+  if(remaining.some(({limit})=>limit&&limit.used.weight>0&&limit.available>0)){
+    return {message:'Partial return · record the remaining physical weight and pieces in Lot Entry'};
+  }
+  const eligible=remaining.filter(({limit})=>!limit||limit.available>0).map(({item})=>item);
+  return eligible.length?{items:eligible}:{message:'No stock remaining to import'};
+}
 window.rvOpenImportPurchaseToLot = function() {
   document.getElementById('rvImportPurchModal')?.remove();
   const purchases = (db.retailDocuments || []).filter(d => d && d.kind === 'purchase' && (d.items || []).length).sort((a, b) => String(b.when || b.createdAt || '').localeCompare(String(a.when || a.createdAt || '')));
   const existingIds = new Set(rvLots().map(l => l.purchaseId).filter(Boolean));
   const body = purchases.length
-    ? table(['Bill No', 'Date', 'Supplier', 'Items', 'Net g', 'Total ₹', 'Action'], purchases.map(p => {
+    ? table(['Bill No', 'Date', 'Supplier', 'Items', 'Remaining net g', 'Item subtotal ₹', 'Action'], purchases.map(p => {
         const sup = (db.retailSuppliers || []).find(s => s.id === p.supplierId)?.name || '—';
-        const imported = existingIds.has(p.id);
-        return ['<b>' + esc(p.documentNo || p.id.slice(0, 8)) + '</b>', esc(String(p.when || '').slice(0, 10)), esc(sup), (p.items || []).length, rvLotFixed(p.netWeight), rvLotMoney(p.totalAmount),
-          '<button type="button" class="' + (imported ? '' : 'primary') + '" onclick="rvApplyPurchaseToLot(\'' + esc(p.id) + '\')">' + (imported ? 'Import Again' : 'Create Lot') + '</button>'];
+        const available=rvPurchaseLotAvailability(p,existingIds);
+        const items=available.items||[];
+        return ['<b>' + esc(p.documentNo || p.id.slice(0, 8)) + '</b>', esc(String(p.when || '').slice(0, 10)), esc(sup),
+          items.length, rvLotFixed(items.reduce((sum,item)=>sum+rvLotNumber(item.netWeight),0)),
+          rvLotMoney(items.reduce((sum,item)=>sum+rvLotNumber(item.subtotal),0)),
+          available.message?esc(available.message):'<button type="button" class="primary" onclick="rvApplyPurchaseToLot(\''+esc(p.id)+'\')">Create Lot</button>'];
       }))
     : '<p class="empty">No saved Purchase Inward entries found yet.</p>';
-  document.body.insertAdjacentHTML('beforeend', rbModal('rvImportPurchModal', 'Import Purchase Inward to Lot Entry', '<p class="hint">Select a saved Purchase Inward bill to automatically create a Lot Entry with all items ready for tagging.</p>' + body));
+  document.body.insertAdjacentHTML('beforeend', rbModal('rvImportPurchModal', 'Import Purchase Inward to Lot Entry', '<p class="hint">Create a Lot Entry from the eligible items remaining on a purchase.</p>' + body));
   rbDialog('rvImportPurchModal');
 };
 window.rvApplyPurchaseToLot = function(purchaseId) {
-  const p = (db.retailDocuments || []).find(d => d && d.id === purchaseId);
+  const p = (db.retailDocuments || []).find(d => d && d.kind==='purchase' && d.id === purchaseId);
   if (!p) return say('Purchase entry not found.');
+  const available=rvPurchaseLotAvailability(p,new Set(rvLots().map(lot=>lot.purchaseId)));
+  if(available.message)return say(available.message);
   const sup = (db.retailSuppliers || []).find(s => s.id === p.supplierId)?.name || 'Supplier';
   const prods = rcDocs('retail-product');
-  const items = (p.items || []).map(it => {
+  const items = available.items.map(it => {
     const prod = prods.find(z => String(z.name || '').toLowerCase() === String(it.product || '').toLowerCase());
     return {
       group: it.productGroup || prod?.group || 'Gold',
@@ -221,8 +236,12 @@ window.rvApplyPurchaseToLot = function(purchaseId) {
   });
   const now = new Date().toISOString();
   const entryNo = 'LOT-' + String(p.documentNo || Date.now().toString(36)).replace(/[^A-Za-z0-9-]/g, '').slice(-10).toUpperCase();
+  const baseId='purchase-lot:'+p.id;
+  const deleted=new Set(db.deletedRetailDocumentIds||[]);
+  let lotId=baseId;
+  for(let revision=2;deleted.has(lotId);revision++)lotId=baseId+':'+revision;
   const lot = {
-    id: crypto.randomUUID(), kind: 'retail-lot', accountType: 'customer', purchaseId: p.id,
+    id: lotId, kind: 'retail-lot', accountType: 'customer', purchaseId: p.id,
     entryNo: rvLots().some(l => l.entryNo === entryNo) ? entryNo + '-' + Math.floor(Math.random() * 90 + 10) : entryNo,
     date: String(p.when || rvLotToday()).slice(0, 10), ledgerName: sup, entryType: 'By Product',
     rowCount: items.length, remarks: 'Imported from Purchase ' + (p.documentNo || ''), status: 'Open',

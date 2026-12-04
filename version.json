@@ -1,13 +1,14 @@
 {
-  "version": "2.24.5",
-  "build": "goldleaf-shell-v2510",
+  "version": "2.24.6",
+  "build": "goldleaf-shell-v2511",
   "releasedAt": "2026-12-05",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Direct supplier returns",
+  "title": "Purchase to Lot stock checks",
   "highlights": [
+    "Prevent duplicate lot imports and exclude fully returned stock.",
     "Enter a direct supplier return without an original Goldleaf bill.",
     "Cancel eligible purchase vouchers and view them from Show cancelled only.",
     "Add bill items by count and review references and creation dates in Bill History.",
