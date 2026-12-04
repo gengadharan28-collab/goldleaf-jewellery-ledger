@@ -1,15 +1,15 @@
 {
-  "version": "2.23.3",
-  "build": "goldleaf-shell-v2504",
+  "version": "2.24.0",
+  "build": "goldleaf-shell-v2505",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Zero-Loop Background Sync & High-Contrast Estimation Typography",
+  "title": "Switch Pill Compact Estimation UI & Zero-Flicker Sync",
   "highlights": [
-    "Eliminated the ~45s background pullCloud/render loop triggered by jewel_loan_enabled context mismatch across Desktop & Mobile (menu-open views stay rock solid with zero Q-... ID resets or nav remounts).",
-    "Persisted direct goldleaf_shop_ledgers 403 RLS skip per session and stable draft Quotation numbers.",
-    "Darkened Estimation & Quotation text, labels, placeholders, inputs, and table weights for crisp high-contrast readability."
+    "Applied the selected 1 · Switch Pill layout to Estimation / Quotation: crisp SVG icon toggle pills for Tag, Manual, and Multi with tight Search Tag bar spacing.",
+    "Merged Gross Total, Stone Total, Net Total, and Items Subtotal into one compact Left-Right 2-box summary bar, and packed all 8 bill totals into a single ultra-compact inline grid.",
+    "Preserved v2.23.3 zero-loop background sync (0 menu-open resets across Desktop & Mobile) and high-contrast dark Estimation typography."
   ]
 }

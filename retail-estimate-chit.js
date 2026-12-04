@@ -1,6 +1,6 @@
 // Retail-only estimation, product master, tagging and chit workflows.
 const RC_SECTIONS=['Bill','Sales Return','Receipt','Advance Amount','Metal Weight Advance'];
-const RC_VERSION='2.23.3';
+const RC_VERSION='2.24.0';
 let rcSection=RC_SECTIONS.includes(localStorage.getItem('goldleaf-retail-section'))&&localStorage.getItem('goldleaf-retail-section')!=='Sales Return'?localStorage.getItem('goldleaf-retail-section'):'Bill',rcChitTab='Group',rcProductEdit='',rcTagEdit='',rcEstimateEdit='';
 let rcOldGoldItems=[],rcOldGoldEditId='',rcOldGoldFormLocked=false,rcOldGoldSyncedQuoteId=null;
 
@@ -854,7 +854,10 @@ let rcQuoteMode = 'tag';
 function rcQuoteModeBodyMarkup(mode, inStockTags){
   if(mode === 'tag'){
     return '<div id="rcQuoteTagBar" class="rc-v2c-tag-row">'
+      +'<div class="rc-v2c-tag-searchbox">'
+      +'<svg class="rc-v2c-tag-sico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
       +'<input id="rcQuoteTagInput" list="rcQuoteTagDatalist" placeholder="Search Tag Code / HUID..." autocomplete="off" onkeydown="if(event.key===\'Enter\'){event.preventDefault();rcQuoteLoadTag()}">'
+      +'</div>'
       +'<datalist id="rcQuoteTagDatalist">'+inStockTags.map(t=>'<option value="'+esc(t.tagCode)+'">'+esc(t.product)+' · '+fmt(t.grossWeight)+'g · '+(t.metalType||'Gold')+'</option>').join('')+'</datalist>'
       +'<button type="button" class="gl-icon-act primary" data-gl-ico="plus" onclick="rcQuoteLoadTag()" title="Add Selected Tag" aria-label="Add Selected Tag">＋</button>'
       +'</div>';
@@ -1500,10 +1503,10 @@ function rcQuoteForm(){
     +'<div id="rcAccItems" class="rc-acc-body">'
     +'<div class="rc-v2c-mode-strip">'
     +'<div class="rc-quote-mode-head rc-v2c-mode-head">'
-    +'<div class="rc-quote-mode-tabs" role="tablist" aria-label="Item entry mode">'
-    +'<button type="button" class="rc-quote-mode-btn '+(rcQuoteMode==='tag'?'active':'')+'" onclick="rcSetQuoteMode(\'tag\')" role="tab" aria-selected="'+(rcQuoteMode==='tag')+'">🏷 Tag</button>'
-    +'<button type="button" class="rc-quote-mode-btn '+(rcQuoteMode==='manual'?'active':'')+'" onclick="rcSetQuoteMode(\'manual\')" role="tab" aria-selected="'+(rcQuoteMode==='manual')+'">✎ Manual</button>'
-    +'<button type="button" class="rc-quote-mode-btn '+(rcQuoteMode==='multi'?'active':'')+'" onclick="rcSetQuoteMode(\'multi\')" role="tab" aria-selected="'+(rcQuoteMode==='multi')+'">📑 Multi</button>'
+    +'<div class="rc-quote-mode-tabs rc-switch-pill-track" role="tablist" aria-label="Item entry mode">'
+    +'<button type="button" class="rc-quote-mode-btn '+(rcQuoteMode==='tag'?'active':'')+'" onclick="rcSetQuoteMode(\'tag\')" role="tab" aria-selected="'+(rcQuoteMode==='tag')+'"><svg class="rc-mode-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2H2v10l9.29 9.29a1 1 0 0 0 1.41 0l6.59-6.59a1 1 0 0 0 0-1.41L12 2Z"/><circle cx="7" cy="7" r="1.5" fill="currentColor"/></svg><span>Tag</span></button>'
+    +'<button type="button" class="rc-quote-mode-btn '+(rcQuoteMode==='manual'?'active':'')+'" onclick="rcSetQuoteMode(\'manual\')" role="tab" aria-selected="'+(rcQuoteMode==='manual')+'"><svg class="rc-mode-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Manual</span></button>'
+    +'<button type="button" class="rc-quote-mode-btn '+(rcQuoteMode==='multi'?'active':'')+'" onclick="rcSetQuoteMode(\'multi\')" role="tab" aria-selected="'+(rcQuoteMode==='multi')+'"><svg class="rc-mode-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 4.5-9 4.5-9-4.5L12 2Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 17.5 9 4.5 9-4.5"/></svg><span>Multi</span></button>'
     +'</div>'
     +'<div class="rc-v2c-mode-acts gl-icon-act-bar">'
     +'<button type="button" class="gl-icon-act" data-gl-ico="scan" onclick="openQrScannerForQuote()" title="Scan QR / Barcode" aria-label="Scan QR"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M2 4a2 2 0 0 1 2-2h4v2H4v4H2V4zm14-2h4a2 2 0 0 1 2 2v4h-2V4h-4V2zM2 16h2v4h4v2H4a2 2 0 0 1-2-2v-4zm18 4h-4v2h4a2 2 0 0 0 2-2v-4h-2v4zM5 8h4v4H5V8zm8 0h4v4h-4V8zm-8 6h4v4H5v-4zm8 0h4v4h-4v-4z"/></svg></button>'
@@ -1544,18 +1547,21 @@ function rcQuoteForm(){
     +'<tbody>'
     +items.map((x, idx) => rcQuoteItemRow(Object.assign({}, x, { _displaySubtotal: initBill.rows[idx]?.rawSubtotal ?? initBill.rows[idx]?.subtotal }), idx)).join('')
     +'</tbody>'
-    +'<tfoot class="rc-quote-tfoot">'
-    +'<tr class="rc-quote-totals-row">'
-    +'<td colspan="5" class="rc-qt-label">Totals</td>'
-    +'<td id="rcQuoteTotalGross" data-label="Gross Total">0.000 g</td>'
-    +'<td id="rcQuoteTotalStone" data-label="Stone Total">0.000 g</td>'
-    +'<td id="rcQuoteTotalNet" data-label="Net Total">0.000 g</td>'
-    +'<td colspan="4" class="rc-qt-spacer"></td>'
-    +'<td id="rcQuoteTotalItemsVal" data-label="Items Subtotal">₹ 0.00</td>'
-    +'<td class="rc-qt-spacer"></td>'
-    +'</tr>'
-    +'</tfoot>'
     +'</table>'
+    +'</div>'
+    // Switch Pill Compact 2-Box Left-Right Summary Ribbon (Gross/Stone/Net on Left Box | Items Subtotal on Right Box)
+    +'<div class="rc-v2c-2box-totals" aria-label="Items Weight and Subtotal Summary">'
+    +'<div class="rc-2box-card rc-2box-left">'
+    +'<span class="rc-2box-stat"><small>Gross</small><b id="rcQuoteTotalGross">0.000 g</b></span>'
+    +'<span class="rc-2box-sep" aria-hidden="true">·</span>'
+    +'<span class="rc-2box-stat"><small>Stn</small><b id="rcQuoteTotalStone">0.000 g</b></span>'
+    +'<span class="rc-2box-sep" aria-hidden="true">·</span>'
+    +'<span class="rc-2box-stat rc-2box-net"><small>Net</small><b id="rcQuoteTotalNet">0.000 g</b></span>'
+    +'</div>'
+    +'<div class="rc-2box-card rc-2box-right">'
+    +'<span class="rc-2box-sub-lbl">Items (<span id="rc2BoxItemCount">'+items.length+'</span>)</span>'
+    +'<b id="rcQuoteTotalItemsVal" class="rc-2box-sub-val">'+rateMoney(quoteSubtotal)+'</b>'
+    +'</div>'
     +'</div>'
     +'<datalist id="rcQuoteProdList">'+products.map(p=>'<option value="'+esc(p.name)+'">').join('')+'</datalist>'
     +'</div>'
@@ -3000,6 +3006,8 @@ function rcRecalc(){
   const rawItemsSubtotal = rbRound(bill.rows.reduce((sum,row)=>sum+n(row.rawSubtotal ?? row.subtotal),0));
   const elItemsVal = document.getElementById('rcQuoteTotalItemsVal');
   if(elItemsVal) elItemsVal.textContent = rateMoney(rawItemsSubtotal);
+  const el2BoxCnt = document.getElementById('rc2BoxItemCount');
+  if(el2BoxCnt) el2BoxCnt.textContent = String(items.length);
 
   const elSub = document.getElementById('rcSubtotal');
   if(elSub) elSub.textContent = rateMoney(rawItemsSubtotal);

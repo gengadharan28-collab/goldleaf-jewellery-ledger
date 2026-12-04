@@ -165,6 +165,7 @@
   let stationBusy=false;
   async function pollRemotePrintJobs(manual){
     if(stationBusy) return;
+    if(!manual && /Android|iPhone|iPad|iPod|Mobile|GoldleafAPK/i.test(navigator.userAgent||'')) return;
     const cfgR=typeof pdfConfig==='function'?pdfConfig('retail'):{};
     const cfgW=typeof pdfConfig==='function'?pdfConfig('wholesale'):{};
     const enabled=!!(cfgR.remotePrintStation||cfgW.remotePrintStation);

@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.23.3';
-  const CURRENT_BUILD = 'goldleaf-shell-v2504';
+  const CURRENT_VERSION = '2.24.0';
+  const CURRENT_BUILD = 'goldleaf-shell-v2505';
   const CURRENT_DATE = '04 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
 
@@ -40,9 +40,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.23.3',
+      version: '2.24.0',
       date: '04 Dec 2026',
       tag: 'Current',
+      category: 'Print & Smooth UI',
+      title: 'Switch Pill Compact Estimation UI (2-Box Totals + 4×2 Inline Grid)',
+      notes: [
+        'Upgraded Tag / Manual / Multi entry modes to SVG Switch Pills with tight Search Tag spacing.',
+        'Combined Gross, Stone, Net weights (Left) and Items Subtotal (Right) into one compact 2-box ribbon, and packed all 8 bill totals cleanly with dark high-contrast typography.',
+        'Includes the verified v2.23.3 zero-flicker background sync fix across Desktop & Mobile.'
+      ]
+    },
+    {
+      version: '2.23.3',
+      date: '04 Dec 2026',
+      tag: 'Previous',
       category: 'Print & Smooth UI',
       title: 'Zero-Loop Background Sync & High-Contrast Estimation Typography',
       notes: [
