@@ -127,10 +127,7 @@
     .bal-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; border-radius: 10px; margin-top: 7px; }
     .pay-row { display: grid; grid-template-columns: 1fr 0.85fr 1fr 26px; gap: 5px; align-items: center; }
 
-    /* Mobile History Cards (Exact Published Data, Clean Alignment) */
-    .mob-hist { display: none; }
-    .mob-h-card { padding: 9px 11px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
-    .mob-h-card:last-child { border-bottom: 0; }
+    /* Quotation History — Exact Live Site Style (Always Same Table) */
 
     .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 70; display: none; }
     .modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); width: min(520px, 94vw); max-height: 85vh; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 13px; z-index: 85; display: none; box-shadow: 0 20px 60px rgba(0,0,0,0.45); }
@@ -141,8 +138,8 @@
       .cust-grid { grid-template-columns: 1fr 1fr; gap: 6px; }
       .cust-rate-cell { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
       .grid-auto { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .desk-items, .desk-hist { display: none; }
-      .mob-items, .mob-hist { display: block; }
+      .desk-items { display: none; }
+      .mob-items { display: block; }
       .totals-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .pay-row { grid-template-columns: 1fr 0.8fr 1fr 24px; gap: 4px; }
     }
@@ -375,22 +372,18 @@
       </div>
     </div>
 
-    <!-- 7. EXACT PUBLISHED QUOTATION HISTORY (DESKTOP TABLE + ALIGNED MOBILE CARDS) -->
+    <!-- 7. EXACT PUBLISHED QUOTATION HISTORY (SAME STYLE AS LIVE SITE) -->
     <section class="card" style="overflow:hidden">
       <div style="padding:8px 11px;background:var(--sub);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center">
         <b style="font-size:13px">Quotation History · <span id="histCnt">5</span></b>
         <span style="font-size:11px;color:var(--muted)">Saved estimates</span>
       </div>
-      <div class="desk-hist tbl-wrap">
+      <div class="tbl-wrap">
         <table class="tabular">
           <thead><tr><th>Quote #</th><th>Date</th><th>Customer</th><th>Items</th><th class="r">Amount</th><th class="c">Status</th><th class="r">Actions</th></tr></thead>
           <tbody id="histTableBody"></tbody>
           <tfoot id="histTableFoot"></tfoot>
         </table>
-      </div>
-      <div class="mob-hist">
-        <div id="mobHistBody"></div>
-        <div id="mobHistFoot" style="padding:7px 11px;background:var(--sub);border-top:1px solid var(--line);display:flex;justify-content:space-between;font-weight:800" class="tabular"></div>
       </div>
     </section>
   </div>
@@ -680,20 +673,6 @@
       const totPcs = historyData.reduce((a, h) => a + h.items.length, 0);
       const totAmt = historyData.reduce((a, h) => a + slipTotal(h.items), 0);
       document.getElementById('histTableFoot').innerHTML = `<tr class="tfoot-row"><td colspan="3">TOTAL · ${historyData.length}</td><td>${totPcs} pcs</td><td class="r">${inr(totAmt)}</td><td colspan="2"></td></tr>`;
-
-      document.getElementById('mobHistBody').innerHTML = historyData.map((h, idx) => `
-        <div class="mob-h-card tabular">
-          <div style="display:flex;justify-content:space-between;align-items:center">
-            <div><b>${h.no}</b> · <span>${h.customer}</span></div>
-            <b style="color:var(--em-bright)">${inr(slipTotal(h.items))}</b>
-          </div>
-          <div style="display:flex;justify-content:space-between;align-items:center">
-            <span style="font-size:11px;color:var(--muted)">${h.date} · ${h.items.length} pcs ${badge(h.status)}</span>
-            ${acts(h, idx)}
-          </div>
-        </div>
-      `).join('');
-      document.getElementById('mobHistFoot').innerHTML = `<span>TOTAL · ${historyData.length} (${totPcs} pcs)</span><span>${inr(totAmt)}</span>`;
     }
 
     function render() {
