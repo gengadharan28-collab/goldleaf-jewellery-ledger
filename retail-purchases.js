@@ -11,6 +11,14 @@ function rpDocs(kind,supplierId){
   rpEnsure();
   return db.retailDocuments.filter(x=>(!kind||x.kind===kind||(kind==='bill-tax-group'&&x.type===kind))&&(!supplierId||x.supplierId===supplierId));
 }
+function rpCancelledVouchers(kind){
+  return rpDocs('cancelled-purchase-voucher').flatMap(archive=>{
+    const original=archive.originalVoucher;
+    return original?.kind===kind
+      ?[{...original,id:archive.id,cancelled:true,originalVoucherId:original.id}]
+      :[];
+  });
+}
 function rpSupplier(id){
   rpEnsure();
   return db.retailSuppliers.find(x=>x.id===id);
@@ -1082,7 +1090,7 @@ function rpValidate(d){
   if(d.kind!=='conversion'&&!rpSupplier(d.supplierId))return 'Select or add a supplier / seller first.';
   if(d.supplierId&&!rpSupplier(d.supplierId))return 'Select a valid supplier.';
   if(!d.when||Number.isNaN(Date.parse(d.when)))return 'Enter the document date and time.';
-  if(rpDocs(d.kind).some(x=>x.id!==d.id&&x.documentNo.toLowerCase()===d.documentNo.toLowerCase()))return 'This document number is already in use.';
+  if([...rpDocs(d.kind),...rpCancelledVouchers(d.kind)].some(x=>x.id!==d.id&&x.documentNo.toLowerCase()===d.documentNo.toLowerCase()))return 'This document number is already in use.';
   const old=rpDocs().find(x=>x.id===d.id);
   if(old){
     const used=rpAdvanceUsed(old);
@@ -1674,7 +1682,14 @@ function rpDocumentModel(d){
 
 window.rpPrintDocument=function(id,forcedTemplate=null){
   const d=rpDocs().find(x=>x.id===id);
-  if(d)return pdfPrintModel(rpDocumentModel(d),'retail',forcedTemplate,{preview:!forcedTemplate});
+  if(!d)return;
+  if(d.kind==='cancelled-purchase-voucher'&&d.originalVoucher){
+    const model=rpDocumentModel(d.originalVoucher);
+    model.title='CANCELLED · '+model.title;
+    model.totals.unshift(['Cancelled on',pdfDateText(d.cancelledAt),true]);
+    return pdfPrintModel(model,'retail',null,{preview:true});
+  }
+  return pdfPrintModel(rpDocumentModel(d),'retail',forcedTemplate,{preview:!forcedTemplate});
 };
 window.rpPrintCurrent=function(forcedTemplate=null){
   const form=document.getElementById('rpDocumentForm');
@@ -1686,21 +1701,48 @@ window.rpPrintCurrent=function(forcedTemplate=null){
   pdfPrintModel(model,'retail',forcedTemplate);
 };
 
-window.rpDeleteDocument=function(id){
-  rpEnsure();
-  const doc=rpDocs().find(x=>x.id===id);
-  if(!doc)return;
-  if(rpDocs('payment',doc.supplierId).some(p=>p.advanceSourceId===id||p.advanceBillId===id||p.collections?.some(row=>row.billId===id)))return say('Remove linked supplier payment allocations before deleting this entry.');
-  if(rpDependencies(id))return say('Resolve linked stock lots, returns, conversions or exchanges before deleting this entry.');
-  if(!confirm('Delete '+doc.documentNo+'? This action cannot be undone.'))return;
+function rpVoucherDependencyError(doc){
+  const id=doc.id;
+  if(rpDocs('payment',doc.supplierId).some(p=>p.advanceSourceId===id||p.advanceBillId===id||p.collections?.some(row=>row.billId===id)))return 'Resolve linked supplier payment allocations first.';
+  if(rpDependencies(id))return 'Resolve linked stock lots, returns, conversions or exchanges first.';
+  return '';
+}
+function rpRemoveActiveVoucher(doc){
   if(!Array.isArray(db.deletedRetailDocumentIds))db.deletedRetailDocumentIds=[];
-  if(!db.deletedRetailDocumentIds.includes(String(id)))db.deletedRetailDocumentIds.push(String(id));
-  db.retailDocuments=db.retailDocuments.filter(x=>x.id!==id);
-  if(rpEdit===id)rpEdit='';
+  if(!db.deletedRetailDocumentIds.includes(String(doc.id)))db.deletedRetailDocumentIds.push(String(doc.id));
+  db.retailDocuments=db.retailDocuments.filter(x=>x.id!==doc.id);
+  if(rpEdit===doc.id)rpEdit='';
+}
+function rpFinishVoucherChange(message){
   save();
   if(document.getElementById('rpHistoryPanel'))rpHistory();
   render();
-  say('Deleted '+doc.documentNo+'.');
+  say(message);
+}
+window.rpCancelVoucher=function(id){
+  const doc=rpDocs().find(x=>x.id===id&&['purchase','bill-entry','payment','purchase-return','old-purchase','old-return'].includes(x.kind));
+  if(!doc)return;
+  const error=rpVoucherDependencyError(doc);
+  if(error)return say(error);
+  if(doc.kind!=='payment'&&(n(doc.paidAmount)>0||n(doc.refundReceived)>0||n(doc.metalDelivered)>0||n(doc.taxPaidAmount)>0)){
+    return say('Resolve payments, refunds or metal already recorded on this voucher before cancelling.');
+  }
+  if(!confirm('Cancel '+doc.documentNo+'? It will stay in History and its active ledger postings will be removed.'))return;
+  const now=new Date().toISOString();
+  const archive={id:crypto.randomUUID(),kind:'cancelled-purchase-voucher',supplierId:doc.supplierId,
+    documentNo:doc.documentNo,originalVoucher:doc,cancelledAt:now,createdAt:now,updatedAt:now};
+  rpRemoveActiveVoucher(doc);
+  db.retailDocuments.push(archive);
+  rpFinishVoucherChange('Cancelled '+doc.documentNo+'.');
+};
+window.rpDeleteDocument=function(id){
+  const doc=rpDocs().find(x=>x.id===id);
+  if(!doc||doc.kind==='cancelled-purchase-voucher')return;
+  const error=rpVoucherDependencyError(doc);
+  if(error)return say(error);
+  if(!confirm('Delete '+doc.documentNo+'? This action cannot be undone.'))return;
+  rpRemoveActiveVoucher(doc);
+  rpFinishVoucherChange('Deleted '+doc.documentNo+'.');
 };
 function rpExcelWorkbook(headers,rows){
   const xml=value=>String(value??'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -1805,7 +1847,7 @@ window.rpFilterHistory=function(form,requestedPage=0){
     const match=
       (!term||row.textContent.toLowerCase().includes(term)||row.dataset.supplierPhone.includes(term)) &&
       (!supplier.value||supplier.value===row.dataset.supplierId) &&
-      (!verified||row.dataset.verification===verified) && (!cancelled||row.dataset.cancelled==='yes') &&
+      (!verified||row.dataset.verification===verified) && (!cancelled||row.dataset.cancelled==='yes') && (cancelled||row.dataset.archived!=='yes') &&
       (!counter||row.dataset.counter===counter) &&
       (!(product||group||ornament)||JSON.parse(row.dataset.items||'[]').some(([name,category,metal])=>name.includes(product)&&category.includes(group)&&(!ornament||metal===ornament))) &&
       (!from.value||date&&date>=from.value) &&
@@ -1859,7 +1901,7 @@ window.rpToggleHistoryColumn=function(index,visible){
 window.rpHistory=function(){
   document.getElementById('rpHistoryPanel')?.remove();
   const kind=RP_KINDS[RP_SECTIONS.indexOf(rpSection)];
-  const docs=rpDocs(kind).sort(whenCmp);
+  const docs=[...rpDocs(kind),...rpCancelledVouchers(kind)].sort(whenCmp);
   const value=d=>d.kind==='conversion'?fmt(d.pureReceived)+' pure g':d.kind==='payment'?(rateMoney(d.amountCredit)+' · '+fmt(d.pureWeight)+' pure g'):rateMoney(d.totalAmount??d.creditAmount??d.amountCredit);
   const billSection=['purchase','old-purchase','bill-entry'].includes(kind);
   const paymentSection=kind==='payment';
@@ -1868,7 +1910,7 @@ window.rpHistory=function(){
   const paged=kind==='purchase'||paymentSection||billHistory||returnHistory;
   const columns=['Entry','Date','Supplier / seller','Reference / product','Value',...(paymentSection?['Entry type','Payment purpose','Payment methods','Cash / Bank accounts','Paid amount','Discount','Gold credit g','Silver credit g','Advance applied','Created On','Updated On','Remarks']:[]),...(billSection?['Paid / applied','Return credit','Remaining bill amount']:[]),...(billHistory?['Supplier invoice no.','Reference','Created On','Updated On']:[]),...(returnHistory?['Original purchase','Quantity / net g','Refund received','Unsettled credit']:[]),'Actions'];
   const rows=docs.map(d=>[
-    esc(d.documentNo),
+    esc(d.documentNo)+(d.originalVoucherId?' · Cancelled':''),
     whenShow(d),
     esc(rpSupplier(d.supplierId)?.name||'Shop conversion'),
     esc(d.paymentMode==='apply-advance'?rpAdvanceDescription(d):d.supplierBillNo||d.reference||d.product||(d.items||[]).map(x=>x.product).join(' + ')),
@@ -1877,12 +1919,14 @@ window.rpHistory=function(){
     ...(billSection?[rateMoney(n(d.paidAmount)+rpBillCashApplied(d)),rateMoney(rpBillReturnCredit(d)),rateMoney(rpBillRemainingAmount(d))]:[]),
     ...(billHistory?[esc(d.supplierBillNo||'—'),esc(d.reference||'—'),d.createdAt?whenShow(d.createdAt):'—',d.updatedAt?whenShow(d.updatedAt):'—']:[]),
     ...(returnHistory?[esc(rpDocs().find(source=>source.id===d.sourceId)?.documentNo||'—'),n(d.returnQuantity)?n(d.returnQuantity)+' units':fmt(d.returnWeight)+' g',rateMoney(d.refundReceived),rateMoney(n(d.creditAmount)-n(d.refundReceived))]:[]),
+    d.originalVoucherId?'<button type="button" onclick="rpPrintDocument(\''+esc(d.id)+'\')">View cancelled voucher</button>':
     '<div class="rb-history-actions gl-icon-act-bar">'
     +'<button type="button" class="gl-icon-act" title="Edit Entry" aria-label="Edit Entry" onclick="rbDialog(\'rpHistoryPanel\',false);rpEditDocument(\''+d.id+'\')">✏️</button>'
     +'<button type="button" class="gl-icon-act" title="View / Print PDF" aria-label="View or Print PDF" onclick="rpPrintDocument(\''+d.id+'\')">📄</button>'
     +'<button type="button" class="gl-icon-act" title="Print 80mm POS" aria-label="Print 80mm POS" onclick="rpPrintDocument(\''+d.id+'\',\'thermal-80\')">🧾</button>'
     +(billSection?'<button type="button" title="Start return" aria-label="Start return" onclick="rpStartReturn(\''+esc(d.id)+'\')">Start return</button>':'')
     +'<button type="button" class="gl-icon-act danger rb-delete-btn" title="Delete Entry" aria-label="Delete Entry" onclick="rpDeleteDocument(\''+d.id+'\')">🗑️</button>'
+    +(paged||billSection?'<button type="button" title="Cancel voucher" onclick="rpCancelVoucher(\''+esc(d.id)+'\')">Cancel voucher</button>':'')
     +'</div>'
   ]);
   if(rows.length)rows.push(rpHistoryTotals(kind,docs));
@@ -1891,7 +1935,7 @@ window.rpHistory=function(){
   const searchBar='<form class="rb-record-grid" onsubmit="event.preventDefault()" oninput="rpFilterHistory(this)" onchange="rpFilterHistory(this)">'
     +'<label>Search<input name="query" type="search" placeholder="Entry, supplier, mobile or product"></label>'
     +'<label>Supplier<select name="supplier">'+rpSupplierOptions('','All suppliers')+'</select></label>'
-    +(kind==='purchase'?'<label>Verify status<select name="verifyFilter"><option value="">All</option>'+[...new Set(docs.map(d=>String(d.verifyStatus||d.verificationStatus||(d.verified===true?'Verified':'Unverified'))))].sort().map(v=>'<option>'+esc(v)+'</option>').join('')+'</select></label><label><input type="checkbox" name="cancelFilter"> Show cancelled only</label>':paymentSection?'<label><input type="checkbox" name="cancelFilter"> Show cancelled only</label>':'')
+    +(kind==='purchase'?'<label>Verify status<select name="verifyFilter"><option value="">All</option>'+[...new Set(docs.map(d=>String(d.verifyStatus||d.verificationStatus||(d.verified===true?'Verified':'Unverified'))))].sort().map(v=>'<option>'+esc(v)+'</option>').join('')+'</select></label><label><input type="checkbox" name="cancelFilter"> Show cancelled only</label>':(paged||billSection)?'<label><input type="checkbox" name="cancelFilter"> Show cancelled only</label>':'')
     +(billSection?'<label>Counter<select name="counter"><option value="">All counters</option>'+[...new Set(docs.map(d=>d.counter).filter(Boolean))].sort().map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label><label>Product<input type="search" name="product"></label><label>Product group<input type="search" name="productGroup"></label>':'')
     +(kind==='purchase'?'<label>Ornament<select name="ornament"><option value="">All ornaments</option>'+[...new Set(docs.flatMap(rpHistoryItemFields).map(fields=>fields[2]).filter(Boolean))].sort().map(metal=>'<option value="'+esc(metal)+'">'+esc(metal.charAt(0).toUpperCase()+metal.slice(1))+'</option>').join('')+'</select></label>':'')
     +(paged?'<label>Date filter by<select name="dateBasis"><option value="purchase">'+(paymentSection?'Payment Date':billHistory?'Bill Date':returnHistory?'Return Date':'Purchase Date')+'</option><option value="created">Created On</option><option value="updated">Updated On</option></select></label>':'')
@@ -1913,6 +1957,7 @@ window.rpHistory=function(){
     row.dataset.historyUpdated=String(entry.updatedAt||entry.createdAt||'').slice(0,10);
     row.dataset.supplierId=entry.supplierId||'';
     row.dataset.documentId=entry.id;
+    row.dataset.archived=entry.originalVoucherId?'yes':'no';
     row.dataset.verification=String(entry.verifyStatus||entry.verificationStatus||(entry.verified===true?'Verified':'Unverified'));
     row.dataset.cancelled=(entry.cancelled===true||entry.isCancelled===true||/^cancelled$/i.test(entry.status||''))?'yes':'no';
     row.dataset.counter=entry.counter||'';
@@ -1925,7 +1970,7 @@ window.rpHistory=function(){
     const supplier=rpSupplier(entry.supplierId);
     row.dataset.supplierPhone=String(supplier?.phone||supplier?.mobile||'');
   });
-  const filters=paged&&document.getElementById('rpHistoryPanel')?.querySelector?.('form');
+  const filters=(paged||billSection)&&document.getElementById('rpHistoryPanel')?.querySelector?.('form');
   if(filters)rpFilterHistory(filters);
   rbDialog('rpHistoryPanel');
 };
