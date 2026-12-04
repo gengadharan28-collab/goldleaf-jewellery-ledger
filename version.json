@@ -1,14 +1,14 @@
 {
-  "version": "2.21.3",
-  "build": "goldleaf-shell-v2475",
+  "version": "2.21.4",
+  "build": "goldleaf-shell-v2476",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Clear currency symbols and Purchase payment details",
+  "title": "Purchase payment details, working history filters and clear currency",
   "highlights": [
-    "Corrected garbled rupee symbols in shared amount formatting and the page title.",
+    "History filters and hidden columns now remain hidden under responsive layouts. Corrected rupee symbols and synchronized the installed-version indicator.",
     "Payment history includes accounts, methods, paid amounts, discounts and metal credits with entry-type/purpose filters. Payment PDFs preserve account, card, reference and mixed metal details. Bill history includes payments recorded on the bill.",
     "2C+ Accordion Estimation Layout + Draggable Website Split-Pane: Left panel for Customer & Items, Right panel for Old Gold / Chit / Return / Payment & Totals, Full-Width Quotation History below",
     "Multi-Customer Counter Tabs: Click + to open parallel customer estimation drafts on the same page without losing previous unfinished entries",

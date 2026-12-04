@@ -1542,11 +1542,17 @@ window.rpFilterHistory=function(form){
       (!form.elements.paymentMode?.value||form.elements.paymentMode.value===row.dataset.paymentMode) &&
       (!form.elements.paymentPurpose?.value||form.elements.paymentPurpose.value===row.dataset.paymentPurpose);
     row.hidden=row.dataset.historyDate===undefined?Boolean(term||supplier.value||from.value||to.value||form.elements.paymentMode?.value||form.elements.paymentPurpose?.value):!match;
+    if(row.hidden)row.style.setProperty('display','none','important');
+    else row.style.removeProperty('display');
   });
 };
 window.rpToggleHistoryColumn=function(index,visible){
   document.querySelectorAll('#rpHistoryPanel table tr').forEach(row=>{
-    if(row.cells[index])row.cells[index].hidden=!visible;
+    if(row.cells[index]){
+      row.cells[index].hidden=!visible;
+      if(visible)row.cells[index].style.removeProperty('display');
+      else row.cells[index].style.setProperty('display','none','important');
+    }
   });
 };
 window.rpHistory=function(){
@@ -1563,7 +1569,7 @@ window.rpHistory=function(){
     esc(rpSupplier(d.supplierId)?.name||'Shop conversion'),
     esc(d.supplierBillNo||d.reference||d.product||(d.items||[]).map(x=>x.product).join(' + ')),
     value(d),
-    ...(paymentSection?[esc(d.paymentMode||'money'),esc(d.paymentPurpose||'balance'),esc((d.collections||[]).map(x=>x.method).filter(Boolean).join(' / ')||'Metal'),esc((d.collections||[]).map(x=>rpPaymentLedgerName(x.accountId)).filter(Boolean).join(' / ')||'—'),rateMoney(d.paidAmount),rateMoney(d.paymentDiscount),fmt(d.goldCredit),fmt(d.silverCredit)]:[]),
+    ...(paymentSection?[esc(d.paymentMode||'money'),esc(d.paymentPurpose||'balance'),esc((d.collections||[]).map(x=>x.method).filter(Boolean).join(' / ')||(d.paymentMode==='apply-advance'?'Advance allocation':'Metal')),esc((d.collections||[]).map(x=>rpPaymentLedgerName(x.accountId)).filter(Boolean).join(' / ')||'—'),rateMoney(d.paidAmount),rateMoney(d.paymentDiscount),fmt(d.goldCredit),fmt(d.silverCredit)]:[]),
     ...(billSection?[rateMoney(n(d.paidAmount)+rpBillCashApplied(d)),rateMoney(rpBillReturnCredit(d)),rateMoney(rpBillRemainingAmount(d))]:[]),
     '<div class="rb-history-actions gl-icon-act-bar">'
     +'<button type="button" class="gl-icon-act" title="Edit Entry" aria-label="Edit Entry" onclick="rbDialog(\'rpHistoryPanel\',false);rpEditDocument(\''+d.id+'\')">✏️</button>'
