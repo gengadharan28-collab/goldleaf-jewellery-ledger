@@ -427,19 +427,20 @@
     }
     else if(name === 'GSTR1 CR/DR Lists'){
       const rows = [];
-      let totWt=0, totTax=0, totGst=0, totAmt=0;
+      let totWt=0, totTax=0, totCgst=0, totSgst=0, totIgst=0, totAmt=0;
       returns.forEach(r=>{
         const c = getCust(r.partyId), amt = n(r.amount), gst = r.gstAmount !== undefined ? n(r.gstAmount) : (r.gstEnabled === false ? 0 : rbRound(amt - amt/1.03)), tax = r.taxableValue !== undefined ? n(r.taxableValue) : rbRound(amt - gst), wt = n(r.returnWeight||r.weight);
-        totWt+=wt; totTax+=tax; totGst+=gst; totAmt+=amt;
-        rows.push(['Credit Note (Sales Return)','<b>'+esc(r.documentNo||r.reference||r.id.slice(0,8))+'</b>',esc(dayOf(r.when||r.date||r.createdAt)),esc(r.invoiceNo||r.invoiceId||(r.appliedToBillNo?'Adj: '+r.appliedToBillNo:'—')),esc(c.name||'Customer'),esc(c.gst||'Unregistered'),esc(r.product||'Jewellery'),fmt(wt)+' g',rateMoney(tax),rateMoney(gst/2),rateMoney(gst/2),'<b>'+rateMoney(amt)+'</b>']);
+        totWt+=wt; totTax+=tax; totCgst+=gst/2; totSgst+=gst/2; totAmt+=amt;
+        rows.push(['Credit Note (Sales Return)','<b>'+esc(r.documentNo||r.reference||r.id.slice(0,8))+'</b>',esc(dayOf(r.when||r.date||r.createdAt)),esc(r.invoiceNo||r.invoiceId||(r.appliedToBillNo?'Adj: '+r.appliedToBillNo:'—')),esc(c.name||'Customer'),esc(c.gst||'Unregistered'),esc(r.product||'Jewellery'),fmt(wt)+' g',rateMoney(tax),rateMoney(gst/2),rateMoney(gst/2),rateMoney(0),'<b>'+rateMoney(amt)+'</b>']);
       });
       purchRet.forEach(r=>{
-        const s = getSup(r.supplierId), amt = n(r.creditAmount||r.amount), gst = rbRound(amt - amt/1.03), tax = rbRound(amt - gst), wt = n(r.returnWeight||r.weight);
-        totWt+=wt; totTax+=tax; totGst+=gst; totAmt+=amt;
-        rows.push(['Debit Note (Purchase Return)','<b>'+esc(r.documentNo||r.id.slice(0,8))+'</b>',esc(dayOf(r.when||r.date||r.createdAt)),esc(r.sourceNo||r.sourceId||'—'),esc(s.name||'Supplier'),esc(s.gst||'—'),esc(r.product||'Jewellery'),fmt(wt)+' g',rateMoney(tax),rateMoney(gst/2),rateMoney(gst/2),'<b>'+rateMoney(amt)+'</b>']);
+        const s = getSup(r.supplierId), amt = n(r.creditAmount||r.amount), gst = r.returnTax ? n(r.returnTax.cgst)+n(r.returnTax.sgst)+n(r.returnTax.igst) : rbRound(amt - amt/1.03), tax = rbRound(amt - gst - (r.returnTax?n(r.returnRoundOff):0)), wt = n(r.returnWeight||r.weight);
+        totWt+=wt; totTax+=tax; const cgst=r.returnTax?n(r.returnTax.cgst):gst/2,sgst=r.returnTax?n(r.returnTax.sgst):gst/2,igst=n(r.returnTax?.igst);
+        totCgst+=cgst; totSgst+=sgst; totIgst+=igst; totAmt+=amt;
+        rows.push(['Debit Note (Purchase Return)','<b>'+esc(r.documentNo||r.id.slice(0,8))+'</b>',esc(dayOf(r.when||r.date||r.createdAt)),esc(r.sourceNo||r.sourceId||'—'),esc(s.name||'Supplier'),esc(s.gst||'—'),esc(r.product||'Jewellery'),fmt(wt)+' g',rateMoney(tax),rateMoney(cgst),rateMoney(sgst),rateMoney(igst),'<b>'+rateMoney(amt)+'</b>']);
       });
-      if(rows.length) rows.push(['<b>Total ('+rows.length+')</b>','','','','','','','<b>'+fmt(totWt)+' g</b>','<b>'+rateMoney(totTax)+'</b>','<b>'+rateMoney(totGst/2)+'</b>','<b>'+rateMoney(totGst/2)+'</b>','<b>'+rateMoney(totAmt)+'</b>']);
-      content = rows.length ? rarTable(['Note Type','Note No.','Date','Orig. Bill No.','Party Name','GSTIN','Product','Weight g','Taxable ₹','CGST ₹','SGST ₹','Total Value ₹'], rows) : '<p class="empty">No credit or debit notes (returns) in this period.</p>';
+      if(rows.length) rows.push(['<b>Total ('+rows.length+')</b>','','','','','','','<b>'+fmt(totWt)+' g</b>','<b>'+rateMoney(totTax)+'</b>','<b>'+rateMoney(totCgst)+'</b>','<b>'+rateMoney(totSgst)+'</b>','<b>'+rateMoney(totIgst)+'</b>','<b>'+rateMoney(totAmt)+'</b>']);
+      content = rows.length ? rarTable(['Note Type','Note No.','Date','Orig. Bill No.','Party Name','GSTIN','Product','Weight g','Taxable ₹','CGST ₹','SGST ₹','IGST ₹','Total Value ₹'], rows) : '<p class="empty">No credit or debit notes (returns) in this period.</p>';
     }
     else if(name === 'GSTR1 Document Summary'){
       const docSeries = (label, arr, key='documentNo', prefix='DOC') => {
@@ -515,19 +516,20 @@
     }
     else if(name === 'HSN/SAC Return Detail Summary'){
       const rows = [];
-      let totWt=0, totTax=0, totGst=0, totVal=0;
+      let totWt=0, totTax=0, totCgst=0, totSgst=0, totIgst=0, totVal=0;
       returns.forEach(r => {
         const c = getCust(r.partyId), val = n(r.amount), gst = r.gstAmount !== undefined ? n(r.gstAmount) : (r.gstEnabled === false ? 0 : rbRound(val - val/1.03)), tax = r.taxableValue !== undefined ? n(r.taxableValue) : Math.max(0, val - gst), wt = n(r.returnWeight||r.weight);
-        totWt+=wt; totTax+=tax; totGst+=gst; totVal+=val;
-        rows.push([esc(dayOf(r.when||r.date||r.createdAt)),'<b>'+esc(r.documentNo||r.reference||r.id.slice(0,8))+'</b>','Sales Return',esc(r.invoiceNo||r.invoiceId||(r.appliedToBillNo?'Adj: '+r.appliedToBillNo:'—')),esc(c.name||'Customer'),esc(c.gst||'Unregistered'),esc(r.hsn||'7113'),esc(r.product||'Jewellery'),fmt(wt)+' g',rateMoney(tax),rateMoney(gst/2),rateMoney(gst/2),'<b>'+rateMoney(val)+'</b>']);
+        totWt+=wt; totTax+=tax; totCgst+=gst/2; totSgst+=gst/2; totVal+=val;
+        rows.push([esc(dayOf(r.when||r.date||r.createdAt)),'<b>'+esc(r.documentNo||r.reference||r.id.slice(0,8))+'</b>','Sales Return',esc(r.invoiceNo||r.invoiceId||(r.appliedToBillNo?'Adj: '+r.appliedToBillNo:'—')),esc(c.name||'Customer'),esc(c.gst||'Unregistered'),esc(r.hsn||'7113'),esc(r.product||'Jewellery'),fmt(wt)+' g',rateMoney(tax),rateMoney(gst/2),rateMoney(gst/2),rateMoney(0),'<b>'+rateMoney(val)+'</b>']);
       });
       purchRet.forEach(r => {
-        const s = getSup(r.supplierId), val = n(r.creditAmount||r.amount), gst = rbRound(val - val/1.03), tax = Math.max(0, val - gst), wt = n(r.returnWeight||r.weight);
-        totWt+=wt; totTax+=tax; totGst+=gst; totVal+=val;
-        rows.push([esc(dayOf(r.when||r.date||r.createdAt)),'<b>'+esc(r.documentNo||r.id.slice(0,8))+'</b>','Purchase Return',esc(r.sourceNo||r.sourceId||'—'),esc(s.name||'Supplier'),esc(s.gst||'—'),esc(r.hsn||'7113'),esc(r.product||'Jewellery'),fmt(wt)+' g',rateMoney(tax),rateMoney(gst/2),rateMoney(gst/2),'<b>'+rateMoney(val)+'</b>']);
+        const s = getSup(r.supplierId), val = n(r.creditAmount||r.amount), gst = r.returnTax ? n(r.returnTax.cgst)+n(r.returnTax.sgst)+n(r.returnTax.igst) : rbRound(val - val/1.03), tax = Math.max(0, val - gst - (r.returnTax?n(r.returnRoundOff):0)), wt = n(r.returnWeight||r.weight);
+        totWt+=wt; totTax+=tax; const cgst=r.returnTax?n(r.returnTax.cgst):gst/2,sgst=r.returnTax?n(r.returnTax.sgst):gst/2,igst=n(r.returnTax?.igst);
+        totCgst+=cgst; totSgst+=sgst; totIgst+=igst; totVal+=val;
+        rows.push([esc(dayOf(r.when||r.date||r.createdAt)),'<b>'+esc(r.documentNo||r.id.slice(0,8))+'</b>','Purchase Return',esc(r.sourceNo||r.sourceId||'—'),esc(s.name||'Supplier'),esc(s.gst||'—'),esc(r.hsn||'7113'),esc(r.product||'Jewellery'),fmt(wt)+' g',rateMoney(tax),rateMoney(cgst),rateMoney(sgst),rateMoney(igst),'<b>'+rateMoney(val)+'</b>']);
       });
-      if(rows.length) rows.push(['<b>Total ('+rows.length+')</b>','','','','','','','','<b>'+fmt(totWt)+' g</b>','<b>'+rateMoney(totTax)+'</b>','<b>'+rateMoney(totGst/2)+'</b>','<b>'+rateMoney(totGst/2)+'</b>','<b>'+rateMoney(totVal)+'</b>']);
-      content = rows.length ? rarTable(['Date','Return No','Return Type','Orig. Bill','Party','GSTIN','HSN/SAC','Product','Return Wt g','Taxable ₹','CGST ₹','SGST ₹','Return Value ₹'], rows) : '<p class="empty">No HSN return records in this period.</p>';
+      if(rows.length) rows.push(['<b>Total ('+rows.length+')</b>','','','','','','','','<b>'+fmt(totWt)+' g</b>','<b>'+rateMoney(totTax)+'</b>','<b>'+rateMoney(totCgst)+'</b>','<b>'+rateMoney(totSgst)+'</b>','<b>'+rateMoney(totIgst)+'</b>','<b>'+rateMoney(totVal)+'</b>']);
+      content = rows.length ? rarTable(['Date','Return No','Return Type','Orig. Bill','Party','GSTIN','HSN/SAC','Product','Return Wt g','Taxable ₹','CGST ₹','SGST ₹','IGST ₹','Return Value ₹'], rows) : '<p class="empty">No HSN return records in this period.</p>';
     }
     else if(name === 'GSTR1 JSON Report'){
       const payload = buildGstr1Payload();
