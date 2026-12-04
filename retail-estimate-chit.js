@@ -1,6 +1,6 @@
 // Retail-only estimation, product master, tagging and chit workflows.
 const RC_SECTIONS=['Bill','Sales Return','Receipt','Advance Amount','Metal Weight Advance'];
-const RC_VERSION='2.22.0';
+const RC_VERSION='2.23.0';
 let rcSection=RC_SECTIONS.includes(localStorage.getItem('goldleaf-retail-section'))&&localStorage.getItem('goldleaf-retail-section')!=='Sales Return'?localStorage.getItem('goldleaf-retail-section'):'Bill',rcChitTab='Group',rcProductEdit='',rcTagEdit='',rcEstimateEdit='';
 let rcOldGoldItems=[],rcOldGoldEditId='',rcOldGoldFormLocked=false,rcOldGoldSyncedQuoteId=null;
 
@@ -1511,22 +1511,27 @@ function rcQuoteForm(){
     // Flush Items Table (compact desktop rows, 2C+ compact micro-cards on mobile)
     +'<div class="rb-item-scroll rc-quote-table-wrap">'
     +'<table id="rcQuoteTable" class="rc-quote-table">'
+    +'<colgroup>'
+    +'<col class="rc-col-idx"><col class="rc-col-tag"><col class="rc-col-prod"><col class="rc-col-metal"><col class="rc-col-pur">'
+    +'<col class="rc-col-grs"><col class="rc-col-stn"><col class="rc-col-net">'
+    +'<col class="rc-col-wst"><col class="rc-col-mc"><col class="rc-col-rate"><col class="rc-col-tax"><col class="rc-col-amt"><col class="rc-col-del">'
+    +'</colgroup>'
     +'<thead>'
     +'<tr style="background:var(--erp-soft,#f4f1ea);text-align:left">'
-    +'<th style="padding:6px;width:28px">#</th>'
-    +'<th style="padding:6px;width:105px">Tag</th>'
-    +'<th style="padding:6px;width:130px">Product</th>'
-    +'<th style="padding:6px;width:72px">Metal</th>'
-    +'<th style="padding:6px;width:58px">Pur</th>'
-    +'<th style="padding:6px;width:68px">Grs g</th>'
-    +'<th style="padding:6px;width:58px">Stn g</th>'
-    +'<th style="padding:6px;width:68px">Net g</th>'
-    +'<th style="padding:6px;width:85px">Wst</th>'
-    +'<th style="padding:6px;width:90px">MC ₹</th>'
-    +'<th style="padding:6px;width:72px">Rate ₹</th>'
-    +'<th style="padding:6px;width:68px">Tax</th>'
-    +'<th style="padding:6px;width:85px">Amount ₹</th>'
-    +'<th style="padding:6px;width:30px"></th>'
+    +'<th>#</th>'
+    +'<th>Tag</th>'
+    +'<th>Product</th>'
+    +'<th>Metal</th>'
+    +'<th>Pur</th>'
+    +'<th>Grs g</th>'
+    +'<th>Stn g</th>'
+    +'<th>Net g</th>'
+    +'<th>Wst</th>'
+    +'<th>MC ₹</th>'
+    +'<th>Rate ₹</th>'
+    +'<th>Tax</th>'
+    +'<th>Amount ₹</th>'
+    +'<th></th>'
     +'</tr>'
     +'</thead>'
     +'<tbody>'

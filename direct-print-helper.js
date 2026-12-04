@@ -15,6 +15,26 @@
       return res.ok;
     }catch(_){return false;}finally{clearTimeout(timer);}
   }
+  async function listLocalPrinters(){
+    const ctl=new AbortController();
+    const timer=setTimeout(()=>ctl.abort(),900);
+    try{
+      const res=await fetch(HELPER+'/printers',{cache:'no-store',signal:ctl.signal});
+      if(!res.ok) return null;
+      const data=await res.json().catch(()=>null);
+      return data&&data.ok!==false?data:null;
+    }catch(_){return null;}finally{clearTimeout(timer);}
+  }
+  function resolveThermalSettings(cfg,mode,template){
+    const shopName=String(cfg?.shopName||goldleafContext?.shop_name||'').toLowerCase();
+    const isLegacySriRenuka=/sri\s*renuga/i.test(shopName);
+    const widthMm=(template==='thermal-58'||template==='thermal-estimate-58'||cfg?.thermalSize==='2inch')?58:80;
+    const defaultPrinter=isLegacySriRenuka?'CITIZEN CT-D150':'';
+    const printerName=String(cfg?.thermalPrinterName||defaultPrinter||'').trim()||(isLegacySriRenuka?'CITIZEN CT-D150':'');
+    const driverProfile=cfg?.thermalDriverProfile||(isLegacySriRenuka?'citizen-ctd150':'auto');
+    const printMode=cfg?.thermalPrintMode||(isLegacySriRenuka?'helper':'auto');
+    return {widthMm,printerName,driverProfile,printMode,isLegacySriRenuka};
+  }
   async function ensureRasterizer(){
     if(window.html2canvas) return true;
     await new Promise((resolve,reject)=>{
@@ -41,23 +61,24 @@
     }
     context.putImageData(image,0,0);
   }
-  async function renderReceipt(model,mode,template){
+  async function renderReceipt(model,mode,template,widthMm=80){
     if(!(await ensureRasterizer())) throw new Error('Receipt renderer unavailable');
     const cfg=pdfConfig(mode);
+    const boxW=widthMm===58?50:72;
     const sharpEstimate=mode==='retail'&&(model.kind==='estimate'||template.startsWith('thermal-estimate-'));
     const frame=document.createElement('iframe');
     frame.setAttribute('aria-hidden','true');
     // Render a slightly wider white canvas than the receipt.  The CT-D150 raw
     // raster path has a small non-printable edge; this safety gutter prevents
     // the right-most column and amounts from being clipped on paper.
-    frame.style.cssText='position:fixed;left:-10000px;top:0;width:72mm;height:10px;border:0;visibility:hidden;pointer-events:none;';
+    frame.style.cssText='position:fixed;left:-10000px;top:0;width:'+boxW+'mm;height:10px;border:0;visibility:hidden;pointer-events:none;';
     document.body.appendChild(frame);
     const doc=frame.contentDocument;
     doc.open();
     doc.write('<!doctype html><html><head><meta charset="utf-8"><style>'
-      +'html{margin:0!important;padding:0!important;width:72mm!important;background:#fff!important;}body{margin:0!important;padding:0!important;width:72mm!important;box-sizing:border-box!important;background:#fff!important;color:#000!important;overflow:hidden!important;}'
+      +'html{margin:0!important;padding:0!important;width:'+boxW+'mm!important;background:#fff!important;}body{margin:0!important;padding:0!important;width:'+boxW+'mm!important;box-sizing:border-box!important;background:#fff!important;color:#000!important;overflow:hidden!important;}'
       +PDF_DOCUMENT_CSS
-      +'.gl-pdf-thermal,.pdf-thermal-ticket,.pdf-thermal-estimate-grid-80{display:block!important;position:relative!important;margin:0!important;width:72mm!important;max-width:72mm!important;height:auto!important;padding:0!important;border:'+(sharpEstimate?'0':'2px solid #000')+'!important;box-sizing:border-box!important;box-shadow:none!important;background:#fff!important;color:#000!important;overflow:hidden!important;}'
+      +'.gl-pdf-thermal,.pdf-thermal-ticket,.pdf-thermal-estimate-grid-80{display:block!important;position:relative!important;margin:0!important;width:'+boxW+'mm!important;max-width:'+boxW+'mm!important;height:auto!important;padding:0!important;border:'+(sharpEstimate?'0':'2px solid #000')+'!important;box-sizing:border-box!important;box-shadow:none!important;background:#fff!important;color:#000!important;overflow:hidden!important;}'
       +'.gl-pdf,.gl-pdf *{color:#000!important;-webkit-text-fill-color:#000!important;-webkit-text-stroke:0!important;font-weight:400!important;text-rendering:geometricPrecision!important}'
       +'.grid80-top,.grid80-product-total,.grid80-summary-row.grid80-highlight,.est-plain-head,.est-plain-highlight,.thermal-items-head,.thermal-total-highlight{border-top-width:1.5px!important;border-bottom-width:1.5px!important;border-color:#000!important}'
       +'.grid80-meta,.grid80-plain-item,.grid80-sec-label,.est-plain-item,.est-plain-section{border-color:#000!important;border-width:1px!important}'
@@ -70,37 +91,37 @@
       const receipt=doc.querySelector('.pdf-thermal-estimate-grid-80,.pdf-thermal-ticket,.gl-pdf-thermal,.gl-pdf')||doc.body;
       const receiptHeight=Math.max(receipt.getBoundingClientRect().height,receipt.scrollHeight);
       frame.style.height=Math.ceil(receiptHeight+2)+'px';
-      const canvas=await window.html2canvas(doc.body,{scale:3,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0,logging:false,width:Math.ceil(72*96/25.4),height:Math.ceil(receiptHeight+2)});
+      const canvas=await window.html2canvas(doc.body,{scale:3,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0,logging:false,width:Math.ceil(boxW*96/25.4),height:Math.ceil(receiptHeight+2)});
       sharpenThermalEstimate(canvas);
       return canvas.toDataURL('image/png');
     }finally{
       frame.remove();
     }
   }
-  async function sendToLocalHelper(printer,imageDataUrl,widthMm){
+  async function sendToLocalHelper(printer,imageDataUrl,widthMm,driverProfile){
     const res=await fetch(HELPER+'/print',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
       cache:'no-store',
-      body:JSON.stringify({printer:printer||'CITIZEN CT-D150',imageDataUrl,widthMm:widthMm||80,cut:true})
+      body:JSON.stringify({printer:printer||'',driverProfile:driverProfile||'auto',imageDataUrl,widthMm:widthMm||80,cut:true})
     });
     const body=await res.text();
-    if(!res.ok) throw new Error(body||'Citizen helper rejected the print job');
+    if(!res.ok) throw new Error(body||'Thermal print helper rejected the print job');
     let result={};
     try{result=JSON.parse(body||'{}');}catch(_){}
-    if(result.ok===false) throw new Error(result.error||'Citizen print failed');
+    if(result.ok===false) throw new Error(result.error||'Thermal print failed');
     return true;
   }
-  async function queueRemotePrint(imageDataUrl){
+  async function queueRemotePrint(imageDataUrl,printerName,widthMm){
     const shopId=(typeof goldleafContext!=='undefined'?goldleafContext?.shop_id:window.goldleafContext?.shop_id)||(typeof session!=='undefined'?session?.user?.id:null);
     if(typeof client==='undefined'||!client||typeof session==='undefined'||!session||!shopId){
       throw new Error('Sign in to send print jobs to your Laptop Print Station.');
     }
     const {error}=await client.from('goldleaf_print_jobs').insert({
       shop_id:shopId,
-      printer:'CITIZEN CT-D150',
+      printer:printerName||'CITIZEN CT-D150',
       image_data_url:imageDataUrl,
-      width_mm:80,
+      width_mm:widthMm||80,
       status:'pending'
     });
     if(error) throw new Error(error.message||'Could not queue remote print job.');
@@ -108,31 +129,34 @@
   }
   async function directPrint(model,mode,template){
     if(!THERMAL.has(template)) return false;
+    const cfg=typeof pdfConfig==='function'?pdfConfig(mode):{};
+    const opts=resolveThermalSettings(cfg,mode,template);
+    if(opts.printMode==='browser') return false;
     const now=Date.now();
     if(now-lastPrintAt<4000) return true;
     lastPrintAt=now;
-    const cfg=typeof pdfConfig==='function'?pdfConfig(mode):{};
     try{
       const localUp=await helperReady();
       if(localUp){
-        notify('Sending receipt to Citizen printer…');
-        const imageDataUrl=await renderReceipt(model,mode,template);
-        await sendToLocalHelper('CITIZEN CT-D150',imageDataUrl,80);
-        notify('Printed successfully');
+        const pLabel=opts.printerName||'Default Windows Thermal Printer';
+        notify('Sending receipt to '+pLabel+'…');
+        const imageDataUrl=await renderReceipt(model,mode,template,opts.widthMm);
+        await sendToLocalHelper(opts.printerName,imageDataUrl,opts.widthMm,opts.driverProfile);
+        notify('Printed on '+pLabel);
         return true;
       }
       if(cfg.remotePrintFromMobile){
-        notify('Sending receipt to Laptop Citizen printer…');
-        const imageDataUrl=await renderReceipt(model,mode,template);
-        await queueRemotePrint(imageDataUrl);
-        notify('Sent to Laptop Citizen Print Station!');
+        notify('Sending receipt to Laptop Print Station…');
+        const imageDataUrl=await renderReceipt(model,mode,template,opts.widthMm);
+        await queueRemotePrint(imageDataUrl,opts.printerName,opts.widthMm);
+        notify('Sent to Laptop Print Station!');
         return true;
       }
-      notify('Sending receipt to Citizen printer…');
-      const imageDataUrl=await renderReceipt(model,mode,template);
-      await sendToLocalHelper('CITIZEN CT-D150',imageDataUrl,80);
-      notify('Printed successfully');
-      return true;
+      if(opts.printMode==='auto'){
+        lastPrintAt=0;
+        return false;
+      }
+      throw new Error('Local print bridge is not running on this PC (127.0.0.1:17655). Start the print helper or switch Thermal Print Mode to Browser 80mm Print.');
     }catch(err){
       lastPrintAt=0;
       throw err;
@@ -143,7 +167,7 @@
     if(stationBusy) return;
     const cfgR=typeof pdfConfig==='function'?pdfConfig('retail'):{};
     const cfgW=typeof pdfConfig==='function'?pdfConfig('wholesale'):{};
-    const enabled=!!(cfgR.remotePrintStation||cfgW.remotePrintStation||cfgR.remotePrintFromMobile||cfgW.remotePrintFromMobile);
+    const enabled=!!(cfgR.remotePrintStation||cfgW.remotePrintStation);
     if(!enabled&&!manual) return;
     const shopId=(typeof goldleafContext!=='undefined'?goldleafContext?.shop_id:window.goldleafContext?.shop_id)||(typeof session!=='undefined'?session?.user?.id:null);
     if(typeof client==='undefined'||!client||typeof session==='undefined'||!session||!shopId){
@@ -153,7 +177,7 @@
     stationBusy=true;
     try{
       if(!(await helperReady())){
-        if(manual) notify('Citizen print helper is not running on this laptop.');
+        if(manual) notify('Print bridge is not running on this laptop.');
         return;
       }
       const {data,error}=await client.from('goldleaf_print_jobs')
@@ -170,11 +194,14 @@
         if(manual) notify('No pending mobile print jobs.');
         return;
       }
+      const shopPrinter=cfgR.thermalPrinterName||cfgW.thermalPrinterName||'CITIZEN CT-D150';
+      const driverProf=cfgR.thermalDriverProfile||cfgW.thermalDriverProfile||'auto';
       for(const job of data){
+        const pName=job.printer||shopPrinter;
         try{
-          await sendToLocalHelper(job.printer||'CITIZEN CT-D150',job.image_data_url,job.width_mm||80);
+          await sendToLocalHelper(pName,job.image_data_url,job.width_mm||80,driverProf);
           await client.from('goldleaf_print_jobs').update({status:'printed',printed_at:new Date().toISOString()}).eq('id',job.id);
-          notify('Printed mobile job on Citizen CT-D150');
+          notify('Printed mobile job on '+pName);
         }catch(jobErr){
           await client.from('goldleaf_print_jobs').update({status:'error',error_message:String(jobErr?.message||jobErr)}).eq('id',job.id);
           notify('Laptop print error: '+String(jobErr?.message||jobErr),'error');
@@ -189,5 +216,5 @@
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pollRemotePrintJobs(false);});
   // pdf-templates.js owns the single print entry point. Wrapping the global
   // function here can dispatch the Citizen job and Chrome's 279 mm dialog.
-  window.goldleafDirectPrint={health:helperReady,print:directPrint,pollRemote:pollRemotePrintJobs,helperUrl:HELPER};
+  window.goldleafDirectPrint={health:helperReady,listPrinters:listLocalPrinters,print:directPrint,pollRemote:pollRemotePrintJobs,helperUrl:HELPER};
 })();

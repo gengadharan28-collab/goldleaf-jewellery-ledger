@@ -234,6 +234,8 @@
     const usr = (typeof session !== 'undefined' && session?.user?.email) ? session.user.email : '';
     const dt = new Date().toISOString().slice(0, 10);
     const txt = (shop + (usr ? ' · ' + usr : '') + ' · ' + dt).replace(/[<>&"]/g, '');
+    if (wm.dataset.wmTxt === txt) return;
+    wm.dataset.wmTxt = txt;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="340" height="190"><text x="170" y="98" fill="#7c6c46" font-family="system-ui,sans-serif" font-size="12.5" font-weight="700" text-anchor="middle" transform="rotate(-24 170 98)">${txt}</text></svg>`;
     wm.style.backgroundImage = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '")';
   }
@@ -359,6 +361,15 @@
   });
   window.addEventListener('blur', function () {
     if (isPrinting || document.body?.classList.contains('printing-customer-bill')) return;
+    const isApk = /GoldleafAPK\//i.test(navigator.userAgent || '');
+    const act = document.activeElement;
+    const actTag = String(act?.tagName || '');
+    const actType = String(act?.type || '').toLowerCase();
+    // Avoid benign black-curtain flashes inside native APK WebView (FLAG_SECURE handles OS capture natively)
+    // or when native <select> / date-time pickers open while the document itself remains visible.
+    if (!document.hidden && (isApk || actTag === 'SELECT' || ['date', 'datetime-local', 'time', 'month', 'color', 'file'].includes(actType))) {
+      return;
+    }
     showCurtainNow();
   });
   window.addEventListener('focus', function () {

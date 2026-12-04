@@ -71,6 +71,10 @@ function pdfConfig(mode=pdfMode()){
     showExpiry: true,
     remotePrintStation: false,
     remotePrintFromMobile: false,
+    thermalPrintMode: /sri\s*renuga/i.test(String(goldleafContext?.shop_name||profile.shop_name||'')) ? 'helper' : 'auto',
+    thermalPrinterName: /sri\s*renuga/i.test(String(goldleafContext?.shop_name||profile.shop_name||'')) ? 'CITIZEN CT-D150' : '',
+    thermalDriverProfile: /sri\s*renuga/i.test(String(goldleafContext?.shop_name||profile.shop_name||'')) ? 'citizen-ctd150' : 'auto',
+    a4PrinterName: '',
     oldGoldRateSource: 'both',
     // Bank & Payment QR details
     bankName: '',
@@ -178,8 +182,27 @@ function pdfSettingsPanel(){
     +'<label class="field wide">Default Estimation Bottom Margin / Disclaimer Text<textarea name="estimateBottomMargin" rows="2" maxlength="300">'+esc(c.estimateBottomMargin||'')+'</textarea></label>'
     +'</fieldset>'
     +'<fieldset class="pdf-thermal-settings">'
+    +'<legend>Shop Printer Routing (80mm Thermal + Separate A4)</legend>'
+    +'<p class="hint">Scoped exclusively to this shop login (Sri Renuka CT-D150 &amp; multi-brand 80mm + A4 setup). A4/A5 bills print directly to your A4 printer; configure your shop’s 80mm thermal route below.</p>'
+    +'<div class="grid">'
+    +'<label class="field">80mm Thermal Print Mode<select name="thermalPrintMode">'
+    +'<option value="auto" '+((c.thermalPrintMode||'auto')==='auto'?'selected':'')+'>Auto (Use Bridge if running, else Browser 80mm · Recommended)</option>'
+    +'<option value="browser" '+(c.thermalPrintMode==='browser'?'selected':'')+'>Browser System Print (Any 80mm Brand · No Helper Needed)</option>'
+    +'<option value="helper" '+(c.thermalPrintMode==='helper'?'selected':'')+'>Local Print Bridge (Direct Windows Printer / Citizen CT-D150)</option>'
+    +'</select></label>'
+    +'<label class="field">Thermal Driver Profile<select name="thermalDriverProfile">'
+    +'<option value="auto" '+((c.thermalDriverProfile||'auto')==='auto'?'selected':'')+'>Auto-Detect (Citizen CT-D150 form else Universal 80mm)</option>'
+    +'<option value="citizen-ctd150" '+(c.thermalDriverProfile==='citizen-ctd150'?'selected':'')+'>Citizen CT-D150 (72mm Fixed 279mm Form)</option>'
+    +'<option value="universal-thermal" '+(c.thermalDriverProfile==='universal-thermal'?'selected':'')+'>Universal 80mm / 58mm (Epson, TVS, Rugtek, Posiflex, Star)</option>'
+    +'</select></label>'
+    +'<label class="field">Thermal Printer Name (Windows)<div style="display:flex;gap:6px"><input name="thermalPrinterName" id="glThermalPrinterInput" list="glInstalledPrintersList" value="'+esc(c.thermalPrinterName||'')+'" placeholder="e.g. CITIZEN CT-D150 or EPSON TM-T82" style="flex:1;min-width:0"><button type="button" onclick="window.glDetectShopPrinters&&glDetectShopPrinters()" title="Load installed printers from local print bridge">↻ Detect</button></div><datalist id="glInstalledPrintersList"></datalist></label>'
+    +pdfSettingField('A4 / Laser Printer Label (Reference)','a4PrinterName',c.a4PrinterName||'','','placeholder="e.g. HP LaserJet / Canon (Browser Print)"')
+    +'</div>'
+    +'<p class="hint" id="glPrinterDetectStatus" style="margin-top:4px"></p>'
+    +'</fieldset>'
+    +'<fieldset class="pdf-thermal-settings">'
     +'<legend>Mobile to Laptop Thermal Print Bridge</legend>'
-    +'<p class="hint">Print from your phone to the USB Citizen thermal printer connected to your laptop (both signed into the same Goldleaf account).</p>'
+    +'<p class="hint">Print from your phone to this shop’s Windows thermal printer connected to your billing PC (both signed into this same shop account).</p>'
     +'<div class="pdf-toggle-grid">'
     +'<label class="pdf-checkbox"><input type="checkbox" name="remotePrintStation" '+(c.remotePrintStation?'checked':'')+'> Laptop Print Station (Receive &amp; auto-print mobile jobs on this laptop)</label>'
     +'<label class="pdf-checkbox"><input type="checkbox" name="remotePrintFromMobile" '+(c.remotePrintFromMobile?'checked':'')+'> Send Mobile Prints to Laptop Printer (Use when local USB printer is not attached)</label>'
@@ -279,6 +302,10 @@ function pdfReadSettingsForm(){
     showExpiry: f.has('showExpiry'),
     remotePrintStation: f.has('remotePrintStation'),
     remotePrintFromMobile: f.has('remotePrintFromMobile'),
+    thermalPrintMode: f.get('thermalPrintMode')||c.thermalPrintMode||'auto',
+    thermalDriverProfile: f.get('thermalDriverProfile')||c.thermalDriverProfile||'auto',
+    thermalPrinterName: String(f.get('thermalPrinterName')||'').trim(),
+    a4PrinterName: String(f.get('a4PrinterName')||'').trim(),
     oldGoldRateSource: f.get('oldGoldRateSource')||'both',
     bankName: String(f.get('bankName')||'').trim(),
     bankBranch: String(f.get('bankBranch')||'').trim(),
@@ -296,6 +323,21 @@ function pdfReadSettingsForm(){
   });
 }
 
+window.glDetectShopPrinters=async function(){
+  const status=document.getElementById('glPrinterDetectStatus'),dl=document.getElementById('glInstalledPrintersList'),inp=document.getElementById('glThermalPrinterInput');
+  if(status)status.textContent='Checking local print bridge (127.0.0.1:17655)…';
+  const info=await window.goldleafDirectPrint?.listPrinters?.();
+  if(!info||!Array.isArray(info.printers)){
+    if(status)status.textContent='Local print bridge not running on this PC. Type your printer name manually or use Browser System Print mode.';
+    return;
+  }
+  if(dl)dl.innerHTML=info.printers.map(p=>'<option value="'+esc(p)+'">').join('');
+  if(inp&&!inp.value&&info.printers.length){
+    const preferred=info.printers.find(p=>/citizen|epson|tvs|rugtek|posiflex|star|rongta|80mm|thermal|pos/i.test(p))||info.defaultPrinter||info.printers[0];
+    if(preferred)inp.value=preferred;
+  }
+  if(status)status.textContent='Detected '+info.printers.length+' Windows printer(s): '+info.printers.join(', ');
+};
 window.savePdfSettings=function(event){
   event.preventDefault();const c=pdfReadSettingsForm(),mode=event.target.dataset.mode;
   if(!c.shopName)return say('Enter the shop name.');
@@ -900,20 +942,24 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
   const isGrid80 = template === 'thermal-estimate-grid-80';
   const thermalWidth = isThermal80 ? 80 : (isThermal58 ? 58 : 0);
 
-  // Thermal receipts must never fall back to Chrome's fixed-length printer
-  // page. On the CT-D150 that fallback creates a second 80 x 279 mm job and
-  // feeds blank paper after the receipt. Use only the exact-height helper.
+  // Route 80mm / 58mm thermal receipts per shop Admin configuration:
+  // Option B (helper / bridge) handles CT-D150 or any Windows thermal printer directly;
+  // Option A (browser) falls back cleanly to exact end-to-end 80mm / 58mm monochrome iframe print.
   if(thermalWidth){
-    let helperError='';
-    if(window.goldleafDirectPrint && typeof window.goldleafDirectPrint.print==='function'){
+    const wantHelper=c.thermalPrintMode==='helper';
+    const wantBrowser=c.thermalPrintMode==='browser';
+    if(!wantBrowser && window.goldleafDirectPrint && typeof window.goldleafDirectPrint.print==='function'){
       try{
         if(await window.goldleafDirectPrint.print(model,mode,template)) return;
       }catch(err){
-        console.warn('Citizen direct print unavailable.',err);
-        helperError=String(err&&err.message||err||'Unknown print error');
+        console.warn('Thermal direct print unavailable.',err);
+        if(wantHelper){
+          const helperError=String(err&&err.message||err||'Unknown print error');
+          return say('Print bridge error: '+helperError);
+        }
       }
     }
-    return say(helperError?'Citizen print error: '+helperError:'Citizen print bridge did not load. Refresh Goldleaf once and try again.');
+    if(wantHelper) return say('Local print bridge did not respond. Start helper or switch Thermal Mode to Auto / Browser.');
   }
 
   let pageSize = 'A4 portrait';
@@ -943,6 +989,12 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
     document.body.appendChild(printFrame);
   }
 
+  const sharpThermalCss = thermalWidth
+    ? ('.gl-pdf,.gl-pdf *{color:#000!important;-webkit-text-fill-color:#000!important;-webkit-text-stroke:0!important;font-weight:400!important;text-rendering:geometricPrecision!important}'
+      +'.grid80-top,.grid80-product-total,.grid80-summary-row.grid80-highlight,.est-plain-head,.est-plain-highlight,.thermal-items-head,.thermal-total-highlight{border-top-width:1.5px!important;border-bottom-width:1.5px!important;border-color:#000!important}'
+      +'.grid80-meta,.grid80-plain-item,.grid80-sec-label,.est-plain-item,.est-plain-section{border-color:#000!important;border-width:1px!important}'
+      +(isEstimate?'.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span{font-family:monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:400!important;-webkit-text-stroke:0!important;text-shadow:none!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}':''))
+    : '';
   const printDocHtml = '<!doctype html><html><head><meta charset="utf-8">'
     + '<title>' + esc(model.reference || 'Estimate') + '</title>'
     + '<style id="goldleafPrintPageStyle">'
@@ -951,9 +1003,10 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
     + '@media print{\n'
     + '  html,body{width:' + (thermalWidth || 80) + 'mm!important;max-width:' + (thermalWidth || 80) + 'mm!important;margin:0!important;padding:0!important;background:#fff!important;color:#000!important;position:relative!important;}\n'
     + '  .gl-pdf-thermal,.pdf-thermal-ticket,.pdf-thermal-estimate-grid-80{display:block!important;position:absolute!important;top:0!important;left:0!important;right:0!important;margin:0 auto!important;margin-top:0!important;width:' + printBoxW + 'mm!important;max-width:' + printBoxW + 'mm!important;height:auto!important;padding:' + printPadCss + '!important;border:' + (isEstimate ? '0' : '1.5px solid #000') + '!important;box-sizing:border-box!important;box-shadow:none!important;break-after:avoid!important;page-break-after:avoid!important;break-inside:avoid!important;page-break-inside:avoid!important;color:#000!important;background:#fff!important}\n'
+    + sharpThermalCss + '\n'
     + '}\n'
     + 'html,body{margin:0;padding:0;background:#fff;color:#000;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}'
-    + PDF_DOCUMENT_CSS
+    + PDF_DOCUMENT_CSS + sharpThermalCss
     + '</style></head><body>'
     + pdfDocument(model, c, template)
     + '</body></html>';
@@ -967,7 +1020,7 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
     if(thermalWidth){
       const target = fDoc.querySelector('.pdf-thermal-estimate-grid-80') || fDoc.querySelector('.gl-pdf') || fDoc.body;
       const hPx = Math.ceil(target ? (target.offsetHeight || target.getBoundingClientRect().height || target.scrollHeight) : 400);
-      const measuredMm = Math.max(30, Math.ceil(hPx * 25.4 / 96) + 1);
+      const measuredMm = Math.max(30, Math.ceil(hPx * 25.4 / 96) + 2);
       const driverPageMm = measuredMm;
       const printTopOffsetMm = 0;
       const dynamicPageSize = thermalWidth + 'mm ' + driverPageMm + 'mm';
@@ -978,9 +1031,10 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
           + '@media print{\n'
           + '  html,body{width:' + thermalWidth + 'mm!important;max-width:' + thermalWidth + 'mm!important;height:' + driverPageMm + 'mm!important;max-height:' + driverPageMm + 'mm!important;margin:0!important;padding:0!important;background:#fff!important;color:#000!important;position:relative!important;}\n'
           + '  .gl-pdf-thermal,.pdf-thermal-ticket,.pdf-thermal-estimate-grid-80{display:block!important;position:absolute!important;top:' + printTopOffsetMm + 'mm!important;left:0!important;right:0!important;margin:0 auto!important;margin-top:0!important;width:' + printBoxW + 'mm!important;max-width:' + printBoxW + 'mm!important;height:auto!important;padding:' + printPadCss + '!important;border:' + (isEstimate ? '0' : '1.5px solid #000') + '!important;box-sizing:border-box!important;box-shadow:none!important;break-after:avoid!important;page-break-after:avoid!important;break-inside:avoid!important;page-break-inside:avoid!important;color:#000!important;background:#fff!important}\n'
+          + sharpThermalCss + '\n'
           + '}\n'
           + 'html,body{margin:0;padding:0;background:#fff;color:#000;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}'
-          + PDF_DOCUMENT_CSS;
+          + PDF_DOCUMENT_CSS + sharpThermalCss;
       }
     }
 

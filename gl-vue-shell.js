@@ -293,41 +293,47 @@
 
     const prevScroll = appEl ? appEl.scrollTop : 0;
     const prevWinY = window.scrollY || 0;
-    const result = baseRender.apply(this, arguments);
-    lastRoute = nextRoute;
+    window.__glInRender = true;
+    let result;
+    try {
+      result = baseRender.apply(this, arguments);
+      lastRoute = nextRoute;
 
-    installEstimationTabHooks();
-    const estForm = document.getElementById('rcEstimateForm');
-    if (estForm) {
-      const curRt = typeof window.rcGetEstRuntime === 'function' ? window.rcGetEstRuntime() : {};
-      const cached = prevRoute !== nextRoute ? estTabCache.get(window.rcQuoteActiveTabId) : null;
-      if (cached?.hostEl && (cached.editId || '') === (curRt.editId || '')) {
-        window.rcSetEstRuntime?.({
-          editId: cached.editId || '',
-          mode: cached.mode || 'tag',
-          ogItems: cached.ogItems || [],
-          ogEditId: cached.ogEditId || '',
-          ogLocked: !!cached.ogLocked,
-          syncedId: cached.syncedId || ('__tab_' + window.rcQuoteActiveTabId)
-        });
-        if (cached.accState) window.rcEstAccState = Object.assign({}, cached.accState);
-        const curHost = estForm.querySelector('#rcEstSplitHost');
-        if (curHost) curHost.replaceWith(cached.hostEl);
-        if (typeof window.rcInitEstSplitter === 'function') window.rcInitEstSplitter();
-        if (typeof window.rcRecalc === 'function') window.rcRecalc();
+      installEstimationTabHooks();
+      const estForm = document.getElementById('rcEstimateForm');
+      if (estForm) {
+        const curRt = typeof window.rcGetEstRuntime === 'function' ? window.rcGetEstRuntime() : {};
+        const cached = prevRoute !== nextRoute ? estTabCache.get(window.rcQuoteActiveTabId) : null;
+        if (cached?.hostEl && (cached.editId || '') === (curRt.editId || '')) {
+          window.rcSetEstRuntime?.({
+            editId: cached.editId || '',
+            mode: cached.mode || 'tag',
+            ogItems: cached.ogItems || [],
+            ogEditId: cached.ogEditId || '',
+            ogLocked: !!cached.ogLocked,
+            syncedId: cached.syncedId || ('__tab_' + window.rcQuoteActiveTabId)
+          });
+          if (cached.accState) window.rcEstAccState = Object.assign({}, cached.accState);
+          const curHost = estForm.querySelector('#rcEstSplitHost');
+          if (curHost) curHost.replaceWith(cached.hostEl);
+          if (typeof window.rcInitEstSplitter === 'function') window.rcInitEstSplitter();
+          if (typeof window.rcRecalc === 'function') window.rcRecalc();
+        }
+        mountVueTabBarInForm(estForm);
+        syncVueTabStore();
       }
-      mountVueTabBarInForm(estForm);
-      syncVueTabStore();
-    }
 
-    prePaintNormalize();
+      prePaintNormalize();
 
-    if (prevRoute !== nextRoute && appEl) {
-      const target = appEl.querySelector('.rc-screen, .rb-screen, section.panel') || appEl;
-      animateElement(target, 'gl-page-enter', 210);
-    } else if (prevRoute === nextRoute && appEl) {
-      if (prevScroll > 0) appEl.scrollTop = prevScroll;
-      if (prevWinY > 0 && window.scrollY !== prevWinY) window.scrollTo?.(0, prevWinY);
+      if (prevRoute !== nextRoute && appEl) {
+        const target = appEl.querySelector('.rc-screen, .rb-screen, section.panel') || appEl;
+        animateElement(target, 'gl-page-enter', 145);
+      } else if (prevRoute === nextRoute && appEl) {
+        if (prevScroll > 0) appEl.scrollTop = prevScroll;
+        if (prevWinY > 0 && window.scrollY !== prevWinY) window.scrollTo?.(0, prevWinY);
+      }
+    } finally {
+      window.__glInRender = false;
     }
 
     return result;

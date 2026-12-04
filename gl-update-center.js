@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.22.7';
-  const CURRENT_BUILD = 'goldleaf-shell-v2500';
+  const CURRENT_VERSION = '2.23.0';
+  const CURRENT_BUILD = 'goldleaf-shell-v2501';
   const CURRENT_DATE = '04 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
 
@@ -40,9 +40,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.22.7',
+      version: '2.23.0',
       date: '04 Dec 2026',
       tag: 'Current',
+      category: 'Print & Smooth UI',
+      title: 'Per-Admin 80mm/A4 Printer Routing, Ultra-Compact Tag Table & Zero-Flash Boot/Sync',
+      notes: [
+        'Added per-shop Admin Print Routing in Settings (Auto / Browser 80mm / Universal Print Bridge + Windows Printer Detect) keeping Sri Renuka Citizen CT-D150 80mm exact.',
+        'Fixed the background 403 ledger polling burst, boot double-render flash, premature 250ms reveal, and APK native-popup blur flashes.',
+        'Compacted Desktop & Mobile Estimation Tag mode columns (Tag, Grs g, Stn g, Net g) and removed opacity fade-in flicker.'
+      ]
+    },
+    {
+      version: '2.22.7',
+      date: '04 Dec 2026',
+      tag: 'Previous',
       category: 'Purchase',
       title: 'Purchase ornament filter and report download',
       notes: ['Filter Purchase History by ornament and download detail and date reports directly as PDFs.']
@@ -826,6 +838,7 @@
     }
     const url = new URL(window.location.href);
     url.searchParams.set('gl_fresh', '1');
+    url.searchParams.set('_upd', '1');
     window.location.replace(url.toString());
   };
 

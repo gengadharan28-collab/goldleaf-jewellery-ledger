@@ -1,23 +1,16 @@
 {
-  "version": "2.22.7",
-  "build": "goldleaf-shell-v2500",
+  "version": "2.23.0",
+  "build": "goldleaf-shell-v2501",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Purchase ornament filter and report download",
+  "title": "Per-Admin 80mm/A4 Printer Routing, Ultra-Compact Tag Table & Zero-Flash Boot/Sync",
   "highlights": [
-    "Filter by ornament and download Purchase by Detail or By Date as PDF.",
-    "Choose Purchase Date, Created On or Updated On and display 10, 25, 50 or 100 entries per page.",
-    "Open the PDF voucher above Payment History to download, print or close it.",
-    "Dedicated supplier advance voucher with the source, bill and amount applied.",
-    "Trace saved allocations from advance to bill in payment history, the supplier ledger and PDF vouchers.",
-    "See available advance and bill due, and apply the maximum with one click.",
-    "Apply Columns now respects hidden columns in mobile tables.",
-    "Powered Multi-Customer Estimation tabs with Vue 3 reactive KeepAlive state, preserving live inputs, Old Gold, Chit, and scroll position across instant zero-blink tab switches",
-    "Added GPU-composited Vue-style page-to-page cross-fade transitions with synchronous pre-paint SVG icon and translation passes to eliminate UI flash",
-    "Closed the final mobile Dark Mode Saved Old Gold bar specificity gap and improved dark-mode totals label contrast",
-    "Preserved Main Suppliers page controls, Screen Protection On/Off Super Admin switch, and Supplier Register date filter updates"
+    "Added per-shop Admin Print Routing (Auto / Browser 80mm / Universal Local Print Bridge with installed Windows printer detector) while preserving Sri Renuka Citizen CT-D150 end-to-end 80mm output.",
+    "Eliminated the HTTP 403 background cloud-pull loop, duplicate post-hydrate refresh re-render, premature 250ms boot curtain teardown, and APK webview focus curtain flashes.",
+    "Tightened Desktop Estimation Tag mode (compact Tag input & fixed-width table columns for Tag, Gross Wt, Stone Wt, Net Wt) and Micro-Card spacing on Mobile.",
+    "Preserved Purchase ornament filtering & PDF report export (2.22.7), Payment History preview fix (2.22.5), Cash advance allocation voucher (2.22.4), and Vue 3 KeepAlive Multi-Customer Tabs."
   ]
 }

@@ -279,7 +279,7 @@ render();
         if(document.body)translateNode(document.body,'en');
       }
       const routeKey=(typeof page!=='undefined'?page:'')+':'+(typeof workspaceMode!=='undefined'?workspaceMode:'')+':'+(typeof platformPage!=='undefined'?platformPage:'');
-      if(lastRouteKey&&lastRouteKey!==routeKey){
+      if(!window.__glVueShellLoaded&&lastRouteKey&&lastRouteKey!==routeKey){
         const main=document.getElementById('app');
         if(main&&!document.body.classList.contains('printing-customer-bill')){
           main.classList.remove('gl-route-enter');
@@ -299,10 +299,10 @@ render();
   };
   let timer=null;
   const obs=new MutationObserver(()=>{
-    if(translating)return;
+    if(translating||window.__glInRender)return;
     const isTa=(getLang()==='ta');
     const switcher=document.getElementById('glLangSwitcher');
-    if(!isTa&&switcher&&Boolean(switcher.closest('#app'))===document.body.classList.contains('gl-auth-active'))return;
+    if(!isTa&&!hasAppliedTamil&&switcher&&Boolean(switcher.closest('#app'))===document.body.classList.contains('gl-auth-active'))return;
     clearTimeout(timer);
     timer=setTimeout(()=>{window.glTranslateApp();},60);
   });
@@ -483,7 +483,14 @@ render();
   window.addEventListener('DOMContentLoaded',()=>{
     window.glIconifyTableActions();
     if(document.body){
-      new MutationObserver(()=>{if(!busy)run();}).observe(document.body,{childList:true,subtree:true});
+      new MutationObserver(muts=>{
+        if(busy||window.__glInRender)return;
+        for(const m of muts){
+          const el=m.target;
+          if(el?.id==='toast'||el?.id==='glPrivacyCurtain'||el?.id==='glSecurityWatermark'||el?.closest?.('gl-angular-shell,.gl-ng-ico,svg')) continue;
+          if(m.addedNodes&&m.addedNodes.length){run();break;}
+        }
+      }).observe(document.body,{childList:true,subtree:true});
     }
   });
 })();

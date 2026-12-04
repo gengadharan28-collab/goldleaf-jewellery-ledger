@@ -438,7 +438,7 @@ function v2MergeCloudLedgers(remote,local,preferLocal=true){
 }
 const v2OriginalSave=window.save;
 window.save=function(){localStorage.setItem(V2_CLOUD_PENDING_KEY,'1');return v2OriginalSave()};
-window.setCloudStatus=function(value){const state=document.getElementById('cloudState');if(state)state.textContent=value;const inline=document.getElementById('cloudInline');if(inline)inline.textContent=value};
+window.setCloudStatus=function(value){const state=document.getElementById('cloudState');if(state&&state.textContent!==value)state.textContent=value;const inline=document.getElementById('cloudInline');if(inline&&inline.textContent!==value)inline.textContent=value};
 function v2HasFocusedEdit(){const el=document.activeElement;return !!(el&&el.closest?.('form')&&!el.closest('#auth')&&/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName))}
 window.pushCloud=async function(){
   if(!session||!client)return;

@@ -826,7 +826,8 @@ window.pullCloud=async function(){
     if (typeof window.setupGoldleafRealtimeSync === 'function') window.setupGoldleafRealtimeSync();
     setCloudStatus(localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1'?'Entry saved here · waiting to sync':'Cloud · '+goldleafContext.shop_name);
     const dataChanged = glUiSyncSignature() !== beforeSig;
-    if(resetApplied||(dataChanged&&!v2HasFocusedEdit())||!previous||previous.retail_enabled!==goldleafContext.retail_enabled||previous.wholesale_enabled!==goldleafContext.wholesale_enabled||previous.jewel_loan_enabled!==goldleafContext.jewel_loan_enabled||(window.glScreenState&&!window.glScreenState.allowed))render();
+    const bootRendered = !!window.__glSyncHydrated && !previous && !resetApplied;
+    if(resetApplied||(dataChanged&&!v2HasFocusedEdit())||(!bootRendered&&!previous)||previous?.retail_enabled!==goldleafContext.retail_enabled||previous?.wholesale_enabled!==goldleafContext.wholesale_enabled||previous?.jewel_loan_enabled!==goldleafContext.jewel_loan_enabled||(window.glScreenState&&!window.glScreenState.allowed))render();
   }catch(error){platformError=error.message;window.v2LastSyncError=error.message;setCloudStatus('Cloud connection needs attention');if(!previous&&!v2HasFocusedEdit())render();}
   finally{v2CloudBusy=false;}
 };
@@ -860,9 +861,17 @@ window.v2CheckCloudForChanges=async function(){
   v2CloudCheckBusy=true;
   try{
     const hasPending=localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1';
-    if(!hasPending&&goldleafContext?.shop_id&&v2LastCloudUpdatedAt&&(Date.now()-(window.glLastContextSyncAt||0))<60000){
-      const {data,error}=await client.from('goldleaf_shop_ledgers').select('updated_at').eq('shop_id',goldleafContext.shop_id).maybeSingle();
-      if(!error&&data?.updated_at&&Date.parse(data.updated_at)<=Date.parse(v2LastCloudUpdatedAt))return;
+    if(!hasPending&&goldleafContext?.shop_id&&v2LastCloudUpdatedAt){
+      if((Date.now()-(window.glLastContextSyncAt||0))<45000)return;
+      if(!window.__glDirectLedgerSelectDenied){
+        const {data,error}=await client.from('goldleaf_shop_ledgers').select('updated_at').eq('shop_id',goldleafContext.shop_id).maybeSingle();
+        if(error){
+          if(/permission denied|42501/i.test(String(error.message||error.code||''))) window.__glDirectLedgerSelectDenied=true;
+        }else if(data?.updated_at&&Date.parse(data.updated_at)<=Date.parse(v2LastCloudUpdatedAt)){
+          window.glLastContextSyncAt=Date.now();
+          return;
+        }
+      }
     }
     await pullCloud();
     if(localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1')await pushCloud();

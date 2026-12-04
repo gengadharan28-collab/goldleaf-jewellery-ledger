@@ -138,10 +138,12 @@ using System.Windows.Markup;
 using System.Windows.Media.Imaging;
 using System.Windows.Xps;
 public static class GoldleafExactReceiptPrinter {
-  public static void PrintPng(string printer, byte[] png) {
+  public static void PrintPng(string printer, byte[] png, int widthMm = 80) {
     const double dipPerMm=96.0/25.4;
-    const double paperWidth=72.0*dipPerMm;
-    const double imageWidth=68.0*dipPerMm;
+    double rollWidthMm = widthMm == 58 ? 50.0 : 72.0;
+    double imgWidthMm = widthMm == 58 ? 48.0 : 68.0;
+    double paperWidth=rollWidthMm*dipPerMm;
+    double imageWidth=imgWidthMm*dipPerMm;
     BitmapImage bitmap=new BitmapImage();
     using(var stream=new MemoryStream(png)) {
       bitmap.BeginInit();
@@ -215,15 +217,31 @@ function Print-WithCitizenDriver($Printer,$Image){
     return @{ok=$true;printer=$Printer;width=$paperWidth;height=$paperHeight;mode='Citizen Windows driver'}
   }finally{$doc.Dispose()}
 }
+function Test-CitizenForm([string]$Printer) {
+  $doc=New-Object Drawing.Printing.PrintDocument
+  try{
+    $doc.PrinterSettings.PrinterName=$Printer
+    if(-not $doc.PrinterSettings.IsValid){return $false}
+    $paper=$doc.PrinterSettings.PaperSizes | Where-Object {$_.PaperName -eq '80(72) x 279mm'} | Select-Object -First 1
+    return [bool]$paper
+  }catch{return $false}finally{$doc.Dispose()}
+}
 function Print-Receipt($Payload){
   $printer=[string]$Payload.printer;if([string]::IsNullOrWhiteSpace($printer)){$printer='CITIZEN CT-D150'}
+  $driverProfile=[string]$Payload.driverProfile
+  $widthMm=if($Payload.widthMm -and ([int]$Payload.widthMm -eq 58)){58}else{80}
   $encoded=[string]$Payload.imageDataUrl;if($encoded -notmatch '^data:image/png;base64,'){throw 'Invalid receipt image'}
   $raw=[Convert]::FromBase64String(($encoded-replace'^data:image/png;base64,',''));$ms=New-Object IO.MemoryStream(,$raw);$image=[Drawing.Image]::FromStream($ms)
   try{
-    # Run the print callback inside compiled code. A PowerShell event callback
-    # can deadlock the hidden helper runspace even when the driver is healthy.
-    [GoldleafDriverPrinter]::PrintPng($printer,$raw)
-    return @{ok=$true;printer=$printer;width='72mm';height='279mm driver form';mode='Citizen Windows driver'}
+    $useCitizenForm = ($widthMm -ne 58) -and ($driverProfile -ne 'universal-thermal') -and (Test-CitizenForm $printer)
+    if($useCitizenForm){
+      # Run the print callback inside compiled code. A PowerShell event callback
+      # can deadlock the hidden helper runspace even when the driver is healthy.
+      [GoldleafDriverPrinter]::PrintPng($printer,$raw)
+      return @{ok=$true;printer=$printer;width='72mm';height='279mm driver form';mode='Citizen Windows driver'}
+    }
+    [GoldleafExactReceiptPrinter]::PrintPng($printer,$raw,$widthMm)
+    return @{ok=$true;printer=$printer;width="${widthMm}mm";height='exact';mode='Universal thermal driver'}
     <# Legacy ESC/POS fallback retained for older installations.
     $dotWidth=512
     $dotHeight=[Math]::Max(1,[int][Math]::Ceiling($image.Height*($dotWidth/[double]$image.Width)))
@@ -271,11 +289,17 @@ try{while($true){
     if($headerEnd-lt 0){continue};$header=[Text.Encoding]::ASCII.GetString($data,0,$headerEnd);$first=($header-split'\r\n')[0];$parts=$first-split' ';$method=$parts[0];$path=$parts[1];$contentLength=0
     if($header-match'(?im)^Content-Length:\s*(\d+)'){$contentLength=[int]$Matches[1]};$bodyStart=$headerEnd+4
     while(($data.Length-$bodyStart)-lt$contentLength){$n=$stream.Read($buffer,0,$buffer.Length);if($n-le 0){break};$old=$data.Length;[Array]::Resize([ref]$data,$old+$n);[Array]::Copy($buffer,0,$data,$old,$n)}
-    if($method-eq'OPTIONS'){Send-Response $stream;continue};if($method-eq'GET'-and$path-eq'/health'){Send-Response $stream 200 '{"ok":true,"service":"Goldleaf Citizen Print"}';continue}
+    if($method-eq'OPTIONS'){Send-Response $stream;continue};if($method-eq'GET'-and$path-eq'/health'){Send-Response $stream 200 '{"ok":true,"service":"Goldleaf Universal Print Bridge"}';continue}
+    if($method-eq'GET'-and$path-eq'/printers'){
+      $printers=@([System.Drawing.Printing.PrinterSettings]::InstalledPrinters)
+      $defDoc=New-Object Drawing.Printing.PrintDocument
+      $defName=try{$defDoc.PrinterSettings.PrinterName}catch{''}finally{$defDoc.Dispose()}
+      Send-Response $stream 200 (@{ok=$true;printers=$printers;defaultPrinter=$defName}|ConvertTo-Json -Compress);continue
+    }
     if($method-eq'POST'-and$path-eq'/print-form'){
       $body=[Text.Encoding]::UTF8.GetString($data,$bodyStart,$contentLength);$fields=@{}
       foreach($pair in ($body-split'&')){$kv=$pair-split'=',2;if($kv.Count-eq 2){$fields[[Net.WebUtility]::UrlDecode($kv[0])]=[Net.WebUtility]::UrlDecode($kv[1])}}
-      $payload=[PSCustomObject]@{printer=$fields.printer;imageDataUrl=$fields.imageDataUrl;widthMm=$fields.widthMm;cut=$fields.cut};$result=Print-Receipt $payload
+      $payload=[PSCustomObject]@{printer=$fields.printer;driverProfile=$fields.driverProfile;imageDataUrl=$fields.imageDataUrl;widthMm=$fields.widthMm;cut=$fields.cut};$result=Print-Receipt $payload
       Send-Response $stream 200 '<!doctype html><title>Goldleaf Print</title><body style="font:14px Segoe UI;padding:20px">Receipt sent to Citizen printer.<script>setTimeout(()=>window.close(),350)</script></body>' 'text/html';continue
     }
     if($method-eq'POST'-and$path-eq'/print'){$json=[Text.Encoding]::UTF8.GetString($data,$bodyStart,$contentLength);$payload=$json|ConvertFrom-Json;$result=Print-Receipt $payload;Send-Response $stream 200 ($result|ConvertTo-Json -Compress);continue}
