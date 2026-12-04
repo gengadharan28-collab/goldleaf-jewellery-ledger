@@ -1402,13 +1402,19 @@ function rcQuoteForm(){
     +'<div class="rc-split-left">'
     +'<div class="rc-acc-head" onclick="rcToggleEstAcc(\'rcAccCust\')"><span>1 · Customer &amp; Quotation Details</span><span id="rcAccCust_caret" class="rc-acc-caret">▾</span></div>'
     +'<div id="rcAccCust" class="rc-acc-body">'
-    // Top Card: Quotation Metadata & Customer (Small cards left & right layout)
-    +'<section class="panel rc-quote-top-card">'
-    +'<div class="rc-section-title rc-quote-meta-head">'
-    +'<div><h2>'+(q?'Edit Quotation :: '+esc(q.documentNo):'Quotation :: New')+'</h2><p class="muted">Live Rate Book prices & quotation details</p></div>'
-    +'<span class="pill" style="font-weight:700">'+esc(q?.status||'Draft')+'</span>'
+    // 1. Compact Customer Row + Collapsible Meta (Replaces old sprawling 7-card meta layout)
+    +'<section class="panel rc-quote-top-card rc-v2c-card">'
+    +'<div class="rc-v2c-cust-row">'
+    +'<div class="rc-v2c-cust-pick">'
+    +(typeof rbCustomerSearchField==='function'?rbCustomerSearchField():'')
+    +'<select name="customerId" required onchange="rcEstimateCustomerChanged(this)"><option value="">Select customer *</option>'+db.customers.map(c=>'<option value="'+esc(c.id)+'" '+(c.id===q?.customerId?'selected':'')+'>'+esc(c.name)+(c.city?' ('+esc(c.city)+')':'')+'</option>').join('')+'</select>'
     +'</div>'
-    +'<div class="rc-quote-meta-grid">'
+    +'<div class="rc-v2c-cust-acts gl-icon-act-bar">'
+    +'<button type="button" class="gl-icon-act primary" onclick="rbOpenCustomerAdd()" title="Add New Customer" aria-label="Add New Customer">＋</button>'
+    +'<button type="button" class="gl-icon-act" onclick="document.getElementById(\'rcV2cMetaDrawer\')?.classList.toggle(\'hidden\')" title="Quotation No, Date, Chit, Valid Until & 24K Rate" aria-label="More Details">📝</button>'
+    +'</div>'
+    +'</div>'
+    +'<div id="rcV2cMetaDrawer" class="rc-quote-meta-grid rc-v2c-meta-drawer hidden">'
     +'<div class="rc-quote-meta-card">'
     +'<label class="rc-quote-meta-lbl">Quotation No</label>'
     +'<input name="documentNo" maxlength="60" value="'+esc(q?.documentNo||'Q-'+Date.now().toString(36).toUpperCase())+'" placeholder="Auto generated">'
@@ -1416,11 +1422,6 @@ function rcQuoteForm(){
     +'<div class="rc-quote-meta-card">'
     +'<label class="rc-quote-meta-lbl">Date & Time *</label>'
     +'<input required name="when" type="datetime-local" value="'+esc(q?.when||rbNow())+'">'
-    +'</div>'
-    +'<div class="rc-quote-meta-card rc-quote-customer-card">'
-    +'<div class="rc-quote-meta-lbl-row"><label class="rc-quote-meta-lbl">Customer *</label><button type="button" class="rc-quote-card-btn" onclick="rbOpenCustomerAdd()">＋ New</button></div>'
-    +(typeof rbCustomerSearchField==='function'?rbCustomerSearchField():'')
-    +'<select name="customerId" required onchange="rcEstimateCustomerChanged(this)"><option value="">Select customer</option>'+db.customers.map(c=>'<option value="'+esc(c.id)+'" '+(c.id===q?.customerId?'selected':'')+'>'+esc(c.name)+(c.city?' ('+esc(c.city)+')':'')+'</option>').join('')+'</select>'
     +'</div>'
     +'<div class="rc-quote-meta-card rc-quote-chit-card">'
     +rcChitSelect(q?.customerId||'', quoteChitId, 'chitMappingId', 'rcEstChitChanged(this)')
@@ -1444,16 +1445,15 @@ function rcQuoteForm(){
 
     +'<div class="rc-acc-head" onclick="rcToggleEstAcc(\'rcAccItems\')"><span>2 · Items &amp; Entry Mode</span><span id="rcAccItems_caret" class="rc-acc-caret">▾</span></div>'
     +'<div id="rcAccItems" class="rc-acc-body">'
-    // Segmented Mode Switcher Bar
-    +'<section class="panel rc-quote-mode-section">'
-    +'<div class="rc-quote-mode-head">'
-    +'<span class="rc-quote-mode-title">Item Entry Mode</span>'
+    // Compact Segmented Mode Switcher Bar (Tag | Manual | Multi + Scan QR)
+    +'<section class="panel rc-quote-mode-section rc-v2c-card">'
+    +'<div class="rc-quote-mode-head rc-v2c-mode-head">'
     +'<div class="rc-quote-mode-tabs" role="tablist" aria-label="Item entry mode">'
-    +'<button type="button" class="rc-quote-mode-btn '+(rcQuoteMode==='tag'?'active':'')+'" onclick="rcSetQuoteMode(\'tag\')" role="tab" aria-selected="'+(rcQuoteMode==='tag')+'">🏷 Tag Mode</button>'
-    +'<button type="button" class="rc-quote-mode-btn '+(rcQuoteMode==='manual'?'active':'')+'" onclick="rcSetQuoteMode(\'manual\')" role="tab" aria-selected="'+(rcQuoteMode==='manual')+'">✎ Manual Mode</button>'
-    +'<button type="button" class="rc-quote-mode-btn '+(rcQuoteMode==='multi'?'active':'')+'" onclick="rcSetQuoteMode(\'multi\')" role="tab" aria-selected="'+(rcQuoteMode==='multi')+'">📑 Multi Tag Mode</button>'
-    +'<button type="button" class="rc-quote-scan-tab" onclick="openQrScannerForQuote()" title="Scan tag" aria-label="Scan tag">▣</button>'
+    +'<button type="button" class="rc-quote-mode-btn '+(rcQuoteMode==='tag'?'active':'')+'" onclick="rcSetQuoteMode(\'tag\')" role="tab" aria-selected="'+(rcQuoteMode==='tag')+'">🏷 Tag</button>'
+    +'<button type="button" class="rc-quote-mode-btn '+(rcQuoteMode==='manual'?'active':'')+'" onclick="rcSetQuoteMode(\'manual\')" role="tab" aria-selected="'+(rcQuoteMode==='manual')+'">✎ Manual</button>'
+    +'<button type="button" class="rc-quote-mode-btn '+(rcQuoteMode==='multi'?'active':'')+'" onclick="rcSetQuoteMode(\'multi\')" role="tab" aria-selected="'+(rcQuoteMode==='multi')+'">📑 Multi</button>'
     +'</div>'
+    +'<button type="button" class="rc-quote-scan-tab" onclick="openQrScannerForQuote()" title="Scan QR / Barcode" aria-label="Scan QR">▣</button>'
     +'</div>'
 
     // Interactive Entry Box according to mode

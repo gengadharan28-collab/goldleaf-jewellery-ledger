@@ -1632,3 +1632,25 @@ html[data-theme="dark"] .rc-mtab-bar, html[data-theme="dark"] .rc-acc-head { bac
 html[data-theme="dark"] .rc-mtab.active { background: #1d3127; color: #fff; border-color: rgba(234, 179, 8, 0.5); }
 html[data-theme="dark"] .rc-excess-box { background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.45); }
 html[data-theme="dark"] .rc-excess-head { color: #34d399; }
+
+/* --- v2.21.1: Complete 2C+ Compact Replacement of Old Estimation Layout (Website & Mobile) --- */
+.rc-est-v2c .rc-v2c-card { padding: 10px 12px !important; margin-bottom: 8px !important; border-radius: 11px !important; }
+.rc-est-v2c .rc-v2c-cust-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
+.rc-est-v2c .rc-v2c-cust-pick { flex: 1; min-width: 0; display: flex; gap: 6px; align-items: center; }
+.rc-est-v2c .rc-v2c-cust-pick input, .rc-est-v2c .rc-v2c-cust-pick select { min-height: 34px !important; height: 34px !important; font-size: 13px !important; }
+.rc-est-v2c .rc-v2c-cust-acts { display: inline-flex; gap: 6px; flex-shrink: 0; }
+.rc-est-v2c .rc-v2c-meta-drawer { margin-top: 9px; padding-top: 9px; border-top: 1px dashed var(--line, #e2ddd0); animation: rcNgFadeIn 190ms cubic-bezier(0.2, 0, 0, 1); }
+.rc-est-v2c .rc-v2c-meta-drawer.hidden { display: none !important; }
+.rc-est-v2c .rc-v2c-mode-head { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 8px !important; margin-bottom: 8px !important; }
+.rc-est-v2c .rc-pos-desktop-head { display: none !important; }
+.rc-est-v2c .rc-pos-pills-bar { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; margin-bottom: 8px !important; }
+.rc-est-v2c .rc-quote-items-panel { padding: 10px 12px !important; margin-bottom: 8px !important; }
+.rc-est-v2c .rc-quote-items-head { margin-bottom: 6px !important; }
+.rc-est-v2c .rc-quote-items-head h2 { font-size: 13.5px !important; margin: 0 !important; }
+.rc-est-v2c .rc-quote-adjustments-panel { padding: 10px 12px !important; margin-bottom: 8px !important; }
+.rc-est-v2c .rc-totals { margin-top: 8px !important; padding: 9px 10px !important; gap: 6px !important; }
+@media (max-width: 760px) {
+  .rc-est-v2c .rc-v2c-cust-pick { flex-direction: column; align-items: stretch; gap: 5px; }
+  .rc-est-v2c .rc-v2c-meta-drawer { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 7px !important; }
+  .rc-est-v2c .rc-totals { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
