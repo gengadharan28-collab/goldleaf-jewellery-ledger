@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.22.2';
-  const CURRENT_BUILD = 'goldleaf-shell-v2495';
+  const CURRENT_VERSION = '2.22.3';
+  const CURRENT_BUILD = 'goldleaf-shell-v2496';
   const CURRENT_DATE = '04 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
 
@@ -40,9 +40,17 @@
 
   const GL_RELEASES = [
     {
-      version: '2.22.2',
+      version: '2.22.3',
       date: '04 Dec 2026',
       tag: 'Current',
+      category: 'Purchase',
+      title: 'Supplier advance records',
+      notes: ['Track saved advance allocations by source advance, destination bill and amount in history, vouchers and the supplier ledger.']
+    },
+    {
+      version: '2.22.2',
+      date: '04 Dec 2026',
+      tag: 'Previous',
       category: 'Purchase',
       title: 'Supplier advance allocation',
       notes: ['See the available supplier advance and remaining bill balance before applying an allocation.']

@@ -1,13 +1,14 @@
 {
-  "version": "2.22.2",
-  "build": "goldleaf-shell-v2495",
+  "version": "2.22.3",
+  "build": "goldleaf-shell-v2496",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Supplier advance allocation",
+  "title": "Supplier advance history and vouchers",
   "highlights": [
+    "Trace saved allocations from advance to bill in payment history, the supplier ledger and PDF vouchers.",
     "See available advance and bill due, and apply the maximum with one click.",
     "Apply Columns now respects hidden columns in mobile tables.",
     "Powered Multi-Customer Estimation tabs with Vue 3 reactive KeepAlive state, preserving live inputs, Old Gold, Chit, and scroll position across instant zero-blink tab switches",

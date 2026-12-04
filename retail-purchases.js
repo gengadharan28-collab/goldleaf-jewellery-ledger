@@ -205,13 +205,26 @@ function rpReturnLimit(sourceId,itemId,exclude=''){
 function rpOldApplied(id,excludeInvoice=''){
   return rbCustomerSales().filter(s=>s.id!==excludeInvoice).reduce((total,s)=>total+(s.oldGoldItems||[]).filter(x=>x.purchaseDocId===id).reduce((v,x)=>v+n(x.amount),0),0);
 }
+function rpAdvanceReferences(payment){
+  const docs=rpDocs('',payment.supplierId);
+  return {
+    advance:docs.find(doc=>doc.id===payment.advanceSourceId)?.documentNo||payment.advanceSourceId||'—',
+    bill:docs.find(doc=>doc.id===payment.advanceBillId)?.documentNo||payment.advanceBillId||'—'
+  };
+}
+function rpAdvanceDescription(payment){
+  const {advance,bill}=rpAdvanceReferences(payment);
+  return 'Advance '+advance+' → '+bill+' · '+rateMoney(payment.advanceAmount);
+}
 function rpSupplierEvents(id){
   const kinds=['purchase','old-purchase','bill-entry','purchase-return','old-return','payment','conversion','retail-purchase'];
   const documents=rpDocs('',id).filter(d=>kinds.includes(d.kind||d.type));
   const events=documents.map(d=>{
     const kind=d.kind||d.type;
     const delta=kind==='retail-purchase'?{amount:n(d.amountDebit??d.netAmount??d.amount)-n(d.paidAmount),gold:0,silver:0}:rpDelta(d);
-    return {id:d.id,when:d.when||d.date||d.createdAt,createdAt:d.createdAt,kind:RP_SECTIONS[RP_KINDS.indexOf(kind)]||'Purchase',ref:d.documentNo||d.billNo||d.id,details:d.reference||d.product||(d.items||[]).map(x=>x.product).join(' + '),...delta};
+    const allocation=d.paymentMode==='apply-advance';
+    const details=allocation?rpAdvanceDescription(d):d.reference||d.product||(d.items||[]).map(x=>x.product).join(' + ');
+    return {id:d.id,when:d.when||d.date||d.createdAt,createdAt:d.createdAt,kind:allocation?'Advance allocation':RP_SECTIONS[RP_KINDS.indexOf(kind)]||'Purchase',ref:d.documentNo||d.billNo||d.id,details,...delta};
   });
   const oldIds=new Set(documents.filter(d=>d.kind==='old-purchase').map(d=>d.id));
   for(const sale of rbCustomerSales()){
@@ -1598,7 +1611,12 @@ function rpDocumentModel(d){
     const applied=rpBillCashApplied(d);
     totals.push(['Supplier payments applied',rateMoney(applied)],['Return credit applied',rateMoney(rpBillReturnCredit(d))],['Remaining bill amount',rateMoney(rpBillRemainingAmount(d)),true]);
   }
-  if(d.paymentMode==='apply-advance')totals.push(['Cash advance allocated',rateMoney(d.advanceAmount),true]);
+  if(d.paymentMode==='apply-advance'){
+    const {advance,bill}=rpAdvanceReferences(d);
+    totals.push(['Supplier advance reference',advance],['Applied to bill',bill],['Cash advance allocated',rateMoney(d.advanceAmount),true]);
+  } else if(kind==='payment'&&d.paymentPurpose==='advance'&&d.direction==='paid'&&['money','mixed'].includes(d.paymentMode)){
+    totals.push(['Advance already allocated',rateMoney(rpAdvanceUsed(d))],['Advance remaining',rateMoney(rpAdvanceAvailable(d)),true]);
+  }
   return {
     kind: 'purchase',
     retail: true,
@@ -1712,7 +1730,7 @@ function rpHistoryTotals(kind,docs){
   const paymentSection=kind==='payment',billSection=['purchase','old-purchase','bill-entry'].includes(kind);
   const total=docs.reduce((s,d)=>s+n(d.kind==='conversion'?d.pureReceived:kind==='payment'?d.amountCredit:(d.totalAmount??d.creditAmount??d.amountCredit)),0);
   const totalDisplay=kind==='conversion'?fmt(total)+' pure g':kind==='payment'?rateMoney(total)+' · '+fmt(docs.reduce((s,d)=>s+n(d.pureWeight),0))+' pure g':rateMoney(total);
-  return ['TOTAL · '+docs.length,'','','',totalDisplay,...(paymentSection?['','','','',rateMoney(docs.reduce((a,d)=>a+n(d.paidAmount),0)),rateMoney(docs.reduce((a,d)=>a+n(d.paymentDiscount),0)),fmt(docs.reduce((a,d)=>a+n(d.goldCredit),0)),fmt(docs.reduce((a,d)=>a+n(d.silverCredit),0))]:[]),...(billSection?[rateMoney(docs.reduce((s,d)=>s+n(d.paidAmount)+rpBillCashApplied(d),0)),rateMoney(docs.reduce((s,d)=>s+rpBillReturnCredit(d),0)),rateMoney(docs.reduce((s,d)=>s+rpBillRemainingAmount(d),0))]:[]),''];
+  return ['TOTAL · '+docs.length,'','','',totalDisplay,...(paymentSection?['','','','',rateMoney(docs.reduce((a,d)=>a+n(d.paidAmount),0)),rateMoney(docs.reduce((a,d)=>a+n(d.paymentDiscount),0)),fmt(docs.reduce((a,d)=>a+n(d.goldCredit),0)),fmt(docs.reduce((a,d)=>a+n(d.silverCredit),0)),rateMoney(docs.reduce((a,d)=>a+(d.paymentMode==='apply-advance'?n(d.advanceAmount):0),0))]:[]),...(billSection?[rateMoney(docs.reduce((s,d)=>s+n(d.paidAmount)+rpBillCashApplied(d),0)),rateMoney(docs.reduce((s,d)=>s+rpBillReturnCredit(d),0)),rateMoney(docs.reduce((s,d)=>s+rpBillRemainingAmount(d),0))]:[]),''];
 }
 window.rpFilterHistory=function(form){
   const term=form.elements.query.value.trim().toLowerCase();
@@ -1763,14 +1781,14 @@ window.rpHistory=function(){
   const value=d=>d.kind==='conversion'?fmt(d.pureReceived)+' pure g':d.kind==='payment'?(rateMoney(d.amountCredit)+' · '+fmt(d.pureWeight)+' pure g'):rateMoney(d.totalAmount??d.creditAmount??d.amountCredit);
   const billSection=['purchase','old-purchase','bill-entry'].includes(kind);
   const paymentSection=kind==='payment';
-  const columns=['Entry','Date','Supplier / seller','Reference / product','Value',...(paymentSection?['Entry type','Payment purpose','Payment methods','Cash / Bank accounts','Paid amount','Discount','Gold credit g','Silver credit g']:[]),...(billSection?['Paid / applied','Return credit','Remaining bill amount']:[]),'Actions'];
+  const columns=['Entry','Date','Supplier / seller','Reference / product','Value',...(paymentSection?['Entry type','Payment purpose','Payment methods','Cash / Bank accounts','Paid amount','Discount','Gold credit g','Silver credit g','Advance applied']:[]),...(billSection?['Paid / applied','Return credit','Remaining bill amount']:[]),'Actions'];
   const rows=docs.map(d=>[
     esc(d.documentNo),
     whenShow(d),
     esc(rpSupplier(d.supplierId)?.name||'Shop conversion'),
-    esc(d.supplierBillNo||d.reference||d.product||(d.items||[]).map(x=>x.product).join(' + ')),
+    esc(d.paymentMode==='apply-advance'?rpAdvanceDescription(d):d.supplierBillNo||d.reference||d.product||(d.items||[]).map(x=>x.product).join(' + ')),
     value(d),
-    ...(paymentSection?[esc(d.paymentMode||'money'),esc(d.paymentPurpose||'balance'),esc((d.collections||[]).map(x=>x.method).filter(Boolean).join(' / ')||(d.paymentMode==='apply-advance'?'Advance allocation':'Metal')),esc((d.collections||[]).map(x=>rpPaymentLedgerName(x.accountId)).filter(Boolean).join(' / ')||'—'),rateMoney(d.paidAmount),rateMoney(d.paymentDiscount),fmt(d.goldCredit),fmt(d.silverCredit)]:[]),
+    ...(paymentSection?[esc(d.paymentMode||'money'),esc(d.paymentPurpose||'balance'),esc((d.collections||[]).map(x=>x.method).filter(Boolean).join(' / ')||(d.paymentMode==='apply-advance'?'Advance allocation':'Metal')),esc((d.collections||[]).map(x=>rpPaymentLedgerName(x.accountId)).filter(Boolean).join(' / ')||'—'),rateMoney(d.paidAmount),rateMoney(d.paymentDiscount),fmt(d.goldCredit),fmt(d.silverCredit),d.paymentMode==='apply-advance'?rateMoney(d.advanceAmount):'—']:[]),
     ...(billSection?[rateMoney(n(d.paidAmount)+rpBillCashApplied(d)),rateMoney(rpBillReturnCredit(d)),rateMoney(rpBillRemainingAmount(d))]:[]),
     '<div class="rb-history-actions gl-icon-act-bar">'
     +'<button type="button" class="gl-icon-act" title="Edit Entry" aria-label="Edit Entry" onclick="rbDialog(\'rpHistoryPanel\',false);rpEditDocument(\''+d.id+'\')">✏️</button>'
