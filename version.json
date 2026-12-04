@@ -1,13 +1,14 @@
 {
-  "version": "2.21.7",
-  "build": "goldleaf-shell-v2479",
+  "version": "2.21.8",
+  "build": "goldleaf-shell-v2480",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Estimation 2C+ Accordion Polish, Multi-Tab Draft Sync & Excess Conversion Integrity",
+  "title": "Purchase verification, workbook export and supplier register columns",
   "highlights": [
+    "Purchase verification, workbook export and supplier register columns",
     "Auto-expands collapsed accordion or meta sections if required customer/date/rate fields need attention on Save, View, or Print",
     "Preserves full draft state across Multi-Customer Counter Tabs and caps converted Excess Return amounts cleanly so Sales, Accounts, Cashbook, and Reports stay 100% accurate",
     "Review filtered purchases by item or date, export CSV and open the print or PDF preview.",

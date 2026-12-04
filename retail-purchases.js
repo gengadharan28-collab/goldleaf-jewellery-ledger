@@ -731,6 +731,7 @@ function rpFormView(){
     +'</div>';
 
   const common = 
+    (kind==='purchase'?'<label><input type="checkbox" name="purchaseVerified" '+((x.verifyStatus==='Verified'||x.verificationStatus==='Verified'||x.verified===true)?'checked':'')+'> Verified purchase</label>':'')+
     rbInput('Document date & time *','when',x.when||rbNow(),'datetime-local','required')
     +rbInput('Entry / bill number','documentNo',x.documentNo||'','text','placeholder="Auto after saving" maxlength="60"')
     +'<label class="rb-field"><span>'+(kind==='conversion'?'Refiner / supplier · optional':'Supplier / seller *')+'</span><select name="supplierId" class="rp-supplier-select" '+(kind==='conversion'?'':'required')+' onchange="rpSupplierChanged(this.form)">'+rpSupplierOptions(x.supplierId)+'</select></label>'
@@ -847,6 +848,11 @@ function rpReadDocument(form){
     createdAt:old?.createdAt||now,updatedAt:now
   };
 
+  if(kind==='purchase'){
+    base.verified=!!f.purchaseVerified?.checked;
+    base.verifyStatus=base.verified?'Verified':'Unverified';
+    for(const key of ['cancelled','isCancelled','status'])if(old&&key in old)base[key]=old[key];
+  }
   if(['purchase','old-purchase','bill-entry'].includes(kind)){
     const t=rpPurchaseCalc(rpReadItems(form),{
       kind,basis:f.basis?.value,discount:f.discount?.value,otherCharges:f.otherCharges?.value,
@@ -1265,7 +1271,7 @@ window.rpSaveDocument=function(event){
 window.rpSuppliers=function(id=''){
   let old=document.getElementById('rpSupplierPanel');
   if(old)old.remove();
-  const x=rpSupplier(id)||{},fields=rbInput('Supplier / seller name *','name',x.name||'','text','required maxlength="160"')+rbInput('Supplier No','supplierNo',x.supplierNo||'','text','maxlength="120"')+rbInput('Supplier Code','supplierCode',x.supplierCode||'','text','maxlength="120"')+rbInput('Hallmark License No','hallmarkLicense',x.hallmarkLicense||'','text','maxlength="120"')+rbInput('Ornaments Type','ornamentsType',x.ornamentsType||'','text','maxlength="120"')+rbInput('Business Type','businessType',x.businessType||'','text','maxlength="120"')+rbInput('Salutation','salutation',x.salutation??'','text')+rbInput('Print name','printName',x.printName??'','text')+rbInput('Contact person','contactPerson',x.contactPerson??'','text')+rbInput('Alternate phone','alternatePhone',x.alternatePhone??'','tel')+rbInput('WhatsApp','whatsapp',x.whatsapp??'','tel')+rbInput('Team','team',x.team??'','text')+rbInput('Date of birth','dateOfBirth',x.dateOfBirth??x.dob??'','date')+rbInput('Anniversary date','anniversary',x.anniversary??'','date')+rbInput('TCS / TDS','tcsTds',x.tcsTds??'','text')+rbInput('STD code','stdCode',x.stdCode??'','text')+rbInput('Landline','landline',x.landline??'','tel')+rbInput('GST registration type','gstRegistrationType',x.gstRegistrationType??x.gstRegType??'','text')+rbInput('PAN','pan',x.pan??'','text')+rbInput('Excel sheet reference','excelReference',x.excelReference??x.excelRef??'','text')+rbInput('WhatsApp group','whatsappGroup',x.whatsappGroup??'','text')+rbInput('Credit days','creditDays',x.creditDays??'','number','min="0" step="1"')+rbInput('Bank Name','bankName',x.bankName??'','text')+rbInput('Bank Account No','bankAccountNo',x.bankAccountNo??'','text')+rbInput('Bank IFSC','bankIfsc',x.bankIfsc??'','text')+rbInput('UPI ID','upiId',x.upiId??'','text')+rbInput('PIN code','pinCode',x.pinCode??'','text')+rbInput('District','district',x.district??'','text')+rbInput('State','state',x.state??'','text')+rbInput('Remarks','remarks',x.remarks??'','text')+'<label><input type="checkbox" name="allowDuplicateMobile" '+(x.allowDuplicateMobile||x.allowMobileDuplicate?'checked':'')+'> Allow duplicate mobile</label>'+rbInput('City','city',x.city||'')+rbInput('Phone','phone',x.phone||'','tel')+rbInput('Email','email',x.email||'','email')+rbInput('GSTIN · optional','gst',x.gst||'','text','maxlength="15"')+rbInput('Address','address',x.address||'')+rbInput('Opening amount payable · ₹','openingAmount',x.openingAmount||0,'number','step=".01"')+rbInput('Opening Gold payable · pure g','openingGold',x.openingGold||0,'number','step=".001"')+rbInput('Opening Silver payable · pure g','openingSilver',x.openingSilver||0,'number','step=".001"')+'<label class="rb-field"><span>Linked Retail customer · optional</span><select name="customerId">'+rbCustomerOptions(x.customerId,'Supplier only · no customer link')+'</select></label>',list=db.retailSuppliers.map(s=>'<button type="button" onclick="rpSuppliers(\''+s.id+'\')">'+esc(s.name)+'</button>').join('');
+  const x=rpSupplier(id)||{},fields=rbInput('Supplier / seller name *','name',x.name||'','text','required maxlength="160"')+rbInput('Supplier No','supplierNo',x.supplierNo||'','text','maxlength="120"')+rbInput('Supplier Code','supplierCode',x.supplierCode||'','text','maxlength="120"')+rbInput('Hallmark License No','hallmarkLicense',x.hallmarkLicense||'','text','maxlength="120"')+rbInput('Ornaments Type','ornamentsType',x.ornamentsType||'','text','maxlength="120"')+rbInput('Business Type','businessType',x.businessType||'','text','maxlength="120"')+rbInput('Salutation','salutation',x.salutation??'','text')+rbInput('Print name','printName',x.printName??'','text')+rbInput('Contact person','contactPerson',x.contactPerson??'','text')+rbInput('Alternate phone','alternatePhone',x.alternatePhone??'','tel')+rbInput('WhatsApp','whatsapp',x.whatsapp??'','tel')+rbInput('Team','team',x.team??'','text')+rbInput('Date of birth','dateOfBirth',x.dateOfBirth??x.dob??'','date')+rbInput('Anniversary date','anniversary',x.anniversary??'','date')+rbInput('TCS / TDS','tcsTds',x.tcsTds??'','text')+rbInput('STD code','stdCode',x.stdCode??'','text')+rbInput('Landline','landline',x.landline??'','tel')+rbInput('GST registration type','gstRegistrationType',x.gstRegistrationType??x.gstRegType??'','text')+rbInput('PAN','pan',x.pan??'','text')+rbInput('Excel sheet reference','excelReference',x.excelReference??x.excelRef??'','text')+rbInput('WhatsApp group','whatsappGroup',x.whatsappGroup??'','text')+rbInput('Credit days','creditDays',x.creditDays??'','number','min="0" step="1"')+rbInput('Bank Name','bankName',x.bankName??'','text')+rbInput('Bank Account No','bankAccountNo',x.bankAccountNo??'','text')+rbInput('Bank IFSC','bankIfsc',x.bankIfsc??'','text')+rbInput('UPI ID','upiId',x.upiId??'','text')+rbInput('PIN code','pinCode',x.pinCode??'','text')+rbInput('District','district',x.district??'','text')+rbInput('State','state',x.state??'','text')+rbInput('Remarks','remarks',x.remarks??'','text')+'<label><input type="checkbox" name="allowDuplicateMobile" '+(x.allowDuplicateMobile||x.allowMobileDuplicate?'checked':'')+'> Allow duplicate mobile</label>'+rbInput('City','city',x.city||'')+rbInput('Phone','phone',x.phone||'','tel')+rbInput('Email','email',x.email||'','email')+rbInput('GSTIN · optional','gst',x.gst||'','text','maxlength="15"')+rbInput('Address','address',x.address||'')+rbInput('Opening amount payable · ₹','openingAmount',x.openingAmount||0,'number','step=".01"')+rbInput('Opening Gold payable · pure g','openingGold',x.openingGold||0,'number','step=".001"')+rbInput('Opening Silver payable · pure g','openingSilver',x.openingSilver||0,'number','step=".001"')+'<label class="rb-field"><span>Linked Retail customer · optional</span><select name="customerId">'+rbCustomerOptions(x.customerId,'Supplier only · no customer link')+'</select></label>',list=table(['Supplier no.','Supplier','Hallmark license','Supplier code','Mobile','Ornaments','Business type','City','Address','Actions'],db.retailSuppliers.map(s=>[...[s.supplierNo,s.name,s.hallmarkLicense,s.supplierCode,s.phone,s.ornamentsType,s.businessType,s.city,s.address].map(v=>esc(v||'—')),'<button type="button" onclick="rpSuppliers(\''+s.id+'\')">'+'Edit</button>']));
   document.body.insertAdjacentHTML('beforeend',rbModal('rpSupplierPanel',x.id?'Edit supplier / seller':'Supplier register','<form id="rpSupplierForm" onsubmit="rpSaveSupplier(event)"><input type="hidden" name="id" value="'+esc(x.id||'')+'"><div class="rb-record-grid">'+fields+'</div><div class="right"><button class="primary">Save supplier</button></div></form><p class="hint">Positive opening balances are payable to the supplier. Negative balances are supplier credit. A linked customer allows an unpaid old purchase to be applied as a sales exchange.</p><div class="row">'+list+'</div>'));
   rbDialog('rpSupplierPanel');
 };
@@ -1529,6 +1535,33 @@ window.rpDeleteDocument=function(id){
   render();
   say('Deleted '+doc.documentNo+'.');
 };
+function rpExcelWorkbook(headers,rows){
+  const xml=value=>String(value??'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const ns='http://schemas.openxmlformats.org/';
+  const sheet=[headers,...rows].map((row,i)=>'<row r="'+(i+1)+'">'+row.map(value=>typeof value==='number'&&Number.isFinite(value)?'<c><v>'+value+'</v></c>':'<c t="inlineStr"><is><t xml:space="preserve">'+xml(value)+'</t></is></c>').join('')+'</row>').join('');
+  const rel=(type,target)=>'<Relationships xmlns="'+ns+'package/2006/relationships"><Relationship Id="r1" Type="'+ns+'officeDocument/2006/relationships/'+type+'" Target="'+target+'"/></Relationships>';
+  const parts={
+    '[Content_Types].xml':'<Types xmlns="'+ns+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+    '_rels/.rels':rel('officeDocument','xl/workbook.xml'),
+    'xl/workbook.xml':'<workbook xmlns="'+ns+'spreadsheetml/2006/main" xmlns:r="'+ns+'officeDocument/2006/relationships"><sheets><sheet name="Purchase" sheetId="1" r:id="r1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels':rel('worksheet','worksheets/sheet1.xml'),
+    'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+ns+'spreadsheetml/2006/main"><sheetData>'+sheet+'</sheetData></worksheet>'
+  };
+  const local=[],central=[],encoder=new TextEncoder();
+  const le=(v,n)=>Array.from({length:n},(_,i)=>(v>>>(8*i))&255);
+  let offset=0,size=0;
+  for(const [path,body] of Object.entries(parts)){
+    const name=encoder.encode(path),bytes=encoder.encode(body);
+    let crc=-1;
+    for(const b of bytes){crc^=b;for(let bit=0;bit<8;bit++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
+    const fields=[20,0,0,0,0,0,0,0,33,0,...le(~crc,4),...le(bytes.length,4),...le(bytes.length,4),...le(name.length,2),0,0];
+    const a=Uint8Array.from([80,75,3,4,...fields,...name]);
+    const b=Uint8Array.from([80,75,1,2,20,0,...fields,0,0,0,0,0,0,0,0,0,0,...le(offset,4),...name]);
+    local.push(a,bytes);central.push(b);offset+=a.length+bytes.length;size+=b.length;
+  }
+  const count=central.length;
+  return new Blob([...local,...central,Uint8Array.from([80,75,5,6,0,0,0,0,...le(count,2),...le(count,2),...le(size,4),...le(offset,4),0,0])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
 function rpHistoryReport(docs,byDate){
   const heads=byDate?['Date','Qty','Gross g','Pure g','Net g','Net amount ₹']:['Date','Bill','Product','Qty','Gross g','Pure g','Net g','Item amount ₹'];
   const rows=[],days=new Map();
@@ -1551,7 +1584,11 @@ window.rpShowHistoryReport=function(byDate){
   const model=rpHistoryReport(rpDocs('purchase').filter(doc=>ids.has(doc.id)),byDate);
   const title=byDate?'Purchase by date':'Purchase by detail';
   document.getElementById('rpSummaryPanel')?.remove();
-  document.body.insertAdjacentHTML('beforeend',rbModal('rpSummaryPanel',title,'<button type="button" id="rpSummaryCsv">Export CSV</button><button type="button" id="rpSummaryPrint">Print / Save PDF</button>'+table(model.heads,model.rows.map(row=>row.map(x=>esc(String(x??'')))))));
+  document.body.insertAdjacentHTML('beforeend',rbModal('rpSummaryPanel',title,'<button type="button" id="rpSummaryExcel">Export Excel</button><button type="button" id="rpSummaryCsv">Export CSV</button><button type="button" id="rpSummaryPrint">Print / Save PDF</button>'+table(model.heads,model.rows.map(row=>row.map(x=>esc(String(x??'')))))));
+  document.getElementById('rpSummaryExcel').onclick=()=>{
+    const url=URL.createObjectURL(rpExcelWorkbook(model.heads,model.rows));
+    const link=document.createElement('a');link.href=url;link.download=title+'.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
   document.getElementById('rpSummaryCsv').onclick=()=>{
     const quote=value=>{let s=String(value??'');if(typeof value==='string'&&/^\s*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
     const csv=[model.heads,...model.rows].map(row=>row.map(quote).join(',')).join('\r\n');
@@ -1563,6 +1600,7 @@ window.rpShowHistoryReport=function(byDate){
 };
 window.rpFilterHistory=function(form){
   const term=form.elements.query.value.trim().toLowerCase();
+  const verified=form.elements.verifyFilter?.value||'',cancelled=!!form.elements.cancelFilter?.checked;
   const counter=form.elements.counter?.value||'';
   const product=(form.elements.product?.value||'').trim().toLowerCase();
   const group=(form.elements.productGroup?.value||'').trim().toLowerCase();
@@ -1572,13 +1610,14 @@ window.rpFilterHistory=function(form){
     const match=row.dataset.historyDate!==undefined &&
       (!term||row.textContent.toLowerCase().includes(term)||row.dataset.supplierPhone.includes(term)) &&
       (!supplier.value||supplier.value===row.dataset.supplierId) &&
+      (!verified||row.dataset.verification===verified) && (!cancelled||row.dataset.cancelled==='yes') &&
       (!counter||row.dataset.counter===counter) &&
       (!(product||group)||JSON.parse(row.dataset.items||'[]').some(([name,category])=>name.includes(product)&&category.includes(group))) &&
       (!from.value||row.dataset.historyDate>=from.value) &&
       (!to.value||row.dataset.historyDate<=to.value) &&
       (!form.elements.paymentMode?.value||form.elements.paymentMode.value===row.dataset.paymentMode) &&
       (!form.elements.paymentPurpose?.value||form.elements.paymentPurpose.value===row.dataset.paymentPurpose);
-    row.hidden=row.dataset.historyDate===undefined?Boolean(term||counter||product||group||supplier.value||from.value||to.value||form.elements.paymentMode?.value||form.elements.paymentPurpose?.value):!match;
+    row.hidden=row.dataset.historyDate===undefined?Boolean(term||verified||cancelled||counter||product||group||supplier.value||from.value||to.value||form.elements.paymentMode?.value||form.elements.paymentPurpose?.value):!match;
     if(row.hidden)row.style.setProperty('display','none','important');
     else row.style.removeProperty('display');
   });
@@ -1621,6 +1660,7 @@ window.rpHistory=function(){
   const searchBar='<form class="rb-record-grid" onsubmit="event.preventDefault()" oninput="rpFilterHistory(this)" onchange="rpFilterHistory(this)">'
     +'<label>Search<input name="query" type="search" placeholder="Entry, supplier, mobile or product"></label>'
     +'<label>Supplier<select name="supplier">'+rpSupplierOptions('','All suppliers')+'</select></label>'
+    +(kind==='purchase'?'<label>Verify status<select name="verifyFilter"><option value="">All</option>'+[...new Set(docs.map(d=>String(d.verifyStatus||d.verificationStatus||(d.verified===true?'Verified':'Unverified'))))].sort().map(v=>'<option>'+esc(v)+'</option>').join('')+'</select></label><label><input type="checkbox" name="cancelFilter"> Show cancelled only</label>':'')
     +(billSection?'<label>Counter<select name="counter"><option value="">All counters</option>'+[...new Set(docs.map(d=>d.counter).filter(Boolean))].sort().map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label><label>Product<input type="search" name="product"></label><label>Product group<input type="search" name="productGroup"></label>':'')
     +'<label>From date<input name="from" type="date"></label><label>To date<input name="to" type="date"></label>'
     +(paymentSection?'<label>Entry type<select name="paymentMode">'+rbOptions(['','money','metal','cutoff','mixed','apply-advance'],'')+'</select></label><label>Payment purpose<select name="paymentPurpose">'+rbOptions(['','balance','advance'],'')+'</select></label>':'')
@@ -1634,6 +1674,8 @@ window.rpHistory=function(){
     row.dataset.historyDate=String(entry.when||'').slice(0,10);
     row.dataset.supplierId=entry.supplierId||'';
     row.dataset.documentId=entry.id;
+    row.dataset.verification=String(entry.verifyStatus||entry.verificationStatus||(entry.verified===true?'Verified':'Unverified'));
+    row.dataset.cancelled=(entry.cancelled===true||entry.isCancelled===true||/^cancelled$/i.test(entry.status||''))?'yes':'no';
     row.dataset.counter=entry.counter||'';
     row.dataset.items=JSON.stringify((entry.items||[]).map(item=>[String(item.product||'').toLowerCase(),String(item.productGroup||'').toLowerCase()]));
     row.dataset.paymentMode=entry.paymentMode||'money';
