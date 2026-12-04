@@ -1,15 +1,15 @@
 {
-  "version": "2.24.0",
-  "build": "goldleaf-shell-v2505",
+  "version": "2.24.1",
+  "build": "goldleaf-shell-v2506",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Switch Pill Compact Estimation UI & Zero-Flicker Sync",
+  "title": "Switch Pill Compact Estimation UI & Micro-Heading Totals",
   "highlights": [
-    "Applied the selected 1 · Switch Pill layout to Estimation / Quotation: crisp SVG icon toggle pills for Tag, Manual, and Multi with tight Search Tag bar spacing.",
-    "Merged Gross Total, Stone Total, Net Total, and Items Subtotal into one compact Left-Right 2-box summary bar, and packed all 8 bill totals into a single ultra-compact inline grid.",
-    "Preserved v2.23.3 zero-loop background sync (0 menu-open resets across Desktop & Mobile) and high-contrast dark Estimation typography."
+    "Applied the selected 1 · Switch Pill layout to Estimation / Quotation: crisp SVG icon toggle pills for Tag, Manual, and Multi, plus widened readable table columns (Tag, Product, Gross, Net, Rate, Tax, Amount) on Desktop & Mobile.",
+    "Updated all Bill Totals cards (Items Subtotal, Discount, GST, Purchase Value, Old Gold Credit, Sales Return, Net Payable, Collected, Balance Due) to micro-sized headings with bold amounts stacked directly beneath.",
+    "Skipped auto background print polling on mobile UAs while keeping v2.23.3 zero-loop cloud sync stability intact."
   ]
 }

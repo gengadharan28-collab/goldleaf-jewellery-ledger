@@ -1970,17 +1970,24 @@ html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-notes-wrap { margin: 0 0 6px 
 html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-notes-input { width: 100%; min-height: 30px !important; height: 30px !important; padding: 3px 8px !important; border-radius: 6px !important; }
 html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals {
   display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 4px !important; margin: 0 !important; padding: 6px !important;
+  gap: 5px !important; margin: 0 !important; padding: 6px !important;
   border-radius: 9px !important; background: var(--erp-soft, #f8f6f0) !important;
   border: 1px solid var(--line, #e4ded0) !important;
 }
 html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div {
-  display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 6px !important;
-  padding: 4px 7px !important; border: 1px solid var(--line, #e4ded0) !important;
-  border-radius: 6px !important; background: var(--white, #ffffff) !important; min-width: 0;
+  display: flex !important; flex-direction: column !important; align-items: flex-start !important; justify-content: center !important; gap: 1px !important;
+  padding: 5px 8px !important; border: 1px solid var(--line, #e4ded0) !important;
+  border-radius: 7px !important; background: var(--white, #ffffff) !important; min-width: 0;
 }
-html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals .rc-tk { color: #24382d !important; font-size: 12px !important; font-weight: 650 !important; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b { color: #070e0a !important; font-size: 12.5px !important; font-weight: 800 !important; display: block; margin-top: 0 !important; white-space: nowrap; flex-shrink: 0; }
+html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals .rc-tk {
+  color: #32473c !important; font-size: 9.5px !important; line-height: 1.15 !important; letter-spacing: 0.03em !important;
+  text-transform: uppercase !important; font-weight: 700 !important; display: block; max-width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b {
+  color: #070e0a !important; font-size: 13.5px !important; line-height: 1.2 !important; font-weight: 800 !important;
+  display: block; margin-top: 1px !important; white-space: nowrap;
+}
 html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-em { color: #059669 !important; }
 html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-amber { color: #92400e !important; }
 html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-teal { color: #0f766e !important; }
@@ -2027,8 +2034,8 @@ html body[data-erp] .rc-quotation-history table th, html body[data-erp] .rc-quot
   html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTagInput { min-height: 30px !important; height: 30px !important; font-size: 13.5px !important; }
   html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-v2c-2box-totals { grid-template-columns: 1fr !important; gap: 5px !important; padding: 6px 8px !important; }
   html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-2box-card { padding: 6px 9px !important; gap: 6px !important; }
-  html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals { gap: 5px !important; padding: 6px !important; }
-  html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div { padding: 5px 7px !important; gap: 6px !important; }
+  html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals { gap: 4px !important; padding: 5px !important; }
+  html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div { padding: 4px 7px !important; gap: 1px !important; }
   html body[data-erp] #rcEstimateForm.rc-est-v2c #rcOldGoldDropdown .rc-old-gold-fields-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 7px !important; align-items: end !important; }
   html body[data-erp] #rcEstimateForm.rc-est-v2c #rcOldGoldDropdown .rc-og-field {
     display: flex !important; flex-direction: column !important; align-items: stretch !important; justify-content: flex-start !important;
@@ -2205,7 +2212,7 @@ html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c .rc-v2c-tag-si
 html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals { background: #15241d !important; border-color: #24392f !important; }
 html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals .rc-tk,
 html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table .rc-quote-tfoot td::before,
-html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table tr.rc-quote-row > td::before { color: #b2c6bc !important; }
+html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table tr.rc-quote-row > td::before { color: #b7cbc1 !important; }
 html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b { color: #eef3f0 !important; }
 html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-em { color: #10b981 !important; }
 html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-amber { color: #fcd34d !important; }
@@ -2238,7 +2245,11 @@ html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c select,
 html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c textarea,
 html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c .rc-acc-head,
 html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c .rc-quote-meta-lbl,
-html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals .rc-tk,
+html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals .rc-tk {
+  color: #2f4338 !important;
+  font-size: 9.5px !important;
+  font-weight: 700 !important;
+}
 html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c .rc-pos-pill,
 html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c .rc-quote-mode-btn:not(.active),
 html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c .rc-mtab,
@@ -2268,7 +2279,11 @@ html[data-theme="dark"] body[data-erp] .rc-quotation-history td {
   color: #f4f8f5 !important;
   font-weight: 550 !important;
 }
-html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals .rc-tk,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals .rc-tk {
+  color: #b7cbc1 !important;
+  font-size: 9.5px !important;
+  font-weight: 700 !important;
+}
 html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table th {
   color: #d6e4dc !important;
   font-weight: 650 !important;
