@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex,nofollow,noarchive" />
+  <title>Goldleaf ERP — Live Estimation Page UI Preview (3 Command-Deck Designs)</title>
+  <style>
+    :root {
+      --bg: #f4f5f2;
+      --card: #ffffff;
+      --sub: #f8faf8;
+      --ink: #14261d;
+      --muted: #5c6b63;
+      --line: #dce2dd;
+      --emerald: #0f4c32;
+      --emerald-bright: #059669;
+      --gold: #c49a3a;
+      --amber-bg: #fffbeb;
+      --amber-ink: #92400e;
+      --amber-line: #fcd34d;
+      --rose: #dc2626;
+      --shadow: 0 4px 18px rgba(15, 46, 32, 0.06);
+    }
+    html[data-theme="dark"] {
+      --bg: #0c1410;
+      --card: #13201a;
+      --sub: #192b23;
+      --ink: #ecf2ee;
+      --muted: #98aba0;
+      --line: #253c31;
+      --emerald: #10b981;
+      --emerald-bright: #10b981;
+      --gold: #eab308;
+      --amber-bg: #2e2411;
+      --amber-ink: #fcd34d;
+      --amber-line: #6b4e16;
+      --rose: #f87171;
+      --shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; background: var(--bg); color: var(--ink); font-size: 13px; line-height: 1.45; }
+    .wrap { max-width: 1320px; margin: 0 auto; padding: 14px; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+    .gold-grad { background: linear-gradient(135deg, #0f2e20 0%, #174933 65%, #1d5b40 100%); color: #fff; }
+    .topbar { padding: 14px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .topbar h1 { margin: 3px 0 0; font-size: 18px; letter-spacing: -0.2px; }
+    .pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .pill-em { background: rgba(5, 150, 105, 0.14); color: var(--emerald-bright); border: 1px solid rgba(5, 150, 105, 0.35); }
+    .pill-am { background: var(--amber-bg); color: var(--amber-ink); border: 1px solid var(--amber-line); }
+    .tabs { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+    button, input, select { font-family: inherit; font-size: 12.5px; color: var(--ink); }
+    .btn { padding: 7px 13px; border-radius: 10px; border: 1px solid var(--line); background: var(--sub); cursor: pointer; font-weight: 600; transition: all .14s; white-space: nowrap; }
+    .btn:hover { border-color: var(--emerald-bright); }
+    .btn-primary { background: #0f5132; color: #fff; border-color: #0f5132; }
+    .btn-primary:hover { background: #0c4128; }
+    .btn-gold { background: #eab308; color: #14261d; border-color: #eab308; font-weight: 700; }
+    .btn-wa { background: #16a34a; color: #fff; border-color: #16a34a; }
+    .btn-sm { padding: 5px 10px; font-size: 11.5px; border-radius: 8px; }
+    .inp { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); outline: none; }
+    .inp:focus { border-color: var(--emerald-bright); }
+    .panel-note { padding: 10px 14px; margin-bottom: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 12px; }
+    .view { display: none; }
+    .view.active { display: block; }
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .kpi { padding: 11px 13px; }
+    .kpi .lbl { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .kpi .val { font-size: 16px; font-weight: 800; margin-top: 2px; }
+    .split { display: grid; grid-template-columns: minmax(0, 1.95fr) minmax(300px, 1fr); gap: 12px; align-items: start; }
+    .tbl-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { text-align: left; padding: 9px 10px; background: var(--sub); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    tr:hover td { background: rgba(5, 150, 105, 0.04); }
+    .r { text-align: right; }
+    .c { text-align: center; }
+    .add-row td { background: rgba(5, 150, 105, 0.07) !important; border-top: 2px solid rgba(5, 150, 105, 0.35); }
+    .card-head { padding: 10px 14px; background: var(--sub); border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-radius: 14px 14px 0 0; }
+    .card-foot { padding: 10px 14px; background: var(--sub); border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-radius: 0 0 14px 14px; }
+    .dot-btn { width: 28px; height: 28px; border-radius: 999px; border: 0; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .dot-btn:hover { filter: brightness(1.1); transform: scale(1.06); }
+    .hist-item { padding: 11px 13px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 5px; }
+    .hist-item:hover { background: var(--sub); }
+    .slip-tabs { display: flex; gap: 6px; padding: 8px 12px 0; background: var(--sub); border-bottom: 1px solid var(--line); overflow-x: auto; border-radius: 14px 14px 0 0; }
+    .slip-tab { padding: 8px 13px; border-radius: 10px 10px 0 0; border: 1px solid transparent; background: transparent; cursor: pointer; font-weight: 600; color: var(--muted); white-space: nowrap; }
+    .slip-tab.active { background: var(--card); border-color: var(--line); border-bottom-color: var(--card); color: var(--emerald-bright); font-weight: 700; }
+    .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #0f2e20; color: #fff; padding: 10px 16px; border-radius: 999px; font-weight: 600; font-size: 12.5px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); z-index: 90; display: none; }
+    .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.48); z-index: 70; display: none; }
+    .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 95vw); background: var(--card); border-left: 1px solid var(--line); z-index: 80; display: none; flex-direction: column; box-shadow: -12px 0 40px rgba(0,0,0,0.3); }
+    .modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); width: min(360px, 94vw); background: #fff; color: #000; border-radius: 12px; padding: 16px; z-index: 85; display: none; font-family: monospace; box-shadow: 0 20px 60px rgba(0,0,0,0.4); }
+    @media (max-width: 960px) {
+      .split { grid-template-columns: 1fr; }
+      .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Top Preview Switcher -->
+    <header class="card topbar">
+      <div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <span class="pill pill-em">LIVE PREVIEW · SAFE SANDBOX</span>
+          <span style="font-size:11.5px;color:var(--muted)">Your real ERP is untouched · Test all 3 Command-Deck designs live</span>
+        </div>
+        <h1>Goldleaf Estimation Page — 3 Command-Deck Designs with History</h1>
+      </div>
+      <div class="tabs">
+        <button id="t-1" class="btn btn-primary" onclick="switchView(1)">1 · Right History Rail</button>
+        <button id="t-2" class="btn" onclick="switchView(2)">2 · Full Bottom History</button>
+        <button id="t-3" class="btn" onclick="switchView(3)">3 · Multi-Slip Tabs + Drawer</button>
+        <button class="btn" onclick="toggleTheme()" id="themeBtn">🌙 Dark</button>
+      </div>
+    </header>
+
+    <!-- ============================================================ -->
+    <!-- DESIGN 1 (3A): SPLIT-SCREEN RIGHT HISTORY RAIL               -->
+    <!-- ============================================================ -->
+    <section id="v-1" class="view active">
+      <div class="card panel-note">
+        <span><b style="color:var(--emerald-bright)">Design 1 — Right History Rail:</b> Left 68% fast keyboard grid + Right 32% sticky live Estimation History rail. Click <b>Recall</b> on any past slip to load it immediately.</span>
+        <span style="color:var(--muted)">Best for: Desktop &amp; Tablet Counters</span>
+      </div>
+
+      <div class="split">
+        <div style="min-width:0">
+          <div class="kpis tabular">
+            <div class="card kpi"><div class="lbl">22K / Silver Board</div><div class="val">₹8,950 · ₹112</div></div>
+            <div class="card kpi"><div class="lbl">Active Slip</div><div class="val slip-no" style="font-family:monospace">EST-1048</div></div>
+            <div class="card kpi"><div class="lbl">Total Net Wt</div><div class="val sum-wt">0.000 g</div></div>
+            <div class="card kpi" style="border-color:rgba(5,150,105,.45)"><div class="lbl">Net Payable</div><div class="val sum-net" style="color:var(--emerald-bright)">₹0</div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <span class="pill pill-em slip-no" style="font-family:monospace">EST-1048</span>
+                <input class="inp cust-inp" style="width:230px;font-weight:600" value="Priya Ramanathan · 98401 22458" oninput="syncCustomer(this.value)" />
+              </div>
+              <div style="display:flex;gap:6px">
+                <button class="btn btn-sm" onclick="newSlip()">+ New Slip</button>
+                <button class="btn btn-sm btn-primary" onclick="saveSlip()">💾 Save</button>
+              </div>
+            </div>
+            <div class="tbl-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr><th>#</th><th>Tag / Ornament</th><th class="r">Net Wt</th><th class="r">Wst %</th><th class="r">MC ₹</th><th class="r">Rate</th><th class="r">Total ₹</th><th class="c">×</th></tr>
+                </thead>
+                <tbody class="rows-compact"></tbody>
+                <tfoot>
+                  <tr class="add-row">
+                    <td style="font-weight:800;color:var(--emerald-bright)">+</td>
+                    <td><input id="n1" class="inp" style="width:100%;min-width:140px" placeholder="Scan tag or type item…" onkeydown="if(event.key==='Enter')addItem('1')" /></td>
+                    <td class="r"><input id="w1" class="inp r" style="width:70px" type="number" step="0.001" value="5.250" /></td>
+                    <td class="r"><input id="ws1" class="inp r" style="width:54px" type="number" step="0.5" value="10" /></td>
+                    <td class="r"><input id="m1" class="inp r" style="width:66px" type="number" value="450" /></td>
+                    <td class="r" style="color:var(--muted)">22K</td>
+                    <td colspan="2" class="r"><button class="btn btn-sm btn-primary" onclick="addItem('1')">Add ↵</button></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <div class="card-foot tabular">
+              <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
+                <label style="cursor:pointer"><input type="checkbox" class="gst-chk" checked onchange="syncGst(this.checked)" /> GST 3% (<b class="sum-gst">₹0</b>)</label>
+                <label style="cursor:pointer;color:var(--amber-ink)"><input type="checkbox" class="og-chk" checked onchange="syncOg(this.checked)" /> Old Gold (<b class="sum-og">− ₹0</b>)</label>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button class="btn btn-sm" onclick="openThermal()">🖨 80mm Preview</button>
+                <button class="btn btn-sm btn-wa" onclick="toast('WhatsApp Estimate PDF ready to share!')">💬 WhatsApp</button>
+                <button class="btn btn-sm btn-gold" onclick="convertActive()">⚡ Convert to Sale</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Sticky History Rail -->
+        <aside class="card" style="position:sticky;top:12px">
+          <div class="card-head" style="flex-direction:column;align-items:stretch">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <b style="font-size:12px;text-transform:uppercase;letter-spacing:.04em">Estimation History</b>
+              <span class="pill pill-em hist-cnt">5 Slips</span>
+            </div>
+            <input type="search" class="inp h-search" placeholder="Search EST #, customer, phone…" oninput="setHSearch(this.value)" style="width:100%" />
+            <div style="display:flex;gap:5px">
+              <button class="btn btn-sm hf-b btn-primary" data-f="All" onclick="setHFilter('All')">All</button>
+              <button class="btn btn-sm hf-b" data-f="Pending" onclick="setHFilter('Pending')">Pending</button>
+              <button class="btn btn-sm hf-b" data-f="Converted" onclick="setHFilter('Converted')">Converted</button>
+            </div>
+          </div>
+          <div id="hist-rail" style="max-height:460px;overflow-y:auto"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- DESIGN 2 (3B): FULL-WIDTH GRID + BOTTOM MASTER HISTORY       -->
+    <!-- ============================================================ -->
+    <section id="v-2" class="view">
+      <div class="card panel-note">
+        <span><b style="color:var(--gold)">Design 2 — Full-Width Command Grid + Bottom History Ledger:</b> 100% screen width for detailed columns (Grs Wt, Net Wt, Wastage ₹, MC) + full searchable History table with circular action icons below.</span>
+        <span style="color:var(--muted)">Best for: Detailed Billing + Complete History Audit</span>
+      </div>
+
+      <div class="card" style="margin-bottom:14px">
+        <div class="gold-grad" style="padding:12px 16px;border-radius:14px 14px 0 0;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px">
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <span class="pill" style="background:#eab308;color:#14261d;font-family:monospace" class="slip-no"><span class="slip-no">EST-1048</span></span>
+            <input class="inp cust-inp" style="background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.3);color:#fff;width:230px;font-weight:600" value="Priya Ramanathan · 98401 22458" oninput="syncCustomer(this.value)" />
+            <span style="font-size:12px;opacity:.9">22K: <b style="color:#fde047">₹8,950</b> · Silver: <b>₹112</b></span>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center" class="tabular">
+            <span style="font-size:12px;opacity:.85">Net Payable:</span>
+            <b style="font-size:20px;color:#fde047" class="sum-net">₹0</b>
+            <button class="btn btn-sm btn-gold" onclick="saveSlip()">💾 Save Slip</button>
+            <button class="btn btn-sm" style="background:rgba(255,255,255,.18);color:#fff;border-color:rgba(255,255,255,.3)" onclick="openThermal()">🖨 80mm</button>
+          </div>
+        </div>
+        <div class="tbl-wrap">
+          <table class="tabular">
+            <thead>
+              <tr><th>#</th><th>Tag / Ornament</th><th>Metal</th><th class="r">Grs Wt</th><th class="r">Net Wt</th><th class="r">Wst %</th><th class="r">Wst ₹</th><th class="r">MC ₹</th><th class="r">Rate/g</th><th class="r">Line Total</th><th class="c">×</th></tr>
+            </thead>
+            <tbody id="rows-full"></tbody>
+            <tfoot>
+              <tr class="add-row">
+                <td style="font-weight:800;color:var(--emerald-bright)">+</td>
+                <td><input id="n2" class="inp" style="width:100%;min-width:150px" placeholder="Scan tag or type ornament…" onkeydown="if(event.key==='Enter')addItem('2')" /></td>
+                <td style="color:var(--muted)">22K</td>
+                <td class="r" style="color:var(--muted)">Auto</td>
+                <td class="r"><input id="w2" class="inp r" style="width:74px" type="number" step="0.001" value="6.400" /></td>
+                <td class="r"><input id="ws2" class="inp r" style="width:54px" type="number" step="0.5" value="12" /></td>
+                <td class="r" style="color:var(--muted)">Auto</td>
+                <td class="r"><input id="m2" class="inp r" style="width:68px" type="number" value="600" /></td>
+                <td class="r" style="color:var(--muted)">₹8,950</td>
+                <td colspan="2" class="r"><button class="btn btn-sm btn-primary" onclick="addItem('2')">Add Row ↵</button></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <div class="card-foot tabular">
+          <div style="display:flex;gap:16px;flex-wrap:wrap">
+            <label style="cursor:pointer"><input type="checkbox" class="gst-chk" checked onchange="syncGst(this.checked)" /> GST 3% (<b class="sum-gst">₹0</b>)</label>
+            <label style="cursor:pointer;color:var(--amber-ink)"><input type="checkbox" class="og-chk" checked onchange="syncOg(this.checked)" /> Old Gold Exchange (<b class="sum-og">− ₹0</b>)</label>
+            <span>Total Weight: <b class="sum-wt">0.000 g</b></span>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-sm" onclick="newSlip()">+ Blank Slip</button>
+            <button class="btn btn-sm btn-wa" onclick="toast('WhatsApp Estimate PDF ready!')">💬 WhatsApp</button>
+            <button class="btn btn-sm btn-gold" onclick="convertActive()">⚡ Convert to Sale</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Full Width History Table -->
+      <div class="card">
+        <div class="card-head">
+          <div style="display:flex;gap:8px;align-items:center">
+            <b style="font-size:14px">Estimation History Ledger</b>
+            <span class="pill pill-em hist-cnt">5 Slips</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input type="search" class="inp h-search" placeholder="Search EST #, customer, phone, item…" oninput="setHSearch(this.value)" style="width:230px" />
+            <select class="inp" onchange="setHFilter(this.value)">
+              <option value="All">All Status</option>
+              <option value="Pending">Pending</option>
+              <option value="Converted">Converted</option>
+            </select>
+          </div>
+        </div>
+        <div class="tbl-wrap">
+          <table class="tabular">
+            <thead>
+              <tr><th>Est # &amp; Time</th><th>Customer &amp; Phone</th><th>Items</th><th class="r">Total Wt</th><th class="r">Amount</th><th class="c">Status</th><th class="r">Actions</th></tr>
+            </thead>
+            <tbody id="hist-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- DESIGN 3 (3D + 3C): MULTI-SLIP COUNTER TABS + HISTORY DRAWER -->
+    <!-- ============================================================ -->
+    <section id="v-3" class="view">
+      <div class="card panel-note">
+        <span><b style="color:#7c3aed">Design 3 — Multi-Slip Counter Tabs + Quick History Drawer:</b> Serve 2–3 customers at the same counter in parallel (switchable top tabs) + 1-click slide-over History Drawer anytime.</span>
+        <span style="color:var(--muted)">Best for: Busy Peak-Hour Showrooms &amp; Mobile/Tablet</span>
+      </div>
+
+      <div class="card" style="margin-bottom:14px">
+        <div class="slip-tabs" id="multi-tabs"></div>
+        <div style="padding:12px 14px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--line)">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <span class="pill pill-em slip-no" style="font-family:monospace">EST-1048</span>
+            <input class="inp cust-inp" style="width:225px;font-weight:600" value="Priya Ramanathan · 98401 22458" oninput="syncCustomer(this.value)" />
+            <span class="pill pill-am">22K ₹8,950 · Silver ₹112</span>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap" class="tabular">
+            <b style="font-size:18px;color:var(--emerald-bright)" class="sum-net">₹0</b>
+            <button class="btn btn-sm" onclick="toggleDrawer(true)">📜 History Drawer</button>
+            <button class="btn btn-sm btn-primary" onclick="saveSlip()">💾 Save</button>
+            <button class="btn btn-sm btn-gold" onclick="convertActive()">⚡ Sale</button>
+          </div>
+        </div>
+        <div class="tbl-wrap">
+          <table class="tabular">
+            <thead>
+              <tr><th>#</th><th>Tag / Ornament</th><th class="r">Net Wt</th><th class="r">Wst %</th><th class="r">MC ₹</th><th class="r">Rate</th><th class="r">Total ₹</th><th class="c">×</th></tr>
+            </thead>
+            <tbody class="rows-compact"></tbody>
+            <tfoot>
+              <tr class="add-row">
+                <td style="font-weight:800;color:var(--emerald-bright)">+</td>
+                <td><input id="n3" class="inp" style="width:100%;min-width:140px" placeholder="Scan tag or type item…" onkeydown="if(event.key==='Enter')addItem('3')" /></td>
+                <td class="r"><input id="w3" class="inp r" style="width:70px" type="number" step="0.001" value="4.800" /></td>
+                <td class="r"><input id="ws3" class="inp r" style="width:54px" type="number" step="0.5" value="10" /></td>
+                <td class="r"><input id="m3" class="inp r" style="width:66px" type="number" value="500" /></td>
+                <td class="r" style="color:var(--muted)">22K</td>
+                <td colspan="2" class="r"><button class="btn btn-sm btn-primary" onclick="addItem('3')">Add ↵</button></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <div class="card-foot tabular">
+          <div style="display:flex;gap:14px;flex-wrap:wrap">
+            <label style="cursor:pointer"><input type="checkbox" class="gst-chk" checked onchange="syncGst(this.checked)" /> GST 3% (<b class="sum-gst">₹0</b>)</label>
+            <label style="cursor:pointer;color:var(--amber-ink)"><input type="checkbox" class="og-chk" checked onchange="syncOg(this.checked)" /> Old Gold (<b class="sum-og">− ₹0</b>)</label>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-sm" onclick="openThermal()">🖨 80mm Preview</button>
+            <button class="btn btn-sm btn-wa" onclick="toast('WhatsApp Estimate PDF ready!')">💬 WhatsApp</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <b>Today's Counter Conversion &amp; History Log</b>
+          <span style="font-size:12px;color:var(--muted)">Click <b>Open Tab</b> to switch any slip into your active counter</span>
+        </div>
+        <div id="hist-audit"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Slide-over History Drawer -->
+  <div id="backdrop" class="backdrop" onclick="closeModals()"></div>
+  <aside id="drawer" class="drawer">
+    <div class="card-head" style="border-radius:0">
+      <div><b>Quick Estimation History</b><div style="font-size:11px;color:var(--muted)">Tap Recall to load into active counter</div></div>
+      <button class="btn btn-sm" onclick="closeModals()">✕</button>
+    </div>
+    <div style="padding:10px 12px;border-bottom:1px solid var(--line)">
+      <input type="search" class="inp h-search" style="width:100%" placeholder="Search EST #, customer, mobile…" oninput="setHSearch(this.value)" />
+    </div>
+    <div id="hist-drawer-body" style="flex:1;overflow-y:auto"></div>
+  </aside>
+
+  <!-- 80mm Thermal Preview Modal -->
+  <div id="thermal-modal" class="modal">
+    <div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:8px;margin-bottom:8px">
+      <b style="font-size:15px">SRI RENUGA JEWELLERY</b><br>
+      <small>ESTIMATION SLIP (80mm PREVIEW)</small><br>
+      <small id="th-meta"></small>
+    </div>
+    <div id="th-body" style="font-size:12px;line-height:1.6"></div>
+    <div style="border-top:1px dashed #000;margin-top:8px;padding-top:8px;display:flex;justify-content:space-between;font-weight:700;font-size:14px">
+      <span>NET PAYABLE</span><span id="th-net"></span>
+    </div>
+    <div style="margin-top:12px;text-align:right">
+      <button class="btn btn-sm btn-primary" onclick="closeModals()">Close Preview</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const historyData = [
+      { no: 'EST-1048', time: 'Today · 11:42 AM', customer: 'Priya Ramanathan', phone: '98401 22458', staff: 'Karthik', status: 'Pending', items: [
+        { id: 1, tag: 'GL-22K-0184', name: '22K Kemp Haram', metal: 'Gold 22K', wt: 18.450, rate: 8950, wst: 12, mc: 1800 },
+        { id: 2, tag: 'GL-22K-0291', name: '22K Antique Jhumka', metal: 'Gold 22K', wt: 6.200, rate: 8950, wst: 10, mc: 850 },
+        { id: 3, tag: 'GL-SLV-0042', name: 'Silver Kolusu Pair', metal: 'Silver', wt: 42.000, rate: 112, wst: 8, mc: 350 }
+      ]},
+      { no: 'EST-1047', time: 'Today · 10:55 AM', customer: 'Lakshmi Narayanan', phone: '94432 88109', staff: 'Karthik', status: 'Converted', items: [
+        { id: 11, tag: 'GL-22K-0402', name: '22K CNC Bangles (4 Pcs)', metal: 'Gold 22K', wt: 24.200, rate: 8950, wst: 11, mc: 2200 }
+      ]},
+      { no: 'EST-1046', time: 'Today · 10:18 AM', customer: 'Anitha Sundaram', phone: '97890 44120', staff: 'Meena', status: 'Pending', items: [
+        { id: 21, tag: 'GL-SLV-0105', name: 'Silver Kamakshi Lamp', metal: 'Silver', wt: 85.000, rate: 112, wst: 10, mc: 650 },
+        { id: 22, tag: 'GL-22K-0519', name: '22K Baby Ring', metal: 'Gold 22K', wt: 1.650, rate: 8950, wst: 12, mc: 300 }
+      ]},
+      { no: 'EST-1045', time: 'Yesterday · 06:30 PM', customer: 'Senthil Kumar', phone: '98940 77321', staff: 'Owner', status: 'Converted', items: [
+        { id: 31, tag: 'GL-22K-0092', name: '22K Mugappu Chain', metal: 'Gold 22K', wt: 16.000, rate: 8920, wst: 10, mc: 1200 }
+      ]},
+      { no: 'EST-1044', time: 'Yesterday · 04:12 PM', customer: 'Deepa Krishnan', phone: '99402 11908', staff: 'Meena', status: 'Pending', items: [
+        { id: 41, tag: 'GL-22K-0311', name: '22K Kasu Mala Necklace', metal: 'Gold 22K', wt: 32.500, rate: 8920, wst: 14, mc: 3200 }
+      ]}
+    ];
+
+    const state = {
+      slipNo: historyData[0].no,
+      customer: historyData[0].customer + ' · ' + historyData[0].phone,
+      gst: true,
+      og: true,
+      ogVal: 43095,
+      items: JSON.parse(JSON.stringify(historyData[0].items)),
+      hSearch: '',
+      hFilter: 'All'
+    };
+
+    const inr = v => '₹' + Math.round(v).toLocaleString('en-IN');
+    const lineAmt = it => it.wt * (1 + it.wst / 100) * it.rate + it.mc;
+    const slipTotal = items => items.reduce((s, it) => s + lineAmt(it), 0) * 1.03;
+    const slipWt = items => items.reduce((s, it) => s + it.wt, 0);
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window.__tt);
+      window.__tt = setTimeout(() => el.style.display = 'none', 2800);
+    }
+
+    function toggleTheme() {
+      const h = document.documentElement;
+      const dark = h.getAttribute('data-theme') !== 'dark';
+      h.setAttribute('data-theme', dark ? 'dark' : 'light');
+      document.getElementById('themeBtn').textContent = dark ? '☀ Light' : '🌙 Dark';
+    }
+
+    function switchView(n) {
+      [1, 2, 3].forEach(i => {
+        document.getElementById('v-' + i).classList.toggle('active', i === n);
+        document.getElementById('t-' + i).className = i === n ? 'btn btn-primary' : 'btn';
+      });
+    }
+
+    function syncCustomer(v) { state.customer = v; document.querySelectorAll('.cust-inp').forEach(e => { if (document.activeElement !== e) e.value = v; }); }
+    function syncGst(v) { state.gst = v; document.querySelectorAll('.gst-chk').forEach(e => e.checked = v); render(); }
+    function syncOg(v) { state.og = v; document.querySelectorAll('.og-chk').forEach(e => e.checked = v); render(); }
+    function setHSearch(v) { state.hSearch = v; document.querySelectorAll('.h-search').forEach(e => { if (document.activeElement !== e) e.value = v; }); renderHistory(); }
+    function setHFilter(v) {
+      state.hFilter = v;
+      document.querySelectorAll('.hf-b').forEach(b => b.className = 'btn btn-sm hf-b' + (b.dataset.f === v ? ' btn-primary' : ''));
+      renderHistory();
+    }
+
+    function addItem(p) {
+      const name = document.getElementById('n' + p).value.trim() || '22K Gold Ornament';
+      const wt = parseFloat(document.getElementById('w' + p).value) || 3.0;
+      const wst = parseFloat(document.getElementById('ws' + p).value) || 10;
+      const mc = parseFloat(document.getElementById('m' + p).value) || 450;
+      state.items.push({ id: Date.now(), tag: 'MAN-' + String(Date.now()).slice(-3), name, metal: 'Gold 22K', wt, rate: 8950, wst, mc });
+      document.getElementById('n' + p).value = '';
+      render();
+      toast('Added ' + name + ' (' + wt.toFixed(3) + 'g)');
+    }
+
+    function delItem(id) { state.items = state.items.filter(x => x.id !== id); render(); }
+
+    function recall(idx) {
+      const h = historyData[idx];
+      if (!h) return;
+      state.slipNo = h.no;
+      state.customer = h.customer + ' · ' + h.phone;
+      state.items = JSON.parse(JSON.stringify(h.items));
+      closeModals();
+      render();
+      toast('Loaded ' + h.no + ' (' + h.customer + ') into Command Grid');
+    }
+
+    function newSlip() {
+      state.slipNo = 'EST-' + (1049 + Math.max(0, historyData.length - 5));
+      state.customer = 'Walk-in Customer';
+      state.items = [];
+      render();
+      toast('Opened new blank slip ' + state.slipNo);
+    }
+
+    function saveSlip() {
+      if (!state.items.length) return toast('Add at least 1 item first.');
+      const parts = state.customer.split('·').map(s => s.trim());
+      const ex = historyData.find(h => h.no === state.slipNo);
+      if (ex) { ex.items = JSON.parse(JSON.stringify(state.items)); ex.time = 'Just now'; }
+      else historyData.unshift({ no: state.slipNo, time: 'Just now', customer: parts[0] || 'Customer', phone: parts[1] || '-', staff: 'Counter #1', status: 'Pending', items: JSON.parse(JSON.stringify(state.items)) });
+      render();
+      toast('Saved ' + state.slipNo + ' to Estimation History!');
+    }
+
+    function convertActive() {
+      const ex = historyData.find(h => h.no === state.slipNo);
+      if (ex) ex.status = 'Converted';
+      render();
+      toast(state.slipNo + ' marked Converted to Sale!');
+    }
+
+    function toggleDrawer(open) {
+      document.getElementById('backdrop').style.display = open ? 'block' : 'none';
+      document.getElementById('drawer').style.display = open ? 'flex' : 'none';
+    }
+
+    function openThermal() {
+      const sub = state.items.reduce((s, it) => s + lineAmt(it), 0);
+      const gst = state.gst ? sub * 0.03 : 0;
+      const og = state.og ? state.ogVal : 0;
+      const net = Math.max(0, sub + gst - og);
+      document.getElementById('th-meta').textContent = state.slipNo + ' · ' + state.customer;
+      document.getElementById('th-body').innerHTML = state.items.map(it =>
+        `<div style="display:flex;justify-content:space-between"><span>${it.name} (${it.wt.toFixed(3)}g)</span><span>${inr(lineAmt(it))}</span></div>`
+      ).join('') + `<div style="border-top:1px dotted #999;margin-top:6px;padding-top:4px;display:flex;justify-content:space-between"><span>GST 3%</span><span>${inr(gst)}</span></div>`
+      + (og > 0 ? `<div style="display:flex;justify-content:space-between"><span>Less Old Gold</span><span>- ${inr(og)}</span></div>` : '');
+      document.getElementById('th-net').textContent = inr(net);
+      document.getElementById('backdrop').style.display = 'block';
+      document.getElementById('thermal-modal').style.display = 'block';
+    }
+
+    function closeModals() {
+      document.getElementById('backdrop').style.display = 'none';
+      document.getElementById('drawer').style.display = 'none';
+      document.getElementById('thermal-modal').style.display = 'none';
+    }
+
+    function filteredHist() {
+      const q = state.hSearch.trim().toLowerCase();
+      return historyData.map((h, idx) => ({ ...h, idx })).filter(h => {
+        if (state.hFilter !== 'All' && h.status !== state.hFilter) return false;
+        if (!q) return true;
+        return (h.no + ' ' + h.customer + ' ' + h.phone + ' ' + h.items.map(i => i.name).join(' ')).toLowerCase().includes(q);
+      });
+    }
+
+    function renderHistory() {
+      const list = filteredHist();
+      document.querySelectorAll('.hist-cnt').forEach(e => e.textContent = list.length + ' Slip' + (list.length === 1 ? '' : 's'));
+      const badge = s => s === 'Converted' ? '<span class="pill pill-em">Converted</span>' : '<span class="pill pill-am">Pending</span>';
+
+      const railHtml = list.map(h => `
+        <div class="hist-item">
+          <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-family:monospace;color:var(--emerald-bright)">${h.no}</b>${badge(h.status)}</div>
+          <div style="font-weight:600">${h.customer} <span style="font-weight:400;color:var(--muted)">· ${h.phone}</span></div>
+          <div style="font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${h.items.map(i => i.name).join(', ')}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px" class="tabular">
+            <b>${inr(slipTotal(h.items))} <small style="font-weight:400;color:var(--muted)">(${slipWt(h.items).toFixed(2)}g)</small></b>
+            <div style="display:flex;gap:4px">
+              <button class="btn btn-sm btn-primary" onclick="recall(${h.idx})">Recall</button>
+              <button class="btn btn-sm" onclick="recall(${h.idx});openThermal()">🖨</button>
+            </div>
+          </div>
+        </div>
+      `).join('') || '<div style="padding:20px;text-align:center;color:var(--muted)">No matching estimates</div>';
+
+      document.getElementById('hist-rail').innerHTML = railHtml;
+      document.getElementById('hist-drawer-body').innerHTML = railHtml;
+
+      document.getElementById('hist-table').innerHTML = list.map(h => `
+        <tr>
+          <td><b style="font-family:monospace;color:var(--emerald-bright)">${h.no}</b><div style="font-size:11px;color:var(--muted)">${h.time}</div></td>
+          <td><b>${h.customer}</b><div style="font-size:11px;color:var(--muted)">${h.phone}</div></td>
+          <td>${h.items.map(i => i.name).join(', ')}</td>
+          <td class="r"><b>${slipWt(h.items).toFixed(3)} g</b></td>
+          <td class="r"><b>${inr(slipTotal(h.items))}</b></td>
+          <td class="c">${badge(h.status)}</td>
+          <td class="r" style="white-space:nowrap">
+            <button class="dot-btn" style="background:#059669" title="Recall / Edit" onclick="recall(${h.idx})">✎</button>
+            <button class="dot-btn" style="background:#334155" title="80mm Thermal" onclick="recall(${h.idx});openThermal()">🖨</button>
+            <button class="dot-btn" style="background:#16a34a" title="WhatsApp" onclick="toast('WhatsApp PDF ready for ${h.no}')">💬</button>
+            <button class="dot-btn" style="background:#d97706" title="Convert to Sale" onclick="recall(${h.idx});convertActive()">⚡</button>
+          </td>
+        </tr>
+      `).join('');
+
+      document.getElementById('multi-tabs').innerHTML = historyData.slice(0, 3).map((h, i) => `
+        <button class="slip-tab ${h.no === state.slipNo ? 'active' : ''}" onclick="recall(${i})">${h.no === state.slipNo ? '● ' : ''}${h.no} · ${h.customer.split(' ')[0]}</button>
+      `).join('') + `<button class="btn btn-sm btn-primary" style="margin:0 0 6px 4px" onclick="newSlip()">+ New Customer Tab</button>`;
+
+      document.getElementById('hist-audit').innerHTML = list.map(h => `
+        <div class="hist-item" style="flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+          <div><b style="font-family:monospace;color:var(--emerald-bright)">${h.no}</b> · <b>${h.customer}</b> <span style="color:var(--muted)">by ${h.staff} · ${h.time}</span></div>
+          <div style="display:flex;gap:8px;align-items:center" class="tabular">
+            <b>${inr(slipTotal(h.items))}</b>
+            ${badge(h.status)}
+            <button class="btn btn-sm" onclick="recall(${h.idx})">Open Tab</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function render() {
+      const sub = state.items.reduce((s, it) => s + lineAmt(it), 0);
+      const gst = state.gst ? sub * 0.03 : 0;
+      const og = state.og ? state.ogVal : 0;
+      const net = Math.max(0, sub + gst - og);
+      const wt = state.items.reduce((s, it) => s + it.wt, 0);
+
+      document.querySelectorAll('.slip-no').forEach(e => e.textContent = state.slipNo);
+      document.querySelectorAll('.cust-inp').forEach(e => { if (document.activeElement !== e) e.value = state.customer; });
+      document.querySelectorAll('.sum-wt').forEach(e => e.textContent = wt.toFixed(3) + ' g');
+      document.querySelectorAll('.sum-gst').forEach(e => e.textContent = inr(gst));
+      document.querySelectorAll('.sum-og').forEach(e => e.textContent = og > 0 ? '− ' + inr(og) : '₹0');
+      document.querySelectorAll('.sum-net').forEach(e => e.textContent = inr(net));
+
+      const compact = state.items.map((it, i) => `
+        <tr>
+          <td style="color:var(--muted)">${i + 1}</td>
+          <td><b>${it.name}</b><div style="font-size:11px;color:var(--muted)">${it.tag} · ${it.metal}</div></td>
+          <td class="r"><b>${it.wt.toFixed(3)}</b></td>
+          <td class="r">${it.wst}%</td>
+          <td class="r">${inr(it.mc)}</td>
+          <td class="r">${inr(it.rate)}</td>
+          <td class="r"><b style="color:var(--emerald-bright)">${inr(lineAmt(it))}</b></td>
+          <td class="c"><button class="dot-btn" style="background:#dc2626;width:22px;height:22px;font-size:11px" onclick="delItem(${it.id})">×</button></td>
+        </tr>
+      `).join('') || '<tr><td colspan="8" class="c" style="padding:20px;color:var(--muted)">Blank slip — add an item below or click Recall in History</td></tr>';
+
+      document.querySelectorAll('.rows-compact').forEach(tb => tb.innerHTML = compact);
+
+      document.getElementById('rows-full').innerHTML = state.items.map((it, i) => `
+        <tr>
+          <td style="color:var(--muted)">${i + 1}</td>
+          <td><b>${it.name}</b> <span style="font-size:11px;color:var(--muted)">${it.tag}</span></td>
+          <td><span class="pill pill-am">${it.metal}</span></td>
+          <td class="r">${(it.wt + 0.15).toFixed(3)}</td>
+          <td class="r"><b>${it.wt.toFixed(3)}</b></td>
+          <td class="r">${it.wst}%</td>
+          <td class="r" style="color:var(--muted)">${inr(it.wt * (it.wst / 100) * it.rate)}</td>
+          <td class="r">${inr(it.mc)}</td>
+          <td class="r">${inr(it.rate)}</td>
+          <td class="r"><b style="color:var(--emerald-bright)">${inr(lineAmt(it))}</b></td>
+          <td class="c"><button class="dot-btn" style="background:#dc2626;width:22px;height:22px;font-size:11px" onclick="delItem(${it.id})">×</button></td>
+        </tr>
+      `).join('') || '<tr><td colspan="11" class="c" style="padding:20px;color:var(--muted)">Blank slip — add an item below or click Recall in History</td></tr>';
+
+      renderHistory();
+    }
+
+    render();
+  </script>
+</body>
+</html>
