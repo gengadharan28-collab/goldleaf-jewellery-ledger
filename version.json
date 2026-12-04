@@ -1,13 +1,14 @@
 {
-  "version": "2.23.0",
-  "build": "goldleaf-shell-v2501",
+  "version": "2.23.1",
+  "build": "goldleaf-shell-v2502",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Per-Admin 80mm/A4 Printer Routing, Ultra-Compact Tag Table & Zero-Flash Boot/Sync",
+  "title": "Supplier Payment History controls",
   "highlights": [
+    "Filter Payment History by date, method, account or direction, and page through the results.",
     "Added per-shop Admin Print Routing (Auto / Browser 80mm / Universal Local Print Bridge with installed Windows printer detector) while preserving Sri Renuka Citizen CT-D150 end-to-end 80mm output.",
     "Eliminated the HTTP 403 background cloud-pull loop, duplicate post-hydrate refresh re-render, premature 250ms boot curtain teardown, and APK webview focus curtain flashes.",
     "Tightened Desktop Estimation Tag mode (compact Tag input & fixed-width table columns for Tag, Gross Wt, Stone Wt, Net Wt) and Micro-Card spacing on Mobile.",

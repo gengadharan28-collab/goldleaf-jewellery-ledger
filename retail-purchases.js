@@ -1734,7 +1734,7 @@ function rpHistoryTotals(kind,docs){
   const paymentSection=kind==='payment',billSection=['purchase','old-purchase','bill-entry'].includes(kind);
   const total=docs.reduce((s,d)=>s+n(d.kind==='conversion'?d.pureReceived:kind==='payment'?d.amountCredit:(d.totalAmount??d.creditAmount??d.amountCredit)),0);
   const totalDisplay=kind==='conversion'?fmt(total)+' pure g':kind==='payment'?rateMoney(total)+' · '+fmt(docs.reduce((s,d)=>s+n(d.pureWeight),0))+' pure g':rateMoney(total);
-  return ['TOTAL · '+docs.length,'','','',totalDisplay,...(paymentSection?['','','','',rateMoney(docs.reduce((a,d)=>a+n(d.paidAmount),0)),rateMoney(docs.reduce((a,d)=>a+n(d.paymentDiscount),0)),fmt(docs.reduce((a,d)=>a+n(d.goldCredit),0)),fmt(docs.reduce((a,d)=>a+n(d.silverCredit),0)),rateMoney(docs.reduce((a,d)=>a+(d.paymentMode==='apply-advance'?n(d.advanceAmount):0),0))]:[]),...(billSection?[rateMoney(docs.reduce((s,d)=>s+n(d.paidAmount)+rpBillCashApplied(d),0)),rateMoney(docs.reduce((s,d)=>s+rpBillReturnCredit(d),0)),rateMoney(docs.reduce((s,d)=>s+rpBillRemainingAmount(d),0))]:[]),''];
+  return ['TOTAL · '+docs.length,'','','',totalDisplay,...(paymentSection?['','','','',rateMoney(docs.reduce((a,d)=>a+n(d.paidAmount),0)),rateMoney(docs.reduce((a,d)=>a+n(d.paymentDiscount),0)),fmt(docs.reduce((a,d)=>a+n(d.goldCredit),0)),fmt(docs.reduce((a,d)=>a+n(d.silverCredit),0)),rateMoney(docs.reduce((a,d)=>a+(d.paymentMode==='apply-advance'?n(d.advanceAmount):0),0)),'','','']:[]),...(billSection?[rateMoney(docs.reduce((s,d)=>s+n(d.paidAmount)+rpBillCashApplied(d),0)),rateMoney(docs.reduce((s,d)=>s+rpBillReturnCredit(d),0)),rateMoney(docs.reduce((s,d)=>s+rpBillRemainingAmount(d),0))]:[]),''];
 }
 function rpHistoryItemFields(doc){
   return (doc.items||[]).map(item=>[
@@ -1743,10 +1743,19 @@ function rpHistoryItemFields(doc){
     String(item.ornament||item.metal||doc.metal||'').trim().toLowerCase()
   ]);
 }
+function rpHistoryPaymentMethods(payment){
+  const methods=[...new Set((payment.collections||[]).map(row=>row.method).filter(Boolean))];
+  if(payment.paymentMode==='apply-advance')methods.push('Advance allocation');
+  else if(payment.paymentMode==='metal'||payment.paymentMode==='mixed'&&n(payment.paymentWeight)>0)methods.push('Metal');
+  return methods;
+}
 window.rpFilterHistory=function(form,requestedPage=0){
   const term=form.elements.query.value.trim().toLowerCase();
   const verified=form.elements.verifyFilter?.value||'',cancelled=!!form.elements.cancelFilter?.checked;
   const counter=form.elements.counter?.value||'';
+  const method=form.elements.paymentMethod?.value||'';
+  const account=form.elements.paymentAccount?.value||'';
+  const direction=form.elements.paymentDirection?.value||'';
   const ornament=form.elements.ornament?.value||'';
   const product=(form.elements.product?.value||'').trim().toLowerCase();
   const group=(form.elements.productGroup?.value||'').trim().toLowerCase();
@@ -1764,6 +1773,9 @@ window.rpFilterHistory=function(form,requestedPage=0){
       (!(product||group||ornament)||JSON.parse(row.dataset.items||'[]').some(([name,category,metal])=>name.includes(product)&&category.includes(group)&&(!ornament||metal===ornament))) &&
       (!from.value||date&&date>=from.value) &&
       (!to.value||date&&date<=to.value) &&
+      (!method||JSON.parse(row.dataset.paymentMethods||'[]').includes(method)) &&
+      (!account||JSON.parse(row.dataset.paymentAccounts||'[]').includes(account)) &&
+      (!direction||row.dataset.paymentDirection===direction) &&
       (!form.elements.paymentMode?.value||form.elements.paymentMode.value===row.dataset.paymentMode) &&
       (!form.elements.paymentPurpose?.value||form.elements.paymentPurpose.value===row.dataset.paymentPurpose);
     row.dataset.historyMatch=match?'yes':'no';
@@ -1814,14 +1826,14 @@ window.rpHistory=function(){
   const value=d=>d.kind==='conversion'?fmt(d.pureReceived)+' pure g':d.kind==='payment'?(rateMoney(d.amountCredit)+' · '+fmt(d.pureWeight)+' pure g'):rateMoney(d.totalAmount??d.creditAmount??d.amountCredit);
   const billSection=['purchase','old-purchase','bill-entry'].includes(kind);
   const paymentSection=kind==='payment';
-  const columns=['Entry','Date','Supplier / seller','Reference / product','Value',...(paymentSection?['Entry type','Payment purpose','Payment methods','Cash / Bank accounts','Paid amount','Discount','Gold credit g','Silver credit g','Advance applied']:[]),...(billSection?['Paid / applied','Return credit','Remaining bill amount']:[]),'Actions'];
+  const columns=['Entry','Date','Supplier / seller','Reference / product','Value',...(paymentSection?['Entry type','Payment purpose','Payment methods','Cash / Bank accounts','Paid amount','Discount','Gold credit g','Silver credit g','Advance applied','Created On','Updated On','Remarks']:[]),...(billSection?['Paid / applied','Return credit','Remaining bill amount']:[]),'Actions'];
   const rows=docs.map(d=>[
     esc(d.documentNo),
     whenShow(d),
     esc(rpSupplier(d.supplierId)?.name||'Shop conversion'),
     esc(d.paymentMode==='apply-advance'?rpAdvanceDescription(d):d.supplierBillNo||d.reference||d.product||(d.items||[]).map(x=>x.product).join(' + ')),
     value(d),
-    ...(paymentSection?[esc(d.paymentMode||'money'),esc(d.paymentPurpose||'balance'),esc((d.collections||[]).map(x=>x.method).filter(Boolean).join(' / ')||(d.paymentMode==='apply-advance'?'Advance allocation':'Metal')),esc((d.collections||[]).map(x=>rpPaymentLedgerName(x.accountId)).filter(Boolean).join(' / ')||'—'),rateMoney(d.paidAmount),rateMoney(d.paymentDiscount),fmt(d.goldCredit),fmt(d.silverCredit),d.paymentMode==='apply-advance'?rateMoney(d.advanceAmount):'—']:[]),
+    ...(paymentSection?[esc(d.paymentMode||'money'),esc(d.paymentPurpose||'balance'),esc(rpHistoryPaymentMethods(d).join(' / ')||'—'),esc((d.collections||[]).map(x=>rpPaymentLedgerName(x.accountId)).filter(Boolean).join(' / ')||'—'),rateMoney(d.paidAmount),rateMoney(d.paymentDiscount),fmt(d.goldCredit),fmt(d.silverCredit),d.paymentMode==='apply-advance'?rateMoney(d.advanceAmount):'—',d.createdAt?whenShow(d.createdAt):'—',d.updatedAt?whenShow(d.updatedAt):'—',esc(d.notes||'—')]:[]),
     ...(billSection?[rateMoney(n(d.paidAmount)+rpBillCashApplied(d)),rateMoney(rpBillReturnCredit(d)),rateMoney(rpBillRemainingAmount(d))]:[]),
     '<div class="rb-history-actions gl-icon-act-bar">'
     +'<button type="button" class="gl-icon-act" title="Edit Entry" aria-label="Edit Entry" onclick="rbDialog(\'rpHistoryPanel\',false);rpEditDocument(\''+d.id+'\')">✏️</button>'
@@ -1831,17 +1843,22 @@ window.rpHistory=function(){
     +'</div>'
   ]);
   if(rows.length)rows.push(rpHistoryTotals(kind,docs));
+  const paymentAccounts=[...new Set(docs.flatMap(doc=>(doc.collections||[]).map(row=>row.accountId).filter(Boolean)))];
+  const paymentMethods=[...new Set(docs.flatMap(rpHistoryPaymentMethods))].sort();
   const searchBar='<form class="rb-record-grid" onsubmit="event.preventDefault()" oninput="rpFilterHistory(this)" onchange="rpFilterHistory(this)">'
     +'<label>Search<input name="query" type="search" placeholder="Entry, supplier, mobile or product"></label>'
     +'<label>Supplier<select name="supplier">'+rpSupplierOptions('','All suppliers')+'</select></label>'
-    +(kind==='purchase'?'<label>Verify status<select name="verifyFilter"><option value="">All</option>'+[...new Set(docs.map(d=>String(d.verifyStatus||d.verificationStatus||(d.verified===true?'Verified':'Unverified'))))].sort().map(v=>'<option>'+esc(v)+'</option>').join('')+'</select></label><label><input type="checkbox" name="cancelFilter"> Show cancelled only</label>':'')
+    +(kind==='purchase'?'<label>Verify status<select name="verifyFilter"><option value="">All</option>'+[...new Set(docs.map(d=>String(d.verifyStatus||d.verificationStatus||(d.verified===true?'Verified':'Unverified'))))].sort().map(v=>'<option>'+esc(v)+'</option>').join('')+'</select></label><label><input type="checkbox" name="cancelFilter"> Show cancelled only</label>':paymentSection?'<label><input type="checkbox" name="cancelFilter"> Show cancelled only</label>':'')
     +(billSection?'<label>Counter<select name="counter"><option value="">All counters</option>'+[...new Set(docs.map(d=>d.counter).filter(Boolean))].sort().map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label><label>Product<input type="search" name="product"></label><label>Product group<input type="search" name="productGroup"></label>':'')
     +(kind==='purchase'?'<label>Ornament<select name="ornament"><option value="">All ornaments</option>'+[...new Set(docs.flatMap(rpHistoryItemFields).map(fields=>fields[2]).filter(Boolean))].sort().map(metal=>'<option value="'+esc(metal)+'">'+esc(metal.charAt(0).toUpperCase()+metal.slice(1))+'</option>').join('')+'</select></label>':'')
-    +(kind==='purchase'?'<label>Date filter by<select name="dateBasis"><option value="purchase">Purchase Date</option><option value="created">Created On</option><option value="updated">Updated On</option></select></label>':'')
+    +(kind==='purchase'||paymentSection?'<label>Date filter by<select name="dateBasis"><option value="purchase">'+(paymentSection?'Payment Date':'Purchase Date')+'</option><option value="created">Created On</option><option value="updated">Updated On</option></select></label>':'')
     +'<label>From date<input name="from" type="date"></label><label>To date<input name="to" type="date"></label>'
     +(paymentSection?'<label>Entry type<select name="paymentMode">'+rbOptions(['','money','metal','cutoff','mixed','apply-advance'],'')+'</select></label><label>Payment purpose<select name="paymentPurpose">'+rbOptions(['','balance','advance'],'')+'</select></label>':'')
+    +(paymentSection?'<label>Payment method<select name="paymentMethod"><option value="">All methods</option>'+paymentMethods.map(method=>'<option>'+esc(method)+'</option>').join('')+'</select></label>'
+      +'<label>Payment account<select name="paymentAccount"><option value="">All accounts</option>'+paymentAccounts.map(id=>'<option value="'+esc(id)+'">'+esc(rpPaymentLedgerName(id)||'Unknown account')+'</option>').join('')+'</select></label>'
+      +'<label>Voucher direction<select name="paymentDirection"><option value="">All directions</option><option value="paid">Pay supplier</option><option value="refund">Receive supplier refund</option></select></label>':'')
     +'<button type="button" onclick="this.form.reset();rpFilterHistory(this.form)">Reset filters</button>'
-    +(kind==='purchase'?'<div><label>Rows per page <select name="pageSize"><option>10</option><option>25</option><option selected>50</option><option>100</option></select></label> <button id="rpHistoryPrevious" type="button" onclick="rpPageHistory(this,-1)">Previous page</button> <button id="rpHistoryNext" type="button" onclick="rpPageHistory(this,1)">Next page</button> <output id="rpHistoryPageStatus" aria-live="polite"></output></div>':'')
+    +(kind==='purchase'||paymentSection?'<div><label>Rows per page <select name="pageSize"><option>10</option><option>25</option><option selected>50</option><option>100</option></select></label> <button id="rpHistoryPrevious" type="button" onclick="rpPageHistory(this,-1)">Previous page</button> <button id="rpHistoryNext" type="button" onclick="rpPageHistory(this,1)">Next page</button> <output id="rpHistoryPageStatus" aria-live="polite"></output></div>':'')
     +(kind==='purchase'?'<button type="button" onclick="rpShowHistoryReport(false)">By detail</button><button type="button" onclick="rpShowHistoryReport(true)">By date</button>':'')+'</form>';
   const columnPicker='<details><summary>Display Columns</summary>'+columns.map((column,index)=>'<label style="display:inline-flex;gap:4px;margin:4px 12px 4px 0"><input type="checkbox" checked onchange="rpToggleHistoryColumn('+index+',this.checked)"> '+column+'</label>').join('')+'</details>';
   document.body.insertAdjacentHTML('beforeend',rbModal('rpHistoryPanel',rpSection+' history',rows.length?searchBar+columnPicker+'<div class="rb-total-history">'+table(columns,rows)+'</div>':'<div class="empty">No saved entries in this section yet.</div>'));
@@ -1859,10 +1876,13 @@ window.rpHistory=function(){
     row.dataset.items=JSON.stringify(rpHistoryItemFields(entry));
     row.dataset.paymentMode=entry.paymentMode||'money';
     row.dataset.paymentPurpose=entry.paymentPurpose||'balance';
+    row.dataset.paymentMethods=JSON.stringify(rpHistoryPaymentMethods(entry));
+    row.dataset.paymentAccounts=JSON.stringify((entry.collections||[]).map(line=>line.accountId).filter(Boolean));
+    row.dataset.paymentDirection=entry.direction||'paid';
     const supplier=rpSupplier(entry.supplierId);
     row.dataset.supplierPhone=String(supplier?.phone||supplier?.mobile||'');
   });
-  const filters=kind==='purchase'&&document.getElementById('rpHistoryPanel')?.querySelector?.('form');
+  const filters=(kind==='purchase'||paymentSection)&&document.getElementById('rpHistoryPanel')?.querySelector?.('form');
   if(filters)rpFilterHistory(filters);
   rbDialog('rpHistoryPanel');
 };
