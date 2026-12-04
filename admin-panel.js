@@ -358,7 +358,7 @@ function platformAuditView() {
     + `<section class="panel"><h2>Screen protection</h2>
       <label><input id="glScreenProtectionToggle" type="checkbox" role="switch" checked disabled onchange="glSaveScreenProtection(this)"> Screen protection for all Goldleaf ERP shops</label>
       <output id="glScreenProtectionStatus" aria-live="polite">Loading…</output>
-      <p class="muted">Controls the privacy curtain and screenshot shortcuts across signed-in ERP sessions. Open sessions receive changes within 30 seconds.</p></section>`
+      <p class="muted">Controls the privacy curtain, watermark, screenshot shortcuts, copying and developer-tools checks across signed-in ERP sessions. Open sessions receive changes within 30 seconds.</p></section>`
     + breachPanel
     + `<section class="panel"><h2>Platform Security &amp; Session Policy</h2><form onsubmit="platformSaveSecurityPolicy(event)"><div class="grid">`
     + platformInput('Wrong login lockout limit', 'maxWrongLogins', 'number', pol.maxWrongLogins, 'min="3" max="20" required')

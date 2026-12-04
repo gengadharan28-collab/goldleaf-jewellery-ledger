@@ -114,6 +114,8 @@
     screenProtectionEnabled = enabled;
     policyKnown = true;
     if (!enabled) hideCurtainNow();
+    document.body?.classList.toggle('gl-screen-protection-off', !enabled);
+    updateWatermark();
     updateScreenProtectionControl();
   }
   function updateScreenProtectionControl() {
@@ -128,7 +130,7 @@
     if (policySaving || typeof client === 'undefined' || !client) return;
     if (typeof session === 'undefined' || !session?.user) {
       ++policyRequest;
-      screenProtectionEnabled = true;
+      applyScreenProtection(true);
       policyKnown = false;
       return;
     }
@@ -156,7 +158,7 @@
       updateScreenProtectionControl();
       return;
     }
-    if (!enabled && !window.confirm('Turn off the privacy curtain and screenshot shortcut restrictions for all Goldleaf ERP shops?')) {
+    if (!enabled && !window.confirm('Turn off the screen protection and its monitoring for all Goldleaf ERP shops?')) {
       updateScreenProtectionControl();
       return;
     }
@@ -186,7 +188,7 @@
   style.id = 'glSecurityShieldCss';
   style.textContent = `
     @media screen {
-      body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+      body:not(.gl-screen-protection-off) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
       input, textarea, select, [contenteditable="true"], .allow-select { -webkit-user-select: text !important; user-select: text !important; -webkit-touch-callout: default !important; }
       body.gl-privacy-masked > *:not(#glPrivacyCurtain) { filter: blur(20px) brightness(0.4) !important; transition: filter 0.1s ease; }
       #glPrivacyCurtain { position: fixed; inset: 0; z-index: 2147483646; display: none; align-items: center; justify-content: center; background: rgba(11, 29, 22, 0.95); color: #f6e7be; font-family: system-ui, sans-serif; text-align: center; padding: 24px; }
@@ -216,6 +218,10 @@
   function updateWatermark() {
     if (!document.body) return;
     let wm = document.getElementById('glSecurityWatermark');
+    if (!screenProtectionEnabled) {
+      wm?.remove();
+      return;
+    }
     if (!wm) {
       wm = document.createElement('div');
       wm.id = 'glSecurityWatermark';
@@ -232,10 +238,9 @@
 
   let flashTimer = null;
   function flashShield(msg, eventType, severity = 'HIGH') {
-    if (screenProtectionEnabled) {
-      ensureCurtain();
-      document.body?.classList.add('gl-privacy-masked');
-    }
+    if (!screenProtectionEnabled) return;
+    ensureCurtain();
+    document.body?.classList.add('gl-privacy-masked');
     try { if (navigator.clipboard?.writeText) navigator.clipboard.writeText('').catch(() => {}); } catch (_) {}
     if (eventType) logAndNotifySecurity(eventType, msg || 'Restricted action blocked', severity);
     if (typeof window.say === 'function' && msg) { try { window.say(msg); } catch (_) {} }
@@ -247,30 +252,30 @@
 
   // 6. Block right-click context menu, drag-copy & bulk DOM copy outside inputs
   document.addEventListener('contextmenu', function (e) {
+    if (!screenProtectionEnabled) return;
     if (e.target && e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
     e.preventDefault();
   }, true);
 
   document.addEventListener('dragstart', function (e) {
+    if (!screenProtectionEnabled) return;
     if (e.target && e.target.closest('input, textarea')) return;
     e.preventDefault();
   }, true);
 
   document.addEventListener('copy', function (e) {
+    if (!screenProtectionEnabled) return;
     if (e.target && e.target.closest('input, textarea, select, [contenteditable="true"], .allow-select')) return;
-    const sel = String(window.getSelection?.() || '');
-    if (sel.length > 80) {
-      e.preventDefault();
-      flashShield('Bulk copying application data is restricted.', 'Bulk Copy Attempt', 'MEDIUM');
-    }
+    e.preventDefault();
+    flashShield('Copying application data is restricted.', 'Copy Attempt', 'MEDIUM');
   }, true);
 
   // 7. Block PrintScreen, DevTools, View Source & Save Page shortcuts + alert owner
   document.addEventListener('keydown', function (e) {
+    if (!screenProtectionEnabled) return;
     const k = String(e.key || '').toLowerCase();
     const ctrl = e.ctrlKey || e.metaKey;
     if (k === 'printscreen' || e.keyCode === 44) {
-      if (!screenProtectionEnabled) return;
       e.preventDefault();
       flashShield('Screenshots are restricted on Goldleaf ERP.', 'Screenshot Attempt (PrintScreen)', 'HIGH');
       return;
@@ -281,7 +286,6 @@
       return;
     }
     if (ctrl && e.shiftKey && ['i', 'j', 'c', 's', 'k'].includes(k)) {
-      if (k === 's' && !screenProtectionEnabled) return;
       e.preventDefault();
       flashShield(
         k === 's' ? 'Screen capture shortcut is disabled.' : 'Developer inspection is restricted.',
@@ -310,6 +314,10 @@
   // 8. DevTools Docked Window Size Detection (for non-Super-Admin users)
   let devToolsWarned = false;
   setInterval(function () {
+    if (!screenProtectionEnabled) {
+      devToolsWarned = false;
+      return;
+    }
     if (isSuperAdminUser() || document.hidden) return;
     const widthGap = Math.abs((window.outerWidth || 0) - (window.innerWidth || 0));
     const heightGap = Math.abs((window.outerHeight || 0) - (window.innerHeight || 0));
