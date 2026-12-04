@@ -1278,24 +1278,60 @@ window.rpSuppliers=function(id=''){
     ...keys.map(key=>esc(supplier[key]||'—')),
     '<button type="button" onclick="rpSuppliers(\''+esc(supplier.id)+'\')">Edit</button>'
   ]));
+  const sortOptions=columns.map((label,index)=>'<option value="'+index+'">'+label+'</option>').join('');
+  const pagination='<nav aria-label="Supplier pages">'+['First Page','Previous Page','Next Page','Last Page'].map((label,index)=>'<button type="button" data-supplier-page="'+index+'" onclick="rpSupplierPage(this)" disabled>'+label+'</button>').join(' ')+' <output id="rpSupplierPageStatus" aria-live="polite"></output></nav>';
   const filters='<form id="rpSupplierFilters" class="rb-record-grid" onsubmit="event.preventDefault();rpFilterSupplierRegister(this)" oninput="rpFilterSupplierRegister(this)">'
     +'<label>Search suppliers<input name="search" type="search"></label>'
     +'<details><summary>Customize Filters</summary>'+columns.map((label,index)=>'<label>'+label+'<input type="search" data-supplier-filter="'+index+'"></label>').join('')+'</details>'
+    +'<label>Sort by<select name="sort"><option value="">Default order</option>'+sortOptions+'</select></label>'
+    +'<label>Order<select name="direction"><option value="1">Ascending</option><option value="-1">Descending</option></select></label>'
     +'<button type="submit">Filter</button><button type="button" onclick="this.form.reset();rpFilterSupplierRegister(this.form)">Reset</button></form>';
   const display='<details><summary>Display Columns</summary>'+columns.map((label,index)=>'<label><input type="checkbox" checked onchange="rpToggleSupplierColumn('+index+',this.checked)"> '+label+'</label>').join(' ')+'</details>';
-  document.body.insertAdjacentHTML('beforeend',rbModal('rpSupplierPanel',x.id?'Edit supplier / seller':'Supplier register','<form id="rpSupplierForm" onsubmit="rpSaveSupplier(event)"><input type="hidden" name="id" value="'+esc(x.id||'')+'"><div class="rb-record-grid">'+fields+'</div><div class="right"><button class="primary">Save supplier</button></div></form><p class="hint">Positive opening balances are payable to the supplier. Negative balances are supplier credit. A linked customer allows an unpaid old purchase to be applied as a sales exchange.</p>'+filters+display+'<div id="rpSupplierRegister" class="row">'+list+'</div>'));
+  document.body.insertAdjacentHTML('beforeend',rbModal('rpSupplierPanel',x.id?'Edit supplier / seller':'Supplier register','<form id="rpSupplierForm" onsubmit="rpSaveSupplier(event)"><input type="hidden" name="id" value="'+esc(x.id||'')+'"><div class="rb-record-grid">'+fields+'</div><div class="right"><button class="primary">Save supplier</button></div></form><p class="hint">Positive opening balances are payable to the supplier. Negative balances are supplier credit. A linked customer allows an unpaid old purchase to be applied as a sales exchange.</p>'+filters+display+'<div id="rpSupplierRegister" class="row">'+list+'</div>'+pagination));
   rbDialog('rpSupplierPanel');
+  rpFilterSupplierRegister(document.getElementById('rpSupplierFilters'));
 };
-window.rpFilterSupplierRegister=function(form){
+function rpSupplierPageData(entries,options){
   const normalize=value=>value.trim().toLowerCase();
-  const term=normalize(form.elements.search.value);
-  const filters=[...form.querySelectorAll('[data-supplier-filter]')].map(input=>normalize(input.value));
-  document.querySelectorAll('#rpSupplierRegister tbody tr').forEach(row=>{
-    const values=[...row.cells].slice(0,-1).map(cell=>normalize(cell.textContent));
-    const matches=(!term||values.some(value=>value.includes(term)))&&filters.every((filter,index)=>!filter||values[index]?.includes(filter));
-    if(matches)row.style.removeProperty('display');
-    else row.style.setProperty('display','none','important');
+  const term=normalize(options.search);
+  const filters=options.filters.map(normalize);
+  const matched=entries.filter(({values})=>{
+    const normalized=values.map(normalize);
+    return (!term||normalized.some(value=>value.includes(term)))&&filters.every((filter,index)=>!filter||normalized[index]?.includes(filter));
   });
+  if(options.sort!==''){
+    const compare=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'}).compare;
+    matched.sort((a,b)=>options.direction*compare(a.values[options.sort],b.values[options.sort]));
+  }
+  const pageCount=Math.max(1,Math.ceil(matched.length/25));
+  const page=Math.min(pageCount-1,Math.max(0,options.page));
+  return {matched,visible:matched.slice(page*25,(page+1)*25),page,pageCount};
+}
+window.rpFilterSupplierRegister=function(form,requestedPage=0){
+  const entries=[...document.querySelectorAll('#rpSupplierRegister tbody tr')].filter(row=>row.cells.length>1).map((row,index)=>{
+    row.dataset.supplierOrder??=index;
+    return {row,values:[...row.cells].slice(0,-1).map(cell=>cell.textContent)};
+  }).sort((a,b)=>Number(a.row.dataset.supplierOrder)-Number(b.row.dataset.supplierOrder));
+  const {matched,visible,page,pageCount}=rpSupplierPageData(entries,{
+    search:form.elements.search.value,
+    filters:[...form.querySelectorAll('[data-supplier-filter]')].map(input=>input.value),
+    sort:form.elements.sort.value,
+    direction:Number(form.elements.direction.value),
+    page:requestedPage
+  });
+  form.dataset.page=page;
+  const visibleRows=new Set(visible.map(entry=>entry.row));
+  entries.forEach(({row})=>row.style.setProperty('display',visibleRows.has(row)?'':'none','important'));
+  visible.forEach(({row})=>row.parentNode.appendChild(row));
+  document.getElementById('rpSupplierPageStatus').textContent=matched.length?'Page '+(page+1)+' of '+pageCount+' · '+matched.length+' suppliers':'No matching suppliers';
+  document.querySelectorAll('#rpSupplierPanel [data-supplier-page]').forEach((button,index)=>{
+    button.disabled=index<2?page===0:page===pageCount-1;
+  });
+};
+window.rpSupplierPage=function(button){
+  const form=document.getElementById('rpSupplierFilters');
+  const page=Number(form.dataset.page);
+  rpFilterSupplierRegister(form,[0,page-1,page+1,Infinity][Number(button.dataset.supplierPage)]);
 };
 window.rpToggleSupplierColumn=function(index,visible){
   document.querySelectorAll('#rpSupplierRegister tr').forEach(row=>{
