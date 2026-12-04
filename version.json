@@ -1,13 +1,15 @@
 {
-  "version": "2.24.2",
-  "build": "goldleaf-shell-v2507",
-  "releasedAt": "2026-12-04",
+  "version": "2.24.3",
+  "build": "goldleaf-shell-v2508",
+  "releasedAt": "2026-12-05",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Switch Pill Estimation, Micro-Heading Totals & 2C+ Quick Slip Modal",
+  "title": "Purchase Bills and linked returns",
   "highlights": [
+    "Add bill items by count and review references and creation dates in Bill History.",
+    "Start an original-bill return from Purchase History and track refunds and unsettled credit.",
     "Applied the selected 1 · Switch Pill layout with widened unmerged item columns (Tag, Product, Gross, Net, Rate, Tax, Amount) and a compact 2-Box summary bar across Desktop & Mobile.",
     "Redesigned Bill Totals cards with clean micro-headings directly above bold amounts (fixing full-label visibility & Mobile Dark Mode contrast).",
     "Updated Quotation History so the Eye (👁️) icon opens the 2C+ Centered Modal Window Overlay slip immediately, and added a dedicated Print (🖨️) icon right beside it for normal printing/PDF."

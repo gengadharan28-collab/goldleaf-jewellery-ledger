@@ -1,8 +1,8 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.24.2';
-  const CURRENT_BUILD = 'goldleaf-shell-v2507';
-  const CURRENT_DATE = '04 Dec 2026';
+  const CURRENT_VERSION = '2.24.3';
+  const CURRENT_BUILD = 'goldleaf-shell-v2508';
+  const CURRENT_DATE = '05 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
 
   function getInstalledApkCode() {
@@ -40,9 +40,20 @@
 
   const GL_RELEASES = [
     {
+      version: '2.24.3',
+      date: '05 Dec 2026',
+      tag: 'Current',
+      category: 'Purchase',
+      title: 'Purchase Bills and linked returns',
+      notes: [
+        'Add bill items by row count and use date filters, references and pagination in Bill History.',
+        'Start a linked return from Purchase History and review refund and unsettled credit in Return History.'
+      ]
+    },
+    {
       version: '2.24.0',
       date: '04 Dec 2026',
-      tag: 'Current',
+      tag: 'Previous',
       category: 'Print & Smooth UI',
       title: 'Switch Pill Compact Estimation UI (2-Box Totals + 4×2 Inline Grid)',
       notes: [
