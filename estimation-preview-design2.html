@@ -518,14 +518,14 @@
         <div id="d-disc" class="adj-drawer" style="display:none">
           <div class="grid-auto" style="align-items:end">
             <div><label class="lbl">Discount ₹</label><input id="discAmt" type="number" class="inp tabular" value="500" oninput="curTab().discount=parseFloat(this.value)||0;render()" /></div>
-            <div><label class="lbl">Round Off</label><select id="roundMode" class="inp" onchange="curTab().roundMode=this.value;render()"><option value="none">None</option><option value="up">Round Up</option><option value="down">Round Down</option></select></div>
-            <div style="display:flex;justify-content:space-between;align-items:center;height:29px;gap:5px">
-              <span style="font-size:10.5px;color:var(--muted)">Rem <b id="remDiscTxt" class="tabular">₹0</b></span>
-              <div class="ico-bar">
-                <button class="ico-btn c-em" onclick="useRemDisc()" title="Use Remaining into Discount" data-ico="check"></button>
-                <button class="ico-btn c-red" onclick="saveAndCloseAdj('disc')" title="Save & Close Discount" data-ico="close"></button>
-              </div>
+            <div><label class="lbl">Round Off</label><select id="roundMode" class="inp" onchange="curTab().roundMode=this.value;render()"><option value="none">No round off</option><option value="up">Round Up</option><option value="down">Round Down</option></select></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;padding-top:7px;border-top:1px dashed var(--line);flex-wrap:wrap">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span style="font-size:12.5px;color:var(--muted)">Remaining <b id="remDiscTxt" class="tabular" style="color:var(--ink)">₹ 0</b></span>
+              <button type="button" id="useRemBtn" class="pill pill-em" style="cursor:pointer;padding:4px 10px" onclick="useRemDisc()">Use remaining</button>
             </div>
+            <button class="ico-btn c-red" onclick="saveAndCloseAdj('disc')" title="Save & Close Discount" data-ico="close"></button>
           </div>
         </div>
       </div>
@@ -1024,7 +1024,18 @@
         render(); toast('Item removed');
       });
     }
-    function useRemDisc() { const t = totals(), s = curTab(); s.discount += Math.round(t.rawNet % 100); document.getElementById('discAmt').value = Math.round(s.discount); render(); }
+    function useRemDisc() {
+      const t = totals(), s = curTab();
+      const rem = Math.max(0, Math.round(t.bal));
+      if (rem <= 0) return toast('No remaining balance to discount');
+      const addDisc = s.gst ? Math.round(rem / 1.03) : rem;
+      s.roundMode = 'none';
+      s.discount = Math.round((s.discount || 0) + addDisc);
+      document.getElementById('roundMode').value = 'none';
+      document.getElementById('discAmt').value = s.discount;
+      render();
+      toast('Applied remaining ' + inr(rem) + ' into Discount!');
+    }
 
     function totals() {
       const s = curTab();
@@ -1230,7 +1241,10 @@
       document.getElementById('itemCnt').textContent = s.items.length;
       document.getElementById('totGross').textContent = totG.toFixed(3) + 'g';
       document.getElementById('totStone').textContent = totS.toFixed(3) + 'g';
-      document.getElementById('remDiscTxt').textContent = inr(Math.round(t.rawNet % 100));
+      const remBal = Math.max(0, Math.round(t.bal));
+      document.getElementById('remDiscTxt').textContent = inr(remBal);
+      const uBtn = document.getElementById('useRemBtn');
+      if (uBtn) { uBtn.disabled = remBal <= 0; uBtn.style.opacity = remBal <= 0 ? '0.45' : '1'; }
       document.querySelectorAll('.sum-wt').forEach(e => e.textContent = totN.toFixed(3) + 'g');
       document.querySelectorAll('.sum-sub').forEach(e => e.textContent = inr(t.sub));
       document.querySelectorAll('.sum-disc').forEach(e => e.textContent = t.disc ? '− ' + inr(t.disc) : '₹ 0');
