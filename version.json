@@ -1,15 +1,15 @@
 {
-  "version": "2.21.10",
-  "build": "goldleaf-shell-v2482",
+  "version": "2.21.11",
+  "build": "goldleaf-shell-v2483",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Estimation 2C+ Accordion Full Cleanup & Responsive Website/Mobile Cutover",
+  "title": "Exact 2C+ Accordion Parity (Unified Split-Pane Cards, Inline Chit & Mobile Micro-Cards)",
   "highlights": [
-    "Removed legacy pre-2C+ Estimation cards, bulky headers, duplicate Old Gold banners, and overriding CSS rules across Desktop & Mobile",
-    "Applied complete 2C+ Accordion drawers, circular icon-only buttons, compact Totals grid, and emerald Net Payable bar in Light & Dark modes",
-    "Preserved Purchase totals & linked stock lots (v2.21.9) and Accounts/Cashbook/Reports isolation until Estimate conversion"
+    "Replaced legacy nested panels and tall item cards with unified 2C+ Split-Pane cards matching the approved preview",
+    "Added inline Chit drawer inside Section 3, compact 4-col mobile item micro-cards, unified Totals grid, and emerald Net Payable bar",
+    "Verified Accounts, Cashbook, Sales & Reports isolation until Estimate conversion"
   ]
 }
