@@ -127,7 +127,24 @@
     .bal-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; border-radius: 10px; margin-top: 7px; }
     .pay-row { display: grid; grid-template-columns: 1fr 0.85fr 1fr 26px; gap: 5px; align-items: center; }
 
-    /* Quotation History — Exact Live Site Style (Always Same Table) */
+    /* Quotation History — Exact Live Site Style (Always Single-Line Rows on Mobile & Desktop) */
+    .hist-section table th, .hist-section table td { white-space: nowrap; }
+    @media (max-width: 760px) {
+      .hist-section table { font-size: 11px; }
+      .hist-section table th, .hist-section table td { padding: 4px 5px; white-space: nowrap; }
+      .hist-section .ico-btn.ico-sm { width: 21px; height: 21px; }
+      .hist-section .ico-btn.ico-sm svg { width: 11px; height: 11px; }
+      .hist-section .ico-bar { gap: 3px; flex-wrap: nowrap; }
+    }
+    body.preview-mobile .hist-section table { font-size: 11px; }
+    body.preview-mobile .hist-section table th, body.preview-mobile .hist-section table td { padding: 4px 5px; white-space: nowrap; }
+    body.preview-mobile .hist-section .ico-btn.ico-sm { width: 21px; height: 21px; }
+    body.preview-mobile .hist-section .ico-btn.ico-sm svg { width: 11px; height: 11px; }
+    body.preview-mobile .hist-section .ico-bar { gap: 3px; flex-wrap: nowrap; }
+
+    /* Excess / Change Refund Box (When Paid > Net Payable) */
+    .excess-box { display: none; margin-top: 7px; padding: 8px 10px; border-radius: 9px; background: rgba(5, 150, 105, 0.11); border: 1.5px solid rgba(5, 150, 105, 0.45); animation: ngDrawerIn 190ms cubic-bezier(0.2, 0, 0, 1); }
+    .excess-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; align-items: end; }
 
     .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 70; display: none; }
     .modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); width: min(520px, 94vw); max-height: 85vh; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 13px; z-index: 85; display: none; box-shadow: 0 20px 60px rgba(0,0,0,0.45); }
@@ -446,6 +463,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
             <b style="font-size:11.5px">Payment Received (<span class="sum-paid tabular" style="color:var(--em-bright)">₹ 0</span>)</b>
             <div class="ico-bar">
+              <button class="ico-btn ico-sm c-blue" onclick="demoExcess400()" title="Test Excess Change (+₹400 overpaid)" data-ico="ret"></button>
               <button class="ico-btn ico-sm c-amber" onclick="fillFullBalance()" title="Fill Full Balance" data-ico="convert"></button>
               <button class="ico-btn ico-sm c-dark" onclick="addPaymentRow()" title="Add Split Payment" data-ico="plus"></button>
               <button class="ico-btn ico-sm c-red" onclick="curTab().payments=[];render()" title="Clear Payments" data-ico="close"></button>
@@ -483,6 +501,30 @@
           <div><span class="tk">Net Payable</span><span class="tv sum-net" style="color:var(--em-bright)">₹ 0</span></div>
           <div><span class="tk">Collected</span><span class="tv sum-paid" style="color:#15803d">₹ 0</span></div>
           <div><span class="tk" id="balLbl">Balance Due</span><span class="tv" id="balRem" style="color:var(--amber-ink)">₹ 0</span></div>
+        </div>
+
+        <!-- EXCESS / CHANGE TO RETURN TO CUSTOMER (Auto-shown when Paid > Net Payable) -->
+        <div id="excessBox" class="excess-box tabular">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+            <span style="font-weight:800;color:var(--em-bright);font-size:12px">↩ Excess / Change to Give Customer</span>
+            <b id="excessAmtLbl" style="font-size:15px;color:var(--em-bright)">₹ 0</b>
+          </div>
+          <div class="excess-grid">
+            <div>
+              <label class="lbl">Return Mode</label>
+              <select id="excessMode" class="inp" onchange="curTab().excessMode=this.value;render()">
+                <option value="Cash">Cash</option>
+                <option value="GPay / UPI">GPay / UPI</option>
+                <option value="Bank">Bank Transfer</option>
+                <option value="Keep as Advance">Keep as Advance</option>
+              </select>
+            </div>
+            <div>
+              <label class="lbl">Return Ref / Note</label>
+              <input id="excessRef" class="inp" placeholder="e.g. GPay Txn # / Cash given" oninput="curTab().excessRef=this.value" />
+            </div>
+          </div>
+          <div id="excessSummaryLine" style="margin-top:5px;font-size:11px;color:var(--muted);font-weight:600"></div>
         </div>
 
         <div class="gold-grad bal-bar inline-bal-bar tabular">
@@ -571,6 +613,7 @@
       note: svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm2 14H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/>'),
       toggle: svg('<path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/>'),
       ledger: svg('<path d="M18 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/>'),
+      ret: svg('<path d="M19 7v4H5.83l3.58-3.59L8 6l-6 6 6 6 1.41-1.41L5.83 13H21V7h-2z"/>'),
       scan: svg('<path d="M2 4a2 2 0 0 1 2-2h4v2H4v4H2V4zm14-2h4a2 2 0 0 1 2 2v4h-2V4h-4V2zM2 16h2v4h4v2H4a2 2 0 0 1-2-2v-4zm18 4h-4v2h4a2 2 0 0 0 2-2v-4h-2v4zM5 8h4v4H5V8zm8 0h4v4h-4V8zm-8 6h4v4H5v-4zm8 0h4v4h-4v-4z"/>')
     };
 
@@ -619,14 +662,17 @@
         chitType: '', chitBonus: 5000, gst: true, discount: 500, roundMode: 'none', salesReturn: 0,
         oldGolds: [{ id: 1, type: 'Old Gold', wt: 5.100, lessType: 'g', less: 0.200, net: 4.900, pure: 9760, touch: 91.6, rate: 8940, amt: 43806, rem: 'Old 22K Chain' }],
         ogEditId: null,
-        payments: [{ id: 1, amt: 50000, method: 'UPI', ref: 'UPI-88421' }],
+        payments: [{ id: 1, amt: 50000, method: 'GPay / UPI', ref: 'UPI-88421' }],
+        excessMode: 'Cash', excessRef: '',
         items: JSON.parse(JSON.stringify(historyData[0].items))
       },
       {
         id: 'tab-2', slipNo: 'EST-1049', custName: 'Karthik M', custPhone: '98422 11029',
-        chitType: '', chitBonus: 5000, gst: true, discount: 0, roundMode: 'none', salesReturn: 0,
-        oldGolds: [], ogEditId: null, payments: [],
-        items: [{ id: 101, tag: 'GL-22K-0503', name: '22K Casting Ring', metal: 'Gold', purity: 91.6, huid: 'R2T9X4', gross: 4.120, stoneWt: 0.080, stoneAmt: 300, wst: 10, wstMode: '%', mc: 450, mcMode: '/pc', rate: 8950 }]
+        chitType: '', chitBonus: 5000, gst: false, discount: 0, roundMode: 'none', salesReturn: 0,
+        oldGolds: [], ogEditId: null,
+        payments: [{ id: 2, amt: 10000, method: 'Cash', ref: 'Cash Paid' }],
+        excessMode: 'GPay / UPI', excessRef: 'GPay-99104',
+        items: [{ id: 101, tag: 'GL-22K-0503', name: '22K Baby Ring (Demo ₹9,600)', metal: 'Gold', purity: 91.6, huid: 'R2T9X4', gross: 1.000, stoneWt: 0, stoneAmt: 0, wst: 0, wstMode: '%', mc: 650, mcMode: '/pc', rate: 8950 }]
       }
     ];
     let activeTabId = 'tab-1';
@@ -731,7 +777,7 @@
     function addNewCustomerTab() {
       nextTabSeq++;
       const id = 'tab-' + Date.now();
-      tabs.push({ id, slipNo: 'EST-' + nextTabSeq, custName: 'New Customer', custPhone: '', chitType: '', chitBonus: 5000, gst: true, discount: 0, roundMode: 'none', salesReturn: 0, oldGolds: [], ogEditId: null, payments: [], items: [] });
+      tabs.push({ id, slipNo: 'EST-' + nextTabSeq, custName: 'New Customer', custPhone: '', chitType: '', chitBonus: 5000, gst: true, discount: 0, roundMode: 'none', salesReturn: 0, oldGolds: [], ogEditId: null, payments: [], excessMode: 'Cash', excessRef: '', items: [] });
       activeTabId = id; syncInputsFromTab(); render(); toast('Opened new customer tab EST-' + nextTabSeq);
     }
     function closeTab(id) {
@@ -751,6 +797,8 @@
       document.getElementById('roundMode').value = s.roundMode;
       document.getElementById('gstLbl').textContent = s.gst ? 'ON' : 'OFF';
       document.getElementById('p-gst').classList.toggle('on', s.gst);
+      document.getElementById('excessMode').value = s.excessMode || 'Cash';
+      document.getElementById('excessRef').value = s.excessRef || '';
     }
 
     function toggleGst() { const s = curTab(); s.gst = !s.gst; document.getElementById('gstLbl').textContent = s.gst ? 'ON' : 'OFF'; document.getElementById('p-gst').classList.toggle('on', s.gst); render(); }
@@ -807,6 +855,13 @@
 
     function addPaymentRow() { curTab().payments.push({ id: Date.now(), amt: 0, method: 'Cash', ref: '' }); render(); }
     function fillFullBalance() { const t = totals(); if (t.bal <= 0) return toast('Already settled'); curTab().payments.push({ id: Date.now(), amt: Math.round(t.bal), method: 'Cash', ref: 'Full' }); render(); }
+    function demoExcess400() {
+      const t = totals(), s = curTab();
+      const targetPaid = Math.round(t.net) + 400;
+      s.payments = [{ id: Date.now(), amt: targetPaid, method: 'Cash', ref: 'Paid ' + targetPaid }];
+      render();
+      toast('Simulated ₹400 excess — select Cash / GPay / Bank below!');
+    }
     function editPay(id, f, v) { const p = curTab().payments.find(x => x.id === id); if (p) { p[f] = f === 'amt' ? (parseFloat(v) || 0) : v; render(); } }
     function delPay(id) { const s = curTab(); s.payments = s.payments.filter(x => x.id !== id); render(); }
     function editIt(id, f, v) { const it = curTab().items.find(x => x.id === id); if (it) { it[f] = parseFloat(v) || 0; render(); } }
@@ -856,7 +911,9 @@
       document.getElementById('thMeta').textContent = s.slipNo + ' · ' + s.custName;
       document.getElementById('thBody').innerHTML = s.items.map(it => `<div style="display:flex;justify-content:space-between"><span>${it.name} (${netOf(it).toFixed(2)}g)</span><span>${inr(lineAmt(it))}</span></div>`).join('')
         + `<div style="border-top:1px dotted #999;margin-top:5px;padding-top:4px;display:flex;justify-content:space-between"><span>Purchase Value</span><span>${inr(t.purch)}</span></div>`
-        + (t.og ? `<div style="display:flex;justify-content:space-between"><span>Less Old Gold</span><span>- ${inr(t.og)}</span></div>` : '');
+        + (t.og ? `<div style="display:flex;justify-content:space-between"><span>Less Old Gold</span><span>- ${inr(t.og)}</span></div>` : '')
+        + (t.paid ? `<div style="display:flex;justify-content:space-between"><span>Paid</span><span>${inr(t.paid)}</span></div>` : '')
+        + (t.bal < 0 ? `<div style="display:flex;justify-content:space-between;font-weight:700"><span>Excess Returned (${s.excessMode || 'Cash'})</span><span>${inr(Math.abs(t.bal))}</span></div>` : '');
       document.getElementById('thNet').textContent = inr(t.net);
       document.getElementById('backdrop').style.display = 'block'; document.getElementById('thermalModal').style.display = 'block';
     }
@@ -922,9 +979,20 @@
       document.querySelectorAll('.sum-paid').forEach(e => e.textContent = inr(t.paid));
       document.getElementById('totSrBox').style.display = t.sr > 0 ? 'block' : 'none';
       document.getElementById('totChitBox').style.display = t.chit > 0 ? 'block' : 'none';
-      document.getElementById('balLbl').textContent = t.bal <= 0 ? 'Settled / Change' : 'Balance Due';
+      document.getElementById('balLbl').textContent = t.bal < 0 ? 'Excess to Return' : t.bal === 0 ? 'Fully Settled' : 'Balance Due';
       document.getElementById('balRem').textContent = inr(Math.abs(t.bal));
       document.getElementById('balRem').style.color = t.bal <= 0 ? 'var(--em-bright)' : 'var(--amber-ink)';
+
+      const exBox = document.getElementById('excessBox');
+      if (t.bal < 0) {
+        const excess = Math.abs(t.bal);
+        exBox.style.display = 'block';
+        document.getElementById('excessAmtLbl').textContent = inr(excess);
+        document.getElementById('excessMode').value = s.excessMode || 'Cash';
+        document.getElementById('excessSummaryLine').textContent = 'Returning ' + inr(excess) + ' excess via ' + (s.excessMode || 'Cash') + (s.excessRef ? ' · Ref: ' + s.excessRef : '');
+      } else {
+        exBox.style.display = 'none';
+      }
 
       // Desktop Items
       document.getElementById('deskItemsBody').innerHTML = s.items.map((it, i) => `
@@ -980,7 +1048,7 @@
       document.getElementById('payRows').innerHTML = s.payments.map(p => `
         <div class="pay-row">
           <input type="number" class="inp tabular" value="${p.amt}" placeholder="₹" oninput="editPay(${p.id},'amt',this.value)" />
-          <select class="inp" onchange="editPay(${p.id},'method',this.value)">${['Cash','UPI','Card','Bank'].map(m => `<option ${m===p.method?'selected':''}>${m}</option>`).join('')}</select>
+          <select class="inp" onchange="editPay(${p.id},'method',this.value)">${['Cash','GPay / UPI','Card','Bank'].map(m => `<option ${m===p.method?'selected':''}>${m}</option>`).join('')}</select>
           <input class="inp" value="${p.ref}" placeholder="Ref #" oninput="editPay(${p.id},'ref',this.value)" />
           <button class="ico-btn" style="width:24px;height:24px;background:#dc2626" onclick="delPay(${p.id})" title="Delete">${ICONS.del}</button>
         </div>
