@@ -119,10 +119,14 @@
     updateScreenProtectionControl();
   }
   function updateScreenProtectionControl() {
-    const toggle = document.getElementById('glScreenProtectionToggle');
-    if (!toggle) return;
-    toggle.checked = screenProtectionEnabled;
-    toggle.disabled = !policyKnown || policySaving;
+    const buttons = document.getElementById('glScreenProtectionButtons');
+    if (!buttons) return;
+    [...buttons.querySelectorAll('button')].forEach((button, index) => {
+      const active = policyKnown && screenProtectionEnabled === (index === 0);
+      button.setAttribute('aria-pressed', String(active));
+      button.classList.toggle('primary', active);
+      button.disabled = !policyKnown || policySaving || active;
+    });
     const status = document.getElementById('glScreenProtectionStatus');
     if (status) status.textContent = policySaving ? 'Saving…' : policyKnown ? (screenProtectionEnabled ? 'On' : 'Off') : 'Policy unavailable';
   }
@@ -152,9 +156,8 @@
     updateScreenProtectionControl();
     return refreshScreenProtection();
   };
-  window.glSaveScreenProtection = async function (toggle) {
-    const enabled = toggle.checked;
-    if (!isSuperAdminUser() || !policyKnown || policySaving) {
+  window.glSaveScreenProtection = async function (enabled) {
+    if (typeof enabled !== 'boolean' || !isSuperAdminUser() || !policyKnown || policySaving || enabled === screenProtectionEnabled) {
       updateScreenProtectionControl();
       return;
     }

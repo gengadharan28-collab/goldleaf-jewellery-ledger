@@ -1,13 +1,14 @@
 {
-  "version": "2.21.19",
-  "build": "goldleaf-shell-v2491",
+  "version": "2.21.20",
+  "build": "goldleaf-shell-v2492",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Unified Super Admin screen protection",
+  "title": "Screen protection On and Off buttons",
   "highlights": [
+    "Choose On or Off with separate buttons in Super Admin.",
     "One Screen protection switch controls the privacy curtain, watermark, copying, screenshot shortcuts and developer-tools checks.",
     "Update Center recognizes the installed release after updating.",
     "Filter suppliers by creation date alongside search and column filters.",

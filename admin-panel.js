@@ -356,7 +356,10 @@ function platformAuditView() {
     + `</section>`;
   return platformTop('Audit & security', 'Monitor real-time security breach alerts, manage login policies, and inspect Super Admin activity logs.')
     + `<section class="panel"><h2>Screen protection</h2>
-      <label><input id="glScreenProtectionToggle" type="checkbox" role="switch" checked disabled onchange="glSaveScreenProtection(this)"> Screen protection for all Goldleaf ERP shops</label>
+      <div id="glScreenProtectionButtons" role="group" aria-label="Screen protection for all Goldleaf ERP shops" style="display:inline-flex;gap:6px">
+        <button type="button" disabled aria-pressed="false" onclick="glSaveScreenProtection(true)">On</button>
+        <button type="button" disabled aria-pressed="false" onclick="glSaveScreenProtection(false)">Off</button>
+      </div>
       <output id="glScreenProtectionStatus" aria-live="polite">Loading…</output>
       <p class="muted">Controls the privacy curtain, watermark, screenshot shortcuts, copying and developer-tools checks across signed-in ERP sessions. Open sessions receive changes within 30 seconds.</p></section>`
     + breachPanel
