@@ -606,16 +606,21 @@
     <div id="multiRows" style="display:flex;flex-direction:column;gap:5px;margin-bottom:10px"></div>
     <div style="text-align:right"><button class="ico-btn c-em" onclick="applyMultiTags()" title="Add Selected Tags" data-ico="check"></button></div>
   </div>
-  <!-- Live-Site Exact Quotation Slip Format Preview Modal -->
-  <div id="thermalModal" class="modal" style="width:min(460px,95vw);background:#fff;color:#000;font-family:monospace">
-    <div style="text-align:center;border-bottom:1.5px solid #000;padding-bottom:6px;margin-bottom:7px">
-      <div style="font-size:15px;font-weight:800;letter-spacing:.5px">SRI RENUGA JEWELLERY</div>
-      <div style="font-size:11px;font-weight:700;margin-top:2px">ESTIMATION / QUOTATION SLIP</div>
-      <div id="thMeta" style="font-size:10.5px;margin-top:3px"></div>
+  <!-- Exact Live 80mm Thermal Estimate Format (Matches pdf-templates-v21281.js 72mm Citizen CT-D150) -->
+  <div id="thermalModal" class="modal" style="width:min(330px,95vw);background:#fff;color:#000;font-family:monospace;padding:12px">
+    <div id="thReceipt" style="width:100%;max-width:72mm;margin:0 auto;color:#000;font-size:11px;line-height:1.4">
+      <div style="text-align:center;padding-bottom:5px;border-bottom:1px dashed #000">
+        <div style="font-size:14px;font-weight:700;letter-spacing:.3px">SRI RENUGA JEWELLERY</div>
+        <div style="font-size:11px;font-weight:700;margin-top:1px">ESTIMATION</div>
+        <div id="thMeta" style="font-size:10px;margin-top:3px"></div>
+      </div>
+      <div id="thBody" style="margin-top:5px"></div>
+      <div style="border-top:2px double #000;border-bottom:2px double #000;margin:6px 0;padding:4px 0;display:flex;justify-content:space-between;font-weight:700;font-size:13px">
+        <span>NET PAYABLE</span><span id="thNet"></span>
+      </div>
+      <div id="thFootExtra" style="font-size:10.5px;line-height:1.5"></div>
+      <div style="text-align:center;font-size:9.5px;margin-top:7px;padding-top:5px;border-top:1px dashed #000">Thanks for visiting! Quotations are valid for today's gold rate only.</div>
     </div>
-    <div id="thBody" style="font-size:11px;line-height:1.45"></div>
-    <div style="border-top:1.5px solid #000;margin-top:7px;padding-top:6px;display:flex;justify-content:space-between;font-weight:800;font-size:14px"><span>NET ESTIMATE PAYABLE</span><span id="thNet"></span></div>
-    <div id="thFootExtra" style="font-size:11px;margin-top:4px;line-height:1.5"></div>
     <div style="margin-top:10px;display:flex;justify-content:flex-end;gap:6px">
       <button class="ico-btn c-dark" onclick="closeModals()" title="Close" data-ico="close"></button>
     </div>
@@ -1049,35 +1054,51 @@
     }
     function openThermal() {
       const s = curTab(), t = totals();
-      const totN = s.items.reduce((a, it) => a + netOf(it), 0);
-      document.getElementById('thMeta').innerHTML = `<b>${s.slipNo}</b> · 04-12-2026<br>Gold 22K: ₹8,950/g · Silver: ₹112/g<br>Customer: <b>${s.custName}</b>${s.custPhone ? ' · ' + s.custPhone : ''}`;
-      const rowsHtml = s.items.map(it => {
+      const moneyShort = v => '₹' + Math.round(v).toLocaleString('en-IN');
+      document.getElementById('thMeta').innerHTML = `No: <b>${s.slipNo}</b> · 04/12/2026<br>Gold: ₹8,950/g | Silver: ₹112/g<br>Customer: <b>${s.custName}</b>${s.custPhone ? ' · ' + s.custPhone : ''}`;
+
+      let html = '';
+      s.items.forEach((it, idx) => {
         const nw = netOf(it);
         const wstAmt = it.wstMode === 'g' ? (it.wst || 0) * (it.rate || 0) : nw * ((it.wst || 0) / 100) * (it.rate || 0);
-        return `<tr>
-          <td style="padding:3px 2px;border-bottom:1px dotted #aaa"><b>${it.name}</b><br><span style="font-size:9.5px">${it.tag} · ${it.metal}</span></td>
-          <td style="padding:3px 2px;text-align:right;border-bottom:1px dotted #aaa">${nw.toFixed(3)}g</td>
-          <td style="padding:3px 2px;text-align:right;border-bottom:1px dotted #aaa">${it.wst}${it.wstMode}<br><span style="font-size:9px">(${inr(wstAmt)})</span></td>
-          <td style="padding:3px 2px;text-align:right;border-bottom:1px dotted #aaa">${inr(it.mc)}</td>
-          <td style="padding:3px 2px;text-align:right;border-bottom:1px dotted #aaa"><b>${inr(lineAmt(it))}</b></td>
-        </tr>`;
-      }).join('');
-      document.getElementById('thBody').innerHTML = `
-        <table style="width:100%;border-collapse:collapse;font-size:10.5px;margin-bottom:6px">
-          <thead><tr style="border-bottom:1px solid #000"><th style="text-align:left;padding:3px 2px">Item</th><th style="text-align:right;padding:3px 2px">Net</th><th style="text-align:right;padding:3px 2px">Wst</th><th style="text-align:right;padding:3px 2px">MC</th><th style="text-align:right;padding:3px 2px">Amt</th></tr></thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
-        <div style="display:flex;justify-content:space-between"><span>Items Subtotal (${s.items.length} pcs · ${totN.toFixed(3)}g)</span><span>${inr(t.sub)}</span></div>
-        ${t.disc ? `<div style="display:flex;justify-content:space-between"><span>Discount</span><span>- ${inr(t.disc)}</span></div>` : ''}
+        const cols = [
+          { lbl: 'Gross', val: (it.gross || 0).toFixed(3) },
+          { lbl: 'Less', val: (it.stoneWt || 0).toFixed(3) },
+          { lbl: 'Net', val: nw.toFixed(3) },
+          { lbl: 'Wst', val: it.wst + it.wstMode, sub: wstAmt > 0 ? moneyShort(wstAmt) : '' },
+          { lbl: 'Rate', val: it.rate > 0 ? moneyShort(it.rate) : '—' },
+          { lbl: 'MC', val: moneyShort(it.mc || 0) }
+        ];
+        html += `<div style="padding:5px 0;border-bottom:1px dashed #000">
+          <div style="font-weight:700;margin-bottom:3px">Item ${idx + 1} · ${it.name}</div>
+          <div style="display:grid;grid-template-columns:1.05fr 0.9fr 1.05fr 1fr 1.05fr 0.95fr;gap:2px;text-align:center;font-size:9.5px;border-top:1px dotted #999;border-bottom:1px dotted #999;padding:3px 0">
+            ${cols.map(c => `<div><div style="font-size:8.5px;color:#333">${c.lbl}</div><div style="font-weight:700">${c.val}</div>${c.sub ? `<div style="font-size:8.5px">${c.sub}</div>` : ''}</div>`).join('')}
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:3px;font-weight:700"><span>Item Amount</span><span>${inr(lineAmt(it))}</span></div>
+        </div>`;
+      });
+
+      if (s.oldGolds.length) {
+        html += `<div style="padding:5px 0;border-bottom:1px dashed #000">
+          <div style="text-align:center;font-weight:700;margin-bottom:3px">OLD GOLD EXCHANGE</div>
+          ${s.oldGolds.map(o => `<div style="display:flex;justify-content:space-between;font-size:10px"><span>${o.rem || o.type} (${o.net.toFixed(3)}g @ ${o.touch}%)</span><span>− ${inr(o.amt)}</span></div>`).join('')}
+        </div>`;
+      }
+
+      html += `<div style="padding-top:5px;font-size:10.5px;line-height:1.55">
+        <div style="display:flex;justify-content:space-between"><span>Items Subtotal</span><span>${inr(t.sub)}</span></div>
+        ${t.disc ? `<div style="display:flex;justify-content:space-between"><span>Discount</span><span>− ${inr(t.disc)}</span></div>` : ''}
         <div style="display:flex;justify-content:space-between"><span>GST (3%)</span><span>${inr(t.gst)}</span></div>
-        <div style="display:flex;justify-content:space-between;font-weight:700;border-top:1px dotted #888;margin-top:3px;padding-top:3px"><span>Purchase Value</span><span>${inr(t.purch)}</span></div>
-        ${t.og ? `<div style="display:flex;justify-content:space-between"><span>Less Old Gold (${s.oldGolds.length})</span><span>- ${inr(t.og)}</span></div>` : ''}
-        ${t.sr ? `<div style="display:flex;justify-content:space-between"><span>Less Sales Return</span><span>- ${inr(t.sr)}</span></div>` : ''}
-        ${t.chit ? `<div style="display:flex;justify-content:space-between"><span>Less Chit</span><span>- ${inr(t.chit)}</span></div>` : ''}
-      `;
+        <div style="display:flex;justify-content:space-between;font-weight:700"><span>Purchase Value</span><span>${inr(t.purch)}</span></div>
+        ${t.og ? `<div style="display:flex;justify-content:space-between"><span>Old Gold Credit</span><span>− ${inr(t.og)}</span></div>` : ''}
+        ${t.sr ? `<div style="display:flex;justify-content:space-between"><span>Sales Return</span><span>− ${inr(t.sr)}</span></div>` : ''}
+        ${t.chit ? `<div style="display:flex;justify-content:space-between"><span>Chit Less</span><span>− ${inr(t.chit)}</span></div>` : ''}
+      </div>`;
+
+      document.getElementById('thBody').innerHTML = html;
       document.getElementById('thNet').textContent = inr(t.net);
       document.getElementById('thFootExtra').innerHTML =
-        (t.paid ? `<div style="display:flex;justify-content:space-between"><span>Paid Collected</span><span>${inr(t.paid)}</span></div>` : '')
+        (t.paid ? `<div style="display:flex;justify-content:space-between"><span>Collected Amount</span><span>${inr(t.paid)}</span></div>` : '')
         + (t.bal > 0 ? `<div style="display:flex;justify-content:space-between;font-weight:700"><span>Balance To Pay</span><span>${inr(t.bal)}</span></div>` : '')
         + (t.bal < 0 ? `<div style="display:flex;justify-content:space-between;font-weight:700"><span>Excess Returned (${s.excessMode || 'Cash'})</span><span>${inr(Math.abs(t.bal))}</span></div>` : '');
       document.getElementById('backdrop').style.display = 'block'; document.getElementById('thermalModal').style.display = 'block';
