@@ -159,6 +159,30 @@
     body.type-4 .acc-head { display: flex; }
     body.type-4 .acc-body.collapsed { display: none !important; }
 
+    /* Desktop Website View with Draggable Splitter */
+    .split-host { display: block; }
+    .split-bar { display: none; }
+    .split-right { min-width: 0; }
+    @media (min-width: 901px) {
+      body.desk-split .wrap { max-width: 1440px; }
+      body.desk-split .split-host { display: flex; align-items: flex-start; gap: 0; }
+      body.desk-split .split-left { width: var(--split-left, 62%); min-width: 420px; flex-shrink: 0; }
+      body.desk-split .split-bar {
+        display: flex; align-items: center; justify-content: center;
+        width: 14px; flex-shrink: 0; cursor: col-resize; align-self: stretch;
+        user-select: none; position: relative;
+      }
+      body.desk-split .split-bar::before {
+        content: ""; width: 4px; height: 56px; border-radius: 999px;
+        background: var(--gold-line); transition: background .15s, height .15s;
+      }
+      body.desk-split .split-bar:hover::before, body.desk-split .split-bar.dragging::before {
+        background: var(--gold); height: 96px;
+      }
+      body.desk-split .split-right { flex: 1; min-width: 320px; position: sticky; top: 8px; }
+      body.desk-split.type-2:not(.t3c-hist-tab) .hist-section { display: block; }
+    }
+
     @media (max-width: 760px) {
       .wrap { padding: 6px; }
       .cust-grid { grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -171,16 +195,19 @@
     }
   </style>
 </head>
-<body class="type-1">
+<body class="type-1 desk-split">
   <div class="wrap">
-    <!-- 4-TYPE MOBILE & DESKTOP LAYOUT SWITCHER -->
+    <!-- 4-TYPE MOBILE & DESKTOP LAYOUT SWITCHER + WEBSITE SPLITTER TOGGLE -->
     <div class="card type-bar" role="tablist" aria-label="Layout styles">
       <button id="tb-1" class="type-btn active" onclick="setType(1)">1 · 2C Compact Cards</button>
       <button id="tb-2" class="type-btn" onclick="setType(2)">2 · 3C Tabbed Deck</button>
       <button id="tb-3" class="type-btn" onclick="setType(3)">3 · 3C+ Bottom Dock</button>
       <button id="tb-4" class="type-btn" onclick="setType(4)">4 · 2C+ Accordion</button>
+      <button id="tb-split" class="type-btn active" style="margin-left:auto" onclick="toggleSplit()">⇄ Web Splitter: ON</button>
     </div>
 
+    <div class="split-host" id="splitHost">
+    <div class="split-left">
     <!-- UNIFIED PREMIUM MULTI-SLIP COUNTER CARD -->
     <div class="card" style="overflow:hidden;margin-bottom:9px">
       <!-- 1. MULTI-CUSTOMER COUNTER TAB STRIP (Switchable Parallel Drafts!) -->
@@ -427,7 +454,12 @@
       </div>
       </div><!-- /entry-sections -->
     </div>
+    </div><!-- /split-left -->
 
+    <!-- DRAGGABLE DESKTOP WEBSITE SPLITTER HANDLE -->
+    <div id="splitBar" class="split-bar" title="Drag left or right to resize panels" aria-label="Resize panels"></div>
+
+    <div class="split-right">
     <!-- 7. EXACT PUBLISHED QUOTATION HISTORY (SAME STYLE AS LIVE SITE) -->
     <section class="card hist-section" style="overflow:hidden">
       <div style="padding:8px 11px;background:var(--sub);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center">
@@ -442,6 +474,8 @@
         </table>
       </div>
     </section>
+    </div><!-- /split-right -->
+    </div><!-- /split-host -->
   </div>
 
   <!-- Backdrop & Modals -->
@@ -575,6 +609,9 @@
       [1, 2, 3, 4].forEach(i => document.getElementById('tb-' + i).classList.toggle('active', i === n));
       document.getElementById('s3c-entry').classList.add('active');
       document.getElementById('s3c-hist').classList.remove('active');
+      const host = document.getElementById('splitHost');
+      const ratios = { 1: '62%', 2: '58%', 3: '70%', 4: '50%' };
+      if (host && ratios[n]) host.style.setProperty('--split-left', ratios[n]);
     }
     function set3CTab(showHist) {
       document.body.classList.toggle('t3c-hist-tab', showHist);
@@ -587,6 +624,28 @@
       const s = document.getElementById(id + '-s');
       if (s) s.textContent = isCol ? '▸' : '▾';
     }
+    function toggleSplit() {
+      const on = document.body.classList.toggle('desk-split');
+      const b = document.getElementById('tb-split');
+      b.classList.toggle('active', on);
+      b.textContent = on ? '⇄ Web Splitter: ON' : '⇄ Web Splitter: OFF';
+    }
+    // Draggable Website Splitter
+    (function initSplitter() {
+      const bar = document.getElementById('splitBar'), host = document.getElementById('splitHost');
+      if (!bar || !host) return;
+      let dragging = false;
+      bar.addEventListener('pointerdown', e => { dragging = true; bar.classList.add('dragging'); bar.setPointerCapture(e.pointerId); });
+      bar.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        const rect = host.getBoundingClientRect();
+        const pct = Math.min(76, Math.max(38, ((e.clientX - rect.left) / rect.width) * 100));
+        host.style.setProperty('--split-left', pct.toFixed(1) + '%');
+      });
+      const stop = () => { dragging = false; bar.classList.remove('dragging'); };
+      bar.addEventListener('pointerup', stop);
+      bar.addEventListener('pointercancel', stop);
+    })();
     function toggleMoreMeta() { const el = document.getElementById('moreMeta'); el.style.display = el.style.display === 'none' ? 'grid' : 'none'; }
     function setEntryMode(mode) { ['tag','manual','multi'].forEach(k => { document.getElementById('m-' + k).className = k === mode ? 'active' : ''; document.getElementById('box-' + k).style.display = k === mode ? (k === 'manual' ? 'block' : 'flex') : 'none'; }); }
     function openAdj(key) { openAdjKey = openAdjKey === key ? '' : key; ['og','sr','chit','adv','disc'].forEach(k => document.getElementById('d-' + k).style.display = openAdjKey === k ? 'block' : 'none'); }
