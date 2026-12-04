@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.23.2';
-  const CURRENT_BUILD = 'goldleaf-shell-v2503';
+  const CURRENT_VERSION = '2.23.3';
+  const CURRENT_BUILD = 'goldleaf-shell-v2504';
   const CURRENT_DATE = '04 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
 
@@ -40,9 +40,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.23.2',
+      version: '2.23.3',
       date: '04 Dec 2026',
       tag: 'Current',
+      category: 'Print & Smooth UI',
+      title: 'Zero-Loop Background Sync & High-Contrast Estimation Typography',
+      notes: [
+        'Stopped the ~45s background pullCloud/render reset caused by jewel_loan_enabled context mismatch, keeping open sidebars, forms, and unsaved Q-numbers rock steady on Desktop & Mobile.',
+        'Cached direct table RLS skip in sessionStorage so HTTP 403 ledger probes never repeat after boot.',
+        'Upgraded Estimation / Quotation typography to crisp high-contrast dark ink across labels, inputs, tables, and totals.'
+      ]
+    },
+    {
+      version: '2.23.2',
+      date: '04 Dec 2026',
+      tag: 'Previous',
       category: 'Print & Smooth UI',
       title: 'Print Routing Layout Grid, Dark Print Cards & Crisp Tag Row Alignment',
       notes: [

@@ -1,15 +1,15 @@
 {
-  "version": "2.23.2",
-  "build": "goldleaf-shell-v2503",
+  "version": "2.23.3",
+  "build": "goldleaf-shell-v2504",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Print Routing Grid Fix, Dark Print Cards & Full-Width Tag Barcode Cell",
+  "title": "Zero-Loop Background Sync & High-Contrast Estimation Typography",
   "highlights": [
-    "Fixed Shop Printer Routing grid overlap in Settings and styled all Print Settings cards for Dark Theme.",
-    "Expanded Desktop Estimation Tag column so full barcodes show without truncation, and fixed Totals weight unit clipping.",
-    "Added per-shop Admin Print Routing (Auto / Browser 80mm / Universal Local Print Bridge) keeping Sri Renuka Citizen CT-D150 exact, eliminated background 403 polling loops and boot flashes, and preserved Supplier Payment History controls (2.23.1)."
+    "Eliminated the ~45s background pullCloud/render loop triggered by jewel_loan_enabled context mismatch across Desktop & Mobile (menu-open views stay rock solid with zero Q-... ID resets or nav remounts).",
+    "Persisted direct goldleaf_shop_ledgers 403 RLS skip per session and stable draft Quotation numbers.",
+    "Darkened Estimation & Quotation text, labels, placeholders, inputs, and table weights for crisp high-contrast readability."
   ]
 }

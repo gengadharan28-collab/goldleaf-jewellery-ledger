@@ -1826,8 +1826,8 @@ html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-quote-table-wrap { border: 0 
   html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable .rc-q-lineamount { font-size: 12px !important; white-space: nowrap !important; }
 }
 html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table,
-html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table * { font-weight: 400 !important; }
-html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable .rc-quote-tfoot td { background: var(--erp-soft, #f8f6f0) !important; font-weight: 400 !important; border-top: 1.5px solid var(--line, #e4ded0) !important; padding: 5px 4px 7px !important; line-height: 1.45 !important; overflow: visible !important; }
+html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table * { font-weight: 550 !important; color: #09130e !important; }
+html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable .rc-quote-tfoot td { background: var(--erp-soft, #f8f6f0) !important; font-weight: 650 !important; color: #09130e !important; border-top: 1.5px solid var(--line, #e4ded0) !important; padding: 5px 6px 7px !important; line-height: 1.45 !important; overflow: visible !important; white-space: nowrap !important; }
 
 /* Draggable Website Split-Pane (Desktop >= 960px) */
 .rc-split-host { display: block; }
@@ -2153,4 +2153,52 @@ html[data-theme="dark"] .rc-excess-head { color: #34d399; }
   html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table tr.rc-quote-row > td.rc-q-cell-amount { background: #15241d !important; border-color: #24392f !important; }
   html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table tr.rc-quote-row > td.rc-q-cell-amount .rc-q-lineamount { color: #10b981 !important; }
   html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table .rc-quote-tfoot { background: #15241d !important; border-color: #24392f !important; }
+}
+
+/* High-Contrast Darker Letters & Numbers across ALL Estimation & Quotation (Light & Dark) */
+html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c,
+html:not([data-theme="dark"]) body[data-erp] .rc-quotation-history {
+  --ink: #070e0a;
+  --muted: #22352b;
+  color: #070e0a !important;
+}
+html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c input:not([type="checkbox"]):not([type="radio"]),
+html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c select,
+html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c textarea,
+html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c .rc-acc-head,
+html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c .rc-quote-meta-lbl,
+html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals .rc-tk,
+html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c .rc-pos-pill,
+html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c .rc-quote-mode-btn:not(.active),
+html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c .rc-mtab,
+html:not([data-theme="dark"]) body[data-erp] .rc-quotation-history table th,
+html:not([data-theme="dark"]) body[data-erp] .rc-quotation-history table td,
+html:not([data-theme="dark"]) body[data-erp] .rc-v2c-hist-head {
+  color: #08120c !important;
+  font-weight: 600 !important;
+}
+html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c ::placeholder {
+  color: #46574e !important;
+  opacity: 1 !important;
+}
+html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b {
+  color: #060b08 !important;
+  font-weight: 750 !important;
+}
+html:not([data-theme="dark"]) body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table th {
+  color: #13221a !important;
+  font-weight: 700 !important;
+}
+html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c select,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c textarea,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table *,
+html[data-theme="dark"] body[data-erp] .rc-quotation-history td {
+  color: #f4f8f5 !important;
+  font-weight: 550 !important;
+}
+html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals .rc-tk,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table th {
+  color: #d6e4dc !important;
+  font-weight: 650 !important;
 }

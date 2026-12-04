@@ -648,7 +648,7 @@
     if(page===title&&allowed&&cur){const root=document.getElementById('app');if(root)root.innerHTML=intake();}
     navigation();
     if(!cur){shop='';allowed=false;drafts=[];selectedDraft=null;checkedAt=0;}
-    else if(!checking&&(cur!==shop||checkedAt===0||Date.now()-checkedAt>=30000))checkAccess().then(()=>{
+    else if(!checking&&(cur!==shop||checkedAt===0||Date.now()-checkedAt>=120000))checkAccess().then(()=>{
       if(allowed&&!drafts.length)loadCloudDrafts();
       if(page===title&&!allowed){page='Dashboard';render();}else navigation();
     });
@@ -662,7 +662,7 @@
         else if(allowed!==was)navigation();
       });
     }
-  },15000);
+  },60000);
   window.addEventListener('focus',()=>{
     if(currentShop()&&!checking){
       const was=allowed;

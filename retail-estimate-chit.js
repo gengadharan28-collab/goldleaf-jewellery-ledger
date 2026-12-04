@@ -1,6 +1,6 @@
 // Retail-only estimation, product master, tagging and chit workflows.
 const RC_SECTIONS=['Bill','Sales Return','Receipt','Advance Amount','Metal Weight Advance'];
-const RC_VERSION='2.23.0';
+const RC_VERSION='2.23.3';
 let rcSection=RC_SECTIONS.includes(localStorage.getItem('goldleaf-retail-section'))&&localStorage.getItem('goldleaf-retail-section')!=='Sales Return'?localStorage.getItem('goldleaf-retail-section'):'Bill',rcChitTab='Group',rcProductEdit='',rcTagEdit='',rcEstimateEdit='';
 let rcOldGoldItems=[],rcOldGoldEditId='',rcOldGoldFormLocked=false,rcOldGoldSyncedQuoteId=null;
 
@@ -1445,6 +1445,13 @@ function rcQuoteForm(){
   const initCust = q?.customerId ? db.customers.find(c => c.id === q.customerId) : null;
   const initCustLabel = initCust ? [initCust.name, initCust.mobile || initCust.phone || initCust.alternatePhone, initCust.city].filter(Boolean).join(' · ') : '';
 
+  const _estTabKey = window.rcQuoteActiveTabId || 'default';
+  window.__glEstDraftDocNos = window.__glEstDraftDocNos || {};
+  if(!q && !window.__glEstDraftDocNos[_estTabKey]){
+    window.__glEstDraftDocNos[_estTabKey] = 'Q-'+Date.now().toString(36).toUpperCase()+(window.rcQuoteTabs?.length>1?'-T'+window.rcQuoteTabs.length:'');
+  }
+  const stableDraftDocNo = q?.documentNo || window.__glEstDraftDocNos[_estTabKey] || ('Q-'+Date.now().toString(36).toUpperCase());
+
   return '<form id="rcEstimateForm" class="rc-form rc-est-v2c" oninput="rcRecalc()" onchange="rcRecalc()" onsubmit="rcSaveEstimate(event)">'
     +'<input type="hidden" name="id" value="'+esc(q?.id||'')+'">'
     +'<input type="hidden" name="salesReturnItemsJson" value="'+esc(JSON.stringify(q?.salesReturnItems||[]))+'">'
@@ -1468,7 +1475,7 @@ function rcQuoteForm(){
     +'<div id="rcV2cMetaDrawer" class="rc-quote-meta-grid rc-v2c-meta-drawer hidden">'
     +'<div class="rc-quote-meta-card">'
     +'<label class="rc-quote-meta-lbl">Quotation No</label>'
-    +'<input name="documentNo" maxlength="60" value="'+esc(q?.documentNo||('Q-'+Date.now().toString(36).toUpperCase()+(window.rcQuoteTabs?.length>1?'-T'+window.rcQuoteTabs.length:'')))+'" placeholder="Auto generated">'
+    +'<input name="documentNo" maxlength="60" value="'+esc(stableDraftDocNo)+'" placeholder="Auto generated">'
     +'</div>'
     +'<div class="rc-quote-meta-card">'
     +'<label class="rc-quote-meta-lbl">Date &amp; Time *</label>'
@@ -1684,7 +1691,7 @@ function rcQuoteForm(){
     // Emerald Net Payable & Icon-Only Action Bar
     +'<div id="rcBalanceBox" class="rc-balance-box rc-v2c-net-bar rc-balance-due">'
     +'<div class="rc-v2c-net-info">'
-    +'<div class="rc-v2c-net-kicker">NET PAYABLE · <span id="rcBalanceDocLbl">'+esc(q?.documentNo||'NEW')+'</span></div>'
+    +'<div class="rc-v2c-net-kicker">NET PAYABLE · <span id="rcBalanceDocLbl">'+esc(stableDraftDocNo)+'</span></div>'
     +'<div id="rcBalGrandTotal" class="rc-v2c-net-amt">'+rateMoney(quoteFinalVal)+'</div>'
     +'<span id="rcBalAdvance" hidden>'+rateMoney(q?.collectedAmount||0)+'</span><span class="rc-bal-rem-text" hidden>Remaining: </span><span id="rcBalBoxDue" hidden>'+rateMoney(Math.abs(quoteFinalVal - (q?.collectedAmount||0)))+'</span>'
     +'</div>'
@@ -1961,6 +1968,7 @@ window.rcSaveEstimate = function(e){
   rcOldGoldEditId = '';
   rcOldGoldFormLocked = false;
   rcOldGoldSyncedQuoteId = null;
+  if(window.__glEstDraftDocNos) delete window.__glEstDraftDocNos[window.rcQuoteActiveTabId || 'default'];
   if(Array.isArray(window.rcQuoteTabs)){
     window.glVueInvalidateEstTab?.();
     const activeTab = window.rcQuoteTabs.find(t => t.id === window.rcQuoteActiveTabId);

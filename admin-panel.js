@@ -770,7 +770,7 @@ function glUiSyncSignature() {
       wl: (db.wholesaleLots || []).length,
       wps: (db.wholesalePacketSales || []).length,
       wpr: (db.wholesalePacketReturns || []).length,
-      ctx: goldleafContext ? [goldleafContext.has_access, goldleafContext.retail_enabled, goldleafContext.wholesale_enabled, goldleafContext.jewel_loan_enabled, goldleafContext.shared_rates_enabled, goldleafContext.shop_name] : null,
+      ctx: goldleafContext ? [goldleafContext.has_access, goldleafContext.retail_enabled, goldleafContext.wholesale_enabled, goldleafContext.shared_rates_enabled, goldleafContext.shop_name] : null,
       scr: window.glScreenState ? !!window.glScreenState.allowed : true
     });
   } catch (_) {
@@ -785,6 +785,9 @@ window.pullCloud=async function(){
   try{
     const context=await client.rpc('goldleaf_my_context');if(context.error)throw context.error;
     goldleafContext=context.data;
+    if(goldleafContext&&typeof goldleafContext.jewel_loan_enabled!=='boolean'&&typeof previous?.jewel_loan_enabled==='boolean'){
+      goldleafContext.jewel_loan_enabled=previous.jewel_loan_enabled;
+    }
     if(!goldleafContext?.shop_id&&!goldleafContext?.is_super_admin)throw new Error('This login does not have a shop. Contact Super Admin.');
     const needsLedger=goldleafContext.has_access&&(goldleafContext.retail_enabled||goldleafContext.wholesale_enabled);
     const adminRequests=goldleafContext.is_super_admin
@@ -827,8 +830,9 @@ window.pullCloud=async function(){
     setCloudStatus(localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1'?'Entry saved here · waiting to sync':'Cloud · '+goldleafContext.shop_name);
     const dataChanged = glUiSyncSignature() !== beforeSig;
     const bootRendered = !!window.__glSyncHydrated && !previous && !resetApplied;
-    if(resetApplied||(dataChanged&&!v2HasFocusedEdit())||(!bootRendered&&!previous)||previous?.retail_enabled!==goldleafContext.retail_enabled||previous?.wholesale_enabled!==goldleafContext.wholesale_enabled||previous?.jewel_loan_enabled!==goldleafContext.jewel_loan_enabled||(window.glScreenState&&!window.glScreenState.allowed))render();
-  }catch(error){platformError=error.message;window.v2LastSyncError=error.message;setCloudStatus('Cloud connection needs attention');if(!previous&&!v2HasFocusedEdit())render();}
+    const ctxChanged = previous?.has_access!==goldleafContext.has_access||previous?.retail_enabled!==goldleafContext.retail_enabled||previous?.wholesale_enabled!==goldleafContext.wholesale_enabled||(window.glScreenState&&!window.glScreenState.allowed);
+    if(resetApplied||(!unchangedHydrated&&dataChanged&&!v2HasFocusedEdit())||(!bootRendered&&!previous)||ctxChanged)render();
+  }catch(error){window.glLastContextSyncAt=Date.now();platformError=error.message;window.v2LastSyncError=error.message;setCloudStatus('Cloud connection needs attention');if(!previous&&!v2HasFocusedEdit())render();}
   finally{v2CloudBusy=false;}
 };
 window.pushCloud=async function(){
@@ -861,12 +865,18 @@ window.v2CheckCloudForChanges=async function(){
   v2CloudCheckBusy=true;
   try{
     const hasPending=localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1';
+    const deniedKey=goldleafContext?.shop_id?'gl_direct_ledger_denied_'+goldleafContext.shop_id:'';
+    if(deniedKey&&!window.__glDirectLedgerSelectDenied){try{if(sessionStorage.getItem(deniedKey)==='1')window.__glDirectLedgerSelectDenied=true;}catch(_){}}
     if(!hasPending&&goldleafContext?.shop_id&&v2LastCloudUpdatedAt){
-      if((Date.now()-(window.glLastContextSyncAt||0))<45000)return;
+      const pollWait=(window.__glDirectLedgerSelectDenied||window.goldleafRealtimeActive)?120000:45000;
+      if((Date.now()-(window.glLastContextSyncAt||0))<pollWait)return;
       if(!window.__glDirectLedgerSelectDenied){
         const {data,error}=await client.from('goldleaf_shop_ledgers').select('updated_at').eq('shop_id',goldleafContext.shop_id).maybeSingle();
         if(error){
-          if(/permission denied|42501/i.test(String(error.message||error.code||''))) window.__glDirectLedgerSelectDenied=true;
+          if(Number(error.status)===403||/permission denied|42501|forbidden/i.test(String(error.message||error.details||error.code||''))){
+            window.__glDirectLedgerSelectDenied=true;
+            if(deniedKey)try{sessionStorage.setItem(deniedKey,'1');}catch(_){}
+          }
         }else if(data?.updated_at&&Date.parse(data.updated_at)<=Date.parse(v2LastCloudUpdatedAt)){
           window.glLastContextSyncAt=Date.now();
           return;
