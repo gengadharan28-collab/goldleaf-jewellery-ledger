@@ -131,7 +131,33 @@
 
     .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 70; display: none; }
     .modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); width: min(520px, 94vw); max-height: 85vh; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 13px; z-index: 85; display: none; box-shadow: 0 20px 60px rgba(0,0,0,0.45); }
-    .toast { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: #0d2a1d; color: #fff; padding: 7px 14px; border-radius: 999px; font-weight: 600; font-size: 11.5px; z-index: 95; display: none; white-space: nowrap; }
+    .toast { position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%); background: #0d2a1d; color: #fff; padding: 7px 14px; border-radius: 999px; font-weight: 600; font-size: 11.5px; z-index: 95; display: none; white-space: nowrap; }
+
+    /* 4-Type Preview Switcher Bar */
+    .type-bar { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; padding: 6px 8px; margin-bottom: 8px; align-items: center; }
+    .type-bar::-webkit-scrollbar { display: none; }
+    .type-btn { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--sub); font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; color: var(--muted); flex-shrink: 0; }
+    .type-btn.active { background: #0f4c32; color: #fff; border-color: #0f4c32; }
+
+    /* Type 2 (3C): Command-Deck Entry / History Switcher + KPI Strip */
+    .t3c-only { display: none; }
+    body.type-2 .t3c-only { display: flex; }
+    body.type-2.t3c-hist-tab .entry-sections { display: none; }
+    body.type-2:not(.t3c-hist-tab) .hist-section { display: none; }
+    .kpi-3c { display: none; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 7px 10px; background: var(--sub); border-bottom: 1px solid var(--line); }
+    body.type-2 .kpi-3c { display: grid; }
+    .kpi-box { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 5px 7px; }
+
+    /* Type 3 (3C+ Fixed Bottom Thumb Dock) */
+    body.type-3 { padding-bottom: 68px; }
+    .fixed-dock { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 65; padding: 8px 12px; box-shadow: 0 -6px 24px rgba(0,0,0,0.28); align-items: center; justify-content: space-between; gap: 8px; }
+    body.type-3 .fixed-dock { display: flex; }
+    body.type-3 .inline-bal-bar { display: none; }
+
+    /* Type 4 (2C+ Accordion Guided Sections) */
+    .acc-head { display: none; padding: 7px 10px; background: var(--sub); border-bottom: 1px solid var(--line); justify-content: space-between; align-items: center; cursor: pointer; font-weight: 700; font-size: 11.5px; }
+    body.type-4 .acc-head { display: flex; }
+    body.type-4 .acc-body.collapsed { display: none !important; }
 
     @media (max-width: 760px) {
       .wrap { padding: 6px; }
@@ -145,8 +171,16 @@
     }
   </style>
 </head>
-<body>
+<body class="type-1">
   <div class="wrap">
+    <!-- 4-TYPE MOBILE & DESKTOP LAYOUT SWITCHER -->
+    <div class="card type-bar" role="tablist" aria-label="Layout styles">
+      <button id="tb-1" class="type-btn active" onclick="setType(1)">1 · 2C Compact Cards</button>
+      <button id="tb-2" class="type-btn" onclick="setType(2)">2 · 3C Tabbed Deck</button>
+      <button id="tb-3" class="type-btn" onclick="setType(3)">3 · 3C+ Bottom Dock</button>
+      <button id="tb-4" class="type-btn" onclick="setType(4)">4 · 2C+ Accordion</button>
+    </div>
+
     <!-- UNIFIED PREMIUM MULTI-SLIP COUNTER CARD -->
     <div class="card" style="overflow:hidden;margin-bottom:9px">
       <!-- 1. MULTI-CUSTOMER COUNTER TAB STRIP (Switchable Parallel Drafts!) -->
@@ -158,8 +192,24 @@
         </div>
       </div>
 
+      <!-- TYPE 2 (3C) ONLY: ENTRY / HISTORY SUB-SWITCHER + COMPACT KPI STRIP -->
+      <div class="t3c-only" style="padding:6px 10px;border-bottom:1px solid var(--line);justify-content:space-between;align-items:center;gap:8px;background:var(--sub)">
+        <div class="seg">
+          <button id="s3c-entry" class="active" onclick="set3CTab(false)">⚡ Entry</button>
+          <button id="s3c-hist" onclick="set3CTab(true)">📜 History (<span class="hist-cnt-badge">5</span>)</button>
+        </div>
+        <span class="pill pill-gold tabular">22K ₹8,950 · Ag ₹112</span>
+      </div>
+      <div class="kpi-3c tabular">
+        <div class="kpi-box"><span class="lbl">Items / Wt</span><b class="sum-wt">0g</b></div>
+        <div class="kpi-box"><span class="lbl">Purchase</span><b class="sum-purch">₹ 0</b></div>
+        <div class="kpi-box" style="border-color:var(--em-bright)"><span class="lbl">Net Payable</span><b class="sum-net" style="color:var(--em-bright)">₹ 0</b></div>
+      </div>
+
+      <div class="entry-sections">
       <!-- 2. CUSTOMER, LIVE RATES & META -->
-      <div style="padding:9px 10px;border-bottom:1px solid var(--line)">
+      <div class="acc-head" onclick="toggleAcc('acc-cust')"><span>1 · Customer &amp; Rates</span><span id="acc-cust-s" style="color:var(--muted)">▾</span></div>
+      <div id="acc-cust" class="acc-body" style="padding:9px 10px;border-bottom:1px solid var(--line)">
         <div class="cust-grid">
           <input id="custName" class="inp" style="font-weight:700" placeholder="Customer Name" oninput="curTab().custName=this.value;renderTabs()" />
           <input id="custPhone" class="inp tabular" placeholder="Mobile / WhatsApp" oninput="curTab().custPhone=this.value" />
@@ -177,6 +227,8 @@
       </div>
 
       <!-- 3. ITEM ENTRY BAR (TAG / MANUAL / MULTI-TAG — ICON BUTTONS!) -->
+      <div class="acc-head" onclick="toggleAcc('acc-items')"><span>2 · Items &amp; Entry Mode (<b class="sum-sub tabular">₹ 0</b>)</span><span id="acc-items-s" style="color:var(--muted)">▾</span></div>
+      <div id="acc-items" class="acc-body">
       <div style="padding:8px 10px;border-bottom:1px solid var(--line);background:var(--sub)">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap">
           <div class="seg" role="tablist">
@@ -246,8 +298,11 @@
         </div>
       </div>
 
+      </div><!-- /acc-items -->
+
       <!-- 5. ADJUSTMENT PILLS + ICON-ONLY DRAWERS (OLD GOLD, RETURN, CHIT, GST, ADVANCE, DISCOUNT) -->
-      <div style="padding:8px 10px;border-top:1px solid var(--line)">
+      <div class="acc-head" onclick="toggleAcc('acc-adj')"><span>3 · Old Gold, Return, Chit, GST &amp; Discount</span><span id="acc-adj-s" style="color:var(--muted)">▾</span></div>
+      <div id="acc-adj" class="acc-body" style="padding:8px 10px;border-top:1px solid var(--line)">
         <div class="adj-bar">
           <button id="p-og" class="adj-pill has" onclick="openAdj('og')">🪙 Old (<b class="sum-og-pos">₹0</b>) ▾</button>
           <button id="p-sr" class="adj-pill" onclick="openAdj('sr')">↩ Return (<b class="sum-sr-pos">₹0</b>) ▾</button>
@@ -355,7 +410,7 @@
           <div><span class="tk" id="balLbl">Balance Due</span><span class="tv" id="balRem" style="color:var(--amber-ink)">₹ 0</span></div>
         </div>
 
-        <div class="gold-grad bal-bar tabular">
+        <div class="gold-grad bal-bar inline-bal-bar tabular">
           <div>
             <div style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#a7f3d0">Net Payable · <span id="slipNoLbl">EST-1048</span></div>
             <div style="font-size:20px;font-weight:800;line-height:1.15" class="sum-net">₹ 0</div>
@@ -370,10 +425,11 @@
           </div>
         </div>
       </div>
+      </div><!-- /entry-sections -->
     </div>
 
     <!-- 7. EXACT PUBLISHED QUOTATION HISTORY (SAME STYLE AS LIVE SITE) -->
-    <section class="card" style="overflow:hidden">
+    <section class="card hist-section" style="overflow:hidden">
       <div style="padding:8px 11px;background:var(--sub);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center">
         <b style="font-size:13px">Quotation History · <span id="histCnt">5</span></b>
         <span style="font-size:11px;color:var(--muted)">Saved estimates</span>
@@ -405,6 +461,21 @@
     <div style="margin-top:9px;text-align:right"><button class="ico-btn ico-sm c-dark" onclick="closeModals()" title="Close" data-ico="close"></button></div>
   </div>
   <div id="toast" class="toast"></div>
+
+  <!-- TYPE 3 (3C+): FIXED BOTTOM THUMB DOCK -->
+  <div class="gold-grad fixed-dock tabular">
+    <div>
+      <div style="font-size:9.5px;text-transform:uppercase;color:#a7f3d0">Net Payable</div>
+      <div style="font-size:18px;font-weight:800;line-height:1.1" class="sum-net">₹ 0</div>
+    </div>
+    <div class="ico-bar">
+      <button class="ico-btn c-slate" onclick="addNewCustomerTab()" title="New Tab" data-ico="plus"></button>
+      <button class="ico-btn c-slate" onclick="openThermal()" title="Print / PDF" data-ico="pos"></button>
+      <button class="ico-btn c-wa" onclick="toast('WhatsApp ready!')" title="WhatsApp" data-ico="wa"></button>
+      <button class="ico-btn c-amber" onclick="convertActive()" title="Convert to Sale" data-ico="convert"></button>
+      <button class="ico-btn c-em" onclick="saveSlip()" title="Save" data-ico="save"></button>
+    </div>
+  </div>
 
   <script>
     // EXACT LIVE-SITE SVGs FROM erp-ui.js
@@ -498,6 +569,24 @@
 
     function toast(m) { const e = document.getElementById('toast'); e.textContent = m; e.style.display = 'block'; clearTimeout(window.__t); window.__t = setTimeout(() => e.style.display = 'none', 2300); }
     function toggleTheme() { const h = document.documentElement; h.setAttribute('data-theme', h.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'); }
+    function setType(n) {
+      document.body.classList.remove('type-1', 'type-2', 'type-3', 'type-4', 't3c-hist-tab');
+      document.body.classList.add('type-' + n);
+      [1, 2, 3, 4].forEach(i => document.getElementById('tb-' + i).classList.toggle('active', i === n));
+      document.getElementById('s3c-entry').classList.add('active');
+      document.getElementById('s3c-hist').classList.remove('active');
+    }
+    function set3CTab(showHist) {
+      document.body.classList.toggle('t3c-hist-tab', showHist);
+      document.getElementById('s3c-entry').classList.toggle('active', !showHist);
+      document.getElementById('s3c-hist').classList.toggle('active', showHist);
+    }
+    function toggleAcc(id) {
+      const el = document.getElementById(id);
+      const isCol = el.classList.toggle('collapsed');
+      const s = document.getElementById(id + '-s');
+      if (s) s.textContent = isCol ? '▸' : '▾';
+    }
     function toggleMoreMeta() { const el = document.getElementById('moreMeta'); el.style.display = el.style.display === 'none' ? 'grid' : 'none'; }
     function setEntryMode(mode) { ['tag','manual','multi'].forEach(k => { document.getElementById('m-' + k).className = k === mode ? 'active' : ''; document.getElementById('box-' + k).style.display = k === mode ? (k === 'manual' ? 'block' : 'flex') : 'none'; }); }
     function openAdj(key) { openAdjKey = openAdjKey === key ? '' : key; ['og','sr','chit','adv','disc'].forEach(k => document.getElementById('d-' + k).style.display = openAdjKey === k ? 'block' : 'none'); }
@@ -649,6 +738,7 @@
 
     function renderHist() {
       document.getElementById('histCnt').textContent = historyData.length;
+      document.querySelectorAll('.hist-cnt-badge').forEach(e => e.textContent = historyData.length);
       const badge = s => s === 'Converted' ? '<span class="pill pill-em">Converted</span>' : '<span class="pill pill-gold">' + s + '</span>';
       const acts = (h, idx) => `<div class="ico-bar">
         <button class="ico-btn ico-sm c-em" title="Edit Quotation" onclick="recallToTab(${idx})">${ICONS.edit}</button>
