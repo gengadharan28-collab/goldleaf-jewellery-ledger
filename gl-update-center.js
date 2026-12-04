@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.20.4';
-  const CURRENT_BUILD = 'goldleaf-shell-v2471';
+  const CURRENT_VERSION = '2.21.0';
+  const CURRENT_BUILD = 'goldleaf-shell-v2472';
   const CURRENT_DATE = '04 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
 
@@ -40,9 +40,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.20.4',
+      version: '2.21.0',
       date: '04 Dec 2026',
       tag: 'Current',
+      category: 'Estimation & Billing',
+      title: 'Estimation 2C+ Accordion, Multi-Customer Tabs, Website Splitter & Excess Return Mode',
+      notes: [
+        'Added Multi-Customer Counter Tabs (+ New Customer Tab) on the Estimation / Quotation page so staff can serve multiple customers in parallel.',
+        'Added 2C+ Collapsible Accordion sections & Draggable Website Split-Pane (Left: Customer & Items, Right: Old Gold, Return, Chit, GST & Payments, Bottom: Full-Width Quotation History).',
+        'Added Excess / Change Return Mode (Cash, GPay / UPI, Bank Transfer, Keep as Advance + Ref) when Paid exceeds Net Payable, including 80mm thermal slip printout.'
+      ]
+    },
+    {
+      version: '2.20.4',
+      date: '04 Dec 2026',
+      tag: 'Previous',
       category: 'Security & Privacy',
       title: 'Super Admin Concurrent Screen Limit Lock & Extra Screen Subscription Gate',
       notes: [

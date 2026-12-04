@@ -1,16 +1,16 @@
 {
-  "version": "2.20.4",
-  "build": "goldleaf-shell-v2471",
+  "version": "2.21.0",
+  "build": "goldleaf-shell-v2472",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Super Admin Concurrent Screen Limit Enforcement + Extra Screen Subscription Lock",
+  "title": "Estimation 2C+ Accordion, Multi-Customer Counter Tabs, Website Splitter & Excess Return Mode",
   "highlights": [
-    "Strict Concurrent Active Screen Limit: If Super Admin sets Max Users / Active Screens = 2, only 2 screens (website tabs or Android APK devices) can open at the same time",
-    "Extra Screen Subscription Lock: Every extra screen beyond the allowed count displays an 'Extra Screen Subscription Needed' screen listing open devices and a 1-click subscription request",
-    "Super Admin Live Screen Monitor & 1-Click Disconnect: View live active screens per shop in Shops & Access and Users & Seats, and force-disconnect any screen immediately",
-    "Android App Safe-Area Auto-Fit (v2.20.3) + 1-Click In-App APK Update"
+    "2C+ Accordion Estimation Layout + Draggable Website Split-Pane: Left panel for Customer & Items, Right panel for Old Gold / Chit / Return / Payment & Totals, Full-Width Quotation History below",
+    "Multi-Customer Counter Tabs: Click + to open parallel customer estimation drafts on the same page without losing previous unfinished entries",
+    "Excess / Change Return Mode: Automatically displays Excess to Return (e.g. ₹400 when ₹10,000 paid on ₹9,600) with Cash / GPay / Bank Transfer / Keep as Advance mode & Ref, printed on 80mm thermal receipts",
+    "Aligned 2-Column Mobile Old Gold Exchange + Single-Line Mobile Quotation History + Smooth Angular Material 3 Animations"
   ]
 }

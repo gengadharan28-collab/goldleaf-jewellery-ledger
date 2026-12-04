@@ -1394,10 +1394,14 @@ function rcQuoteForm(){
     collections = [{ method: 'Cash', amount: '', reference: '' }];
   }
 
-  return '<form id="rcEstimateForm" class="rc-form" oninput="rcRecalc()" onchange="rcRecalc()" onsubmit="rcSaveEstimate(event)">'
+  return '<form id="rcEstimateForm" class="rc-form rc-est-v2c" oninput="rcRecalc()" onchange="rcRecalc()" onsubmit="rcSaveEstimate(event)">'
     +'<input type="hidden" name="id" value="'+esc(q?.id||'')+'">'
     +'<input type="hidden" name="salesReturnItemsJson" value="'+esc(JSON.stringify(q?.salesReturnItems||[]))+'">'
-    
+    +(typeof rcQuoteTabsBarMarkup === 'function' ? rcQuoteTabsBarMarkup(q) : '')
+    +'<div id="rcEstSplitHost" class="rc-split-host">'
+    +'<div class="rc-split-left">'
+    +'<div class="rc-acc-head" onclick="rcToggleEstAcc(\'rcAccCust\')"><span>1 · Customer &amp; Quotation Details</span><span id="rcAccCust_caret" class="rc-acc-caret">▾</span></div>'
+    +'<div id="rcAccCust" class="rc-acc-body">'
     // Top Card: Quotation Metadata & Customer (Small cards left & right layout)
     +'<section class="panel rc-quote-top-card">'
     +'<div class="rc-section-title rc-quote-meta-head">'
@@ -1436,7 +1440,10 @@ function rcQuoteForm(){
     +'</div>'
     +'<div id="rcEstChitBox" class="rc-est-chit-box">'+rcChitDetailsMarkup(quoteChitId, { considerChitWeight: quoteConsiderChit, bonus: quoteChitBonus, deduction: quoteChitDeduction }, 'est', initBill)+'</div>'
     +'</section>'
+    +'</div>'
 
+    +'<div class="rc-acc-head" onclick="rcToggleEstAcc(\'rcAccItems\')"><span>2 · Items &amp; Entry Mode</span><span id="rcAccItems_caret" class="rc-acc-caret">▾</span></div>'
+    +'<div id="rcAccItems" class="rc-acc-body">'
     // Segmented Mode Switcher Bar
     +'<section class="panel rc-quote-mode-section">'
     +'<div class="rc-quote-mode-head">'
@@ -1530,6 +1537,12 @@ function rcQuoteForm(){
     +'</div>'
     +'<datalist id="rcQuoteProdList">'+products.map(p=>'<option value="'+esc(p.name)+'">').join('')+'</datalist>'
     +'</section>'
+    +'</div>'
+    +'</div>'
+    +'<div id="rcEstSplitBar" class="rc-split-bar" title="Drag left or right to resize" aria-label="Resize panels"><i></i><i></i><i></i><i></i><i></i></div>'
+    +'<div class="rc-split-right">'
+    +'<div class="rc-acc-head" onclick="rcToggleEstAcc(\'rcAccPay\')"><span>3 · Old Gold, Return, Chit, GST &amp; Payment</span><span id="rcAccPay_caret" class="rc-acc-caret">▾</span></div>'
+    +'<div id="rcAccPay" class="rc-acc-body">'
 
     // Adjustments & Old Gold (Single-Row POS Strip for Mobile + Preserved Desktop Layout)
     +'<section class="panel rc-quote-adjustments-panel rc-pos-strip-container">'
@@ -1683,6 +1696,14 @@ function rcQuoteForm(){
     +'<span class="rc-bal-item rc-bal-remaining"><span class="rc-bal-lbl rc-bal-rem-text">Remaining: </span><b id="rcBalanceDue">'+rateMoney(Math.abs(quoteFinalVal - (q?.collectedAmount||0)))+'</b></span>'
     +'</div>'
     +'</div>'
+    +'<div id="rcExcessReturnBox" class="rc-excess-box '+((quoteFinalVal - (q?.collectedAmount||0)) < 0 ? '' : 'hidden')+'">'
+    +'<div class="rc-excess-head"><span>↩ Excess / Change to Return</span><b id="rcExcessReturnAmt">'+rateMoney(Math.max(0, (q?.collectedAmount||0) - quoteFinalVal))+'</b></div>'
+    +'<div class="rc-excess-grid">'
+    +'<label><span>Return Mode</span><select name="excessReturnMethod" onchange="rcRecalc()">'+['Cash','GPay / UPI','Bank Transfer','Keep as Advance'].map(m=>'<option value="'+esc(m)+'" '+((q?.excessReturnMethod||'Cash')===m?'selected':'')+'>'+esc(m)+'</option>').join('')+'</select></label>'
+    +'<label><span>Return Ref / Note</span><input name="excessReturnReference" type="text" placeholder="e.g. GPay Txn # / Cash given" value="'+esc(q?.excessReturnReference||'')+'" oninput="rcRecalc()"></label>'
+    +'</div>'
+    +'<div id="rcExcessReturnNote" class="rc-excess-note"></div>'
+    +'</div>'
     +'</section>'
 
     // Actions (Icon-Only)
@@ -1692,6 +1713,9 @@ function rcQuoteForm(){
     +'<button type="button" class="gl-icon-act gl-icon-act-lg wa" title="WhatsApp Customer" aria-label="WhatsApp Customer" onclick="rcShareQuoteWhatsApp('+(q?.id?'\''+esc(q.id)+'\'':'')+')">💬</button>'
     +(q?.id ? '<button type="button" class="gl-icon-act gl-icon-act-lg convert" title="Convert to Sales Bill" aria-label="Convert to Sales Bill" onclick="rcConvert(\''+esc(q.id)+'\')">⚡</button>' : '')
     +'<button type="submit" class="gl-icon-act gl-icon-act-lg primary" title="'+(q?'Save Changes':'Save Quotation')+'" aria-label="'+(q?'Save Changes':'Save Quotation')+'">💾</button>'
+    +'</div>'
+    +'</div>'
+    +'</div>'
     +'</div>'
     +'</form>'
 
@@ -1874,6 +1898,8 @@ function rcEstimateRead(form){
     collectedAmount: collectedAmount,
     collectedMethod: collectedMethod,
     collectedReference: collectedReference,
+    excessReturnMethod: String(f.excessReturnMethod?.value || 'Cash'),
+    excessReturnReference: String(f.excessReturnReference?.value || '').trim(),
     amount: billCalc.amount,
     balance: billCalc.balance,
     notes: f.notes.value.trim(),
@@ -1968,7 +1994,7 @@ function rcQuoteModel(q){
         ]
       ),
       ...(hasSplitCol ? [['Total collected amount', '− ' + rateMoney(bill.collectedAmount)]] : []),
-      [bill.balance < 0 ? 'Customer credit' : bill.balance === 0 ? '✓ Balance settled' : 'Balance to pay', rateMoney(Math.abs(bill.balance)), true]
+      [bill.balance < 0 ? ((q.excessReturnMethod && q.excessReturnMethod !== 'Keep as Advance') ? 'Excess returned · ' + q.excessReturnMethod + (q.excessReturnReference ? ' (' + q.excessReturnReference + ')' : '') : 'Customer credit') : bill.balance === 0 ? '✓ Balance settled' : 'Balance to pay', rateMoney(Math.abs(bill.balance)), true]
     ] : [])
   ];
 
@@ -3043,12 +3069,27 @@ function rcRecalc(){
       if(balRemText) balRemText.textContent = 'Settled: ';
     } else if(bill.balance < 0){
       balBox.classList.add('rc-balance-credit');
-      if(balLbl) balLbl.textContent = 'CUSTOMER CREDIT';
+      if(balLbl) balLbl.textContent = 'EXCESS TO RETURN';
       if(balRemText) balRemText.textContent = 'Excess: ';
     } else {
       balBox.classList.add('rc-balance-due');
       if(balLbl) balLbl.textContent = 'BALANCE TO PAY';
       if(balRemText) balRemText.textContent = 'Remaining: ';
+    }
+  }
+  const exBox = document.getElementById('rcExcessReturnBox');
+  if(exBox){
+    if(bill.balance < 0){
+      const exAmt = Math.abs(bill.balance);
+      const exMode = form.elements.excessReturnMethod?.value || 'Cash';
+      const exRef = String(form.elements.excessReturnReference?.value || '').trim();
+      exBox.classList.remove('hidden');
+      const amtEl = document.getElementById('rcExcessReturnAmt');
+      if(amtEl) amtEl.textContent = rateMoney(exAmt);
+      const noteEl = document.getElementById('rcExcessReturnNote');
+      if(noteEl) noteEl.textContent = 'Returning ' + rateMoney(exAmt) + ' via ' + exMode + (exRef ? ' · Ref: ' + exRef : '');
+    } else {
+      exBox.classList.add('hidden');
     }
   }
   // Dynamic mobile pills update
@@ -4210,7 +4251,10 @@ window.render=function(){
     const appEl=document.getElementById('app');
     if(appEl) appEl.innerHTML=rcStandaloneScreen(section);
     document.body.classList.add('rb-active','rc-active');document.body.dataset.erpPage='Retail';
-    if(section==='Estimation / Quotation')rcRecalc();
+    if(section==='Estimation / Quotation'){
+      rcRecalc();
+      if(typeof window.rcInitEstSplitter === 'function') window.rcInitEstSplitter();
+    }
     if(section==='Chit'&&rcChitTab==='Entry')rcEntryPlan(document.getElementById('rcEntryMapping')?.value||'');
   }else if(active){
     const appEl=document.getElementById('app');
@@ -4300,3 +4344,140 @@ window.settingsView = function(){
   return html;
 };
 
+
+// --- v2.21.0: 2C+ Accordion, Multi-Customer Counter Tabs & Draggable Website Splitter ---
+(function () {
+  window.rcQuoteTabs = window.rcQuoteTabs || [{ id: 'qt-1', label: 'Customer 1', draft: null, editId: null, items: null, ogItems: [] }];
+  window.rcQuoteActiveTabId = window.rcQuoteActiveTabId || 'qt-1';
+  window.rcEstAccState = window.rcEstAccState || { rcAccCust: false, rcAccItems: false, rcAccPay: false };
+
+  function snapshotActiveTab() {
+    const tab = window.rcQuoteTabs.find(t => t.id === window.rcQuoteActiveTabId);
+    const form = document.getElementById('rcEstimateForm');
+    if (!tab || !form) return;
+    try {
+      const snap = rcEstimateRead(form);
+      const custName = snap.customerId ? (typeof accountName === 'function' ? accountName(snap.customerId, 'customer') : '') : '';
+      tab.draft = snap;
+      tab.editId = typeof rcEstimateEdit !== 'undefined' ? rcEstimateEdit : null;
+      tab.items = Array.isArray(snap.items) ? JSON.parse(JSON.stringify(snap.items)) : [];
+      tab.ogItems = Array.isArray(typeof rcOldGoldItems !== 'undefined' ? rcOldGoldItems : []) ? JSON.parse(JSON.stringify(rcOldGoldItems)) : [];
+      tab.label = (snap.documentNo ? snap.documentNo.slice(0, 12) + ' · ' : '') + (custName ? custName.split(' ')[0] : 'Customer');
+    } catch (_) {}
+  }
+
+  window.rcQuoteTabsBarMarkup = function (q) {
+    const active = window.rcQuoteTabs.find(t => t.id === window.rcQuoteActiveTabId) || window.rcQuoteTabs[0];
+    if (active && q) {
+      const cname = q.customerId && typeof accountName === 'function' ? accountName(q.customerId, 'customer') : '';
+      active.label = (q.documentNo ? String(q.documentNo).slice(0, 12) + (cname ? ' · ' + cname.split(' ')[0] : '') : (cname || active.label));
+    }
+    return '<div class="rc-mtab-bar" role="tablist" aria-label="Customer estimation tabs">'
+      + '<div class="rc-mtab-strip">'
+      + window.rcQuoteTabs.map(t => {
+          const isAct = t.id === window.rcQuoteActiveTabId;
+          return '<div class="rc-mtab ' + (isAct ? 'active' : '') + '" onclick="rcQuoteSwitchTab(\'' + esc(t.id) + '\')" role="tab" aria-selected="' + isAct + '">'
+            + (isAct ? '<span class="rc-mtab-dot"></span>' : '')
+            + '<span>' + esc(t.label || 'Customer') + '</span>'
+            + (window.rcQuoteTabs.length > 1 ? '<button type="button" class="rc-mtab-x" onclick="event.stopPropagation();rcQuoteCloseTab(\'' + esc(t.id) + '\')" title="Close tab" aria-label="Close tab">×</button>' : '')
+            + '</div>';
+        }).join('')
+      + '</div>'
+      + '<button type="button" class="gl-icon-act rc-mtab-add" onclick="rcQuoteAddTab()" title="New Customer Tab" aria-label="New Customer Tab">＋</button>'
+      + '</div>';
+  };
+
+  window.rcQuoteAddTab = function () {
+    snapshotActiveTab();
+    const id = 'qt-' + Date.now();
+    const num = window.rcQuoteTabs.length + 1;
+    window.rcQuoteTabs.push({ id, label: 'Customer ' + num, draft: null, editId: null, items: [], ogItems: [] });
+    window.rcQuoteActiveTabId = id;
+    if (typeof rcResetEstimate === 'function') rcResetEstimate();
+    else render();
+    if (typeof say === 'function') say('Opened new customer tab (Customer ' + num + ').');
+  };
+
+  window.rcQuoteSwitchTab = function (tabId) {
+    if (tabId === window.rcQuoteActiveTabId) return;
+    snapshotActiveTab();
+    const next = window.rcQuoteTabs.find(t => t.id === tabId);
+    if (!next) return;
+    window.rcQuoteActiveTabId = tabId;
+    if (typeof rcEstimateEdit !== 'undefined') rcEstimateEdit = next.editId || null;
+    if (typeof rcQuoteItemsCache !== 'undefined') rcQuoteItemsCache = Array.isArray(next.items) ? JSON.parse(JSON.stringify(next.items)) : null;
+    if (typeof rcOldGoldItems !== 'undefined') rcOldGoldItems = Array.isArray(next.ogItems) ? JSON.parse(JSON.stringify(next.ogItems)) : [];
+    if (typeof rcOldGoldSyncedQuoteId !== 'undefined') rcOldGoldSyncedQuoteId = next.editId || '__tab_' + tabId;
+    render();
+    if (next.draft && !next.editId) {
+      const f = document.getElementById('rcEstimateForm');
+      if (f) {
+        if (f.elements.documentNo && next.draft.documentNo) f.elements.documentNo.value = next.draft.documentNo;
+        if (f.elements.customerId && next.draft.customerId) f.elements.customerId.value = next.draft.customerId;
+        if (f.elements.discount && next.draft.discount) f.elements.discount.value = next.draft.discount;
+        if (f.elements.notes && next.draft.notes) f.elements.notes.value = next.draft.notes;
+        if (f.elements.excessReturnMethod && next.draft.excessReturnMethod) f.elements.excessReturnMethod.value = next.draft.excessReturnMethod;
+        if (f.elements.excessReturnReference && next.draft.excessReturnReference) f.elements.excessReturnReference.value = next.draft.excessReturnReference;
+        if (typeof rcRecalc === 'function') rcRecalc();
+      }
+    }
+  };
+
+  window.rcQuoteCloseTab = function (tabId) {
+    if (window.rcQuoteTabs.length <= 1) return;
+    const t = window.rcQuoteTabs.find(x => x.id === tabId);
+    if (t && t.items?.length && !confirm('Close tab "' + (t.label || 'Customer') + '"? Unsaved changes in this tab will be discarded.')) return;
+    window.rcQuoteTabs = window.rcQuoteTabs.filter(x => x.id !== tabId);
+    if (window.rcQuoteActiveTabId === tabId) {
+      window.rcQuoteActiveTabId = window.rcQuoteTabs[0].id;
+      const first = window.rcQuoteTabs[0];
+      if (typeof rcEstimateEdit !== 'undefined') rcEstimateEdit = first.editId || null;
+      if (typeof rcQuoteItemsCache !== 'undefined') rcQuoteItemsCache = Array.isArray(first.items) ? JSON.parse(JSON.stringify(first.items)) : null;
+      if (typeof rcOldGoldItems !== 'undefined') rcOldGoldItems = Array.isArray(first.ogItems) ? JSON.parse(JSON.stringify(first.ogItems)) : [];
+    }
+    render();
+  };
+
+  window.rcToggleEstAcc = function (id) {
+    const body = document.getElementById(id);
+    if (!body) return;
+    const collapsed = body.classList.toggle('rc-acc-collapsed');
+    window.rcEstAccState[id] = collapsed;
+    const c = document.getElementById(id + '_caret');
+    if (c) c.textContent = collapsed ? '▸' : '▾';
+  };
+
+  window.rcInitEstSplitter = function () {
+    ['rcAccCust', 'rcAccItems', 'rcAccPay'].forEach(id => {
+      if (window.rcEstAccState[id]) {
+        document.getElementById(id)?.classList.add('rc-acc-collapsed');
+        const c = document.getElementById(id + '_caret');
+        if (c) c.textContent = '▸';
+      }
+    });
+    const bar = document.getElementById('rcEstSplitBar');
+    const host = document.getElementById('rcEstSplitHost');
+    if (!bar || !host || bar.dataset.bound === '1') return;
+    bar.dataset.bound = '1';
+    const savedPct = sessionStorage.getItem('gl_est_split_pct');
+    if (savedPct) host.style.setProperty('--rc-split-left', savedPct);
+    let dragging = false;
+    bar.addEventListener('pointerdown', e => {
+      dragging = true;
+      bar.classList.add('dragging');
+      host.classList.add('is-dragging');
+      try { bar.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    bar.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      const rect = host.getBoundingClientRect();
+      const pct = Math.min(72, Math.max(38, ((e.clientX - rect.left) / rect.width) * 100));
+      const val = pct.toFixed(1) + '%';
+      host.style.setProperty('--rc-split-left', val);
+      try { sessionStorage.setItem('gl_est_split_pct', val); } catch (_) {}
+    });
+    const stop = () => { dragging = false; bar.classList.remove('dragging'); host.classList.remove('is-dragging'); };
+    bar.addEventListener('pointerup', stop);
+    bar.addEventListener('pointercancel', stop);
+  };
+})();
