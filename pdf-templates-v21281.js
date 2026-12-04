@@ -1441,6 +1441,7 @@ pdfStyle.textContent=PDF_DOCUMENT_CSS+`
 .pdf-checkbox{display:flex;gap:8px;align-items:center;font-size:12.5px;cursor:pointer}
 .pdf-settings-panel textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px}
 .pdf-preview-overlay{z-index:60}
+#pdfDocumentPreview{z-index:250}
 .pdf-preview-modal{width:min(1180px,100%);height:92dvh;display:flex;flex-direction:column;gap:8px}
 .pdf-preview-head-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .pdf-preview-toolbar{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;background:#f4f7f5;border:1px solid #dbe4de;border-radius:8px;flex-wrap:wrap}

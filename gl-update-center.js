@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.22.4';
-  const CURRENT_BUILD = 'goldleaf-shell-v2497';
+  const CURRENT_VERSION = '2.22.5';
+  const CURRENT_BUILD = 'goldleaf-shell-v2498';
   const CURRENT_DATE = '04 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
 
@@ -40,9 +40,17 @@
 
   const GL_RELEASES = [
     {
-      version: '2.22.4',
+      version: '2.22.5',
       date: '04 Dec 2026',
       tag: 'Current',
+      category: 'Purchase',
+      title: 'Payment History PDF buttons',
+      notes: ['Voucher previews now open above Payment History so the Download, Print and Close buttons can be used.']
+    },
+    {
+      version: '2.22.4',
+      date: '04 Dec 2026',
+      tag: 'Previous',
       category: 'Purchase',
       title: 'Cash advance allocation voucher',
       notes: ['Advance allocation vouchers show the source advance, destination bill and applied amount in a dedicated layout.']
