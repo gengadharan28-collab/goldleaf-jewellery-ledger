@@ -1,22 +1,16 @@
 {
-  "version": "2.21.21",
+  "version": "2.22.0",
   "build": "goldleaf-shell-v2493",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Main Suppliers page controls",
+  "title": "Vue 3 KeepAlive Multi-Customer Tabs & Smooth Zero-Flicker Page Transitions",
   "highlights": [
-    "Sort, filter by date, pick display columns and page through results from the main Suppliers page.",
-    "Choose On or Off with separate buttons in Super Admin.",
-    "One Screen protection switch controls the privacy curtain, watermark, copying, screenshot shortcuts and developer-tools checks.",
-    "Update Center recognizes the installed release after updating.",
-    "Filter suppliers by creation date alongside search and column filters.",
-    "Sort supplier records and navigate filtered results in pages of 25.",
-    "Search suppliers, filter individual fields and choose which columns to display.",
-    "Replaced full-page re-renders on Tag / Manual / Multi switching with smooth in-place CSS transitions, and eliminated unnecessary background sync & access-check re-renders",
-    "Unified the Customer field into a single type-ahead autocomplete input (by Name or Phone, no separate dropdown) with duplicate customer name & phone prevention",
-    "Applied uniform 14.5px normal-weight (no bold) typography across Desktop & Mobile, fixed Mobile Pure ₹/g clipping, darkened Saved Old Gold & Chit panels completely, and aligned Conversion Analysis Net Weight"
+    "Powered Multi-Customer Estimation tabs with Vue 3 reactive KeepAlive state, preserving live inputs, Old Gold, Chit, and scroll position across instant zero-blink tab switches",
+    "Added GPU-composited Vue-style page-to-page cross-fade transitions with synchronous pre-paint SVG icon and translation passes to eliminate UI flash",
+    "Closed the final mobile Dark Mode Saved Old Gold bar specificity gap and improved dark-mode totals label contrast",
+    "Preserved Main Suppliers page controls, Screen Protection On/Off Super Admin switch, and Supplier Register date filter updates"
   ]
 }

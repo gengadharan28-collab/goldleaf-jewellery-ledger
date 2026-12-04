@@ -1,6 +1,6 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.21.21';
+  const CURRENT_VERSION = '2.22.0';
   const CURRENT_BUILD = 'goldleaf-shell-v2493';
   const CURRENT_DATE = '04 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
@@ -40,9 +40,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.21.21',
+      version: '2.22.0',
       date: '04 Dec 2026',
       tag: 'Current',
+      category: 'Architecture & Smooth UI',
+      title: 'Vue 3 KeepAlive Multi-Customer Tabs & Smooth Zero-Flicker Page Transitions',
+      notes: [
+        'Powered Multi-Customer Estimation tabs with Vue 3 reactive KeepAlive state, preserving live inputs, Old Gold, Chit, and scroll position across smooth tab switches without full-page rebuilds.',
+        'Added GPU-composited page-to-page slide/fade transitions and synchronous pre-paint icon & Tamil translation normalization to eliminate screen blinking.',
+        'Completed 100% dark mode across mobile Saved Old Gold headers/action bars and brightened dark-mode summary label contrast.'
+      ]
+    },
+    {
+      version: '2.21.20',
+      date: '04 Dec 2026',
+      tag: 'Previous',
       category: 'Super Admin',
       title: 'Screen protection toggle',
       notes: ['Super Admin can turn screen protection on or off for Goldleaf ERP shops from Audit & security.']

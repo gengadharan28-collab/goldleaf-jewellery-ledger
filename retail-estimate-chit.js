@@ -1,6 +1,6 @@
 // Retail-only estimation, product master, tagging and chit workflows.
 const RC_SECTIONS=['Bill','Sales Return','Receipt','Advance Amount','Metal Weight Advance'];
-const RC_VERSION='2.21.13';
+const RC_VERSION='2.22.0';
 let rcSection=RC_SECTIONS.includes(localStorage.getItem('goldleaf-retail-section'))&&localStorage.getItem('goldleaf-retail-section')!=='Sales Return'?localStorage.getItem('goldleaf-retail-section'):'Bill',rcChitTab='Group',rcProductEdit='',rcTagEdit='',rcEstimateEdit='';
 let rcOldGoldItems=[],rcOldGoldEditId='',rcOldGoldFormLocked=false,rcOldGoldSyncedQuoteId=null;
 
@@ -1754,6 +1754,7 @@ function rcEstimateHistory(){
 }
 
 window.rcEditEstimate = function(id){
+  window.glVueInvalidateEstTab?.();
   rcEstimateEdit = id;
   rcOldGoldSyncedQuoteId = null;
   const q = rcDocs('retail-estimate').find(x=>x.id===id);
@@ -1776,6 +1777,7 @@ window.rcDeleteEstimate = async function(id){
 
 window.rcResetEstimate = function(){
   if(!rbCanLeave()) return;
+  window.glVueInvalidateEstTab?.();
   rcEstimateEdit = '';
   rcQuoteItemsCache = [];
   rcOldGoldItems = [];
@@ -1955,6 +1957,7 @@ window.rcSaveEstimate = function(e){
   rcOldGoldFormLocked = false;
   rcOldGoldSyncedQuoteId = null;
   if(Array.isArray(window.rcQuoteTabs)){
+    window.glVueInvalidateEstTab?.();
     const activeTab = window.rcQuoteTabs.find(t => t.id === window.rcQuoteActiveTabId);
     if(activeTab){
       activeTab.draft = null; activeTab.editId = null; activeTab.items = []; activeTab.ogItems = [];
@@ -4365,6 +4368,28 @@ window.settingsView = function(){
     } catch (_) {}
   }
 
+  window.rcGetEstRuntime = function () {
+    return {
+      editId: typeof rcEstimateEdit !== 'undefined' ? rcEstimateEdit : '',
+      mode: typeof rcQuoteMode !== 'undefined' ? rcQuoteMode : 'tag',
+      itemsCache: typeof rcQuoteItemsCache !== 'undefined' ? rcQuoteItemsCache : [],
+      ogItems: typeof rcOldGoldItems !== 'undefined' ? rcOldGoldItems : [],
+      ogEditId: typeof rcOldGoldEditId !== 'undefined' ? rcOldGoldEditId : '',
+      ogLocked: typeof rcOldGoldFormLocked !== 'undefined' ? rcOldGoldFormLocked : false,
+      syncedId: typeof rcOldGoldSyncedQuoteId !== 'undefined' ? rcOldGoldSyncedQuoteId : null
+    };
+  };
+  window.rcSetEstRuntime = function (next) {
+    if (!next || typeof next !== 'object') return;
+    if ('editId' in next && typeof rcEstimateEdit !== 'undefined') rcEstimateEdit = next.editId || '';
+    if ('mode' in next && typeof rcQuoteMode !== 'undefined') rcQuoteMode = next.mode || 'tag';
+    if ('itemsCache' in next && typeof rcQuoteItemsCache !== 'undefined') rcQuoteItemsCache = next.itemsCache || [];
+    if ('ogItems' in next && typeof rcOldGoldItems !== 'undefined') rcOldGoldItems = next.ogItems || [];
+    if ('ogEditId' in next && typeof rcOldGoldEditId !== 'undefined') rcOldGoldEditId = next.ogEditId || '';
+    if ('ogLocked' in next && typeof rcOldGoldFormLocked !== 'undefined') rcOldGoldFormLocked = !!next.ogLocked;
+    if ('syncedId' in next && typeof rcOldGoldSyncedQuoteId !== 'undefined') rcOldGoldSyncedQuoteId = next.syncedId;
+  };
+
   window.rcQuoteTabsBarMarkup = function (q) {
     const active = window.rcQuoteTabs.find(t => t.id === window.rcQuoteActiveTabId) || window.rcQuoteTabs[0];
     if (active && q) {
@@ -4570,6 +4595,11 @@ window.settingsView = function(){
     if (!body) return;
     const collapsed = body.classList.toggle('rc-acc-collapsed');
     window.rcEstAccState[id] = collapsed;
+    if (!collapsed) {
+      body.classList.remove('rc-acc-animating');
+      void body.offsetWidth;
+      body.classList.add('rc-acc-animating');
+    }
     const c = document.getElementById(id + '_caret');
     if (c) c.textContent = collapsed ? '▸' : '▾';
   };
