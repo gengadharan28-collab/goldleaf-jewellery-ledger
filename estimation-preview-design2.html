@@ -45,16 +45,18 @@
     .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
     .gold-grad { background: linear-gradient(135deg, #0d2a1d 0%, #164631 60%, #1d593e 100%); color: #fff; }
 
-    /* Live-Site Option-D Circular Solid Filled SVG Action Buttons — UNIFORM 32px SIZE, BOLD WHITE CENTERED GLYPHS (Light & Dark!) */
-    .ico-bar { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-    .ico-btn { width: 32px; height: 32px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,0.28); color: #ffffff !important; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: transform .12s, filter .12s, box-shadow .12s; box-shadow: 0 2px 8px rgba(0,0,0,0.24); padding: 0; line-height: 0; }
-    .ico-btn svg { width: 18px; height: 18px; display: block; fill: #ffffff !important; stroke: #ffffff; stroke-width: 0.6; shape-rendering: geometricPrecision; }
-    .ico-btn:hover { transform: translateY(-1px) scale(1.06); filter: brightness(1.12); box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+    /* Live-Site Option-D Circular Solid Filled SVG Action Buttons — EXACT QUOTATION HISTORY SIZE EVERYWHERE (28px Desktop / 26px Mobile) */
+    .ico-bar { display: inline-flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+    .ico-btn, .ico-sm, .ico-lg { width: 28px; height: 28px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,0.28); color: #ffffff !important; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: transform .12s, filter .12s, box-shadow .12s; box-shadow: 0 2px 7px rgba(0,0,0,0.22); padding: 0; line-height: 0; }
+    .ico-btn svg, .ico-sm svg, .ico-lg svg { width: 15px; height: 15px; display: block; fill: #ffffff !important; stroke: #ffffff; stroke-width: 0.55; shape-rendering: geometricPrecision; }
+    .ico-btn:hover { transform: translateY(-1px) scale(1.06); filter: brightness(1.12); box-shadow: 0 4px 12px rgba(0,0,0,0.28); }
     .ico-btn:active { transform: scale(0.95); }
-    .ico-sm { width: 32px; height: 32px; }
-    .ico-sm svg { width: 18px; height: 18px; }
-    .ico-lg { width: 32px; height: 32px; }
-    .ico-lg svg { width: 18px; height: 18px; }
+    @media (max-width: 760px) {
+      .ico-btn, .ico-sm, .ico-lg { width: 26px; height: 26px; }
+      .ico-btn svg, .ico-sm svg, .ico-lg svg { width: 14px; height: 14px; }
+    }
+    body.preview-mobile .ico-btn, body.preview-mobile .ico-sm, body.preview-mobile .ico-lg { width: 26px; height: 26px; }
+    body.preview-mobile .ico-btn svg, body.preview-mobile .ico-sm svg, body.preview-mobile .ico-lg svg { width: 14px; height: 14px; }
     .c-em { background: #059669; }
     .c-dark { background: #0d6b45; }
     .c-slate { background: #334155; }
@@ -448,7 +450,7 @@
           </div>
           <div class="grid-auto">
             <div>
-              <div class="lbl-row"><span class="lbl">Type</span><button class="ico-btn c-em" style="width:18px;height:18px" onclick="createOgType()" title="Create New Type" data-ico="plus"></button></div>
+              <div class="lbl-row"><span class="lbl">Type</span><button class="ico-btn c-em" onclick="createOgType()" title="Create New Type" data-ico="plus"></button></div>
               <select id="ogType" class="inp"></select>
             </div>
             <div><label class="lbl">Weight (g)</label><input id="ogWt" type="number" step="0.001" value="5.100" class="inp tabular" oninput="recalcOg()" /></div>
@@ -607,7 +609,21 @@
     <div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:6px;margin-bottom:6px"><b>SRI RENUGA JEWELLERY</b><br><small id="thMeta"></small></div>
     <div id="thBody" style="font-size:11.5px;line-height:1.55"></div>
     <div style="border-top:1px dashed #000;margin-top:6px;padding-top:6px;display:flex;justify-content:space-between;font-weight:700;font-size:13px"><span>NET PAYABLE</span><span id="thNet"></span></div>
-    <div style="margin-top:9px;text-align:right"><button class="ico-btn ico-sm c-dark" onclick="closeModals()" title="Close" data-ico="close"></button></div>
+    <div style="margin-top:9px;text-align:right"><button class="ico-btn c-dark" onclick="closeModals()" title="Close" data-ico="close"></button></div>
+  </div>
+  <!-- Delete Confirmation Popup Modal -->
+  <div id="confirmModal" class="modal" style="width:min(350px,92vw)">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+      <span class="ico-btn c-red" data-ico="del" style="pointer-events:none"></span>
+      <div>
+        <b style="font-size:14px;display:block">Confirm Delete</b>
+        <span id="confirmMsg" style="font-size:12px;color:var(--muted)">Are you sure you want to delete this item?</span>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
+      <button class="ico-btn c-slate" onclick="closeModals()" title="Cancel" aria-label="Cancel" data-ico="close"></button>
+      <button class="ico-btn c-red" id="confirmOkBtn" title="Confirm Delete" aria-label="Confirm Delete" data-ico="check"></button>
+    </div>
   </div>
   <div id="toast" class="toast"></div>
 
@@ -818,11 +834,31 @@
       tabs.push({ id, slipNo: 'EST-' + nextTabSeq, custName: 'New Customer', custPhone: '', chitType: '', chitBonus: 5000, gst: true, discount: 0, roundMode: 'none', salesReturn: 0, oldGolds: [], ogEditId: null, payments: [], excessMode: 'Cash', excessRef: '', items: [] });
       activeTabId = id; syncInputsFromTab(); render(); toast('Opened new customer tab EST-' + nextTabSeq);
     }
+    let pendingDeleteFn = null;
+    function askDelete(msg, onConfirm) {
+      pendingDeleteFn = onConfirm;
+      document.getElementById('confirmMsg').textContent = msg;
+      document.getElementById('backdrop').style.display = 'block';
+      document.getElementById('confirmModal').style.display = 'block';
+    }
+    document.getElementById('confirmOkBtn').addEventListener('click', () => {
+      const fn = pendingDeleteFn;
+      pendingDeleteFn = null;
+      closeModals();
+      if (typeof fn === 'function') fn();
+    });
+
     function closeTab(id) {
       if (tabs.length <= 1) return;
-      tabs = tabs.filter(t => t.id !== id);
-      if (activeTabId === id) activeTabId = tabs[0].id;
-      syncInputsFromTab(); render();
+      const t = tabs.find(x => x.id === id);
+      const doClose = () => {
+        tabs = tabs.filter(x => x.id !== id);
+        if (activeTabId === id) activeTabId = tabs[0].id;
+        syncInputsFromTab(); render();
+        toast('Closed tab ' + (t?.slipNo || ''));
+      };
+      if (t && t.items.length > 0) askDelete('Close tab ' + t.slipNo + ' (' + t.items.length + ' items)?', doClose);
+      else doClose();
     }
     function syncInputsFromTab() {
       const s = curTab();
@@ -889,7 +925,13 @@
     function editLatestOg() { const s = curTab(); if (!s.oldGolds.length) return toast('No saved Old Gold'); editOg(s.oldGolds[s.oldGolds.length - 1].id); }
     function addAnotherOg() { clearOgForm(); document.getElementById('ogWt').focus(); }
     function clearOgForm() { curTab().ogEditId = null; document.getElementById('ogWt').value = ''; document.getElementById('ogLess').value = '0'; document.getElementById('ogRem').value = ''; recalcOg(); document.getElementById('ogEditBadge').style.display = 'none'; }
-    function delOg(id) { const s = curTab(); s.oldGolds = s.oldGolds.filter(x => x.id !== id); render(); }
+    function delOg(id) {
+      const s = curTab(), o = s.oldGolds.find(x => x.id === id);
+      askDelete('Delete Old Gold item "' + (o?.rem || 'Old Gold') + '"?', () => {
+        s.oldGolds = s.oldGolds.filter(x => x.id !== id);
+        render(); toast('Old Gold item deleted');
+      });
+    }
 
     function addPaymentRow() { curTab().payments.push({ id: Date.now(), amt: 0, method: 'Cash', ref: '' }); render(); }
     function savePaymentDrawer() { openAdjKey = ''; document.getElementById('d-adv').style.display = 'none'; render(); toast('Payment received saved!'); }
@@ -902,9 +944,21 @@
       toast('Simulated ₹400 excess — select Cash / GPay / Bank below!');
     }
     function editPay(id, f, v) { const p = curTab().payments.find(x => x.id === id); if (p) { p[f] = f === 'amt' ? (parseFloat(v) || 0) : v; render(); } }
-    function delPay(id) { const s = curTab(); s.payments = s.payments.filter(x => x.id !== id); render(); }
+    function delPay(id) {
+      const s = curTab(), p = s.payments.find(x => x.id === id);
+      askDelete('Delete payment entry (' + inr(p?.amt || 0) + ' · ' + (p?.method || 'Cash') + ')?', () => {
+        s.payments = s.payments.filter(x => x.id !== id);
+        render(); toast('Payment row deleted');
+      });
+    }
     function editIt(id, f, v) { const it = curTab().items.find(x => x.id === id); if (it) { it[f] = parseFloat(v) || 0; render(); } }
-    function delIt(id) { const s = curTab(); s.items = s.items.filter(x => x.id !== id); render(); }
+    function delIt(id) {
+      const s = curTab(), it = s.items.find(x => x.id === id);
+      askDelete('Delete item "' + (it?.name || 'Ornament') + '" from ' + s.slipNo + '?', () => {
+        s.items = s.items.filter(x => x.id !== id);
+        render(); toast('Item removed');
+      });
+    }
     function useRemDisc() { const t = totals(), s = curTab(); s.discount += Math.round(t.rawNet % 100); document.getElementById('discAmt').value = Math.round(s.discount); render(); }
 
     function totals() {
@@ -936,7 +990,13 @@
       }
       syncInputsFromTab(); render(); toast('Opened ' + h.no + ' in tab');
     }
-    function delHist(idx) { if (!confirm('Delete ' + historyData[idx].no + '?')) return; historyData.splice(idx, 1); renderHist(); }
+    function delHist(idx) {
+      const h = historyData[idx]; if (!h) return;
+      askDelete('Delete saved quotation ' + h.no + ' (' + h.customer + ')?', () => {
+        historyData.splice(idx, 1);
+        renderHist(); toast('Quotation ' + h.no + ' deleted');
+      });
+    }
     function saveSlip() {
       const s = curTab(); if (!s.items.length) return toast('Add at least 1 item');
       const ex = historyData.find(h => h.no === s.slipNo);
@@ -956,7 +1016,7 @@
       document.getElementById('thNet').textContent = inr(t.net);
       document.getElementById('backdrop').style.display = 'block'; document.getElementById('thermalModal').style.display = 'block';
     }
-    function closeModals() { ['backdrop','multiModal','thermalModal'].forEach(id => document.getElementById(id).style.display = 'none'); }
+    function closeModals() { ['backdrop','multiModal','thermalModal','confirmModal'].forEach(id => document.getElementById(id).style.display = 'none'); }
 
     function renderHist() {
       document.getElementById('histCnt').textContent = historyData.length;
@@ -1087,7 +1147,7 @@
           <td class="r"><input type="number" value="${it.mc}" onchange="editIt(${it.id},'mc',this.value)" class="mini-inp" style="width:52px" /></td>
           <td class="r"><input type="number" value="${it.rate}" onchange="editIt(${it.id},'rate',this.value)" class="mini-inp" style="width:56px" /></td>
           <td class="r"><b style="color:var(--em-bright)">${inr(lineAmt(it))}</b></td>
-          <td class="c"><button class="ico-btn" style="width:21px;height:21px;background:#dc2626" onclick="delIt(${it.id})" title="Delete">${ICONS.del}</button></td>
+          <td class="c"><button class="ico-btn c-red" onclick="delIt(${it.id})" title="Delete">${ICONS.del}</button></td>
         </tr>
       `).join('') || '<tr><td colspan="10" class="c" style="padding:14px;color:var(--muted)">Empty tab — add items via Tag, Manual, or Multi mode</td></tr>';
 
@@ -1101,7 +1161,7 @@
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
               <b style="font-size:13.5px;color:var(--em-bright)">${inr(lineAmt(it))}</b>
-              <button class="ico-btn" style="width:22px;height:22px;background:#dc2626" onclick="delIt(${it.id})" title="Delete">${ICONS.del}</button>
+              <button class="ico-btn c-red" onclick="delIt(${it.id})" title="Delete">${ICONS.del}</button>
             </div>
           </div>
           <div class="mob-item-grid">
@@ -1119,8 +1179,8 @@
           <div style="min-width:0"><b>${o.type}</b> · ${o.rem} <span style="color:var(--muted)">(${o.net.toFixed(3)}g · ${o.touch}%)</span></div>
           <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
             <b style="color:var(--amber-ink)">${inr(o.amt)}</b>
-            <button class="ico-btn" style="width:22px;height:22px;background:#059669" onclick="editOg(${o.id})" title="Edit">${ICONS.edit}</button>
-            <button class="ico-btn" style="width:22px;height:22px;background:#dc2626" onclick="delOg(${o.id})" title="Delete">${ICONS.del}</button>
+            <button class="ico-btn c-em" onclick="editOg(${o.id})" title="Edit">${ICONS.edit}</button>
+            <button class="ico-btn c-red" onclick="delOg(${o.id})" title="Delete">${ICONS.del}</button>
           </div>
         </div>
       `).join('') : '';
@@ -1131,7 +1191,7 @@
           <input type="number" class="inp tabular" value="${p.amt}" placeholder="₹" oninput="editPay(${p.id},'amt',this.value)" />
           <select class="inp" onchange="editPay(${p.id},'method',this.value)">${['Cash','GPay / UPI','Card','Bank'].map(m => `<option ${m===p.method?'selected':''}>${m}</option>`).join('')}</select>
           <input class="inp" value="${p.ref}" placeholder="Ref #" oninput="editPay(${p.id},'ref',this.value)" />
-          <button class="ico-btn" style="width:24px;height:24px;background:#dc2626" onclick="delPay(${p.id})" title="Delete">${ICONS.del}</button>
+          <button class="ico-btn c-red" onclick="delPay(${p.id})" title="Delete">${ICONS.del}</button>
         </div>
       `).join('');
 
