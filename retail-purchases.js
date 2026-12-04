@@ -635,9 +635,41 @@ function rpReadPaymentRows(form){
     billId:node.querySelector('[data-rp-bill-reference]')?.value||''
   })).filter(row=>row.amount||row.discount);
 }
-function rpAdvanceOptions(supplierId,selected=''){
-  return '<option value="">Select advance</option>'+rpDocs('payment',supplierId).filter(d=>supplierId&&d.paymentPurpose==='advance'&&d.direction==='paid'&&d.paidAmount>0&&['money','mixed'].includes(d.paymentMode)).map(d=>'<option value="'+esc(d.id)+'" '+(selected===d.id?'selected':'')+'>'+esc(d.documentNo)+'</option>').join('');
+function rpAdvanceUsed(advance,excludePayment=''){
+  return rbRound(rpDocs('payment',advance.supplierId).filter(payment=>
+    payment.id!==excludePayment&&payment.paymentMode==='apply-advance'&&payment.advanceSourceId===advance.id
+  ).reduce((sum,payment)=>sum+n(payment.advanceAmount),0));
 }
+function rpAdvanceAvailable(advance,excludePayment=''){
+  return Math.max(0,rbRound(n(advance.paidAmount)-n(advance.mixedCutoffAmount)-rpAdvanceUsed(advance,excludePayment)));
+}
+function rpCashAdvances(supplierId){
+  if(!supplierId)return [];
+  return rpDocs('payment',supplierId).filter(doc=>doc.paymentPurpose==='advance'&&doc.direction==='paid'&&['money','mixed'].includes(doc.paymentMode));
+}
+function rpAdvanceOptions(supplierId,selected='',excludePayment=''){
+  return '<option value="">Select advance</option>'+rpCashAdvances(supplierId).map(doc=>({
+    doc,available:rpAdvanceAvailable(doc,excludePayment)
+  })).filter(({doc,available})=>available>0||doc.id===selected).map(({doc,available})=>
+    '<option value="'+esc(doc.id)+'" '+(selected===doc.id?'selected':'')+'>'+esc(doc.documentNo)+' · Available '+esc(rateMoney(available))+'</option>'
+  ).join('');
+}
+function rpAdvanceLimits(d){
+  const advance=rpCashAdvances(d.supplierId).find(doc=>doc.id===d.advanceSourceId);
+  const bill=d.supplierId&&rpDocs('',d.supplierId).find(doc=>doc.id===d.advanceBillId&&['purchase','bill-entry','old-purchase'].includes(doc.kind));
+  const available=advance?rpAdvanceAvailable(advance,d.id):0;
+  const due=bill?Math.max(0,rpBillRemainingAmount(bill,d.id)):0;
+  return {advance,bill,available,due,max:Math.min(available,due)};
+}
+window.rpUseAvailableAdvance=function(button){
+  const form=button.closest('form');
+  const fields=form.elements;
+  const limits=rpAdvanceLimits({id:fields.id.value,supplierId:fields.supplierId.value,
+    advanceSourceId:fields.advanceSourceId.value,advanceBillId:fields.advanceBillId.value});
+  if(!limits.max)return;
+  fields.advanceAmount.value=limits.max.toFixed(2);
+  fields.advanceAmount.dispatchEvent(new Event('input',{bubbles:true}));
+};
 function rpBillReturnCredit(bill){
   return rbRound(rpDocs('',bill.supplierId).filter(doc=>['purchase-return','old-return'].includes(doc.kind)&&doc.sourceId===bill.id).reduce((sum,doc)=>sum+n(doc.creditAmount),0));
 }
@@ -659,9 +691,10 @@ function rpPaymentView(doc={}){
     +'<label class="rb-field"><span>Payment entry type</span><select name="paymentMode">'+[['money','Cash / bank / digital'],['metal','Metal delivery / receipt'],['cutoff','Cash converted to metal balance'],['mixed','Combined · Cash, Cutoff and Metal'],['apply-advance','Apply supplier cash advance']].map(([v,l])=>'<option value="'+v+'" '+((doc.paymentMode||(doc.id?'money':'mixed'))===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
     +'</div>'
     +'<div class="rb-record-grid" data-rp-payment="apply-advance">'
-    +'<label>Supplier advance<select name="advanceSourceId">'+rpAdvanceOptions(doc.supplierId,doc.advanceSourceId)+'</select></label>'
+    +'<label>Supplier advance<select name="advanceSourceId">'+rpAdvanceOptions(doc.supplierId,doc.advanceSourceId,doc.id)+'</select></label>'
     +'<label>Apply to bill<select name="advanceBillId">'+rpPaymentBillOptions(doc.supplierId,doc.advanceBillId)+'</select></label>'
     +rbInput('Advance amount to apply · ₹','advanceAmount',doc.advanceAmount||0,'number','min="0" step=".01"')
+    +'<div><output id="rpAdvanceLimit" aria-live="polite"></output> <button type="button" id="rpUseAdvance" disabled onclick="rpUseAvailableAdvance(this)">Use available amount</button></div>'
     +'</div><div data-rp-payment="money,cutoff,mixed">'
     +'<div class="rb-section-head"><h3>Cash / Bank / Card / UPI / Cheque</h3><button type="button" onclick="rpAddCollection()">＋ Add method</button></div>'
     +'<div id="rpCollections">'+((doc.paymentMode==='mixed'&&doc.mixedCutoffAmount>0?(doc.collections||[]).slice(0,-1):doc.collections)||[{}]).map(row=>rpPaymentRow(row,doc.supplierId)).join('')+'</div>'
@@ -904,7 +937,7 @@ function rpReadDocument(form){
   if(kind==='payment'){
     const paymentMode=f.paymentMode.value,direction=f.direction.value,collections=paymentMode==='metal'?[]:rpReadPaymentRows(form),paidAmount=rbRound(collections.reduce((s,x)=>s+x.amount,0)),discount=paymentMode==='money'?rbRound(n(f.paymentDiscount.value)+collections.reduce((sum,row)=>sum+row.discount,0)):0,paymentMetal=f.paymentMetal.value,paymentWeight=n(f.paymentWeight.value),paymentLess=n(f.paymentLess.value),paymentPurity=n(f.paymentPurity.value),paymentRate=n(f.paymentRate.value),pureWeight=paymentMode==='metal'?rbGrams((paymentWeight-paymentLess)*paymentPurity/100):paymentMode==='cutoff'&&paymentRate>0?rbGrams(paidAmount/paymentRate):0,allocation=paymentMode==='cutoff'?'metal':f.allocation.value,amountCredit=paymentMode==='money'?rbRound(paidAmount+discount):allocation==='amount'?rbRound(pureWeight*paymentRate):0;
     if(paymentMode==='apply-advance')return Object.assign(base,{
-      paymentMode,direction,advanceSourceId:f.advanceSourceId.value,advanceBillId:f.advanceBillId.value,advanceAmount:n(f.advanceAmount.value),
+      paymentMode,direction,advanceSourceId:f.advanceSourceId.value,advanceBillId:f.advanceBillId.value,advanceAmount:rbRound(n(f.advanceAmount.value)),
       collections:[],paidAmount:0,paymentDiscount:0,amountCredit:0,goldCredit:0,silverCredit:0,pureWeight:0
     });
     base.paymentPurpose=f.paymentPurpose?.value==='advance'?'advance':'balance';
@@ -1002,7 +1035,7 @@ function rpValidate(d){
   if(rpDocs(d.kind).some(x=>x.id!==d.id&&x.documentNo.toLowerCase()===d.documentNo.toLowerCase()))return 'This document number is already in use.';
   const old=rpDocs().find(x=>x.id===d.id);
   if(old){
-    const used=rbRound(rpDocs('payment',old.supplierId).filter(p=>p.advanceSourceId===old.id).reduce((sum,p)=>sum+n(p.advanceAmount),0));
+    const used=rpAdvanceUsed(old);
     if(used>0 && (d.supplierId!==old.supplierId || d.paymentPurpose!=='advance' || d.direction!=='paid' || !['money','mixed'].includes(d.paymentMode) || rbRound(n(d.paidAmount)-n(d.mixedCutoffAmount))<used)){
       return 'Adjust linked allocations before changing this supplier advance.';
     }
@@ -1064,13 +1097,9 @@ function rpValidate(d){
   if(d.kind==='payment'){
     if(d.direction==='paid'&&rpDocs('old-purchase',d.supplierId).some(x=>rpOldApplied(x.id)>0)&&d.amountCredit>Math.max(0,rpSupplierBalance(d.supplierId,d.id).amount)+.01)return 'This payment exceeds supplier payable after existing old-gold exchange credits. Review the supplier ledger.';
     if(d.paymentMode==='apply-advance'){
-      const advance=rpDocs('payment',d.supplierId).find(p=>p.id===d.advanceSourceId&&p.paymentPurpose==='advance'&&p.direction==='paid'&&['money','mixed'].includes(p.paymentMode));
-      const bill=rpDocs('',d.supplierId).find(p=>p.id===d.advanceBillId&&['purchase','bill-entry','old-purchase'].includes(p.kind));
+      const {advance,bill,max}=rpAdvanceLimits(d);
       if(!advance||!bill||d.direction!=='paid'||d.advanceAmount<=0)return 'Select a supplier advance, a bill and a positive amount.';
-      const used=rpDocs('payment',d.supplierId).filter(p=>p.id!==d.id&&p.advanceSourceId===advance.id).reduce((sum,p)=>sum+n(p.advanceAmount),0);
-      const available=rbRound(n(advance.paidAmount)-n(advance.mixedCutoffAmount)-used);
-      const due=rpBillRemainingAmount(bill,d.id);
-      if(d.advanceAmount>available||d.advanceAmount>due)return 'Advance allocation exceeds the remaining advance or bill balance.';
+      if(d.advanceAmount>max)return 'Advance allocation exceeds the remaining advance or bill balance. Maximum: '+rateMoney(max)+'.';
       return '';
     }
     if(!['money','metal','cutoff','mixed'].includes(d.paymentMode)||!['paid','refund'].includes(d.direction))return 'Choose a valid payment type and direction.';
@@ -1167,7 +1196,14 @@ window.rpRecalc=function(form){
       html+=row('Supplier gold balance after this entry',fmt(rbGrams(current.gold+delta.gold))+' g');
       html+=row('Supplier silver balance after this entry',fmt(rbGrams(current.silver+delta.silver))+' g');
     }
-    if(d.paymentMode==='apply-advance')html+=row('Cash advance allocated',rateMoney(d.advanceAmount));
+    if(d.paymentMode==='apply-advance'){
+      const {available,due,max}=rpAdvanceLimits(d);
+      const note=form.querySelector('#rpAdvanceLimit'),button=form.querySelector('#rpUseAdvance');
+      if(note)note.textContent='Available advance '+rateMoney(available)+' · Bill due '+rateMoney(due);
+      if(button)button.disabled=max<=0;
+      form.elements.advanceAmount.max=max.toFixed(2);
+      html+=row('Cash advance allocated',rateMoney(d.advanceAmount));
+    }
     balance=d.paymentMode==='apply-advance'?rateMoney(d.advanceAmount):d.paymentMode==='mixed'?rateMoney(d.amountCredit)+' + '+fmt(d.goldCredit+d.silverCredit)+' g '+d.paymentMetal:d.paymentMode==='money'?rateMoney(d.amountCredit):fmt(d.pureWeight)+' pure g';
   } else {
     html=row('Old metal used',fmt(d.weight)+' g')+row('Stone / impurity',fmt(d.stoneWeight)+' g')+row('Melted weight',fmt(d.meltedWeight)+' g')+row('Melting loss',fmt(d.meltingLoss)+' g')+row('Expected tested pure',fmt(d.expectedPure)+' g')+row('Pure recovered',fmt(d.pureReceived)+' g')+row('Pure variance ±',fmt(d.pureVariance)+' g')+row('Refining charge',rateMoney(d.labourCharge));

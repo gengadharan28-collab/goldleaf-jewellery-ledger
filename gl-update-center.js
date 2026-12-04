@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.22.1';
-  const CURRENT_BUILD = 'goldleaf-shell-v2494';
+  const CURRENT_VERSION = '2.22.2';
+  const CURRENT_BUILD = 'goldleaf-shell-v2495';
   const CURRENT_DATE = '04 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
 
@@ -40,9 +40,17 @@
 
   const GL_RELEASES = [
     {
-      version: '2.22.1',
+      version: '2.22.2',
       date: '04 Dec 2026',
       tag: 'Current',
+      category: 'Purchase',
+      title: 'Supplier advance allocation',
+      notes: ['See the available supplier advance and remaining bill balance before applying an allocation.']
+    },
+    {
+      version: '2.22.1',
+      date: '04 Dec 2026',
+      tag: 'Previous',
       category: 'Suppliers',
       title: 'Supplier columns on mobile',
       notes: ['Apply Columns now hides the selected columns even in mobile table layouts.']

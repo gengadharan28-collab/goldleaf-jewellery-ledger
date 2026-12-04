@@ -1,13 +1,14 @@
 {
-  "version": "2.22.1",
-  "build": "goldleaf-shell-v2494",
+  "version": "2.22.2",
+  "build": "goldleaf-shell-v2495",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Supplier column visibility on mobile",
+  "title": "Supplier advance allocation",
   "highlights": [
+    "See available advance and bill due, and apply the maximum with one click.",
     "Apply Columns now respects hidden columns in mobile tables.",
     "Powered Multi-Customer Estimation tabs with Vue 3 reactive KeepAlive state, preserving live inputs, Old Gold, Chit, and scroll position across instant zero-blink tab switches",
     "Added GPU-composited Vue-style page-to-page cross-fade transitions with synchronous pre-paint SVG icon and translation passes to eliminate UI flash",
