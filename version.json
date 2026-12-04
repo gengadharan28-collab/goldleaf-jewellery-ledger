@@ -1,13 +1,14 @@
 {
-  "version": "2.21.5",
-  "build": "goldleaf-shell-v2477",
+  "version": "2.21.6",
+  "build": "goldleaf-shell-v2478",
   "releasedAt": "2026-12-04",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Filter Purchase history by counter, product and product group",
+  "title": "Purchase detail and date reports",
   "highlights": [
+    "Review filtered purchases by item or date, export CSV and open the print or PDF preview.",
     "Filter Purchase history by counter, product and product group",
     "History filters and hidden columns now remain hidden under responsive layouts. Corrected rupee symbols and synchronized the installed-version indicator.",
     "Payment history includes accounts, methods, paid amounts, discounts and metal credits with entry-type/purpose filters. Payment PDFs preserve account, card, reference and mixed metal details. Bill history includes payments recorded on the bill.",

@@ -1529,6 +1529,38 @@ window.rpDeleteDocument=function(id){
   render();
   say('Deleted '+doc.documentNo+'.');
 };
+function rpHistoryReport(docs,byDate){
+  const heads=byDate?['Date','Qty','Gross g','Pure g','Net g','Net amount ₹']:['Date','Bill','Product','Qty','Gross g','Pure g','Net g','Item amount ₹'];
+  const rows=[],days=new Map();
+  for(const doc of docs){
+    const date=String(doc.when||'').slice(0,10);
+    const sums=days.get(date)||[0,0,0,0,0];
+    for(const item of doc.items||[]){
+      const measures=[n(item.pieces??item.quantity),n(item.grossWeight),n(item.pureWeight),n(item.netWeight)];
+      measures.forEach((value,index)=>sums[index]+=value);
+      rows.push([date,doc.documentNo,item.product,...measures,n(item.lineTotal??item.subtotal)]);
+    }
+    sums[4]+=n(doc.totalAmount);
+    days.set(date,sums);
+  }
+  return {heads,rows:byDate?[...days].sort(([a],[b])=>b.localeCompare(a)).map(([date,values])=>[date,values[0],...values.slice(1,4).map(rbGrams),rbRound(values[4])]):rows};
+}
+window.rpShowHistoryReport=function(byDate){
+  const panel=document.getElementById('rpHistoryPanel');
+  const ids=new Set([...panel.querySelectorAll('tr[data-document-id]')].filter(row=>!row.hidden).map(row=>row.dataset.documentId));
+  const model=rpHistoryReport(rpDocs('purchase').filter(doc=>ids.has(doc.id)),byDate);
+  const title=byDate?'Purchase by date':'Purchase by detail';
+  document.getElementById('rpSummaryPanel')?.remove();
+  document.body.insertAdjacentHTML('beforeend',rbModal('rpSummaryPanel',title,'<button type="button" id="rpSummaryCsv">Export CSV</button><button type="button" id="rpSummaryPrint">Print / Save PDF</button>'+table(model.heads,model.rows.map(row=>row.map(x=>esc(String(x??'')))))));
+  document.getElementById('rpSummaryCsv').onclick=()=>{
+    const quote=value=>{let s=String(value??'');if(typeof value==='string'&&/^\s*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
+    const csv=[model.heads,...model.rows].map(row=>row.map(quote).join(',')).join('\r\n');
+    const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download=title+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
+  document.getElementById('rpSummaryPrint').onclick=()=>pdfPrintModel({kind:'purchase',retail:true,title,heads:model.heads,rows:model.rows,totals:[]},'retail',null,{preview:true});
+  rbDialog('rpSummaryPanel');
+};
 window.rpFilterHistory=function(form){
   const term=form.elements.query.value.trim().toLowerCase();
   const counter=form.elements.counter?.value||'';
@@ -1592,7 +1624,8 @@ window.rpHistory=function(){
     +(billSection?'<label>Counter<select name="counter"><option value="">All counters</option>'+[...new Set(docs.map(d=>d.counter).filter(Boolean))].sort().map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label><label>Product<input type="search" name="product"></label><label>Product group<input type="search" name="productGroup"></label>':'')
     +'<label>From date<input name="from" type="date"></label><label>To date<input name="to" type="date"></label>'
     +(paymentSection?'<label>Entry type<select name="paymentMode">'+rbOptions(['','money','metal','cutoff','mixed','apply-advance'],'')+'</select></label><label>Payment purpose<select name="paymentPurpose">'+rbOptions(['','balance','advance'],'')+'</select></label>':'')
-    +'<button type="button" onclick="this.form.reset();rpFilterHistory(this.form)">Reset filters</button></form>';
+    +'<button type="button" onclick="this.form.reset();rpFilterHistory(this.form)">Reset filters</button>'
+    +(kind==='purchase'?'<button type="button" onclick="rpShowHistoryReport(false)">By detail</button><button type="button" onclick="rpShowHistoryReport(true)">By date</button>':'')+'</form>';
   const columnPicker='<details><summary>Display Columns</summary>'+columns.map((column,index)=>'<label style="display:inline-flex;gap:4px;margin:4px 12px 4px 0"><input type="checkbox" checked onchange="rpToggleHistoryColumn('+index+',this.checked)"> '+column+'</label>').join('')+'</details>';
   document.body.insertAdjacentHTML('beforeend',rbModal('rpHistoryPanel',rpSection+' history',rows.length?searchBar+columnPicker+'<div class="rb-total-history">'+table(columns,rows)+'</div>':'<div class="empty">No saved entries in this section yet.</div>'));
   document.querySelectorAll('#rpHistoryPanel tbody tr').forEach((row,index)=>{
@@ -1600,6 +1633,7 @@ window.rpHistory=function(){
     if(!entry)return;
     row.dataset.historyDate=String(entry.when||'').slice(0,10);
     row.dataset.supplierId=entry.supplierId||'';
+    row.dataset.documentId=entry.id;
     row.dataset.counter=entry.counter||'';
     row.dataset.items=JSON.stringify((entry.items||[]).map(item=>[String(item.product||'').toLowerCase(),String(item.productGroup||'').toLowerCase()]));
     row.dataset.paymentMode=entry.paymentMode||'money';
