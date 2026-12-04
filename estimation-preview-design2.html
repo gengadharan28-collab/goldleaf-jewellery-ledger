@@ -451,10 +451,10 @@
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap">
             <b style="color:var(--amber-ink);font-size:13px">Old Gold Exchange <span id="ogEditBadge" class="pill pill-em" style="display:none">Editing</span></b>
             <div class="ico-bar">
-              <button class="ico-btn c-dark" onclick="saveOg()" title="Save Old Gold" aria-label="Save Old Gold" data-ico="save"></button>
+              <button class="ico-btn c-dark" onclick="saveAndCloseAdj('og')" title="Save Old Gold & Close" aria-label="Save Old Gold" data-ico="save"></button>
               <button class="ico-btn c-em" onclick="editLatestOg()" title="Edit Saved Old Gold" aria-label="Edit Old Gold" data-ico="edit"></button>
               <button class="ico-btn c-gold" onclick="addAnotherOg()" title="Add Another Old Gold Item" aria-label="Add Old Gold" data-ico="plus"></button>
-              <button class="ico-btn c-red" onclick="clearOgForm()" title="Clear Old Gold Form" aria-label="Clear" data-ico="close"></button>
+              <button class="ico-btn c-red" onclick="saveAndCloseAdj('og')" title="Save & Close Dropdown" aria-label="Save & Close" data-ico="close"></button>
             </div>
           </div>
           <div class="og-grid">
@@ -482,8 +482,8 @@
             <div><label class="lbl">Past Bill Return</label><select id="srBillSel" class="inp" onchange="pickReturnBill(this.value)"><option value="0">— Manual —</option><option value="8500">INV-0812 (₹8,500)</option><option value="14200">INV-0795 (₹14,200)</option></select></div>
             <div><label class="lbl">Return ₹</label><input id="srAmt" type="number" class="inp tabular" value="0" oninput="curTab().salesReturn=parseFloat(this.value)||0;render()" /></div>
             <div class="ico-bar" style="justify-content:flex-end">
-              <button class="ico-btn ico-sm c-em" onclick="curTab().salesReturn=parseFloat(document.getElementById('srAmt').value)||0;render();toast('Return applied')" title="Apply Return" data-ico="check"></button>
-              <button class="ico-btn ico-sm c-red" onclick="document.getElementById('srAmt').value=0;document.getElementById('srBillSel').value='0';curTab().salesReturn=0;render()" title="Clear Return" data-ico="close"></button>
+              <button class="ico-btn c-em" onclick="saveAndCloseAdj('sr')" title="Apply Return & Close" data-ico="check"></button>
+              <button class="ico-btn c-red" onclick="saveAndCloseAdj('sr')" title="Save & Close Dropdown" data-ico="close"></button>
             </div>
           </div>
         </div>
@@ -493,9 +493,9 @@
           <div class="grid-auto" style="align-items:end">
             <div><label class="lbl">Chit Plan</label><select id="chitSel" class="inp" onchange="setChit(this.value)"><option value="">— None —</option><option value="amt">Swarna Nidhi (₹60k)</option><option value="wt">Digi Gold (6.5g)</option></select></div>
             <div><label class="lbl">Bonus ₹</label><input id="chitBonus" type="number" class="inp tabular" value="5000" oninput="curTab().chitBonus=parseFloat(this.value)||0;render()" /></div>
-            <div style="display:flex;justify-content:space-between;align-items:center;height:29px">
+            <div style="display:flex;justify-content:space-between;align-items:center;height:34px">
               <label style="font-weight:600;cursor:pointer"><input type="checkbox" checked /> Wt</label>
-              <button class="ico-btn ico-sm c-red" onclick="setChit('')" title="Clear Chit" data-ico="close"></button>
+              <button class="ico-btn c-red" onclick="saveAndCloseAdj('chit')" title="Save & Close Chit" data-ico="close"></button>
             </div>
           </div>
         </div>
@@ -522,8 +522,8 @@
             <div style="display:flex;justify-content:space-between;align-items:center;height:29px;gap:5px">
               <span style="font-size:10.5px;color:var(--muted)">Rem <b id="remDiscTxt" class="tabular">₹0</b></span>
               <div class="ico-bar">
-                <button class="ico-btn ico-sm c-em" onclick="useRemDisc()" title="Use Remaining into Discount" data-ico="check"></button>
-                <button class="ico-btn ico-sm c-red" onclick="curTab().discount=0;document.getElementById('discAmt').value=0;render()" title="Clear Discount" data-ico="close"></button>
+                <button class="ico-btn c-em" onclick="useRemDisc()" title="Use Remaining into Discount" data-ico="check"></button>
+                <button class="ico-btn c-red" onclick="saveAndCloseAdj('disc')" title="Save & Close Discount" data-ico="close"></button>
               </div>
             </div>
           </div>
@@ -641,7 +641,7 @@
   <div id="addCustModal" class="modal" style="width:min(360px,92vw)">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
       <b style="font-size:13.5px">Add New Customer</b>
-      <button class="ico-btn c-red" onclick="closeModals()" title="Close" data-ico="close"></button>
+      <button class="ico-btn c-red" onclick="saveNewCustomer(true)" title="Save & Close" data-ico="close"></button>
     </div>
     <div style="display:flex;flex-direction:column;gap:7px">
       <div><label class="lbl">Customer Name *</label><input id="ncName" class="inp" placeholder="e.g. Meenakshi S" /></div>
@@ -834,6 +834,30 @@
     function toggleMoreMeta() { const el = document.getElementById('moreMeta'); el.style.display = el.style.display === 'none' ? 'grid' : 'none'; }
     function setEntryMode(mode) { ['tag','manual','multi'].forEach(k => { document.getElementById('m-' + k).className = k === mode ? 'active' : ''; document.getElementById('box-' + k).style.display = k === mode ? (k === 'manual' ? 'block' : 'flex') : 'none'; }); }
     function openAdj(key) { openAdjKey = openAdjKey === key ? '' : key; ['og','sr','chit','adv','disc'].forEach(k => document.getElementById('d-' + k).style.display = openAdjKey === k ? 'block' : 'none'); }
+    function saveAndCloseAdj(key) {
+      const s = curTab();
+      if (key === 'og') {
+        recalcOg();
+        const amt = parseFloat(document.getElementById('ogAmt').value) || 0;
+        const wt = parseFloat(document.getElementById('ogWt').value) || 0;
+        if (wt > 0 && amt > 0) {
+          const alreadySame = !s.ogEditId && s.oldGolds.some(o => o.amt === amt && o.wt === wt && o.rem === (document.getElementById('ogRem').value.trim() || 'Old Gold'));
+          if (!alreadySame) saveOg();
+        }
+      } else if (key === 'sr') {
+        s.salesReturn = parseFloat(document.getElementById('srAmt').value) || 0;
+      } else if (key === 'chit') {
+        s.chitType = document.getElementById('chitSel').value;
+        s.chitBonus = parseFloat(document.getElementById('chitBonus').value) || 0;
+      } else if (key === 'disc') {
+        s.discount = parseFloat(document.getElementById('discAmt').value) || 0;
+        s.roundMode = document.getElementById('roundMode').value;
+      }
+      openAdjKey = '';
+      ['og','sr','chit','adv','disc'].forEach(k => document.getElementById('d-' + k).style.display = 'none');
+      render();
+      toast('Saved & closed');
+    }
 
     // Multi-Tab Actions
     function renderTabs() {
@@ -1054,15 +1078,18 @@
       document.getElementById('addCustModal').style.display = 'block';
       setTimeout(() => document.getElementById('ncName').focus(), 40);
     }
-    function saveNewCustomer() {
+    function saveNewCustomer(allowEmptyClose = false) {
       const name = document.getElementById('ncName').value.trim();
       const phone = document.getElementById('ncPhone').value.trim();
-      if (!name) return toast('Enter Customer Name');
+      if (!name) {
+        if (allowEmptyClose) { closeModals(); return; }
+        return toast('Enter Customer Name');
+      }
       const s = curTab();
       s.custName = name; s.custPhone = phone;
       document.getElementById('custName').value = name;
       document.getElementById('custPhone').value = phone;
-      closeModals(); render(); toast('Customer added: ' + name);
+      closeModals(); render(); toast('Customer saved & closed: ' + name);
     }
     function openThermal() {
       const s = curTab(), t = totals();
