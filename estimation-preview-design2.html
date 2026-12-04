@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex,nofollow,noarchive" />
-  <title>Goldleaf ERP — Compact Estimation / Quotation Live Preview (Design 2)</title>
+  <title>Goldleaf ERP — Ultra-Compact Estimation / Quotation Preview (100% Feature Parity)</title>
   <style>
     :root {
       --bg: #f4f3ef;
       --card: #ffffff;
       --sub: #f9f8f4;
       --ink: #14261d;
-      --muted: #606f67;
+      --muted: #5f6e66;
       --line: #e2ddd2;
       --emerald: #0f4c32;
       --emerald-bright: #059669;
@@ -20,7 +20,7 @@
       --gold-line: rgba(181, 137, 39, 0.4);
       --amber-bg: #fffbeb;
       --amber-ink: #92400e;
-      --shadow: 0 3px 14px rgba(15, 46, 32, 0.05);
+      --shadow: 0 2px 12px rgba(15, 46, 32, 0.05);
     }
     html[data-theme="dark"] {
       --bg: #0b130f;
@@ -39,151 +39,144 @@
       --shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; background: var(--bg); color: var(--ink); font-size: 12.5px; line-height: 1.38; }
-    .wrap { max-width: 1240px; margin: 0 auto; padding: 10px; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; background: var(--bg); color: var(--ink); font-size: 12px; line-height: 1.35; }
+    .wrap { max-width: 1260px; margin: 0 auto; padding: 8px; }
     .tabular { font-variant-numeric: tabular-nums; }
-    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 11px; box-shadow: var(--shadow); }
     .gold-grad { background: linear-gradient(135deg, #0f2e20 0%, #174933 65%, #1e5b40 100%); color: #fff; }
-    .topbar { padding: 9px 13px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-    .pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; }
+    .topbar { padding: 8px 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; margin-bottom: 8px; }
+    .pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; }
     .pill-gold { background: var(--gold-soft); color: var(--gold); border: 1px solid var(--gold-line); }
     .pill-em { background: rgba(5, 150, 105, 0.14); color: var(--emerald-bright); border: 1px solid rgba(5, 150, 105, 0.35); }
-    button, input, select { font-family: inherit; font-size: 12px; color: var(--ink); }
-    .btn { padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--sub); cursor: pointer; font-weight: 600; transition: all .12s; white-space: nowrap; }
+    button, input, select { font-family: inherit; font-size: 11.5px; color: var(--ink); }
+    .btn { padding: 4px 9px; border-radius: 7px; border: 1px solid var(--line); background: var(--sub); cursor: pointer; font-weight: 600; transition: all .12s; white-space: nowrap; }
     .btn:hover { border-color: var(--gold); }
     .btn-primary { background: #0f5132; color: #fff; border-color: #0f5132; }
     .btn-primary:hover { background: #0b3e26; }
     .btn-gold { background: #eab308; color: #14261d; border-color: #eab308; font-weight: 700; }
     .btn-wa { background: #16a34a; color: #fff; border-color: #16a34a; }
-    .btn-xs { padding: 4px 8px; font-size: 11px; border-radius: 7px; }
-    .inp { padding: 5px 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: var(--ink); outline: none; width: 100%; height: 30px; }
+    .inp { padding: 4px 7px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--ink); outline: none; width: 100%; height: 27px; }
     .inp:focus { border-color: var(--gold); }
-    .lbl { display: block; font-size: 10px; font-weight: 700; color: var(--muted); margin-bottom: 2px; text-transform: uppercase; letter-spacing: 0.03em; }
-    .seg { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--sub); border: 1px solid var(--line); gap: 2px; }
-    .seg button { border: 0; background: transparent; padding: 4px 10px; border-radius: 7px; font-weight: 700; cursor: pointer; color: var(--muted); font-size: 11.5px; }
+    .lbl { display: block; font-size: 9.5px; font-weight: 700; color: var(--muted); margin-bottom: 2px; text-transform: uppercase; letter-spacing: 0.02em; }
+    .seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--sub); border: 1px solid var(--line); gap: 2px; }
+    .seg button { border: 0; background: transparent; padding: 3px 9px; border-radius: 6px; font-weight: 700; cursor: pointer; color: var(--muted); font-size: 11px; }
     .seg button.active { background: #0f5132; color: #fff; }
-    .row-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 6px; }
+    .row-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 6px; }
     .flex-inp { display: flex; gap: 2px; }
-    .flex-inp select { width: 46px; padding: 2px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); height: 30px; font-size: 11px; }
+    .flex-inp select { width: 42px; padding: 1px 2px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); height: 27px; font-size: 10.5px; }
 
-    /* Compact Item Strip (1 compact card per item) */
-    .item-list { display: flex; flex-direction: column; gap: 6px; }
-    .item-strip { display: grid; grid-template-columns: minmax(150px, 1.8fr) 74px 68px 110px 92px 26px; gap: 8px; align-items: center; padding: 7px 10px; background: var(--sub); border: 1px solid var(--line); border-radius: 10px; }
-    .item-strip:hover { border-color: var(--gold); }
-    .del-x { width: 24px; height: 24px; border-radius: 999px; border: 0; background: rgba(220,38,38,.12); color: #dc2626; font-weight: 800; cursor: pointer; }
-    .del-x:hover { background: #dc2626; color: #fff; }
+    /* Ultra-Compact Items Table */
+    .tbl-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    th { text-align: left; padding: 5px 6px; background: var(--sub); color: var(--muted); font-size: 10px; text-transform: uppercase; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    td { padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    tr:hover td { background: rgba(5, 150, 105, 0.035); }
+    .r { text-align: right; }
+    .c { text-align: center; }
+    .mini-inp { height: 23px; padding: 1px 4px; font-size: 11px; border-radius: 5px; border: 1px solid var(--line); background: var(--card); text-align: right; }
+    .tfoot-row td { background: var(--sub); font-weight: 700; border-top: 1.5px solid var(--line); border-bottom: 0; padding: 5px 6px; }
 
-    /* Adjustment Pills & Compact Drawer */
+    /* Circular Solid Action Badges (Published ERP Option D style) */
+    .act-dot { width: 25px; height: 25px; border-radius: 999px; border: 0; color: #fff; font-size: 11.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .act-dot:hover { filter: brightness(1.1); transform: scale(1.06); }
+    .act-edit { background: #059669; }
+    .act-view { background: #334155; }
+    .act-wa { background: #16a34a; }
+    .act-conv { background: #d97706; }
+    .act-del { background: #dc2626; }
+
+    /* Adjustment Pills */
     .adj-bar { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
-    .adj-pill { padding: 5px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--sub); font-size: 11.5px; font-weight: 600; cursor: pointer; }
+    .adj-pill { padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--sub); font-size: 11px; font-weight: 600; cursor: pointer; }
     .adj-pill.on { background: rgba(5,150,105,.14); border-color: var(--emerald-bright); color: var(--emerald-bright); }
     .adj-pill.has { background: var(--amber-bg); border-color: var(--gold-line); color: var(--amber-ink); }
-    .adj-drawer { margin-top: 8px; padding: 9px 10px; border-radius: 10px; background: var(--sub); border: 1px solid var(--line); }
+    .adj-drawer { margin-top: 7px; padding: 8px 10px; border-radius: 9px; background: var(--sub); border: 1px solid var(--line); }
     .adj-drawer.og { background: var(--amber-bg); border-color: var(--gold-line); }
 
-    /* Compact Bottom Dock */
-    .dock { padding: 10px 14px; border-radius: 13px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 6px 20px rgba(15,46,32,.2); }
+    /* Exact Published Totals Grid + Balance Bar */
+    .totals-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 6px; padding: 8px 10px; background: var(--sub); border: 1px solid var(--line); border-radius: 9px; }
+    .totals-grid .tk { font-size: 10px; color: var(--muted); display: block; }
+    .totals-grid .tv { font-size: 13px; font-weight: 800; display: block; margin-top: 1px; }
+    .bal-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 11px; border-radius: 9px; background: var(--amber-bg); border: 1px solid var(--gold-line); margin-top: 7px; }
+    .bal-bar.settled { background: rgba(5,150,105,.12); border-color: rgba(5,150,105,.4); }
 
-    /* Compact History Rows */
-    .hist-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--line); font-size: 12px; }
-    .hist-row:last-child { border-bottom: 0; }
-    .hist-row:hover { background: var(--sub); }
-
-    /* 3 Compact Layout Modes */
+    /* 3 Layout Modes */
     .layout-2b-right { display: none; }
-    body.mode-2b .layout-wrap { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(295px, 1fr); gap: 10px; align-items: start; }
-    body.mode-2b .layout-2b-right { display: block; position: sticky; top: 10px; }
-    body.mode-2b .bottom-dock-wrap, body.mode-2b .bottom-hist-wrap { display: none; }
+    body.mode-2b .layout-wrap { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(295px, 1fr); gap: 9px; align-items: start; }
+    body.mode-2b .layout-2b-right { display: block; position: sticky; top: 8px; }
+    body.mode-2b .bottom-hist-wrap { display: none; }
     body.mode-2c .layout-wrap { max-width: 520px; margin: 0 auto; }
     body.mode-2c .bottom-hist-wrap { display: none; }
 
     .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.48); z-index: 70; display: none; }
-    .modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); width: min(560px, 95vw); max-height: 85vh; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; z-index: 85; display: none; box-shadow: 0 20px 60px rgba(0,0,0,0.45); }
-    .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(390px, 95vw); background: var(--card); border-left: 1px solid var(--line); z-index: 80; display: none; flex-direction: column; box-shadow: -12px 0 36px rgba(0,0,0,0.35); }
-    .toast { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: #0f2e20; color: #fff; padding: 8px 14px; border-radius: 999px; font-weight: 600; font-size: 12px; z-index: 95; display: none; }
-
-    @media (max-width: 820px) {
-      body.mode-2b .layout-wrap { grid-template-columns: 1fr; }
-      .item-strip { grid-template-columns: 1fr 1fr; gap: 6px; }
-      .item-strip .is-name { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
-      .item-strip .is-del { display: none; }
-    }
+    .modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); width: min(560px, 95vw); max-height: 85vh; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 13px; padding: 13px; z-index: 85; display: none; box-shadow: 0 20px 60px rgba(0,0,0,0.45); }
+    .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(410px, 95vw); background: var(--card); border-left: 1px solid var(--line); z-index: 80; display: none; flex-direction: column; box-shadow: -12px 0 36px rgba(0,0,0,0.35); }
+    .toast { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: #0f2e20; color: #fff; padding: 7px 14px; border-radius: 999px; font-weight: 600; font-size: 11.5px; z-index: 95; display: none; }
+    @media (max-width: 820px) { body.mode-2b .layout-wrap { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body class="mode-2a">
   <div class="wrap">
-    <!-- Compact Preview Switcher -->
+    <!-- Top Switcher -->
     <header class="card topbar">
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <span class="pill pill-gold">COMPACT DESIGN 2</span>
-        <b style="font-size:14px">Estimation / Quotation</b>
-        <span style="font-size:11px;color:var(--muted)">Live Sandbox · All Modes</span>
+      <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+        <span class="pill pill-gold">ULTRA-COMPACT DESIGN 2</span>
+        <b style="font-size:13.5px">Estimation / Quotation (100% Live Parity)</b>
       </div>
       <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
-        <button id="lt-2a" class="btn btn-xs btn-primary" onclick="setLayout('2a')">2A · Compact Single</button>
-        <button id="lt-2b" class="btn btn-xs" onclick="setLayout('2b')">2B · Split Counter</button>
-        <button id="lt-2c" class="btn btn-xs" onclick="setLayout('2c')">2C · Mobile Floor</button>
-        <button class="btn btn-xs" onclick="toggleTheme()" id="themeBtn">🌙</button>
+        <button id="lt-2a" class="btn btn-primary" onclick="setLayout('2a')">2A · Compact Single</button>
+        <button id="lt-2b" class="btn" onclick="setLayout('2b')">2B · Split Counter</button>
+        <button id="lt-2c" class="btn" onclick="setLayout('2c')">2C · Mobile Floor</button>
+        <button class="btn" onclick="toggleTheme()" id="themeBtn">🌙</button>
       </div>
     </header>
 
     <div class="layout-wrap">
-      <!-- MAIN COMPACT WORKSPACE -->
-      <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+      <!-- MAIN WORKSPACE -->
+      <div style="display:flex;flex-direction:column;gap:7px;min-width:0">
 
-        <!-- 1. COMPACT CUSTOMER & RATE STRIP (1 ROW + COLLAPSIBLE MORE) -->
-        <section class="card" style="padding:9px 11px">
+        <!-- 1. COMPACT CUSTOMER + RATE HEADER -->
+        <section class="card" style="padding:8px 10px">
           <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
             <span class="pill pill-em" style="font-family:monospace" id="slipNo">EST-1048</span>
-            <input id="custName" class="inp" style="flex:1.2;min-width:130px;font-weight:700" value="Priya Ramanathan" placeholder="Customer Name" oninput="state.custName=this.value" />
-            <input id="custPhone" class="inp tabular" style="flex:0.9;min-width:110px" value="98401 22458" placeholder="Mobile / WA" oninput="state.custPhone=this.value" />
+            <input id="custName" class="inp" style="flex:1.2;min-width:125px;font-weight:700" value="Priya Ramanathan" placeholder="Customer" oninput="state.custName=this.value" />
+            <input id="custPhone" class="inp tabular" style="flex:0.85;min-width:105px" value="98401 22458" placeholder="Mobile" oninput="state.custPhone=this.value" />
             <span class="pill pill-gold tabular">22K ₹8,950 · Ag ₹112</span>
-            <button class="btn btn-xs" onclick="toggleMoreMeta()" id="moreMetaBtn">⚙ More ▾</button>
-            <button class="btn btn-xs" onclick="toggleDrawer(true)">📜 (<span class="hist-cnt">5</span>)</button>
-            <button class="btn btn-xs" onclick="newSlip()">+ New</button>
+            <button class="btn" onclick="toggleMoreMeta()" id="moreMetaBtn">⚙ Meta ▾</button>
+            <button class="btn" onclick="toggleDrawer(true)">📜 (<span class="hist-cnt">5</span>)</button>
+            <button class="btn" onclick="newSlip()">＋ New</button>
           </div>
-
-          <!-- Optional Collapsible Meta (Chit, Valid Until, 24K Rate, Salesperson) -->
-          <div id="moreMeta" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)" class="row-grid">
-            <div>
-              <label class="lbl">Customer Chit</label>
-              <select id="chitSel" class="inp" onchange="setChit(this.value)">
-                <option value="">— None —</option>
-                <option value="amt">Swarna Nidhi (₹60k)</option>
-                <option value="wt">Digi Gold (6.500g)</option>
-              </select>
-            </div>
+          <div id="moreMeta" style="display:none;margin-top:7px;padding-top:7px;border-top:1px dashed var(--line)" class="row-grid">
+            <div><label class="lbl">Customer Chit</label><select id="chitSel" class="inp" onchange="setChit(this.value)"><option value="">— None —</option><option value="amt">Swarna Nidhi (₹60k)</option><option value="wt">Digi Gold (6.500g)</option></select></div>
             <div><label class="lbl">Valid Until</label><input type="date" class="inp" value="2026-12-06" /></div>
             <div><label class="lbl">24K Base ₹/g</label><input type="number" class="inp tabular" value="9760" /></div>
-            <div><label class="lbl">Salesperson / Note</label><input class="inp" value="Karthik · Counter 1" /></div>
+            <div><label class="lbl">Sales Rep / Ref</label><input class="inp" value="Karthik · Counter 1" /></div>
           </div>
         </section>
 
-        <!-- 2. COMPACT ITEM ENTRY BAR (TAG / MANUAL / MULTI-TAG) -->
-        <section class="card" style="padding:9px 11px">
-          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:7px">
+        <!-- 2. COMPACT ENTRY MODE (TAG / MANUAL / MULTI-TAG) -->
+        <section class="card" style="padding:8px 10px">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px">
             <div class="seg" role="tablist">
               <button id="m-tag" class="active" onclick="setEntryMode('tag')">🏷 Tag</button>
               <button id="m-manual" onclick="setEntryMode('manual')">✎ Manual</button>
               <button id="m-multi" onclick="setEntryMode('multi')">📑 Multi-Tag</button>
             </div>
-            <span style="font-size:11px;color:var(--muted)" class="tabular">Items: <b id="itemCnt">3</b> · Net: <b class="sum-wt">0g</b> · Sub: <b style="color:var(--emerald-bright)" class="sum-sub">₹0</b></span>
+            <button class="btn" onclick="addBlankRow()">＋ Add Row</button>
           </div>
 
-          <!-- TAG MODE -->
-          <div id="box-tag" style="display:flex;gap:6px;flex-wrap:wrap">
-            <select id="tagSelect" class="inp" style="flex:1;min-width:180px">
+          <div id="box-tag" style="display:flex;gap:5px;flex-wrap:wrap">
+            <select id="tagSelect" class="inp" style="flex:1;min-width:170px">
               <option value="GL-22K-0501">GL-22K-0501 · 22K Peacock Necklace (22.400g)</option>
               <option value="GL-22K-0502">GL-22K-0502 · 22K Bridal Bangle Pair (18.850g)</option>
               <option value="GL-22K-0503">GL-22K-0503 · 22K Casting Ring (4.120g)</option>
               <option value="GL-SLV-0201">GL-SLV-0201 · Silver Kolusu Pair (46.500g)</option>
               <option value="GL-18K-0110">GL-18K-0110 · 18K Diamond Pendant (3.250g)</option>
             </select>
-            <button class="btn btn-xs" onclick="toast('📷 Camera QR Scanner opened!')">▣ Scan</button>
-            <button class="btn btn-xs btn-primary" onclick="addSelectedTag()">＋ Add</button>
+            <button class="btn" onclick="toast('📷 Camera QR Scanner opened!')">▣</button>
+            <button class="btn btn-primary" onclick="addSelectedTag()">＋ Add Tag</button>
           </div>
 
-          <!-- MANUAL MODE (SUPER COMPACT) -->
           <div id="box-manual" style="display:none">
             <div class="row-grid">
               <div><label class="lbl">Metal</label><select id="manMetal" class="inp" onchange="onManualMetal()"><option value="Gold">Gold</option><option value="Silver">Silver</option><option value="Platinum">Platinum</option></select></div>
@@ -191,69 +184,104 @@
               <div><label class="lbl">Product *</label><input id="manProd" class="inp" value="22K Fancy Stud" /></div>
               <div><label class="lbl">HUID</label><input id="manHuid" class="inp" placeholder="Optional" /></div>
               <div><label class="lbl">Gross g</label><input id="manGross" type="number" step="0.001" value="4.250" class="inp tabular" /></div>
-              <div><label class="lbl">Stone g / ₹</label><div class="flex-inp"><input id="manStoneWt" type="number" step="0.001" value="0.15" class="inp tabular" title="Stone Wt" /><input id="manStoneAmt" type="number" value="450" class="inp tabular" title="Stone Amt ₹" /></div></div>
+              <div><label class="lbl">Stone g / ₹</label><div class="flex-inp"><input id="manStoneWt" type="number" step="0.001" value="0.15" class="inp tabular" /><input id="manStoneAmt" type="number" value="450" class="inp tabular" /></div></div>
               <div><label class="lbl">Wastage</label><div class="flex-inp"><select id="manWstMode"><option value="%">%</option><option value="g">g</option></select><input id="manWst" type="number" step="0.1" value="10" class="inp tabular" /></div></div>
               <div><label class="lbl">Making</label><div class="flex-inp"><select id="manMcMode"><option value="/pc">/pc</option><option value="/g">/g</option><option value="Fix">Fix</option></select><input id="manMc" type="number" value="650" class="inp tabular" /></div></div>
               <div><label class="lbl">Rate ₹/g</label><input id="manRate" type="number" value="8950" class="inp tabular" /></div>
-              <div style="display:flex;align-items:end"><button class="btn btn-primary" style="width:100%;height:30px" onclick="addManualItem()">＋ Add Item</button></div>
+              <div style="display:flex;align-items:end"><button class="btn btn-primary" style="width:100%;height:27px" onclick="addManualItem()">＋ Add</button></div>
             </div>
           </div>
 
-          <!-- MULTI-TAG MODE -->
           <div id="box-multi" style="display:none;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-            <span style="font-size:12px;color:var(--muted)">Pick multiple stock tags at once and insert in 1 click.</span>
-            <button class="btn btn-xs btn-primary" onclick="openMultiModal()">📑 Select Multiple Tags (5)</button>
+            <span style="color:var(--muted)">Select multiple tags from stock and add all at once.</span>
+            <button class="btn btn-primary" onclick="openMultiModal()">📑 Browse &amp; Select Tags (5)</button>
           </div>
         </section>
 
-        <!-- 3. COMPACT ORNAMENT ITEMS LIST -->
-        <section class="card" style="padding:9px 11px">
-          <div id="itemList" class="item-list"></div>
+        <!-- 3. ULTRA-COMPACT QUOTATION ITEMS TABLE -->
+        <section class="card" style="overflow:hidden">
+          <div class="tbl-wrap">
+            <table class="tabular">
+              <thead>
+                <tr>
+                  <th style="width:24px">#</th>
+                  <th>Item / Tag · Metal</th>
+                  <th class="r">Gross g</th>
+                  <th class="r">Stone g</th>
+                  <th class="r">Net g</th>
+                  <th class="r">Wst</th>
+                  <th class="r">MC ₹</th>
+                  <th class="r">Rate ₹/g</th>
+                  <th class="r">Amount ₹</th>
+                  <th class="c" style="width:28px"></th>
+                </tr>
+              </thead>
+              <tbody id="itemsTbody"></tbody>
+              <tfoot>
+                <tr class="tfoot-row">
+                  <td colspan="2">Totals · <span id="itemCnt">3</span> item(s)</td>
+                  <td class="r" id="totGross">0.000g</td>
+                  <td class="r" id="totStone">0.000g</td>
+                  <td class="r sum-wt">0.000g</td>
+                  <td colspan="3"></td>
+                  <td class="r sum-sub" style="color:var(--emerald-bright)">₹0</td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
         </section>
 
-        <!-- 4. COMPACT 1-CLICK ADJUSTMENT PILLS (OPEN ONE AT A TIME) -->
-        <section class="card" style="padding:9px 11px">
+        <!-- 4. ADJUSTMENTS + MULTI-ITEM OLD GOLD (WITH FULL EDIT!) -->
+        <section class="card" style="padding:8px 10px">
           <div class="adj-bar">
-            <button id="p-og" class="adj-pill has" onclick="openAdj('og')">🪙 Old Gold <b class="sum-og-pos">₹0</b> ▾</button>
-            <button id="p-sr" class="adj-pill" onclick="openAdj('sr')">↩ Return <b class="sum-sr-pos">₹0</b> ▾</button>
-            <button id="p-chit" class="adj-pill" onclick="openAdj('chit')">💎 Chit <b class="sum-chit-pos">₹0</b> ▾</button>
+            <button id="p-og" class="adj-pill has" onclick="openAdj('og')">🪙 Old Gold (<b class="sum-og-pos">₹0</b>) ▾</button>
+            <button id="p-sr" class="adj-pill" onclick="openAdj('sr')">↩ Sales Return (<b class="sum-sr-pos">₹0</b>) ▾</button>
+            <button id="p-chit" class="adj-pill" onclick="openAdj('chit')">💎 Chit (<b class="sum-chit-pos">₹0</b>) ▾</button>
             <button id="p-gst" class="adj-pill on" onclick="toggleGst()">GST 3%: <b id="gstLbl">ON</b></button>
-            <button id="p-adv" class="adj-pill" onclick="openAdj('adv')">💰 Adv <b class="sum-adv-pos">₹0</b> ▾</button>
-            <button id="p-disc" class="adj-pill has" onclick="openAdj('disc')">🏷️ Disc <b class="sum-disc-pos">₹500</b> ▾</button>
+            <button id="p-disc" class="adj-pill has" onclick="openAdj('disc')">🏷️ Disc (<b class="sum-disc-pos">₹500</b>) / Round ▾</button>
           </div>
 
-          <!-- Drawer: Old Gold -->
-          <div id="d-og" class="adj-drawer og" style="display:none">
+          <!-- Old Gold Drawer WITH EDIT / SAVE / CLEAR / ADD ITEM -->
+          <div id="d-og" class="adj-drawer og" style="display:block">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px">
+              <div><b style="color:var(--amber-ink)">🪙 Old Gold Exchange</b> <span id="ogEditBadge" class="pill pill-em" style="display:none">Editing Item</span></div>
+              <span style="font-size:11px;color:var(--muted)" class="tabular">Purchase (<b class="sum-purch">₹0</b>) − Old Gold (<b class="sum-og-pos" style="color:var(--amber-ink)">₹0</b>) = <b class="sum-net" style="color:var(--emerald-bright)">₹0</b></span>
+            </div>
             <div class="row-grid">
-              <div><label class="lbl">Type</label><select id="ogType" class="inp"><option>Old Gold</option><option>Old Silver</option><option>18K Old</option></select></div>
-              <div><label class="lbl">Wt (g)</label><input id="ogWt" type="number" step="0.001" value="5.100" class="inp tabular" oninput="recalcOg()" /></div>
+              <div><label class="lbl">Type</label><select id="ogType" class="inp"><option>Old Gold</option><option>Old Silver</option><option>18K Old Gold</option></select></div>
+              <div><label class="lbl">Weight (g)</label><input id="ogWt" type="number" step="0.001" value="5.100" class="inp tabular" oninput="recalcOg()" /></div>
               <div><label class="lbl">Less</label><div class="flex-inp"><select id="ogLT" onchange="recalcOg()"><option value="g">g</option><option value="%">%</option></select><input id="ogLess" type="number" step="0.001" value="0.200" class="inp tabular" oninput="recalcOg()" /></div></div>
-              <div><label class="lbl">Net g</label><input id="ogNet" readonly class="inp tabular" value="4.900" /></div>
+              <div><label class="lbl">Net Wt</label><input id="ogNet" readonly class="inp tabular" value="4.900" /></div>
               <div><label class="lbl">Pure ₹/g</label><input id="ogPure" type="number" value="9760" class="inp tabular" oninput="recalcOg()" /></div>
               <div><label class="lbl">Touch %</label><input id="ogTouch" type="number" step="0.1" value="91.6" class="inp tabular" oninput="recalcOg()" /></div>
-              <div><label class="lbl">Amt ₹</label><input id="ogAmt" readonly class="inp tabular" style="font-weight:800;color:var(--amber-ink)" value="43806" /></div>
-              <div><label class="lbl">Remark</label><input id="ogRem" class="inp" value="Old 22K Chain" /></div>
-              <div style="display:flex;align-items:end"><button class="btn btn-gold" style="width:100%;height:30px" onclick="saveOg()">＋ Save OG</button></div>
+              <div><label class="lbl">Rate ₹/g</label><input id="ogRate" readonly class="inp tabular" value="8940" /></div>
+              <div><label class="lbl">Amount ₹</label><input id="ogAmt" readonly class="inp tabular" style="font-weight:800;color:var(--amber-ink)" value="43806" /></div>
+              <div><label class="lbl">Remarks</label><input id="ogRem" class="inp" value="Old 22K Chain" /></div>
             </div>
-            <div id="ogSaved" style="margin-top:7px;display:flex;gap:5px;flex-wrap:wrap"></div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px">
+              <button class="btn btn-primary" onclick="saveOg()" id="ogSaveBtn">💾 Save Old Gold</button>
+              <button class="btn" onclick="clearOgForm()">✕ Clear</button>
+              <button class="btn btn-gold" onclick="clearOgForm();toast('Enter new Old Gold item & click Save')">＋ Add Another</button>
+            </div>
+            <!-- Saved Old Gold Items Table with EDIT + DELETE -->
+            <div id="ogSavedWrap" style="margin-top:7px"></div>
           </div>
 
-          <!-- Drawer: Sales Return -->
           <div id="d-sr" class="adj-drawer" style="display:none">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-              <span><b>Sales Return Credit ₹</b></span>
-              <div style="display:flex;gap:6px;align-items:center">
+              <b>↩ Sales Return Credit ₹</b>
+              <div style="display:flex;gap:5px">
                 <input id="srAmt" type="number" class="inp tabular" style="width:110px" value="0" oninput="state.salesReturn=parseFloat(this.value)||0;render()" />
-                <button class="btn btn-xs" onclick="document.getElementById('srAmt').value=8500;state.salesReturn=8500;render()">Demo ₹8,500</button>
+                <button class="btn" onclick="document.getElementById('srAmt').value=8500;state.salesReturn=8500;render()">Demo ₹8,500</button>
               </div>
             </div>
           </div>
 
-          <!-- Drawer: Chit -->
           <div id="d-chit" class="adj-drawer" style="display:none">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-              <span><b>Map Customer Chit Plan</b></span>
-              <select class="inp" style="width:230px" onchange="setChit(this.value)">
+              <b>💎 Customer Chit Deduction</b>
+              <select class="inp" style="width:235px" onchange="setChit(this.value)">
                 <option value="">— No Chit —</option>
                 <option value="amt">Swarna Nidhi (₹55k + ₹5k Bonus = ₹60,000)</option>
                 <option value="wt">Digi Gold Weight (6.500g = ₹58,175)</option>
@@ -261,124 +289,140 @@
             </div>
           </div>
 
-          <!-- Drawer: Advance -->
-          <div id="d-adv" class="adj-drawer" style="display:none">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-              <span><b>Customer Advance Deduction ₹</b></span>
-              <input id="advAmt" type="number" class="inp tabular" style="width:120px" value="0" oninput="state.advance=parseFloat(this.value)||0;render()" />
-            </div>
-          </div>
-
-          <!-- Drawer: Discount & Round Off -->
           <div id="d-disc" class="adj-drawer" style="display:none">
             <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:end">
-              <div style="width:110px"><label class="lbl">Discount ₹</label><input id="discAmt" type="number" class="inp tabular" value="500" oninput="state.discount=parseFloat(this.value)||0;render()" /></div>
-              <div style="width:155px"><label class="lbl">Round Off</label><select class="inp" onchange="state.roundMode=this.value;render()"><option value="none">No round off</option><option value="down">Round down (₹10)</option><option value="up">Round up (₹10)</option></select></div>
-              <button class="btn btn-xs" style="height:30px" onclick="useRemDisc()">Use Remaining ₹</button>
+              <div style="width:105px"><label class="lbl">Discount ₹</label><input id="discAmt" type="number" class="inp tabular" value="500" oninput="state.discount=parseFloat(this.value)||0;render()" /></div>
+              <div style="width:145px"><label class="lbl">Round Off</label><select class="inp" onchange="state.roundMode=this.value;render()"><option value="none">No round off</option><option value="down">Round down (₹10)</option><option value="up">Round up (₹10)</option></select></div>
+              <button class="btn" style="height:27px" onclick="useRemDisc()">Use Remaining ₹</button>
             </div>
           </div>
         </section>
 
-        <!-- 5. COMPACT BOTTOM DOCK (2A & 2C) -->
-        <div class="bottom-dock-wrap gold-grad dock tabular">
-          <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
-            <div>
-              <div style="font-size:10px;text-transform:uppercase;color:#a7f3d0">Net Payable</div>
-              <div style="font-size:21px;font-weight:800;line-height:1.1" class="sum-net">₹0</div>
-            </div>
-            <div style="border-left:1px solid rgba(255,255,255,.22);padding-left:12px;font-size:11px;color:#d1fae5">
-              <div>Sub <b class="sum-sub">₹0</b> · GST <b class="sum-gst">₹0</b></div>
-              <div>Deductions <b class="sum-ded">− ₹0</b></div>
+        <!-- 5. PAYMENT RECEIVED (SPLIT COLLECTIONS) + NOTES + FULL PUBLISHED TOTALS + BALANCE BAR -->
+        <section class="card" style="padding:9px 11px">
+          <!-- Payment Received Header -->
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px">
+            <b>💵 Payment Received</b>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap" class="tabular">
+              <span>Total: <b class="sum-net">₹0</b></span>
+              <span style="color:var(--muted)">|</span>
+              <span>Paid: <b class="sum-paid" style="color:var(--emerald-bright)">₹0</b></span>
+              <button class="btn" onclick="addPaymentRow()">＋ Split</button>
             </div>
           </div>
-          <div style="display:flex;gap:5px;flex-wrap:wrap">
-            <button class="btn btn-xs" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.3)" onclick="openThermal()">🖨 80mm</button>
-            <button class="btn btn-xs" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.3)" onclick="toast('A4 PDF ready!')">📄 A4</button>
-            <button class="btn btn-xs btn-wa" onclick="toast('WhatsApp ready!')">💬 WA</button>
-            <button class="btn btn-xs btn-gold" onclick="saveSlip()">💾 Save</button>
-            <button class="btn btn-xs" style="background:#fff;color:#0f2e20;border-color:#fff;font-weight:800" onclick="convertActive()">⚡ Sale</button>
-          </div>
-        </div>
+          <div id="payRows" style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px"></div>
+          <div id="changeDue" style="display:none;padding:4px 8px;margin-bottom:7px;border-radius:6px;background:rgba(5,150,105,.12);color:var(--emerald-bright);font-weight:700" class="tabular"></div>
 
-        <!-- 6. COMPACT HISTORY LIST (2A) -->
-        <section class="bottom-hist-wrap card">
-          <div style="padding:8px 11px;background:var(--sub);border-bottom:1px solid var(--line);border-radius:12px 12px 0 0;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px">
-            <div style="display:flex;gap:6px;align-items:center"><b>Recent Estimations</b><span class="pill pill-em hist-cnt">5</span></div>
-            <div style="display:flex;gap:5px;flex-wrap:wrap">
-              <input type="search" class="inp h-search" style="width:170px;height:26px" placeholder="Search EST #, customer…" oninput="setHSearch(this.value)" />
-              <button class="btn btn-xs hf-b btn-primary" data-f="All" onclick="setHFilter('All')">All</button>
-              <button class="btn btn-xs hf-b" data-f="Pending" onclick="setHFilter('Pending')">Pending</button>
-              <button class="btn btn-xs hf-b" data-f="Converted" onclick="setHFilter('Converted')">Converted</button>
+          <!-- Quotation Notes -->
+          <div style="margin-bottom:8px">
+            <input class="inp" placeholder="Quotation Notes / Terms (e.g. Rate valid 48 hrs. Subject to physical verification of old gold.)" value="Rate valid for 48 hours." />
+          </div>
+
+          <!-- Exact Published ERP Summary Totals Grid -->
+          <div class="totals-grid tabular">
+            <div><span class="tk">Items Subtotal</span><span class="tv sum-sub">₹0</span></div>
+            <div><span class="tk">Discount</span><span class="tv sum-disc" style="color:var(--muted)">₹0</span></div>
+            <div><span class="tk">GST Tax (3%)</span><span class="tv sum-gst">₹0</span></div>
+            <div><span class="tk">Purchase Value</span><span class="tv sum-purch">₹0</span></div>
+            <div><span class="tk">Old Gold Credit</span><span class="tv sum-og" style="color:var(--amber-ink)">₹0</span></div>
+            <div id="totSrBox" style="display:none"><span class="tk">Sales Return</span><span class="tv sum-sr" style="color:#0f766e">₹0</span></div>
+            <div id="totChitBox" style="display:none"><span class="tk">Chit Less</span><span class="tv sum-chit" style="color:var(--emerald-bright)">₹0</span></div>
+            <div><span class="tk">Net Estimate Payable</span><span class="tv sum-net" style="color:var(--emerald-bright)">₹0</span></div>
+            <div><span class="tk">💵 Collected</span><span class="tv sum-paid" style="color:#15803d">₹0</span></div>
+          </div>
+
+          <!-- Exact Published Balance Bar + Action Icons -->
+          <div id="balBar" class="bal-bar tabular">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <b id="balTitle" style="color:var(--amber-ink)">⚖️ BALANCE TO PAY</b>
+              <span>Net: <b class="sum-net">₹0</b></span>
+              <span>| Paid: <b class="sum-paid">₹0</b></span>
+              <span>| Remaining: <b id="balRem" style="font-size:14px;color:var(--amber-ink)">₹0</b></span>
+            </div>
+            <div style="display:flex;gap:5px;align-items:center">
+              <button class="act-dot act-view" title="80mm Thermal Preview" onclick="openThermal()">🖨</button>
+              <button class="act-dot act-wa" title="WhatsApp Customer" onclick="toast('WhatsApp Estimate PDF ready!')">💬</button>
+              <button class="act-dot act-conv" title="Convert to Sales Bill" onclick="convertActive()">⚡</button>
+              <button class="btn btn-primary" onclick="saveSlip()">💾 Save Quotation</button>
             </div>
           </div>
-          <div id="hist2A"></div>
+        </section>
+
+        <!-- 6. EXACT PUBLISHED QUOTATION HISTORY TABLE (2A) -->
+        <section class="bottom-hist-wrap card" style="overflow:hidden">
+          <div style="padding:7px 10px;background:var(--sub);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px">
+            <div style="display:flex;gap:6px;align-items:center"><b>Quotation History · <span class="hist-cnt">5</span></b><span style="color:var(--muted);font-size:11px">Saved estimates</span></div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap">
+              <input type="search" class="inp h-search" style="width:170px;height:25px" placeholder="Search Quote #, customer…" oninput="setHSearch(this.value)" />
+              <button class="btn hf-b btn-primary" data-f="All" onclick="setHFilter('All')">All</button>
+              <button class="btn hf-b" data-f="Pending" onclick="setHFilter('Pending')">Draft</button>
+              <button class="btn hf-b" data-f="Converted" onclick="setHFilter('Converted')">Converted</button>
+            </div>
+          </div>
+          <div class="tbl-wrap">
+            <table class="tabular">
+              <thead>
+                <tr><th>Quote #</th><th>Date</th><th>Customer</th><th>Items</th><th class="r">Amount</th><th class="c">Status</th><th class="r">Actions</th></tr>
+              </thead>
+              <tbody id="histTableBody"></tbody>
+              <tfoot id="histTableFoot"></tfoot>
+            </table>
+          </div>
         </section>
       </div>
 
       <!-- RIGHT STICKY RAIL (2B SPLIT COUNTER) -->
-      <aside class="layout-2b-right card" style="padding:11px">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px">
+      <aside class="layout-2b-right card" style="padding:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
           <div class="seg">
             <button id="rb-1" class="active" onclick="switchRail(1)">Summary</button>
             <button id="rb-2" onclick="switchRail(2)">History (<span class="hist-cnt">5</span>)</button>
           </div>
         </div>
-        <div id="rail1" class="tabular" style="display:flex;flex-direction:column;gap:6px;font-size:12px">
+        <div id="rail1" class="tabular" style="display:flex;flex-direction:column;gap:5px">
           <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Items Subtotal</span><b class="sum-sub">₹0</b></div>
-          <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">GST 3%</span><b class="sum-gst">₹0</b></div>
-          <div style="display:flex;justify-content:space-between;color:var(--amber-ink)"><span>Old Gold</span><b class="sum-og">− ₹0</b></div>
-          <div style="display:flex;justify-content:space-between;color:var(--emerald-bright)"><span>Chit / Ret / Adv / Disc</span><b class="sum-other">− ₹0</b></div>
-          <div class="gold-grad" style="border-radius:11px;padding:10px 12px;margin:3px 0">
-            <div style="font-size:10px;color:#a7f3d0;text-transform:uppercase">Net Payable (<span class="sum-wt">0g</span>)</div>
-            <div style="font-size:20px;font-weight:800" class="sum-net">₹0</div>
+          <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Discount</span><b class="sum-disc">₹0</b></div>
+          <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">GST (3%)</span><b class="sum-gst">₹0</b></div>
+          <div style="display:flex;justify-content:space-between"><span><b>Purchase Value</b></span><b class="sum-purch">₹0</b></div>
+          <div style="display:flex;justify-content:space-between;color:var(--amber-ink)"><span>Old Gold Credit</span><b class="sum-og">₹0</b></div>
+          <div style="display:flex;justify-content:space-between;color:var(--emerald-bright)"><span>Paid Collected</span><b class="sum-paid">₹0</b></div>
+          <div class="gold-grad" style="border-radius:10px;padding:9px 11px;margin:3px 0">
+            <div style="font-size:10px;color:#a7f3d0;text-transform:uppercase">Net Estimate Payable</div>
+            <div style="font-size:19px;font-weight:800" class="sum-net">₹0</div>
           </div>
-          <button class="btn btn-primary" style="width:100%" onclick="saveSlip()">💾 Save Estimation</button>
+          <button class="btn btn-primary" style="width:100%" onclick="saveSlip()">💾 Save Quotation</button>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
-            <button class="btn btn-xs" onclick="openThermal()">🖨 80mm</button>
-            <button class="btn btn-xs" onclick="toast('A4 PDF ready!')">📄 A4 PDF</button>
-            <button class="btn btn-xs btn-wa" onclick="toast('WhatsApp ready!')">💬 WA</button>
-            <button class="btn btn-xs btn-gold" onclick="convertActive()">⚡ Sale</button>
+            <button class="btn" onclick="openThermal()">🖨 80mm</button>
+            <button class="btn btn-wa" onclick="toast('WhatsApp ready!')">💬 WA</button>
           </div>
+          <button class="btn btn-gold" style="width:100%" onclick="convertActive()">⚡ Convert to Sale</button>
         </div>
         <div id="rail2" style="display:none;flex-direction:column;gap:6px">
-          <input type="search" class="inp h-search" style="height:28px" placeholder="Search EST #, customer…" oninput="setHSearch(this.value)" />
-          <div id="hist2B" style="max-height:420px;overflow-y:auto"></div>
+          <input type="search" class="inp h-search" placeholder="Search Quote #, customer…" oninput="setHSearch(this.value)" />
+          <div id="histRailList" style="max-height:430px;overflow-y:auto"></div>
         </div>
       </aside>
     </div>
   </div>
 
-  <!-- Modals & Drawer -->
+  <!-- Backdrop, Multi-Tag Modal, History Drawer, Thermal Modal -->
   <div id="backdrop" class="backdrop" onclick="closeModals()"></div>
   <div id="multiModal" class="modal">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-      <b>📑 Select Multiple Stock Tags</b>
-      <button class="btn btn-xs" onclick="closeModals()">✕</button>
-    </div>
-    <div id="multiRows" style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px"></div>
-    <div style="text-align:right"><button class="btn btn-xs btn-primary" onclick="applyMultiTags()">＋ Add Selected</button></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>📑 Multi-Tag Selector</b><button class="btn" onclick="closeModals()">✕</button></div>
+    <div id="multiRows" style="display:flex;flex-direction:column;gap:5px;margin-bottom:10px"></div>
+    <div style="text-align:right"><button class="btn btn-primary" onclick="applyMultiTags()">＋ Add Selected</button></div>
   </div>
-
   <aside id="drawer" class="drawer">
-    <div style="padding:10px 12px;background:var(--sub);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center">
-      <b>Estimation History</b>
-      <button class="btn btn-xs" onclick="closeModals()">✕</button>
-    </div>
-    <div style="padding:8px 10px;border-bottom:1px solid var(--line)"><input type="search" class="inp h-search" placeholder="Search EST #, customer…" oninput="setHSearch(this.value)" /></div>
-    <div id="histDrawer" style="flex:1;overflow-y:auto"></div>
+    <div style="padding:9px 11px;background:var(--sub);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center"><b>Quotation History</b><button class="btn" onclick="closeModals()">✕</button></div>
+    <div style="padding:7px 9px;border-bottom:1px solid var(--line)"><input type="search" class="inp h-search" placeholder="Search Quote #, customer…" oninput="setHSearch(this.value)" /></div>
+    <div id="histDrawerList" style="flex:1;overflow-y:auto"></div>
   </aside>
-
   <div id="thermalModal" class="modal" style="width:min(340px,94vw);background:#fff;color:#000;font-family:monospace">
-    <div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:6px;margin-bottom:6px">
-      <b>SRI RENUGA JEWELLERY</b><br><small id="thMeta"></small>
-    </div>
+    <div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:6px;margin-bottom:6px"><b>SRI RENUGA JEWELLERY</b><br><small id="thMeta"></small></div>
     <div id="thBody" style="font-size:11.5px;line-height:1.55"></div>
-    <div style="border-top:1px dashed #000;margin-top:6px;padding-top:6px;display:flex;justify-content:space-between;font-weight:700;font-size:13.5px">
-      <span>NET PAYABLE</span><span id="thNet"></span>
-    </div>
-    <div style="margin-top:10px;text-align:right"><button class="btn btn-xs btn-primary" onclick="closeModals()">Close</button></div>
+    <div style="border-top:1px dashed #000;margin-top:6px;padding-top:6px;display:flex;justify-content:space-between;font-weight:700;font-size:13px"><span>NET PAYABLE</span><span id="thNet"></span></div>
+    <div style="margin-top:9px;text-align:right"><button class="btn btn-primary" onclick="closeModals()">Close</button></div>
   </div>
-
   <div id="toast" class="toast"></div>
 
   <script>
@@ -390,33 +434,35 @@
       { tag: 'GL-18K-0110', name: '18K Diamond Pendant', metal: 'Gold', purity: 75.0, huid: 'D7Q1W9', gross: 3.250, stoneWt: 0.450, stoneAmt: 14500, wst: 14, wstMode: '%', mc: 1500, mcMode: '/pc', rate: 7350 }
     ];
 
-    const historyData = [
-      { no: 'EST-1048', time: '11:42 AM', customer: 'Priya Ramanathan', phone: '98401 22458', status: 'Pending', items: [
+    let historyData = [
+      { no: 'EST-1048', date: '2026-12-04 11:42', customer: 'Priya Ramanathan', phone: '98401 22458', status: 'Draft', items: [
         { id: 1, tag: 'GL-22K-0184', name: '22K Kemp Haram', metal: 'Gold', purity: 91.6, huid: 'H7K2P9', gross: 18.850, stoneWt: 0.400, stoneAmt: 1200, wst: 12, wstMode: '%', mc: 1800, mcMode: '/pc', rate: 8950 },
         { id: 2, tag: 'GL-22K-0291', name: '22K Antique Jhumka', metal: 'Gold', purity: 91.6, huid: 'M3R8L1', gross: 6.200, stoneWt: 0, stoneAmt: 0, wst: 10, wstMode: '%', mc: 850, mcMode: '/pc', rate: 8950 },
         { id: 3, tag: 'GL-SLV-0042', name: 'Silver Kolusu Pair', metal: 'Silver', purity: 92.5, huid: '', gross: 42.000, stoneWt: 0, stoneAmt: 0, wst: 8, wstMode: '%', mc: 350, mcMode: '/pc', rate: 112 }
       ]},
-      { no: 'EST-1047', time: '10:55 AM', customer: 'Lakshmi Narayanan', phone: '94432 88109', status: 'Converted', items: [
+      { no: 'EST-1047', date: '2026-12-04 10:55', customer: 'Lakshmi Narayanan', phone: '94432 88109', status: 'Converted', items: [
         { id: 11, tag: 'GL-22K-0402', name: '22K CNC Bangles (4 Pcs)', metal: 'Gold', purity: 91.6, huid: 'B8N4V2', gross: 24.200, stoneWt: 0, stoneAmt: 0, wst: 11, wstMode: '%', mc: 2200, mcMode: '/pc', rate: 8950 }
       ]},
-      { no: 'EST-1046', time: '10:18 AM', customer: 'Anitha Sundaram', phone: '97890 44120', status: 'Pending', items: [
+      { no: 'EST-1046', date: '2026-12-04 10:18', customer: 'Anitha Sundaram', phone: '97890 44120', status: 'Draft', items: [
         { id: 21, tag: 'GL-SLV-0105', name: 'Silver Kamakshi Lamp', metal: 'Silver', purity: 92.5, huid: '', gross: 85.000, stoneWt: 0, stoneAmt: 0, wst: 10, wstMode: '%', mc: 650, mcMode: '/pc', rate: 112 },
         { id: 22, tag: 'GL-22K-0519', name: '22K Baby Ring', metal: 'Gold', purity: 91.6, huid: 'C2F9J6', gross: 1.650, stoneWt: 0, stoneAmt: 0, wst: 12, wstMode: '%', mc: 300, mcMode: '/pc', rate: 8950 }
       ]},
-      { no: 'EST-1045', time: 'Yesterday', customer: 'Senthil Kumar', phone: '98940 77321', status: 'Converted', items: [
+      { no: 'EST-1045', date: '2026-12-03 18:30', customer: 'Senthil Kumar', phone: '98940 77321', status: 'Converted', items: [
         { id: 31, tag: 'GL-22K-0092', name: '22K Mugappu Chain', metal: 'Gold', purity: 91.6, huid: 'P1W6T3', gross: 16.000, stoneWt: 0, stoneAmt: 0, wst: 10, wstMode: '%', mc: 1200, mcMode: '/pc', rate: 8920 }
       ]},
-      { no: 'EST-1044', time: 'Yesterday', customer: 'Deepa Krishnan', phone: '99402 11908', status: 'Pending', items: [
+      { no: 'EST-1044', date: '2026-12-03 16:12', customer: 'Deepa Krishnan', phone: '99402 11908', status: 'Draft', items: [
         { id: 41, tag: 'GL-22K-0311', name: '22K Kasu Mala', metal: 'Gold', purity: 91.6, huid: 'Q9E3Z8', gross: 32.500, stoneWt: 0, stoneAmt: 0, wst: 14, wstMode: '%', mc: 3200, mcMode: '/pc', rate: 8920 }
       ]}
     ];
 
     const state = {
       slipNo: historyData[0].no, custName: historyData[0].customer, custPhone: historyData[0].phone,
-      chitType: '', gst: true, discount: 500, roundMode: 'none', salesReturn: 0, advance: 0,
-      oldGolds: [{ id: 1, net: 4.900, amt: 43806, rem: 'Old 22K Chain' }],
+      chitType: '', gst: true, discount: 500, roundMode: 'none', salesReturn: 0,
+      oldGolds: [{ id: 1, type: 'Old Gold', wt: 5.100, lessType: 'g', less: 0.200, net: 4.900, pure: 9760, touch: 91.6, rate: 8940, amt: 43806, rem: 'Old 22K Chain' }],
+      ogEditId: null,
+      payments: [{ id: 1, amt: 50000, method: 'UPI', ref: 'UPI-88421' }],
       items: JSON.parse(JSON.stringify(historyData[0].items)),
-      openAdj: '', hSearch: '', hFilter: 'All'
+      openAdj: 'og', hSearch: '', hFilter: 'All'
     };
 
     const inr = v => '₹' + Math.round(v).toLocaleString('en-IN');
@@ -431,33 +477,24 @@
 
     function toast(m) { const e = document.getElementById('toast'); e.textContent = m; e.style.display = 'block'; clearTimeout(window.__t); window.__t = setTimeout(() => e.style.display = 'none', 2400); }
     function toggleTheme() { const h = document.documentElement, d = h.getAttribute('data-theme') !== 'dark'; h.setAttribute('data-theme', d ? 'dark' : 'light'); document.getElementById('themeBtn').textContent = d ? '☀' : '🌙'; }
-    function setLayout(m) { document.body.className = 'mode-' + m; ['2a','2b','2c'].forEach(k => document.getElementById('lt-' + k).className = k === m ? 'btn btn-xs btn-primary' : 'btn btn-xs'); }
+    function setLayout(m) { document.body.className = 'mode-' + m; ['2a','2b','2c'].forEach(k => document.getElementById('lt-' + k).className = k === m ? 'btn btn-primary' : 'btn'); }
     function switchRail(n) { document.getElementById('rail1').style.display = n === 1 ? 'flex' : 'none'; document.getElementById('rail2').style.display = n === 2 ? 'flex' : 'none'; document.getElementById('rb-1').className = n === 1 ? 'active' : ''; document.getElementById('rb-2').className = n === 2 ? 'active' : ''; }
-    function toggleMoreMeta() { const el = document.getElementById('moreMeta'); const on = el.style.display === 'none'; el.style.display = on ? 'grid' : 'none'; document.getElementById('moreMetaBtn').textContent = on ? '⚙ More ▲' : '⚙ More ▾'; }
+    function toggleMoreMeta() { const el = document.getElementById('moreMeta'); const on = el.style.display === 'none'; el.style.display = on ? 'grid' : 'none'; document.getElementById('moreMetaBtn').textContent = on ? '⚙ Meta ▲' : '⚙ Meta ▾'; }
 
-    function setEntryMode(mode) {
-      ['tag','manual','multi'].forEach(k => {
-        document.getElementById('m-' + k).className = k === mode ? 'active' : '';
-        document.getElementById('box-' + k).style.display = k === mode ? (k === 'manual' ? 'block' : 'flex') : 'none';
-      });
-    }
-
-    function openAdj(key) {
-      state.openAdj = state.openAdj === key ? '' : key;
-      ['og','sr','chit','adv','disc'].forEach(k => document.getElementById('d-' + k).style.display = state.openAdj === k ? 'block' : 'none');
-    }
-
+    function setEntryMode(mode) { ['tag','manual','multi'].forEach(k => { document.getElementById('m-' + k).className = k === mode ? 'active' : ''; document.getElementById('box-' + k).style.display = k === mode ? (k === 'manual' ? 'block' : 'flex') : 'none'; }); }
+    function openAdj(key) { state.openAdj = state.openAdj === key ? '' : key; ['og','sr','chit','disc'].forEach(k => document.getElementById('d-' + k).style.display = state.openAdj === k ? 'block' : 'none'); }
     function toggleGst() { state.gst = !state.gst; document.getElementById('gstLbl').textContent = state.gst ? 'ON' : 'OFF'; document.getElementById('p-gst').classList.toggle('on', state.gst); render(); }
-    function setChit(v) { state.chitType = v; render(); toast(v ? 'Chit deduction applied!' : 'Chit cleared'); }
+    function setChit(v) { state.chitType = v; render(); toast(v ? 'Chit deduction linked!' : 'Chit removed'); }
     function onManualMetal() { const m = document.getElementById('manMetal').value; document.getElementById('manPurity').value = m === 'Silver' ? 92.5 : m === 'Platinum' ? 95 : 91.6; document.getElementById('manRate').value = m === 'Silver' ? 112 : m === 'Platinum' ? 3850 : 8950; }
     function addSelectedTag() { const t = stockTags.find(x => x.tag === document.getElementById('tagSelect').value); if (!t) return; state.items.push({ ...t, id: Date.now() }); render(); toast('Added ' + t.tag); }
+    function addBlankRow() { state.items.push({ id: Date.now(), tag: 'MANUAL', name: 'New Ornament', metal: 'Gold', purity: 91.6, huid: '', gross: 2.000, stoneWt: 0, stoneAmt: 0, wst: 10, wstMode: '%', mc: 300, mcMode: '/pc', rate: 8950 }); render(); }
     function addManualItem() {
       const name = document.getElementById('manProd').value.trim() || 'Manual Item';
       state.items.push({ id: Date.now(), tag: 'MANUAL', name, metal: document.getElementById('manMetal').value, purity: parseFloat(document.getElementById('manPurity').value) || 91.6, huid: document.getElementById('manHuid').value.trim(), gross: parseFloat(document.getElementById('manGross').value) || 0, stoneWt: parseFloat(document.getElementById('manStoneWt').value) || 0, stoneAmt: parseFloat(document.getElementById('manStoneAmt').value) || 0, wstMode: document.getElementById('manWstMode').value, wst: parseFloat(document.getElementById('manWst').value) || 0, mcMode: document.getElementById('manMcMode').value, mc: parseFloat(document.getElementById('manMc').value) || 0, rate: parseFloat(document.getElementById('manRate').value) || 0 });
       render(); toast('Added ' + name);
     }
     function openMultiModal() {
-      document.getElementById('multiRows').innerHTML = stockTags.map(t => `<label style="display:flex;justify-content:space-between;padding:7px 9px;border-radius:8px;border:1px solid var(--line);background:var(--sub);cursor:pointer"><span><input type="checkbox" class="mt-cb" value="${t.tag}" checked style="margin-right:7px" /><b>${t.tag}</b> · ${t.name} (${t.gross.toFixed(3)}g)</span><b class="tabular" style="color:var(--emerald-bright)">${inr(lineAmt(t))}</b></label>`).join('');
+      document.getElementById('multiRows').innerHTML = stockTags.map(t => `<label style="display:flex;justify-content:space-between;padding:6px 8px;border-radius:7px;border:1px solid var(--line);background:var(--sub);cursor:pointer"><span><input type="checkbox" class="mt-cb" value="${t.tag}" checked style="margin-right:6px" /><b>${t.tag}</b> · ${t.name} (${t.gross.toFixed(3)}g)</span><b class="tabular" style="color:var(--emerald-bright)">${inr(lineAmt(t))}</b></label>`).join('');
       document.getElementById('backdrop').style.display = 'block'; document.getElementById('multiModal').style.display = 'block';
     }
     function applyMultiTags() {
@@ -465,60 +502,121 @@
       cs.forEach((c, i) => { const t = stockTags.find(x => x.tag === c); if (t) state.items.push({ ...t, id: Date.now() + i }); });
       closeModals(); render(); toast('Added ' + cs.length + ' tags!');
     }
+
+    // Old Gold CRUD (with FULL Edit support!)
     function recalcOg() {
       const wt = parseFloat(document.getElementById('ogWt').value) || 0, lt = document.getElementById('ogLT').value, l = parseFloat(document.getElementById('ogLess').value) || 0;
       const net = Math.max(0, lt === '%' ? wt * (1 - l / 100) : wt - l);
       const rate = (parseFloat(document.getElementById('ogPure').value) || 0) * (parseFloat(document.getElementById('ogTouch').value) || 0) / 100;
-      document.getElementById('ogNet').value = net.toFixed(3); document.getElementById('ogAmt').value = Math.round(net * rate);
+      document.getElementById('ogNet').value = net.toFixed(3);
+      document.getElementById('ogRate').value = Math.round(rate);
+      document.getElementById('ogAmt').value = Math.round(net * rate);
     }
     function saveOg() {
-      recalcOg(); const amt = parseFloat(document.getElementById('ogAmt').value) || 0; if (amt <= 0) return;
-      state.oldGolds.push({ id: Date.now(), net: parseFloat(document.getElementById('ogNet').value) || 0, amt, rem: document.getElementById('ogRem').value.trim() || 'Old Gold' });
-      render(); toast('Saved Old Gold (' + inr(amt) + ')');
+      recalcOg();
+      const obj = {
+        id: state.ogEditId || Date.now(),
+        type: document.getElementById('ogType').value,
+        wt: parseFloat(document.getElementById('ogWt').value) || 0,
+        lessType: document.getElementById('ogLT').value,
+        less: parseFloat(document.getElementById('ogLess').value) || 0,
+        net: parseFloat(document.getElementById('ogNet').value) || 0,
+        pure: parseFloat(document.getElementById('ogPure').value) || 0,
+        touch: parseFloat(document.getElementById('ogTouch').value) || 0,
+        rate: parseFloat(document.getElementById('ogRate').value) || 0,
+        amt: parseFloat(document.getElementById('ogAmt').value) || 0,
+        rem: document.getElementById('ogRem').value.trim() || 'Old Gold'
+      };
+      if (obj.amt <= 0) return toast('Enter Old Gold weight first.');
+      if (state.ogEditId) {
+        const idx = state.oldGolds.findIndex(x => x.id === state.ogEditId);
+        if (idx >= 0) state.oldGolds[idx] = obj;
+        toast('Updated Old Gold item (' + inr(obj.amt) + ')');
+      } else {
+        state.oldGolds.push(obj);
+        toast('Saved Old Gold item (' + inr(obj.amt) + ')');
+      }
+      clearOgForm(); render();
     }
-    function delOg(id) { state.oldGolds = state.oldGolds.filter(x => x.id !== id); render(); }
+    function editOg(id) {
+      const o = state.oldGolds.find(x => x.id === id); if (!o) return;
+      state.ogEditId = id;
+      document.getElementById('ogType').value = o.type;
+      document.getElementById('ogWt').value = o.wt;
+      document.getElementById('ogLT').value = o.lessType;
+      document.getElementById('ogLess').value = o.less;
+      document.getElementById('ogPure').value = o.pure;
+      document.getElementById('ogTouch').value = o.touch;
+      document.getElementById('ogRem').value = o.rem;
+      recalcOg();
+      document.getElementById('ogEditBadge').style.display = 'inline-flex';
+      document.getElementById('ogSaveBtn').textContent = '💾 Update Old Gold';
+      toast('Editing Old Gold: ' + o.rem);
+    }
+    function clearOgForm() {
+      state.ogEditId = null;
+      document.getElementById('ogWt').value = '';
+      document.getElementById('ogLess').value = '0';
+      document.getElementById('ogRem').value = '';
+      recalcOg();
+      document.getElementById('ogEditBadge').style.display = 'none';
+      document.getElementById('ogSaveBtn').textContent = '💾 Save Old Gold';
+    }
+    function delOg(id) { state.oldGolds = state.oldGolds.filter(x => x.id !== id); if (state.ogEditId === id) clearOgForm(); render(); }
+
+    // Split Payments
+    function addPaymentRow() { state.payments.push({ id: Date.now(), amt: 0, method: 'Cash', ref: '' }); render(); }
+    function editPay(id, f, v) { const p = state.payments.find(x => x.id === id); if (p) { p[f] = f === 'amt' ? (parseFloat(v) || 0) : v; render(); } }
+    function delPay(id) { state.payments = state.payments.filter(x => x.id !== id); render(); }
+
     function editIt(id, f, v) { const it = state.items.find(x => x.id === id); if (it) { it[f] = parseFloat(v) || 0; render(); } }
     function delIt(id) { state.items = state.items.filter(x => x.id !== id); render(); }
-    function useRemDisc() { const t = totals(); const rem = t.rawNet % 100; state.discount += rem; document.getElementById('discAmt').value = Math.round(state.discount); render(); toast('Added ' + inr(rem) + ' to discount'); }
+    function useRemDisc() { const t = totals(); const rem = Math.round(t.rawNet % 100); state.discount += rem; document.getElementById('discAmt').value = Math.round(state.discount); render(); toast('Added ' + inr(rem) + ' to discount'); }
 
     function totals() {
       const sub = state.items.reduce((s, it) => s + lineAmt(it), 0);
-      const gst = state.gst ? sub * 0.03 : 0;
+      const disc = state.discount || 0;
+      const taxable = Math.max(0, sub - disc);
+      const gst = state.gst ? taxable * 0.03 : 0;
+      const purch = taxable + gst;
       const og = state.oldGolds.reduce((s, x) => s + x.amt, 0);
       const chit = state.chitType ? (state.chitType === 'amt' ? 60000 : 58175) : 0;
-      const other = chit + state.salesReturn + state.advance + state.discount;
-      const rawNet = Math.max(0, sub + gst - og - other);
+      const sr = state.salesReturn || 0;
+      const rawNet = Math.max(0, purch - og - sr - chit);
       let net = rawNet;
       if (state.roundMode === 'down') net = Math.floor(rawNet / 10) * 10;
       if (state.roundMode === 'up') net = Math.ceil(rawNet / 10) * 10;
-      return { sub, gst, og, chit, other, rawNet, net };
+      const paid = state.payments.reduce((s, p) => s + (p.amt || 0), 0);
+      const bal = net - paid;
+      return { sub, disc, gst, purch, og, sr, chit, rawNet, net, paid, bal };
     }
 
     function setHSearch(v) { state.hSearch = v; document.querySelectorAll('.h-search').forEach(e => { if (document.activeElement !== e) e.value = v; }); renderHist(); }
-    function setHFilter(v) { state.hFilter = v; document.querySelectorAll('.hf-b').forEach(b => b.className = 'btn btn-xs hf-b' + (b.dataset.f === v ? ' btn-primary' : '')); renderHist(); }
+    function setHFilter(v) { state.hFilter = v; document.querySelectorAll('.hf-b').forEach(b => b.className = 'btn hf-b' + (b.dataset.f === v ? ' btn-primary' : '')); renderHist(); }
     function recall(idx) {
       const h = historyData[idx]; if (!h) return;
       state.slipNo = h.no; state.custName = h.customer; state.custPhone = h.phone; state.items = JSON.parse(JSON.stringify(h.items));
       document.getElementById('custName').value = h.customer; document.getElementById('custPhone').value = h.phone;
-      closeModals(); switchRail(1); render(); toast('Recalled ' + h.no);
+      closeModals(); switchRail(1); render(); toast('Loaded ' + h.no + ' for editing');
     }
-    function newSlip() { state.slipNo = 'EST-' + (1049 + Math.max(0, historyData.length - 5)); state.custName = 'Walk-in'; state.custPhone = ''; state.items = []; document.getElementById('custName').value = 'Walk-in'; document.getElementById('custPhone').value = ''; render(); toast('New slip ' + state.slipNo); }
+    function delHist(idx) { if (!confirm('Delete ' + historyData[idx].no + '?')) return; historyData.splice(idx, 1); renderHist(); toast('Quotation deleted'); }
+    function newSlip() { state.slipNo = 'EST-' + (1049 + Math.max(0, historyData.length - 5)); state.custName = 'Walk-in'; state.custPhone = ''; state.items = []; document.getElementById('custName').value = 'Walk-in'; document.getElementById('custPhone').value = ''; render(); toast('New quotation ' + state.slipNo); }
     function saveSlip() {
-      if (!state.items.length) return toast('Add an item first');
+      if (!state.items.length) return toast('Add at least 1 item');
       const ex = historyData.find(h => h.no === state.slipNo);
-      if (ex) { ex.items = JSON.parse(JSON.stringify(state.items)); ex.time = 'Just now'; }
-      else historyData.unshift({ no: state.slipNo, time: 'Just now', customer: state.custName || 'Customer', phone: state.custPhone || '-', status: 'Pending', items: JSON.parse(JSON.stringify(state.items)) });
+      if (ex) { ex.items = JSON.parse(JSON.stringify(state.items)); ex.date = '2026-12-04 Just now'; }
+      else historyData.unshift({ no: state.slipNo, date: '2026-12-04 Just now', customer: state.custName || 'Customer', phone: state.custPhone || '-', status: 'Draft', items: JSON.parse(JSON.stringify(state.items)) });
       render(); toast('Saved ' + state.slipNo + '!');
     }
-    function convertActive() { const ex = historyData.find(h => h.no === state.slipNo); if (ex) ex.status = 'Converted'; render(); toast(state.slipNo + ' converted to Sale!'); }
+    function convertActive() { const ex = historyData.find(h => h.no === state.slipNo); if (ex) ex.status = 'Converted'; render(); toast(state.slipNo + ' converted to Retail Sale!'); }
     function toggleDrawer(open) { document.getElementById('backdrop').style.display = open ? 'block' : 'none'; document.getElementById('drawer').style.display = open ? 'flex' : 'none'; }
     function openThermal() {
       const t = totals();
       document.getElementById('thMeta').textContent = state.slipNo + ' · ' + state.custName;
       document.getElementById('thBody').innerHTML = state.items.map(it => `<div style="display:flex;justify-content:space-between"><span>${it.name} (${netOf(it).toFixed(2)}g)</span><span>${inr(lineAmt(it))}</span></div>`).join('')
-        + `<div style="border-top:1px dotted #999;margin-top:5px;padding-top:4px;display:flex;justify-content:space-between"><span>GST 3%</span><span>${inr(t.gst)}</span></div>`
+        + `<div style="border-top:1px dotted #999;margin-top:5px;padding-top:4px;display:flex;justify-content:space-between"><span>Purchase Value (incl. GST)</span><span>${inr(t.purch)}</span></div>`
         + (t.og ? `<div style="display:flex;justify-content:space-between"><span>Less Old Gold</span><span>- ${inr(t.og)}</span></div>` : '')
-        + (t.other ? `<div style="display:flex;justify-content:space-between"><span>Less Deductions</span><span>- ${inr(t.other)}</span></div>` : '');
+        + (t.paid ? `<div style="display:flex;justify-content:space-between"><span>Paid</span><span>- ${inr(t.paid)}</span></div>` : '');
       document.getElementById('thNet').textContent = inr(t.net);
       document.getElementById('backdrop').style.display = 'block'; document.getElementById('thermalModal').style.display = 'block';
     }
@@ -526,64 +624,140 @@
 
     function renderHist() {
       const q = state.hSearch.trim().toLowerCase();
-      const list = historyData.map((h, idx) => ({ ...h, idx })).filter(h => (state.hFilter === 'All' || h.status === state.hFilter) && (!q || (h.no + ' ' + h.customer + ' ' + h.phone).toLowerCase().includes(q)));
+      const list = historyData.map((h, idx) => ({ ...h, idx })).filter(h => {
+        if (state.hFilter === 'Pending' && h.status !== 'Draft') return false;
+        if (state.hFilter === 'Converted' && h.status !== 'Converted') return false;
+        return !q || (h.no + ' ' + h.customer + ' ' + h.phone).toLowerCase().includes(q);
+      });
       document.querySelectorAll('.hist-cnt').forEach(e => e.textContent = list.length);
-      const badge = s => s === 'Converted' ? '<span class="pill pill-em">Converted</span>' : '<span class="pill pill-gold">Pending</span>';
-      const html = list.map(h => `
-        <div class="hist-row">
-          <div style="min-width:0">
-            <b style="font-family:monospace;color:var(--emerald-bright)">${h.no}</b> · <b>${h.customer}</b> <span style="color:var(--muted);font-size:11px">(${h.time})</span>
-            <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px">${h.items.map(i => i.name).join(', ')}</div>
-          </div>
-          <div style="display:flex;align-items:center;gap:6px" class="tabular">
-            <b>${inr(slipTotal(h.items))}</b>
-            ${badge(h.status)}
-            <button class="btn btn-xs btn-primary" onclick="recall(${h.idx})">Recall</button>
-            <button class="btn btn-xs" onclick="recall(${h.idx});openThermal()">🖨</button>
+      const badge = s => s === 'Converted' ? '<span class="pill pill-em">Converted</span>' : '<span class="pill pill-gold">' + s + '</span>';
+
+      // Exact Published ERP History Table
+      document.getElementById('histTableBody').innerHTML = list.map(h => `
+        <tr>
+          <td><b style="font-family:monospace">${h.no}</b></td>
+          <td style="color:var(--muted)">${h.date}</td>
+          <td><b>${h.customer}</b></td>
+          <td>${h.items.length} pcs</td>
+          <td class="r"><b style="color:var(--emerald-bright)">${inr(slipTotal(h.items))}</b></td>
+          <td class="c">${badge(h.status)}</td>
+          <td class="r" style="white-space:nowrap">
+            <button class="act-dot act-edit" title="Edit Quotation" onclick="recall(${h.idx})">✎</button>
+            <button class="act-dot act-view" title="View / Print PDF" onclick="recall(${h.idx});openThermal()">👁</button>
+            <button class="act-dot act-wa" title="WhatsApp Customer" onclick="toast('WhatsApp ready for ${h.no}')">💬</button>
+            <button class="act-dot act-conv" title="Convert to Sales Bill" onclick="recall(${h.idx});convertActive()">⚡</button>
+            <button class="act-dot act-del" title="Delete Quotation" onclick="delHist(${h.idx})">🗑</button>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="7" class="c" style="padding:14px;color:var(--muted)">No saved estimates</td></tr>';
+
+      const totPcs = list.reduce((s, h) => s + h.items.length, 0);
+      const totAmt = list.reduce((s, h) => s + slipTotal(h.items), 0);
+      document.getElementById('histTableFoot').innerHTML = list.length ? `<tr class="tfoot-row"><td colspan="3">TOTAL · ${list.length}</td><td>${totPcs} pcs</td><td class="r">${inr(totAmt)}</td><td colspan="2"></td></tr>` : '';
+
+      // Rail & Drawer Compact Rows
+      const mini = list.map(h => `
+        <div style="padding:7px 9px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:6px" class="tabular">
+          <div><b style="font-family:monospace;color:var(--emerald-bright)">${h.no}</b> · <b>${h.customer}</b><div style="font-size:10.5px;color:var(--muted)">${h.items.length} pcs · ${inr(slipTotal(h.items))} · ${h.status}</div></div>
+          <div style="display:flex;gap:4px">
+            <button class="act-dot act-edit" onclick="recall(${h.idx})">✎</button>
+            <button class="act-dot act-view" onclick="recall(${h.idx});openThermal()">👁</button>
           </div>
         </div>
-      `).join('') || '<div style="padding:14px;text-align:center;color:var(--muted)">No matching estimates</div>';
-      document.getElementById('hist2A').innerHTML = html;
-      document.getElementById('hist2B').innerHTML = html;
-      document.getElementById('histDrawer').innerHTML = html;
+      `).join('');
+      document.getElementById('histRailList').innerHTML = mini;
+      document.getElementById('histDrawerList').innerHTML = mini;
     }
 
     function render() {
       const t = totals();
-      const netW = state.items.reduce((s, it) => s + netOf(it), 0);
+      const totG = state.items.reduce((s, it) => s + (it.gross || 0), 0);
+      const totS = state.items.reduce((s, it) => s + (it.stoneWt || 0), 0);
+      const totN = state.items.reduce((s, it) => s + netOf(it), 0);
+
       document.getElementById('slipNo').textContent = state.slipNo;
       document.getElementById('itemCnt').textContent = state.items.length;
-      document.querySelectorAll('.sum-wt').forEach(e => e.textContent = netW.toFixed(3) + 'g');
+      document.getElementById('totGross').textContent = totG.toFixed(3) + 'g';
+      document.getElementById('totStone').textContent = totS.toFixed(3) + 'g';
+      document.querySelectorAll('.sum-wt').forEach(e => e.textContent = totN.toFixed(3) + 'g');
       document.querySelectorAll('.sum-sub').forEach(e => e.textContent = inr(t.sub));
+      document.querySelectorAll('.sum-disc').forEach(e => e.textContent = t.disc ? '− ' + inr(t.disc) : '₹0');
+      document.querySelectorAll('.sum-disc-pos').forEach(e => e.textContent = inr(t.disc));
       document.querySelectorAll('.sum-gst').forEach(e => e.textContent = inr(t.gst));
+      document.querySelectorAll('.sum-purch').forEach(e => e.textContent = inr(t.purch));
       document.querySelectorAll('.sum-og').forEach(e => e.textContent = t.og ? '− ' + inr(t.og) : '₹0');
       document.querySelectorAll('.sum-og-pos').forEach(e => e.textContent = inr(t.og));
-      document.querySelectorAll('.sum-sr-pos').forEach(e => e.textContent = inr(state.salesReturn));
+      document.querySelectorAll('.sum-sr').forEach(e => e.textContent = t.sr ? '− ' + inr(t.sr) : '₹0');
+      document.querySelectorAll('.sum-sr-pos').forEach(e => e.textContent = inr(t.sr));
+      document.querySelectorAll('.sum-chit').forEach(e => e.textContent = t.chit ? '− ' + inr(t.chit) : '₹0');
       document.querySelectorAll('.sum-chit-pos').forEach(e => e.textContent = inr(t.chit));
-      document.querySelectorAll('.sum-adv-pos').forEach(e => e.textContent = inr(state.advance));
-      document.querySelectorAll('.sum-disc-pos').forEach(e => e.textContent = inr(state.discount));
-      document.querySelectorAll('.sum-other').forEach(e => e.textContent = t.other ? '− ' + inr(t.other) : '₹0');
-      document.querySelectorAll('.sum-ded').forEach(e => e.textContent = '− ' + inr(t.og + t.other));
       document.querySelectorAll('.sum-net').forEach(e => e.textContent = inr(t.net));
+      document.querySelectorAll('.sum-paid').forEach(e => e.textContent = inr(t.paid));
 
-      document.getElementById('ogSaved').innerHTML = state.oldGolds.map(o => `<span class="pill pill-gold">${o.rem} · ${o.net.toFixed(3)}g · ${inr(o.amt)} <button onclick="delOg(${o.id})" style="border:0;background:transparent;cursor:pointer;font-weight:800;color:inherit">×</button></span>`).join('');
+      document.getElementById('totSrBox').style.display = t.sr > 0 ? 'block' : 'none';
+      document.getElementById('totChitBox').style.display = t.chit > 0 ? 'block' : 'none';
 
-      document.getElementById('itemList').innerHTML = state.items.map(it => `
-        <div class="item-strip tabular">
-          <div class="is-name">
-            <div>
-              <b>${it.name}</b> <span class="pill pill-gold" style="font-size:9.5px;padding:1px 6px">${it.metal} ${it.purity}%</span>
-              <div style="font-size:10.5px;color:var(--muted)">${it.tag}${it.huid ? ' · ' + it.huid : ''} · ${inr(it.rate)}/g${it.stoneAmt ? ' · Stn ' + inr(it.stoneAmt) : ''}</div>
-            </div>
-            <button class="del-x" style="display:none" onclick="delIt(${it.id})">×</button>
-          </div>
-          <div><label class="lbl">Grs g</label><input type="number" step="0.001" value="${it.gross.toFixed(3)}" onchange="editIt(${it.id},'gross',this.value)" class="inp" style="height:26px;padding:2px 5px;font-weight:700" /></div>
-          <div><label class="lbl">Net g</label><div style="font-weight:700;padding-top:4px">${netOf(it).toFixed(3)}</div></div>
-          <div><label class="lbl">Wst / MC</label><div style="font-size:11px;padding-top:4px">${it.wst}${it.wstMode} · ${inr(it.mc)}${it.mcMode}</div></div>
-          <div style="text-align:right"><label class="lbl">Amount</label><div style="font-size:14px;font-weight:800;color:var(--emerald-bright);padding-top:2px">${inr(lineAmt(it))}</div></div>
-          <button class="del-x is-del" onclick="delIt(${it.id})">×</button>
+      const balBar = document.getElementById('balBar');
+      const changeEl = document.getElementById('changeDue');
+      if (t.bal <= 0) {
+        balBar.classList.add('settled');
+        document.getElementById('balTitle').textContent = t.bal < 0 ? '✓ OVERPAID / CHANGE DUE' : '✓ FULLY SETTLED';
+        document.getElementById('balRem').textContent = inr(Math.abs(t.bal));
+        if (t.bal < 0) { changeEl.style.display = 'block'; changeEl.textContent = 'Cash change to give: ' + inr(Math.abs(t.bal)); }
+        else changeEl.style.display = 'none';
+      } else {
+        balBar.classList.remove('settled');
+        document.getElementById('balTitle').textContent = '⚖️ BALANCE TO PAY';
+        document.getElementById('balRem').textContent = inr(t.bal);
+        changeEl.style.display = 'none';
+      }
+
+      // Ultra-Compact Items Table
+      document.getElementById('itemsTbody').innerHTML = state.items.map((it, i) => `
+        <tr>
+          <td style="color:var(--muted)">${i + 1}</td>
+          <td><b>${it.name}</b> <span style="font-size:10px;color:var(--muted)">${it.tag} · ${it.metal} ${it.purity}%${it.huid ? ' · ' + it.huid : ''}</span></td>
+          <td class="r"><input type="number" step="0.001" value="${it.gross.toFixed(3)}" onchange="editIt(${it.id},'gross',this.value)" class="mini-inp" style="width:62px;font-weight:700" /></td>
+          <td class="r"><input type="number" step="0.001" value="${(it.stoneWt||0).toFixed(3)}" onchange="editIt(${it.id},'stoneWt',this.value)" class="mini-inp" style="width:52px" /></td>
+          <td class="r"><b>${netOf(it).toFixed(3)}</b></td>
+          <td class="r"><input type="number" step="0.5" value="${it.wst}" onchange="editIt(${it.id},'wst',this.value)" class="mini-inp" style="width:42px" />${it.wstMode}</td>
+          <td class="r"><input type="number" value="${it.mc}" onchange="editIt(${it.id},'mc',this.value)" class="mini-inp" style="width:54px" /></td>
+          <td class="r"><input type="number" value="${it.rate}" onchange="editIt(${it.id},'rate',this.value)" class="mini-inp" style="width:58px" /></td>
+          <td class="r"><b style="color:var(--emerald-bright)">${inr(lineAmt(it))}</b></td>
+          <td class="c"><button class="act-dot act-del" style="width:20px;height:20px;font-size:10px" onclick="delIt(${it.id})">×</button></td>
+        </tr>
+      `).join('') || '<tr><td colspan="10" class="c" style="padding:14px;color:var(--muted)">No items — add via Tag, Manual, or Multi-Tag above</td></tr>';
+
+      // Saved Old Gold Table WITH EDIT BUTTON
+      document.getElementById('ogSavedWrap').innerHTML = state.oldGolds.length ? `
+        <div class="tbl-wrap" style="border:1px solid var(--gold-line);border-radius:7px;background:var(--card)">
+          <table class="tabular">
+            <thead><tr><th>Type / Remark</th><th class="r">Wt g</th><th class="r">Less</th><th class="r">Net g</th><th class="r">Touch</th><th class="r">Amount ₹</th><th class="r">Edit / Del</th></tr></thead>
+            <tbody>${state.oldGolds.map(o => `
+              <tr>
+                <td><b>${o.type}</b> <span style="color:var(--muted)">· ${o.rem}</span></td>
+                <td class="r">${o.wt.toFixed(3)}</td>
+                <td class="r">${o.less}${o.lessType}</td>
+                <td class="r"><b>${o.net.toFixed(3)}</b></td>
+                <td class="r">${o.touch}%</td>
+                <td class="r"><b style="color:var(--amber-ink)">${inr(o.amt)}</b></td>
+                <td class="r" style="white-space:nowrap">
+                  <button class="act-dot act-edit" style="width:21px;height:21px;font-size:10px" title="Edit Old Gold Item" onclick="editOg(${o.id})">✎</button>
+                  <button class="act-dot act-del" style="width:21px;height:21px;font-size:10px" title="Delete Old Gold Item" onclick="delOg(${o.id})">×</button>
+                </td>
+              </tr>`).join('')}</tbody>
+          </table>
+        </div>` : '';
+
+      // Split Payment Rows
+      document.getElementById('payRows').innerHTML = state.payments.map(p => `
+        <div style="display:grid;grid-template-columns:1.1fr 0.9fr 1.2fr 26px;gap:5px;align-items:center">
+          <input type="number" class="inp tabular" value="${p.amt}" placeholder="Collected ₹" oninput="editPay(${p.id},'amt',this.value)" />
+          <select class="inp" onchange="editPay(${p.id},'method',this.value)">${['Cash','UPI','Card','Bank'].map(m => `<option ${m===p.method?'selected':''}>${m}</option>`).join('')}</select>
+          <input class="inp" value="${p.ref}" placeholder="Ref / Txn #" oninput="editPay(${p.id},'ref',this.value)" />
+          <button class="act-dot act-del" style="width:22px;height:22px;font-size:10px" onclick="delPay(${p.id})">×</button>
         </div>
-      `).join('') || '<div style="padding:14px;text-align:center;color:var(--muted)">No items — add via Tag, Manual, or Multi-Tag above</div>';
+      `).join('');
 
       renderHist();
     }
