@@ -1710,7 +1710,7 @@ function rpHistoryReport(docs,byDate){
 }
 window.rpShowHistoryReport=function(byDate){
   const panel=document.getElementById('rpHistoryPanel');
-  const ids=new Set([...panel.querySelectorAll('tr[data-document-id]')].filter(row=>!row.hidden).map(row=>row.dataset.documentId));
+  const ids=new Set([...panel.querySelectorAll('tr[data-document-id]')].filter(row=>row.dataset.historyMatch!=='no').map(row=>row.dataset.documentId));
   const model=rpHistoryReport(rpDocs('purchase').filter(doc=>ids.has(doc.id)),byDate);
   const title=byDate?'Purchase by date':'Purchase by detail';
   document.getElementById('rpSummaryPanel')?.remove();
@@ -1734,7 +1734,7 @@ function rpHistoryTotals(kind,docs){
   const totalDisplay=kind==='conversion'?fmt(total)+' pure g':kind==='payment'?rateMoney(total)+' · '+fmt(docs.reduce((s,d)=>s+n(d.pureWeight),0))+' pure g':rateMoney(total);
   return ['TOTAL · '+docs.length,'','','',totalDisplay,...(paymentSection?['','','','',rateMoney(docs.reduce((a,d)=>a+n(d.paidAmount),0)),rateMoney(docs.reduce((a,d)=>a+n(d.paymentDiscount),0)),fmt(docs.reduce((a,d)=>a+n(d.goldCredit),0)),fmt(docs.reduce((a,d)=>a+n(d.silverCredit),0)),rateMoney(docs.reduce((a,d)=>a+(d.paymentMode==='apply-advance'?n(d.advanceAmount):0),0))]:[]),...(billSection?[rateMoney(docs.reduce((s,d)=>s+n(d.paidAmount)+rpBillCashApplied(d),0)),rateMoney(docs.reduce((s,d)=>s+rpBillReturnCredit(d),0)),rateMoney(docs.reduce((s,d)=>s+rpBillRemainingAmount(d),0))]:[]),''];
 }
-window.rpFilterHistory=function(form){
+window.rpFilterHistory=function(form,requestedPage=0){
   const term=form.elements.query.value.trim().toLowerCase();
   const verified=form.elements.verifyFilter?.value||'',cancelled=!!form.elements.cancelFilter?.checked;
   const counter=form.elements.counter?.value||'';
@@ -1742,30 +1742,51 @@ window.rpFilterHistory=function(form){
   const group=(form.elements.productGroup?.value||'').trim().toLowerCase();
   const {supplier,from,to}=form.elements;
   const rows=[...document.querySelectorAll('#rpHistoryPanel tbody tr')];
-  rows.forEach(row=>{
-    const match=row.dataset.historyDate!==undefined &&
+  const dateField={created:'historyCreated',updated:'historyUpdated'}[form.elements.dateBasis?.value]||'historyDate';
+  const records=rows.filter(row=>row.dataset.historyDate!==undefined);
+  const matches=records.filter(row=>{
+    const date=row.dataset[dateField]||'';
+    const match=
       (!term||row.textContent.toLowerCase().includes(term)||row.dataset.supplierPhone.includes(term)) &&
       (!supplier.value||supplier.value===row.dataset.supplierId) &&
       (!verified||row.dataset.verification===verified) && (!cancelled||row.dataset.cancelled==='yes') &&
       (!counter||row.dataset.counter===counter) &&
       (!(product||group)||JSON.parse(row.dataset.items||'[]').some(([name,category])=>name.includes(product)&&category.includes(group))) &&
-      (!from.value||row.dataset.historyDate>=from.value) &&
-      (!to.value||row.dataset.historyDate<=to.value) &&
+      (!from.value||date&&date>=from.value) &&
+      (!to.value||date&&date<=to.value) &&
       (!form.elements.paymentMode?.value||form.elements.paymentMode.value===row.dataset.paymentMode) &&
       (!form.elements.paymentPurpose?.value||form.elements.paymentPurpose.value===row.dataset.paymentPurpose);
-    if(row.dataset.historyDate===undefined)return;
-    row.hidden=!match;
+    row.dataset.historyMatch=match?'yes':'no';
+    return match;
+  });
+  const size=Number(form.elements.pageSize?.value)||Infinity;
+  const pageCount=Math.max(1,Math.ceil(matches.length/size));
+  const page=Math.max(0,Math.min(requestedPage,pageCount-1));
+  const start=Number.isFinite(size)?page*size:0;
+  const visible=new Set(matches.slice(start,start+size));
+  if(form.dataset)form.dataset.historyPage=page;
+  if(form.elements.pageSize){
+    document.getElementById('rpHistoryPrevious').disabled=page===0;
+    document.getElementById('rpHistoryNext').disabled=page===pageCount-1;
+    document.getElementById('rpHistoryPageStatus').textContent=matches.length
+      ?(start+1)+'–'+Math.min(start+size,matches.length)+' of '+matches.length:'0 of 0';
+  }
+  records.forEach(row=>{
+    row.hidden=!visible.has(row);
     if(row.hidden)row.style.setProperty('display','none','important');
     else row.style.removeProperty('display');
   });
   const footer=rows.find(row=>row.dataset.historyDate===undefined);
   if(footer){
-    const ids=new Set(rows.filter(row=>row.dataset.documentId&&!row.hidden).map(row=>row.dataset.documentId));
+    const ids=new Set(matches.map(row=>row.dataset.documentId));
     const kind=RP_KINDS[RP_SECTIONS.indexOf(rpSection)];
     rpHistoryTotals(kind,rpDocs(kind).filter(doc=>ids.has(String(doc.id)))).forEach((value,index)=>{
       if(footer.cells[index])footer.cells[index].textContent=value;
     });
   }
+};
+window.rpPageHistory=function(button,direction){
+  rpFilterHistory(button.form,Number(button.form.dataset.historyPage||0)+direction);
 };
 window.rpToggleHistoryColumn=function(index,visible){
   document.querySelectorAll('#rpHistoryPanel table tr').forEach(row=>{
@@ -1805,16 +1826,20 @@ window.rpHistory=function(){
     +'<label>Supplier<select name="supplier">'+rpSupplierOptions('','All suppliers')+'</select></label>'
     +(kind==='purchase'?'<label>Verify status<select name="verifyFilter"><option value="">All</option>'+[...new Set(docs.map(d=>String(d.verifyStatus||d.verificationStatus||(d.verified===true?'Verified':'Unverified'))))].sort().map(v=>'<option>'+esc(v)+'</option>').join('')+'</select></label><label><input type="checkbox" name="cancelFilter"> Show cancelled only</label>':'')
     +(billSection?'<label>Counter<select name="counter"><option value="">All counters</option>'+[...new Set(docs.map(d=>d.counter).filter(Boolean))].sort().map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label><label>Product<input type="search" name="product"></label><label>Product group<input type="search" name="productGroup"></label>':'')
+    +(kind==='purchase'?'<label>Date filter by<select name="dateBasis"><option value="purchase">Purchase Date</option><option value="created">Created On</option><option value="updated">Updated On</option></select></label>':'')
     +'<label>From date<input name="from" type="date"></label><label>To date<input name="to" type="date"></label>'
     +(paymentSection?'<label>Entry type<select name="paymentMode">'+rbOptions(['','money','metal','cutoff','mixed','apply-advance'],'')+'</select></label><label>Payment purpose<select name="paymentPurpose">'+rbOptions(['','balance','advance'],'')+'</select></label>':'')
     +'<button type="button" onclick="this.form.reset();rpFilterHistory(this.form)">Reset filters</button>'
+    +(kind==='purchase'?'<div><label>Rows per page <select name="pageSize"><option>10</option><option>25</option><option selected>50</option><option>100</option></select></label> <button id="rpHistoryPrevious" type="button" onclick="rpPageHistory(this,-1)">Previous page</button> <button id="rpHistoryNext" type="button" onclick="rpPageHistory(this,1)">Next page</button> <output id="rpHistoryPageStatus" aria-live="polite"></output></div>':'')
     +(kind==='purchase'?'<button type="button" onclick="rpShowHistoryReport(false)">By detail</button><button type="button" onclick="rpShowHistoryReport(true)">By date</button>':'')+'</form>';
   const columnPicker='<details><summary>Display Columns</summary>'+columns.map((column,index)=>'<label style="display:inline-flex;gap:4px;margin:4px 12px 4px 0"><input type="checkbox" checked onchange="rpToggleHistoryColumn('+index+',this.checked)"> '+column+'</label>').join('')+'</details>';
   document.body.insertAdjacentHTML('beforeend',rbModal('rpHistoryPanel',rpSection+' history',rows.length?searchBar+columnPicker+'<div class="rb-total-history">'+table(columns,rows)+'</div>':'<div class="empty">No saved entries in this section yet.</div>'));
   document.querySelectorAll('#rpHistoryPanel tbody tr').forEach((row,index)=>{
     const entry=docs[index];
     if(!entry)return;
-    row.dataset.historyDate=String(entry.when||'').slice(0,10);
+    row.dataset.historyDate=String(entry.when||entry.date||'').slice(0,10);
+    row.dataset.historyCreated=String(entry.createdAt||'').slice(0,10);
+    row.dataset.historyUpdated=String(entry.updatedAt||entry.createdAt||'').slice(0,10);
     row.dataset.supplierId=entry.supplierId||'';
     row.dataset.documentId=entry.id;
     row.dataset.verification=String(entry.verifyStatus||entry.verificationStatus||(entry.verified===true?'Verified':'Unverified'));
@@ -1826,6 +1851,8 @@ window.rpHistory=function(){
     const supplier=rpSupplier(entry.supplierId);
     row.dataset.supplierPhone=String(supplier?.phone||supplier?.mobile||'');
   });
+  const filters=kind==='purchase'&&document.getElementById('rpHistoryPanel')?.querySelector?.('form');
+  if(filters)rpFilterHistory(filters);
   rbDialog('rpHistoryPanel');
 };
 

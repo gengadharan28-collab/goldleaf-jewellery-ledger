@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.22.5';
-  const CURRENT_BUILD = 'goldleaf-shell-v2498';
+  const CURRENT_VERSION = '2.22.6';
+  const CURRENT_BUILD = 'goldleaf-shell-v2499';
   const CURRENT_DATE = '04 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
 
@@ -40,9 +40,17 @@
 
   const GL_RELEASES = [
     {
-      version: '2.22.5',
+      version: '2.22.6',
       date: '04 Dec 2026',
       tag: 'Current',
+      category: 'Purchase',
+      title: 'Purchase History dates and pagination',
+      notes: ['Filter by purchase, creation or update date and choose how many rows to display.']
+    },
+    {
+      version: '2.22.5',
+      date: '04 Dec 2026',
+      tag: 'Previous',
       category: 'Purchase',
       title: 'Payment History PDF buttons',
       notes: ['Voucher previews now open above Payment History so the Download, Print and Close buttons can be used.']
