@@ -2090,16 +2090,14 @@
     try { localStorage.setItem(rgaPinLockedKey(), '1'); } catch (_) {}
     if (document.getElementById('glPinLockOverlay')) return;
     const shopTitle = (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || db?.shopName || 'Goldleaf ERP';
-    const userEmail = (typeof session !== 'undefined' && session?.user?.email) || '';
     const ov = document.createElement('div');
     ov.id = 'glPinLockOverlay';
     ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(11,26,19,0.94);backdrop-filter:blur(10px);display:grid;place-items:center;padding:16px';
     ov.innerHTML = '<form id="glPinUnlockForm" style="background:var(--white,#fff);color:var(--ink,#1e2421);padding:24px 22px;border-radius:18px;border:1.5px solid rgba(212,175,55,0.55);width:min(360px,100%);text-align:center;box-shadow:0 24px 64px rgba(0,0,0,.52)">'
       + '<div style="width:52px;height:52px;margin:0 auto 10px;border-radius:50%;background:linear-gradient(135deg,#0f3d28,#196846);color:#f4cf72;display:grid;place-items:center;font-size:24px;box-shadow:0 6px 18px rgba(15,61,40,.35)">🔒</div>'
       + '<h2 style="margin:0 0 3px;font-size:18px;font-weight:800">Screen Locked</h2>'
-      + '<div style="font-size:12px;font-weight:700;color:#0f4c32;margin-bottom:2px">' + esc(shopTitle) + '</div>'
-      + (userEmail ? '<div class="muted" style="font-size:11.5px;margin-bottom:12px">' + esc(userEmail) + '</div>' : '<div style="margin-bottom:12px"></div>')
-      + '<p class="muted" style="margin:0 0 12px;font-size:12.5px">Enter your 4–6 digit PIN to unlock</p>'
+      + '<div style="font-size:12.5px;font-weight:700;color:#0f4c32;margin-bottom:12px">' + esc(shopTitle) + '</div>'
+      + '<p class="muted" style="margin:0 0 12px;font-size:12.5px">Enter your PIN to unlock automatically</p>'
       + '<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required placeholder="••••" style="width:100%;box-sizing:border-box;text-align:center;font-size:24px;letter-spacing:10px;padding:11px;border:1.5px solid #d4af37;border-radius:11px;margin-bottom:8px">'
       + '<div id="glPinLockErr" style="color:#dc2626;font-size:12px;font-weight:650;min-height:17px;margin-bottom:8px"></div>'
       + '<button type="submit" class="primary" style="width:100%;min-height:42px;border-radius:10px;font-weight:800;background:linear-gradient(135deg,#0f4c32,#196846);color:#fff;border:0">🔓 Unlock Screen</button>'
