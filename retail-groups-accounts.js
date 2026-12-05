@@ -2107,19 +2107,33 @@
       + '</form>';
     document.body.appendChild(ov);
     const form = ov.querySelector('#glPinUnlockForm');
-    setTimeout(() => form.elements.pin?.focus(), 40);
-    form.onsubmit = function(ev) {
-      ev.preventDefault();
-      if (String(form.elements.pin.value || '').trim() === pin) {
+    const pinInput = form.elements.pin;
+    const errEl = ov.querySelector('#glPinLockErr');
+    const tryUnlock = (fromInput) => {
+      const entered = String(pinInput.value || '').trim();
+      if (entered === pin) {
         try { localStorage.removeItem(rgaPinLockedKey()); } catch (_) {}
         rgaMarkPinActivity(true);
         ov.remove();
         say('Screen unlocked.');
-      } else {
-        ov.querySelector('#glPinLockErr').textContent = 'Incorrect PIN. Please try again.';
-        form.elements.pin.value = '';
-        form.elements.pin.focus();
+        return true;
       }
+      if (!fromInput || entered.length >= pin.length) {
+        errEl.textContent = 'Incorrect PIN. Please try again.';
+        pinInput.value = '';
+        pinInput.focus();
+      }
+      return false;
+    };
+    setTimeout(() => pinInput?.focus(), 40);
+    pinInput.addEventListener('input', () => {
+      errEl.textContent = '';
+      const entered = String(pinInput.value || '').trim();
+      if (entered.length >= pin.length) tryUnlock(true);
+    });
+    form.onsubmit = function(ev) {
+      ev.preventDefault();
+      tryUnlock(false);
     };
   }
   window.rgaLockAppWithPin = function() {
