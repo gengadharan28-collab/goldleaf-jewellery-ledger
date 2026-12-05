@@ -340,17 +340,23 @@
     }
   }
   const TAG_LABEL_PRESETS = [
-    { id: '50x25', label: '50 × 25 mm (Standard Tag)', w: 50, h: 25, layout: 'standard' },
-    { id: '81x12', label: '81 × 12 mm (Jewellery Rat-Tail)', w: 81, h: 12, layout: 'dumbbell' },
-    { id: '70x15', label: '70 × 15 mm (Jewellery Dumbbell)', w: 70, h: 15, layout: 'dumbbell' },
-    { id: '55x12', label: '55 × 12 mm (Ring / Stud Tail)', w: 55, h: 12, layout: 'dumbbell' },
-    { id: '38x25', label: '38 × 25 mm (Compact Jewellery)', w: 38, h: 25, layout: 'standard' },
-    { id: '40x30', label: '40 × 30 mm (Square Barcode)', w: 40, h: 30, layout: 'standard' },
-    { id: '40x25', label: '40 × 25 mm (Mini Label)', w: 40, h: 25, layout: 'standard' },
-    { id: '40x20', label: '40 × 20 mm (Slim Sticker)', w: 40, h: 20, layout: 'standard' },
-    { id: '50x30', label: '50 × 30 mm (Detail Tag)', w: 50, h: 30, layout: 'standard' },
-    { id: '58x40', label: '58 × 40 mm (2-Inch Large)', w: 58, h: 40, layout: 'standard' },
-    { id: '80x30', label: '80 × 30 mm (3-Inch Wide)', w: 80, h: 30, layout: 'standard' }
+    { id: '50x25', label: '50 × 25 mm · Single (1/row)', w: 50, h: 25, layout: 'standard', columns: 1, colGap: 2 },
+    { id: '25x15_2up', label: '25 × 15 mm · Side-by-Side (2/row · 52mm roll)', w: 25, h: 15, layout: 'standard', columns: 2, colGap: 2 },
+    { id: '22x12_2up', label: '22 × 12 mm · Side-by-Side (2/row · 46mm roll)', w: 22, h: 12, layout: 'standard', columns: 2, colGap: 2 },
+    { id: '35x20_2up', label: '35 × 20 mm · Side-by-Side (2/row · 72mm roll)', w: 35, h: 20, layout: 'standard', columns: 2, colGap: 2 },
+    { id: '38x25_2up', label: '38 × 25 mm · Side-by-Side (2/row · 78mm roll)', w: 38, h: 25, layout: 'standard', columns: 2, colGap: 2 },
+    { id: '40x25_2up', label: '40 × 25 mm · Side-by-Side (2/row · 82mm roll)', w: 40, h: 25, layout: 'standard', columns: 2, colGap: 2 },
+    { id: '50x25_2up', label: '50 × 25 mm · Side-by-Side (2/row · 102mm roll)', w: 50, h: 25, layout: 'standard', columns: 2, colGap: 2 },
+    { id: '81x12', label: '81 × 12 mm · Jewellery Rat-Tail (1/row)', w: 81, h: 12, layout: 'dumbbell', columns: 1, colGap: 2 },
+    { id: '70x15', label: '70 × 15 mm · Jewellery Dumbbell (1/row)', w: 70, h: 15, layout: 'dumbbell', columns: 1, colGap: 2 },
+    { id: '55x12', label: '55 × 12 mm · Ring / Stud Tail (1/row)', w: 55, h: 12, layout: 'dumbbell', columns: 1, colGap: 2 },
+    { id: '38x25', label: '38 × 25 mm · Compact Single (1/row)', w: 38, h: 25, layout: 'standard', columns: 1, colGap: 2 },
+    { id: '40x30', label: '40 × 30 mm · Square Barcode (1/row)', w: 40, h: 30, layout: 'standard', columns: 1, colGap: 2 },
+    { id: '40x25', label: '40 × 25 mm · Mini Single (1/row)', w: 40, h: 25, layout: 'standard', columns: 1, colGap: 2 },
+    { id: '40x20', label: '40 × 20 mm · Slim Sticker (1/row)', w: 40, h: 20, layout: 'standard', columns: 1, colGap: 2 },
+    { id: '50x30', label: '50 × 30 mm · Detail Tag (1/row)', w: 50, h: 30, layout: 'standard', columns: 1, colGap: 2 },
+    { id: '58x40', label: '58 × 40 mm · 2-Inch Large (1/row)', w: 58, h: 40, layout: 'standard', columns: 1, colGap: 2 },
+    { id: '80x30', label: '80 × 30 mm · 3-Inch Wide (1/row)', w: 80, h: 30, layout: 'standard', columns: 1, colGap: 2 }
   ];
   const TAG_FIELD_DEFS = [
     { key: 'shopName', label: 'Shop Name', def: true },
@@ -378,6 +384,9 @@
       preset: '50x25',
       widthMm: 50,
       heightMm: 25,
+      columns: 1,
+      columnGapMm: 2,
+      singleTagFillRow: false,
       layout: 'auto',
       protocol: 'auto',
       mediaType: 'gap',
@@ -387,12 +396,42 @@
       offsetXMm: 0,
       offsetYMm: 0,
       codeType: 'qr',
+      codePos: 'left',
+      codeScale: 100,
+      fontFamily: 'Consolas, monospace',
       fontScale: 100,
+      headerFontScale: 100,
+      totalFontScale: 115,
+      contentScale: 100,
+      lineSpacing: 1.15,
+      boldAll: false,
+      italic: false,
+      uppercase: false,
+      textAlign: 'left',
+      borderStyle: 'none',
+      headerStyle: 'line',
+      topLine: false,
+      bottomLine: false,
+      showCodeDivider: false,
+      rowDividers: false,
+      prefixGw: 'GW:',
+      prefixNw: 'NW:',
+      prefixHuid: 'HUID:',
       shopShortName: '',
       footerText: '',
       fields
     };
   }
+  const TAG_FONT_FAMILIES = [
+    { id: 'Consolas, monospace', label: 'Consolas Mono (Sharpest Thermal)' },
+    { id: 'Arial, Helvetica, sans-serif', label: 'Arial Sans (Clean Modern)' },
+    { id: '"Arial Black", Impact, sans-serif', label: 'Arial Black (Ultra Bold)' },
+    { id: 'Verdana, Geneva, sans-serif', label: 'Verdana (Wide Clear)' },
+    { id: 'Georgia, "Times New Roman", serif', label: 'Georgia Serif (Jewellery Classic)' },
+    { id: '"Trebuchet MS", sans-serif', label: 'Trebuchet MS (Sleek Condensed)' },
+    { id: '"Courier New", monospace', label: 'Courier New (Typewriter)' },
+    { id: 'Tahoma, sans-serif', label: 'Tahoma (Compact Crisp)' }
+  ];
   function sanitizeTagLabelConfig(raw, fallbackDev) {
     const base = defaultTagLabelConfig();
     const src = (raw && typeof raw === 'object') ? raw : {};
@@ -409,10 +448,15 @@
         if (src.fields[f.key] !== undefined) fields[f.key] = !!src.fields[f.key];
       });
     }
+    const cols = [1, 2, 3].includes(Number(src.columns)) ? Number(src.columns) : (pObj && [1, 2, 3].includes(pObj.columns) ? pObj.columns : 1);
+    const colGapMm = Math.max(0, Math.min(10, Number(src.columnGapMm ?? (pObj ? pObj.colGap : 2)) || 0));
     return {
       preset,
       widthMm: wMm,
       heightMm: hMm,
+      columns: cols,
+      columnGapMm: colGapMm,
+      singleTagFillRow: !!src.singleTagFillRow,
       layout: ['auto', 'standard', 'dumbbell'].includes(src.layout) ? src.layout : 'auto',
       protocol: validProtos.includes(rawProto) ? rawProto : 'auto',
       mediaType: ['gap', 'continuous', 'blackmark'].includes(src.mediaType) ? src.mediaType : 'gap',
@@ -422,7 +466,27 @@
       offsetXMm: Math.max(-10, Math.min(10, Number(src.offsetXMm ?? 0) || 0)),
       offsetYMm: Math.max(-10, Math.min(10, Number(src.offsetYMm ?? 0) || 0)),
       codeType: ['qr', 'barcode', 'both', 'none'].includes(src.codeType) ? src.codeType : 'qr',
-      fontScale: Math.max(75, Math.min(130, Math.round(Number(src.fontScale ?? 100) || 100))),
+      codePos: ['left', 'right'].includes(src.codePos) ? src.codePos : 'left',
+      codeScale: Math.max(60, Math.min(130, Math.round(Number(src.codeScale ?? 100) || 100))),
+      fontFamily: String(src.fontFamily || 'Consolas, monospace').slice(0, 60),
+      fontScale: Math.max(70, Math.min(140, Math.round(Number(src.fontScale ?? 100) || 100))),
+      headerFontScale: Math.max(70, Math.min(140, Math.round(Number(src.headerFontScale ?? 100) || 100))),
+      totalFontScale: Math.max(80, Math.min(160, Math.round(Number(src.totalFontScale ?? 115) || 115))),
+      contentScale: Math.max(60, Math.min(130, Math.round(Number(src.contentScale ?? 100) || 100))),
+      lineSpacing: Math.max(0.95, Math.min(1.45, Number(src.lineSpacing ?? 1.15) || 1.15)),
+      boldAll: !!src.boldAll,
+      italic: !!src.italic,
+      uppercase: !!src.uppercase,
+      textAlign: ['left', 'center', 'right'].includes(src.textAlign) ? src.textAlign : 'left',
+      borderStyle: ['none', 'thin', 'thick', 'rounded'].includes(src.borderStyle) ? src.borderStyle : 'none',
+      headerStyle: ['line', 'dashed', 'inverted', 'none'].includes(src.headerStyle) ? src.headerStyle : 'line',
+      topLine: !!src.topLine,
+      bottomLine: !!src.bottomLine,
+      showCodeDivider: !!src.showCodeDivider,
+      rowDividers: !!src.rowDividers,
+      prefixGw: String(src.prefixGw !== undefined ? src.prefixGw : 'GW:').slice(0, 10),
+      prefixNw: String(src.prefixNw !== undefined ? src.prefixNw : 'NW:').slice(0, 10),
+      prefixHuid: String(src.prefixHuid !== undefined ? src.prefixHuid : 'HUID:').slice(0, 12),
       shopShortName: String(src.shopShortName || '').slice(0, 32),
       footerText: String(src.footerText || '').slice(0, 40),
       fields
@@ -1025,44 +1089,48 @@
     const f = cfg.fields || {};
     const lines = [];
     const isSil = t.metalType === 'Silver' || /silver/i.test(String(t.product || ''));
+    const tx = s => cfg.uppercase ? String(s || '').toUpperCase() : String(s || '');
+    const pGw = cfg.prefixGw !== undefined ? cfg.prefixGw : 'GW:';
+    const pNw = cfg.prefixNw !== undefined ? cfg.prefixNw : 'NW:';
+    const pHuid = cfg.prefixHuid !== undefined ? cfg.prefixHuid : 'HUID:';
     if (f.product) {
       const nm = String(t.printName || t.product || 'Jewellery').trim();
-      if (nm) lines.push({ text: nm, bold: true, lg: true });
+      if (nm) lines.push({ text: tx(nm), bold: true, lg: true });
     }
     const wtParts = [];
-    if (f.grossWeight) wtParts.push('GW:' + (Number(t.grossWeight) || 0).toFixed(3) + 'g');
-    if (f.netWeight) wtParts.push('NW:' + (Number(t.netWeight ?? t.grossWeight) || 0).toFixed(3) + 'g');
-    if (wtParts.length) lines.push({ text: wtParts.join('  '), bold: true });
+    if (f.grossWeight) wtParts.push(pGw + (Number(t.grossWeight) || 0).toFixed(3) + 'g');
+    if (f.netWeight) wtParts.push(pNw + (Number(t.netWeight ?? t.grossWeight) || 0).toFixed(3) + 'g');
+    if (wtParts.length) lines.push({ text: tx(wtParts.join('  ')), bold: true });
     const extraWt = [];
     if (f.lessWeight && Number(t.lessWeight) > 0) extraWt.push('LW:' + Number(t.lessWeight).toFixed(3) + 'g');
     if (f.wastage && Number(t.wastage) > 0) extraWt.push('VA:' + Number(t.wastage) + (t.wastageMode === 'grams' ? 'g' : '%'));
     if (f.makingCharge && Number(t.makingRate) > 0) extraWt.push('MC:' + Math.round(Number(t.makingRate)));
-    if (extraWt.length) lines.push({ text: extraWt.join(' '), bold: false });
+    if (extraWt.length) lines.push({ text: tx(extraWt.join(' ')), bold: false });
     const meta = [];
     if (f.metalPurity) meta.push((t.metalType || 'Gold') + (isSil ? '' : (' ' + (Number(t.purity) || 91.6) + '%')));
     if (f.pieces && Number(t.pieces) > 0) meta.push(Number(t.pieces) + 'pc');
     if (f.size && t.size) meta.push('Sz:' + String(t.size).trim());
-    if (meta.length) lines.push({ text: meta.join(' · '), bold: false });
-    if (f.huid && t.huid) lines.push({ text: 'HUID:' + String(t.huid).trim(), bold: true });
+    if (meta.length) lines.push({ text: tx(meta.join(' · ')), bold: false });
+    if (f.huid && t.huid) lines.push({ text: tx(pHuid + String(t.huid).trim()), bold: true });
     const priceParts = [];
     if (f.rate && Number(t.rate) > 0) priceParts.push('Rs.' + Math.round(Number(t.rate)) + '/g');
     if (f.totalAmount && Number(t.totalAmount) > 0) priceParts.push('Amt:Rs.' + Math.round(Number(t.totalAmount)));
-    if (priceParts.length) lines.push({ text: priceParts.join(' · '), bold: true });
+    if (priceParts.length) lines.push({ text: tx(priceParts.join(' · ')), bold: true, isTotal: true });
     const misc = [];
     if (f.model && (t.model || t.reference1)) misc.push(String(t.model || t.reference1).trim());
     if (f.location && (t.counter || t.tray || t.location)) misc.push(String(t.counter || t.tray || t.location).trim());
     if (f.tagDate && t.tagDate) misc.push(String(t.tagDate).slice(0, 10));
-    if (misc.length) lines.push({ text: misc.join(' · '), bold: false });
-    if (cfg.footerText) lines.push({ text: String(cfg.footerText).trim(), bold: false });
+    if (misc.length) lines.push({ text: tx(misc.join(' · ')), bold: false });
+    if (cfg.footerText) lines.push({ text: tx(String(cfg.footerText).trim()), bold: false });
     return lines;
   }
-  function renderTagCanvas(item, cfgOverride) {
+  function renderTagCanvas(item, cfgOverride, skipTransform = false) {
     const cfg = sanitizeTagLabelConfig(Object.assign({}, getTagLabelConfig(), cfgOverride || {}), getDevicePrinterPref());
     const t = item || {};
     const wMm = cfg.widthMm;
     const hMm = cfg.heightMm;
-    const dotW = Math.max(120, Math.floor((wMm * 8) / 8) * 8);
-    const dotH = Math.max(80, Math.round(hMm * 8));
+    const dotW = Math.max(96, Math.floor((wMm * 8) / 8) * 8);
+    const dotH = Math.max(72, Math.round(hMm * 8));
     const base = document.createElement('canvas');
     base.width = dotW; base.height = dotH;
     const ctx = base.getContext('2d');
@@ -1072,9 +1140,15 @@
     ctx.textBaseline = 'top';
 
     const f = cfg.fields || {};
-    const shop = String(cfg.shopShortName || (typeof goldleafContext !== 'undefined' ? goldleafContext?.shop_name : window.goldleafContext?.shop_name) || 'GOLDLEAF').trim().toUpperCase();
+    const fontFam = cfg.fontFamily || 'Consolas, monospace';
+    const mkFont = (sz, isBold) => (cfg.italic ? 'italic ' : '') + ((cfg.boldAll || isBold) ? 'bold ' : '') + sz + 'px ' + fontFam;
+    const shopRaw = String(cfg.shopShortName || (typeof goldleafContext !== 'undefined' ? goldleafContext?.shop_name : window.goldleafContext?.shop_name) || 'GOLDLEAF').trim();
+    const shop = cfg.uppercase ? shopRaw.toUpperCase() : shopRaw.toUpperCase();
     const tagCode = String(t.tagCode || 'GL-1001').trim();
     const scale = (cfg.fontScale || 100) / 100;
+    const headScale = (cfg.headerFontScale || 100) / 100;
+    const codeScale = (cfg.codeScale || 100) / 100;
+    const lineSp = cfg.lineSpacing || 1.15;
     const isDumbbell = cfg.layout === 'dumbbell' || (cfg.layout === 'auto' && (wMm / Math.max(1, hMm)) >= 3.2);
     const lines = buildTagTextLines(t, cfg);
     const fitText = (txt, maxPx) => {
@@ -1084,132 +1158,206 @@
       return s;
     };
 
+    // Optional outer border frame + dynamic top/bottom lines
+    const bInset = cfg.borderStyle === 'none' ? 0 : (cfg.borderStyle === 'thick' ? 4 : 2);
+    if (cfg.borderStyle !== 'none') {
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = cfg.borderStyle === 'thick' ? 3 : 1.5;
+      if (cfg.borderStyle === 'rounded' && typeof ctx.roundRect === 'function') {
+        ctx.beginPath();
+        ctx.roundRect(2, 2, dotW - 4, dotH - 4, 8);
+        ctx.stroke();
+      } else {
+        ctx.strokeRect(2, 2, dotW - 4, dotH - 4);
+      }
+    }
+    if (cfg.topLine) ctx.fillRect(bInset + 2, bInset + 2, dotW - (bInset + 2) * 2, 2);
+    if (cfg.bottomLine) ctx.fillRect(bInset + 2, dotH - bInset - 4, dotW - (bInset + 2) * 2, 2);
+
     if (isDumbbell) {
-      // Jewellery Rat-Tail / Dumbbell Tag: Printable print area on left ~68% split into 2 fold faces (right ~32% is loop tail)
+      // Jewellery Rat-Tail / Dumbbell Tag: Printable area on left ~68% split into 2 fold faces (right ~32% is loop tail)
       const printW = Math.round(dotW * 0.68);
       const faceW = Math.floor(printW / 2) - 4;
-      const pad = 4;
-      // Face 1 (Left wing): Shop + Product + Weight + Purity/HUID
+      const pad = 4 + bInset;
       let cy = pad;
       const f1Lines = [];
       if (f.shopName) f1Lines.push({ text: shop, bold: true });
       lines.slice(0, 4).forEach(l => f1Lines.push(l));
-      const f1Size = Math.max(10, Math.min(18, Math.round(((dotH - pad * 2) / Math.max(2, f1Lines.length)) * 0.82 * scale)));
+      const f1Size = Math.max(9, Math.min(18, Math.round(((dotH - pad * 2) / Math.max(2, f1Lines.length)) * 0.82 * scale)));
       f1Lines.forEach(l => {
-        ctx.font = (l.bold ? 'bold ' : '') + f1Size + 'px Consolas, monospace';
+        ctx.font = mkFont(f1Size, l.bold);
         ctx.textAlign = 'left';
         ctx.fillText(fitText(l.text, faceW - pad * 2), pad, cy);
-        cy += Math.round(f1Size * 1.08);
+        cy += Math.round(f1Size * lineSp);
       });
-      // Center fold line
       ctx.fillRect(faceW + 2, 4, 1, dotH - 8);
-      // Face 2 (Right wing): QR / Barcode + Tag Code + extra info
       const x2 = faceW + 7;
       if (cfg.codeType === 'qr' || cfg.codeType === 'both') {
-        const qSz = Math.min(dotH - 8, Math.round(faceW * 0.44));
+        const qSz = Math.max(24, Math.min(dotH - 8, Math.round(faceW * 0.44 * codeScale)));
         drawQrDirectOnCanvas(ctx, tagCode, x2, Math.max(4, Math.floor((dotH - qSz) / 2)), qSz);
         const tx2 = x2 + qSz + 4;
         const maxTx2 = Math.max(24, faceW - qSz - 8);
         let y2 = pad;
-        const f2Size = Math.max(10, Math.min(16, Math.round(dotH * 0.2 * scale)));
+        const f2Size = Math.max(9, Math.min(16, Math.round(dotH * 0.2 * scale)));
         if (f.tagCode) {
-          ctx.font = 'bold ' + f2Size + 'px Consolas, monospace';
+          ctx.font = mkFont(f2Size, true);
           ctx.fillText(fitText(tagCode, maxTx2), tx2, y2);
-          y2 += Math.round(f2Size * 1.15);
+          y2 += Math.round(f2Size * lineSp);
         }
         lines.slice(1, 4).forEach(l => {
           if (y2 + f2Size > dotH - 2) return;
-          ctx.font = (l.bold ? 'bold ' : '') + Math.max(9, f2Size - 1) + 'px Consolas, monospace';
+          ctx.font = mkFont(Math.max(8, f2Size - 1), l.bold);
           ctx.fillText(fitText(l.text, maxTx2), tx2, y2);
-          y2 += Math.round(f2Size * 1.1);
+          y2 += Math.round(f2Size * lineSp);
         });
       } else if (cfg.codeType === 'barcode') {
-        const bH = Math.max(24, Math.round(dotH * 0.56));
+        const bH = Math.max(22, Math.round(dotH * 0.54 * Math.min(1.15, codeScale)));
         drawCode128OnCanvas(ctx, tagCode, x2, 4, faceW - 6, bH);
         if (f.tagCode) {
-          const f2Size = Math.max(10, Math.round(dotH * 0.22 * scale));
-          ctx.font = 'bold ' + f2Size + 'px Consolas, monospace';
+          const f2Size = Math.max(9, Math.round(dotH * 0.22 * scale));
+          ctx.font = mkFont(f2Size, true);
           ctx.textAlign = 'center';
           ctx.fillText(fitText(tagCode, faceW - 6), x2 + Math.floor((faceW - 6) / 2), bH + 6);
           ctx.textAlign = 'left';
         }
       } else {
         let y2 = pad;
-        const f2Size = Math.max(10, Math.round(dotH * 0.22 * scale));
+        const f2Size = Math.max(9, Math.round(dotH * 0.22 * scale));
         if (f.tagCode) {
-          ctx.font = 'bold ' + f2Size + 'px Consolas, monospace';
+          ctx.font = mkFont(f2Size, true);
           ctx.fillText(fitText(tagCode, faceW - 6), x2, y2);
-          y2 += Math.round(f2Size * 1.15);
+          y2 += Math.round(f2Size * lineSp);
         }
         lines.slice(2, 5).forEach(l => {
           if (y2 + f2Size > dotH - 2) return;
-          ctx.font = (l.bold ? 'bold ' : '') + Math.max(9, f2Size - 1) + 'px Consolas, monospace';
+          ctx.font = mkFont(Math.max(8, f2Size - 1), l.bold);
           ctx.fillText(fitText(l.text, faceW - 6), x2, y2);
-          y2 += Math.round(f2Size * 1.1);
+          y2 += Math.round(f2Size * lineSp);
         });
       }
     } else {
-      // Standard Rectangular Label Layout
-      const pad = Math.max(5, Math.round(Math.min(dotW, dotH) * 0.032));
-      let bodyTop = pad;
+      // Standard Rectangular Label Layout (auto-scales cleanly from tiny 22×12mm side-by-side up to 80×30mm!)
+      const pad = Math.max(3, Math.round(Math.min(dotW, dotH) * 0.032)) + bInset;
+      let bodyTop = pad + (cfg.topLine ? 3 : 0);
       if (f.shopName || f.tagCode) {
-        const headFont = Math.max(12, Math.min(24, Math.round(dotH * 0.125 * scale)));
-        ctx.font = 'bold ' + headFont + 'px Consolas, monospace';
+        const headFont = Math.max(9, Math.min(26, Math.round(dotH * 0.135 * headScale)));
+        const hBarH = headFont + 5;
+        if (cfg.headerStyle === 'inverted') {
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(bInset + 1, bodyTop - 1, dotW - (bInset + 1) * 2, hBarH + 2);
+          ctx.fillStyle = '#ffffff';
+        } else {
+          ctx.fillStyle = '#000000';
+        }
+        ctx.font = mkFont(headFont, true);
+        const hY = cfg.headerStyle === 'inverted' ? (bodyTop + 1) : bodyTop;
         if (f.shopName && f.tagCode) {
           ctx.textAlign = 'left';
-          ctx.fillText(fitText(shop, Math.round((dotW - pad * 2) * 0.56)), pad, pad);
+          ctx.fillText(fitText(shop, Math.round((dotW - pad * 2) * 0.56)), pad, hY);
           ctx.textAlign = 'right';
-          ctx.fillText(fitText(tagCode, Math.round((dotW - pad * 2) * 0.42)), dotW - pad, pad);
+          ctx.fillText(fitText(tagCode, Math.round((dotW - pad * 2) * 0.42)), dotW - pad, hY);
         } else if (f.shopName) {
-          ctx.textAlign = 'left';
-          ctx.fillText(fitText(shop, dotW - pad * 2), pad, pad);
+          ctx.textAlign = cfg.textAlign === 'center' ? 'center' : (cfg.textAlign === 'right' ? 'right' : 'left');
+          const hx = cfg.textAlign === 'center' ? dotW / 2 : (cfg.textAlign === 'right' ? dotW - pad : pad);
+          ctx.fillText(fitText(shop, dotW - pad * 2), hx, hY);
         } else {
-          ctx.textAlign = 'left';
-          ctx.fillText(fitText(tagCode, dotW - pad * 2), pad, pad);
+          ctx.textAlign = cfg.textAlign === 'center' ? 'center' : (cfg.textAlign === 'right' ? 'right' : 'left');
+          const hx = cfg.textAlign === 'center' ? dotW / 2 : (cfg.textAlign === 'right' ? dotW - pad : pad);
+          ctx.fillText(fitText(tagCode, dotW - pad * 2), hx, hY);
         }
+        ctx.fillStyle = '#000000';
         ctx.textAlign = 'left';
-        bodyTop = pad + headFont + 4;
-        ctx.fillRect(pad, bodyTop, dotW - pad * 2, 2);
-        bodyTop += 5;
+        if (cfg.headerStyle === 'inverted') {
+          bodyTop = bodyTop + hBarH + 4;
+        } else if (cfg.headerStyle === 'line') {
+          bodyTop = bodyTop + headFont + 3;
+          ctx.fillRect(pad, bodyTop, dotW - pad * 2, 1.5);
+          bodyTop += 3;
+        } else if (cfg.headerStyle === 'dashed') {
+          bodyTop = bodyTop + headFont + 3;
+          ctx.save();
+          ctx.strokeStyle = '#000000';
+          ctx.setLineDash([4, 3]);
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(pad, bodyTop + 0.5); ctx.lineTo(dotW - pad, bodyTop + 0.5); ctx.stroke();
+          ctx.restore();
+          bodyTop += 4;
+        } else {
+          bodyTop = bodyTop + headFont + 3;
+        }
       }
 
-      let bodyBottom = dotH - pad;
+      let bodyBottom = dotH - pad - (cfg.bottomLine ? 3 : 0);
       if (cfg.codeType === 'barcode' || cfg.codeType === 'both') {
-        const barH = Math.max(26, Math.round((bodyBottom - bodyTop) * (cfg.codeType === 'both' ? 0.28 : 0.34)));
+        const barH = Math.max(16, Math.round((bodyBottom - bodyTop) * (cfg.codeType === 'both' ? 0.28 : 0.34) * Math.min(1.25, codeScale)));
         const barY = bodyBottom - barH;
         drawCode128OnCanvas(ctx, tagCode, pad, barY, dotW - pad * 2, barH);
-        bodyBottom = barY - 4;
+        bodyBottom = barY - 3;
       }
 
-      const availH = Math.max(28, bodyBottom - bodyTop);
-      let textX = pad;
+      const availH = Math.max(20, bodyBottom - bodyTop);
+      let textLeft = pad;
+      let textRight = dotW - pad;
       if (cfg.codeType === 'qr' || cfg.codeType === 'both') {
-        const qrSize = Math.max(44, Math.min(availH - 2, Math.round(dotW * 0.35)));
+        const qrSize = Math.max(28, Math.min(availH - 2, Math.round(dotW * 0.35 * codeScale)));
         const qrY = bodyTop + Math.max(0, Math.floor((availH - qrSize) / 2));
-        drawQrDirectOnCanvas(ctx, tagCode, pad, qrY, qrSize);
-        textX = pad + qrSize + 8;
+        if (cfg.codePos === 'right') {
+          const qrX = dotW - pad - qrSize;
+          drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize);
+          if (cfg.showCodeDivider) ctx.fillRect(qrX - 3, bodyTop + 1, 1.5, availH - 2);
+          textRight = qrX - (cfg.showCodeDivider ? 7 : 5);
+        } else {
+          drawQrDirectOnCanvas(ctx, tagCode, pad, qrY, qrSize);
+          if (cfg.showCodeDivider) ctx.fillRect(pad + qrSize + 3, bodyTop + 1, 1.5, availH - 2);
+          textLeft = pad + qrSize + (cfg.showCodeDivider ? 8 : 5);
+        }
       }
 
-      const textMaxW = Math.max(40, dotW - textX - pad);
+      const textMaxW = Math.max(30, textRight - textLeft);
       const lineCount = Math.max(1, lines.length);
       const stepY = Math.floor(availH / lineCount);
-      const baseFont = Math.max(11, Math.min(26, Math.round(Math.min(stepY * 0.82, dotH * 0.14) * scale)));
-      let cy = bodyTop + Math.max(0, Math.floor((availH - lineCount * Math.round(baseFont * 1.15)) / 2));
-      ctx.textAlign = 'left';
-      lines.forEach(l => {
-        if (cy + 8 > bodyBottom) return;
-        const sz = l.lg ? Math.min(28, Math.round(baseFont * 1.08)) : baseFont;
-        ctx.font = (l.bold ? 'bold ' : '') + sz + 'px Consolas, monospace';
-        ctx.fillText(fitText(l.text, textMaxW), textX, cy);
-        cy += Math.round(sz * 1.15);
+      const baseFont = Math.max(8, Math.min(28, Math.round(Math.min(stepY * 0.84, dotH * 0.15) * scale)));
+      const totMult = (cfg.totalFontScale || 115) / 100;
+      let cy = bodyTop + Math.max(0, Math.floor((availH - lineCount * Math.round(baseFont * lineSp)) / 2));
+      const drawX = cfg.textAlign === 'center' ? (textLeft + textMaxW / 2) : (cfg.textAlign === 'right' ? textRight : textLeft);
+      ctx.textAlign = cfg.textAlign || 'left';
+      lines.forEach((l, li) => {
+        if (cy + 7 > bodyBottom) return;
+        const sz = l.isTotal
+          ? Math.max(9, Math.min(34, Math.round(baseFont * totMult)))
+          : (l.lg ? Math.min(30, Math.round(baseFont * 1.07)) : baseFont);
+        ctx.font = mkFont(sz, l.bold);
+        ctx.fillText(fitText(l.text, textMaxW), drawX, cy);
+        cy += Math.round(sz * lineSp);
+        if (cfg.rowDividers && li < lines.length - 1 && cy < bodyBottom - 2) {
+          ctx.fillRect(textLeft, cy - 1, textMaxW, 1);
+          cy += 2;
+        }
       });
+      ctx.textAlign = 'left';
     }
 
+    // Apply overall content zoom (shrink / enlarge entire label after test print!)
+    const zoom = (cfg.contentScale || 100) / 100;
+    let finalBase = base;
+    if (Math.abs(zoom - 1) > 0.005) {
+      const zc = document.createElement('canvas');
+      zc.width = dotW; zc.height = dotH;
+      const zctx = zc.getContext('2d');
+      zctx.fillStyle = '#ffffff';
+      zctx.fillRect(0, 0, dotW, dotH);
+      const dw = Math.round(dotW * zoom);
+      const dh = Math.round(dotH * zoom);
+      zctx.drawImage(base, Math.round((dotW - dw) / 2), Math.round((dotH - dh) / 2), dw, dh);
+      finalBase = zc;
+    }
+
+    if (skipTransform) return finalBase;
     // Apply Offset X/Y (mm) & Rotation (0/90/180/270)
     const ox = Math.round((cfg.offsetXMm || 0) * 8);
     const oy = Math.round((cfg.offsetYMm || 0) * 8);
     const rot = Number(cfg.rotation) || 0;
-    if (ox === 0 && oy === 0 && rot === 0) return base;
+    if (ox === 0 && oy === 0 && rot === 0) return finalBase;
     const out = document.createElement('canvas');
     const swap = rot === 90 || rot === 270;
     out.width = swap ? dotH : dotW;
@@ -1220,9 +1368,81 @@
     octx.save();
     octx.translate(out.width / 2 + ox, out.height / 2 + oy);
     octx.rotate((rot * Math.PI) / 180);
-    octx.drawImage(base, -dotW / 2, -dotH / 2);
+    octx.drawImage(finalBase, -dotW / 2, -dotH / 2);
     octx.restore();
     return out;
+  }
+
+  function renderTagRowCanvas(rowItems, cfgOverride, showPreviewGuides = false) {
+    const cfg = sanitizeTagLabelConfig(Object.assign({}, getTagLabelConfig(), cfgOverride || {}), getDevicePrinterPref());
+    const cols = Math.max(1, Math.min(3, Number(cfg.columns) || 1));
+    const colGapMm = cols > 1 ? Math.max(0, Math.min(10, Number(cfg.columnGapMm ?? 2) || 0)) : 0;
+    const wMm = cfg.widthMm;
+    const hMm = cfg.heightMm;
+    const totalWMm = Number((wMm * cols + colGapMm * (cols - 1)).toFixed(1));
+    const singleW = Math.max(96, Math.floor((wMm * 8) / 8) * 8);
+    const singleH = Math.max(72, Math.round(hMm * 8));
+    const gapPx = Math.round(colGapMm * 8);
+    const rowW = Math.max(96, Math.floor(((singleW * cols + gapPx * (cols - 1)) + 7) / 8) * 8);
+    const rowH = singleH;
+
+    const base = document.createElement('canvas');
+    base.width = rowW; base.height = rowH;
+    const ctx = base.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, rowW, rowH);
+
+    const list = Array.isArray(rowItems) ? rowItems : [rowItems];
+    for (let c = 0; c < cols; c++) {
+      const x = c * (singleW + gapPx);
+      const item = list[c];
+      if (item) {
+        const sticker = renderTagCanvas(item, cfg, true);
+        ctx.drawImage(sticker, x, 0, singleW, singleH);
+      }
+      if (showPreviewGuides && cols > 1) {
+        ctx.save();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 0.5, 0.5, singleW - 1, singleH - 1);
+        ctx.restore();
+      }
+    }
+
+    const ox = Math.round((cfg.offsetXMm || 0) * 8);
+    const oy = Math.round((cfg.offsetYMm || 0) * 8);
+    const rot = Number(cfg.rotation) || 0;
+    if (ox === 0 && oy === 0 && rot === 0) {
+      return { canvas: base, totalWMm, totalHMm: hMm, columns: cols, colGapMm };
+    }
+    const out = document.createElement('canvas');
+    const swap = rot === 90 || rot === 270;
+    out.width = swap ? rowH : rowW;
+    out.height = swap ? rowW : rowH;
+    const octx = out.getContext('2d');
+    octx.fillStyle = '#ffffff';
+    octx.fillRect(0, 0, out.width, out.height);
+    octx.save();
+    octx.translate(out.width / 2 + ox, out.height / 2 + oy);
+    octx.rotate((rot * Math.PI) / 180);
+    octx.drawImage(base, -rowW / 2, -rowH / 2);
+    octx.restore();
+    return { canvas: out, totalWMm: swap ? hMm : totalWMm, totalHMm: swap ? totalWMm : hMm, columns: cols, colGapMm };
+  }
+
+  function groupItemsIntoLabelRows(items, cfg) {
+    const cols = Math.max(1, Math.min(3, Number(cfg?.columns) || 1));
+    const list = Array.isArray(items) ? items.slice() : [];
+    if (!list.length) return [];
+    if (cols > 1 && list.length === 1 && cfg?.singleTagFillRow) {
+      return [Array.from({ length: cols }, () => list[0])];
+    }
+    const rows = [];
+    for (let i = 0; i < list.length; i += cols) {
+      rows.push(list.slice(i, i + cols));
+    }
+    return rows;
   }
 
   async function printTagsOverBluetooth(items, tagOpts = {}) {
@@ -1233,31 +1453,28 @@
       || !!(_btChar && _btDevice?.gatt?.connected);
     if (!hasDirectTarget) {
       const ok = await connectBluetoothPrinter();
-      if (!ok) return { ok: false, error: 'Bluetooth printer not paired or disconnected. Open Settings -> Printer -> Bluetooth.' };
+      if (!ok) return { ok: false, error: 'Bluetooth printer not paired or disconnected. Connect your printer in Label Setup or Settings -> Printer -> Bluetooth.' };
     }
     const cfg = sanitizeTagLabelConfig(Object.assign({}, getTagLabelConfig(), tagOpts || {}), getDevicePrinterPref());
-    const wMm = cfg.widthMm;
-    const hMm = cfg.heightMm;
-    const swap = cfg.rotation === 90 || cfg.rotation === 270;
-    const physW = swap ? hMm : wMm;
-    const physH = swap ? wMm : hMm;
+    const rows = groupItemsIntoLabelRows(items, cfg);
     const proto = resolveBtProtocol(tgt.name, cfg.protocol, true);
+    const modeLbl = cfg.columns > 1 ? (cfg.columns + '-Up Side-by-Side') : 'Single';
     try {
-      notify('Printing ' + items.length + ' tag(s) (' + wMm + '×' + hMm + 'mm · ' + proto.toUpperCase() + ') on ' + (tgt.name || 'Bluetooth Printer') + '…');
-      for (let i = 0; i < items.length; i++) {
-        const c = renderTagCanvas(items[i] || {}, cfg);
-        const bytes = buildTagProtocolBytes(proto, c, physW, physH, cfg, i === items.length - 1);
+      notify('Printing ' + items.length + ' tag(s) in ' + rows.length + ' row(s) (' + cfg.widthMm + '×' + cfg.heightMm + 'mm · ' + modeLbl + ' · ' + proto.toUpperCase() + ') on ' + (tgt.name || 'Bluetooth Printer') + '…');
+      for (let i = 0; i < rows.length; i++) {
+        const rendered = renderTagRowCanvas(rows[i], cfg, false);
+        const bytes = buildTagProtocolBytes(proto, rendered.canvas, rendered.totalWMm, rendered.totalHMm, cfg, i === rows.length - 1);
         const res = await sendBytesToBluetoothTarget(bytes, tgt.name, tgt.port);
         if (!res?.ok) return { ok: false, error: res?.error || 'Bluetooth tag print failed.' };
-        if (i + 1 < items.length) await new Promise(r => setTimeout(r, 260));
+        if (i + 1 < rows.length) await new Promise(r => setTimeout(r, 260));
       }
       try {
         if (typeof window.glRecordActivity === 'function') {
-          window.glRecordActivity('Tag Printed (Bluetooth)', items.length + ' tag(s) · ' + wMm + '×' + hMm + 'mm · ' + proto.toUpperCase() + ' on ' + (tgt.name || 'BT Printer'));
+          window.glRecordActivity('Tag Printed (Bluetooth)', items.length + ' tag(s) · ' + rows.length + ' row(s) · ' + cfg.widthMm + '×' + cfg.heightMm + 'mm (' + modeLbl + ') · ' + proto.toUpperCase() + ' on ' + (tgt.name || 'BT Printer'));
         }
       } catch (_) {}
-      notify('Printed ' + items.length + ' tag(s) (' + wMm + '×' + hMm + 'mm · ' + proto.toUpperCase() + ') on ' + (tgt.name || 'Bluetooth Printer') + '!');
-      return { ok: true, count: items.length, protocol: proto };
+      notify('Printed ' + items.length + ' tag(s) (' + rows.length + ' row · ' + modeLbl + ' · ' + proto.toUpperCase() + ') on ' + (tgt.name || 'Bluetooth Printer') + '!');
+      return { ok: true, count: items.length, rows: rows.length, protocol: proto };
     } catch (err) {
       return { ok: false, error: String(err?.message || err) };
     }
@@ -1274,33 +1491,34 @@
     }
     try {
       const proto = resolveBtProtocol(tgt.name, cfg.protocol, true);
-      const sampleTag = {
-        tagCode: 'GL-TEST-01',
-        product: 'Gold Ring 916',
-        printName: 'Gold Ring 916',
+      const makeSample = (n) => ({
+        tagCode: 'GL-TEST-0' + n,
+        product: n === 2 ? 'Gold Chain 916' : 'Gold Ring 916',
+        printName: n === 2 ? 'Gold Chain 916' : 'Gold Ring 916',
         metalType: 'Gold',
         purity: 91.6,
-        grossWeight: 4.25,
-        netWeight: 4.10,
+        grossWeight: n === 2 ? 8.50 : 4.25,
+        netWeight: n === 2 ? 8.40 : 4.10,
         lessWeight: 0.15,
         wastage: 12,
         wastageMode: 'percent',
         makingRate: 450,
         pieces: 1,
-        size: '16',
-        huid: 'AB12CD',
+        size: n === 2 ? '18' : '16',
+        huid: n === 2 ? 'CD34EF' : 'AB12CD',
         rate: 7850,
-        totalAmount: 36500,
+        totalAmount: n === 2 ? 72500 : 36500,
         tagDate: new Date().toISOString().slice(0, 10),
         counter: 'C1',
         model: 'TEST-' + proto.toUpperCase()
-      };
-      const c = renderTagCanvas(sampleTag, Object.assign({}, cfg, { shopShortName: cfg.shopShortName || shopName || 'GOLDLEAF' }));
-      const swap = cfg.rotation === 90 || cfg.rotation === 270;
-      const bytes = buildTagProtocolBytes(proto, c, swap ? cfg.heightMm : cfg.widthMm, swap ? cfg.widthMm : cfg.heightMm, cfg, true);
+      });
+      const rowSamples = Array.from({ length: cfg.columns || 1 }, (_, idx) => makeSample(idx + 1));
+      const rendered = renderTagRowCanvas(rowSamples, Object.assign({}, cfg, { shopShortName: cfg.shopShortName || shopName || 'GOLDLEAF' }), false);
+      const bytes = buildTagProtocolBytes(proto, rendered.canvas, rendered.totalWMm, rendered.totalHMm, cfg, true);
       const res = await sendBytesToBluetoothTarget(bytes, tgt.name, tgt.port);
+      const rowDesc = cfg.columns > 1 ? ('1 Row (' + cfg.columns + ' Side-by-Side · ' + rendered.totalWMm + '×' + rendered.totalHMm + 'mm)') : ('1 Test Tag (' + cfg.widthMm + '×' + cfg.heightMm + 'mm)');
       return res?.ok
-        ? { ok: true, protocol: proto, message: '1 Test Tag printed (' + cfg.widthMm + '×' + cfg.heightMm + 'mm · ' + proto.toUpperCase() + ') on ' + (tgt.name || 'Bluetooth') + '!' }
+        ? { ok: true, protocol: proto, message: rowDesc + ' printed (' + proto.toUpperCase() + ') on ' + (tgt.name || 'Bluetooth') + '!' }
         : { ok: false, error: res?.error || 'Failed to print test tag on Bluetooth printer.' };
     } catch (err) {
       return { ok: false, error: String(err?.message || err) };
@@ -1595,10 +1813,13 @@
     testBluetooth: testBluetoothPrinter,
     printTagsBluetooth: printTagsOverBluetooth,
     renderTagCanvas,
+    renderTagRowCanvas,
+    groupItemsIntoLabelRows,
     getTagLabelConfig,
     saveTagLabelConfig,
     TAG_LABEL_PRESETS,
     TAG_FIELD_DEFS,
+    TAG_FONT_FAMILIES,
     bluetoothStatus: () => ({ connected: !!(_btChar && _btDevice?.gatt?.connected), name: _btDevice?.name || '', nativeAndroid: hasNativeAndroidBt() }),
     getDevicePrinterPref,
     setDevicePrinterPref,

@@ -3735,32 +3735,41 @@ window.rcPrintTagBatch=async function(items){
     say(res?.error||'Bluetooth tag print failed. Check your printer in Settings -> Printer -> Bluetooth or open Tag Label Designer to verify protocol.',{forceModal:true,tone:'danger',title:'Bluetooth Tag Print'});
     return;
   }
+  const cols=Math.max(1,Math.min(3,Number(tagCfg.columns)||1));
+  const colGap=cols>1?Math.max(0,Math.min(10,Number(tagCfg.columnGapMm??2)||0)):0;
   const tagW=Math.max(15,Math.min(100,Number(tagCfg.widthMm)||50));
   const tagH=Math.max(10,Math.min(100,Number(tagCfg.heightMm)||25));
+  const rowW=Number((tagW*cols+colGap*(cols-1)).toFixed(1));
   const old=document.getElementById('rcTagPrintSheet');old?.remove();
   const sheet=document.createElement('div');sheet.id='rcTagPrintSheet';
-  // Use exact unified 1:1 canvas renderer (respecting Cloud Tag Label Designer size, fields, QR/Code128 barcode & offsets!)
-  const useCanvasImg=typeof dp?.renderTagCanvas==='function';
-  sheet.innerHTML='<style>@media print{@page{size:'+tagW+'mm '+tagH+'mm;margin:0}html,body{margin:0!important;padding:0!important}body.goldleaf-tag-printing .rc-tag-print-item{width:'+tagW+'mm!important;height:'+tagH+'mm!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important;box-sizing:border-box;page-break-after:always;break-after:page}body.goldleaf-tag-printing .rc-tag-print-item:last-child{page-break-after:auto;break-after:auto}body.goldleaf-tag-printing .rc-tag-print-img{display:block;width:'+tagW+'mm;height:'+tagH+'mm;object-fit:contain}}</style>'
-    +items.map((t,idx)=>{
-    if(useCanvasImg){
-      const pngUrl=dp.renderTagCanvas(t,tagCfg).toDataURL('image/png');
-      return '<article class="rc-tag-print-item" data-tag="'+esc(t.tagCode||'')+'"><img class="rc-tag-print-img" src="'+pngUrl+'" alt="'+esc(t.tagCode||'Tag')+'"></article>';
-    }
-    const isSil=(t.metalType==='Silver')||String(t.product||'').toLowerCase().includes('silver');
-    const purSpan=isSil?'':(' '+n(t.purity)+'%');
-    return '<article class="rc-tag-print-item" data-tag="'+esc(t.tagCode||'')+'"><div class="rc-tag-print-head"><span class="rc-tag-brand">'+esc(goldleafContext?.shop_name||'GOLDLEAF')+'</span><span class="rc-tag-code-text">'+esc(t.tagCode||'')+'</span></div><div class="rc-tag-print-main"><div class="rc-tag-qr-box" id="rcPrintQr_'+idx+'">'+rcGenerateQrSvg(t.tagCode||'GL-TAG',66)+'</div><div class="rc-tag-details"><b class="rc-tag-name">'+esc(t.printName||t.product||'Jewellery')+'</b><div class="rc-tag-meta-line"><span>'+esc(t.metalType||'Gold')+purSpan+'</span>'+(t.size?'<span>Sz: '+esc(t.size)+'</span>':'')+'</div><div class="rc-tag-weight-line"><span>GW: '+fmt(t.grossWeight)+'g</span><span>NW: '+fmt(t.netWeight??t.grossWeight)+'g</span></div>'+(n(t.rate)>0?'<div class="rc-tag-price-line">₹'+rateMoney(t.rate)+'/g</div>':'')+(t.huid?'<div class="rc-tag-huid-line">HUID: '+esc(t.huid)+'</div>':'')+'</div></div></article>';
-  }).join('');
+  // Use exact unified 1:1 row canvas renderer (supporting Single 1-Up & Side-by-Side 2-Up/3-Up + Cloud Fonts/Lines/Zoom!)
+  const useRowCanvas=typeof dp?.renderTagRowCanvas==='function'&&typeof dp?.groupItemsIntoLabelRows==='function';
+  const rowsToPrint=useRowCanvas?dp.groupItemsIntoLabelRows(items,tagCfg):items.map(x=>[x]);
+  const firstRes=useRowCanvas&&rowsToPrint.length?dp.renderTagRowCanvas(rowsToPrint[0],tagCfg,false):null;
+  const pageW=firstRes?firstRes.totalWMm:rowW;
+  const pageH=firstRes?firstRes.totalHMm:tagH;
+  sheet.innerHTML='<style>@media print{@page{size:'+pageW+'mm '+pageH+'mm;margin:0}html,body{margin:0!important;padding:0!important}body.goldleaf-tag-printing .rc-tag-print-item{width:'+pageW+'mm!important;height:'+pageH+'mm!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important;box-sizing:border-box;page-break-after:always;break-after:page}body.goldleaf-tag-printing .rc-tag-print-item:last-child{page-break-after:auto;break-after:auto}body.goldleaf-tag-printing .rc-tag-print-img{display:block;width:'+pageW+'mm;height:'+pageH+'mm;object-fit:contain}}</style>'
+    +(useRowCanvas
+      ? rowsToPrint.map((rowItems,rIdx)=>{
+          const rendered=rIdx===0&&firstRes?firstRes:dp.renderTagRowCanvas(rowItems,tagCfg,false);
+          const pngUrl=rendered.canvas.toDataURL('image/png');
+          return '<article class="rc-tag-print-item" data-tag="'+esc(rowItems.map(z=>z?.tagCode||'').join(','))+'"><img class="rc-tag-print-img" src="'+pngUrl+'" alt="Tag Row '+(rIdx+1)+'"></article>';
+        }).join('')
+      : items.map((t,idx)=>{
+          const isSil=(t.metalType==='Silver')||String(t.product||'').toLowerCase().includes('silver');
+          const purSpan=isSil?'':(' '+n(t.purity)+'%');
+          return '<article class="rc-tag-print-item" data-tag="'+esc(t.tagCode||'')+'"><div class="rc-tag-print-head"><span class="rc-tag-brand">'+esc(goldleafContext?.shop_name||'GOLDLEAF')+'</span><span class="rc-tag-code-text">'+esc(t.tagCode||'')+'</span></div><div class="rc-tag-print-main"><div class="rc-tag-qr-box" id="rcPrintQr_'+idx+'">'+rcGenerateQrSvg(t.tagCode||'GL-TAG',66)+'</div><div class="rc-tag-details"><b class="rc-tag-name">'+esc(t.printName||t.product||'Jewellery')+'</b><div class="rc-tag-meta-line"><span>'+esc(t.metalType||'Gold')+purSpan+'</span>'+(t.size?'<span>Sz: '+esc(t.size)+'</span>':'')+'</div><div class="rc-tag-weight-line"><span>GW: '+fmt(t.grossWeight)+'g</span><span>NW: '+fmt(t.netWeight??t.grossWeight)+'g</span></div>'+(n(t.rate)>0?'<div class="rc-tag-price-line">₹'+rateMoney(t.rate)+'/g</div>':'')+(t.huid?'<div class="rc-tag-huid-line">HUID: '+esc(t.huid)+'</div>':'')+'</div></div></article>';
+        }).join(''));
   document.body.append(sheet);
 
-  if(!useCanvasImg){
+  if(!useRowCanvas){
     items.forEach((t,idx)=>{
       const el=document.getElementById('rcPrintQr_'+idx);
       if(el&&!el.querySelector('svg'))rcRenderTagQr(el,t.tagCode||'GL-TAG',66);
     });
   }
 
-  try{if(typeof window.glRecordActivity==='function')window.glRecordActivity('Tag Printed',items.length+' tag(s) · '+tagW+'×'+tagH+'mm');}catch(_){}
+  try{if(typeof window.glRecordActivity==='function')window.glRecordActivity('Tag Printed',items.length+' tag(s) · '+rowsToPrint.length+' row(s) · '+pageW+'×'+pageH+'mm'+(cols>1?' ('+cols+'-Up)':''));}catch(_){}
   document.body.classList.add('goldleaf-tag-printing');
   const onAfterPrint=()=>{
     document.body.classList.remove('goldleaf-tag-printing');

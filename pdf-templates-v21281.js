@@ -614,155 +614,552 @@ window.glSetDeviceCustomTagDim = function (axis, val) {
   glRerenderPrinterCardInPlace('Custom tag ' + (axis === 'w' ? 'width' : 'height') + ' saved to Cloud (' + num + ' mm).');
 };
 
+function glApplyCustomBillFormatCss() {
+  try {
+    const cfg = pdfConfig('retail');
+    const bd = cfg?.billDesign;
+    let st = document.getElementById('glCustomPrintFormatCss');
+    if (!bd || typeof bd !== 'object') { if (st) st.remove(); return; }
+    if (!st) {
+      st = document.createElement('style');
+      st.id = 'glCustomPrintFormatCss';
+      document.head.appendChild(st);
+    }
+    const fam = String(bd.fontFamily || '').replace(/[;{}]/g, '');
+    const accent = /^#[0-9a-f]{3,8}$/i.test(String(bd.accentColor || '')) ? bd.accentColor : '#0f4c32';
+    const scale = Math.max(75, Math.min(125, Number(bd.fontScale) || 100)) / 100;
+    const totScale = Math.max(100, Math.min(155, Number(bd.totalScale) || 115)) / 100;
+    const align = ['left', 'center', 'right'].includes(bd.headerAlign) ? bd.headerAlign : 'left';
+    const borderCss = bd.tableStyle === 'horizontal'
+      ? '.gl-pdf table th,.gl-pdf table td{border-left:0!important;border-right:0!important;border-top:0!important;border-bottom:1px solid #cbd5e1!important}'
+      : bd.tableStyle === 'minimal'
+        ? '.gl-pdf table,.gl-pdf table th,.gl-pdf table td{border-color:transparent!important}.gl-pdf table thead th{border-bottom:1.5px solid ' + accent + '!important}'
+        : bd.tableStyle === 'bold-rules'
+          ? '.gl-pdf table thead th{border-top:2px solid ' + accent + '!important;border-bottom:2px solid ' + accent + '!important}.gl-pdf table td{border-bottom:1px solid #94a3b8!important}'
+          : '.gl-pdf table th,.gl-pdf table td{border:1px solid #cbd5e1!important}';
+    st.textContent =
+      (fam ? '.gl-pdf:not(.gl-pdf-thermal){font-family:' + fam + '!important}' : '')
+      + '.gl-pdf:not(.gl-pdf-thermal){font-size:' + (12 * scale).toFixed(1) + 'px!important;'
+      + (bd.topLine ? 'border-top:3px solid ' + accent + '!important;' : '')
+      + (bd.bottomLine ? 'border-bottom:3px solid ' + accent + '!important;' : '') + '}'
+      + '.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-head,.gl-pdf:not(.gl-pdf-thermal) header{text-align:' + align + '!important}'
+      + '.gl-pdf:not(.gl-pdf-thermal) h1,.gl-pdf:not(.gl-pdf-thermal) h2,.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-brand{color:' + accent + '!important;' + (bd.boldHeaders ? 'font-weight:900!important;' : '') + '}'
+      + '.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-grand,.gl-pdf:not(.gl-pdf-thermal) .grand-total,.gl-pdf:not(.gl-pdf-thermal) .net-payable{font-size:' + (15 * totScale).toFixed(1) + 'px!important;font-weight:900!important;color:' + accent + '!important}'
+      + borderCss;
+  } catch (_) {}
+}
+window.glApplyCustomBillFormatCss = glApplyCustomBillFormatCss;
+setTimeout(glApplyCustomBillFormatCss, 900);
+
 window.glOpenTagLabelDesigner = function (sampleTagArg) {
+  window.glOpenPrintFormatDesigner('tag', sampleTagArg);
+};
+
+window.glOpenPrintFormatDesigner = function (initialTab = 'tag', sampleTagArg = null) {
   const dp = window.goldleafDirectPrint;
   if (!dp || typeof dp.getTagLabelConfig !== 'function') {
-    if (typeof say === 'function') say('Tag label engine is loading — please refresh once.');
+    if (typeof say === 'function') say('Format designer engine is loading — please refresh once.');
     return;
   }
-  const existingTag = sampleTagArg
-    || (typeof rcDocs === 'function' ? rcDocs('retail-tagging')[0] : null)
-    || {
-      tagCode: 'GL-1024', product: 'Gold Ring 916', printName: 'Gold Ring 916',
-      metalType: 'Gold', purity: 91.6, grossWeight: 4.250, netWeight: 4.100, lessWeight: 0.150,
-      wastage: 12, wastageMode: 'percent', makingRate: 450, pieces: 1, size: '16',
-      huid: 'AB12CD', rate: 7850, totalAmount: 36800, tagDate: new Date().toISOString().slice(0, 10),
-      counter: 'Counter 1', model: 'R-916'
-    };
-  window._glTagDesignerSample = existingTag;
+  const stockTags = typeof rcDocs === 'function' ? rcDocs('retail-tagging').slice(0, 30) : [];
+  const defaultSample = {
+    tagCode: 'GL-1024', product: 'Gold Ring 916', printName: 'Gold Ring 916',
+    metalType: 'Gold', purity: 91.6, grossWeight: 4.250, netWeight: 4.100, lessWeight: 0.150,
+    wastage: 12, wastageMode: 'percent', makingRate: 450, pieces: 1, size: '16',
+    huid: 'AB12CD', rate: 7850, totalAmount: 36800, tagDate: new Date().toISOString().slice(0, 10),
+    counter: 'Counter 1', model: 'R-916'
+  };
+  window._glTagDesignerSample = sampleTagArg || stockTags[0] || defaultSample;
+  window._glTagDesignerStock = stockTags;
   window._glTagDesignerDraft = JSON.parse(JSON.stringify(dp.getTagLabelConfig()));
+  const curPdf = pdfConfig('retail');
+  window._glBillDesignerDraft = Object.assign({
+    paperFormat: curPdf.template || 'classic',
+    fontFamily: 'Segoe UI, Arial, sans-serif',
+    fontScale: 100,
+    totalScale: 115,
+    accentColor: '#0f4c32',
+    headerAlign: 'left',
+    tableStyle: 'grid',
+    boldHeaders: true,
+    topLine: true,
+    bottomLine: true,
+    showSignature: true
+  }, curPdf.billDesign || {}, {
+    shopName: curPdf.shopName || goldleafContext?.shop_name || 'GOLDLEAF JEWELLERY',
+    headerText: curPdf.headerText || '',
+    footerText: curPdf.footerText || '',
+    showGrossLess: curPdf.showGrossLess !== false,
+    showNetWeight: curPdf.showNetWeight !== false,
+    showWastage: curPdf.showWastage !== false,
+    showWastageAmount: curPdf.showWastageAmount !== false,
+    showMaking: curPdf.showMaking !== false,
+    showRate: curPdf.showRate !== false,
+    showHuid: curPdf.showHuid !== false,
+    showStones: curPdf.showStones !== false,
+    showExchange: curPdf.showExchange !== false,
+    showBankQR: curPdf.showBankQR !== false,
+    showTerms: curPdf.showTerms !== false,
+    showEstCustomerName: curPdf.showEstCustomerName !== false,
+    showEstCustomerPhone: curPdf.showEstCustomerPhone !== false
+  });
+  window._glFormatDesignerTab = initialTab === 'bill' ? 'bill' : 'tag';
+  window.glRenderPrintFormatDesignerModal();
+};
 
-  document.getElementById('glTagDesignerModal')?.remove();
+window.glBuildTagDesignerPrinterBarHtml = function () {
+  const dp = window.goldleafDirectPrint;
+  const allP = glCollectAllPrinters(window._glLastDetectedPrinters || []);
+  const tagPrinters = allP.filter(p => p.channel === 'bluetooth' || p.channel === 'usb');
+  const sr = typeof window.glGetEffectiveSizeRoutes === 'function' ? window.glGetEffectiveSizeRoutes() : {};
+  const tagR = sr['Tag'] || null;
+  const btSt = dp?.bluetoothStatus?.() || { connected: false, name: '' };
+  const hasNativeBt = !!dp?.hasNativeBluetooth?.();
+  const activeLabel = tagR
+    ? ('🟢 ' + esc(tagR.printerName) + ' (' + esc(String(tagR.channel || '').toUpperCase()) + (tagR.port ? ' · ' + esc(tagR.port) : '') + ')')
+    : (btSt.connected ? ('🟢 ' + esc(btSt.name) + ' (BLE)') : '⚠️ No Portable Tag Printer Selected');
+  const selVal = tagR ? (tagR.printerName + '||' + (tagR.channel || 'bluetooth') + '||' + (tagR.port || '')) : '';
+  return '<div class="gl-td-card" style="border-color:#0f4c32;background:linear-gradient(135deg,#f1fbf6,#faf7ef)">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
+    + '<h4 style="margin:0">0. Portable Tag Printer Connection (Bluetooth / USB)</h4>'
+    + '<span style="font-size:11.3px;font-weight:800;color:' + (tagR || btSt.connected ? '#15803d' : '#b45309') + '">' + activeLabel + '</span>'
+    + '</div>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
+    + '<select id="glTdPrinterSel" onchange="glTagDesignerPickPrinter(this.value)" style="flex:1 1 200px;min-height:34px;height:34px;padding:4px 8px;border-radius:8px;border:1px solid var(--line,#d6cfc0);font-size:12px">'
+    + '<option value="">— Select Paired Bluetooth / USB Portable Printer —</option>'
+    + tagPrinters.map(p => {
+        const val = p.name + '||' + p.channel + '||' + (p.port || '');
+        const isSel = selVal === val || (tagR && tagR.printerName === p.name);
+        return '<option value="' + esc(val) + '" ' + (isSel ? 'selected' : '') + '>' + (p.channel === 'bluetooth' ? '📶 ' : '🔌 ') + esc(p.name) + (p.port ? ' (' + esc(p.port) + ')' : '') + (p.online ? ' · Online' : '') + '</option>';
+      }).join('')
+    + '</select>'
+    + '<button type="button" class="primary" onclick="glTagDesignerScanBluetooth()" style="min-height:34px;padding:4px 11px;font-size:12px;font-weight:750;border-radius:8px">📶 Scan &amp; Pair BT</button>'
+    + (hasNativeBt ? '<button type="button" onclick="window.GoldleafBluetooth&&GoldleafBluetooth.openBluetoothSettings()" style="min-height:34px;padding:4px 9px;font-size:11.5px;border-radius:8px">⚙ Phone BT</button>' : '')
+    + '</div></div>';
+};
+
+window.glRenderPrintFormatDesignerModal = function () {
+  const dp = window.goldleafDirectPrint;
+  const tab = window._glFormatDesignerTab || 'tag';
+  const d = window._glTagDesignerDraft || dp.getTagLabelConfig();
+  const b = window._glBillDesignerDraft || {};
   const presets = dp.TAG_LABEL_PRESETS || [];
   const fieldDefs = dp.TAG_FIELD_DEFS || [];
-  const d = window._glTagDesignerDraft;
+  const fonts = dp.TAG_FONT_FAMILIES || [];
+  const stockTags = window._glTagDesignerStock || [];
+  const curPdf = pdfConfig('retail');
+  const savedTagProfiles = Array.isArray(curPdf.savedTagProfiles) ? curPdf.savedTagProfiles : [];
+  const savedBillPresets = Array.isArray(curPdf.savedPresets) ? curPdf.savedPresets : [];
+  const cols = Number(d.columns) || 1;
+  const totalRollW = Number((Number(d.widthMm || 50) * cols + (cols > 1 ? Number(d.columnGapMm ?? 2) * (cols - 1) : 0)).toFixed(1));
 
-  const html = '<div id="glTagDesignerModal" class="retail-modal-backdrop" role="dialog" aria-modal="true" aria-label="Tag Label Designer" onclick="if(event.target===this)this.remove()" style="z-index:17000;padding:8px">'
-    + '<style>'
-    + '#glTagDesignerModal > .retail-modal{width:min(940px,calc(100vw - 16px));max-height:calc(100dvh - 16px)}'
-    + '.gl-td-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:14px;align-items:start}'
-    + '@media(max-width:780px){.gl-td-grid{grid-template-columns:1fr}}'
-    + '.gl-td-card{padding:11px 12px;border-radius:11px;border:1px solid var(--line,#ddd4c3);background:var(--paper,#faf8f3);margin-bottom:10px}'
-    + 'html[data-theme="dark"] .gl-td-card{background:#141e19;border-color:#2d3d35}'
-    + '.gl-td-card h4{margin:0 0 8px;font-size:12.5px;font-weight:800;color:#0f4c32;letter-spacing:.2px}'
-    + 'html[data-theme="dark"] .gl-td-card h4{color:#86efac}'
-    + '.gl-td-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}'
-    + '.gl-td-row-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}'
-    + '@media(max-width:520px){.gl-td-row,.gl-td-row-3{grid-template-columns:1fr 1fr}}'
-    + '.gl-td-f{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:700;color:var(--muted,#5c6962)}'
-    + '.gl-td-f input,.gl-td-f select{min-height:34px;height:34px;padding:4px 8px;border-radius:8px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:12.5px;width:100%;box-sizing:border-box}'
-    + 'html[data-theme="dark"] .gl-td-f input,html[data-theme="dark"] .gl-td-f select{background:#0f1814;color:#eef5f0;border-color:#34463d}'
-    + '.gl-td-chk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:6px}'
-    + '.gl-td-chk{display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:8px;border:1px solid var(--line,#ddd4c3);background:var(--white,#fff);font-size:11.8px;font-weight:650;cursor:pointer}'
-    + '.gl-td-chk input{margin:0;width:15px;height:15px;accent-color:#0f4c32}'
-    + 'html[data-theme="dark"] .gl-td-chk{background:#0f1814;border-color:#2d3d35;color:#e6f0ea}'
-    + '.gl-td-preview-box{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px 12px;border-radius:11px;border:1.5px dashed #b88728;background:#f5f2ea;min-height:175px;text-align:center}'
-    + 'html[data-theme="dark"] .gl-td-preview-box{background:#101915;border-color:#d4af37}'
-    + '#glTagDesignerCanvas{max-width:100%;height:auto;background:#fff;border:1.5px solid #1e293b;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.15);image-rendering:pixelated}'
-    + '.gl-td-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:10px;padding-top:10px;border-top:1px solid var(--line,#e2dacb)}'
-    + '</style>'
-    + '<section class="retail-modal">'
-    + '<header class="retail-modal-head">'
-    + '<div><h2 style="margin:0;font-size:15.5px">🏷️ Tag Label Designer &amp; Cloud Preferences</h2><p class="muted" style="margin:2px 0 0;font-size:11.5px">Set label size, choose fields inside tag &amp; universal multi-brand Bluetooth protocol — auto-synced to Cloud.</p></div>'
-    + '<button type="button" onclick="document.getElementById(\'glTagDesignerModal\')?.remove()" aria-label="Close">✕</button>'
-    + '</header>'
-    + '<div class="retail-modal-scroll">'
-    + '<div class="gl-td-grid">'
+  document.getElementById('glTagDesignerModal')?.remove();
+
+  const tagBodyHtml = '<div class="gl-td-grid">'
     + '<div>'
-    + '<div class="gl-td-card"><h4>1. Label Size &amp; Universal Printer Protocol</h4>'
+    + '<div id="glTdPrinterBarWrap">' + window.glBuildTagDesignerPrinterBarHtml() + '</div>'
+    // Card 1: Single vs Side-by-Side + Label Size & Protocol
+    + '<div class="gl-td-card"><h4>1. Single / Side-by-Side Layout, Size &amp; Universal Protocol</h4>'
+    + '<div class="gl-td-pills" style="margin-bottom:8px">'
+    + [[1, '▭ Single Label (1 / Row)'], [2, '▭▭ Side-by-Side (2 / Row)'], [3, '▭▭▭ Triple (3 / Row)']].map(([n, lbl]) =>
+        '<button type="button" class="gl-td-pill ' + (cols === n ? 'is-on' : '') + '" onclick="glTagDesignerSetCols(' + n + ')">' + lbl + '</button>'
+      ).join('')
+    + '</div>'
     + '<div class="gl-td-row">'
-    + '<label class="gl-td-f"><span>Label Size Preset</span><select id="glTdPreset" onchange="glTagDesignerPresetChanged(this.value)">'
+    + '<label class="gl-td-f"><span>Label Size Preset (17 Built-in)</span><select id="glTdPreset" onchange="glTagDesignerPresetChanged(this.value)">'
     + presets.map(p => '<option value="' + esc(p.id) + '" ' + (d.preset === p.id ? 'selected' : '') + '>' + esc(p.label) + '</option>').join('')
     + '<option value="custom" ' + (d.preset === 'custom' ? 'selected' : '') + '>Custom Size (W × H mm)</option>'
     + '</select></label>'
-    + '<label class="gl-td-f"><span>Bluetooth Printer Protocol (All Brands)</span><select id="glTdProto" onchange="glTagDesignerUpdate(\'protocol\',this.value)">'
+    + '<label class="gl-td-f"><span>Bluetooth Protocol (All Brands)</span><select id="glTdProto" onchange="glTagDesignerUpdate(\'protocol\',this.value)">'
     + '<option value="auto" ' + (d.protocol === 'auto' ? 'selected' : '') + '>Auto Detect (All Brands)</option>'
     + '<option value="detong" ' + (d.protocol === 'detong' ? 'selected' : '') + '>DeTong / Seznik LD0801 / WePrint</option>'
-    + '<option value="escpos-label" ' + (d.protocol === 'escpos-label' ? 'selected' : '') + '>ESC/POS Label (2"/3" Generic BT)</option>'
+    + '<option value="escpos-label" ' + (d.protocol === 'escpos-label' ? 'selected' : '') + '>ESC/POS Label (Generic 2"/3" BT)</option>'
     + '<option value="tspl" ' + (d.protocol === 'tspl' ? 'selected' : '') + '>TSPL (TSC / Xprinter / Everycom / TVS / Rugtek)</option>'
     + '<option value="cpcl" ' + (d.protocol === 'cpcl' ? 'selected' : '') + '>CPCL (Bixolon / HPRT / Urovo)</option>'
     + '<option value="zpl" ' + (d.protocol === 'zpl' ? 'selected' : '') + '>ZPL (Zebra ZD / ZQ / GK)</option>'
     + '</select></label>'
     + '</div>'
     + '<div class="gl-td-row-3">'
-    + '<label class="gl-td-f"><span>Width (mm)</span><input id="glTdW" type="number" min="15" max="100" value="' + esc(d.widthMm) + '" oninput="glTagDesignerUpdate(\'widthMm\',this.value,true)"></label>'
-    + '<label class="gl-td-f"><span>Height (mm)</span><input id="glTdH" type="number" min="10" max="100" value="' + esc(d.heightMm) + '" oninput="glTagDesignerUpdate(\'heightMm\',this.value,true)"></label>'
-    + '<label class="gl-td-f"><span>Label Layout</span><select id="glTdLayout" onchange="glTagDesignerUpdate(\'layout\',this.value)">'
-    + '<option value="auto" ' + (d.layout === 'auto' ? 'selected' : '') + '>Auto</option>'
-    + '<option value="standard" ' + (d.layout === 'standard' ? 'selected' : '') + '>Standard Box</option>'
-    + '<option value="dumbbell" ' + (d.layout === 'dumbbell' ? 'selected' : '') + '>Jewellery Rat-Tail (Fold)</option>'
-    + '</select></label>'
+    + '<label class="gl-td-f"><span>Single Width (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'widthMm\',-1,true)">−</button><input id="glTdW" type="number" min="15" max="100" value="' + esc(d.widthMm) + '" oninput="glTagDesignerUpdate(\'widthMm\',this.value,true)"><button type="button" onclick="glTagDesignerNudge(\'widthMm\',1,true)">+</button></div></label>'
+    + '<label class="gl-td-f"><span>Single Height (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'heightMm\',-1,true)">−</button><input id="glTdH" type="number" min="10" max="100" value="' + esc(d.heightMm) + '" oninput="glTagDesignerUpdate(\'heightMm\',this.value,true)"><button type="button" onclick="glTagDesignerNudge(\'heightMm\',1,true)">+</button></div></label>'
+    + '<label class="gl-td-f"><span>' + (cols > 1 ? 'Side Gap (mm)' : 'Tag Shape') + '</span>'
+    + (cols > 1
+        ? '<input id="glTdColGap" type="number" min="0" max="10" step="0.5" value="' + esc(d.columnGapMm ?? 2) + '" oninput="glTagDesignerUpdate(\'columnGapMm\',this.value)">'
+        : '<select id="glTdLayout" onchange="glTagDesignerUpdate(\'layout\',this.value)"><option value="auto" ' + (d.layout === 'auto' ? 'selected' : '') + '>Auto</option><option value="standard" ' + (d.layout === 'standard' ? 'selected' : '') + '>Standard Box</option><option value="dumbbell" ' + (d.layout === 'dumbbell' ? 'selected' : '') + '>Jewellery Rat-Tail (Fold)</option></select>')
+    + '</label>'
     + '</div>'
+    + '<div id="glTdRollNote" style="font-size:11.2px;font-weight:750;margin:-2px 0 8px;padding:5px 8px;border-radius:7px;background:rgba(15,76,50,.08);color:#0f4c32">'
+    + '📏 Total Row Width: <b>' + totalRollW + ' mm × ' + esc(d.heightMm) + ' mm</b>'
+    + (cols > 1 ? (' (' + cols + ' labels × ' + esc(d.widthMm) + 'mm + ' + esc(d.columnGapMm ?? 2) + 'mm gap)') : ' (1 label / row)')
+    + (totalRollW > 58 ? ' · 3"/4" Label Printer' : ' · Fits 58mm Portable Printer!')
+    + '</div>'
+    + (cols > 1 ? '<label class="gl-td-chk" style="margin-bottom:8px"><input type="checkbox" ' + (d.singleTagFillRow ? 'checked' : '') + ' onchange="glTagDesignerUpdate(\'singleTagFillRow\',this.checked)"><span>When printing 1 tag, print ' + cols + ' identical copies side-by-side (zero wasted sticker)</span></label>' : '')
     + '<div class="gl-td-row-3">'
     + '<label class="gl-td-f"><span>Paper / Media</span><select id="glTdMedia" onchange="glTagDesignerUpdate(\'mediaType\',this.value)">'
     + '<option value="gap" ' + (d.mediaType === 'gap' ? 'selected' : '') + '>Gap Sticker Roll</option>'
     + '<option value="continuous" ' + (d.mediaType === 'continuous' ? 'selected' : '') + '>Continuous Roll</option>'
     + '<option value="blackmark" ' + (d.mediaType === 'blackmark' ? 'selected' : '') + '>Black-Mark Tag</option>'
     + '</select></label>'
-    + '<label class="gl-td-f"><span>Gap (mm)</span><input id="glTdGap" type="number" min="0" max="10" step="0.5" value="' + esc(d.gapMm) + '" oninput="glTagDesignerUpdate(\'gapMm\',this.value)"></label>'
+    + '<label class="gl-td-f"><span>Row Gap (mm)</span><input id="glTdGap" type="number" min="0" max="10" step="0.5" value="' + esc(d.gapMm) + '" oninput="glTagDesignerUpdate(\'gapMm\',this.value)"></label>'
     + '<label class="gl-td-f"><span>Darkness (1–15)</span><input id="glTdDark" type="number" min="1" max="15" value="' + esc(d.darkness) + '" oninput="glTagDesignerUpdate(\'darkness\',this.value)"></label>'
     + '</div>'
     + '<div class="gl-td-row-3">'
-    + '<label class="gl-td-f"><span>Code Type</span><select id="glTdCode" onchange="glTagDesignerUpdate(\'codeType\',this.value)">'
-    + '<option value="qr" ' + (d.codeType === 'qr' ? 'selected' : '') + '>QR Code</option>'
-    + '<option value="barcode" ' + (d.codeType === 'barcode' ? 'selected' : '') + '>1D Barcode (Code128)</option>'
-    + '<option value="both" ' + (d.codeType === 'both' ? 'selected' : '') + '>QR + Barcode</option>'
-    + '<option value="none" ' + (d.codeType === 'none' ? 'selected' : '') + '>Text Only</option>'
-    + '</select></label>'
-    + '<label class="gl-td-f"><span>Font Scale (%)</span><select id="glTdFont" onchange="glTagDesignerUpdate(\'fontScale\',this.value)">'
-    + [80, 90, 100, 110, 120].map(v => '<option value="' + v + '" ' + (Number(d.fontScale) === v ? 'selected' : '') + '>' + v + '%</option>').join('')
-    + '</select></label>'
     + '<label class="gl-td-f"><span>Rotation</span><select id="glTdRot" onchange="glTagDesignerUpdate(\'rotation\',this.value)">'
     + [0, 90, 180, 270].map(v => '<option value="' + v + '" ' + (Number(d.rotation) === v ? 'selected' : '') + '>' + v + '°</option>').join('')
     + '</select></label>'
-    + '</div>'
-    + '<div class="gl-td-row">'
     + '<label class="gl-td-f"><span>Offset X (mm)</span><input id="glTdOx" type="number" min="-10" max="10" step="0.5" value="' + esc(d.offsetXMm) + '" oninput="glTagDesignerUpdate(\'offsetXMm\',this.value)"></label>'
     + '<label class="gl-td-f"><span>Offset Y (mm)</span><input id="glTdOy" type="number" min="-10" max="10" step="0.5" value="' + esc(d.offsetYMm) + '" oninput="glTagDesignerUpdate(\'offsetYMm\',this.value)"></label>'
     + '</div>'
     + '</div>'
-    + '<div class="gl-td-card"><h4>2. Choose Fields Inside Tag Label</h4>'
+
+    // Card 2: Pro Fonts, Bold/Style, QR/Barcode, Lines & Borders, Overall Zoom
+    + '<div class="gl-td-card"><h4>2. Fonts, Bold Style, QR / Barcode, Lines &amp; Zoom</h4>'
+    + '<div class="gl-td-row">'
+    + '<label class="gl-td-f"><span>Font Family</span><select id="glTdFontFam" onchange="glTagDesignerUpdate(\'fontFamily\',this.value)">'
+    + fonts.map(fn => '<option value="' + esc(fn.id) + '" ' + (d.fontFamily === fn.id ? 'selected' : '') + '>' + esc(fn.label) + '</option>').join('')
+    + '</select></label>'
+    + '<label class="gl-td-f"><span>Text Alignment</span><div class="gl-td-pills">'
+    + [['left', '⬅ Left'], ['center', '⬌ Center'], ['right', '➡ Right']].map(([v, lbl]) =>
+        '<button type="button" class="gl-td-pill ' + ((d.textAlign || 'left') === v ? 'is-on' : '') + '" onclick="glTagDesignerUpdate(\'textAlign\',\'' + v + '\');glRenderPrintFormatDesignerModal()">' + lbl + '</button>'
+      ).join('')
+    + '</div></label>'
+    + '</div>'
+    + '<div class="gl-td-pills" style="margin-bottom:8px">'
+    + '<button type="button" class="gl-td-pill ' + (d.boldAll ? 'is-on' : '') + '" onclick="glTagDesignerUpdate(\'boldAll\',' + (!d.boldAll) + ');glRenderPrintFormatDesignerModal()"><b>B</b> All Bold</button>'
+    + '<button type="button" class="gl-td-pill ' + (d.italic ? 'is-on' : '') + '" onclick="glTagDesignerUpdate(\'italic\',' + (!d.italic) + ');glRenderPrintFormatDesignerModal()"><i>I</i> Italic</button>'
+    + '<button type="button" class="gl-td-pill ' + (d.uppercase ? 'is-on' : '') + '" onclick="glTagDesignerUpdate(\'uppercase\',' + (!d.uppercase) + ');glRenderPrintFormatDesignerModal()">AA UPPERCASE</button>'
+    + '</div>'
+    + '<div style="margin-bottom:8px"><small class="muted" style="font-size:11px;font-weight:700;display:block;margin-bottom:4px">Code Type (QR / 1D Barcode):</small><div class="gl-td-pills">'
+    + [['qr', '▣ QR Code'], ['barcode', '║║ 1D Barcode'], ['both', '▣+║ Both'], ['none', 'Aa Text Only']].map(([v, lbl]) =>
+        '<button type="button" class="gl-td-pill ' + ((d.codeType || 'qr') === v ? 'is-on' : '') + '" onclick="glTagDesignerUpdate(\'codeType\',\'' + v + '\');glRenderPrintFormatDesignerModal()">' + lbl + '</button>'
+      ).join('')
+    + '</div></div>'
+    + '<div class="gl-td-row-3">'
+    + '<label class="gl-td-f"><span>QR Position</span><select onchange="glTagDesignerUpdate(\'codePos\',this.value)">'
+    + '<option value="left" ' + ((d.codePos || 'left') === 'left' ? 'selected' : '') + '>Left Side</option>'
+    + '<option value="right" ' + (d.codePos === 'right' ? 'selected' : '') + '>Right Side</option>'
+    + '</select></label>'
+    + '<label class="gl-td-f"><span>QR / Barcode Size (' + esc(d.codeScale || 100) + '%)</span><input type="range" min="60" max="130" step="5" value="' + esc(d.codeScale || 100) + '" oninput="glTagDesignerUpdate(\'codeScale\',this.value);this.previousElementSibling.textContent=\'QR / Barcode Size (\'+this.value+\'%)\'"></label>'
+    + '<label class="gl-td-f"><span>Line Spacing</span><select onchange="glTagDesignerUpdate(\'lineSpacing\',this.value)">'
+    + [[1.0, 'Compact (1.0)'], [1.15, 'Normal (1.15)'], [1.3, 'Spacious (1.3)']].map(([v, lbl]) => '<option value="' + v + '" ' + (Math.abs((Number(d.lineSpacing) || 1.15) - v) < 0.05 ? 'selected' : '') + '>' + lbl + '</option>').join('')
+    + '</select></label>'
+    + '</div>'
+    + '<div class="gl-td-row-3">'
+    + '<label class="gl-td-f"><span>Header Size (' + esc(d.headerFontScale || 100) + '%)</span><input type="range" min="70" max="140" step="5" value="' + esc(d.headerFontScale || 100) + '" oninput="glTagDesignerUpdate(\'headerFontScale\',this.value);this.previousElementSibling.textContent=\'Header Size (\'+this.value+\'%)\'"></label>'
+    + '<label class="gl-td-f"><span>Body Text (' + esc(d.fontScale || 100) + '%)</span><input type="range" min="70" max="140" step="5" value="' + esc(d.fontScale || 100) + '" oninput="glTagDesignerUpdate(\'fontScale\',this.value);this.previousElementSibling.textContent=\'Body Text (\'+this.value+\'%)\'"></label>'
+    + '<label class="gl-td-f"><span>Total / Price Size (' + esc(d.totalFontScale || 115) + '%)</span><input type="range" min="80" max="160" step="5" value="' + esc(d.totalFontScale || 115) + '" oninput="glTagDesignerUpdate(\'totalFontScale\',this.value);this.previousElementSibling.textContent=\'Total / Price Size (\'+this.value+\'%)\'"></label>'
+    + '</div>'
+    + '<div class="gl-td-row">'
+    + '<label class="gl-td-f"><span>Outer Box Border</span><select onchange="glTagDesignerUpdate(\'borderStyle\',this.value)">'
+    + [['none', 'No Outer Box'], ['thin', 'Thin Box Border'], ['thick', 'Thick Box Border'], ['rounded', 'Rounded Box']].map(([v, lbl]) => '<option value="' + v + '" ' + ((d.borderStyle || 'none') === v ? 'selected' : '') + '>' + lbl + '</option>').join('')
+    + '</select></label>'
+    + '<label class="gl-td-f"><span>Header Line Style</span><select onchange="glTagDesignerUpdate(\'headerStyle\',this.value)">'
+    + [['line', 'Solid Line Under Header'], ['dashed', 'Dashed Line Under Header'], ['inverted', 'Inverted Solid Black Banner'], ['none', 'No Header Divider']].map(([v, lbl]) => '<option value="' + v + '" ' + ((d.headerStyle || 'line') === v ? 'selected' : '') + '>' + lbl + '</option>').join('')
+    + '</select></label>'
+    + '</div>'
+    + '<div class="gl-td-chk-grid">'
+    + '<label class="gl-td-chk"><input type="checkbox" ' + (d.topLine ? 'checked' : '') + ' onchange="glTagDesignerUpdate(\'topLine\',this.checked)"><span>Top Border Line</span></label>'
+    + '<label class="gl-td-chk"><input type="checkbox" ' + (d.bottomLine ? 'checked' : '') + ' onchange="glTagDesignerUpdate(\'bottomLine\',this.checked)"><span>Bottom Border Line</span></label>'
+    + '<label class="gl-td-chk"><input type="checkbox" ' + (d.showCodeDivider ? 'checked' : '') + ' onchange="glTagDesignerUpdate(\'showCodeDivider\',this.checked)"><span>QR Vertical Line</span></label>'
+    + '<label class="gl-td-chk"><input type="checkbox" ' + (d.rowDividers ? 'checked' : '') + ' onchange="glTagDesignerUpdate(\'rowDividers\',this.checked)"><span>Row Separator Lines</span></label>'
+    + '</div>'
+    + '</div>'
+
+    // Card 3: Fields & Custom Labels & Cloud Profiles
+    + '<div class="gl-td-card"><h4>3. Choose Fields Inside Label &amp; Editable Prefixes</h4>'
     + '<div class="gl-td-chk-grid">'
     + fieldDefs.map(fd => '<label class="gl-td-chk"><input type="checkbox" ' + (d.fields?.[fd.key] ? 'checked' : '') + ' onchange="glTagDesignerToggleField(\'' + fd.key + '\',this.checked)"><span>' + esc(fd.label) + '</span></label>').join('')
     + '</div>'
-    + '<div class="gl-td-row" style="margin-top:8px;margin-bottom:0">'
-    + '<label class="gl-td-f"><span>Custom Shop Short Name (Optional)</span><input id="glTdShop" type="text" maxlength="32" placeholder="Leave blank for shop name" value="' + esc(d.shopShortName || '') + '" oninput="glTagDesignerUpdate(\'shopShortName\',this.value)"></label>'
-    + '<label class="gl-td-f"><span>Custom Footer Note (Optional)</span><input id="glTdFooter" type="text" maxlength="40" placeholder="e.g. 916 BIS HALLMARK" value="' + esc(d.footerText || '') + '" oninput="glTagDesignerUpdate(\'footerText\',this.value)"></label>'
+    + '<div class="gl-td-row-3" style="margin-top:8px">'
+    + '<label class="gl-td-f"><span>Gross Wt Prefix</span><input type="text" maxlength="10" value="' + esc(d.prefixGw ?? 'GW:') + '" oninput="glTagDesignerUpdate(\'prefixGw\',this.value)"></label>'
+    + '<label class="gl-td-f"><span>Net Wt Prefix</span><input type="text" maxlength="10" value="' + esc(d.prefixNw ?? 'NW:') + '" oninput="glTagDesignerUpdate(\'prefixNw\',this.value)"></label>'
+    + '<label class="gl-td-f"><span>HUID Prefix</span><input type="text" maxlength="12" value="' + esc(d.prefixHuid ?? 'HUID:') + '" oninput="glTagDesignerUpdate(\'prefixHuid\',this.value)"></label>'
+    + '</div>'
+    + '<div class="gl-td-row" style="margin-bottom:0">'
+    + '<label class="gl-td-f"><span>Custom Shop Short Name</span><input type="text" maxlength="32" placeholder="Leave blank for shop name" value="' + esc(d.shopShortName || '') + '" oninput="glTagDesignerUpdate(\'shopShortName\',this.value)"></label>'
+    + '<label class="gl-td-f"><span>Custom Footer Note</span><input type="text" maxlength="40" placeholder="e.g. 916 BIS HALLMARK" value="' + esc(d.footerText || '') + '" oninput="glTagDesignerUpdate(\'footerText\',this.value)"></label>'
     + '</div>'
     + '</div>'
     + '</div>'
-    + '<div>'
-    + '<div class="gl-td-card"><h4>Live Tag Preview (1:1 Thermal Output)</h4>'
+
+    // Right Column: Sticky Live Preview + Post-Print Zoom + Sample Picker + Saved Cloud Roll Profiles
+    + '<div class="gl-td-sticky">'
+    + '<div class="gl-td-card"><h4>Live 1:1 Thermal Row Preview</h4>'
     + '<div class="gl-td-preview-box">'
     + '<canvas id="glTagDesignerCanvas"></canvas>'
-    + '<div id="glTagDesignerMeta" class="muted" style="font-size:11.5px;font-weight:700"></div>'
+    + '<div id="glTagDesignerMeta" class="muted" style="font-size:11.3px;font-weight:750"></div>'
     + '</div>'
-    + '<p class="muted" style="font-size:11.3px;margin:8px 0 0;line-height:1.45">💡 <b>Zero-Waste Tip:</b> Always click <b>🧪 Test 1 Tag</b> first to verify alignment on your Bluetooth printer. If blank labels ever feed out on a different brand, switch <b>Bluetooth Printer Protocol</b> above (e.g. DeTong / ESC-POS Label / TSPL) and test 1 tag again.</p>'
+    + '<div style="margin-top:9px;padding:8px 9px;border-radius:9px;background:var(--white,#fff);border:1px solid var(--line,#ddd4c3)">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px"><b style="font-size:11.5px">🔍 Overall Label Size Zoom (Post-Print Adjust)</b><b id="glTdZoomVal" style="font-size:11.5px;color:#0f4c32">' + esc(d.contentScale || 100) + '%</b></div>'
+    + '<div style="display:flex;align-items:center;gap:6px">'
+    + '<button type="button" onclick="glTagDesignerNudge(\'contentScale\',-5)" style="min-height:28px;padding:2px 8px;font-size:11.5px;font-weight:800">−5%</button>'
+    + '<input id="glTdZoomSlider" type="range" min="60" max="130" step="5" value="' + esc(d.contentScale || 100) + '" style="flex:1" oninput="glTagDesignerUpdate(\'contentScale\',this.value);document.getElementById(\'glTdZoomVal\').textContent=this.value+\'%\'">'
+    + '<button type="button" onclick="glTagDesignerNudge(\'contentScale\',5)" style="min-height:28px;padding:2px 8px;font-size:11.5px;font-weight:800">+5%</button>'
+    + '<button type="button" onclick="glTagDesignerSetZoom(100)" style="min-height:28px;padding:2px 7px;font-size:11px">100%</button>'
+    + '</div></div>'
+    + (stockTags.length
+        ? '<label class="gl-td-f" style="margin-top:8px"><span>Preview With Real Stock Tag:</span><select onchange="glTagDesignerPickSample(this.value)">'
+          + stockTags.map((st, idx) => '<option value="' + idx + '" ' + (window._glTagDesignerSample?.tagCode === st.tagCode ? 'selected' : '') + '>' + esc(st.tagCode) + ' · ' + esc(st.product) + ' (' + (Number(st.grossWeight) || 0).toFixed(3) + 'g)</option>').join('')
+          + '</select></label>'
+        : '')
+    + '<div style="margin-top:9px;padding-top:8px;border-top:1px dashed var(--line,#d6cfc0)">'
+    + '<b style="font-size:11.5px;display:block;margin-bottom:5px">☁️ Saved Cloud Label Roll Profiles</b>'
+    + '<div style="display:flex;gap:5px"><input id="glTdProfileName" type="text" placeholder="e.g. Ring 2-Up / Rat-Tail" style="flex:1;min-height:31px;height:31px;padding:3px 8px;border-radius:7px;border:1px solid var(--line,#d6cfc0);font-size:12px"><button type="button" onclick="glTagDesignerSaveProfile()" style="min-height:31px;padding:3px 9px;font-size:11.5px;font-weight:750;border-radius:7px">＋ Save</button></div>'
+    + (savedTagProfiles.length
+        ? '<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">'
+          + savedTagProfiles.map(pr => {
+              const sn = esc(pr.name).replace(/'/g, "\\'");
+              return '<span style="display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:999px;border:1px solid #0f4c32;background:#ecfdf5;font-size:11px;font-weight:750">'
+                + '<button type="button" style="border:0;background:transparent;padding:0 2px;font-size:11px;font-weight:750;color:#0f4c32;cursor:pointer" onclick="glTagDesignerLoadProfile(\'' + sn + '\')">🏷️ ' + esc(pr.name) + '</button>'
+                + '<button type="button" style="border:0;background:transparent;padding:0 2px;font-size:12px;color:#b91c1c;cursor:pointer" onclick="glTagDesignerDeleteProfile(\'' + sn + '\')">×</button></span>';
+            }).join('')
+          + '</div>'
+        : '')
+    + '</div>'
     + '</div>'
     + '</div>'
     + '</div>'
     + '<div class="gl-td-acts">'
     + '<button type="button" onclick="glTagDesignerReset()">↺ Reset Defaults</button>'
-    + '<button type="button" onclick="glTagDesignerTestOne()">🧪 Test 1 Tag (Safe)</button>'
-    + '<button type="button" class="primary" onclick="glTagDesignerSaveCloud()">☁️ Save Preferences to Cloud</button>'
+    + '<button type="button" onclick="glTagDesignerTestOne()">🧪 Test 1 Row (Safe)</button>'
+    + '<button type="button" class="primary" onclick="glTagDesignerSaveCloud()">☁️ Save Label Setup to Cloud</button>'
+    + '</div>';
+
+  // TAB 2: A4 / A5 / 80mm / 58mm Print Format Designer
+  const billFonts = [
+    ['Segoe UI, Arial, sans-serif', 'Segoe / Inter Sans (Modern Clean)'],
+    ['Arial, Helvetica, sans-serif', 'Arial (Universal Crisp)'],
+    ['Georgia, "Times New Roman", serif', 'Georgia Serif (Royal Jewellery)'],
+    ['"Times New Roman", serif', 'Times New Roman (Classic Legal)'],
+    ['Consolas, monospace', 'Consolas Mono (Thermal / Tabular)'],
+    ['Verdana, Geneva, sans-serif', 'Verdana (Wide Readable)'],
+    ['"Trebuchet MS", sans-serif', 'Trebuchet MS (Compact Stylish)']
+  ];
+  const billColors = [['#0f4c32', 'Emerald'], ['#92400e', 'Royal Gold'], ['#1e3a8a', 'Navy'], ['#7f1d1d', 'Burgundy'], ['#111111', 'Pure Black']];
+  const billFormats = [
+    ['classic', 'A4 Classic'],
+    ['detailed', 'A4 Detailed'],
+    ['modern', 'A4 Modern'],
+    ['compact-a5-p', 'A5 Slip'],
+    ['thermal-80', '80mm POS'],
+    ['thermal-58', '58mm Roll']
+  ];
+  const billBodyHtml = '<div class="gl-td-grid">'
+    + '<div>'
+    + '<div class="gl-td-card"><h4>1. Paper Format &amp; Visual Style (A4 · A5 · 80mm · 58mm)</h4>'
+    + '<div class="gl-td-pills" style="margin-bottom:9px">'
+    + billFormats.map(([id, lbl]) => '<button type="button" class="gl-td-pill ' + ((b.paperFormat || 'classic') === id ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'paperFormat\',\'' + id + '\');glRenderPrintFormatDesignerModal()">' + lbl + '</button>').join('')
     + '</div>'
-    + '</div></section></div>';
+    + '<div class="gl-td-row">'
+    + '<label class="gl-td-f"><span>Bill Font Family</span><select onchange="glBillDesignerUpdate(\'fontFamily\',this.value)">'
+    + billFonts.map(([v, lbl]) => '<option value="' + esc(v) + '" ' + (b.fontFamily === v ? 'selected' : '') + '>' + esc(lbl) + '</option>').join('')
+    + '</select></label>'
+    + '<label class="gl-td-f"><span>Header Alignment</span><div class="gl-td-pills">'
+    + [['left', '⬅ Left'], ['center', '⬌ Center'], ['right', '➡ Right']].map(([v, lbl]) => '<button type="button" class="gl-td-pill ' + ((b.headerAlign || 'left') === v ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'headerAlign\',\'' + v + '\');glRenderPrintFormatDesignerModal()">' + lbl + '</button>').join('')
+    + '</div></label>'
+    + '</div>'
+    + '<div class="gl-td-row">'
+    + '<label class="gl-td-f"><span>Overall Font Zoom (' + esc(b.fontScale || 100) + '%)</span><input type="range" min="75" max="125" step="5" value="' + esc(b.fontScale || 100) + '" oninput="glBillDesignerUpdate(\'fontScale\',this.value);this.previousElementSibling.textContent=\'Overall Font Zoom (\'+this.value+\'%)\'"></label>'
+    + '<label class="gl-td-f"><span>Grand Total Size (' + esc(b.totalScale || 115) + '%)</span><input type="range" min="100" max="155" step="5" value="' + esc(b.totalScale || 115) + '" oninput="glBillDesignerUpdate(\'totalScale\',this.value);this.previousElementSibling.textContent=\'Grand Total Size (\'+this.value+\'%)\'"></label>'
+    + '</div>'
+    + '<div class="gl-td-row">'
+    + '<label class="gl-td-f"><span>Table Lines &amp; Borders</span><select onchange="glBillDesignerUpdate(\'tableStyle\',this.value)">'
+    + [['grid', 'Full Classic Table Grid'], ['horizontal', 'Clean Horizontal Lines Only'], ['bold-rules', 'Bold Top & Bottom Rules'], ['minimal', 'Minimal Borderless']].map(([v, lbl]) => '<option value="' + v + '" ' + ((b.tableStyle || 'grid') === v ? 'selected' : '') + '>' + lbl + '</option>').join('')
+    + '</select></label>'
+    + '<label class="gl-td-f"><span>Header Accent Color</span><div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">'
+    + billColors.map(([hex, nm]) => '<button type="button" title="' + nm + '" onclick="glBillDesignerUpdate(\'accentColor\',\'' + hex + '\');glRenderPrintFormatDesignerModal()" style="width:26px;height:26px;border-radius:50%;border:' + (b.accentColor === hex ? '2.5px solid #d4af37' : '1px solid #cbd5e1') + ';background:' + hex + ';cursor:pointer"></button>').join('')
+    + '<input type="color" value="' + esc(b.accentColor || '#0f4c32') + '" style="width:32px;height:28px;padding:1px;border-radius:6px" oninput="glBillDesignerUpdate(\'accentColor\',this.value)">'
+    + '</div></label>'
+    + '</div>'
+    + '<div class="gl-td-chk-grid">'
+    + '<label class="gl-td-chk"><input type="checkbox" ' + (b.boldHeaders ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'boldHeaders\',this.checked)"><span>Bold Shop &amp; Titles</span></label>'
+    + '<label class="gl-td-chk"><input type="checkbox" ' + (b.topLine ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'topLine\',this.checked)"><span>Top Accent Line</span></label>'
+    + '<label class="gl-td-chk"><input type="checkbox" ' + (b.bottomLine ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'bottomLine\',this.checked)"><span>Bottom Accent Line</span></label>'
+    + '<label class="gl-td-chk"><input type="checkbox" ' + (b.showSignature ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'showSignature\',this.checked)"><span>Signature Box</span></label>'
+    + '</div>'
+    + '</div>'
+    + '<div class="gl-td-card"><h4>2. Bill Columns, Header &amp; Footer Fields</h4>'
+    + '<div class="gl-td-chk-grid">'
+    + [
+        ['showGrossLess', 'Gross / Less Wt'], ['showNetWeight', 'Net Weight'], ['showWastage', 'Wastage (VA)'],
+        ['showWastageAmount', 'Wastage Amt'], ['showMaking', 'Making Charge'], ['showRate', 'Metal Rate /g'],
+        ['showHuid', 'HUID Code'], ['showStones', 'Stone Details'], ['showExchange', 'Old Gold Exchange'],
+        ['showBankQR', 'Bank & UPI QR'], ['showEstCustomerName', 'Customer Name'], ['showEstCustomerPhone', 'Customer Phone'],
+        ['showTerms', 'Footer Terms']
+      ].map(([k, lbl]) => '<label class="gl-td-chk"><input type="checkbox" ' + (b[k] ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'' + k + '\',this.checked)"><span>' + lbl + '</span></label>').join('')
+    + '</div>'
+    + '<div class="gl-td-row" style="margin-top:8px;margin-bottom:0">'
+    + '<label class="gl-td-f"><span>Shop Name</span><input type="text" value="' + esc(b.shopName || '') + '" oninput="glBillDesignerUpdate(\'shopName\',this.value)"></label>'
+    + '<label class="gl-td-f"><span>Header Tagline</span><input type="text" placeholder="e.g. 916 BIS Hallmarked Jewellery" value="' + esc(b.headerText || '') + '" oninput="glBillDesignerUpdate(\'headerText\',this.value)"></label>'
+    + '</div>'
+    + '<label class="gl-td-f" style="margin-top:8px"><span>Footer Terms / Declaration</span><input type="text" value="' + esc(b.footerText || '') + '" oninput="glBillDesignerUpdate(\'footerText\',this.value)"></label>'
+    + '</div>'
+    + '</div>'
+    + '<div class="gl-td-sticky">'
+    + '<div class="gl-td-card"><h4>Live ' + esc((billFormats.find(x => x[0] === b.paperFormat) || ['', 'A4'])[1]) + ' Preview</h4>'
+    + '<div id="glBillDesignerPreview" class="gl-td-preview-box" style="align-items:stretch;padding:12px"></div>'
+    + '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
+    + '<input id="glBdPresetName" type="text" placeholder="Preset name (e.g. Festival A4 / Counter A5)" style="flex:1;min-height:31px;height:31px;padding:3px 8px;border-radius:7px;border:1px solid var(--line,#d6cfc0);font-size:12px">'
+    + '<button type="button" onclick="glBillDesignerSaveNamed()" style="min-height:31px;padding:3px 9px;font-size:11.5px;font-weight:750;border-radius:7px">💾 Save Preset</button>'
+    + '</div>'
+    + (savedBillPresets.length
+        ? '<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">'
+          + savedBillPresets.map(p => '<span style="display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:999px;border:1px solid #0f4c32;background:#ecfdf5;font-size:11px;font-weight:750"><button type="button" style="border:0;background:transparent;font-size:11px;font-weight:750;color:#0f4c32;cursor:pointer" onclick="glLoadNamedTemplatePreset(\'' + esc(p.name).replace(/'/g, "\\'") + '\');glOpenPrintFormatDesigner(\'bill\')">📄 ' + esc(p.name) + '</button></span>').join('')
+          + '</div>'
+        : '')
+    + '</div>'
+    + '</div>'
+    + '</div>'
+    + '<div class="gl-td-acts">'
+    + '<button type="button" onclick="document.getElementById(\'glTagDesignerModal\')?.remove();window.rgaOpenSetting&&rgaOpenSetting(\'PDF Templates\',\'Print & PDF Templates\')">⚙ Full Print &amp; PDF Settings</button>'
+    + '<button type="button" class="primary" onclick="glBillDesignerSaveCloud()">☁️ Save A4 / A5 / Thermal Format to Cloud</button>'
+    + '</div>';
+
+  const html = '<div id="glTagDesignerModal" class="retail-modal-backdrop" role="dialog" aria-modal="true" aria-label="Print &amp; Label Format Designer" onclick="if(event.target===this)this.remove()" style="z-index:17000;padding:8px">'
+    + '<style>'
+    + '#glTagDesignerModal > .retail-modal{width:min(1060px,calc(100vw - 16px));max-height:calc(100dvh - 16px)}'
+    + '.gl-td-tabs{display:flex;gap:6px;flex-wrap:wrap;padding:8px 14px;background:var(--paper,#f6f2e8);border-bottom:1px solid var(--line,#ddd4c3)}'
+    + 'html[data-theme="dark"] .gl-td-tabs{background:#121c17;border-color:#2b3b33}'
+    + '.gl-td-tab{min-height:36px;padding:6px 14px;border-radius:9px;border:1.5px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:12.5px;font-weight:800;cursor:pointer}'
+    + '.gl-td-tab.is-on{background:linear-gradient(135deg,#0f3d28,#196846);color:#fff;border-color:#d4af37;box-shadow:0 3px 10px rgba(15,61,40,.25)}'
+    + 'html[data-theme="dark"] .gl-td-tab{background:#19251f;color:#e5f0ea;border-color:#33443b}'
+    + '.gl-td-grid{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,.78fr);gap:14px;align-items:start}'
+    + '@media(max-width:820px){.gl-td-grid{grid-template-columns:1fr}}'
+    + '.gl-td-sticky{position:sticky;top:0}'
+    + '.gl-td-card{padding:11px 12px;border-radius:11px;border:1px solid var(--line,#ddd4c3);background:var(--paper,#faf8f3);margin-bottom:10px}'
+    + 'html[data-theme="dark"] .gl-td-card{background:#141e19;border-color:#2d3d35}'
+    + '.gl-td-card h4{margin:0 0 8px;font-size:12.5px;font-weight:800;color:#0f4c32;letter-spacing:.2px}'
+    + 'html[data-theme="dark"] .gl-td-card h4{color:#86efac}'
+    + '.gl-td-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}'
+    + '.gl-td-row-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}'
+    + '@media(max-width:540px){.gl-td-row,.gl-td-row-3{grid-template-columns:1fr 1fr}}'
+    + '.gl-td-f{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:700;color:var(--muted,#5c6962)}'
+    + '.gl-td-f input:not([type="range"]):not([type="color"]),.gl-td-f select{min-height:33px;height:33px;padding:4px 8px;border-radius:8px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:12.3px;width:100%;box-sizing:border-box}'
+    + 'html[data-theme="dark"] .gl-td-f input:not([type="range"]):not([type="color"]),html[data-theme="dark"] .gl-td-f select{background:#0f1814;color:#eef5f0;border-color:#34463d}'
+    + '.gl-td-nudge{display:flex;gap:3px;align-items:center}.gl-td-nudge button{min-height:33px;width:28px;padding:0;border-radius:7px;font-weight:800;flex:0 0 28px}.gl-td-nudge input{flex:1;min-width:0;text-align:center}'
+    + '.gl-td-pills{display:flex;flex-wrap:wrap;gap:5px}'
+    + '.gl-td-pill{min-height:30px;padding:4px 10px;border-radius:8px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:11.6px;font-weight:750;cursor:pointer}'
+    + '.gl-td-pill.is-on{background:#0f4c32;color:#fff!important;border-color:#0f4c32}'
+    + 'html[data-theme="dark"] .gl-td-pill{background:#101a15;color:#dce8e0;border-color:#34463d}'
+    + 'html[data-theme="dark"] .gl-td-pill.is-on{background:#10b981;color:#052e16!important;border-color:#10b981}'
+    + '.gl-td-chk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(144px,1fr));gap:5px}'
+    + '.gl-td-chk{display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:8px;border:1px solid var(--line,#ddd4c3);background:var(--white,#fff);font-size:11.6px;font-weight:650;cursor:pointer}'
+    + '.gl-td-chk input{margin:0;width:15px;height:15px;accent-color:#0f4c32}'
+    + 'html[data-theme="dark"] .gl-td-chk{background:#0f1814;border-color:#2d3d35;color:#e6f0ea}'
+    + '.gl-td-preview-box{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px 10px;border-radius:11px;border:1.5px dashed #b88728;background:#f5f2ea;min-height:165px;text-align:center}'
+    + 'html[data-theme="dark"] .gl-td-preview-box{background:#101915;border-color:#d4af37}'
+    + '#glTagDesignerCanvas{max-width:100%;height:auto;background:#fff;border:1.5px solid #1e293b;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.15);image-rendering:pixelated}'
+    + '.gl-td-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:10px;padding-top:10px;border-top:1px solid var(--line,#e2dacb)}'
+    + '</style>'
+    + '<section class="retail-modal">'
+    + '<header class="retail-modal-head">'
+    + '<div><h2 style="margin:0;font-size:15.5px">🎨 Print &amp; Label Format Designer Studio (Cloud Synced)</h2><p class="muted" style="margin:2px 0 0;font-size:11.4px">Customize Single &amp; Side-by-Side Tag Labels (Fonts, Bold, QR/Barcode, Lines, Zoom) + A4 / A5 / 80mm / 58mm Bill Formats.</p></div>'
+    + '<button type="button" onclick="document.getElementById(\'glTagDesignerModal\')?.remove()" aria-label="Close">✕</button>'
+    + '</header>'
+    + '<div class="gl-td-tabs">'
+    + '<button type="button" class="gl-td-tab ' + (tab === 'tag' ? 'is-on' : '') + '" onclick="window._glFormatDesignerTab=\'tag\';glRenderPrintFormatDesignerModal()">🏷️ Tag / Barcode Label Designer (Portable BT &amp; USB)</button>'
+    + '<button type="button" class="gl-td-tab ' + (tab === 'bill' ? 'is-on' : '') + '" onclick="window._glFormatDesignerTab=\'bill\';glRenderPrintFormatDesignerModal()">📄 A4 / A5 / 80mm / 58mm Bill Format Designer</button>'
+    + '</div>'
+    + '<div class="retail-modal-scroll">' + (tab === 'bill' ? billBodyHtml : tagBodyHtml) + '</div>'
+    + '</section></div>';
   document.body.insertAdjacentHTML('beforeend', html);
-  window.glTagDesignerRenderPreview();
+  if (tab === 'bill') window.glBillDesignerRenderPreview();
+  else window.glTagDesignerRenderPreview();
 };
 
+window.glTagDesignerPickPrinter = function (val) {
+  if (!val) return;
+  const [name, ch, port] = String(val).split('||');
+  const sizeRoutes = window.glGetEffectiveSizeRoutes();
+  Object.keys(sizeRoutes).forEach(sz => {
+    if (sizeRoutes[sz]?.printerName === name) delete sizeRoutes[sz];
+  });
+  sizeRoutes['Tag'] = {
+    printerName: name,
+    channel: ['usb', 'lan', 'wifi', 'bluetooth'].includes(ch) ? ch : 'bluetooth',
+    connectionType: ch === 'bluetooth' ? 'Bluetooth' : 'USB',
+    port: port || '',
+    docs: ['tag']
+  };
+  glPersistSizeRoutes(sizeRoutes, sizeRoutes['Tag'].channel);
+  const wrap = document.getElementById('glTdPrinterBarWrap');
+  if (wrap) wrap.innerHTML = window.glBuildTagDesignerPrinterBarHtml();
+  if (typeof say === 'function') say('✓ Connected "' + name + '" to Tag Label printing!');
+};
+window.glTagDesignerScanBluetooth = async function () {
+  await window.glScanAndPairBluetooth();
+  const wrap = document.getElementById('glTdPrinterBarWrap');
+  if (wrap) wrap.innerHTML = window.glBuildTagDesignerPrinterBarHtml();
+};
+window.glTagDesignerSetCols = function (n) {
+  const d = window._glTagDesignerDraft || {};
+  d.columns = [1, 2, 3].includes(Number(n)) ? Number(n) : 1;
+  if (d.columns > 1 && Number(d.widthMm) > 45) {
+    d.widthMm = 25; d.heightMm = 15; d.preset = '25x15_2up';
+  }
+  window._glTagDesignerDraft = d;
+  window.glRenderPrintFormatDesignerModal();
+};
+window.glTagDesignerNudge = function (key, delta, markCustom) {
+  const d = window._glTagDesignerDraft || {};
+  const cur = Number(d[key]) || (key === 'contentScale' ? 100 : 25);
+  const next = key === 'contentScale'
+    ? Math.max(60, Math.min(130, cur + delta))
+    : Math.max(key === 'widthMm' ? 15 : 10, Math.min(100, cur + delta));
+  d[key] = next;
+  if (markCustom) d.preset = 'custom';
+  window._glTagDesignerDraft = d;
+  if (key === 'contentScale') {
+    const sl = document.getElementById('glTdZoomSlider'); if (sl) sl.value = next;
+    const vl = document.getElementById('glTdZoomVal'); if (vl) vl.textContent = next + '%';
+    window.glTagDesignerRenderPreview();
+  } else {
+    window.glRenderPrintFormatDesignerModal();
+  }
+};
+window.glTagDesignerSetZoom = function (val) {
+  const d = window._glTagDesignerDraft || {};
+  d.contentScale = Number(val) || 100;
+  window._glTagDesignerDraft = d;
+  const sl = document.getElementById('glTdZoomSlider'); if (sl) sl.value = d.contentScale;
+  const vl = document.getElementById('glTdZoomVal'); if (vl) vl.textContent = d.contentScale + '%';
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerPickSample = function (idx) {
+  const list = window._glTagDesignerStock || [];
+  if (list[Number(idx)]) window._glTagDesignerSample = list[Number(idx)];
+  window.glTagDesignerRenderPreview();
+};
 window.glTagDesignerRenderPreview = function () {
   const dp = window.goldleafDirectPrint;
   const draft = window._glTagDesignerDraft;
   const target = document.getElementById('glTagDesignerCanvas');
   if (!dp || !draft || !target) return;
-  const rendered = dp.renderTagCanvas(window._glTagDesignerSample || {}, draft);
-  target.width = rendered.width;
-  target.height = rendered.height;
-  target.getContext('2d').drawImage(rendered, 0, 0);
+  const s1 = window._glTagDesignerSample || {};
+  const cols = Math.max(1, Math.min(3, Number(draft.columns) || 1));
+  const stock = window._glTagDesignerStock || [];
+  const rowItems = Array.from({ length: cols }, (_, i) => {
+    if (i === 0) return s1;
+    if (stock[i]) return stock[i];
+    return Object.assign({}, s1, { tagCode: String(s1.tagCode || 'GL-1024').replace(/\d+$/, m => String(Number(m) + i)) || ('GL-102' + (4 + i)) });
+  });
+  const res = typeof dp.renderTagRowCanvas === 'function'
+    ? dp.renderTagRowCanvas(rowItems, draft, true)
+    : { canvas: dp.renderTagCanvas(s1, draft), totalWMm: draft.widthMm, totalHMm: draft.heightMm, columns: 1 };
+  target.width = res.canvas.width;
+  target.height = res.canvas.height;
+  target.getContext('2d').drawImage(res.canvas, 0, 0);
   const meta = document.getElementById('glTagDesignerMeta');
   if (meta) {
-    meta.textContent = draft.widthMm + ' × ' + draft.heightMm + ' mm · ' + String(draft.protocol || 'auto').toUpperCase() + ' · ' + String(draft.codeType || 'qr').toUpperCase() + ' · Gap ' + draft.gapMm + 'mm';
+    meta.textContent = (cols > 1 ? (cols + ' Side-by-Side · Row ') : 'Single · ')
+      + res.totalWMm + ' × ' + res.totalHMm + ' mm · ' + String(draft.protocol || 'auto').toUpperCase()
+      + ' · ' + String(draft.codeType || 'qr').toUpperCase() + ' · Zoom ' + (draft.contentScale || 100) + '%';
+  }
+  const rollNote = document.getElementById('glTdRollNote');
+  if (rollNote) {
+    rollNote.innerHTML = '📏 Total Row Width: <b>' + res.totalWMm + ' mm × ' + res.totalHMm + ' mm</b>'
+      + (cols > 1 ? (' (' + cols + ' labels × ' + esc(draft.widthMm) + 'mm + ' + esc(draft.columnGapMm ?? 2) + 'mm gap)') : ' (1 label / row)')
+      + (res.totalWMm > 58 ? ' · 3"/4" Label Printer' : ' · Fits 58mm Portable Printer!');
   }
 };
 window.glTagDesignerPresetChanged = function (preset) {
@@ -773,18 +1170,19 @@ window.glTagDesignerPresetChanged = function (preset) {
   if (pObj) {
     d.widthMm = pObj.w;
     d.heightMm = pObj.h;
+    d.columns = pObj.columns || 1;
+    d.columnGapMm = pObj.colGap ?? 2;
     d.layout = pObj.layout === 'dumbbell' ? 'dumbbell' : 'auto';
-    const wEl = document.getElementById('glTdW'); if (wEl) wEl.value = pObj.w;
-    const hEl = document.getElementById('glTdH'); if (hEl) hEl.value = pObj.h;
-    const lEl = document.getElementById('glTdLayout'); if (lEl) lEl.value = d.layout;
   }
   window._glTagDesignerDraft = d;
-  window.glTagDesignerRenderPreview();
+  window.glRenderPrintFormatDesignerModal();
 };
 window.glTagDesignerUpdate = function (key, val, markCustom) {
   const d = window._glTagDesignerDraft || {};
-  if (['widthMm', 'heightMm', 'gapMm', 'darkness', 'rotation', 'offsetXMm', 'offsetYMm', 'fontScale'].includes(key)) {
+  if (['widthMm', 'heightMm', 'columns', 'columnGapMm', 'gapMm', 'darkness', 'rotation', 'offsetXMm', 'offsetYMm', 'fontScale', 'headerFontScale', 'totalFontScale', 'contentScale', 'codeScale', 'lineSpacing'].includes(key)) {
     d[key] = Number(val) || 0;
+  } else if (['boldAll', 'italic', 'uppercase', 'topLine', 'bottomLine', 'showCodeDivider', 'rowDividers', 'singleTagFillRow'].includes(key)) {
+    d[key] = !!val;
   } else {
     d[key] = String(val || '');
   }
@@ -801,18 +1199,55 @@ window.glTagDesignerToggleField = function (key, checked) {
   window._glTagDesignerDraft = d;
   window.glTagDesignerRenderPreview();
 };
+window.glTagDesignerSaveProfile = function () {
+  const inp = document.getElementById('glTdProfileName');
+  const name = String(inp?.value || '').trim();
+  if (!name) return say('Enter a profile name (e.g. Ring 2-Up or Rat-Tail 81x12).');
+  const cur = pdfConfig('retail');
+  const list = Array.isArray(cur.savedTagProfiles) ? cur.savedTagProfiles.filter(x => x && x.name !== name) : [];
+  list.unshift({ name, savedAt: new Date().toISOString(), config: JSON.parse(JSON.stringify(window._glTagDesignerDraft || {})) });
+  db.pdfSettings = Object.assign({}, db.pdfSettings, {
+    retail: Object.assign({}, cur, { savedTagProfiles: list.slice(0, 15), updatedAt: new Date().toISOString() })
+  });
+  save();
+  say('Saved Cloud Tag Roll Profile "' + name + '".');
+  window.glRenderPrintFormatDesignerModal();
+};
+window.glTagDesignerLoadProfile = function (name) {
+  const cur = pdfConfig('retail');
+  const found = (cur.savedTagProfiles || []).find(x => x && x.name === name);
+  if (!found || !found.config) return;
+  window._glTagDesignerDraft = JSON.parse(JSON.stringify(found.config));
+  say('Loaded tag profile "' + name + '".');
+  window.glRenderPrintFormatDesignerModal();
+};
+window.glTagDesignerDeleteProfile = function (name) {
+  const cur = pdfConfig('retail');
+  const next = (cur.savedTagProfiles || []).filter(x => x && x.name !== name);
+  db.pdfSettings = Object.assign({}, db.pdfSettings, {
+    retail: Object.assign({}, cur, { savedTagProfiles: next, updatedAt: new Date().toISOString() })
+  });
+  save();
+  window.glRenderPrintFormatDesignerModal();
+};
 window.glTagDesignerReset = function () {
   window.goldleafDirectPrint?.saveTagLabelConfig?.({
-    preset: '50x25', widthMm: 50, heightMm: 25, layout: 'auto', protocol: 'auto',
-    mediaType: 'gap', gapMm: 2, darkness: 10, rotation: 0, offsetXMm: 0, offsetYMm: 0,
-    codeType: 'qr', fontScale: 100, shopShortName: '', footerText: ''
+    preset: '50x25', widthMm: 50, heightMm: 25, columns: 1, columnGapMm: 2, singleTagFillRow: false,
+    layout: 'auto', protocol: 'auto', mediaType: 'gap', gapMm: 2, darkness: 10, rotation: 0,
+    offsetXMm: 0, offsetYMm: 0, codeType: 'qr', codePos: 'left', codeScale: 100,
+    fontFamily: 'Consolas, monospace', fontScale: 100, headerFontScale: 100, totalFontScale: 115,
+    contentScale: 100, lineSpacing: 1.15, boldAll: false, italic: false, uppercase: false,
+    textAlign: 'left', borderStyle: 'none', headerStyle: 'line', topLine: false, bottomLine: false,
+    showCodeDivider: false, rowDividers: false, prefixGw: 'GW:', prefixNw: 'NW:', prefixHuid: 'HUID:',
+    shopShortName: '', footerText: ''
   }, false);
-  window.glOpenTagLabelDesigner(window._glTagDesignerSample);
+  window._glTagDesignerDraft = JSON.parse(JSON.stringify(window.goldleafDirectPrint.getTagLabelConfig()));
+  window.glRenderPrintFormatDesignerModal();
 };
 window.glTagDesignerSaveCloud = function () {
   const saved = window.goldleafDirectPrint?.saveTagLabelConfig?.(window._glTagDesignerDraft || {}, true);
-  glRerenderPrinterCardInPlace('☁️ Tag Label Preferences saved to Cloud (' + saved.widthMm + '×' + saved.heightMm + 'mm · ' + saved.protocol.toUpperCase() + ').');
-  if (typeof say === 'function') say('Tag Label Preferences saved to Cloud (' + saved.widthMm + '×' + saved.heightMm + 'mm · ' + saved.protocol.toUpperCase() + ') — synced across all your devices.');
+  glRerenderPrinterCardInPlace('☁️ Tag Label Setup saved to Cloud (' + saved.widthMm + '×' + saved.heightMm + 'mm · ' + (saved.columns > 1 ? (saved.columns + '-Up Side-by-Side') : 'Single') + ').');
+  if (typeof say === 'function') say('Tag Label Setup saved to Cloud (' + saved.widthMm + '×' + saved.heightMm + 'mm · ' + (saved.columns > 1 ? (saved.columns + ' Side-by-Side') : 'Single') + ') — synced across all devices.');
   document.getElementById('glTagDesignerModal')?.remove();
 };
 window.glTagDesignerTestOne = async function () {
@@ -823,10 +1258,131 @@ window.glTagDesignerTestOne = async function () {
   const tagR = sr['Tag'] && sr['Tag'].channel === 'bluetooth' ? sr['Tag'] : null;
   const res = await window.goldleafDirectPrint?.testBluetooth?.(draft.widthMm || 50, shop, tagR?.printerName || '', tagR?.port || '', draft);
   if (res?.ok) {
-    if (typeof say === 'function') say('✓ ' + (res.message || '1 Test Tag sent to Bluetooth printer!'));
+    if (typeof say === 'function') say('✓ ' + (res.message || '1 Test Row sent to Bluetooth printer!'));
   } else if (typeof say === 'function') {
-    say(res?.error || 'Could not print test tag. Connect your Bluetooth printer in Settings -> Printer -> Bluetooth.', { forceModal: true, tone: 'danger', title: 'Test 1 Tag' });
+    say(res?.error || 'Could not print test row. Select or pair your Bluetooth printer in Section 0 above.', { forceModal: true, tone: 'danger', title: 'Test 1 Row' });
   }
+};
+
+// TAB 2 (A4 / A5 / 80mm / 58mm Bill Format Designer) Handlers
+window.glBillDesignerUpdate = function (key, val) {
+  const b = window._glBillDesignerDraft || {};
+  if (['fontScale', 'totalScale'].includes(key)) b[key] = Number(val) || 100;
+  else if (typeof val === 'boolean') b[key] = val;
+  else b[key] = String(val || '');
+  window._glBillDesignerDraft = b;
+  window.glBillDesignerRenderPreview();
+};
+window.glBillDesignerRenderPreview = function () {
+  const box = document.getElementById('glBillDesignerPreview');
+  const b = window._glBillDesignerDraft || {};
+  if (!box) return;
+  const isThermal = /thermal/i.test(b.paperFormat || '');
+  const is58 = b.paperFormat === 'thermal-58';
+  const isA5 = /a5/i.test(b.paperFormat || '');
+  const maxW = is58 ? '210px' : (isThermal ? '275px' : (isA5 ? '315px' : '100%'));
+  const accent = b.accentColor || '#0f4c32';
+  const sc = (Number(b.fontScale) || 100) / 100;
+  const tsc = (Number(b.totalScale) || 115) / 100;
+  const tdBorder = b.tableStyle === 'horizontal' ? 'border-bottom:1px solid #cbd5e1' : b.tableStyle === 'minimal' ? 'border:0' : b.tableStyle === 'bold-rules' ? 'border-bottom:1px solid #64748b' : 'border:1px solid #cbd5e1';
+  const thBorder = b.tableStyle === 'bold-rules' ? ('border-top:2px solid ' + accent + ';border-bottom:2px solid ' + accent) : (b.tableStyle === 'minimal' ? ('border-bottom:1.5px solid ' + accent) : tdBorder);
+  const cols = ['Item'];
+  if (b.showGrossLess) cols.push('GW/LW');
+  if (b.showNetWeight) cols.push('NW');
+  if (b.showWastage) cols.push('VA');
+  if (b.showMaking) cols.push('MC');
+  if (b.showRate) cols.push('Rate');
+  cols.push('Amt');
+  const vals = ['Gold Ring 916' + (b.showHuid ? ' (AB12CD)' : '')];
+  if (b.showGrossLess) vals.push('4.25/0.15');
+  if (b.showNetWeight) vals.push('4.100g');
+  if (b.showWastage) vals.push('12%');
+  if (b.showMaking) vals.push('₹450');
+  if (b.showRate) vals.push('7,850');
+  vals.push('₹36,800');
+  box.innerHTML = '<div style="width:' + maxW + ';margin:0 auto;background:#fff;color:#111;padding:12px 11px;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.14);font-family:' + esc(b.fontFamily || 'Segoe UI, sans-serif') + ';font-size:' + (10.5 * sc).toFixed(1) + 'px;text-align:left;'
+    + (b.topLine ? ('border-top:3px solid ' + accent + ';') : '')
+    + (b.bottomLine ? ('border-bottom:3px solid ' + accent + ';') : '') + '">'
+    + '<div style="text-align:' + esc(b.headerAlign || 'left') + ';padding-bottom:6px;border-bottom:1px solid #e2e8f0;margin-bottom:6px">'
+    + '<div style="font-size:' + (13.5 * sc).toFixed(1) + 'px;font-weight:' + (b.boldHeaders ? '900' : '700') + ';color:' + accent + '">' + esc(b.shopName || 'GOLDLEAF JEWELLERY') + '</div>'
+    + (b.headerText ? '<div style="font-size:' + (9.5 * sc).toFixed(1) + 'px;color:#475569">' + esc(b.headerText) + '</div>' : '')
+    + '<div style="font-size:9px;color:#64748b">TAX INVOICE / BILL · #INV-1042 · ' + new Date().toLocaleDateString('en-IN') + '</div>'
+    + '</div>'
+    + ((b.showEstCustomerName || b.showEstCustomerPhone) ? '<div style="font-size:9.5px;margin-bottom:6px;color:#334155">' + (b.showEstCustomerName ? '<b>Customer:</b> Ramesh Kumar ' : '') + (b.showEstCustomerPhone ? '· 98765 43210' : '') + '</div>' : '')
+    + '<table style="width:100%;border-collapse:collapse;font-size:' + (9.2 * sc).toFixed(1) + 'px;margin-bottom:7px"><thead><tr>'
+    + cols.map(c => '<th style="padding:3px 4px;text-align:left;' + thBorder + ';color:' + accent + '">' + c + '</th>').join('')
+    + '</tr></thead><tbody><tr>'
+    + vals.map(v => '<td style="padding:4px;' + tdBorder + '">' + v + '</td>').join('')
+    + '</tr></tbody></table>'
+    + (b.showExchange ? '<div style="font-size:9.2px;color:#475569;margin-bottom:4px">Old Gold Exchange Deduction: − ₹12,000</div>' : '')
+    + '<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 7px;border-radius:5px;background:#f8fafc;border:1px solid #e2e8f0;margin-bottom:6px">'
+    + '<b style="font-size:' + (10 * sc).toFixed(1) + 'px">NET PAYABLE</b>'
+    + '<b style="font-size:' + (13 * tsc).toFixed(1) + 'px;color:' + accent + '">' + (b.showExchange ? '₹24,800' : '₹36,800') + '</b>'
+    + '</div>'
+    + '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px;font-size:8.5px;color:#64748b">'
+    + '<div style="flex:1">' + (b.showTerms ? esc(b.footerText || 'Thank you for your business.') : '') + '</div>'
+    + (b.showBankQR ? '<div style="padding:3px 5px;border:1px solid #94a3b8;border-radius:4px;font-weight:800;color:#111">▣ UPI QR</div>' : '')
+    + (b.showSignature ? '<div style="text-align:right;border-top:1px solid #64748b;padding-top:2px;min-width:68px">Auth. Sign</div>' : '')
+    + '</div></div>';
+};
+window.glBillDesignerSaveCloud = function () {
+  const b = window._glBillDesignerDraft || {};
+  const cur = pdfConfig('retail');
+  const next = Object.assign({}, cur, {
+    template: PDF_LAYOUTS[b.paperFormat] ? b.paperFormat : cur.template,
+    shopName: b.shopName || cur.shopName,
+    headerText: b.headerText || '',
+    footerText: b.footerText || cur.footerText,
+    showGrossLess: !!b.showGrossLess,
+    showNetWeight: !!b.showNetWeight,
+    showWastage: !!b.showWastage,
+    showWastageAmount: !!b.showWastageAmount,
+    showMaking: !!b.showMaking,
+    showRate: !!b.showRate,
+    showHuid: !!b.showHuid,
+    showStones: !!b.showStones,
+    showExchange: !!b.showExchange,
+    showBankQR: !!b.showBankQR,
+    showTerms: !!b.showTerms,
+    showEstCustomerName: !!b.showEstCustomerName,
+    showEstCustomerPhone: !!b.showEstCustomerPhone,
+    billDesign: {
+      paperFormat: b.paperFormat || 'classic',
+      fontFamily: b.fontFamily || 'Segoe UI, Arial, sans-serif',
+      fontScale: Number(b.fontScale) || 100,
+      totalScale: Number(b.totalScale) || 115,
+      accentColor: b.accentColor || '#0f4c32',
+      headerAlign: b.headerAlign || 'left',
+      tableStyle: b.tableStyle || 'grid',
+      boldHeaders: !!b.boldHeaders,
+      topLine: !!b.topLine,
+      bottomLine: !!b.bottomLine,
+      showSignature: !!b.showSignature
+    },
+    updatedAt: new Date().toISOString()
+  });
+  db.pdfSettings = Object.assign({}, db.pdfSettings, { retail: next });
+  save();
+  glApplyCustomBillFormatCss();
+  if (typeof window.glRecordActivity === 'function') {
+    window.glRecordActivity('Print Format Designer Saved', (b.paperFormat || 'A4') + ' · ' + (b.fontFamily || 'Default') + ' (Cloud Synced)');
+  }
+  if (typeof say === 'function') say('A4 / A5 / Thermal Print Format saved to Cloud — applied across all devices!');
+  document.getElementById('glTagDesignerModal')?.remove();
+  render();
+};
+window.glBillDesignerSaveNamed = function () {
+  const inp = document.getElementById('glBdPresetName');
+  const name = String(inp?.value || '').trim();
+  if (!name) return say('Enter a preset name (e.g. Festival A4 or Counter A5).');
+  window.glBillDesignerSaveCloud();
+  const cur = pdfConfig('retail');
+  const presets = Array.isArray(cur.savedPresets) ? cur.savedPresets.filter(p => p && p.name !== name) : [];
+  const snap = Object.assign({}, cur); delete snap.savedPresets;
+  presets.unshift({ name, savedAt: new Date().toISOString(), config: snap });
+  db.pdfSettings = Object.assign({}, db.pdfSettings, { retail: Object.assign({}, cur, { savedPresets: presets.slice(0, 15), updatedAt: new Date().toISOString() }) });
+  save();
+  say('Saved named print format preset "' + name + '" to Cloud.');
 };
 function glRerenderPrinterCardInPlace(toastText) {
   if (toastText) window._glPrinterToastMsg = toastText;
@@ -1028,7 +1584,10 @@ window.glSyncedPrintersSummaryHtml = function (cfgArg) {
     + '<div class="gl-sync-pr-box">'
     + '<div class="gl-sync-pr-head">'
     + '<div><b>🖨 Active Printers (Auto-Synced from Settings → Printer)</b><div style="font-size:11.3px;color:var(--muted,#627068)">Each printer &amp; paper size configured in Settings → Printer automatically updates here.</div></div>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
+    + '<button type="button" onclick="window.glOpenPrintFormatDesigner&&glOpenPrintFormatDesigner(\'bill\')" style="min-height:32px;padding:4px 11px;font-size:11.8px;font-weight:800;border-radius:8px;border:1.5px solid #b88728;background:#fef9e7;color:#143828">🎨 Open Format Designer (A4 / A5 / Tag)</button>'
     + '<button type="button" onclick="window.rgaOpenSetting&&rgaOpenSetting(\'Printer\',\'Printer\')" style="min-height:32px;padding:4px 11px;font-size:11.8px;font-weight:750;border-radius:8px">⚙ Change in Printer Settings</button>'
+    + '</div>'
     + '</div>'
     + '<div class="gl-sync-pr-grid">' + chips + '</div>'
     + '<div class="gl-preset-bar">'

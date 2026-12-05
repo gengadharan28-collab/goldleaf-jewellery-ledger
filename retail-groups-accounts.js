@@ -2989,6 +2989,7 @@
     ['Shop & App', [
       ['App', 'App & Rules', 'Cash limits, e-way limit, silver deduction, printing & auto-lock'],
       ['Printer', 'Printer', 'Live online printers (USB / Wi-Fi / Bluetooth), toggle & roll size'],
+      ['Print & Label Format Designer', 'Format Designer', 'Design Single & Side-by-Side Tag Labels (Fonts, Bold, QR/Barcode, Lines, Zoom) + A4 / A5 / 80mm / 58mm Bills'],
       ['Print & PDF Templates', 'PDF Templates', 'Bill & 80mm thermal formats, Citizen Helper, Mobile Bridge & online printers'],
       ['Lock Dates', 'Lock Dates', 'Lock accounting & voucher dates'],
       ['My Profile', 'My Profile', 'Personal info, edit profile, change password, PIN & fingerprint lock'],
@@ -3015,6 +3016,7 @@
       ['Lookup', 'Lookups & Dropdowns', '47 customizable dropdown lists (Tray, City, Section, etc.)']
     ]],
     ['Print & Messages', [
+      ['Print & Label Format Designer', 'Format Designer', 'Visual studio for Tag Labels (1-Up / 2-Up Side-by-Side, Fonts, QR/Barcode, Lines) & A4 / A5 / Thermal Bills'],
       ['Print Footer Template', 'Print Footer Templates', 'Module-wise footer text & terms for bills and receipts']
     ]],
     ['Sales Setup', [
@@ -3039,6 +3041,7 @@
   window.rgaOpenSetting = function(key, label) {
     if (key === 'Cost Structure') { if (typeof go === 'function') go('Cost Structure'); return; }
     if (key === 'My Profile') { if (typeof window.glOpenMyProfile === 'function') window.glOpenMyProfile('My Details'); return; }
+    if (key === 'Format Designer') { if (typeof window.glOpenPrintFormatDesigner === 'function') window.glOpenPrintFormatDesigner('tag'); return; }
     rgaState.settingsActive = key;
     rgaState.settingsLabel = label || key;
     if (RGA_MASTER_TABS.includes(key)) { rgaState.masterCat = key; rgaState.masterEditId = ''; }
@@ -3476,7 +3479,7 @@
       + '<section class="panel gl-set-hub-bar"><div class="rco-toolbar" style="padding:0;margin:0"><div class="rco-toolbar-left" style="flex:1 1 220px">'
       + '<input type="search" class="rco-search" placeholder="Search all ' + totalCount + ' settings…" value="' + esc(rgaState.settingsSearch || '') + '" oninput="rgaState.settingsSearch=this.value;render()" style="width:100%;max-width:420px;min-width:0">'
       + (q ? '<button type="button" onclick="rgaState.settingsSearch=\'\';render()">Reset</button>' : '')
-      + '</div><div class="rco-toolbar-right gl-set-quick-pills"><button type="button" onclick="rgaLockAppWithPin()">🔒 Lock PIN</button><button type="button" onclick="rgaOpenSetting(\'PDF Templates\',\'Print & PDF Templates\')">🖨 Print &amp; PDF</button><button type="button" onclick="rgaOpenSetting(\'Login Users\',\'Login Users\')">👥 Users</button>' + (backupEnabled ? '<button type="button" class="primary" onclick="rgaOpenSetting(\'Backup\',\'Backup & Restore (Drive / Local)\')">💾 Backup</button>' : '') + '<button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">🏪 Shop</button><button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP & Security\')">🔐 OTP</button></div></div></section>'
+      + '</div><div class="rco-toolbar-right gl-set-quick-pills"><button type="button" onclick="rgaLockAppWithPin()">🔒 Lock PIN</button><button type="button" onclick="window.glOpenPrintFormatDesigner&&glOpenPrintFormatDesigner(\'tag\')" style="border-color:#b88728;font-weight:750">🎨 Format Designer</button><button type="button" onclick="rgaOpenSetting(\'PDF Templates\',\'Print & PDF Templates\')">🖨 Print &amp; PDF</button><button type="button" onclick="rgaOpenSetting(\'Login Users\',\'Login Users\')">👥 Users</button>' + (backupEnabled ? '<button type="button" class="primary" onclick="rgaOpenSetting(\'Backup\',\'Backup & Restore (Drive / Local)\')">💾 Backup</button>' : '') + '<button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">🏪 Shop</button><button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP & Security\')">🔐 OTP</button></div></div></section>'
       + filteredCats.map(([catName, items]) =>
         '<section class="rco-section-card gl-set-hub-cat"><h3>' + esc(catName) + ' <small class="muted">(' + items.length + ')</small></h3>'
         + '<div class="gl-set-hub-grid">'
