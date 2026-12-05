@@ -243,10 +243,15 @@ function rpSupplierEvents(id){
 }
 function rpSupplierBalance(id,exclude='',asOf=''){
   if(!id)return {amount:0,gold:0,silver:0};
-  const supplier=rpSupplier(id)||{},includeOpening=!asOf||!supplier.openingEffectiveDate||supplier.openingEffectiveDate<=asOf;
+  const supplier=rpSupplier(id)||{};
+  const cutoffDate=String(asOf||'').slice(0,10);
+  const cutoffTime=String(asOf||'').length>10?Date.parse(asOf):NaN;
+  const includeOpening=!cutoffDate||!supplier.openingEffectiveDate||supplier.openingEffectiveDate<=cutoffDate;
   let amount=includeOpening?n(supplier.openingAmount):0,gold=includeOpening?n(supplier.openingGold):0,silver=includeOpening?n(supplier.openingSilver):0;
   for(const d of rpSupplierEvents(id)){
-    if(d.id===exclude||asOf&&String(d.when||'').slice(0,10)>asOf)continue;
+    const eventTime=Date.parse(d.when||'');
+    const later=Number.isFinite(cutoffTime)&&Number.isFinite(eventTime)?eventTime>cutoffTime:cutoffDate&&String(d.when||'').slice(0,10)>cutoffDate;
+    if(d.id===exclude||later)continue;
     amount+=d.amount;gold+=d.gold;silver+=d.silver;
   }
   return {amount:rbRound(amount),gold:rbGrams(gold),silver:rbGrams(silver)};
@@ -578,6 +583,7 @@ function rpHeader(){
     +'<button type="button" onclick="rpSuppliers()">Suppliers</button>'
     +'<button type="button" onclick="rpLedger()">Ledger</button>'
     +'<button type="button" onclick="rpHistory()">History</button>'
+    +(rpSection==='Payment'?'<details><summary>New payment</summary>'+rpQuickPaymentButtons()+'</details>':'')
     +'</div></header>'
     +'<label class="rb-mobile-section"><span>Purchase section</span><select aria-label="Purchase section" onchange="rpOpen(this.value);this.value=rpSection">'
     +RP_SECTIONS.map(x=>'<option value="'+x+'" '+(rpSection===x?'selected':'')+'>'+x+'</option>').join('')
@@ -631,7 +637,8 @@ function rpPurchaseReturnBreakdown(d){
     const item=source?.items?.find(item=>item.id===line.sourceItemId);
     const original=source?.kind==='bill-entry'?n(item?.quantity):n(item?.netWeight);
     const ratio=original>0?n(line.returnQuantity||line.returnWeight)/original:0;
-    return {...line,hsn:item?.hsn||'',gross:rbGrams(n(item?.grossWeight)*ratio),stone:rbGrams(n(item?.stoneWeight)*ratio),
+    return {...line,hsn:item?.hsn||'',group:item?.productGroup||'',touch:item?.purity??item?.touchPercent,
+      pure:rbGrams(n(item?.pureWeight)*ratio),gross:rbGrams(n(item?.grossWeight)*ratio),stone:rbGrams(n(item?.stoneWeight)*ratio),
       rate:n(item?.rate),making:rbRound(n(item?.makingTotal)*ratio),gstRate:source?.gstEnabled?(source.kind==='bill-entry'?(item?.taxGroupId?n(item.gstRate):item?.taxGroup==='Exempt'?0:item?.taxGroup==='Bill GST rate'?n(source.gstRate):n(item?.gstRate)):(n(item?.gstRate)||n(source.gstRate))):0};
   });
 }
@@ -940,6 +947,25 @@ function rpBillCashApplied(bill,exclude=''){
     return total+(p.direction==='refund'?-1:1)*rows.filter(row=>row.billId===bill.id).reduce((sum,row)=>sum+n(row.amount)+n(row.discount),0);
   },0));
 }
+const RP_QUICK_PAYMENT_METHODS={Cash:'Cash',Bank:'Bank transfer',UPI:'GPay',Card:'Card',Cheque:'Cheque'};
+function rpQuickPaymentButtons(){
+  return Object.keys(RP_QUICK_PAYMENT_METHODS).map(method=>'<button type="button" onclick="rpStartQuickPayment(\''+method+'\')">New '+method+' payment</button>').join(' ');
+}
+window.rpStartQuickPayment=function(method){
+  if(!Object.hasOwn(RP_QUICK_PAYMENT_METHODS,method)||!rbCanLeave())return;
+  rbDialog('rpHistoryPanel',false);
+  rpSection='Payment';
+  rpEdit='';
+  edit=null;
+  page='Purchase';
+  render();
+  const form=document.getElementById('rpDocumentForm');
+  if(!form||form.dataset.kind!=='payment')return;
+  form.elements.paymentMode.value='money';
+  form.querySelector('#rpCollections').innerHTML=rpPaymentRow({method:RP_QUICK_PAYMENT_METHODS[method]},form.elements.supplierId.value);
+  rpRecalc(form);
+  form.elements.supplierId.focus();
+};
 function rpPaymentView(doc={}){
   return '<section class="panel"><div class="rb-record-grid">'
     +'<label class="rb-field"><span>Direction</span><select name="direction">'+[['paid','Pay supplier'],['refund','Receive supplier refund']].map(([v,l])=>'<option value="'+v+'" '+((doc.direction||'paid')===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
@@ -1028,7 +1054,7 @@ function rpFormView(){
     +rbInput('Supplier invoice no.','supplierBillNo',x.supplierBillNo||'','text','placeholder="Vendor Inv #"')
     +rbInput('Counter','counter',x.counter||'Counter 1','text')
     +rbInput('Supplier document date','supplierDate',x.supplierDate||'','date')
-    +(invoice?'<label class="rb-field"><span>Payment terms</span><select name="paymentTerms">'+rbOptions(['Immediate','7 Days','15 Days','30 Days','Custom'],x.paymentTerms||'Immediate')+'</select></label>'+rbInput('Due date','dueDate',x.dueDate||'','date'):'')
+    +(invoice?'<output id="rpSupplierBefore" class="hint rb-wide" aria-live="polite">Select a supplier to see the balance at the document date.</output><label class="rb-field"><span>Payment terms</span><select name="paymentTerms">'+rbOptions(['Immediate','7 Days','15 Days','30 Days','Custom'],x.paymentTerms||'Immediate')+'</select></label>'+rbInput('Due date','dueDate',x.dueDate||'','date'):'')
     +(['purchase','bill-entry'].includes(kind)?rbInput('Expected item rows','expectedRows',x.expectedRows||'','number','min="1" step="1" placeholder="Optional"'+(kind==='bill-entry'?' max="250"':'')):'')
     +(kind==='bill-entry'?'<button type="button" onclick="rpAddExpectedBillRows(this)">Add rows to count</button>':'')
     +(kind==='purchase'?rbInput('Common rate ₹','commonRate',x.commonRate||'','number','min="0" step=".01" placeholder="Optional"')
@@ -1135,7 +1161,7 @@ function rpReadDocument(form){
     reverseCharge:!!f.reverseCharge?.checked,itcEligible:f.itcEligible?!!f.itcEligible.checked:true,
     notes:f.notes?.value?.trim()||'',
     expectedRows:n(f.expectedRows?.value),commonRate:n(f.commonRate?.value),commonUnit:f.commonUnit?.value||'g',taxRegion:f.taxRegion?.value||'In-state · CGST + SGST',
-    createdAt:old?.createdAt||now,updatedAt:now
+    createdAt:old?.createdAt||now,createdBy:old?old.createdBy||'':(typeof session!=='undefined'?session?.user?.user_metadata?.full_name||session?.user?.email?.split('@')[0]||'':''),updatedAt:now
   };
 
   if(kind==='purchase'){
@@ -1489,6 +1515,13 @@ window.rpRecalc=function(form){
   form.querySelector('#rpBalanceValue').textContent=balance;
 
   // Update Supplier Dual Balance Tracker
+  const supplierBefore=form.querySelector('#rpSupplierBefore');
+  if(supplierBefore){
+    if(d.supplierId){
+      const before=rpSupplierBalance(d.supplierId,d.id,d.when);
+      supplierBefore.textContent='Balance before this entry · '+rateMoney(before.amount)+' · Gold '+fmt(before.gold)+' g · Silver '+fmt(before.silver)+' g';
+    }else supplierBefore.textContent='Select a supplier to see the balance at the document date.';
+  }
   const b=rpSupplierBalance(d.supplierId,d.id);
   const dualCash=form.querySelector('#rpDualCash');
   const dualCashBadge=form.querySelector('#rpDualCashBadge');
@@ -2023,7 +2056,7 @@ function rpHistoryReport(docs,byDate){
 }
 window.rpShowHistoryReport=function(byDate){
   const panel=document.getElementById('rpHistoryPanel');
-  const ids=new Set([...panel.querySelectorAll('tr[data-document-id]')].filter(row=>row.dataset.historyMatch!=='no').map(row=>row.dataset.documentId));
+  const ids=rpHistoryMatchedIds(panel);
   const model=rpHistoryReport(rpDocs('purchase').filter(doc=>ids.has(doc.id)),byDate);
   const title=byDate?'Purchase by date':'Purchase by detail';
   const pdfModel={kind:'purchase',retail:true,title,heads:model.heads,rows:model.rows,totals:[]};
@@ -2043,11 +2076,76 @@ window.rpShowHistoryReport=function(byDate){
   document.getElementById('rpSummaryDownload').onclick=()=>pdfShareOrDownload(pdfModel,'retail',null,'',title+'.pdf',{downloadOnly:true});
   rbDialog('rpSummaryPanel');
 };
+function rpHistoryMatchedIds(panel){
+  return new Set([...panel.querySelectorAll('tbody tr[data-document-id]')]
+    .filter(row=>row.dataset.historyMatch!=='no').map(row=>row.dataset.documentId));
+}
+function rpDownloadHistoryWorkbook(title,heads,rows){
+  const url=URL.createObjectURL(rpExcelWorkbook(heads,rows));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download=title+'.xlsx';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function rpRegisterExportModel(panel,title){
+  const headers=[...panel.querySelectorAll('thead th')].slice(0,-1).map(cell=>cell.textContent.trim());
+  const ids=rpHistoryMatchedIds(panel);
+  const moneyFields=new Set(['Paid amount','Discount','Advance applied','Paid / applied','Return credit','Remaining bill amount','Refund received','Unsettled credit']);
+  const rows=[...panel.querySelectorAll('tbody tr[data-document-id]')].filter(row=>ids.has(row.dataset.documentId)).map(row=>
+    [...row.cells].slice(0,-1).map((cell,i)=>{
+      const value=cell.textContent.trim();
+      const numeric=value.replace(/[₹,\s]/g,'');
+      return moneyFields.has(headers[i])&&/^-?\d+(?:\.\d+)?$/.test(numeric)?Number(numeric):value;
+    })
+  );
+  return {kind:'purchase',retail:true,title,heads:headers,rows,totals:[]};
+}
+window.rpExportHistory=function(format){
+  const panel=document.getElementById('rpHistoryPanel');
+  if(!panel)return;
+  const model=rpRegisterExportModel(panel,rpSection+' register');
+  if(!model.rows.length)return say('No entries match the current filters.');
+  if(format==='xlsx')return rpDownloadHistoryWorkbook(model.title,model.heads,model.rows);
+  if(format==='download')return pdfShareOrDownload(model,'retail',null,'',model.title+'.pdf',{downloadOnly:true});
+  return pdfPrintModel(model,'retail',null,{preview:true});
+};
+function rpReturnDetailsModel(docs){
+  const heads=['Return no.','Date','Supplier','Counter','Source bill / mode','Product','Product group','Qty','Gross g','Touch %','Pure g','Net g','Rate ₹','Item amount ₹','Voucher credit ₹'];
+  const rows=docs.flatMap(doc=>{
+    const source=doc.sourceId?rpDocs().find(row=>row.id===doc.sourceId):null;
+    const base=[doc.documentNo,whenShow(doc),rpSupplier(doc.supplierId)?.name||'',doc.counter||'',source?.documentNo||(doc.returnMode==='direct'?'Direct return':'')];
+    if(doc.returnMode==='direct')return (doc.directReturnItems||[]).map((item,index)=>[...base,item.product,'',item.quantity,item.gross,'','',item.net,item.rate,item.amount,index===0?n(doc.creditAmount):'']);
+    return rpPurchaseReturnBreakdown(doc).map((line,index)=>[...base,line.product,line.group,line.returnQuantity||line.partialTagReturn?.pieces||'',line.gross,line.touch??'',line.pure,n(line.returnWeight),line.rate,n(line.creditAmount),index===0?n(doc.creditAmount):'']);
+  });
+  return {kind:'purchase',retail:true,title:'Purchase Return Detail List',heads,rows,totals:[]};
+}
+window.rpShowReturnDetails=function(){
+  const panel=document.getElementById('rpHistoryPanel');
+  if(!panel)return;
+  const ids=rpHistoryMatchedIds(panel);
+  const kind=RP_KINDS[RP_SECTIONS.indexOf(rpSection)];
+  const model=rpReturnDetailsModel(rpDocs(kind).filter(doc=>ids.has(doc.id)));
+  document.getElementById('rpReturnDetailPanel')?.remove();
+  const unavailable=model.rows.length?'':' disabled';
+  const actions='<button type="button" id="rpReturnDetailExcel"'+unavailable+'>Export Excel</button> <button type="button" id="rpReturnDetailPdf"'+unavailable+'>View PDF</button>';
+  document.body.insertAdjacentHTML('beforeend',rbModal('rpReturnDetailPanel',model.title,actions+(model.rows.length?table(model.heads,model.rows.map(row=>row.map(value=>esc(value??'')))):'<p class="empty">No active return items match the current filters.</p>')));
+  document.getElementById('rpReturnDetailExcel').onclick=()=>rpDownloadHistoryWorkbook(model.title,model.heads,model.rows);
+  document.getElementById('rpReturnDetailPdf').onclick=()=>pdfPrintModel(model,'retail',null,{preview:true});
+  rbDialog('rpReturnDetailPanel');
+};
+function rpHistoryPaymentLink(payment){
+  return payment.advanceBillId||(payment.collections||[]).some(row=>row.billId)?'linked':'direct';
+}
+function rpSupplierLedgerGroup(id){
+  const supplier=rpSupplier(id);
+  return supplier?.parentGroup||'Sundry Creditors';
+}
 function rpHistoryTotals(kind,docs){
   const paymentSection=kind==='payment',billSection=['purchase','old-purchase','bill-entry'].includes(kind);
   const total=docs.reduce((s,d)=>s+n(d.kind==='conversion'?d.pureReceived:kind==='payment'?d.amountCredit:(d.totalAmount??d.creditAmount??d.amountCredit)),0);
   const totalDisplay=kind==='conversion'?fmt(total)+' pure g':kind==='payment'?rateMoney(total)+' · '+fmt(docs.reduce((s,d)=>s+n(d.pureWeight),0))+' pure g':rateMoney(total);
-  return ['TOTAL · '+docs.length,'','','',totalDisplay,...(paymentSection?['','','','',rateMoney(docs.reduce((a,d)=>a+n(d.paidAmount),0)),rateMoney(docs.reduce((a,d)=>a+n(d.paymentDiscount),0)),fmt(docs.reduce((a,d)=>a+n(d.goldCredit),0)),fmt(docs.reduce((a,d)=>a+n(d.silverCredit),0)),rateMoney(docs.reduce((a,d)=>a+(d.paymentMode==='apply-advance'?n(d.advanceAmount):0),0)),'','','']:[]),...(billSection?[rateMoney(docs.reduce((s,d)=>s+n(d.paidAmount)+rpBillCashApplied(d),0)),rateMoney(docs.reduce((s,d)=>s+rpBillReturnCredit(d),0)),rateMoney(docs.reduce((s,d)=>s+rpBillRemainingAmount(d),0))]:[]),...(kind==='bill-entry'?['','','','']:[]),...(['purchase-return','old-return'].includes(kind)?['','',rateMoney(docs.reduce((sum,doc)=>sum+n(doc.refundReceived),0)),rateMoney(docs.reduce((sum,doc)=>sum+n(doc.creditAmount)-n(doc.refundReceived),0))]:[]),''];
+  return ['TOTAL · '+docs.length,'','','',totalDisplay,...(paymentSection?['','','','',rateMoney(docs.reduce((a,d)=>a+n(d.paidAmount),0)),rateMoney(docs.reduce((a,d)=>a+n(d.paymentDiscount),0)),fmt(docs.reduce((a,d)=>a+n(d.goldCredit),0)),fmt(docs.reduce((a,d)=>a+n(d.silverCredit),0)),rateMoney(docs.reduce((a,d)=>a+(d.paymentMode==='apply-advance'?n(d.advanceAmount):0),0)),'','','','']:[]),...(billSection?[rateMoney(docs.reduce((s,d)=>s+n(d.paidAmount)+rpBillCashApplied(d),0)),rateMoney(docs.reduce((s,d)=>s+rpBillReturnCredit(d),0)),rateMoney(docs.reduce((s,d)=>s+rpBillRemainingAmount(d),0))]:[]),...(kind==='bill-entry'?['','','','']:[]),...(['purchase-return','old-return'].includes(kind)?['','',rateMoney(docs.reduce((sum,doc)=>sum+n(doc.refundReceived),0)),rateMoney(docs.reduce((sum,doc)=>sum+n(doc.creditAmount)-n(doc.refundReceived),0))]:[]),''];
 }
 function rpHistoryItemFields(doc){
   return (doc.items||[]).map(item=>[
@@ -2069,6 +2167,8 @@ window.rpFilterHistory=function(form,requestedPage=0){
   const method=form.elements.paymentMethod?.value||'';
   const account=form.elements.paymentAccount?.value||'';
   const direction=form.elements.paymentDirection?.value||'';
+  const paymentLink=form.elements.paymentLink?.value||'';
+  const parentGroup=form.elements.parentGroup?.value||'';
   const ornament=form.elements.ornament?.value||'';
   const product=(form.elements.product?.value||'').trim().toLowerCase();
   const group=(form.elements.productGroup?.value||'').trim().toLowerCase();
@@ -2089,6 +2189,8 @@ window.rpFilterHistory=function(form,requestedPage=0){
       (!method||JSON.parse(row.dataset.paymentMethods||'[]').includes(method)) &&
       (!account||JSON.parse(row.dataset.paymentAccounts||'[]').includes(account)) &&
       (!direction||row.dataset.paymentDirection===direction) &&
+      (!paymentLink||row.dataset.paymentLink===paymentLink) &&
+      (!parentGroup||row.dataset.parentGroup===parentGroup) &&
       (!form.elements.paymentMode?.value||form.elements.paymentMode.value===row.dataset.paymentMode) &&
       (!form.elements.paymentPurpose?.value||form.elements.paymentPurpose.value===row.dataset.paymentPurpose);
     row.dataset.historyMatch=match?'yes':'no';
@@ -2142,14 +2244,14 @@ window.rpHistory=function(){
   const billHistory=kind==='bill-entry';
   const returnHistory=['purchase-return','old-return'].includes(kind);
   const paged=kind==='purchase'||paymentSection||billHistory||returnHistory;
-  const columns=['Entry','Date','Supplier / seller','Reference / product','Value',...(paymentSection?['Entry type','Payment purpose','Payment methods','Cash / Bank accounts','Paid amount','Discount','Gold credit g','Silver credit g','Advance applied','Created On','Updated On','Remarks']:[]),...(billSection?['Paid / applied','Return credit','Remaining bill amount']:[]),...(billHistory?['Supplier invoice no.','Reference','Created On','Updated On']:[]),...(returnHistory?['Original purchase','Quantity / net g','Refund received','Unsettled credit']:[]),'Actions'];
+  const columns=['Entry','Date','Supplier / seller','Reference / product','Value',...(paymentSection?['Entry type','Payment purpose','Payment methods','Cash / Bank accounts','Paid amount','Discount','Gold credit g','Silver credit g','Advance applied','Created By','Created On','Updated On','Remarks']:[]),...(billSection?['Paid / applied','Return credit','Remaining bill amount']:[]),...(billHistory?['Supplier invoice no.','Reference','Created On','Updated On']:[]),...(returnHistory?['Original purchase','Quantity / net g','Refund received','Unsettled credit']:[]),'Actions'];
   const rows=docs.map(d=>[
     esc(d.documentNo)+(d.originalVoucherId?' · Cancelled':''),
     whenShow(d),
     esc(rpSupplier(d.supplierId)?.name||'Shop conversion'),
     esc(d.paymentMode==='apply-advance'?rpAdvanceDescription(d):d.supplierBillNo||d.reference||d.product||(d.items||[]).map(x=>x.product).join(' + ')),
     value(d),
-    ...(paymentSection?[esc(d.paymentMode||'money'),esc(d.paymentPurpose||'balance'),esc(rpHistoryPaymentMethods(d).join(' / ')||'—'),esc((d.collections||[]).map(x=>rpPaymentLedgerName(x.accountId)).filter(Boolean).join(' / ')||'—'),rateMoney(d.paidAmount),rateMoney(d.paymentDiscount),fmt(d.goldCredit),fmt(d.silverCredit),d.paymentMode==='apply-advance'?rateMoney(d.advanceAmount):'—',d.createdAt?whenShow(d.createdAt):'—',d.updatedAt?whenShow(d.updatedAt):'—',esc(d.notes||'—')]:[]),
+    ...(paymentSection?[esc(d.paymentMode||'money'),esc(d.paymentPurpose||'balance'),esc(rpHistoryPaymentMethods(d).join(' / ')||'—'),esc((d.collections||[]).map(x=>rpPaymentLedgerName(x.accountId)).filter(Boolean).join(' / ')||'—'),rateMoney(d.paidAmount),rateMoney(d.paymentDiscount),fmt(d.goldCredit),fmt(d.silverCredit),d.paymentMode==='apply-advance'?rateMoney(d.advanceAmount):'—',esc(d.createdBy||'—'),d.createdAt?whenShow(d.createdAt):'—',d.updatedAt?whenShow(d.updatedAt):'—',esc(d.notes||'—')]:[]),
     ...(billSection?[rateMoney(n(d.paidAmount)+rpBillCashApplied(d)),rateMoney(rpBillReturnCredit(d)),rateMoney(rpBillRemainingAmount(d))]:[]),
     ...(billHistory?[esc(d.supplierBillNo||'—'),esc(d.reference||'—'),d.createdAt?whenShow(d.createdAt):'—',d.updatedAt?whenShow(d.updatedAt):'—']:[]),
     ...(returnHistory?[esc(d.returnMode==='direct'?'Direct return':rpDocs().find(source=>source.id===d.sourceId)?.documentNo||'—'),[n(d.returnQuantity)?n(d.returnQuantity)+' units':'',n(d.returnWeight)?fmt(d.returnWeight)+' g':''].filter(Boolean).join(' · ')||'—',rateMoney(d.refundReceived),rateMoney(n(d.creditAmount)-n(d.refundReceived))]:[]),
@@ -2166,6 +2268,7 @@ window.rpHistory=function(){
   if(rows.length)rows.push(rpHistoryTotals(kind,docs));
   const paymentAccounts=[...new Set(docs.flatMap(doc=>(doc.collections||[]).map(row=>row.accountId).filter(Boolean)))];
   const paymentMethods=[...new Set(docs.flatMap(rpHistoryPaymentMethods))].sort();
+  const supplierGroups=paymentSection?[...new Set(docs.map(doc=>rpSupplierLedgerGroup(doc.supplierId)))].sort():[];
   const searchBar='<form class="rb-record-grid" onsubmit="event.preventDefault()" oninput="rpFilterHistory(this)" onchange="rpFilterHistory(this)">'
     +'<label>Search<input name="query" type="search" placeholder="Entry, supplier, mobile or product"></label>'
     +'<label>Supplier<select name="supplier">'+rpSupplierOptions('','All suppliers')+'</select></label>'
@@ -2177,12 +2280,21 @@ window.rpHistory=function(){
     +(paymentSection?'<label>Entry type<select name="paymentMode">'+rbOptions(['','money','metal','cutoff','mixed','apply-advance'],'')+'</select></label><label>Payment purpose<select name="paymentPurpose">'+rbOptions(['','balance','advance'],'')+'</select></label>':'')
     +(paymentSection?'<label>Payment method<select name="paymentMethod"><option value="">All methods</option>'+paymentMethods.map(method=>'<option>'+esc(method)+'</option>').join('')+'</select></label>'
       +'<label>Payment account<select name="paymentAccount"><option value="">All accounts</option>'+paymentAccounts.map(id=>'<option value="'+esc(id)+'">'+esc(rpPaymentLedgerName(id)||'Unknown account')+'</option>').join('')+'</select></label>'
+      +'<label>Parent group<select name="parentGroup"><option value="">All groups</option>'+supplierGroups.map(group=>'<option>'+esc(group)+'</option>').join('')+'</select></label>'
+      +'<label>Payment applied to<select name="paymentLink"><option value="">Direct and linked</option><option value="direct">Direct payment</option><option value="linked">Linked to bill</option></select></label>'
       +'<label>Voucher direction<select name="paymentDirection"><option value="">All directions</option><option value="paid">Pay supplier</option><option value="refund">Receive supplier refund</option></select></label>':'')
     +'<button type="button" onclick="this.form.reset();rpFilterHistory(this.form)">Reset filters</button>'
     +(paged?'<div><label>Rows per page <select name="pageSize"><option>10</option><option>25</option><option selected>50</option><option>100</option></select></label> <button id="rpHistoryPrevious" type="button" onclick="rpPageHistory(this,-1)">Previous page</button> <button id="rpHistoryNext" type="button" onclick="rpPageHistory(this,1)">Next page</button> <output id="rpHistoryPageStatus" aria-live="polite"></output></div>':'')
     +(kind==='purchase'?'<button type="button" onclick="rpShowHistoryReport(false)">By detail</button><button type="button" onclick="rpShowHistoryReport(true)">By date</button>':'')+'</form>';
+  const exports='<div class="rb-history-actions">'
+    +'<button type="button" onclick="rpExportHistory(\'xlsx\')">Export register Excel</button>'
+    +'<button type="button" onclick="rpExportHistory(\'preview\')">View register PDF</button>'
+    +'<button type="button" onclick="rpExportHistory(\'download\')">Download register PDF</button>'
+    +(returnHistory?'<button type="button" onclick="rpShowReturnDetails()">Detail Lists</button>':'')
+    +(paymentSection?'<details><summary>New payment</summary>'+rpQuickPaymentButtons()+'</details>':'')
+    +'</div>';
   const columnPicker='<details><summary>Display Columns</summary>'+columns.map((column,index)=>'<label style="display:inline-flex;gap:4px;margin:4px 12px 4px 0"><input type="checkbox" checked onchange="rpToggleHistoryColumn('+index+',this.checked)"> '+column+'</label>').join('')+'</details>';
-  document.body.insertAdjacentHTML('beforeend',rbModal('rpHistoryPanel',rpSection+' history',rows.length?searchBar+columnPicker+'<div class="rb-total-history">'+table(columns,rows)+'</div>':'<div class="empty">No saved entries in this section yet.</div>'));
+  document.body.insertAdjacentHTML('beforeend',rbModal('rpHistoryPanel',rpSection+' history',rows.length?searchBar+exports+columnPicker+'<div class="rb-total-history">'+table(columns,rows)+'</div>':exports+'<div class="empty">No saved entries in this section yet.</div>'));
   document.querySelectorAll('#rpHistoryPanel tbody tr').forEach((row,index)=>{
     const entry=docs[index];
     if(!entry)return;
@@ -2201,6 +2313,8 @@ window.rpHistory=function(){
     row.dataset.paymentMethods=JSON.stringify(rpHistoryPaymentMethods(entry));
     row.dataset.paymentAccounts=JSON.stringify((entry.collections||[]).map(line=>line.accountId).filter(Boolean));
     row.dataset.paymentDirection=entry.direction||'paid';
+    row.dataset.paymentLink=rpHistoryPaymentLink(entry);
+    row.dataset.parentGroup=rpSupplierLedgerGroup(entry.supplierId);
     const supplier=rpSupplier(entry.supplierId);
     row.dataset.supplierPhone=String(supplier?.phone||supplier?.mobile||'');
   });

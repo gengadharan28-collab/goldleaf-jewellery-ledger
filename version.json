@@ -1,13 +1,15 @@
 {
-  "version": "2.24.9",
-  "build": "goldleaf-shell-v2514",
+  "version": "2.24.10",
+  "build": "goldleaf-shell-v2515",
   "releasedAt": "2026-12-05",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Partial supplier returns from multi-piece tags",
+  "title": "Purchase register exports and payment shortcuts",
   "highlights": [
+    "Export filtered purchase registers as Excel or PDF, and open Purchase Return Detail Lists.",
+    "Start a supplier payment by method and review date-specific supplier balances.",
     "Return measured pieces from a multi-piece tag and keep the remainder available.",
     "Check and return whole tags on all item lines of a single supplier voucher.",
     "Apply original-lot tags to a supplier return and mark them returned to supplier.",

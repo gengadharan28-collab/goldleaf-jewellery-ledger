@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.24.9';
-  const CURRENT_BUILD = 'goldleaf-shell-v2514';
+  const CURRENT_VERSION = '2.24.10';
+  const CURRENT_BUILD = 'goldleaf-shell-v2515';
   const CURRENT_DATE = '05 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
 
@@ -40,9 +40,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.24.9',
+      version: '2.24.10',
       date: '05 Dec 2026',
       tag: 'Current',
+      category: 'Purchase',
+      title: 'Purchase register exports and payment shortcuts',
+      notes: [
+        'Start Cash, Bank, UPI, Card or Cheque payments with the method already selected.',
+        'Export filtered registers and review item-level Purchase Return details.',
+        'See the supplier balance at the document date and filter payments by ledger group or bill link.'
+      ]
+    },
+    {
+      version: '2.24.9',
+      date: '05 Dec 2026',
+      tag: 'Previous',
       category: 'Purchase',
       title: 'Partial supplier returns from multi-piece tags',
       notes: ['Return selected measured pieces from a plain multi-piece tag and keep its remainder in available stock.']
