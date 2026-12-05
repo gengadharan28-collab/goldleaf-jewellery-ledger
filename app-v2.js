@@ -175,9 +175,9 @@ window.salesView=function(){
   +'</div>';
 };
 window.toggleCollectionReference=function(form){const field=form?.querySelector('.v2-reference');if(!field)return;const method=form.elements.collectedMethod.value;field.classList.toggle('hidden',method==='Cash');const label=field.querySelector('label');if(label)label.textContent=method==='Cheque'?'Cheque number (optional)':'GPay reference (optional)'};
-window.saveSale=function(event){
+window.saveSale=async function(event){
   event.preventDefault();const form=event.target,f=new FormData(form),id=f.get('id'),old=db.sales.find(s=>s.id===id),type=f.get('accountType')||'party',customer=type==='customer';
-  if(id&&!confirm('Save changes to this sales bill?'))return;
+  if(id&&!(await glModalConfirm('Save changes to this sales bill?')))return;
   if(!account(f.get('partyId'),type))return say('Select a registered '+(customer?'customer':'party')+'.');
   const weight=n(f.get('weight')),purity=n(f.get('purity')),pieces=n(f.get('pieces')),wastage=n(f.get('wastage')),rate24=n(f.get('rate24')),ratePerGram=customer?n(f.get('ratePerGram')):0,makingPerPiece=n(f.get('makingPerPiece')),discount=customer?n(f.get('discount')):n(f.get('partyDiscountGrams')),collectedAmount=customer?n(f.get('collectedAmount')):0,collectionMethod=customer?(f.get('collectedMethod')||'Cash'):'',collectionReference=customer?String(f.get('collectedReference')||'').trim():'',hallmarkType=customer?'':String(f.get('hallmarkType')||''),hallmarkChargePerPiece=customer?0:n(f.get('hallmarkChargePerPiece')),hallmarkChargeAmount=customer?0:Math.round(pieces*hallmarkChargePerPiece*100)/100;
   if(weight<=0||purity<=0||pieces<1||wastage<0)return say('Enter a valid weight, pieces, purity and wastage.');
@@ -230,9 +230,9 @@ window.paymentsView=function(){
   html=html.replace(/Pure credit/g,'Gold credit / amount balance');
   setTimeout(()=>{const form=document.querySelector('.v2-payment-panel form');if(form)togglePay(form)},0);return html;
 };
-window.savePay=function(event){
+window.savePay=async function(event){
   event.preventDefault();const f=new FormData(event.target),id=f.get('id'),type=f.get('accountType')||moduleAccountType(),customer=type==='customer';
-  if(id&&!confirm('Save changes to this payment?'))return;
+  if(id&&!(await glModalConfirm('Save changes to this payment?')))return;
   const accountId=f.get('partyId');if(!account(accountId,type))return say('Select a registered '+(customer?'customer':'party')+'.');
   const kind=customer?(f.get('paymentMethod')||'Cash'):f.get('kind'),cashPurpose=!customer&&kind==='Cash'?(f.get('cashPurpose')||'gold'):'',item={id:id||crypto.randomUUID(),partyId:accountId,accountType:type,when:f.get('when'),kind,weight:n(f.get('weight')),purity:n(f.get('purity')),amount:n(f.get('amount')),rate:n(f.get('rate')),cashPurpose,reference:String(f.get('reference')||'').trim(),method:kind};
   if(customer&&item.amount<=0)return say('Enter a payment amount greater than zero.');

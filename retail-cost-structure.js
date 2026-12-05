@@ -309,7 +309,7 @@
         esc(r.productGroup||'—'), '<b>'+esc(r.product)+'</b>', fmt(r.fromWeight)+' g', fmt(r.toWeight)+' g',
         rateMoney(r.va), rateMoney(r.mc)+' <small class="muted">('+esc(r.mcType)+')</small>',
         n(r.wst)+' '+esc(r.wstType), rateMoney(r.rate), rateMoney(r.estChargePerGm),
-        '<button type="button" class="primary" onclick="rcsState.viewProduct=\''+esc(r.product)+'\';render()">View</button> <button type="button" onclick="rcsState.editProduct=\''+esc(r.product)+'\';rcsState.showForm=true;render()">Edit</button> <button type="button" class="rb-delete-btn" onclick="if(confirm(\'Delete slab?\')){rcsDelSlab(\''+esc(r.id)+'\')}">×</button>'
+        '<button type="button" class="primary" onclick="rcsState.viewProduct=\''+esc(r.product)+'\';render()">View</button> <button type="button" onclick="rcsState.editProduct=\''+esc(r.product)+'\';rcsState.showForm=true;render()">Edit</button> <button type="button" class="rb-delete-btn" onclick="glConfirmAction(\'Delete cost structure slab?\',()=>rcsDelSlab(\''+esc(r.id)+'\'))">×</button>'
       ])) : '<p class="empty">No cost structures defined yet. Click ＋ Create to add weight-slab MC & Wastage rules.</p>')
       + '</section>';
   };

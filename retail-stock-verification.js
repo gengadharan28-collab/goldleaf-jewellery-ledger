@@ -121,8 +121,8 @@ function rvSaveCustomDoc(kind, row, msg) {
   if (typeof rcSaveStatus === 'function') rcSaveStatus(p, msg); else say(msg + ' saved.');
   return saved;
 }
-window.rvDeleteCustomDoc = function(id, label = 'Record') {
-  if (!confirm('Delete this ' + label.toLowerCase() + '?')) return;
+window.rvDeleteCustomDoc = async function(id, label = 'Record') {
+  if (!(await glModalConfirm('Delete this ' + label.toLowerCase() + '?'))) return;
   if (!Array.isArray(db.deletedRetailDocumentIds)) db.deletedRetailDocumentIds = [];
   if (id && !db.deletedRetailDocumentIds.includes(String(id))) db.deletedRetailDocumentIds.push(String(id));
   db.retailDocuments = (db.retailDocuments || []).filter(x => x && x.id !== id);
@@ -394,14 +394,14 @@ window.rvScan = function() {
   say(t ? 'Tag verified: ' + code : 'Tag not found in selected stock: ' + code);
 };
 window.rvUnscan = function(id) { if (!rvDraft) return; rvDraft.verifiedIds = (rvDraft.verifiedIds || []).filter(x => x !== id); rvDraft.scans = (rvDraft.scans || []).filter(x => x.tagId !== id); rvRefreshStockHub(); };
-window.rvSave = function(complete) {
+window.rvSave = async function(complete) {
   const r = rvDraft;
   if (!r) return say('Select a scope or scan a tag first.');
   if (r.scope === 'group' && !r.group) return say('Select a product group.');
   if (r.scope === 'product' && (!r.group || !r.product)) return say('Select a group and product.');
   if (r.scope === 'counter' && !r.counter) return say('Select a counter.');
   if (r.scope === 'audit' && !String(r.name || '').trim()) return say('Enter an audit name.');
-  if (complete && !confirm('Complete this verification session?')) return;
+  if (complete && !(await glModalConfirm('Complete this verification session?'))) return;
   if (!r.stock) rvSnapshot(r);
   const now = new Date().toISOString();
   const saved = { ...r, id: r.id || crypto.randomUUID(), kind: 'retail-stock-verification', accountType: 'customer', status: complete ? 'Completed' : r.status || 'In progress', createdAt: r.createdAt || now, updatedAt: now };
@@ -687,10 +687,10 @@ window.rvSaveStockVoucher = function(e, kind, prefix, label) {
   }, label);
 };
 
-window.rvCancelStockVoucher = function(kind, id, label) {
+window.rvCancelStockVoucher = async function(kind, id, label) {
   const r = rvCustomDocs(kind).find(x => x.id === id);
   if (!r) return;
-  const reason = prompt('Enter cancellation reason for ' + r.voucherNo + ':', r.cancelReason || 'Cancelled by user');
+  const reason = await glModalPrompt('Enter cancellation reason for ' + r.voucherNo + ':', r.cancelReason || 'Cancelled by user');
   if (reason === null) return;
   if (kind === 'retail-issue-voucher') {
     const nowIso = new Date().toISOString();
@@ -1032,11 +1032,11 @@ window.rvTagFromGiftLot = function(lotId) {
   rvStockOpen('gift-tagging');
 };
 
-window.rvIssueGiftTag = function(tagId) {
+window.rvIssueGiftTag = async function(tagId) {
   const tag = rvGiftTags().find(t => t.id === tagId);
   if (!tag) return;
   const custDefault = (db.customers || [])[0]?.name || 'Walk-in Customer';
-  const recipient = prompt('Issue gift tag ' + tag.code + ' (' + tag.name + ') to customer:', tag.issuedTo || custDefault);
+  const recipient = await glModalPrompt('Issue gift tag ' + tag.code + ' (' + tag.name + ') to customer:', tag.issuedTo || custDefault);
   if (recipient === null) return;
   rvSaveCustomDoc('retail-gift-entry', Object.assign({}, tag, { status: 'Issued', issuedTo: recipient.trim() || 'Customer', issuedDate: rvToday() }), 'Gift tag issued');
 };
@@ -1144,10 +1144,10 @@ function rvSoldRows() {
   }
   return rows;
 }
-window.rvRestoreManualSoldTag = function(tagId) {
+window.rvRestoreManualSoldTag = async function(tagId) {
   const t = rcDocs('retail-tagging').find(x => x.id === tagId);
   if (!t) return;
-  if (!confirm('Return tag ' + t.tagCode + ' to In Stock?')) return;
+  if (!(await glModalConfirm('Return tag ' + t.tagCode + ' to In Stock?'))) return;
   t.status = 'In stock'; t.soldBySaleId = ''; t.soldBillNo = ''; t.soldAt = ''; t.updatedAt = new Date().toISOString();
   save(); rvRefreshStockHub(); say('Tag ' + t.tagCode + ' returned to stock.');
 };
@@ -1296,7 +1296,7 @@ window.rvUnifiedStockScreen = function() {
 };
 
 // ======================== INTER-BRANCH STOCK TRANSFER ========================
-window.rvSaveBranchTransfer = function(e) {
+window.rvSaveBranchTransfer = async function(e) {
   e.preventDefault();
   const f = e.target, v = Object.fromEntries(new FormData(f));
   const fromBranchId = String(v.fromBranchId || '').trim(), toBranchId = String(v.toBranchId || '').trim();
@@ -1304,8 +1304,12 @@ window.rvSaveBranchTransfer = function(e) {
   if (fromBranchId === toBranchId) return say('From Branch and To Branch must be different.');
   const cfg = (db.retailDocuments || []).find(d => d && d.kind === 'retail-app-config') || {};
   if (cfg.otpBranchIssue) {
-    const otp = prompt('Branch Issued OTP is enabled. Enter manager approval OTP / PIN to dispatch transfer:');
-    if (!otp || !otp.trim()) return say('Branch transfer cancelled (OTP required).');
+    if (typeof window.glRequireOtp === 'function' && cfg.otpMasterEnabled) {
+      if (!(await window.glRequireOtp('otpBranchIssue', 'Branch Transfer Dispatch', fromBranchId + ' → ' + toBranchId))) return;
+    } else {
+      const otp = await glModalPrompt('Branch Issued OTP is enabled. Enter manager approval OTP / PIN to dispatch transfer:', '', { isPin: true, title: 'Manager OTP Approval' });
+      if (!otp || !otp.trim()) return say('Branch transfer cancelled (OTP required).');
+    }
   }
   const brs = window.glBranches ? window.glBranches() : [];
   const fromBr = brs.find(b => b.id === fromBranchId) || { id: fromBranchId, name: fromBranchId };
@@ -1342,10 +1346,10 @@ window.rvSaveBranchTransfer = function(e) {
   rvRefreshStockHub();
   say('Branch Transfer ' + doc.transferNo + ' dispatched (' + doc.fromBranchName + ' → ' + doc.toBranchName + ').');
 };
-window.rvReceiveBranchTransfer = function(id) {
+window.rvReceiveBranchTransfer = async function(id) {
   const tr = rvCustomDocs('retail-branch-transfer').find(x => x.id === id);
   if (!tr || tr.status !== 'In-Transit') return;
-  if (!confirm('Accept Branch Transfer ' + tr.transferNo + ' into ' + tr.toBranchName + '?')) return;
+  if (!(await glModalConfirm('Accept Branch Transfer ' + tr.transferNo + ' into ' + tr.toBranchName + '?'))) return;
   const now = new Date().toISOString();
   tr.status = 'Received';
   tr.receivedAt = now;
@@ -1365,10 +1369,10 @@ window.rvReceiveBranchTransfer = function(id) {
   rvRefreshStockHub();
   say('Branch Transfer ' + tr.transferNo + ' received at ' + tr.toBranchName + '.');
 };
-window.rvCancelBranchTransfer = function(id) {
+window.rvCancelBranchTransfer = async function(id) {
   const tr = rvCustomDocs('retail-branch-transfer').find(x => x.id === id);
   if (!tr || tr.status !== 'In-Transit') return;
-  if (!confirm('Cancel In-Transit transfer ' + tr.transferNo + ' and return tags to ' + tr.fromBranchName + '?')) return;
+  if (!(await glModalConfirm('Cancel In-Transit transfer ' + tr.transferNo + ' and return tags to ' + tr.fromBranchName + '?'))) return;
   const now = new Date().toISOString();
   tr.status = 'Cancelled';
   tr.updatedAt = now;

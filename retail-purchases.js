@@ -1602,13 +1602,13 @@ window.rpReturnCalc=function(form,fill=false){
   if(limit&&fill)form.elements.creditAmount.value=Math.min(limit.availableAmount,rbRound(limit.originalAmount*n(form.elements.returnQuantity.value)/limit.originalQuantity)).toFixed(2);
   rpRecalc(form);
 };
-window.rpSaveDocument=function(event){
+window.rpSaveDocument=async function(event){
   event.preventDefault();
   const form=event.target;
   if(!form.reportValidity())return;
   const d=rpReadDocument(form),error=rpValidate(d);
   if(error)return say(error);
-  if(form.elements.id.value&&!confirm('Save changes to this '+rpSection+' entry?'))return;
+  if(form.elements.id.value&&!(await glModalConfirm('Save changes to this '+rpSection+' entry?')))return;
   const index=db.retailDocuments.findIndex(x=>x.id===d.id);
   if(index<0)db.retailDocuments.push(d);
   else db.retailDocuments[index]=d;
@@ -1697,7 +1697,7 @@ window.rpToggleSupplierColumn=function(index,visible){
     else cell.style.setProperty('display','none','important');
   });
 };
-window.rpSaveSupplier=function(event){
+window.rpSaveSupplier=async function(event){
   event.preventDefault();
   const form=event.target,f=new FormData(form),id=String(f.get('id')||''),name=String(f.get('name')||'').trim(),gst=String(f.get('gst')||'').trim().toUpperCase(),customerId=String(f.get('customerId')||'');
   if(!name)return say('Enter the supplier / seller name.');
@@ -1707,7 +1707,7 @@ window.rpSaveSupplier=function(event){
   if(gst&&!/^[A-Z0-9]{15}$/.test(gst))return say('Enter a 15-character GSTIN, or leave it blank.');
   if(customerId&&!account(customerId,'customer'))return say('Select an existing Retail customer.');
   if(db.retailSuppliers.some(x=>x.id!==id&&x.name.trim().toLowerCase()===name.toLowerCase()))return say('This supplier name already exists. Edit that profile instead.');
-  if(id&&!confirm('Save changes to this supplier profile and opening balances?'))return;
+  if(id&&!(await glModalConfirm('Save changes to this supplier profile and opening balances?')))return;
   const now=new Date().toISOString(),old=rpSupplier(id),dobVal=String(f.get('dateOfBirth')||'').trim(),gstRegVal=String(f.get('gstRegistrationType')||'').trim(),excelVal=String(f.get('excelReference')||'').trim(),allowDup=f.has('allowDuplicateMobile'),row=Object.assign({},old||{},{id:id||crypto.randomUUID(),name,salutation:String(f.get('salutation')||'').trim(),printName:String(f.get('printName')||'').trim(),contactPerson:String(f.get('contactPerson')||'').trim(),alternatePhone:String(f.get('alternatePhone')||'').trim(),whatsapp:String(f.get('whatsapp')||'').trim(),team:String(f.get('team')||'').trim(),dateOfBirth:dobVal,dob:dobVal,anniversary:String(f.get('anniversary')||'').trim(),tcsTds:String(f.get('tcsTds')||'').trim(),stdCode:String(f.get('stdCode')||'').trim(),landline:String(f.get('landline')||'').trim(),gstRegistrationType:gstRegVal,gstRegType:gstRegVal,pan:String(f.get('pan')||'').trim().toUpperCase(),excelReference:excelVal,excelRef:excelVal,whatsappGroup:String(f.get('whatsappGroup')||'').trim(),creditDays:n(f.get('creditDays')),bankName:String(f.get('bankName')||'').trim(),bankAccountNo:String(f.get('bankAccountNo')||'').trim(),bankIfsc:String(f.get('bankIfsc')||'').trim().toUpperCase(),upiId:String(f.get('upiId')||'').trim(),pinCode:String(f.get('pinCode')||'').trim(),district:String(f.get('district')||'').trim(),state:String(f.get('state')||'').trim(),remarks:String(f.get('remarks')||'').trim(),allowDuplicateMobile:allowDup,allowMobileDuplicate:allowDup,supplierNo:String(f.get('supplierNo')||'').trim(),supplierCode:String(f.get('supplierCode')||'').trim(),hallmarkLicense:String(f.get('hallmarkLicense')||'').trim(),ornamentsType:String(f.get('ornamentsType')||'').trim(),businessType:String(f.get('businessType')||'').trim(),city:String(f.get('city')||'').trim(),phone:String(f.get('phone')||'').trim(),email:String(f.get('email')||'').trim(),gst,address:String(f.get('address')||'').trim(),openingAmount:n(f.get('openingAmount')),openingGold:n(f.get('openingGold')),openingSilver:n(f.get('openingSilver')),customerId,createdAt:old?.createdAt||now,updatedAt:now}),index=db.retailSuppliers.findIndex(x=>x.id===row.id);
   if(index<0)db.retailSuppliers.push(row);
   else db.retailSuppliers[index]=row;
@@ -1988,7 +1988,7 @@ function rpFinishVoucherChange(message){
   render();
   say(message);
 }
-window.rpCancelVoucher=function(id){
+window.rpCancelVoucher=async function(id){
   const doc=rpDocs().find(x=>x.id===id&&['purchase','bill-entry','payment','purchase-return','old-purchase','old-return'].includes(x.kind));
   if(!doc)return;
   const error=rpVoucherDependencyError(doc);
@@ -1996,7 +1996,7 @@ window.rpCancelVoucher=function(id){
   if(doc.kind!=='payment'&&(n(doc.paidAmount)>0||n(doc.refundReceived)>0||n(doc.metalDelivered)>0||n(doc.taxPaidAmount)>0)){
     return say('Resolve payments, refunds or metal already recorded on this voucher before cancelling.');
   }
-  if(!confirm('Cancel '+doc.documentNo+'? It will stay in History and its active ledger postings will be removed.'))return;
+  if(!(await glModalConfirm('Cancel '+doc.documentNo+'? It will stay in History and its active ledger postings will be removed.')))return;
   const now=new Date().toISOString();
   const archive={id:crypto.randomUUID(),kind:'cancelled-purchase-voucher',supplierId:doc.supplierId,
     documentNo:doc.documentNo,originalVoucher:doc,cancelledAt:now,createdAt:now,updatedAt:now};
@@ -2004,12 +2004,12 @@ window.rpCancelVoucher=function(id){
   db.retailDocuments.push(archive);
   rpFinishVoucherChange('Cancelled '+doc.documentNo+'.');
 };
-window.rpDeleteDocument=function(id){
+window.rpDeleteDocument=async function(id){
   const doc=rpDocs().find(x=>x.id===id);
   if(!doc||doc.kind==='cancelled-purchase-voucher')return;
   const error=rpVoucherDependencyError(doc);
   if(error)return say(error);
-  if(!confirm('Delete '+doc.documentNo+'? This action cannot be undone.'))return;
+  if(!(await glModalConfirm('Delete '+doc.documentNo+'? This action cannot be undone.')))return;
   rpRemoveActiveVoucher(doc);
   rpFinishVoucherChange('Deleted '+doc.documentNo+'.');
 };

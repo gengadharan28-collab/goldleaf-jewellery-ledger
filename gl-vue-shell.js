@@ -668,7 +668,7 @@
       }
     };
 
-    window.rcQuoteCloseTab = function (tabId) {
+    window.rcQuoteCloseTab = async function (tabId) {
       if (window.rcQuoteTabs.length <= 1) return;
       const cached = estTabCache.get(tabId);
       const isActive = window.rcQuoteActiveTabId === tabId;
@@ -679,7 +679,7 @@
       const tab = window.rcQuoteTabs.find(x => x.id === tabId);
       if (tab && itemCount > 0) {
         const firstProduct = hostEl?.querySelector('#rcQuoteTable tbody tr.rc-quote-row [name="product"]')?.value?.trim();
-        if ((itemCount > 1 || firstProduct) && !confirm('Close tab "' + (tab.label || 'Customer') + '"? Unsaved changes in this tab will be discarded.')) {
+        if ((itemCount > 1 || firstProduct) && !(await glModalConfirm('Close tab "' + (tab.label || 'Customer') + '"? Unsaved changes in this tab will be discarded.'))) {
           return;
         }
       }

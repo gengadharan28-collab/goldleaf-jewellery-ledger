@@ -47,12 +47,12 @@ function rvLotTotals(lot) {
   };
 }
 
-window.rvGenerateTagsFromLot = function(lotId) {
+window.rvGenerateTagsFromLot = async function(lotId) {
   const lot = rvLots().find(l => l.id === lotId);
   if (!lot) return say('Lot not found.');
   const totals = rvLotTotals(lot);
   const remQty = Math.max(0, totals.qty - totals.tagQty);
-  if (remQty <= 0 && !confirm('All pieces in lot ' + lot.entryNo + ' are already tagged. Create additional tags for this lot anyway?')) return;
+  if (remQty <= 0 && !(await glModalConfirm('All pieces in lot ' + lot.entryNo + ' are already tagged. Create additional tags for this lot anyway?'))) return;
   const products = rcDocs('retail-product');
   const existingLotTags = rcDocs('retail-tagging').filter(t => String(t.lotEntry || '').trim().toLowerCase() === String(lot.entryNo || '').trim().toLowerCase());
   const tagItems = [];
@@ -113,12 +113,12 @@ window.rvGenerateTagsFromLot = function(lotId) {
   }, 40);
 };
 
-window.rvLotDeleteRow = function(id) {
+window.rvLotDeleteRow = async function(id) {
   const lot = rvLots().find(l => l.id === id);
   if (!lot) return;
   const linked = rvLotTags(lot);
   if (linked.length) return say('Lot ' + lot.entryNo + ' has ' + linked.length + ' linked tag(s). Delete or unlink those tags first.');
-  if (!confirm('Delete lot entry ' + lot.entryNo + '?')) return;
+  if (!(await glModalConfirm('Delete lot entry ' + lot.entryNo + '?'))) return;
   if (!Array.isArray(db.deletedRetailDocumentIds)) db.deletedRetailDocumentIds = [];
   if (!db.deletedRetailDocumentIds.includes(String(id))) db.deletedRetailDocumentIds.push(String(id));
   db.retailDocuments = (db.retailDocuments || []).filter(x => x && x.id !== id);
@@ -306,7 +306,7 @@ window.rvLotCalc = function() {
     const e = document.getElementById(id); if (e) e.textContent = text;
   }
 };
-window.rvLotSave = function(event) {
+window.rvLotSave = async function(event) {
   event.preventDefault();
   const f = event.target, d = Object.fromEntries(new FormData(f)), items = [...f.querySelectorAll('[data-lot-row]')].map(row => {
     const get = k => row.querySelector('[data-lot="' + k + '"]')?.value || '';
@@ -315,7 +315,7 @@ window.rvLotSave = function(event) {
   if (!d.entryNo?.trim() || !d.ledgerName?.trim() || !d.date) return say('Enter entry number, date and ledger name.');
   if (rvLots().some(l => l.id !== d.id && String(l.entryNo).toLowerCase() === d.entryNo.trim().toLowerCase())) return say('That lot entry number already exists.');
   if (items.some(x => !x.group || d.entryType === 'By Product' && !x.product || x.qty < 1 || x.weight <= 0 || x.touch > 100 || x.wastage > 100)) return say('Complete the group, product, quantity, weight and valid percentages for each row.');
-  if (d.id && !confirm('Save changes to this lot entry?')) return;
+  if (d.id && !(await glModalConfirm('Save changes to this lot entry?'))) return;
   const old = rvLots().find(l => l.id === d.id), now = new Date().toISOString();
   const lot = { ...(old || {}), id: d.id || crypto.randomUUID(), kind: 'retail-lot', accountType: 'customer', entryNo: d.entryNo.trim(), date: d.date, ledgerName: d.ledgerName.trim(), entryType: d.entryType, rowCount: items.length, remarks: d.remarks || '', status: d.status || 'Open', items, createdAt: old?.createdAt || now, updatedAt: now };
   const i = db.retailDocuments.findIndex(x => x.id === lot.id);

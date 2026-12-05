@@ -296,7 +296,7 @@
         '<b>' + esc(g.name) + '</b>', esc(g.parentName || 'Primary Group'),
         '<span class="rco-badge rco-badge-open">' + esc(g.type) + '</span>',
         g.system ? 'System' : 'Custom',
-        !g.parentId ? '<button type="button" onclick="rgaOpenGroupModal(\'' + esc(g.id) + '\')">＋ Sub-Group</button>' : (!g.system ? '<button type="button" onclick="rgaOpenGroupModal(\'' + esc(g.parentId) + '\',\'' + esc(g.id) + '\')">Edit</button> <button type="button" class="rb-delete-btn" onclick="if(confirm(\'Delete group?\')){rgaDel(\'retail-ledger-group\',\'' + esc(g.id) + '\')}">Delete</button>' : '—')
+        !g.parentId ? '<button type="button" onclick="rgaOpenGroupModal(\'' + esc(g.id) + '\')">＋ Sub-Group</button>' : (!g.system ? '<button type="button" onclick="rgaOpenGroupModal(\'' + esc(g.parentId) + '\',\'' + esc(g.id) + '\')">Edit</button> <button type="button" class="rb-delete-btn" onclick="rgaConfirmDel(\'retail-ledger-group\',\'' + esc(g.id) + '\',\'Ledger Group\')">Delete</button>' : '—')
       ]));
     } else {
       let body = '';
@@ -315,7 +315,7 @@
             body += '<tr style="background:var(--paper,#faf8f4)">'
               + '<td style="padding-left:34px">↳ ' + esc(c.name) + '</td>'
               + '<td><span class="pill">' + esc(c.type) + '</span></td>'
-              + '<td>' + (c.system ? '<span class="muted">System</span>' : '<button type="button" onclick="rgaOpenGroupModal(\'' + esc(p.id) + '\',\'' + esc(c.id) + '\')">Edit</button> <button type="button" class="rb-delete-btn" onclick="if(confirm(\'Delete sub-group?\')){rgaDel(\'retail-ledger-group\',\'' + esc(c.id) + '\')}">Delete</button>') + '</td>'
+              + '<td>' + (c.system ? '<span class="muted">System</span>' : '<button type="button" onclick="rgaOpenGroupModal(\'' + esc(p.id) + '\',\'' + esc(c.id) + '\')">Edit</button> <button type="button" class="rb-delete-btn" onclick="rgaConfirmDel(\'retail-ledger-group\',\'' + esc(c.id) + '\',\'Sub-Group\')">Delete</button>') + '</td>'
               + '</tr>';
           });
         }
@@ -402,16 +402,16 @@
       parents.forEach(p => {
         const kids = filtered.filter(c => c.parentId === p.id);
         const exp = rgaState.pgExpanded.has(p.id);
-        rowsHtml += '<tr><td>' + (kids.length ? '<button type="button" onclick="if(rgaState.pgExpanded.has(\'' + esc(p.id) + '\'))rgaState.pgExpanded.delete(\'' + esc(p.id) + '\');else rgaState.pgExpanded.add(\'' + esc(p.id) + '\');render()">' + (exp ? '−' : '+') + '</button> ' : '') + '<b>' + esc(p.name) + '</b></td><td>—</td><td>' + prodCount(p.name) + '</td><td><span class="rco-badge rco-badge-open">Yes</span></td><td>' + esc(p.ornamentType || '—') + '</td><td>' + (p.isEcommerce ? 'Yes' : 'No') + '</td><td>' + esc(p.description || '—') + '</td><td><button type="button" onclick="rgaState.pgEditId=\'' + esc(p.id) + '\';rgaState.pgShowForm=true;render()">Edit</button> <button type="button" class="primary" onclick="rgaState.pgViewId=\'' + esc(p.id) + '\';render()">View</button> <button type="button" class="rb-delete-btn" onclick="if(confirm(\'Delete group?\')){rgaDel(\'retail-product-group\',\'' + esc(p.id) + '\')}">Delete</button></td></tr>';
+        rowsHtml += '<tr><td>' + (kids.length ? '<button type="button" onclick="if(rgaState.pgExpanded.has(\'' + esc(p.id) + '\'))rgaState.pgExpanded.delete(\'' + esc(p.id) + '\');else rgaState.pgExpanded.add(\'' + esc(p.id) + '\');render()">' + (exp ? '−' : '+') + '</button> ' : '') + '<b>' + esc(p.name) + '</b></td><td>—</td><td>' + prodCount(p.name) + '</td><td><span class="rco-badge rco-badge-open">Yes</span></td><td>' + esc(p.ornamentType || '—') + '</td><td>' + (p.isEcommerce ? 'Yes' : 'No') + '</td><td>' + esc(p.description || '—') + '</td><td><button type="button" onclick="rgaState.pgEditId=\'' + esc(p.id) + '\';rgaState.pgShowForm=true;render()">Edit</button> <button type="button" class="primary" onclick="rgaState.pgViewId=\'' + esc(p.id) + '\';render()">View</button> <button type="button" class="rb-delete-btn" onclick="rgaConfirmDel(\'retail-product-group\',\'' + esc(p.id) + '\',\'Product Group\')">Delete</button></td></tr>';
         if (exp) {
           kids.forEach(c => {
-            rowsHtml += '<tr style="background:var(--paper,#faf8f4)"><td style="padding-left:32px">↳ <b>' + esc(c.name) + '</b></td><td>' + esc(p.name) + '</td><td>' + prodCount(c.name) + '</td><td><span class="pill">No</span></td><td>' + esc(c.ornamentType || '—') + '</td><td>' + (c.isEcommerce ? 'Yes' : 'No') + '</td><td>' + esc(c.description || '—') + '</td><td><button type="button" onclick="rgaState.pgEditId=\'' + esc(c.id) + '\';rgaState.pgShowForm=true;render()">Edit</button> <button type="button" class="primary" onclick="rgaState.pgViewId=\'' + esc(c.id) + '\';render()">View</button> <button type="button" class="rb-delete-btn" onclick="if(confirm(\'Delete group?\')){rgaDel(\'retail-product-group\',\'' + esc(c.id) + '\')}">Delete</button></td></tr>';
+            rowsHtml += '<tr style="background:var(--paper,#faf8f4)"><td style="padding-left:32px">↳ <b>' + esc(c.name) + '</b></td><td>' + esc(p.name) + '</td><td>' + prodCount(c.name) + '</td><td><span class="pill">No</span></td><td>' + esc(c.ornamentType || '—') + '</td><td>' + (c.isEcommerce ? 'Yes' : 'No') + '</td><td>' + esc(c.description || '—') + '</td><td><button type="button" onclick="rgaState.pgEditId=\'' + esc(c.id) + '\';rgaState.pgShowForm=true;render()">Edit</button> <button type="button" class="primary" onclick="rgaState.pgViewId=\'' + esc(c.id) + '\';render()">View</button> <button type="button" class="rb-delete-btn" onclick="rgaConfirmDel(\'retail-product-group\',\'' + esc(c.id) + '\',\'Sub-Group\')">Delete</button></td></tr>';
           });
         }
       });
       content = parents.length ? '<div class="table"><table><thead><tr><th>Group Name</th><th>Parent Group</th><th>Products</th><th>Parent</th><th>Ornament Type</th><th>Ecommerce</th><th>Description</th><th>Actions</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div>' : '<p class="empty">No product groups yet. Click ＋ Create Product Group.</p>';
     } else {
-      content = filtered.length ? table(['Group Name','Parent Group','Products','Parent','Ornament Type','Ecommerce','Description','Actions'], filtered.map(g => ['<b>' + esc(g.name) + '</b>', esc(g.parentName || '—'), prodCount(g.name), g.isParent !== false ? 'Yes' : 'No', esc(g.ornamentType || '—'), g.isEcommerce ? 'Yes' : 'No', esc(g.description || '—'), '<button type="button" onclick="rgaState.pgEditId=\'' + esc(g.id) + '\';rgaState.pgShowForm=true;render()">Edit</button> <button type="button" class="primary" onclick="rgaState.pgViewId=\'' + esc(g.id) + '\';render()">View</button> <button type="button" class="rb-delete-btn" onclick="if(confirm(\'Delete group?\')){rgaDel(\'retail-product-group\',\'' + esc(g.id) + '\')}">Delete</button>'])) : '<p class="empty">No product groups match.</p>';
+      content = filtered.length ? table(['Group Name','Parent Group','Products','Parent','Ornament Type','Ecommerce','Description','Actions'], filtered.map(g => ['<b>' + esc(g.name) + '</b>', esc(g.parentName || '—'), prodCount(g.name), g.isParent !== false ? 'Yes' : 'No', esc(g.ornamentType || '—'), g.isEcommerce ? 'Yes' : 'No', esc(g.description || '—'), '<button type="button" onclick="rgaState.pgEditId=\'' + esc(g.id) + '\';rgaState.pgShowForm=true;render()">Edit</button> <button type="button" class="primary" onclick="rgaState.pgViewId=\'' + esc(g.id) + '\';render()">View</button> <button type="button" class="rb-delete-btn" onclick="rgaConfirmDel(\'retail-product-group\',\'' + esc(g.id) + '\',\'Product Group\')">Delete</button>'])) : '<p class="empty">No product groups match.</p>';
     }
 
     return '<div class="rco-toolbar"><div class="rco-toolbar-left"><input class="rco-search" placeholder="Search By Group Name..." value="' + esc(rgaState.pgSearch) + '" oninput="rgaState.pgSearch=this.value;render()"></div>'
@@ -692,7 +692,7 @@
         l.disabled ? '<span class="rco-badge rco-badge-cancel">Disabled</span>' : '<span class="rco-badge rco-badge-open">Active</span>',
         '<button type="button" onclick="rgaState.ledViewId=\'' + esc(l.id) + '\';render()">Statement</button> '
         + '<button type="button" onclick="rgaState.ledEditId=\'' + esc(l.id) + '\';rgaState.ledShowForm=true;render()">Edit</button> '
-        + '<button type="button" class="rb-delete-btn" onclick="if(confirm(\'Delete ledger?\')){rgaDel(\'retail-ledger\',\'' + esc(l.id) + '\')}">Delete</button>'
+        + '<button type="button" class="rb-delete-btn" onclick="rgaConfirmDel(\'retail-ledger\',\'' + esc(l.id) + '\',\'Ledger\')">Delete</button>'
       ]);
     });
 
@@ -909,10 +909,10 @@
     rgaState.postingShowForm = !!id;
     render();
   };
-  window.rgaDeletePosting = id => {
+  window.rgaDeletePosting = async id => {
     const row = docs(postingKind).find(r => r.id === id);
     if (!row) return;
-    if (!confirm('Delete ' + row.voucherType + ' ' + (row.billNumber || row.number || '') + '?')) return;
+    if (!(await glModalConfirm('Delete ' + row.voucherType + ' ' + (row.billNumber || row.number || '') + '?'))) return;
     delDoc(postingKind, id);
     if (rgaState.postingEditId === id) { rgaState.postingEditId = ''; rgaState.postingShowForm = false; }
     render();
@@ -1663,6 +1663,7 @@
       if (f.elements.refMandatoryReceipt) next.refMandatoryReceipt = !!f.refMandatoryReceipt.checked;
       if (f.elements.refMandatoryIssue) next.refMandatoryIssue = !!f.refMandatoryIssue.checked;
     } else if (sectionKey === 'otp') {
+      next.otpMasterEnabled = !!f.elements.otpMasterEnabled?.checked;
       const otpKeys = ['otpTillDiscount','otpMinWastageMc','otpCreditOutstanding','otpSaleCancelDelete','otpSaleEdit','otpChitClose','otpTagEdit','otpChitSettlement','otpBranchIssue','otpChitEntryEdit'];
       otpKeys.forEach(k => { next[k] = !!f.elements[k]?.checked; });
     }
@@ -1986,16 +1987,22 @@
 
     if (cat === 'OTP & Security') {
       const cfg = docs('retail-app-config')[0] || {};
+      const pendingOtpCount = typeof window.glOtpRequests === 'function' ? window.glOtpRequests().filter(r => r.status === 'Pending').length : 0;
       const sw = (k, lbl) => '<label style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line,#ddd);border-radius:8px"><input name="' + k + '" type="checkbox" ' + (cfg[k] ? 'checked' : '') + '><span>' + lbl + '</span></label>';
-      return tabsHtml + '<form onsubmit="rgaSaveRetailConfig(event,\'otp\')" class="rco-section-card"><h3>OTP Approval Controls (Sale Bill, Tagging, Chit &amp; Vouchers)</h3>'
-        + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin-top:10px">'
+      return tabsHtml + '<form onsubmit="rgaSaveRetailConfig(event,\'otp\')" class="rco-section-card">'
+        + '<div class="rco-toolbar" style="padding:0;margin-bottom:10px"><div><h3>🔐 In-App OTP &amp; Admin Approval Controls</h3><p class="muted">When enabled, protected staff edits/deletions generate an in-app 6-digit OTP and send an instant Allow / Deny approval modal to Shop Admin devices.</p></div>'
+        + '<button type="button" class="primary" onclick="rgaOpenSetting(\'OTP Approvals\',\'OTP Approvals & History\')">📋 OTP Approvals &amp; History' + (pendingOtpCount ? ' (' + pendingOtpCount + ' Pending)' : '') + '</button></div>'
+        + '<label style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1.5px solid ' + (cfg.otpMasterEnabled ? '#059669' : '#d4af37') + ';border-radius:11px;background:' + (cfg.otpMasterEnabled ? 'rgba(16,185,129,0.08)' : 'rgba(212,175,55,0.08)') + ';margin-bottom:12px;cursor:pointer">'
+        + '<span><b style="font-size:13.5px">Master Toggle: Enable Built-in In-App OTP &amp; Admin Approval</b><br><small class="muted">Turn ON to require Admin Allow/Deny modal or 6-digit in-app OTP for checked actions below. Turn OFF to disable all OTP checks.</small></span>'
+        + '<input name="otpMasterEnabled" type="checkbox" ' + (cfg.otpMasterEnabled ? 'checked' : '') + ' style="width:20px;height:20px;accent-color:#18392a;flex-shrink:0"></label>'
+        + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin-top:6px">'
         + sw('otpTillDiscount', 'Sale Bill · Till Discount OTP')
         + sw('otpMinWastageMc', 'Sale Bill · Min Wastage / MC OTP')
         + sw('otpCreditOutstanding', 'Sale Bill · Credit Sale With Outstanding')
         + sw('otpSaleCancelDelete', 'Sale Bill · Cancel & Delete OTP')
         + sw('otpSaleEdit', 'Sale Bill · Edit OTP')
         + sw('otpChitClose', 'Sale Bill · Chit Close OTP')
-        + sw('otpTagEdit', 'Tagging · Tag Edit OTP')
+        + sw('otpTagEdit', 'Tagging · Tag Edit & Delete OTP')
         + sw('otpChitSettlement', 'Chit Mapping · Settlement OTP')
         + sw('otpBranchIssue', 'Issue Voucher · Branch Issued OTP')
         + sw('otpChitEntryEdit', 'Chit Entry · Edit / Delete / Cancel OTP')
@@ -2303,7 +2310,8 @@
       ['Account / Shop Profile', 'Account', 'Company profile, GST, UPI, purities, sync & backup'],
       ['Backup & Restore (Drive / Local)', 'Backup', 'Download local JSON backup, restore file, or backup to Google Drive'],
       ['Reference Numbers', 'App & Rules', 'Mandatory reference controls on Receipt & Issue vouchers'],
-      ['OTP', 'OTP & Security', '10 OTP approval controls across bills, tags & chit']
+      ['OTP & Security', 'OTP & Security', 'Master In-App OTP toggle & 10 approval controls'],
+      ['OTP Approvals & History', 'OTP Approvals', 'Pending Admin Allow/Deny queue, live 6-digit OTPs & approval log']
     ]],
     ['Business & Users', [
       ['Branch', 'Branch', 'Multi-branch setup, GSTIN, address, invoice prefix & branch limit'],
@@ -2409,7 +2417,7 @@
         if (!restored || typeof restored !== 'object' || (!Array.isArray(restored.sales) && !Array.isArray(restored.retailDocuments) && !Array.isArray(restored.customers))) {
           return say('Invalid Goldleaf backup file. Please choose a valid .json backup.');
         }
-        if (!confirm('Restore backup "' + file.name + '"? This will replace current shop records on this device and sync to cloud.')) {
+        if (!(await glModalConfirm('Restore backup "' + file.name + '"? This will replace current shop records on this device and sync to cloud.'))) {
           input.value = '';
           return;
         }
@@ -2532,6 +2540,38 @@
         body = typeof rgaPrevSettingsView === 'function' ? rgaPrevSettingsView().replace(/^[\s\S]*?<\/header>/, '') : '';
       } else if (active === 'Backup') {
         body = rgaBackupView();
+      } else if (active === 'OTP Approvals') {
+        const allReqs = typeof window.glOtpRequests === 'function' ? window.glOtpRequests() : [];
+        const pendingReqs = allReqs.filter(r => r.status === 'Pending');
+        const historyReqs = allReqs.filter(r => r.status !== 'Pending');
+        body = '<section class="panel"><div class="rco-toolbar"><div><h3>🔐 Pending In-App OTP Approvals (' + pendingReqs.length + ')</h3><p class="muted">Approve or deny live staff edit/delete/transfer requests in 1 click, or share the 6-digit in-app OTP code.</p></div>'
+          + '<button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP & Security\')">⚙ Configure OTP Toggle</button></div>'
+          + (pendingReqs.length
+            ? table(['Time','Request #','Action','Record Details','Requested By','In-App OTP','Decision'], pendingReqs.map(r => [
+                esc(String(r.requestedAt || '').slice(0, 16).replace('T', ' ')),
+                '<b>' + esc(r.requestNo || '') + '</b>',
+                '<b>' + esc(r.actionLabel || '') + '</b>',
+                esc(r.recordSummary || '—'),
+                esc(r.requestedBy || 'Staff'),
+                '<code style="font-size:14px;font-weight:800;letter-spacing:2px">' + esc(r.otpCode || '') + '</code>',
+                '<button type="button" class="primary" onclick="glDecideOtpRequest(\'' + esc(r.id) + '\',true,false);say(\'Approved ' + esc(r.requestNo) + '.\')">✓ Allow</button> <button type="button" class="rb-delete-btn" onclick="glDecideOtpRequest(\'' + esc(r.id) + '\',false,false);say(\'Denied ' + esc(r.requestNo) + '.\')">✕ Deny</button>'
+              ]))
+            : '<p class="empty">No pending OTP approval requests right now.</p>')
+          + '</section>'
+          + '<section class="panel"><h3>📜 OTP Approval History (' + historyReqs.length + ')</h3>'
+          + (historyReqs.length
+            ? table(['Time','Request #','Action','Record Details','Requested By','OTP','Status','Decided By'], historyReqs.map(r => [
+                esc(String(r.requestedAt || '').slice(0, 16).replace('T', ' ')),
+                '<b>' + esc(r.requestNo || '') + '</b>',
+                esc(r.actionLabel || ''),
+                esc(r.recordSummary || '—'),
+                esc(r.requestedBy || 'Staff'),
+                '<code>' + esc(r.otpCode || '') + '</code>',
+                '<span class="rco-badge ' + (r.status === 'Approved' ? 'rco-badge-open' : 'rco-badge-cancel') + '">' + esc(r.status) + '</span>',
+                esc(r.decidedBy || '—') + (r.decidedAt ? '<br><small class="muted">' + esc(String(r.decidedAt).slice(0, 16).replace('T', ' ')) + '</small>' : '')
+              ]))
+            : '<p class="empty">No past OTP approval history recorded yet.</p>')
+          + '</section>';
       } else if (active === 'Accounting Groups') {
         body = '<section class="panel">' + rgaAccountingGroupsView() + '</section>';
       } else if (active === 'Printer') {

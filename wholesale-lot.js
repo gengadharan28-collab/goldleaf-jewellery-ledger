@@ -258,8 +258,8 @@
       badge.style.background = (remPcs === 0 || remWt <= 0.001) ? '#fffbeb' : '#edf7f0';
     }
   };
-  window.wlDeleteSale = function (id) {
-    if (!confirm('Delete this party sale and restore packet balance?')) return;
+  window.wlDeleteSale = async function (id) {
+    if (!(await glModalConfirm('Delete this party sale and restore packet balance?'))) return;
     ensure();
     const strId = String(id);
     db.deletedWholesaleSaleIds = Array.isArray(db.deletedWholesaleSaleIds) ? db.deletedWholesaleSaleIds : [];
@@ -303,7 +303,7 @@
   window.wlCompareReturn = function (f) { const ok = f.physical.value !== '' && Math.abs(n(f.physical.value) - n(f.expected.value)) < .0005; f.result.textContent = f.physical.value === '' ? 'Waiting for weight' : ok ? '✓ Weight matched' : 'Weight does not match'; f.result.className = 'wl-result ' + (ok ? 'ok' : 'warn'); };
   window.wlSaveReturn = function (ev) { ev.preventDefault(); ensure(); const f = ev.target; if (!f.lotId.value) return say('Scan a valid packet.'); if (Math.abs(n(f.physical.value) - n(f.expected.value)) >= .0005) return say('Physical weight must match expected weight.'); const record={ id: uid(), lotId: f.lotId.value, packetTag: f.tag.value, salesperson: f.salesperson.value, expectedWeight: n(f.expected.value), physicalWeight: n(f.physical.value), when: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16), updatedAt: new Date().toISOString() }; db.wholesalePacketReturns.push(record); save(); render(); say('Packet verified and returned to stock.'); };
 
-  function scan(target) { if (typeof openQrScanner === 'function') return openQrScanner({ title: 'Scan wholesale packet', onScan: target }); const code = prompt('Enter packet tag'); if (code) target(code); }
+  async function scan(target) { if (typeof openQrScanner === 'function') return openQrScanner({ title: 'Scan wholesale packet', onScan: target }); const code = await glModalPrompt('Enter packet tag'); if (code) target(code); }
   window.wlScanSale = function () {
     scan((code) => {
       const l = lotByTag(code);

@@ -544,10 +544,10 @@
     return 91.6;
   }
 
-  window.rcoConvertOrderToBill = (id) => {
+  window.rcoConvertOrderToBill = async (id) => {
     const o = docs('retail-order').find(x=>x.id===id);
     if(!o) return;
-    if(!confirm('Convert Order ' + o.orderNo + ' to Sales Bill and mark as Converted?')) return;
+    if(!(await glModalConfirm('Convert Order ' + o.orderNo + ' to Sales Bill and mark as Converted?'))) return;
     o.convertedToBill = true;
     o.status = 'Closed';
     o.history = [{ at: new Date().toISOString(), action: 'Converted to Sales Bill', status: 'Closed', by: goldleafContext?.user_email||'Staff' }, ...(o.history||[])];
@@ -613,10 +613,10 @@
     }, 60);
   };
 
-  window.rcoConvertOrderToQuotation = (id) => {
+  window.rcoConvertOrderToQuotation = async (id) => {
     const o = docs('retail-order').find(x=>x.id===id);
     if(!o) return;
-    if(!confirm('Create / open Estimation / Quotation from Order ' + o.orderNo + '?')) return;
+    if(!(await glModalConfirm('Create / open Estimation / Quotation from Order ' + o.orderNo + '?'))) return;
     if(!Array.isArray(db.retailDocuments)) db.retailDocuments = [];
     const existingQuote = o.linkedQuotationId ? db.retailDocuments.find(d => d.id === o.linkedQuotationId && d.kind === 'retail-estimate') : null;
     const estItems = (o.items || []).map(x => ({
@@ -839,7 +839,7 @@
           + '<td>'+rateMoney(silvAmt)+'</td>'
           + '<td><b>'+rateMoney(o.netAmount)+'</b></td>'
           + '<td><span class="rco-badge rco-badge-'+(o.status==='Cancel'?'cancel':o.status==='Closed'?'closed':'open')+'">'+esc(o.status)+'</span></td>'
-          + '<td style="white-space:nowrap"><button type="button" onclick="rcoOpenOrderForm(\''+esc(o.id)+'\')">Edit</button> <button type="button" class="primary" onclick="rcoViewOrder(\''+esc(o.id)+'\')">View</button> <button type="button" onclick="rcoConvertOrderToQuotation(\''+esc(o.id)+'\')" title="Convert to Quotation">📋 Quote</button> <button type="button" class="rb-delete-btn" onclick="if(confirm(\'Delete order?\')){rcoDelOrder(\''+esc(o.id)+'\')}">×</button></td>'
+          + '<td style="white-space:nowrap"><button type="button" onclick="rcoOpenOrderForm(\''+esc(o.id)+'\')">Edit</button> <button type="button" class="primary" onclick="rcoViewOrder(\''+esc(o.id)+'\')">View</button> <button type="button" onclick="rcoConvertOrderToQuotation(\''+esc(o.id)+'\')" title="Convert to Quotation">📋 Quote</button> <button type="button" class="rb-delete-btn" onclick="glConfirmAction(\'Delete order?\',()=>rcoDelOrder(\''+esc(o.id)+'\'))">×</button></td>'
           + '</tr>';
         if(exp){
           body += '<tr class="rco-subtable-row"><td colspan="14">'+table(['Product','Qty','Gross Wt','Stone Wt','Net Wt','Rate','Skin','Wst','Supplier','Status'], (o.items||[]).map(it=>[esc(it.product), it.qty, fmt(it.grossWt)+' g', fmt(it.stoneWt)+' g', fmt(it.netWt)+' g', rateMoney(it.rate), esc(it.skin), it.wst+'%', esc(((db.retailSuppliers||[]).find(s=>s.id===it.supplierId)||{}).name||'—'), esc(it.status)]))+'</td></tr>';
@@ -1033,10 +1033,10 @@
     if(typeof pdfPrintModel === 'function') pdfPrintModel(window.rcoRepairReceiptModel(r,fields,cust), 'retail', 'classic');
     else say('Print module not ready.');
   };
-  window.rcoConvertRepairToBill = (id) => {
+  window.rcoConvertRepairToBill = async (id) => {
     const r = docs('retail-repair').find(x=>x.id===id);
     if(!r) return;
-    if(!confirm('Convert Repair ' + r.repairNo + ' to Sales Bill and mark as Delivered?')) return;
+    if(!(await glModalConfirm('Convert Repair ' + r.repairNo + ' to Sales Bill and mark as Delivered?'))) return;
     r.status = 'Delivered';
     r.convertedToBill = true;
     saveDoc('retail-repair', r);
@@ -1176,7 +1176,7 @@
       + rcoRepairFilterMarkup()
       + columnSettings
       + (list.length ? table(visible.map(index=>rcoRepairColumns[index]), list.map(r=>[
-        '<b>'+esc(r.repairNo)+'</b>',esc(r.date),esc(r.dueDate||'—'),esc(r.deliveryDate),'<b>'+esc(r.customerName)+'</b>',esc(r.mobile||'—'),esc(r.serviceType),esc(r.item),fmt(r.grossWt)+' g',fmt(r.addedWt)+' g','<b>'+rateMoney(r.totalCharge)+'</b>',rateMoney(r.advancePaid),'<b>'+rateMoney(r.balance)+'</b>',esc(r.karigar||'—'),'<span class="rco-badge '+(r.status==='Delivered'?'rco-badge-open':r.status==='Cancelled'?'rco-badge-cancel':'rco-badge-wait')+'">'+esc(r.status)+'</span>','<span class="rco-row-actions rco-compact-actions"><button type="button" onclick="rcoState.repairEditId=\''+esc(r.id)+'\';render()" title="Edit repair" aria-label="Edit repair">✎</button> <button type="button" onclick="rcoPrintRepairPdf(\''+esc(r.id)+'\')" title="Print repair receipt" aria-label="Print repair receipt">⎙</button> <button type="button" onclick="rcoConvertRepairToBill(\''+esc(r.id)+'\')" title="Convert to sales bill" aria-label="Convert to sales bill">▤</button> <button type="button" class="rb-delete-btn" title="Delete repair ticket" aria-label="Delete repair ticket" onclick="if(confirm(\'Delete repair ticket?\')){rcoDelCrm(\'retail-repair\',\''+esc(r.id)+'\')}">×</button></span>'
+        '<b>'+esc(r.repairNo)+'</b>',esc(r.date),esc(r.dueDate||'—'),esc(r.deliveryDate),'<b>'+esc(r.customerName)+'</b>',esc(r.mobile||'—'),esc(r.serviceType),esc(r.item),fmt(r.grossWt)+' g',fmt(r.addedWt)+' g','<b>'+rateMoney(r.totalCharge)+'</b>',rateMoney(r.advancePaid),'<b>'+rateMoney(r.balance)+'</b>',esc(r.karigar||'—'),'<span class="rco-badge '+(r.status==='Delivered'?'rco-badge-open':r.status==='Cancelled'?'rco-badge-cancel':'rco-badge-wait')+'">'+esc(r.status)+'</span>','<span class="rco-row-actions rco-compact-actions"><button type="button" onclick="rcoState.repairEditId=\''+esc(r.id)+'\';render()" title="Edit repair" aria-label="Edit repair">✎</button> <button type="button" onclick="rcoPrintRepairPdf(\''+esc(r.id)+'\')" title="Print repair receipt" aria-label="Print repair receipt">⎙</button> <button type="button" onclick="rcoConvertRepairToBill(\''+esc(r.id)+'\')" title="Convert to sales bill" aria-label="Convert to sales bill">▤</button> <button type="button" class="rb-delete-btn" title="Delete repair ticket" aria-label="Delete repair ticket" onclick="rcoDelCrm(\'retail-repair\',\''+esc(r.id)+'\')">×</button></span>'
       ].filter((_,index)=>visible.includes(index)))) : '<p class="empty">No jewellery repair tickets match your filter.</p>') + '</section>';
   }
 
@@ -1196,9 +1196,9 @@
     });
     rcoCloseCrmForm(); say('Lead saved.');
   };
-  window.rcoConvertLeadToCustomer = (id) => {
+  window.rcoConvertLeadToCustomer = async (id) => {
     const l = docs('crm-lead').find(x=>x.id===id); if(!l) return;
-    if(!confirm('Convert lead ' + l.name + ' to a Retail Customer?')) return;
+    if(!(await glModalConfirm('Convert lead ' + l.name + ' to a Retail Customer?'))) return;
     db.customers.push({ id: crypto.randomUUID(), name: l.name, phone: l.mobile, mobile: l.mobile, email: l.email, city: l.city, state: 'TAMIL NADU', createdAt: new Date().toISOString() });
     l.status = 'Converted'; saveDoc('crm-lead', l); save(); pushCloud(); say('Lead converted to Customer.'); render();
   };
@@ -1534,7 +1534,7 @@
       + '<div class="rco-tabs">' + subTabs.map(t=>'<button type="button" class="'+(rcoState.crmTab===t?'active':'')+'" onclick="rcoSetCrmTab(\''+t+'\')">'+esc(t)+'</button>').join('') + '</div>'
       + '<section class="panel">' + body + '</section>';
   }
-  window.rcoDelCrm = (t, id) => { if(confirm('Delete record?')){ delDoc(t, id); render(); } };
+  window.rcoDelCrm = async (t, id) => { if(await glModalConfirm('Delete this record?')){ delDoc(t, id); render(); } };
   window.rcoToggleVoucher = (id) => { if(rbCustomerSales().some(sale=>sale.giftVoucherId===id))return say('This voucher is linked to a saved sales bill.'); const v = docs('crm-voucher').find(x=>x.id===id); if(v){ v.isRedeemed=!v.isRedeemed; saveDoc('crm-voucher', v); render(); } };
 
   // ======================== 3. RETAIL CUSTOMER REGISTRATION & 360 VIEW ========================
@@ -1738,12 +1738,12 @@
   }
 
   // ======================== 4. RETAIL SUPPLIER REGISTRATION & VIEW ========================
-  window.rcoDeleteRetailSupplier = (id) => {
+  window.rcoDeleteRetailSupplier = async (id) => {
     const s = (db.retailSuppliers||[]).find(x=>x.id===id);
     if(!s) return;
     const hasDocs = (db.retailDocuments||[]).some(d=>d&&d.supplierId===id);
     if(hasDocs) return say('Cannot delete supplier "'+s.name+'" because purchases or payments exist in their ledger.');
-    if(!confirm('Delete supplier "'+s.name+'"? This cannot be undone.')) return;
+    if(!(await glModalConfirm('Delete supplier "'+s.name+'"? This cannot be undone.'))) return;
     db.retailSuppliers = (db.retailSuppliers||[]).filter(x=>x.id!==id);
     if(rcoState.supViewId===id) rcoState.supViewId = '';
     save(); pushCloud();

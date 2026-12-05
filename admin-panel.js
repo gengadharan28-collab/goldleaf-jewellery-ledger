@@ -343,11 +343,11 @@ window.platformSaveRole = function(e) {
   platformLogAudit('Role Saved', name, `${modules.length} modules, ${actions.length} actions`);
   say('Role "' + name + '" saved.'); render();
 };
-window.platformDeleteRole = function(id) {
+window.platformDeleteRole = async function(id) {
   const roles = platformGetRoles();
   const r = roles.find(x => x.id === id);
   if (!r) return;
-  if (!confirm('Delete role "' + r.name + '"?')) return;
+  if (!(await glModalConfirm('Delete role "' + r.name + '"?'))) return;
   platformSaveRolesList(roles.filter(x => x.id !== id));
   if (platformRoleEditId === id) platformRoleEditId = '';
   platformLogAudit('Role Deleted', r.name, '');
@@ -598,7 +598,7 @@ function platformReportsView(){
 window.platformEditRegistration=function(shopId){const s=goldleafAdminShops.find(x=>x.id===shopId);if(!s)return;const host=document.getElementById('platformRegistrationDialog');if(!host)return;host.innerHTML=`<div class="platform-dialog-backdrop" onclick="if(event.target===this)platformCloseRegistrationDialog()"><section class="platform-dialog" role="dialog" aria-modal="true" aria-labelledby="platformEditTitle"><div class="goldleaf-admin-head"><div><h2 id="platformEditTitle">Edit registration</h2><div class="muted">${esc(s.email)}</div></div><button type="button" aria-label="Close" onclick="platformCloseRegistrationDialog()">×</button></div><form onsubmit="platformSaveRegistration(event)"><input type="hidden" name="shop_id" value="${s.id}"><div class="grid">${platformInput('Shop name *','shop_name','text',s.shop_name,'required maxlength="120"')}${platformInput('GST number *','gst_number','text',s.gst_number,'required maxlength="15" pattern="[A-Za-z0-9]{15}"')}${platformInput('Phone *','phone','tel',s.phone,'required minlength="10" maxlength="20"')}<div class="field wide"><label>Address *<textarea name="address" required maxlength="500">${esc(s.address)}</textarea></label></div></div><div class="right"><button type="button" onclick="platformCloseRegistrationDialog()">Cancel</button><button class="primary">Save changes</button></div></form></section></div>`;};
 window.platformCloseRegistrationDialog=function(){const host=document.getElementById('platformRegistrationDialog');if(host)host.innerHTML='';};
 window.platformSaveRegistration=async function(event){event.preventDefault();const f=new FormData(event.target);await platformMutation('goldleaf_admin_update_registration',{p_shop_id:f.get('shop_id'),p_shop_name:String(f.get('shop_name')).trim(),p_gst_number:String(f.get('gst_number')).trim(),p_address:String(f.get('address')).trim(),p_phone:String(f.get('phone')).trim()},'Shop registration updated.');platformCloseRegistrationDialog();};
-window.platformDeleteRegistration=async function(shopId){const s=goldleafAdminShops.find(x=>x.id===shopId);if(!s)return;if(!confirm(`Delete ${s.shop_name} from active registrations?\n\nIts login access will be suspended immediately. The cloud data is retained for recovery.`))return;await platformMutation('goldleaf_admin_archive_shop',{p_shop_id:shopId},'Shop registration deleted and access suspended.');};
+window.platformDeleteRegistration=async function(shopId){const s=goldleafAdminShops.find(x=>x.id===shopId);if(!s)return;if(!(await glModalConfirm(`Delete ${s.shop_name} from active registrations?\n\nIts login access will be suspended immediately. The cloud data is retained for recovery.`)))return;await platformMutation('goldleaf_admin_archive_shop',{p_shop_id:shopId},'Shop registration deleted and access suspended.');};
 window.platformCopySignup = async function() { try { await navigator.clipboard.writeText(platformLink() + '?signup=1'); say('Shop signup link copied.'); } catch { say('Copy the signup link shown on this page.'); } };
 function platformShops() {
   const q = platformShopSearch.trim().toLowerCase();
@@ -640,9 +640,9 @@ window.platformSaveAccess = async function(event) {
   const shop = goldleafAdminShops.find(s => s.id === shopId), st = platformShopExpiryState(shop);
   const willExtend = !!extendPlan && ['active', 'trial'].includes(status);
   if (!willExtend && st.isExpired && ['active', 'trial'].includes(status)) {
-    if (!confirm('This shop’s expiry date (' + platformDateTime(shop?.expires_at) + ') has already passed. Without choosing an extension plan, the shop will STILL see "Subscription needs renewal". Save without extending?')) return;
+    if (!(await glModalConfirm('This shop’s expiry date (' + platformDateTime(shop?.expires_at) + ') has already passed. Without choosing an extension plan, the shop will STILL see "Subscription needs renewal". Save without extending?'))) return;
   } else {
-    if (!confirm(willExtend ? 'Save workspace permissions, set status to "' + status + '", and extend validity (' + extendPlan + ')?' : 'Save this shop’s workspace permissions, status and seat limits?')) return;
+    if (!(await glModalConfirm(willExtend ? 'Save workspace permissions, set status to "' + status + '", and extend validity (' + extendPlan + ')?' : 'Save this shop’s workspace permissions, status and seat limits?'))) return;
   }
   if (willExtend) {
     const renew = await client.rpc('goldleaf_admin_renew', { p_shop_id: shopId, p_plan: extendPlan });
@@ -683,12 +683,12 @@ window.platformSaveAccess = async function(event) {
 };
 window.platformRenew = async function(event) {
   event.preventDefault(); const f = new FormData(event.target);
-  if (!confirm('Apply the selected subscription renewal?')) return;
+  if (!(await glModalConfirm('Apply the selected subscription renewal?'))) return;
   const shop = goldleafAdminShops.find(s => s.id === f.get('shop_id'));
   const note = (!shop?.retail_enabled && !shop?.wholesale_enabled) ? 'Subscription renewed. Remember to enable Retail/Wholesale above and save.' : 'Subscription renewed.';
   await platformMutation('goldleaf_admin_renew',{p_shop_id:f.get('shop_id'),p_plan:f.get('plan')}, note);
 };
-window.platformRecordPayment = async function(event) { event.preventDefault(); const f=new FormData(event.target); if (!confirm('Record ₹'+f.get('amount')+' as already received? This does not collect money or renew the plan.')) return; await platformMutation('goldleaf_admin_record_payment',{p_shop_id:f.get('shop_id'),p_amount:n(f.get('amount')),p_reference:String(f.get('reference')).trim()},'Payment receipt saved.'); };
+window.platformRecordPayment = async function(event) { event.preventDefault(); const f=new FormData(event.target); if (!(await glModalConfirm('Record ₹'+f.get('amount')+' as already received? This does not collect money or renew the plan.'))) return; await platformMutation('goldleaf_admin_record_payment',{p_shop_id:f.get('shop_id'),p_amount:n(f.get('amount')),p_reference:String(f.get('reference')).trim()},'Payment receipt saved.'); };
 function platformCreateShop() {
   return platformTop('Create shop', 'Prepare the shop details and share a secure signup invitation. The owner chooses their password.') + `<section class="panel"><form onsubmit="platformCreateInvite(event)"><div class="grid">${platformInput('Shop name *','shop_name','text','','required')}${platformInput('Owner email *','email','email','','required')}${platformInput('GST number *','gst','text','','required maxlength="15" pattern="[A-Za-z0-9]{15}"')}${platformInput('Phone *','phone','tel','','required minlength="10"')}<div class="field wide"><label>Shop address *<textarea name="address" required></textarea></label></div><div class="field wide" style="grid-column:1/-1"><label>Allowed workspaces</label>${platformAccessFields()}</div><div class="field"><label>Starting plan<select name="plan">${platformPlanOptions()}</select></label></div></div><div class="right"><button class="primary">Create invitation link</button></div></form><div id="platformInviteOutput" hidden></div></section><section class="panel"><h2>Pending invitations</h2>${platformInvites.length ? table(['Shop','Owner email','Access','Plan','Link expires'],platformInvites.map(i=>[esc(i.shop_name),esc(i.email),platformModules(i),esc(i.plan),platformDate(i.expires_at)])) : '<div class="empty">No pending shop invitations.</div>'}</section>`;
 }
@@ -1280,12 +1280,12 @@ window.glReleaseScreenSlot = async function () {
 };
 
 window.platformKickScreen = async function (screenId) {
-  if (!screenId || !confirm('Disconnect this active screen immediately?')) return;
+  if (!screenId || !(await glModalConfirm('Disconnect this active screen immediately?'))) return;
   await platformMutation('goldleaf_admin_kick_screen', { p_screen_id: screenId, p_shop_id: null }, 'Screen disconnected.');
 };
 
 window.platformKickShopScreens = async function (shopId, shopName) {
-  if (!shopId || !confirm(`Disconnect ALL currently open screens for ${shopName}?`)) return;
+  if (!shopId || !(await glModalConfirm(`Disconnect ALL currently open screens for ${shopName}?`))) return;
   await platformMutation('goldleaf_admin_kick_screen', { p_screen_id: null, p_shop_id: shopId }, `All active screens disconnected for ${shopName}.`);
 };
 
