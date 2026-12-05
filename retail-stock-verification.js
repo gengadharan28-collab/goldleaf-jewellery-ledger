@@ -248,7 +248,7 @@ window.rvBulkUpdateTagStatus = function() {
   const st = document.getElementById('rvBulkStatusSel')?.value;
   if (!st) return say('Choose a target status first.');
   if (!rvSelectedTagIds.size) return say('Select at least one tag.');
-  if(rcDocs('retail-tagging').some(tag=>rvSelectedTagIds.has(tag.id)&&tag.supplierReturnId))return say('Deselect tags already returned to a supplier.');
+  if(rcDocs('retail-tagging').some(tag=>rvSelectedTagIds.has(tag.id)&&(tag.supplierReturnId||tag.supplierPartialReturnId)))return say('Deselect tags with an active supplier return.');
   let count = 0;
   const now = new Date().toISOString();
   for (const t of rcDocs('retail-tagging')) {
@@ -262,7 +262,7 @@ window.rvBulkMoveTagCounter = function() {
   const val = String(document.getElementById('rvBulkCounterIn')?.value || '').trim();
   if (!val) return say('Enter a Counter or Tray name to move selected tags.');
   if (!rvSelectedTagIds.size) return say('Select at least one tag.');
-  if(rcDocs('retail-tagging').some(tag=>rvSelectedTagIds.has(tag.id)&&tag.supplierReturnId))return say('Deselect tags already returned to a supplier.');
+  if(rcDocs('retail-tagging').some(tag=>rvSelectedTagIds.has(tag.id)&&(tag.supplierReturnId||tag.supplierPartialReturnId)))return say('Deselect tags with an active supplier return.');
   let count = 0;
   const now = new Date().toISOString();
   for (const t of rcDocs('retail-tagging')) {

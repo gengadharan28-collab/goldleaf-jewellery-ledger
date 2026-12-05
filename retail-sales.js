@@ -399,7 +399,16 @@ function rbValidateBill(form,t,forSave=true){
   if(!t.rows.length)return 'Add at least one jewellery item.';
   for(let i=0;i<t.rows.length;i++){const x=t.rows[i];if(!x.product||x.grossWeight<=0||x.lessWeight<0||x.netWeight<=0||x.purity<=0||x.purity>100||!Number.isInteger(x.pieces)||x.pieces<1||x.rate<=0||x.wastage<0||x.makingRate<0||n(x.stoneWeight)<0||n(x.stoneRate)<0||n(x.certificateCharge)<0||x.otherAmount<0)return 'Check product, weight, purity, pieces and charges in item '+(i+1)+'.';}
   const tagCodes=t.rows.map(x=>String(x.tagCode||'').trim().toLowerCase()).filter(Boolean);if(new Set(tagCodes).size!==tagCodes.length)return 'The same tag cannot appear twice on one bill.';
-  for(const code of tagCodes){const tag=rcDocs('retail-tagging').find(x=>String(x.tagCode||'').toLowerCase()===code);if(tag?.supplierReturnId)return 'Tag '+tag.tagCode+' was returned to its supplier.';if(tag?.status==='Sold'&&tag.soldBySaleId!==id)return 'Tag '+tag.tagCode+' is already sold.';}
+  for(const row of t.rows){
+    const code=String(row.tagCode||'').trim().toLowerCase();
+    if(!code)continue;
+    const tag=rcDocs('retail-tagging').find(x=>String(x.tagCode||'').trim().toLowerCase()===code);
+    if(tag?.supplierReturnId)return 'Tag '+tag.tagCode+' was returned to its supplier.';
+    if(tag?.status==='Sold'&&tag.soldBySaleId!==id)return 'Tag '+tag.tagCode+' is already sold.';
+    if(tag?.supplierPartialReturnId&&(n(row.pieces)!==n(tag.pieces)||Math.abs(n(row.netWeight)-n(tag.netWeight))>.0005)){
+      return 'Tag '+tag.tagCode+' was partly returned. Select the tag again to use its remaining pieces and weight.';
+    }
+  }
   if(n(f.discountValue.value)<0||t.discount>t.discountBase+.001)return 'Discount cannot exceed net payable before discount.';
   if(t.gstEnabled&&(t.gstRate<=0||t.gstRate>100))return 'Enter a GST percentage above 0 and up to 100, or remove GST.';
   for(const x of t.exchange)if(!x.product||!x.purity||x.weight<=0||x.testingPurity<1||x.testingPurity>100||x.rate<=0)return 'Complete each old gold item. Testing purity must be from 1 to 100.';

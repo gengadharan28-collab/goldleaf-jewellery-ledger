@@ -290,6 +290,7 @@ window.rpEditDocument=function(id){
   if(!rbCanLeave())return;
   const d=rpDocs().find(x=>x.id===id);
   if(!d)return;
+  if(d.partialTagReturns?.length)return say('Cancel this partial-tag return before replacing it.');
   rpEdit=id;rpSection=RP_SECTIONS[RP_KINDS.indexOf(d.kind)];page='Purchase';render();window.scrollTo?.(0,0);
 };
 
@@ -634,12 +635,38 @@ function rpPurchaseReturnBreakdown(d){
       rate:n(item?.rate),making:rbRound(n(item?.makingTotal)*ratio),gstRate:source?.gstEnabled?(source.kind==='bill-entry'?(item?.taxGroupId?n(item.gstRate):item?.taxGroup==='Exempt'?0:item?.taxGroup==='Bill GST rate'?n(source.gstRate):n(item?.gstRate)):(n(item?.gstRate)||n(source.gstRate))):0};
   });
 }
+function rpPartialTagFields(portion={}){
+  const field=(label,key,type,attrs='')=>'<label>'+label+'<input data-partial-tag="'+key+'" type="'+type+'" value="'+esc(portion[key]??'')+'" '+attrs+'></label>';
+  return '<details data-partial-tag-fields '+(portion.code?'open':'')+'><summary>Return part of one multi-piece tag</summary><div class="rb-record-grid">'
+    +'<p class="hint rb-wide">For a plain multi-piece tag, enter the pieces and measured weight going back to the supplier. The existing tag keeps the remainder.</p>'
+    +field('Tag code','code','text')
+    +field('Pieces returned','pieces','number','min="1" step="1"')
+    +field('Gross returned · g','gross','number','min=".001" step=".001"')
+    +field('Less returned · g','less','number','min="0" step=".001"')
+    +'<button type="button" onclick="rpUsePartialTagWeight(this)">Use partial tag weight</button></div></details>';
+}
+function rpReadPartialTag(box){
+  if(!box)return null;
+  const get=key=>box.querySelector('[data-partial-tag="'+key+'"]')?.value||'';
+  const code=get('code').trim().toLowerCase();
+  return code||get('pieces')||get('gross')||get('less')?{code,pieces:n(get('pieces')),gross:n(get('gross')),less:n(get('less'))}:null;
+}
+window.rpUsePartialTagWeight=function(button){
+  const form=button.form,row=button.closest('[data-extra-return]');
+  const p=rpReadPartialTag(button.closest('[data-partial-tag-fields]'));
+  if(!p||p.gross<=p.less)return say('Enter the measured gross and less weight of the pieces being returned.');
+  const weight=row?.querySelector('[data-return-qty]')||form.elements.returnQuantity;
+  weight.value=rbGrams(p.gross-p.less).toFixed(3);
+  if(row)rpRecalc(form);
+  else rpReturnCalc(form,true);
+  rbMarkDirty(form);
+};
 function rpExtraReturnRow(source,line={}){
   return '<div class="rb-record-grid" data-extra-return>'
     +'<label>Original item<select data-return-item required><option value="">Select item</option>'+ (source?.items||[]).map(item=>'<option value="'+esc(item.id)+'" '+(item.id===line.sourceItemId?'selected':'')+'>'+esc(item.product)+'</option>').join('')+'</select></label>'
     +'<label>Quantity / net grams<input data-return-qty type="number" min=".001" step="any" required value="'+esc(line.returnQuantity||line.returnWeight||'')+'"></label>'
     +'<label>Whole tag codes<input data-return-tags value="'+esc((line.returnTagCodes||[]).join(', '))+'" placeholder="Comma-separated tag codes"></label>'
-    +'<button type="button" onclick="rpFillTaggedReturnWeight(this)">Use tag weight</button>'
+    +'<button type="button" onclick="rpFillTaggedReturnWeight(this)">Use tag weight</button>'+rpPartialTagFields(line.partialTagReturn)
     +'<button type="button" onclick="const f=this.form;this.parentElement.remove();rpRecalc(f)">Remove item</button></div>';
 }
 window.rpAddReturnLine=function(form){
@@ -710,7 +737,7 @@ function rpReturnTagCandidates(sourceId,itemId,returnId){
   return rpDocs('retail-tagging').filter(tag=>
     lotNames.has(normalize(tag.lotEntry))&&normalize(item.product)===normalize(tag.product)
     &&normalize(item.metal||'Gold')===normalize(tag.metalType||tag.metal||'Gold')
-    &&!tag.soldBySaleId&&((tag.status||'In stock')==='In stock'||returnId&&tag.supplierReturnId===returnId)
+    &&!tag.soldBySaleId&&!tag.supplierPartialReturnId&&((tag.status||'In stock')==='In stock'||returnId&&tag.supplierReturnId===returnId)
   );
 }
 function rpReturnTaggedWeight(tags){
@@ -735,13 +762,45 @@ window.rpFillTaggedReturnWeight=function(button){
   else rpReturnCalc(form,true);
   rbMarkDirty(form);
 };
+function rpPartialTagMovement(tag,portion,returnWeight){
+  const before={
+    pieces:n(tag.pieces),grossWeight:n(tag.grossWeight),lessWeight:n(tag.lessWeight),
+    netWeight:n(tag.netWeight??(n(tag.grossWeight)-n(tag.lessWeight))),
+    totalAmount:n(tag.totalAmount),purchaseAmount:n(tag.purchaseAmount)
+  };
+  const returnedNet=rbGrams(portion.gross-portion.less);
+  if(!Number.isInteger(portion.pieces)||portion.pieces<1||portion.pieces>=before.pieces
+    ||portion.gross<=0||portion.less<0||portion.less>before.lessWeight||returnedNet<=0
+    ||portion.gross>=before.grossWeight||returnedNet>=before.netWeight
+    ||Math.abs(returnedNet-n(returnWeight))>.0005||Math.abs(before.grossWeight-before.lessWeight-before.netWeight)>.0005)return null;
+  if(tag.huid||!['','none'].includes(String(tag.stoneType||'').toLowerCase())||n(tag.stonePieces)||n(tag.stoneCarat)||n(tag.stoneCharge)
+    ||tag.wastageMode==='grams'&&n(tag.wastage)||tag.makingMode==='fixed'&&n(tag.makingRate))return null;
+  const after={pieces:before.pieces-portion.pieces,grossWeight:rbGrams(before.grossWeight-portion.gross),
+    lessWeight:rbGrams(before.lessWeight-portion.less),netWeight:rbGrams(before.netWeight-returnedNet)};
+  const keep=tag.entryMode==='item'?after.pieces/before.pieces:after.netWeight/before.netWeight;
+  after.totalAmount=rbRound(before.totalAmount*keep);
+  after.purchaseAmount=rbRound(before.purchaseAmount*after.netWeight/before.netWeight);
+  return {id:tag.id,code:portion.code,pieces:portion.pieces,gross:portion.gross,less:portion.less,before,after};
+}
 function rpCheckReturnTags(doc){
   const lines=doc.returnLines?.length?doc.returnLines:[doc];
-  const ids=new Set(),allCodes=[];
+  const ids=new Set(),allCodes=[],partial=[];
   for(const [index,line] of lines.entries()){
     const codes=line.returnTagCodes||(index===0?doc.returnTagCodes:[])||[];
-    if(!codes.length)continue;
+    const portion=line.partialTagReturn;
+    if(!codes.length&&!portion)continue;
     const tags=rpReturnTagCandidates(doc.sourceId,line.sourceItemId,doc.id);
+    if(portion){
+      if(codes.length)return 'Choose whole tags or one partial tag on each return line.';
+      const tag=tags.find(tag=>String(tag.tagCode||'').trim().toLowerCase()===portion.code);
+      if(!tag||ids.has(tag.id))return 'Choose a distinct available tag from this item’s purchase lot.';
+      const movement=rpPartialTagMovement(tag,portion,line.returnWeight);
+      if(!movement)return 'Check the returned pieces and measured weights. Partial returns require a plain multi-piece tag with no individual HUID or item-specific charges.';
+      ids.add(tag.id);
+      line.partialTagReturn={...movement,sourceItemId:line.sourceItemId};
+      partial.push(line.partialTagReturn);
+      continue;
+    }
     const chosen=codes.map(code=>tags.find(tag=>String(tag.tagCode||'').trim().toLowerCase()===code));
     if(chosen.some(tag=>!tag||ids.has(tag.id))||new Set(chosen).size!==chosen.length)return 'Choose distinct, available tags for each original purchase item.';
     if(Math.abs(rpReturnTaggedWeight(chosen)-n(line.returnWeight))>.0005)return 'Return net weight must match the selected whole tags on each line.';
@@ -752,17 +811,21 @@ function rpCheckReturnTags(doc){
     allCodes.push(...codes);
   }
   if(ids.size){
-    doc.returnTagIds=[...ids];
+    doc.returnTagIds=[...ids].filter(id=>!partial.some(portion=>portion.id===id));
     doc.returnTagCodes=allCodes;
   }
+  if(partial.length)doc.partialTagReturns=partial;
   return '';
 }
 function rpSyncReturnTags(voucher){
   if(voucher.kind!=='purchase-return')return;
   const selected=new Set(voucher.returnTagIds||[]);
   const now=new Date().toISOString();
+  const splits=new Map((voucher.partialTagReturns||[]).map(portion=>[portion.id,portion]));
   for(const tag of rpDocs('retail-tagging')){
-    if(selected.has(tag.id)){
+    if(splits.has(tag.id)){
+      Object.assign(tag,splits.get(tag.id).after,{supplierPartialReturnId:voucher.id,updatedAt:now});
+    }else if(selected.has(tag.id)){
       Object.assign(tag,{status:RP_RETURNED_TAG_STATUS,supplierReturnId:voucher.id,updatedAt:now});
     }else if(tag.supplierReturnId===voucher.id){
       tag.status='In stock';
@@ -782,6 +845,7 @@ function rpReturnView(doc={},kind){
     +rbInput('Quantity / net grams to return *','returnQuantity',(doc.returnLines?.[0]||doc).returnQuantity||(doc.returnLines?.[0]||doc).returnWeight||'','number','required min=".001" step="any" oninput="rpReturnCalc(this.form,true)"')
     +(kind==='purchase-return'?'<label>Whole tag codes<input name="returnTags" value="'+esc((doc.returnLines?.[0]?.returnTagCodes??doc.returnTagCodes??[]).join(', '))+'" placeholder="Separate multiple tag codes with commas"></label><button type="button" onclick="rpFillTaggedReturnWeight(this)">Use tag weight</button>':'')
     +rbInput('Return credit · ₹ *','creditAmount',(doc.returnBaseFirstCredit??(doc.returnLines?.[0]||doc).creditAmount)||'','number','min="0" step=".01" required')
+    +(kind==='purchase-return'?'<div id="rpFirstPartialTag">'+rpPartialTagFields(doc.returnLines?.[0]?.partialTagReturn||doc.partialTagReturn)+'</div>':'')
     +(kind==='purchase-return'?'<div class="rb-wide" id="rpExtraReturns">'+(doc.returnLines||[]).slice(1).map(line=>rpExtraReturnRow(source,line)).join('')+'</div><button type="button" onclick="rpAddReturnLine(this.form)">＋ Add return item</button>':'')
     +'</div></fieldset>'
     +(kind==='purchase-return'?'<fieldset id="rpDirectReturnFields" class="rb-wide" '+(direct?'':'hidden disabled')+'><legend>Direct return items</legend>'
@@ -1104,21 +1168,24 @@ function rpReadDocument(form){
   if(['purchase-return','old-return'].includes(kind)){
     const sourceId=f.sourceId.value,sourceItemId=f.sourceItemId.value,limit=rpReturnLimit(sourceId,sourceItemId,id),quantity=n(f.returnQuantity.value),ratio=limit?.originalQuantity>0?quantity/limit.originalQuantity:0,weight=limit?.byQty?0:quantity,pure=limit?.item?n(limit.item.payablePure)*ratio:0;
     const first=Object.assign({},base,{sourceId,sourceItemId,returnQuantity:limit?.byQty?quantity:0,returnWeight:weight,creditAmount:rbRound(n(f.creditAmount.value)),refundReceived:rbRound(n(f.refundReceived.value)),refundMethod:f.refundMethod?.value||'Cash',refundAccount:f.refundAccount?.value||'',goldCredit:limit?.source.basis==='metal'&&limit.item.metal==='Gold'?rbGrams(pure):0,silverCredit:limit?.source.basis==='metal'&&limit.item.metal==='Silver'?rbGrams(pure):0,product:limit?.item.product||'',reason:f.reason.value.trim(),basis:limit?.source.basis||'amount'});
-    if(kind==='purchase-return')first.returnTagCodes=rpParseReturnTagCodes(f.returnTags?.value);
+    if(kind==='purchase-return'){
+      first.returnTagCodes=rpParseReturnTagCodes(f.returnTags?.value);
+      first.partialTagReturn=rpReadPartialTag(form.querySelector?.('#rpFirstPartialTag'));
+    }
     const extra=[...form.querySelectorAll('[data-extra-return]')];
     const returnRoundMode=f.returnRoundMode?.value||'none';
     if([f.returnCgst,f.returnSgst,f.returnIgst].some(field=>field?.value!==undefined&&field.value!=='')){
       first.returnTax={cgst:n(f.returnCgst.value),sgst:n(f.returnSgst.value),igst:n(f.returnIgst.value)};
     }
     if(!extra.length&&returnRoundMode==='none')return first;
-    const lines=[{sourceItemId,returnQuantity:first.returnQuantity,returnWeight:first.returnWeight,creditAmount:first.creditAmount,goldCredit:first.goldCredit,silverCredit:first.silverCredit,product:first.product,returnTagCodes:first.returnTagCodes||[]}];
+    const lines=[{sourceItemId,returnQuantity:first.returnQuantity,returnWeight:first.returnWeight,creditAmount:first.creditAmount,goldCredit:first.goldCredit,silverCredit:first.silverCredit,product:first.product,returnTagCodes:first.returnTagCodes||[],partialTagReturn:first.partialTagReturn}];
     for(const row of extra){
       const itemId=row.querySelector('[data-return-item]').value;
       const qty=n(row.querySelector('[data-return-qty]').value);
       const itemLimit=rpReturnLimit(sourceId,itemId,id);
       const ratio=itemLimit?.originalQuantity>0?qty/itemLimit.originalQuantity:0;
       const pure=itemLimit?.source.basis==='metal'?rbGrams(n(itemLimit.item.payablePure)*ratio):0;
-      lines.push({sourceItemId:itemId,returnTagCodes:rpParseReturnTagCodes(row.querySelector('[data-return-tags]')?.value),product:itemLimit?.item.product||'',returnQuantity:itemLimit?.byQty?qty:0,returnWeight:itemLimit?.byQty?0:qty,creditAmount:rbRound(n(itemLimit?.originalAmount)*ratio),goldCredit:itemLimit?.item.metal==='Gold'?pure:0,silverCredit:itemLimit?.item.metal==='Silver'?pure:0});
+      lines.push({sourceItemId:itemId,returnTagCodes:rpParseReturnTagCodes(row.querySelector('[data-return-tags]')?.value),partialTagReturn:rpReadPartialTag(row.querySelector('[data-partial-tag-fields]')),product:itemLimit?.item.product||'',returnQuantity:itemLimit?.byQty?qty:0,returnWeight:itemLimit?.byQty?0:qty,creditAmount:rbRound(n(itemLimit?.originalAmount)*ratio),goldCredit:itemLimit?.item.metal==='Gold'?pure:0,silverCredit:itemLimit?.item.metal==='Silver'?pure:0});
     }
     const sum=key=>lines.reduce((total,line)=>total+n(line[key]),0);
     const baseCredit=rbRound(sum('creditAmount'));
@@ -1229,6 +1296,7 @@ function rpValidate(d){
   if(!d.when||Number.isNaN(Date.parse(d.when)))return 'Enter the document date and time.';
   if([...rpDocs(d.kind),...rpCancelledVouchers(d.kind)].some(x=>x.id!==d.id&&x.documentNo.toLowerCase()===d.documentNo.toLowerCase()))return 'This document number is already in use.';
   const old=rpDocs().find(x=>x.id===d.id);
+  if(old?.partialTagReturns?.length)return 'Cancel this partial-tag return before replacing it.';
   if(old){
     const used=rpAdvanceUsed(old);
     if(used>0 && (d.supplierId!==old.supplierId || d.paymentPurpose!=='advance' || d.direction!=='paid' || !['money','mixed'].includes(d.paymentMode) || rbRound(n(d.paidAmount)-n(d.mixedCutoffAmount))<used)){
@@ -1277,7 +1345,7 @@ function rpValidate(d){
       for(const line of d.returnLines){
         if(seen.has(line.sourceItemId))return 'Select each original item only once.';
         seen.add(line.sourceItemId);
-        const error=rpValidate({...d,...line,returnLines:null,returnTax:null,returnTagCodes:[],returnTagIds:[],refundReceived:0});
+        const error=rpValidate({...d,...line,returnLines:null,returnTax:null,returnTagCodes:[],returnTagIds:[],partialTagReturn:null,partialTagReturns:[],refundReceived:0});
         if(error)return error;
       }
       return d.refundReceived<0||d.refundReceived>d.creditAmount+.01?'Refund cannot exceed the return credit.':'';
@@ -1491,6 +1559,7 @@ window.rpReturnItems=function(form){
   form.elements.returnQuantity.value='';
   form.elements.creditAmount.value='';
   if(form.elements.returnTags)form.elements.returnTags.value='';
+  form.querySelectorAll('#rpFirstPartialTag input').forEach(input=>input.value='');
   rpRecalc(form);
 };
 window.rpReturnCalc=function(form,fill=false){
@@ -1818,6 +1887,7 @@ function rpDocumentModel(d){
     totals.push(['Advance already allocated',rateMoney(rpAdvanceUsed(d))],['Advance remaining',rateMoney(rpAdvanceAvailable(d)),true]);
   }
   if(d.returnTagCodes?.length)totals.push(['Tags returned to supplier',d.returnTagCodes.join(', ')]);
+  for(const portion of d.partialTagReturns||[])totals.push(['Partial tag '+portion.code,portion.pieces+' pcs · '+fmt(portion.gross-portion.less)+' g']);
   return {
     kind: 'purchase',
     retail: true,
@@ -1857,12 +1927,21 @@ window.rpPrintCurrent=function(forcedTemplate=null){
 
 function rpVoucherDependencyError(doc){
   const id=doc.id;
+  for(const portion of doc.partialTagReturns||[]){
+    const tag=rpDocs('retail-tagging').find(row=>row.id===portion.id);
+    if(!tag||tag.supplierPartialReturnId!==id||tag.soldBySaleId||(tag.status||'In stock')!=='In stock')return 'Restore the retained tag to available stock before reversing this return.';
+  }
   if(rpDocs('payment',doc.supplierId).some(p=>p.advanceSourceId===id||p.advanceBillId===id||p.collections?.some(row=>row.billId===id)))return 'Resolve linked supplier payment allocations first.';
   if(rpDependencies(id))return 'Resolve linked stock lots, returns, conversions or exchanges first.';
   return '';
 }
 function rpRemoveActiveVoucher(doc){
-  rpSyncReturnTags({...doc,returnTagIds:[]});
+  for(const portion of doc.partialTagReturns||[]){
+    const tag=rpDocs('retail-tagging').find(row=>row.id===portion.id);
+    Object.assign(tag,portion.before,{updatedAt:new Date().toISOString()});
+    delete tag.supplierPartialReturnId;
+  }
+  rpSyncReturnTags({...doc,returnTagIds:[],partialTagReturns:[]});
   if(!Array.isArray(db.deletedRetailDocumentIds))db.deletedRetailDocumentIds=[];
   if(!db.deletedRetailDocumentIds.includes(String(doc.id)))db.deletedRetailDocumentIds.push(String(doc.id));
   db.retailDocuments=db.retailDocuments.filter(x=>x.id!==doc.id);
