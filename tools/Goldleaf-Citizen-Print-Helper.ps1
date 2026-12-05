@@ -9,11 +9,143 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Drawing.Printing;
 using System.Runtime.InteropServices;
 using System.Threading;
+
+public class GoldleafHttpReq {
+  public TcpClient Client;
+  public NetworkStream Stream;
+  public string Method;
+  public string Path;
+  public string Body;
+}
+
+public class GoldleafHttpServer {
+  private readonly TcpListener _listener;
+  private readonly BlockingCollection<GoldleafHttpReq> _queue = new BlockingCollection<GoldleafHttpReq>(128);
+  private volatile bool _running = true;
+
+  public GoldleafHttpServer(int port) {
+    _listener = new TcpListener(IPAddress.Loopback, port);
+    _listener.Start(64);
+    var acceptThread = new Thread(AcceptLoop) { IsBackground = true };
+    acceptThread.Start();
+  }
+
+  private void AcceptLoop() {
+    while (_running) {
+      TcpClient client = null;
+      try {
+        client = _listener.AcceptTcpClient();
+        ThreadPool.QueueUserWorkItem(HandleSocket, client);
+      } catch {
+        if (!_running) break;
+        if (client != null) { try { client.Close(); } catch {} }
+      }
+    }
+  }
+
+  private static int FindHeaderEnd(byte[] data, int count) {
+    for (int i = 0; i <= count - 4; i++) {
+      if (data[i] == 13 && data[i + 1] == 10 && data[i + 2] == 13 && data[i + 3] == 10) return i;
+    }
+    return -1;
+  }
+
+  private void HandleSocket(object state) {
+    var client = (TcpClient)state;
+    bool handedOff = false;
+    try {
+      client.NoDelay = true;
+      client.ReceiveTimeout = 2500;
+      client.SendTimeout = 8000;
+      var stream = client.GetStream();
+      stream.ReadTimeout = 2500;
+      stream.WriteTimeout = 8000;
+
+      // Ignore Chrome speculative preconnect sockets that send 0 bytes
+      var buf = new byte[65536];
+      var ms = new MemoryStream();
+      int headerEnd = -1;
+      while (headerEnd < 0) {
+        int n = stream.Read(buf, 0, buf.Length);
+        if (n <= 0) return;
+        ms.Write(buf, 0, n);
+        if (ms.Length > 1048576) return;
+        byte[] arr = ms.GetBuffer();
+        headerEnd = FindHeaderEnd(arr, (int)ms.Length);
+      }
+      byte[] raw = ms.GetBuffer();
+      int totalLen = (int)ms.Length;
+      string header = Encoding.ASCII.GetString(raw, 0, headerEnd);
+      string firstLine = header.Split(new[] { "\r\n" }, StringSplitOptions.None)[0];
+      string[] parts = firstLine.Split(' ');
+      if (parts.Length < 2) return;
+      string method = parts[0];
+      string path = parts[1];
+      int contentLength = 0;
+      foreach (string line in header.Split(new[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries)) {
+        if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase)) {
+          int.TryParse(line.Substring(15).Trim(), out contentLength);
+        }
+      }
+      if (contentLength > 25 * 1024 * 1024) return;
+      int bodyStart = headerEnd + 4;
+      stream.ReadTimeout = 10000;
+      while ((totalLen - bodyStart) < contentLength) {
+        int n = stream.Read(buf, 0, buf.Length);
+        if (n <= 0) break;
+        ms.Write(buf, 0, n);
+        totalLen = (int)ms.Length;
+      }
+      string body = contentLength > 0 ? Encoding.UTF8.GetString(ms.GetBuffer(), bodyStart, Math.Min(contentLength, Math.Max(0, totalLen - bodyStart))) : "";
+
+      // Answer CORS / Private Network Access OPTIONS preflights instantly on worker thread (0ms)!
+      if (string.Equals(method, "OPTIONS", StringComparison.OrdinalIgnoreCase)) {
+        WriteResponse(stream, 200, "{\"ok\":true}", "application/json");
+        return;
+      }
+
+      var req = new GoldleafHttpReq { Client = client, Stream = stream, Method = method, Path = path, Body = body };
+      if (_queue.TryAdd(req, 3000)) {
+        handedOff = true;
+      }
+    } catch {
+    } finally {
+      if (!handedOff) { try { client.Close(); } catch {} }
+    }
+  }
+
+  public GoldleafHttpReq Take() { return _queue.Take(); }
+
+  public static void WriteResponse(NetworkStream stream, int status, string body, string contentType) {
+    string reason = status == 200 ? "OK" : "Error";
+    byte[] bodyBytes = Encoding.UTF8.GetBytes(body ?? "");
+    string head = "HTTP/1.1 " + status + " " + reason + "\r\n"
+      + "Content-Type: " + (contentType ?? "application/json") + "; charset=utf-8\r\n"
+      + "Content-Length: " + bodyBytes.Length + "\r\n"
+      + "Access-Control-Allow-Origin: *\r\n"
+      + "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+      + "Access-Control-Allow-Headers: Content-Type, Access-Control-Request-Private-Network\r\n"
+      + "Access-Control-Allow-Private-Network: true\r\n"
+      + "Cache-Control: no-store\r\n"
+      + "Connection: close\r\n\r\n";
+    byte[] headBytes = Encoding.ASCII.GetBytes(head);
+    stream.Write(headBytes, 0, headBytes.Length);
+    if (bodyBytes.Length > 0) stream.Write(bodyBytes, 0, bodyBytes.Length);
+    stream.Flush();
+  }
+
+  public void Stop() {
+    _running = false;
+    try { _listener.Stop(); } catch {}
+    try { _queue.CompleteAdding(); } catch {}
+  }
+}
 
 public static class GoldleafRawPrinter {
   [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
@@ -365,15 +497,12 @@ public static class GoldleafExactReceiptPrinter {
 }
 "@ -ReferencedAssemblies $xpsRefs
 
-$script:HelperVersion = '2.36.0'
+$script:HelperVersion = '2.36.2'
 
 function Send-Response {
   param($Stream,[int]$Status=200,[string]$Body='{"ok":true}',[string]$Type='application/json')
-  $reason=if($Status -eq 200){'OK'}else{'Error'};$bytes=[Text.Encoding]::UTF8.GetBytes($Body);$crlf=[string][char]13+[char]10
-  $head="HTTP/1.1 $Status $reason${crlf}Content-Type: $Type; charset=utf-8${crlf}Content-Length: $($bytes.Length)${crlf}Access-Control-Allow-Origin: *${crlf}Access-Control-Allow-Methods: GET, POST, OPTIONS${crlf}Access-Control-Allow-Headers: Content-Type${crlf}Access-Control-Allow-Private-Network: true${crlf}Connection: close${crlf}${crlf}"
-  $headBytes=[Text.Encoding]::ASCII.GetBytes($head);$Stream.Write($headBytes,0,$headBytes.Length);if($bytes.Length){$Stream.Write($bytes,0,$bytes.Length)};$Stream.Flush()
+  [GoldleafHttpServer]::WriteResponse($Stream,$Status,$Body,$Type)
 }
-function Find-HeaderEnd([byte[]]$Data,[int]$Count){for($i=0;$i -le $Count-4;$i++){if($Data[$i]-eq 13-and$Data[$i+1]-eq 10-and$Data[$i+2]-eq 13-and$Data[$i+3]-eq 10){return $i}};return -1}
 
 function Test-CitizenForm([string]$Printer) {
   $doc=New-Object Drawing.Printing.PrintDocument
@@ -690,70 +819,81 @@ function Print-Receipt($Payload){
   }finally{$image.Dispose();$ms.Dispose()}
 }
 
-$listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$Port);$listener.Start();Write-Host "Goldleaf Citizen USB + LAN print helper v$($script:HelperVersion) ready on 127.0.0.1:$Port"
-try{while($true){
-  $client=$listener.AcceptTcpClient()
-  try{
-    $stream=$client.GetStream();$buffer=New-Object byte[] 65536;$data=New-Object byte[] 0;$headerEnd=-1
-    while($headerEnd-lt 0){$n=$stream.Read($buffer,0,$buffer.Length);if($n-le 0){break};$old=$data.Length;[Array]::Resize([ref]$data,$old+$n);[Array]::Copy($buffer,0,$data,$old,$n);$headerEnd=Find-HeaderEnd $data $data.Length;if($data.Length-gt 1048576){throw 'Request headers too large'}}
-    if($headerEnd-lt 0){continue};$header=[Text.Encoding]::ASCII.GetString($data,0,$headerEnd);$first=($header-split'\r\n')[0];$parts=$first-split' ';$method=$parts[0];$path=$parts[1];$contentLength=0
-    if($header-match'(?im)^Content-Length:\s*(\d+)'){$contentLength=[int]$Matches[1]};$bodyStart=$headerEnd+4
-    while(($data.Length-$bodyStart)-lt$contentLength){$n=$stream.Read($buffer,0,$buffer.Length);if($n-le 0){break};$old=$data.Length;[Array]::Resize([ref]$data,$old+$n);[Array]::Copy($buffer,0,$data,$old,$n)}
-    if($method-eq'OPTIONS'){Send-Response $stream;continue};
-    if($method-eq'GET'-and$path-eq'/health'){
-      Send-Response $stream 200 (@{ok=$true;version=$script:HelperVersion;lanSupport=$true;service='Goldleaf Citizen & Universal Print Bridge (USB + LAN)'}|ConvertTo-Json -Compress);continue
-    }
-    if($method-eq'GET'-and$path-like'/lan-scan*'){
-      $lanPrinters = @(Discover-LanPrinters -Fresh)
-      $subnets = @(Get-LocalLanPrefixes)
-      Send-Response $stream 200 (@{ok=$true;version=$script:HelperVersion;subnets=$subnets;printers=$lanPrinters}|ConvertTo-Json -Compress -Depth 4);continue
-    }
-    if($method-eq'GET'-and$path-like'/status*'){
-      $qPrinter='CITIZEN CT-D150'
-      if($path -match '[?&]printer=([^&]+)'){$qPrinter=[Net.WebUtility]::UrlDecode($Matches[1])}
-      $freshFlag = ($path -match '[?&]fresh=1')
-      $h = Get-PrinterHealth $qPrinter -Fresh:$freshFlag
-      Send-Response $stream 200 (@{ok=$true;version=$script:HelperVersion;lanSupport=$true;printer=$qPrinter;found=$h.found;isLan=[bool]$h.isLan;lanIp=$h.lanIp;lanPort=$h.lanPort;online=$h.online;offline=$h.offline;port=$h.port;connectionType=$h.connectionType;jobCount=$h.jobCount;warning=$h.warning}|ConvertTo-Json -Compress);continue
-    }
-    if($method-eq'GET'-and$path-like'/printers*'){
-      $freshFlag = ($path -match '[?&]fresh=1')
-      $scanLan = ($path -notmatch '[?&]scanLan=0')
-      $details=@(Get-AllPrinterDetails -Fresh:$freshFlag -IncludeLan:$scanLan)
-      $printers=@($details | ForEach-Object { $_.name })
-      $defDoc=New-Object Drawing.Printing.PrintDocument
-      $defName=try{$defDoc.PrinterSettings.PrinterName}catch{''}finally{$defDoc.Dispose()}
-      Send-Response $stream 200 (@{ok=$true;version=$script:HelperVersion;lanSupport=$true;printers=$printers;details=$details;defaultPrinter=$defName}|ConvertTo-Json -Compress -Depth 4);continue
-    }
-    if($method-eq'POST'-and$path-eq'/lan-test'){
-      $json=[Text.Encoding]::UTF8.GetString($data,$bodyStart,$contentLength)
-      $payload=$json|ConvertFrom-Json
-      $lanSpec = Parse-LanSpec ([string]$payload.printer) $payload
-      if (-not $lanSpec.isLan) { throw 'Enter a valid LAN IP address (e.g. 192.168.29.147)' }
-      if (-not [GoldleafLanPrinter]::TestPort($lanSpec.ip, $lanSpec.port, 1200)) {
-        throw "Printer $($lanSpec.ip):$($lanSpec.port) is unreachable on this LAN."
+$server = New-Object GoldleafHttpServer($Port)
+Write-Host "Goldleaf Citizen USB + LAN print helper v$($script:HelperVersion) ready on 127.0.0.1:$Port"
+try {
+  while ($true) {
+    $req = $server.Take()
+    $client = $req.Client
+    $stream = $req.Stream
+    $method = $req.Method
+    $path = $req.Path
+    $body = $req.Body
+    try {
+      if ($method -eq 'GET' -and $path -eq '/health') {
+        Send-Response $stream 200 (@{ok=$true;version=$script:HelperVersion;lanSupport=$true;service='Goldleaf Citizen & Universal Print Bridge (USB + LAN)'}|ConvertTo-Json -Compress); continue
       }
-      [GoldleafLanPrinter]::PrintTestSlip($lanSpec.ip, $lanSpec.port, [string]$payload.shopName, [string]$payload.printer)
-      Send-Response $stream 200 (@{ok=$true;ip=$lanSpec.ip;port=$lanSpec.port;message="LAN Test Slip printed on $($lanSpec.ip):$($lanSpec.port)"}|ConvertTo-Json -Compress);continue
-    }
-    if($method-eq'POST'-and$path-eq'/clear-spooler'){
-      $cleared = 0
-      try {
-        foreach ($p in @(Get-CimInstance Win32_Printer -ErrorAction SilentlyContinue)) {
-          foreach ($j in @(Get-PrintJob -PrinterName $p.Name -ErrorAction SilentlyContinue)) {
-            Remove-PrintJob -PrinterName $p.Name -ID $j.Id -ErrorAction SilentlyContinue
-            $cleared++
-          }
+      if ($method -eq 'GET' -and $path -like '/lan-scan*') {
+        $lanPrinters = @(Discover-LanPrinters -Fresh)
+        $subnets = @(Get-LocalLanPrefixes)
+        Send-Response $stream 200 (@{ok=$true;version=$script:HelperVersion;subnets=$subnets;printers=$lanPrinters}|ConvertTo-Json -Compress -Depth 4); continue
+      }
+      if ($method -eq 'GET' -and $path -like '/status*') {
+        $qPrinter='CITIZEN CT-D150'
+        if ($path -match '[?&]printer=([^&]+)') { $qPrinter=[Net.WebUtility]::UrlDecode($Matches[1]) }
+        $freshFlag = ($path -match '[?&]fresh=1')
+        $h = Get-PrinterHealth $qPrinter -Fresh:$freshFlag
+        Send-Response $stream 200 (@{ok=$true;version=$script:HelperVersion;lanSupport=$true;printer=$qPrinter;found=$h.found;isLan=[bool]$h.isLan;lanIp=$h.lanIp;lanPort=$h.lanPort;online=$h.online;offline=$h.offline;port=$h.port;connectionType=$h.connectionType;jobCount=$h.jobCount;warning=$h.warning}|ConvertTo-Json -Compress); continue
+      }
+      if ($method -eq 'GET' -and $path -like '/printers*') {
+        $freshFlag = ($path -match '[?&]fresh=1')
+        $scanLan = ($path -notmatch '[?&]scanLan=0')
+        $details=@(Get-AllPrinterDetails -Fresh:$freshFlag -IncludeLan:$scanLan)
+        $printers=@($details | ForEach-Object { $_.name })
+        $defDoc=New-Object Drawing.Printing.PrintDocument
+        $defName=try{$defDoc.PrinterSettings.PrinterName}catch{''}finally{$defDoc.Dispose()}
+        Send-Response $stream 200 (@{ok=$true;version=$script:HelperVersion;lanSupport=$true;printers=$printers;details=$details;defaultPrinter=$defName}|ConvertTo-Json -Compress -Depth 4); continue
+      }
+      if ($method -eq 'POST' -and $path -eq '/lan-test') {
+        $payload=$body|ConvertFrom-Json
+        $lanSpec = Parse-LanSpec ([string]$payload.printer) $payload
+        if (-not $lanSpec.isLan) { throw 'Enter a valid LAN IP address (e.g. 192.168.29.147)' }
+        if (-not [GoldleafLanPrinter]::TestPort($lanSpec.ip, $lanSpec.port, 1200)) {
+          throw "Printer $($lanSpec.ip):$($lanSpec.port) is unreachable on this LAN."
         }
-      } catch {}
-      Send-Response $stream 200 (@{ok=$true;cleared=$cleared}|ConvertTo-Json -Compress);continue
+        [GoldleafLanPrinter]::PrintTestSlip($lanSpec.ip, $lanSpec.port, [string]$payload.shopName, [string]$payload.printer)
+        Send-Response $stream 200 (@{ok=$true;ip=$lanSpec.ip;port=$lanSpec.port;message="LAN Test Slip printed on $($lanSpec.ip):$($lanSpec.port)"}|ConvertTo-Json -Compress); continue
+      }
+      if ($method -eq 'POST' -and $path -eq '/clear-spooler') {
+        $cleared = 0
+        try {
+          foreach ($p in @(Get-CimInstance Win32_Printer -ErrorAction SilentlyContinue)) {
+            foreach ($j in @(Get-PrintJob -PrinterName $p.Name -ErrorAction SilentlyContinue)) {
+              Remove-PrintJob -PrinterName $p.Name -ID $j.Id -ErrorAction SilentlyContinue
+              $cleared++
+            }
+          }
+        } catch {}
+        Send-Response $stream 200 (@{ok=$true;cleared=$cleared}|ConvertTo-Json -Compress); continue
+      }
+      if ($method -eq 'POST' -and $path -eq '/print-form') {
+        $fields=@{}
+        foreach ($pair in ($body-split'&')) { $kv=$pair-split'=',2; if ($kv.Count -eq 2) { $fields[[Net.WebUtility]::UrlDecode($kv[0])]=[Net.WebUtility]::UrlDecode($kv[1]) } }
+        $payload=[PSCustomObject]@{printer=$fields.printer;driverProfile=$fields.driverProfile;imageDataUrl=$fields.imageDataUrl;widthMm=$fields.widthMm;cut=$fields.cut}; $result=Print-Receipt $payload
+        Send-Response $stream 200 '<!doctype html><title>Goldleaf Print</title><body style="font:14px Segoe UI;padding:20px">Receipt sent to Citizen printer.<script>setTimeout(()=>window.close(),350)</script></body>' 'text/html'; continue
+      }
+      if ($method -eq 'POST' -and $path -eq '/print') {
+        $payload=$body|ConvertFrom-Json
+        $result=Print-Receipt $payload
+        Send-Response $stream 200 ($result|ConvertTo-Json -Compress); continue
+      }
+      Send-Response $stream 404 '{"ok":false,"error":"Not found"}'
+    } catch {
+      try { Send-Response $stream 500 ((@{ok=$false;error=$_.Exception.Message}|ConvertTo-Json -Compress)) } catch {}
+    } finally {
+      try { $client.Close() } catch {}
     }
-    if($method-eq'POST'-and$path-eq'/print-form'){
-      $body=[Text.Encoding]::UTF8.GetString($data,$bodyStart,$contentLength);$fields=@{}
-      foreach($pair in ($body-split'&')){$kv=$pair-split'=',2;if($kv.Count-eq 2){$fields[[Net.WebUtility]::UrlDecode($kv[0])]=[Net.WebUtility]::UrlDecode($kv[1])}}
-      $payload=[PSCustomObject]@{printer=$fields.printer;driverProfile=$fields.driverProfile;imageDataUrl=$fields.imageDataUrl;widthMm=$fields.widthMm;cut=$fields.cut};$result=Print-Receipt $payload
-      Send-Response $stream 200 '<!doctype html><title>Goldleaf Print</title><body style="font:14px Segoe UI;padding:20px">Receipt sent to Citizen printer.<script>setTimeout(()=>window.close(),350)</script></body>' 'text/html';continue
-    }
-    if($method-eq'POST'-and$path-eq'/print'){$json=[Text.Encoding]::UTF8.GetString($data,$bodyStart,$contentLength);$payload=$json|ConvertFrom-Json;$result=Print-Receipt $payload;Send-Response $stream 200 ($result|ConvertTo-Json -Compress);continue}
-    Send-Response $stream 404 '{"ok":false,"error":"Not found"}'
-  }catch{try{Send-Response $stream 500 ((@{ok=$false;error=$_.Exception.Message}|ConvertTo-Json -Compress))}catch{}}finally{$client.Close()}
-}}finally{$listener.Stop()}
+  }
+} finally {
+  $server.Stop()
+}
