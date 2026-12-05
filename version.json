@@ -1,13 +1,14 @@
 {
-  "version": "2.24.7",
-  "build": "goldleaf-shell-v2512",
+  "version": "2.24.8",
+  "build": "goldleaf-shell-v2513",
   "releasedAt": "2026-12-05",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Tagged supplier returns",
+  "title": "Multi-item tagged supplier returns",
   "highlights": [
+    "Check and return whole tags on all item lines of a single supplier voucher.",
     "Apply original-lot tags to a supplier return and mark them returned to supplier.",
     "Prevent duplicate lot imports and exclude fully returned stock.",
     "Enter a direct supplier return without an original Goldleaf bill.",

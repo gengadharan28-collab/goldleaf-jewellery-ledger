@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.24.7';
-  const CURRENT_BUILD = 'goldleaf-shell-v2512';
+  const CURRENT_VERSION = '2.24.8';
+  const CURRENT_BUILD = 'goldleaf-shell-v2513';
   const CURRENT_DATE = '05 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
 
@@ -40,9 +40,17 @@
 
   const GL_RELEASES = [
     {
-      version: '2.24.7',
+      version: '2.24.8',
       date: '05 Dec 2026',
       tag: 'Current',
+      category: 'Purchase',
+      title: 'Multi-item tagged supplier returns',
+      notes: ['Set and check whole tag weights on every item in a supplier return.']
+    },
+    {
+      version: '2.24.7',
+      date: '05 Dec 2026',
+      tag: 'Previous',
       category: 'Purchase',
       title: 'Tagged supplier returns',
       notes: ['Return whole tags from an original purchase lot and exclude them from available stock.']
