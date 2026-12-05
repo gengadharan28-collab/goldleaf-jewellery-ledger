@@ -1,4 +1,4 @@
-const CACHE = 'goldleaf-shell-v2520';
+const CACHE = 'goldleaf-shell-v2521';
 const CORE_SHELL = [
   './',
   './index.html',
@@ -11,7 +11,7 @@ const CORE_SHELL = [
   './supabase.min.js?v=2.119.2',
   './qrcode.min.js?v=2.10.54',
   './app-v2.js?v=2.27.0&delpay=1&sr=1',
-  './admin-panel.js?v=2.23.3&cloudfix=8&loanaccess=6&customerapp=3',
+  './admin-panel.js?v=2.28.0&cloudfix=8&loanaccess=6&customerapp=3',
   './pdf-templates-v21281.js?v=34&mono=22&notable=1&dark=1&sharedlayout=1&download=1&voucherLayer=1',
   './direct-print-helper.js?v=2.24.0&crisp=8&dark=0',
   './erp-ui.js?v=2.23.3&clean=8&tamil=5',
@@ -20,14 +20,14 @@ const CORE_SHELL = [
   './retail-estimate-chit.js?v=2.27.0&chitfull=1&srfull=4&digitalterms=1&customersearch=1&quoteround=1&cashchange=1&oldlabel=1&sharedlayout=1',
   './retail-crm-orders.js?v=2.27.0&repairfull=1',
   './retail-product-workflow.js?v=2.27.0',
-  './retail-stock-verification.js?v=2.27.0&stockroof=2',
+  './retail-stock-verification.js?v=2.28.0&stockroof=2',
   './retail-lot-entry.js?v=2.26.1&detaillists=1',
-  './retail-groups-accounts.js?v=2.27.0&compactroof=1&srfull=2&supplierledger=35',
+  './retail-groups-accounts.js?v=2.28.0&compactroof=1&srfull=2&supplierledger=35',
   './retail-tag-reports.js?v=2.26.0',
   './retail-all-reports.js?v=2.27.0&reportsroof=2&srfull=1',
   './retail-jewel-loan.js?v=2.27.0&loanfix=5',
   './gl-datatable-drill.js?v=2.25.0',
-  './gl-update-center.js?v=2.27.0',
+  './gl-update-center.js?v=2.28.0',
   './vue.global.prod.js?v=3.5.13',
   './gl-vue-shell.js?v=2.27.0',
   './gl-security-shield.js?v=2.23.0',

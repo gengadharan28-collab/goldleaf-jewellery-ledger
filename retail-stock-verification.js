@@ -31,7 +31,8 @@ const RV_ROOF_SECTIONS = [
       ['issue-voucher', 'Issue Voucher'],
       ['receipt-voucher', 'Receipt Voucher'],
       ['metal-voucher', 'Metal Voucher'],
-      ['stock-journal', 'Stock Journal']
+      ['stock-journal', 'Stock Journal'],
+      ['branch-transfer', 'Branch Transfer']
     ]
   },
   {
@@ -1264,6 +1265,7 @@ window.rvUnifiedStockScreen = function() {
   else if (rvStockPage === 'receipt-voucher') content = rvVoucherView('retail-receipt-voucher', 'Receipt Voucher', 'RCV');
   else if (rvStockPage === 'metal-voucher') content = rvVoucherView('retail-metal-voucher', 'Metal Voucher', 'MTL');
   else if (rvStockPage === 'stock-journal') content = rvVoucherView('retail-stock-journal', 'Stock Journal', 'JRN');
+  else if (rvStockPage === 'branch-transfer') content = rvBranchTransferView();
   else if (rvStockPage.startsWith('verify-')) content = rvVerificationBody();
   else if (rvStockPage === 'reorder-weight') content = rvReorderModePage('Entry By Weight', 'Reorder Report By Weight');
   else if (rvStockPage === 'reorder-size') content = rvReorderModePage('Entry By Size', 'Reorder Report By Size');
@@ -1276,6 +1278,123 @@ window.rvUnifiedStockScreen = function() {
 
   return roofNav + content;
 };
+
+// ======================== INTER-BRANCH STOCK TRANSFER ========================
+window.rvSaveBranchTransfer = function(e) {
+  e.preventDefault();
+  const f = e.target, v = Object.fromEntries(new FormData(f));
+  const fromBranchId = String(v.fromBranchId || '').trim(), toBranchId = String(v.toBranchId || '').trim();
+  if (!fromBranchId || !toBranchId) return say('Select both From Branch and To Branch.');
+  if (fromBranchId === toBranchId) return say('From Branch and To Branch must be different.');
+  const cfg = (db.retailDocuments || []).find(d => d && d.kind === 'retail-app-config') || {};
+  if (cfg.otpBranchIssue) {
+    const otp = prompt('Branch Issued OTP is enabled. Enter manager approval OTP / PIN to dispatch transfer:');
+    if (!otp || !otp.trim()) return say('Branch transfer cancelled (OTP required).');
+  }
+  const brs = window.glBranches ? window.glBranches() : [];
+  const fromBr = brs.find(b => b.id === fromBranchId) || { id: fromBranchId, name: fromBranchId };
+  const toBr = brs.find(b => b.id === toBranchId) || { id: toBranchId, name: toBranchId };
+  const tagCodes = String(v.tagCodes || '').split(/[,\s]+/).map(s => s.trim()).filter(Boolean);
+  const matchedTags = tagCodes.map(c => rcDocs('retail-tagging').find(t => String(t.tagCode || '').toLowerCase() === c.toLowerCase())).filter(Boolean);
+  const badTag = matchedTags.find(t => /sold|issued|transit|returned|removed/i.test(String(t.status || '')));
+  if (badTag) return say('Tag ' + badTag.tagCode + ' is not available in stock (' + badTag.status + ').');
+  const totalPcs = matchedTags.length ? matchedTags.reduce((s, t) => s + rvQty(t), 0) : rvNum(v.loosePcs || 0);
+  const totalWt = matchedTags.length ? matchedTags.reduce((s, t) => s + rvNum(t.netWeight || t.grossWeight), 0) : rvNum(v.looseWt || 0);
+  if (totalPcs <= 0 && totalWt <= 0) return say('Enter at least one Tag Code or Loose Weight to transfer.');
+  const now = new Date().toISOString();
+  const doc = {
+    id: crypto.randomUUID(), kind: 'retail-branch-transfer', accountType: 'customer',
+    transferNo: String(v.transferNo || '').trim() || ('BT-' + Date.now().toString(36).toUpperCase().slice(-6)),
+    date: v.date || rvToday(),
+    fromBranchId: fromBr.id, fromBranchName: fromBr.name,
+    toBranchId: toBr.id, toBranchName: toBr.name,
+    metal: v.metal || 'Gold',
+    tagIds: matchedTags.map(t => t.id),
+    tagCodes: matchedTags.map(t => t.tagCode),
+    totalPcs, totalWt: Number(totalWt.toFixed(3)),
+    remarks: String(v.remarks || '').trim(),
+    status: 'In-Transit', createdAt: now, updatedAt: now
+  };
+  matchedTags.forEach(t => {
+    t.status = 'In-Transit';
+    t.transferId = doc.id;
+    t.transferToBranchId = toBr.id;
+    t.updatedAt = now;
+  });
+  db.retailDocuments.push(doc);
+  save();
+  rvRefreshStockHub();
+  say('Branch Transfer ' + doc.transferNo + ' dispatched (' + doc.fromBranchName + ' → ' + doc.toBranchName + ').');
+};
+window.rvReceiveBranchTransfer = function(id) {
+  const tr = rvCustomDocs('retail-branch-transfer').find(x => x.id === id);
+  if (!tr || tr.status !== 'In-Transit') return;
+  if (!confirm('Accept Branch Transfer ' + tr.transferNo + ' into ' + tr.toBranchName + '?')) return;
+  const now = new Date().toISOString();
+  tr.status = 'Received';
+  tr.receivedAt = now;
+  tr.updatedAt = now;
+  (tr.tagIds || []).forEach(tid => {
+    const t = rcDocs('retail-tagging').find(x => x.id === tid);
+    if (t) {
+      t.status = 'In stock';
+      t.branchId = tr.toBranchId;
+      t.branchName = tr.toBranchName;
+      t.location = tr.toBranchName;
+      t.transferId = '';
+      t.updatedAt = now;
+    }
+  });
+  save();
+  rvRefreshStockHub();
+  say('Branch Transfer ' + tr.transferNo + ' received at ' + tr.toBranchName + '.');
+};
+window.rvCancelBranchTransfer = function(id) {
+  const tr = rvCustomDocs('retail-branch-transfer').find(x => x.id === id);
+  if (!tr || tr.status !== 'In-Transit') return;
+  if (!confirm('Cancel In-Transit transfer ' + tr.transferNo + ' and return tags to ' + tr.fromBranchName + '?')) return;
+  const now = new Date().toISOString();
+  tr.status = 'Cancelled';
+  tr.updatedAt = now;
+  (tr.tagIds || []).forEach(tid => {
+    const t = rcDocs('retail-tagging').find(x => x.id === tid);
+    if (t) {
+      t.status = 'In stock';
+      t.branchId = tr.fromBranchId;
+      t.branchName = tr.fromBranchName;
+      t.transferId = '';
+      t.updatedAt = now;
+    }
+  });
+  save();
+  rvRefreshStockHub();
+  say('Branch Transfer ' + tr.transferNo + ' cancelled.');
+};
+function rvBranchTransferView() {
+  const brs = window.glBranches ? window.glBranches() : [];
+  const brOpts = (sel) => '<option value="">Select branch</option>' + brs.map(b => '<option value="' + esc(b.id) + '" ' + (b.id === sel ? 'selected' : '') + '>' + esc(b.name) + (b.code ? ' (' + esc(b.code) + ')' : '') + '</option>').join('');
+  const list = rvCustomDocs('retail-branch-transfer').sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  const inStockCodes = rvTags().map(t => t.tagCode).slice(0, 60);
+  return '<section class="panel"><div class="rc-section-title"><div><h2>🚚 Inter-Branch Stock Transfer (' + list.length + ')</h2><p class="muted">Dispatch tags or loose metal from one branch to another (In-Transit → Receive). Honors Branch Issued OTP if enabled in Settings.</p></div>'
+    + '<button type="button" onclick="if(window.rgaOpenSetting){go(\'Settings\');rgaOpenSetting(\'Branch\',\'Branch\')}">Manage Branches</button></div>'
+    + '<form onsubmit="rvSaveBranchTransfer(event)" class="rc-grid" style="margin-bottom:14px">'
+    + '<label>Transfer No<input name="transferNo" placeholder="Auto (BT-...)"></label>'
+    + '<label>Date *<input name="date" type="date" required value="' + rvToday() + '"></label>'
+    + '<label>From Branch *<select name="fromBranchId" required>' + brOpts(window.glActiveBranchId !== '__ALL__' ? window.glActiveBranchId : (brs[0]?.id || '')) + '</select></label>'
+    + '<label>To Branch *<select name="toBranchId" required>' + brOpts(brs[1]?.id || '') + '</select></label>'
+    + '<label>Metal<select name="metal">' + rvOptions(['Gold','Silver','Diamond','Platinum'], 'Gold', '') + '</select></label>'
+    + '<label>Tag Codes (comma/space separated)<input name="tagCodes" list="rvBtTags" placeholder="e.g. GL-0001, GL-0002"><datalist id="rvBtTags">' + inStockCodes.map(c => '<option value="' + esc(c) + '">').join('') + '</datalist></label>'
+    + '<label>Or Loose Pcs<input name="loosePcs" type="number" min="0" step="1" value="0"></label>'
+    + '<label>Or Loose Net Wt (g)<input name="looseWt" type="number" min="0" step=".001" value="0"></label>'
+    + '<label class="rc-wide">Remarks / Courier / Carrier<input name="remarks" placeholder="Hand delivery / security seal no."></label>'
+    + '<div class="rc-actions rc-wide"><button type="submit" class="primary">🚚 Dispatch Branch Transfer</button></div></form>'
+    + (list.length ? '<div class="rv-table-wrap"><table class="rv-table"><thead><tr><th>Date</th><th>Transfer No</th><th>From Branch</th><th>To Branch</th><th>Metal</th><th>Tags / Pcs</th><th>Net Wt g</th><th>Status</th><th>Actions</th></tr></thead><tbody>'
+      + list.map(tr => '<tr><td>' + esc(tr.date) + '</td><td><b>' + esc(tr.transferNo) + '</b></td><td>' + esc(tr.fromBranchName) + '</td><td><b>' + esc(tr.toBranchName) + '</b></td><td>' + esc(tr.metal) + '</td><td>' + (tr.tagCodes?.length ? esc(tr.tagCodes.join(', ')) : (tr.totalPcs + ' pcs')) + '</td><td><b>' + rvF(tr.totalWt) + ' g</b></td><td><span class="rco-badge ' + (tr.status === 'Received' ? 'rco-badge-open' : tr.status === 'Cancelled' ? 'rco-badge-cancel' : 'rco-badge-wait') + '">' + esc(tr.status) + '</span></td><td style="white-space:nowrap">'
+        + (tr.status === 'In-Transit' ? '<button type="button" class="primary" onclick="rvReceiveBranchTransfer(\'' + esc(tr.id) + '\')">✓ Receive</button> <button type="button" class="rb-delete-btn" onclick="rvCancelBranchTransfer(\'' + esc(tr.id) + '\')">Cancel</button>' : '—')
+        + '</td></tr>').join('')
+      + '</tbody></table></div>' : '<p class="empty">No inter-branch stock transfers yet. Create a second branch in Settings → Branch to dispatch transfers.</p>')
+    + '</section>';
+}
 
 // Backward-compatible aliases
 window.rvTaggingScreen = window.rvUnifiedStockScreen;

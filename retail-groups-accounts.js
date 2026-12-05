@@ -1556,6 +1556,64 @@
     'App & Rules','OTP & Security','Numbering & Thresholds','Print Footer Templates','Voucher Types','Repair Services','Lookups & Dropdowns',
     'Login Users','Jewel Loan Schemes','Jewel Loan Document Charges'
   ];
+  const RGA_THRESHOLD_SERIES = [
+    'Sale Bill','Sales Return','Retail Purchase Bill','Retail Purchase Return','Purchase Bill','Purchase Return',
+    'Payment','Receipt','Estimate Quotation Gold','Estimate Quotation Silver','Old Jewel Purchase Gold','Old Jewel Purchase Silver',
+    'Lot Entry','Stock Transfer','Job Work','Issue Voucher','Receipt Voucher','Metal Voucher','Stock Journal',
+    'Kacha Pure Conversion','Jewel Loan','Loan Interest Payment','Loan Part Payment','Loan Redemption','Loan Scheme',
+    'Chit Entry','Order Tracking','Repair','Customer','Supplier','Journal Entry','Contra Entry','Metal Weight Advance','Gift Purchase','Suspense'
+  ];
+  const RGA_LOOKUP_GROUPS = [
+    'Agent','Area Ranges','Business Type','Call Response','Call Type','Card Types','City','Color',
+    'Customer Base','Customer Groups','Customer Segment','Customer Types','Design','Diamond Size',
+    'E-Commerce Occasion','Event Area','Event Type','Festival Types','Influence By','Issue Voucher Reference',
+    'Jewel Loan Products','Job Work Types','Metal Color','Occasion','Old Jewel Item Status','Old Jewel Products',
+    'Old Jewel Purchase Type','Order Tracking Reference','Payment Entry Type','Product Description','Product Sizes',
+    'Profession','Receipt Entry Type','Receipt Headers','Receipt Voucher Reference','Relation Type','Religion',
+    'Retail Purchase Item Status','Sales Type','Salutation','Section','Staff Type','Stock Location',
+    'Tray','UPI Payment Types','Vehicle Type','Visit Status','Visitor Type','WhatsApp Group Reference'
+  ];
+  const RGA_ROLE_MODULES = ['Sales','Estimation','Purchase','Products','Stock & Tagging','Branch Transfer','Chit','Suppliers','Accounts','Reports','Branch Dashboard','CRM','Orders & Repairs','Jewel Loan','Settings'];
+  const RGA_ROLE_ACTIONS = ['Create','Edit','Delete','Export CSV','Print','Back-Dated Entry','Edit Access 5 Mins','OTP Approval','UnMask PII','Set Login Hours','Reset Password / PIN','Lock Release'];
+
+  window.glBranches = function() {
+    const saved = docs('retail-branch');
+    if (saved.length) return saved;
+    return [{ id: 'branch-main', kind: 'retail-branch', name: (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || 'Main Branch', code: 'HO-01', isHeadOffice: true, status: 'Active', city: '', state: 'Tamil Nadu', stateCode: '33', _virtual: true }];
+  };
+  window.glBranchLimit = function() {
+    const ctxLim = Number(typeof goldleafContext !== 'undefined' ? (goldleafContext?.branch_limit || goldleafContext?.shop_meta?.branch_limit) : 0);
+    if (ctxLim > 0) return ctxLim;
+    try {
+      const sid = typeof goldleafContext !== 'undefined' ? goldleafContext?.shop_id : '';
+      const map = JSON.parse(localStorage.getItem('goldleaf_admin_shop_modules') || '{}');
+      const lim = Number(map?.[sid]?.branchLimit || map?.[sid]?.branch_limit || 0);
+      if (lim > 0) return lim;
+    } catch (_) {}
+    return 5;
+  };
+  window.glActiveBranchId = sessionStorage.getItem('goldleaf-active-branch') || '__ALL__';
+  window.glActiveBranchObj = function() {
+    if (!window.glActiveBranchId || window.glActiveBranchId === '__ALL__') return null;
+    return window.glBranches().find(b => b.id === window.glActiveBranchId) || null;
+  };
+  window.glSetActiveBranch = function(branchId) {
+    window.glActiveBranchId = branchId || '__ALL__';
+    sessionStorage.setItem('goldleaf-active-branch', window.glActiveBranchId);
+    const b = window.glActiveBranchObj();
+    if (typeof say === 'function') say(b ? 'Switched branch to ' + b.name + ' (' + (b.code || 'BR') + ')' : 'Viewing All Branches (Consolidated)');
+    render();
+  };
+  window.glOpenAnnouncements = function() {
+    let anns = [];
+    try { anns = JSON.parse(localStorage.getItem('goldleaf_platform_announcements') || '[]').filter(a => a.active !== false); } catch (_) {}
+    const html = anns.length
+      ? anns.map(a => '<div class="rco-section-card" style="margin-bottom:8px;border-left:4px solid ' + (a.severity === 'urgent' ? '#dc2626' : '#d4af37') + '"><b>' + esc(a.title) + '</b> <small class="muted">· ' + esc(String(a.createdAt || '').slice(0, 10)) + '</small><p style="margin:4px 0 0;font-size:12.5px">' + esc(a.message) + '</p></div>').join('')
+      : '<p class="muted">No active announcements from Goldleaf Admin right now.</p>';
+    document.getElementById('glAnnModal')?.remove();
+    document.body.insertAdjacentHTML('beforeend', '<div id="glAnnModal" class="retail-modal-backdrop" onclick="if(event.target===this)this.remove()"><div class="retail-modal" style="max-width:520px"><header class="retail-modal-head"><h2>🔔 Announcements</h2><button type="button" onclick="document.getElementById(\'glAnnModal\')?.remove()">×</button></header><div>' + html + '</div></div></div>');
+  };
+
   window.rgaSaveRetailConfig = (e, sectionKey) => {
     e.preventDefault();
     const f = e.target;
@@ -1569,9 +1627,15 @@
       if (f.elements.maxCashPerFy) next.maxCashPerFy = n(f.maxCashPerFy.value || 200000);
       if (f.elements.maxCashPayment) next.maxCashPayment = n(f.maxCashPayment.value || 10000);
       if (f.elements.thermalPrinterSize) next.thermalPrinterSize = f.thermalPrinterSize.value || '3 Inch';
+      if (f.elements.thermalPrinterFeed) next.thermalPrinterFeed = n(f.thermalPrinterFeed.value);
+      if (f.elements.printConnectionTool) next.printConnectionTool = f.printConnectionTool.value || 'Browser Direct';
+      if (f.elements.minDateValidation) next.minDateValidation = f.minDateValidation.value || '';
+      if (f.elements.lockDate) next.lockDate = f.lockDate.value || '';
       if (f.elements.autoLockTime) next.autoLockTime = f.autoLockTime.value || '';
       if (f.elements.estimateBottomText) next.estimateBottomText = f.estimateBottomText.value.trim();
       if (f.elements.considerReceiptInClosing) next.considerReceiptInClosing = !!f.considerReceiptInClosing.checked;
+      if (f.elements.considerReceiptInOpening) next.considerReceiptInOpening = !!f.considerReceiptInOpening.checked;
+      if (f.elements.showDiamondRateHeader) next.showDiamondRateHeader = !!f.showDiamondRateHeader.checked;
       if (f.elements.allowFeedbackBillDownload) next.allowFeedbackBillDownload = !!f.allowFeedbackBillDownload.checked;
       if (f.elements.enableChitAutoPay) next.enableChitAutoPay = !!f.enableChitAutoPay.checked;
       if (f.elements.refMandatoryReceipt) next.refMandatoryReceipt = !!f.refMandatoryReceipt.checked;
@@ -1580,8 +1644,71 @@
       const otpKeys = ['otpTillDiscount','otpMinWastageMc','otpCreditOutstanding','otpSaleCancelDelete','otpSaleEdit','otpChitClose','otpTagEdit','otpChitSettlement','otpBranchIssue','otpChitEntryEdit'];
       otpKeys.forEach(k => { next[k] = !!f.elements[k]?.checked; });
     }
+    const hist = Array.isArray(oldCfg.history) ? oldCfg.history.slice(0, 29) : [];
+    hist.unshift({ at: new Date().toISOString(), by: session?.user?.email || 'owner', section: sectionKey });
+    next.history = hist;
     saveDoc('retail-app-config', next);
     say((sectionKey === 'otp' ? 'OTP & Security' : 'App & Rules') + ' settings saved.');
+    render();
+  };
+  window.rgaSaveBranch = function(e) {
+    e.preventDefault();
+    const f = e.target, v = Object.fromEntries(new FormData(f));
+    const name = String(v.name || '').trim(), code = String(v.code || '').trim().toUpperCase();
+    if (!name || !code) return say('Branch Name and Branch Code are required.');
+    const existing = docs('retail-branch');
+    const limit = window.glBranchLimit();
+    const editId = String(v.id || '').trim();
+    if (!editId && existing.length >= limit) return say('Branch limit reached (' + existing.length + ' of ' + limit + ' branches used). Contact Super Admin to increase Allowed Branches.');
+    if (existing.some(b => b.id !== editId && String(b.code || '').toUpperCase() === code)) return say('Branch Code ' + code + ' is already in use.');
+    const old = editId ? existing.find(b => b.id === editId) : null;
+    const hist = Array.isArray(old?.history) ? old.history.slice(0, 20) : [];
+    hist.unshift({ at: new Date().toISOString(), by: session?.user?.email || 'owner', action: old ? 'Updated Branch' : 'Created Branch' });
+    saveDoc('retail-branch', Object.assign({}, old || {}, {
+      id: editId || undefined, name, code,
+      gstin: String(v.gstin || '').trim().toUpperCase(),
+      phone: String(v.phone || '').trim(),
+      address1: String(v.address1 || '').trim(),
+      address2: String(v.address2 || '').trim(),
+      city: String(v.city || '').trim(),
+      state: String(v.state || 'Tamil Nadu').trim(),
+      stateCode: String(v.stateCode || '33').trim(),
+      pincode: String(v.pincode || '').trim(),
+      invoicePrefix: String(v.invoicePrefix || code).trim().toUpperCase(),
+      description: String(v.description || '').trim(),
+      isHeadOffice: !!f.elements.isHeadOffice?.checked,
+      status: v.status || 'Active',
+      history: hist
+    }));
+    rgaState.branchEditId = '';
+    say('Branch ' + name + ' (' + code + ') saved.');
+    render();
+  };
+  window.rgaSaveRole = function(e) {
+    e.preventDefault();
+    const f = e.target;
+    const name = String(f.elements.roleName?.value || '').trim();
+    if (!name) return say('Role Name is required.');
+    let roles = [];
+    try { roles = JSON.parse(localStorage.getItem('goldleaf_admin_roles') || '[]'); } catch (_) {}
+    const isAdmin = !!f.elements.isAdmin?.checked;
+    const modules = [...f.querySelectorAll('input[name="roleMod"]:checked')].map(el => el.value);
+    const actions = [...f.querySelectorAll('input[name="roleAct"]:checked')].map(el => el.value);
+    const editIdx = Number(f.elements.editIdx?.value ?? -1);
+    const rec = { name, isAdmin, modules: isAdmin ? ['All Modules'] : modules, actions: isAdmin ? ['All Controls'] : actions, updatedAt: new Date().toISOString() };
+    if (editIdx >= 0 && editIdx < roles.length) roles[editIdx] = rec;
+    else roles.push(rec);
+    localStorage.setItem('goldleaf_admin_roles', JSON.stringify(roles));
+    rgaState.roleEditIdx = -1;
+    say('Role "' + name + '" saved.');
+    render();
+  };
+  window.rgaDeleteRole = function(idx) {
+    if (!confirm('Delete this role?')) return;
+    let roles = [];
+    try { roles = JSON.parse(localStorage.getItem('goldleaf_admin_roles') || '[]'); } catch (_) {}
+    roles.splice(idx, 1);
+    localStorage.setItem('goldleaf_admin_roles', JSON.stringify(roles));
     render();
   };
   window.rgaSaveMasterItem = (e) => {
@@ -1617,10 +1744,16 @@
         + '<label class="rco-field"><span>Max Cash / Ledger / FY (₹)</span><input name="maxCashPerFy" type="number" step="1" value="' + esc(cfg.maxCashPerFy ?? 200000) + '"></label>'
         + '<label class="rco-field"><span>Max Payment Cash (₹)</span><input name="maxCashPayment" type="number" step="1" value="' + esc(cfg.maxCashPayment ?? 10000) + '"></label>'
         + '<label class="rco-field"><span>Default Thermal Printer Size</span><select name="thermalPrinterSize">' + opts(['2 Inch','3 Inch','4 Inch','Custom'], cfg.thermalPrinterSize || '3 Inch') + '</select></label>'
+        + '<label class="rco-field"><span>Print Connection Tool</span><select name="printConnectionTool">' + opts(['Browser Direct','QZ Tray','JSPM (JSPrintManager)'], cfg.printConnectionTool || 'Browser Direct') + '</select></label>'
+        + '<label class="rco-field"><span>Thermal Feed Size (lines)</span><input name="thermalPrinterFeed" type="number" min="0" max="20" step="1" value="' + esc(cfg.thermalPrinterFeed ?? 3) + '"></label>'
+        + '<label class="rco-field"><span>Min Date Validation</span><input name="minDateValidation" type="date" value="' + esc(cfg.minDateValidation || '') + '"></label>'
+        + '<label class="rco-field"><span>Global Lock Date</span><input name="lockDate" type="date" value="' + esc(cfg.lockDate || '') + '"></label>'
         + '<label class="rco-field"><span>Auto Lock Schedule Time</span><input name="autoLockTime" type="time" value="' + esc(cfg.autoLockTime || '') + '"></label>'
         + '<label class="rco-field wide"><span>Default Estimation Bottom Margin Text</span><input name="estimateBottomText" value="' + esc(cfg.estimateBottomText || '') + '" placeholder="e.g. Valid for today only · Subject to metal rate change"></label>'
         + '<div class="rco-field wide"><div class="rco-check-row">'
         + '<label><input name="considerReceiptInClosing" type="checkbox" ' + (cfg.considerReceiptInClosing ? 'checked' : '') + '> Consider Receipt Voucher in closing stock avg rate</label>'
+        + '<label><input name="considerReceiptInOpening" type="checkbox" ' + (cfg.considerReceiptInOpening ? 'checked' : '') + '> Consider Receipt Voucher in opening stock avg rate</label>'
+        + '<label><input name="showDiamondRateHeader" type="checkbox" ' + (cfg.showDiamondRateHeader ? 'checked' : '') + '> Show Diamond Rate in Header</label>'
         + '<label><input name="allowFeedbackBillDownload" type="checkbox" ' + (cfg.allowFeedbackBillDownload ? 'checked' : '') + '> Allow customer bill download from feedback link</label>'
         + '<label><input name="enableChitAutoPay" type="checkbox" ' + (cfg.enableChitAutoPay ? 'checked' : '') + '> Enable Chit Auto Pay</label>'
         + '<label><input name="refMandatoryReceipt" type="checkbox" ' + (cfg.refMandatoryReceipt ? 'checked' : '') + '> Receipt Voucher: Reference mandatory</label>'
@@ -1675,10 +1808,11 @@
         + '<label class="rco-field"><span>Role / Counter</span><input name="extraText" placeholder="Sales Executive · Counter 1" value="' + esc(ed?.extraText || '') + '"></label>'
         + '<label class="rco-field"><span>Monthly Target (g)</span><input name="valueNum" type="number" step=".1" value="' + esc(ed?.valueNum || 0) + '"></label>';
     } else if (cat === 'Numbering & Thresholds') {
-      fieldsHtml = '<label class="rco-field"><span>Document Type *</span><select name="name" required>' + opts(['Sale Bill','Sales Return','Retail Purchase Bill','Purchase Return','Estimation','Order Tracking','Repair','Jewel Loan','Chit Passbook','Receipt Voucher','Issue Voucher','Tagging'], ed?.name || 'Sale Bill') + '</select></label>'
-        + '<label class="rco-field"><span>Prefix / Format</span><input name="code" placeholder="e.g. INV-2627-" value="' + esc(ed?.code || '') + '"></label>'
+      const sampleNo = (ed?.code || 'INV-') + String(ed?.valueNum || 1).padStart(4, '0');
+      fieldsHtml = '<label class="rco-field"><span>Document Type (35 Series) *</span><select name="name" required>' + opts(RGA_THRESHOLD_SERIES, ed?.name || 'Sale Bill') + '</select></label>'
+        + '<label class="rco-field"><span>Prefix</span><input name="code" placeholder="e.g. INV-2627-" value="' + esc(ed?.code || '') + '"></label>'
         + '<label class="rco-field"><span>Next Number</span><input name="valueNum" type="number" min="1" step="1" value="' + esc(ed?.valueNum || 1) + '"></label>'
-        + '<label class="rco-field"><span>Suffix / Leading Zeros</span><input name="extraText" placeholder="e.g. 4 digits · /HO" value="' + esc(ed?.extraText || '4 digits') + '"></label>';
+        + '<label class="rco-field"><span>Date Format / Suffix / Padding</span><input name="extraText" placeholder="e.g. YYMM · 4 digits · /HO (Preview: ' + esc(sampleNo) + ')" value="' + esc(ed?.extraText || '4 digits') + '"></label>';
     } else if (cat === 'Print Footer Templates') {
       fieldsHtml = '<label class="rco-field"><span>Module Name *</span><select name="name" required>' + opts(['SALE BILL','SALE BILL RETURN','ESTIMATION','REPAIR','ORDER TRACKING','JEWEL LOAN','CHIT RECEIPT','PURCHASE BILL','RECEIPT VOUCHER','ISSUE VOUCHER'], ed?.name || 'SALE BILL') + '</select></label>'
         + '<label class="rco-field wide"><span>Footer Template Text</span><textarea name="extraText" rows="2" placeholder="Terms & conditions printed at the bottom of bills...">' + esc(ed?.extraText || '') + '</textarea></label>';
@@ -1696,14 +1830,16 @@
         + '<label class="rco-check"><input name="extraFlag1" type="checkbox" ' + (ed?.extraFlag1 ? 'checked' : '') + '> Count required</label>'
         + '<label class="rco-check"><input name="extraFlag2" type="checkbox" ' + (ed?.extraFlag2 ? 'checked' : '') + '> Weight required</label>';
     } else if (cat === 'Lookups & Dropdowns') {
-      fieldsHtml = '<label class="rco-field"><span>Lookup Group *</span><select name="extraText" required>' + opts(['Agent','Area Ranges','Business Type','Call Response','Call Type','Card Types','City','Color','Customer Base','Customer Segment','Design','Event Type','Festival Types','Influence By','Metal Color','Occasion','Product Sizes','Profession','Religion','Section','Staff Type','Tray','UPI Payment Types','Visit Status','Visitor Type','WhatsApp Group'], ed?.extraText || 'Tray') + '</select></label>'
+      fieldsHtml = '<label class="rco-field"><span>Lookup Group (49 Groups) *</span><select name="extraText" required>' + opts(RGA_LOOKUP_GROUPS, ed?.extraText || 'Tray') + '</select></label>'
         + '<label class="rco-field"><span>Lookup Value *</span><input name="name" required placeholder="e.g. Tray A1 / Bridal / VIP" value="' + esc(ed?.name || '') + '"></label>'
         + '<label class="rco-field"><span>Short Code</span><input name="code" placeholder="Optional code" value="' + esc(ed?.code || '') + '"></label>';
     } else if (cat === 'Login Users') {
+      const brNames = window.glBranches().map(b => b.name);
       fieldsHtml = '<label class="rco-field"><span>Full Name *</span><input name="name" required placeholder="e.g. Arjun Kumar" value="' + esc(ed?.name || '') + '"></label>'
         + '<label class="rco-field"><span>Username / Email *</span><input name="code" required placeholder="staff@showroom.com" value="' + esc(ed?.code || '') + '"></label>'
         + '<label class="rco-field"><span>Assigned Role</span><select name="extraText">' + opts(['Shop Admin','Branch Manager','Sales Executive','Accountant','Chit Collector','Stock / Tagging Operator','Auditor (Read-Only)'], ed?.extraText || 'Sales Executive') + '</select></label>'
-        + '<label class="rco-field"><span>Branch / Counter</span><input name="metalType" placeholder="Main Showroom" value="' + esc(ed?.metalType || 'Main Showroom') + '"></label>';
+        + '<label class="rco-field"><span>Allowed Branch</span><select name="metalType">' + opts(['All Branches', ...brNames], ed?.metalType || brNames[0] || 'All Branches') + '</select></label>'
+        + '<label class="rco-check"><input name="extraFlag1" type="checkbox" ' + (ed?.extraFlag1 ? 'checked' : '') + '> Lock Release / Active Login</label>';
     } else if (cat === 'Jewel Loan Schemes') {
       fieldsHtml = '<label class="rco-field"><span>Scheme Name *</span><input name="name" required placeholder="e.g. Gold Loan 12% Regular" value="' + esc(ed?.name || '') + '"></label>'
         + '<label class="rco-field"><span>Ornaments Type</span><select name="metalType">' + opts(['Gold','Silver','Diamond','Platinum'], ed?.metalType || 'Gold') + '</select></label>'
@@ -1815,6 +1951,34 @@
       mb.onclick = () => { more.classList.remove('open'); window.rgaOpen('Ledger'); };
       more.append(mb);
     }
+    const barRight = document.querySelector('#erpWorkbar .erp-bar-right');
+    if (barRight) {
+      let brSel = document.getElementById('glBranchSwitcher');
+      const brs = window.glBranches().filter(b => (b.status || 'Active') !== 'Inactive');
+      const brHtml = '<option value="__ALL__">🏢 All Branches</option>' + brs.map(b => '<option value="' + esc(b.id) + '" ' + (window.glActiveBranchId === b.id ? 'selected' : '') + '>🏢 ' + esc(b.name) + (b.code ? ' (' + esc(b.code) + ')' : '') + '</option>').join('');
+      if (!brSel) {
+        brSel = document.createElement('select');
+        brSel.id = 'glBranchSwitcher';
+        brSel.title = 'Active Branch Switcher';
+        brSel.style.cssText = 'height:32px;min-height:32px;max-width:155px;padding:2px 8px;border-radius:8px;border:1px solid var(--line,#ddd);background:var(--white,#fff);color:var(--ink,#222);font-size:11.5px;font-weight:650';
+        brSel.onchange = function() { window.glSetActiveBranch(this.value); };
+        barRight.prepend(brSel);
+      }
+      if (brSel.innerHTML !== brHtml) brSel.innerHTML = brHtml;
+      brSel.value = window.glActiveBranchId || '__ALL__';
+      let bell = document.getElementById('glAnnBellBtn');
+      if (!bell) {
+        bell = document.createElement('button');
+        bell.id = 'glAnnBellBtn';
+        bell.type = 'button';
+        bell.className = 'erp-icon-button';
+        bell.title = 'Announcements';
+        bell.setAttribute('aria-label', 'Announcements');
+        bell.textContent = '🔔';
+        bell.onclick = () => window.glOpenAnnouncements?.();
+        brSel.after(bell);
+      }
+    }
     if (typeof erpFilterNavigation === 'function') erpFilterNavigation(window.erpNavQuery || '');
   }
 
@@ -1830,10 +1994,10 @@
       ['OTP', 'OTP & Security', '10 OTP approval controls across bills, tags & chit']
     ]],
     ['Business & Users', [
-      ['Branch', 'Branches & Counters', 'Branches, codes & showroom locations'],
+      ['Branch', 'Branch', 'Multi-branch setup, GSTIN, address, invoice prefix & branch limit'],
       ['Employees', 'Employees & Teams', 'Staff profiles, codes, roles & monthly targets'],
-      ['Login Users', 'Login Users', 'Staff login accounts & assigned roles'],
-      ['Roles', 'Roles', 'Granular module & action permission roles'],
+      ['Login Users', 'Login Users', 'Staff login accounts, allowed branches & assigned roles'],
+      ['Roles', 'Roles', 'Create, edit & clone granular module & action permission roles'],
       ['Team', 'Employees & Teams', 'Sales teams & counter assignments'],
       ['Counter', 'Branches & Counters', 'Sales counters & metal focus']
     ]],
@@ -2064,18 +2228,66 @@
           + '<label class="rco-field"><span>Default Thermal Printer Size</span><select name="thermalPrinterSize">' + opts(['2 Inch','3 Inch','4 Inch','Custom'], cfg.thermalPrinterSize || '3 Inch') + '</select></label>'
           + '<label class="rco-field wide"><span>Default Estimation Bottom Margin Text</span><input name="estimateBottomText" value="' + esc(cfg.estimateBottomText || '') + '" placeholder="Printed at the bottom of thermal estimates"></label>'
           + '</div><div class="right" style="margin-top:12px"><button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">Open PDF Bill Templates</button> <button type="submit" class="primary">Save Printer Settings</button></div></form></section>';
+      } else if (active === 'Branch') {
+        const brs = docs('retail-branch');
+        const lim = window.glBranchLimit();
+        const atLimit = !rgaState.branchEditId && brs.length >= lim;
+        const ed = rgaState.branchEditId ? brs.find(b => b.id === rgaState.branchEditId) : null;
+        body = '<section class="panel"><div class="rco-toolbar"><div><h3>🏢 Multi-Branch Management (' + brs.length + ' of ' + lim + ' branches used)</h3><p class="muted">Create &amp; manage showroom branches with separate GSTIN, address, invoice prefix, and branch switcher access.</p></div>'
+          + '<span class="pill">' + brs.length + ' / ' + lim + ' Branches</span></div>'
+          + (atLimit ? '<p class="hint" style="color:#b45309;font-weight:600">Branch limit reached (' + brs.length + ' of ' + lim + ' used). Contact Super Admin to add more branches.</p>' : '')
+          + '<form onsubmit="rgaSaveBranch(event)" class="rco-section-card" style="margin:10px 0 14px"><input type="hidden" name="id" value="' + esc(ed?.id || '') + '"><h3>' + (ed ? 'Edit Branch · ' + esc(ed.name) : 'Create New Branch') + '</h3><div class="rco-grid">'
+          + '<label class="rco-field"><span>Branch Name *</span><input name="name" required placeholder="e.g. Madurai Anna Nagar Branch" value="' + esc(ed?.name || '') + '"></label>'
+          + '<label class="rco-field"><span>Branch Code *</span><input name="code" required placeholder="e.g. BR-02" value="' + esc(ed?.code || '') + '"></label>'
+          + '<label class="rco-field"><span>Branch GSTIN</span><input name="gstin" maxlength="15" placeholder="33XXXXX0000X1Z5" value="' + esc(ed?.gstin || '') + '"></label>'
+          + '<label class="rco-field"><span>Phone</span><input name="phone" value="' + esc(ed?.phone || '') + '"></label>'
+          + '<label class="rco-field"><span>Invoice Prefix</span><input name="invoicePrefix" placeholder="e.g. MDU-" value="' + esc(ed?.invoicePrefix || '') + '"></label>'
+          + '<label class="rco-field"><span>Address Line 1</span><input name="address1" value="' + esc(ed?.address1 || '') + '"></label>'
+          + '<label class="rco-field"><span>Address Line 2</span><input name="address2" value="' + esc(ed?.address2 || '') + '"></label>'
+          + '<label class="rco-field"><span>City</span><input name="city" value="' + esc(ed?.city || '') + '"></label>'
+          + '<label class="rco-field"><span>State</span><input name="state" value="' + esc(ed?.state || 'Tamil Nadu') + '"></label>'
+          + '<label class="rco-field"><span>State Code</span><input name="stateCode" value="' + esc(ed?.stateCode || '33') + '"></label>'
+          + '<label class="rco-field"><span>Pincode</span><input name="pincode" value="' + esc(ed?.pincode || '') + '"></label>'
+          + '<label class="rco-field"><span>Status</span><select name="status">' + opts(['Active','Inactive'], ed?.status || 'Active') + '</select></label>'
+          + '<label class="rco-check"><input name="isHeadOffice" type="checkbox" ' + (ed?.isHeadOffice ? 'checked' : '') + '> Head Office (HO)</label>'
+          + '<label class="rco-field wide"><span>Description / Notes</span><input name="description" value="' + esc(ed?.description || '') + '"></label>'
+          + '</div><div class="right" style="margin-top:10px">' + (ed ? '<button type="button" onclick="rgaState.branchEditId=\'\';render()">Cancel</button> ' : '') + '<button type="submit" class="primary" ' + (atLimit ? 'disabled' : '') + '>' + (ed ? 'Update Branch' : '＋ Create Branch') + '</button></div></form>'
+          + (brs.length ? table(['Branch Code','Branch Name','City / State','GSTIN','Prefix','Type','Status','Actions'], brs.map(b => [
+            '<b>' + esc(b.code) + '</b>', '<b>' + esc(b.name) + '</b>', esc([b.city, b.state].filter(Boolean).join(', ') || '—'),
+            esc(b.gstin || '—'), esc(b.invoicePrefix || b.code), b.isHeadOffice ? '<span class="pill">HO</span>' : 'Branch',
+            '<span class="rco-badge rco-badge-open">' + esc(b.status || 'Active') + '</span>',
+            '<button type="button" onclick="glSetActiveBranch(\'' + esc(b.id) + '\')">Switch</button> <button type="button" onclick="rgaState.branchEditId=\'' + esc(b.id) + '\';render()">Edit</button> <button type="button" class="rb-delete-btn" onclick="if(confirm(\'Delete branch?\'))rgaDel(\'retail-branch\',\'' + esc(b.id) + '\')">×</button>'
+          ])) : '<p class="empty">No branches configured yet. Create your Head Office or first branch above.</p>')
+          + '</section>';
       } else if (active === 'Roles') {
         let roles = [];
         try { roles = JSON.parse(localStorage.getItem('goldleaf_admin_roles') || 'null') || []; } catch {}
-        if (!roles.length) roles = [
-          { name:'Shop Admin', isAdmin:true, modules:['All 13 modules'], actions:['All controls'] },
-          { name:'Branch Manager', isAdmin:false, modules:['Sales','Estimation','Purchase','Products','Stock','Chit','Accounts','Reports'], actions:['Create','Edit','Export CSV','Print','OTP Approval'] },
-          { name:'Sales Executive', isAdmin:false, modules:['Sales','Estimation','Products','Chit','CRM','Orders & Repairs'], actions:['Create','Print'] },
-          { name:'Accountant', isAdmin:false, modules:['Purchase','Suppliers','Accounts','Reports'], actions:['Create','Edit','Export CSV','Print'] },
-          { name:'Auditor (Read-Only)', isAdmin:false, modules:['Accounts','Reports','Stock'], actions:['Export CSV','Print'] }
-        ];
+        if (!roles.length) {
+          roles = [
+            { name:'Shop Admin', isAdmin:true, modules:['All Modules'], actions:['All Controls'] },
+            { name:'Branch Manager', isAdmin:false, modules:['Sales','Estimation','Purchase','Products','Stock & Tagging','Branch Transfer','Chit','Accounts','Reports','Branch Dashboard'], actions:['Create','Edit','Export CSV','Print','OTP Approval'] },
+            { name:'Sales Executive', isAdmin:false, modules:['Sales','Estimation','Products','Chit','CRM','Orders & Repairs'], actions:['Create','Print'] },
+            { name:'Accountant', isAdmin:false, modules:['Purchase','Suppliers','Accounts','Reports'], actions:['Create','Edit','Export CSV','Print'] },
+            { name:'Auditor (Read-Only)', isAdmin:false, modules:['Accounts','Reports','Stock & Tagging'], actions:['Export CSV','Print'] }
+          ];
+          try { localStorage.setItem('goldleaf_admin_roles', JSON.stringify(roles)); } catch (_) {}
+        }
+        const editIdx = Number.isInteger(rgaState.roleEditIdx) ? rgaState.roleEditIdx : -1;
+        const ed = editIdx >= 0 ? roles[editIdx] : null;
         body = '<section class="panel"><div class="rco-toolbar"><h3>Showroom Roles &amp; Permissions (' + roles.length + ')</h3><button type="button" onclick="rgaOpenSetting(\'Login Users\',\'Login Users\')">Manage Login Users</button></div>'
-          + table(['Role Name','Scope','Modules','Actions'], roles.map(r => ['<b>' + esc(r.name) + '</b>', r.isAdmin ? '<span class="pill">Admin</span>' : 'Scoped', esc((r.modules || []).join(', ')), esc((r.actions || []).join(', '))]))
+          + '<form onsubmit="rgaSaveRole(event)" class="rco-section-card" style="margin:10px 0 14px"><input type="hidden" name="editIdx" value="' + editIdx + '"><h3>' + (ed ? 'Edit Role · ' + esc(ed.name) : 'Create Role') + '</h3>'
+          + '<div class="rco-grid"><label class="rco-field"><span>Role Name *</span><input name="roleName" required value="' + esc(ed?.name || '') + '" placeholder="e.g. Branch Cashier"></label>'
+          + '<label class="rco-check"><input name="isAdmin" type="checkbox" ' + (ed?.isAdmin ? 'checked' : '') + '> Administrator Access (All Permissions)</label></div>'
+          + '<div style="margin-top:8px"><small class="muted"><b>Modules:</b></small><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px">'
+          + RGA_ROLE_MODULES.map(m => '<label style="font-size:12px;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" name="roleMod" value="' + esc(m) + '" ' + (ed?.isAdmin || (ed?.modules || []).includes(m) ? 'checked' : '') + '> ' + esc(m) + '</label>').join('')
+          + '</div></div><div style="margin-top:8px"><small class="muted"><b>Actions &amp; Security Controls:</b></small><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px">'
+          + RGA_ROLE_ACTIONS.map(a => '<label style="font-size:12px;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" name="roleAct" value="' + esc(a) + '" ' + (ed?.isAdmin || (ed?.actions || []).includes(a) ? 'checked' : '') + '> ' + esc(a) + '</label>').join('')
+          + '</div></div><div class="right" style="margin-top:10px">' + (ed ? '<button type="button" onclick="rgaState.roleEditIdx=-1;render()">Cancel</button> ' : '') + '<button type="submit" class="primary">' + (ed ? 'Update Role' : '＋ Save Role') + '</button></div></form>'
+          + table(['Role Name','Scope','Modules','Actions','Manage'], roles.map((r, idx) => [
+            '<b>' + esc(r.name) + '</b>', r.isAdmin ? '<span class="pill">Admin</span>' : 'Scoped',
+            esc((r.modules || []).join(', ')), esc((r.actions || []).join(', ')),
+            '<button type="button" onclick="rgaState.roleEditIdx=' + idx + ';render()">Edit</button> <button type="button" class="rb-delete-btn" onclick="rgaDeleteRole(' + idx + ')">×</button>'
+          ]))
           + '</section>';
       } else if (['Activities','User Logins','Wrong Login History','Upload History'].includes(active)) {
         let auditLogs = [];
