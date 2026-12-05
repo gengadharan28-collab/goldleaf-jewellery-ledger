@@ -604,7 +604,7 @@ public static class GoldleafExactReceiptPrinter {
 }
 "@ -ReferencedAssemblies $xpsRefs
 
-$script:HelperVersion = '2.38.6'
+$script:HelperVersion = '2.38.7'
 
 # Direct Hardware Windows Fingerprint Sensor Bridge (winbio.dll — WinBioVerify)
 # Zero Google Password Manager, zero Chrome Passkey, zero Windows Security popups!
@@ -652,7 +652,7 @@ public static class GoldleafWinBio {
   static extern int WinBioEnumEnrollments(uint SessionHandle, uint UnitId, ref GL_WINBIO_IDENTITY Identity, out IntPtr SubFactorArray, out UIntPtr SubFactorCount);
 
   [DllImport("winbio.dll")]
-  static extern int WinBioVerify(uint SessionHandle, ref GL_WINBIO_IDENTITY Identity, byte SubFactor, out uint UnitId, [MarshalAs(UnmanagedType.Bool)] out bool Match, out uint RejectDetail);
+  static extern int WinBioIdentify(uint SessionHandle, out uint UnitId, out GL_WINBIO_IDENTITY Identity, out byte SubFactor, out uint RejectDetail);
 
   [DllImport("winbio.dll")]
   static extern int WinBioFree(IntPtr Address);
@@ -730,29 +730,39 @@ public static class GoldleafWinBio {
             try { WinBioCancel(capturedSess); } catch {}
           }, null, 60000, Timeout.Infinite);
 
-          var id = GetCurrentUserIdentity();
+          var expectedId = GetCurrentUserIdentity();
           for (int attempt = 0; attempt < 5 && !_cancelRequested; attempt++) {
             uint unitId = 0;
-            bool match = false;
+            GL_WINBIO_IDENTITY foundId = new GL_WINBIO_IDENTITY { SidData = new byte[68] };
+            byte subFactor = 0;
             uint rejectDetail = 0;
-            int hr = WinBioVerify(sess, ref id, WINBIO_SUBTYPE_ANY, out unitId, out match, out rejectDetail);
-            if (hr == 0 && match) {
-              verified = true;
-              result = "Verified";
-              err = "";
-              break;
+            int hr = WinBioIdentify(sess, out unitId, out foundId, out subFactor, out rejectDetail);
+            if (hr == 0 && foundId.Type == WINBIO_ID_TYPE_SID && foundId.SidSize == expectedId.SidSize && foundId.SidData != null) {
+              bool sidOk = true;
+              for (int i = 0; i < (int)expectedId.SidSize && i < 68; i++) {
+                if (foundId.SidData[i] != expectedId.SidData[i]) { sidOk = false; break; }
+              }
+              if (sidOk) {
+                verified = true;
+                result = "Verified";
+                err = string.Format("unit={0} sub=0x{1:X2}", unitId, subFactor);
+                break;
+              }
+              result = "NoMatch";
+              err = "DifferentUserSID";
+              continue;
             }
             if (_cancelRequested || hr == WINBIO_E_CANCELED) {
               result = "Canceled";
               break;
             }
-            if (hr == WINBIO_E_BAD_CAPTURE || hr == WINBIO_E_NO_MATCH || !match) {
+            if (hr == WINBIO_E_BAD_CAPTURE || hr == WINBIO_E_NO_MATCH || hr == unchecked((int)0x80098004)) {
               result = "NoMatch";
               err = string.Format("hr=0x{0:X8} reject={1}", hr, rejectDetail);
               continue;
             }
             result = "Error";
-            err = string.Format("WinBioVerify hr=0x{0:X8} reject={1}", hr, rejectDetail);
+            err = string.Format("WinBioIdentify hr=0x{0:X8} reject={1}", hr, rejectDetail);
             break;
           }
         }
