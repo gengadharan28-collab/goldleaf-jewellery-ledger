@@ -68,7 +68,8 @@ window.glCollectProductStockTxs=function(productObj,filterObj){
   lots.forEach(l=>{
     (Array.isArray(l.items)&&l.items.length?l.items:[l]).forEach(it=>{
       if(!matchProd(it.product||l.product,it.productId||l.productId))return;
-      const hasTags=tags.some(t=>t.lotId===l.id&&matchProd(t.product,t.productId));
+      const lNo=String(l.entryNo||l.lotNo||'').trim().toLowerCase();
+      const hasTags=tags.some(t=>(t.lotId===l.id||(lNo&&String(t.lotEntry||t.lotNo||'').trim().toLowerCase()===lNo))&&matchProd(t.product,t.productId));
       if(hasTags)return;
       pushTx(l.date||l.createdAt,l.entryNo||l.lotNo||l.id?.slice(0,8),l.ledgerName||l.supplier||'Lot Inward','LOT ENTRY',it.product||l.product,it.metal||it.metalType||l.metalType,l.remarks||'Lot Entry',it.counter||l.counter,0,0,n(it.qty??it.pieces)||1,n(it.weight??it.netWeight??it.grossWeight),productObj?.isSpecial);
     });

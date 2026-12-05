@@ -1,13 +1,14 @@
 {
-  "version": "2.38.17",
-  "build": "goldleaf-shell-v2565",
+  "version": "2.38.18",
+  "build": "goldleaf-shell-v2566",
   "releasedAt": "2026-12-05",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "JewelGrow-Parity Product Item History · Fixed Screen Lock PIN Auto-Timeout · Top-Right Human Profile Menu · My Profile & Change Password",
+  "title": "Exact Lot-to-Tag Stock Transactions Deduplication · JewelGrow Product History · Fixed PIN Auto-Lock · My Profile",
   "highlights": [
+    "Fixed Lot-to-Tag deduplication in Product Stock Transactions and Reports -> Stock Transactions (matching both lotId and lotEntry/lotNo) so tagged lots never double-count — Closing Balance matches Live Tag Stock 100% (e.g. 90 pcs / 90.000 g Cr).",
     "Added full JewelGrow-parity Product View (Details | Stock Transactions | History) with exact 2-tier 11-column headings (No, Date, Txn No, Ledger Name, Reference, Product Name, Narration, Counter, Debit Qty/Wgt, Credit Qty/Wgt, Closing Balance Qty/Wgt), Opening Balance / Total / Closing rows, all 7 filters, CSV Export, and Activity History with View Changes diff — plus Group View, Model View, and 2-tier Global Stock Transactions Report.",
     "Fixed Screen Lock PIN Idle Auto-Timeout (1–60 mins) across Website, Mobile Web, and Android APK using canonical shop config + localStorage timestamp persistence, 2-second idle watch, visibility/focus resume check, and reload lock persistence.",
     "Added JewelGrow-style top-right Human Profile Icon menu (Lock, Sign out, Calculator, GST Calc, My Profile, Login Sessions, Settings, Light/Dark Theme, Version) and full My Profile hub (My Details, Edit Details, real Change Password, Change PIN + Timeout, Activities, Device Information, My Login Sessions, Logout — cleanly excluding WebAuthn & 2FA).",
