@@ -1730,12 +1730,73 @@
     render();
   };
   window.rgaDeleteRole = function(idx) {
-    if (!confirm('Delete this role?')) return;
     let roles = [];
     try { roles = JSON.parse(localStorage.getItem('goldleaf_admin_roles') || '[]'); } catch (_) {}
-    roles.splice(idx, 1);
-    localStorage.setItem('goldleaf_admin_roles', JSON.stringify(roles));
-    render();
+    const roleName = roles[idx]?.name || 'this role';
+    window.glModalConfirm({
+      title: 'Delete Role · ' + roleName + '?',
+      message: 'This role and its permission template will be removed.',
+      confirmText: 'Delete Role',
+      danger: true,
+      icon: '🗑️',
+      onConfirm: () => {
+        roles.splice(idx, 1);
+        localStorage.setItem('goldleaf_admin_roles', JSON.stringify(roles));
+        say('Role deleted.');
+        render();
+      }
+    });
+  };
+  window.glOpenModal = function({ id = 'glCustomModal', icon = '✨', title = 'Confirm', subtitle = '', bodyHtml = '', confirmText = 'Confirm', cancelText = 'Cancel', danger = false, onSubmit }) {
+    document.getElementById(id)?.remove();
+    const ov = document.createElement('div');
+    ov.id = id;
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(15,24,20,0.62);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px';
+    ov.innerHTML = '<form id="' + id + 'Form" style="background:var(--white,#fff);color:var(--ink,#1e2421);border:1px solid var(--line,#dfd6c3);border-radius:16px;width:min(390px,100%);padding:20px 20px 18px;box-shadow:0 24px 64px rgba(0,0,0,.35);display:grid;gap:12px">'
+      + '<div style="display:flex;align-items:flex-start;gap:10px">'
+      + '<span style="width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:18px;flex-shrink:0;background:' + (danger ? 'rgba(220,38,38,0.12);color:#dc2626' : 'rgba(212,175,55,0.16);color:#9a6f1f') + '">' + icon + '</span>'
+      + '<div style="min-width:0;flex:1"><h3 style="margin:0;font-size:15.5px;font-weight:750;line-height:1.3">' + esc(title) + '</h3>'
+      + (subtitle ? '<p class="muted" style="margin:3px 0 0;font-size:12.5px;line-height:1.4">' + esc(subtitle) + '</p>' : '')
+      + '</div><button type="button" data-gl-close style="min-height:28px;height:28px;width:28px;padding:0;border-radius:8px;flex-shrink:0">×</button></div>'
+      + bodyHtml
+      + '<div id="' + id + 'Err" style="color:#dc2626;font-size:12px;font-weight:600;display:none"></div>'
+      + '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px">'
+      + '<button type="button" data-gl-close style="min-height:38px;padding:0 14px">' + esc(cancelText) + '</button>'
+      + '<button type="submit" class="' + (danger ? '' : 'primary') + '" style="min-height:38px;padding:0 16px;' + (danger ? 'background:#dc2626;border-color:#dc2626;color:#fff;font-weight:700' : '') + '">' + esc(confirmText) + '</button>'
+      + '</div></form>';
+    const close = () => { document.removeEventListener('keydown', onKey); ov.remove(); };
+    const onKey = ev => { if (ev.key === 'Escape') { ev.preventDefault(); close(); } };
+    ov.addEventListener('click', ev => { if (ev.target === ov || ev.target.closest('[data-gl-close]')) close(); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(ov);
+    const form = ov.querySelector('#' + id + 'Form');
+    const errEl = ov.querySelector('#' + id + 'Err');
+    const firstInput = form.querySelector('input,select,textarea');
+    if (firstInput) firstInput.focus();
+    form.onsubmit = function(ev) {
+      ev.preventDefault();
+      const setErr = (msg) => { errEl.textContent = msg; errEl.style.display = msg ? 'block' : 'none'; };
+      if (typeof onSubmit === 'function') {
+        const res = onSubmit(form, setErr, close);
+        if (res !== false) close();
+      } else close();
+    };
+  };
+  window.glModalConfirm = function({ title = 'Confirm Delete', message = 'Are you sure you want to continue?', confirmText = 'Delete', danger = true, icon = '🗑️', onConfirm }) {
+    window.glOpenModal({
+      id: 'glConfirmModal', icon, title, subtitle: message, confirmText, danger,
+      onSubmit: () => { if (typeof onConfirm === 'function') onConfirm(); return true; }
+    });
+  };
+  window.rgaConfirmDel = function(t, id, label = 'record') {
+    window.glModalConfirm({
+      title: 'Delete ' + label + '?',
+      message: 'This ' + label.toLowerCase() + ' will be permanently removed from your showroom settings.',
+      confirmText: 'Delete',
+      danger: true,
+      icon: '🗑️',
+      onConfirm: () => rgaDel(t, id)
+    });
   };
   window.rgaUserAction = function(id, action) {
     const items = docs('retail-master-item').filter(x => x.masterCat === 'Login Users');
@@ -1748,28 +1809,48 @@
       return;
     }
     if (action === 'pin') {
-      const pin = prompt('Enter new 4-digit Unlock PIN for ' + u.name + ' (leave blank to clear):', u.userPin || '');
-      if (pin === null) return;
-      const clean = String(pin).trim();
-      if (clean && !/^\d{4,6}$/.test(clean)) return say('PIN must be 4 to 6 digits.');
-      saveDoc('retail-master-item', Object.assign({}, u, { userPin: clean }));
-      say(clean ? '4-digit PIN updated for ' + u.name + '.' : 'PIN cleared for ' + u.name + '.');
-      render();
+      window.glOpenModal({
+        id: 'glUserPinModal', icon: '🔑', title: 'Set / Reset PIN · ' + u.name,
+        subtitle: 'Enter a 4 to 6 digit quick unlock PIN (leave blank to remove PIN).',
+        bodyHtml: '<label style="display:grid;gap:5px;font-size:12.5px;font-weight:650">Unlock PIN<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••" value="' + esc(u.userPin || '') + '" style="text-align:center;font-size:20px;letter-spacing:7px;padding:10px;border:1.5px solid #d4af37;border-radius:10px"></label>',
+        confirmText: 'Save PIN',
+        onSubmit: (form, setErr) => {
+          const clean = String(form.elements.pin.value || '').trim();
+          if (clean && !/^\d{4,6}$/.test(clean)) { setErr('PIN must be 4 to 6 digits.'); return false; }
+          saveDoc('retail-master-item', Object.assign({}, u, { userPin: clean }));
+          say(clean ? 'PIN updated for ' + u.name + '.' : 'PIN cleared for ' + u.name + '.');
+          render();
+          return true;
+        }
+      });
       return;
     }
     if (action === 'password') {
-      if (!confirm('Send / record Password Reset for ' + u.name + ' (' + u.code + ')?')) return;
-      saveDoc('retail-master-item', Object.assign({}, u, { lastPasswordResetAt: new Date().toISOString() }));
-      say('Password reset marked for ' + u.name + ' (' + u.code + ').');
-      render();
+      window.glModalConfirm({
+        icon: '🔐', danger: false, title: 'Reset Password · ' + u.name,
+        message: 'Mark password reset for ' + (u.code || u.name) + '?',
+        confirmText: 'Reset Password',
+        onConfirm: () => {
+          saveDoc('retail-master-item', Object.assign({}, u, { lastPasswordResetAt: new Date().toISOString() }));
+          say('Password reset recorded for ' + u.name + '.');
+          render();
+        }
+      });
       return;
     }
     if (action === 'hours') {
-      const hrs = prompt('Set allowed Login Hours for ' + u.name + ' (e.g. 09:00 - 21:00):', u.loginHours || '09:00 - 21:00');
-      if (hrs === null) return;
-      saveDoc('retail-master-item', Object.assign({}, u, { loginHours: String(hrs).trim() || '09:00 - 21:00' }));
-      say('Login hours updated for ' + u.name + '.');
-      render();
+      window.glOpenModal({
+        id: 'glUserHoursModal', icon: '🕒', title: 'Login Hours · ' + u.name,
+        subtitle: 'Set allowed daily counter shift window.',
+        bodyHtml: '<label style="display:grid;gap:5px;font-size:12.5px;font-weight:650">Allowed Shift Hours<input name="hours" type="text" required placeholder="09:00 - 21:00" value="' + esc(u.loginHours || '09:00 - 21:00') + '" style="padding:9px 11px;border:1px solid var(--line,#ccc);border-radius:9px"></label>',
+        confirmText: 'Save Hours',
+        onSubmit: (form) => {
+          saveDoc('retail-master-item', Object.assign({}, u, { loginHours: String(form.elements.hours.value || '').trim() || '09:00 - 21:00' }));
+          say('Login hours updated for ' + u.name + '.');
+          render();
+          return true;
+        }
+      });
       return;
     }
     if (action === 'toggleLock') {
@@ -1780,34 +1861,31 @@
       return;
     }
     if (action === 'logout') {
-      if (!confirm('Force logout active sessions for ' + u.name + '?')) return;
-      saveDoc('retail-master-item', Object.assign({}, u, { forcedLogoutAt: new Date().toISOString() }));
-      say('Logout signal recorded for ' + u.name + '.');
-      render();
+      window.glModalConfirm({
+        icon: '⏏', danger: true, title: 'Force Logout · ' + u.name,
+        message: 'Disconnect active sessions for ' + (u.code || u.name) + '?',
+        confirmText: 'Force Logout',
+        onConfirm: () => {
+          saveDoc('retail-master-item', Object.assign({}, u, { forcedLogoutAt: new Date().toISOString() }));
+          say('Logout signal recorded for ' + u.name + '.');
+          render();
+        }
+      });
       return;
     }
     if (action === 'delete') {
-      if (!confirm('Delete login user "' + u.name + '"?')) return;
-      rgaDel('retail-master-item', id);
+      window.rgaConfirmDel('retail-master-item', id, 'Login User (' + u.name + ')');
     }
   };
-  window.rgaLockAppWithPin = function() {
-    const cfg = docs('retail-app-config')[0] || {};
-    let pin = String(cfg.appLockPin || '').trim();
-    if (!pin) {
-      const entered = prompt('Set a 4-digit Screen Lock PIN first:');
-      if (!entered || !/^\d{4,6}$/.test(entered.trim())) return say('Enter a valid 4 to 6 digit PIN.');
-      pin = entered.trim();
-      saveDoc('retail-app-config', Object.assign({ id: 'retail-app-config-main', kind: 'retail-app-config', accountType: 'customer' }, cfg, { appLockPin: pin }));
-    }
+  function rgaShowPinLockOverlay(pin) {
     document.getElementById('glPinLockOverlay')?.remove();
     const ov = document.createElement('div');
     ov.id = 'glPinLockOverlay';
     ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(16,35,27,0.92);backdrop-filter:blur(8px);display:grid;place-items:center;padding:16px';
-    ov.innerHTML = '<form id="glPinUnlockForm" style="background:#fff;color:#1e2421;padding:22px 20px;border-radius:16px;width:min(340px,100%);text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.45)">'
+    ov.innerHTML = '<form id="glPinUnlockForm" style="background:var(--white,#fff);color:var(--ink,#1e2421);padding:22px 20px;border-radius:16px;width:min(340px,100%);text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.45)">'
       + '<div style="font-size:28px;margin-bottom:6px">🔒</div>'
       + '<h2 style="margin:0 0 4px;font-size:17px">The app is locked</h2>'
-      + '<p style="margin:0 0 14px;font-size:12.5px;color:#666">Enter your PIN to continue</p>'
+      + '<p class="muted" style="margin:0 0 14px;font-size:12.5px">Enter your PIN to continue</p>'
       + '<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required placeholder="••••" style="width:100%;text-align:center;font-size:22px;letter-spacing:8px;padding:10px;border:1.5px solid #d4af37;border-radius:10px;margin-bottom:10px">'
       + '<div id="glPinLockErr" style="color:#dc2626;font-size:12px;min-height:16px;margin-bottom:8px"></div>'
       + '<button type="submit" class="primary" style="width:100%;min-height:40px">Unlock Screen</button></form>';
@@ -1825,6 +1903,27 @@
         form.elements.pin.focus();
       }
     };
+  }
+  window.rgaLockAppWithPin = function() {
+    const cfg = docs('retail-app-config')[0] || {};
+    const existingPin = String(cfg.appLockPin || '').trim();
+    if (existingPin) {
+      rgaShowPinLockOverlay(existingPin);
+      return;
+    }
+    window.glOpenModal({
+      id: 'glSetPinModal', icon: '🔒', title: 'Set Screen Lock PIN',
+      subtitle: 'Create a 4 to 6 digit PIN to lock and unlock your Goldleaf screen.',
+      bodyHtml: '<label style="display:grid;gap:5px;font-size:12.5px;font-weight:650">Enter New PIN<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required placeholder="••••" style="text-align:center;font-size:22px;letter-spacing:8px;padding:10px;border:1.5px solid #d4af37;border-radius:10px"></label>',
+      confirmText: 'Save PIN & Lock Screen',
+      onSubmit: (form, setErr) => {
+        const clean = String(form.elements.pin.value || '').trim();
+        if (!/^\d{4,6}$/.test(clean)) { setErr('Please enter a valid 4 to 6 digit numeric PIN.'); return false; }
+        saveDoc('retail-app-config', Object.assign({ id: 'retail-app-config-main', kind: 'retail-app-config', accountType: 'customer' }, cfg, { appLockPin: clean }));
+        setTimeout(() => rgaShowPinLockOverlay(clean), 30);
+        return true;
+      }
+    });
   };
   window.rgaSaveMasterItem = (e) => {
     e.preventDefault(); const f = e.target;
@@ -2026,7 +2125,7 @@
       '<b>' + esc(it.name) + '</b>', esc(it.code || '—'), esc(it.metalType || '—'),
       it.valueNum ? esc(it.valueNum) : '—', esc(it.extraText || '—'),
       '<span class="rco-badge rco-badge-open">' + esc(it.status || 'Active') + '</span>',
-      '<button type="button" onclick="rgaState.masterEditId=\'' + esc(it.id) + '\';render()">Edit</button> <button type="button" class="rb-delete-btn" onclick="if(confirm(\'Delete master record?\'))rgaDel(\'retail-master-item\',\'' + esc(it.id) + '\')">Delete</button>'
+      '<button type="button" onclick="rgaState.masterEditId=\'' + esc(it.id) + '\';render()">Edit</button> <button type="button" class="rb-delete-btn" onclick="rgaConfirmDel(\'retail-master-item\',\'' + esc(it.id) + '\',\'' + esc(cat) + '\')">Delete</button>'
     ]);
     return tabsHtml
       + '<form onsubmit="rgaSaveMasterItem(event)" class="rco-section-card" style="margin-bottom:14px"><h3>' + (ed ? 'Edit ' : 'Add ') + esc(cat) + '</h3><div class="rco-grid">' + fieldsHtml
@@ -2477,7 +2576,7 @@
               '<b>' + esc(b.code) + '</b>', '<b>' + esc(b.name) + '</b>', esc([b.city, b.state].filter(Boolean).join(', ') || '—'),
               esc(b.invoicePrefix || b.code), uCnt + ' / ' + (b.maxUsers || mbCfg.usersPerBranch || 2), b.isHeadOffice ? '<span class="pill">🏛️ HO</span>' : '🏢 Branch',
               '<span class="rco-badge rco-badge-open">' + esc(b.status || 'Active') + '</span>',
-              '<button type="button" onclick="glSetActiveBranch(\'' + esc(b.id) + '\')">Switch</button> <button type="button" onclick="rgaState.branchEditId=\'' + esc(b.id) + '\';render()">Edit</button> <button type="button" class="rb-delete-btn" onclick="if(confirm(\'Delete branch?\'))rgaDel(\'retail-branch\',\'' + esc(b.id) + '\')">×</button>'
+              '<button type="button" onclick="glSetActiveBranch(\'' + esc(b.id) + '\')">Switch</button> <button type="button" onclick="rgaState.branchEditId=\'' + esc(b.id) + '\';render()">Edit</button> <button type="button" class="rb-delete-btn" onclick="rgaConfirmDel(\'retail-branch\',\'' + esc(b.id) + '\',\'Branch (' + esc(b.name) + ')\')">×</button>'
             ];
           })) : '<p class="empty">No branches configured yet. Create your Head Office or first branch above.</p>')
           + '</section>';

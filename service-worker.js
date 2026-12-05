@@ -1,4 +1,4 @@
-const CACHE = 'goldleaf-shell-v2528';
+const CACHE = 'goldleaf-shell-v2529';
 const CORE_SHELL = [
   './',
   './index.html',
@@ -22,12 +22,12 @@ const CORE_SHELL = [
   './retail-product-workflow.js?v=2.28.2',
   './retail-stock-verification.js?v=2.29.1&stockroof=2',
   './retail-lot-entry.js?v=2.26.1&detaillists=1',
-  './retail-groups-accounts.js?v=2.29.3&compactroof=1&srfull=2&supplierledger=35',
+  './retail-groups-accounts.js?v=2.29.4&compactroof=1&srfull=2&supplierledger=35',
   './retail-tag-reports.js?v=2.26.0',
   './retail-all-reports.js?v=2.29.0&reportsroof=2&srfull=1',
   './retail-jewel-loan.js?v=2.27.0&loanfix=5',
   './gl-datatable-drill.js?v=2.25.0',
-  './gl-update-center.js?v=2.29.3',
+  './gl-update-center.js?v=2.29.4',
   './vue.global.prod.js?v=3.5.13',
   './gl-vue-shell.js?v=2.27.0',
   './gl-security-shield.js?v=2.23.0',
