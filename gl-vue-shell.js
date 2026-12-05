@@ -393,6 +393,15 @@
         navY: navEl ? navEl.scrollTop : 0
       };
       sessionStorage.setItem(ROUTE_SESSION_KEY, JSON.stringify(payload));
+      if (typeof platformViewStateKey === 'function' && uid !== 'demo') {
+        try {
+          localStorage.setItem(platformViewStateKey(), JSON.stringify({
+            workspaceMode: payload.ws,
+            page: payload.page,
+            retailSection: payload.rcSection
+          }));
+        } catch (_) {}
+      }
     } catch (_) {}
   }
 
@@ -413,6 +422,7 @@
         if (typeof workspaceMode !== 'undefined' && (raw.ws === 'retail' || raw.ws === 'wholesale')) workspaceMode = raw.ws;
         if (typeof page !== 'undefined' && raw.page) page = raw.page;
         if (typeof platformPage !== 'undefined' && typeof raw.platformPage === 'string') platformPage = raw.platformPage;
+        if (typeof platformLoadedUser !== 'undefined' && uid && uid !== 'demo') platformLoadedUser = uid;
       }
       if (typeof registerType !== 'undefined' && raw.registerType) registerType = raw.registerType;
       if (typeof ledgerType !== 'undefined' && raw.ledgerType) ledgerType = raw.ledgerType;
