@@ -587,9 +587,9 @@ function glCollectAllPrinters(detectedDetails) {
   return [...byName.values()].sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0) || a.name.localeCompare(b.name));
 }
 window.glSetDeviceBtProtocol = function (proto) {
-  const valid = ['auto', 'tspl', 'escpos', 'cpcl'].includes(proto) ? proto : 'auto';
-  window.goldleafDirectPrint?.setDevicePrinterPref?.({ btProtocol: valid });
-  glRerenderPrinterCardInPlace('Bluetooth protocol set to ' + valid.toUpperCase() + '.');
+  const valid = ['auto', 'detong', 'tspl', 'escpos-label', 'cpcl', 'zpl', 'escpos'].includes(proto) ? proto : 'auto';
+  window.goldleafDirectPrint?.saveTagLabelConfig?.({ protocol: valid }, true);
+  glRerenderPrinterCardInPlace('Bluetooth protocol saved to Cloud: ' + valid.toUpperCase() + '.');
 };
 window.__glNativeBtFound = function () {
   if (document.getElementById('glOnlinePrintersList') && window._glPrinterChannelFilter === 'bluetooth') {
@@ -597,20 +597,236 @@ window.__glNativeBtFound = function () {
   }
 };
 window.glSetDeviceTagSize = function (preset) {
-  const map = { '50x25': [50, 25], '38x25': [38, 25], '58x40': [58, 40], '80x30': [80, 30] };
-  const dims = map[preset];
-  const cur = window.goldleafDirectPrint?.getDevicePrinterPref?.() || {};
-  window.goldleafDirectPrint?.setDevicePrinterPref?.({
-    tagSizePreset: preset,
-    tagWidthMm: dims ? dims[0] : (cur.tagWidthMm || 50),
-    tagHeightMm: dims ? dims[1] : (cur.tagHeightMm || 25)
-  });
-  glRerenderPrinterCardInPlace('Tag label size set to ' + (dims ? (dims[0] + ' × ' + dims[1] + ' mm') : 'Custom') + '.');
+  const presets = window.goldleafDirectPrint?.TAG_LABEL_PRESETS || [];
+  const pObj = presets.find(x => x.id === preset);
+  const cur = window.goldleafDirectPrint?.getTagLabelConfig?.() || {};
+  window.goldleafDirectPrint?.saveTagLabelConfig?.({
+    preset,
+    widthMm: pObj ? pObj.w : (cur.widthMm || 50),
+    heightMm: pObj ? pObj.h : (cur.heightMm || 25),
+    layout: pObj ? (pObj.layout === 'dumbbell' ? 'dumbbell' : 'auto') : (cur.layout || 'auto')
+  }, true);
+  glRerenderPrinterCardInPlace('Tag label size saved to Cloud: ' + (pObj ? (pObj.w + ' × ' + pObj.h + ' mm') : 'Custom') + '.');
 };
 window.glSetDeviceCustomTagDim = function (axis, val) {
-  const num = Math.max(axis === 'w' ? 20 : 15, Math.min(100, Number(val) || (axis === 'w' ? 50 : 25)));
-  window.goldleafDirectPrint?.setDevicePrinterPref?.(axis === 'w' ? { tagSizePreset: 'custom', tagWidthMm: num } : { tagSizePreset: 'custom', tagHeightMm: num });
-  glRerenderPrinterCardInPlace('Custom tag ' + (axis === 'w' ? 'width' : 'height') + ' saved (' + num + ' mm).');
+  const num = Math.max(axis === 'w' ? 15 : 10, Math.min(100, Number(val) || (axis === 'w' ? 50 : 25)));
+  window.goldleafDirectPrint?.saveTagLabelConfig?.(axis === 'w' ? { preset: 'custom', widthMm: num } : { preset: 'custom', heightMm: num }, true);
+  glRerenderPrinterCardInPlace('Custom tag ' + (axis === 'w' ? 'width' : 'height') + ' saved to Cloud (' + num + ' mm).');
+};
+
+window.glOpenTagLabelDesigner = function (sampleTagArg) {
+  const dp = window.goldleafDirectPrint;
+  if (!dp || typeof dp.getTagLabelConfig !== 'function') {
+    if (typeof say === 'function') say('Tag label engine is loading — please refresh once.');
+    return;
+  }
+  const existingTag = sampleTagArg
+    || (typeof rcDocs === 'function' ? rcDocs('retail-tagging')[0] : null)
+    || {
+      tagCode: 'GL-1024', product: 'Gold Ring 916', printName: 'Gold Ring 916',
+      metalType: 'Gold', purity: 91.6, grossWeight: 4.250, netWeight: 4.100, lessWeight: 0.150,
+      wastage: 12, wastageMode: 'percent', makingRate: 450, pieces: 1, size: '16',
+      huid: 'AB12CD', rate: 7850, totalAmount: 36800, tagDate: new Date().toISOString().slice(0, 10),
+      counter: 'Counter 1', model: 'R-916'
+    };
+  window._glTagDesignerSample = existingTag;
+  window._glTagDesignerDraft = JSON.parse(JSON.stringify(dp.getTagLabelConfig()));
+
+  document.getElementById('glTagDesignerModal')?.remove();
+  const presets = dp.TAG_LABEL_PRESETS || [];
+  const fieldDefs = dp.TAG_FIELD_DEFS || [];
+  const d = window._glTagDesignerDraft;
+
+  const html = '<div id="glTagDesignerModal" class="retail-modal-backdrop" role="dialog" aria-modal="true" aria-label="Tag Label Designer" onclick="if(event.target===this)this.remove()" style="z-index:17000;padding:8px">'
+    + '<style>'
+    + '#glTagDesignerModal > .retail-modal{width:min(940px,calc(100vw - 16px));max-height:calc(100dvh - 16px)}'
+    + '.gl-td-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:14px;align-items:start}'
+    + '@media(max-width:780px){.gl-td-grid{grid-template-columns:1fr}}'
+    + '.gl-td-card{padding:11px 12px;border-radius:11px;border:1px solid var(--line,#ddd4c3);background:var(--paper,#faf8f3);margin-bottom:10px}'
+    + 'html[data-theme="dark"] .gl-td-card{background:#141e19;border-color:#2d3d35}'
+    + '.gl-td-card h4{margin:0 0 8px;font-size:12.5px;font-weight:800;color:#0f4c32;letter-spacing:.2px}'
+    + 'html[data-theme="dark"] .gl-td-card h4{color:#86efac}'
+    + '.gl-td-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}'
+    + '.gl-td-row-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}'
+    + '@media(max-width:520px){.gl-td-row,.gl-td-row-3{grid-template-columns:1fr 1fr}}'
+    + '.gl-td-f{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:700;color:var(--muted,#5c6962)}'
+    + '.gl-td-f input,.gl-td-f select{min-height:34px;height:34px;padding:4px 8px;border-radius:8px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:12.5px;width:100%;box-sizing:border-box}'
+    + 'html[data-theme="dark"] .gl-td-f input,html[data-theme="dark"] .gl-td-f select{background:#0f1814;color:#eef5f0;border-color:#34463d}'
+    + '.gl-td-chk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:6px}'
+    + '.gl-td-chk{display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:8px;border:1px solid var(--line,#ddd4c3);background:var(--white,#fff);font-size:11.8px;font-weight:650;cursor:pointer}'
+    + '.gl-td-chk input{margin:0;width:15px;height:15px;accent-color:#0f4c32}'
+    + 'html[data-theme="dark"] .gl-td-chk{background:#0f1814;border-color:#2d3d35;color:#e6f0ea}'
+    + '.gl-td-preview-box{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px 12px;border-radius:11px;border:1.5px dashed #b88728;background:#f5f2ea;min-height:175px;text-align:center}'
+    + 'html[data-theme="dark"] .gl-td-preview-box{background:#101915;border-color:#d4af37}'
+    + '#glTagDesignerCanvas{max-width:100%;height:auto;background:#fff;border:1.5px solid #1e293b;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.15);image-rendering:pixelated}'
+    + '.gl-td-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:10px;padding-top:10px;border-top:1px solid var(--line,#e2dacb)}'
+    + '</style>'
+    + '<section class="retail-modal">'
+    + '<header class="retail-modal-head">'
+    + '<div><h2 style="margin:0;font-size:15.5px">🏷️ Tag Label Designer &amp; Cloud Preferences</h2><p class="muted" style="margin:2px 0 0;font-size:11.5px">Set label size, choose fields inside tag &amp; universal multi-brand Bluetooth protocol — auto-synced to Cloud.</p></div>'
+    + '<button type="button" onclick="document.getElementById(\'glTagDesignerModal\')?.remove()" aria-label="Close">✕</button>'
+    + '</header>'
+    + '<div class="retail-modal-scroll">'
+    + '<div class="gl-td-grid">'
+    + '<div>'
+    + '<div class="gl-td-card"><h4>1. Label Size &amp; Universal Printer Protocol</h4>'
+    + '<div class="gl-td-row">'
+    + '<label class="gl-td-f"><span>Label Size Preset</span><select id="glTdPreset" onchange="glTagDesignerPresetChanged(this.value)">'
+    + presets.map(p => '<option value="' + esc(p.id) + '" ' + (d.preset === p.id ? 'selected' : '') + '>' + esc(p.label) + '</option>').join('')
+    + '<option value="custom" ' + (d.preset === 'custom' ? 'selected' : '') + '>Custom Size (W × H mm)</option>'
+    + '</select></label>'
+    + '<label class="gl-td-f"><span>Bluetooth Printer Protocol (All Brands)</span><select id="glTdProto" onchange="glTagDesignerUpdate(\'protocol\',this.value)">'
+    + '<option value="auto" ' + (d.protocol === 'auto' ? 'selected' : '') + '>Auto Detect (All Brands)</option>'
+    + '<option value="detong" ' + (d.protocol === 'detong' ? 'selected' : '') + '>DeTong / Seznik LD0801 / WePrint</option>'
+    + '<option value="escpos-label" ' + (d.protocol === 'escpos-label' ? 'selected' : '') + '>ESC/POS Label (2"/3" Generic BT)</option>'
+    + '<option value="tspl" ' + (d.protocol === 'tspl' ? 'selected' : '') + '>TSPL (TSC / Xprinter / Everycom / TVS / Rugtek)</option>'
+    + '<option value="cpcl" ' + (d.protocol === 'cpcl' ? 'selected' : '') + '>CPCL (Bixolon / HPRT / Urovo)</option>'
+    + '<option value="zpl" ' + (d.protocol === 'zpl' ? 'selected' : '') + '>ZPL (Zebra ZD / ZQ / GK)</option>'
+    + '</select></label>'
+    + '</div>'
+    + '<div class="gl-td-row-3">'
+    + '<label class="gl-td-f"><span>Width (mm)</span><input id="glTdW" type="number" min="15" max="100" value="' + esc(d.widthMm) + '" oninput="glTagDesignerUpdate(\'widthMm\',this.value,true)"></label>'
+    + '<label class="gl-td-f"><span>Height (mm)</span><input id="glTdH" type="number" min="10" max="100" value="' + esc(d.heightMm) + '" oninput="glTagDesignerUpdate(\'heightMm\',this.value,true)"></label>'
+    + '<label class="gl-td-f"><span>Label Layout</span><select id="glTdLayout" onchange="glTagDesignerUpdate(\'layout\',this.value)">'
+    + '<option value="auto" ' + (d.layout === 'auto' ? 'selected' : '') + '>Auto</option>'
+    + '<option value="standard" ' + (d.layout === 'standard' ? 'selected' : '') + '>Standard Box</option>'
+    + '<option value="dumbbell" ' + (d.layout === 'dumbbell' ? 'selected' : '') + '>Jewellery Rat-Tail (Fold)</option>'
+    + '</select></label>'
+    + '</div>'
+    + '<div class="gl-td-row-3">'
+    + '<label class="gl-td-f"><span>Paper / Media</span><select id="glTdMedia" onchange="glTagDesignerUpdate(\'mediaType\',this.value)">'
+    + '<option value="gap" ' + (d.mediaType === 'gap' ? 'selected' : '') + '>Gap Sticker Roll</option>'
+    + '<option value="continuous" ' + (d.mediaType === 'continuous' ? 'selected' : '') + '>Continuous Roll</option>'
+    + '<option value="blackmark" ' + (d.mediaType === 'blackmark' ? 'selected' : '') + '>Black-Mark Tag</option>'
+    + '</select></label>'
+    + '<label class="gl-td-f"><span>Gap (mm)</span><input id="glTdGap" type="number" min="0" max="10" step="0.5" value="' + esc(d.gapMm) + '" oninput="glTagDesignerUpdate(\'gapMm\',this.value)"></label>'
+    + '<label class="gl-td-f"><span>Darkness (1–15)</span><input id="glTdDark" type="number" min="1" max="15" value="' + esc(d.darkness) + '" oninput="glTagDesignerUpdate(\'darkness\',this.value)"></label>'
+    + '</div>'
+    + '<div class="gl-td-row-3">'
+    + '<label class="gl-td-f"><span>Code Type</span><select id="glTdCode" onchange="glTagDesignerUpdate(\'codeType\',this.value)">'
+    + '<option value="qr" ' + (d.codeType === 'qr' ? 'selected' : '') + '>QR Code</option>'
+    + '<option value="barcode" ' + (d.codeType === 'barcode' ? 'selected' : '') + '>1D Barcode (Code128)</option>'
+    + '<option value="both" ' + (d.codeType === 'both' ? 'selected' : '') + '>QR + Barcode</option>'
+    + '<option value="none" ' + (d.codeType === 'none' ? 'selected' : '') + '>Text Only</option>'
+    + '</select></label>'
+    + '<label class="gl-td-f"><span>Font Scale (%)</span><select id="glTdFont" onchange="glTagDesignerUpdate(\'fontScale\',this.value)">'
+    + [80, 90, 100, 110, 120].map(v => '<option value="' + v + '" ' + (Number(d.fontScale) === v ? 'selected' : '') + '>' + v + '%</option>').join('')
+    + '</select></label>'
+    + '<label class="gl-td-f"><span>Rotation</span><select id="glTdRot" onchange="glTagDesignerUpdate(\'rotation\',this.value)">'
+    + [0, 90, 180, 270].map(v => '<option value="' + v + '" ' + (Number(d.rotation) === v ? 'selected' : '') + '>' + v + '°</option>').join('')
+    + '</select></label>'
+    + '</div>'
+    + '<div class="gl-td-row">'
+    + '<label class="gl-td-f"><span>Offset X (mm)</span><input id="glTdOx" type="number" min="-10" max="10" step="0.5" value="' + esc(d.offsetXMm) + '" oninput="glTagDesignerUpdate(\'offsetXMm\',this.value)"></label>'
+    + '<label class="gl-td-f"><span>Offset Y (mm)</span><input id="glTdOy" type="number" min="-10" max="10" step="0.5" value="' + esc(d.offsetYMm) + '" oninput="glTagDesignerUpdate(\'offsetYMm\',this.value)"></label>'
+    + '</div>'
+    + '</div>'
+    + '<div class="gl-td-card"><h4>2. Choose Fields Inside Tag Label</h4>'
+    + '<div class="gl-td-chk-grid">'
+    + fieldDefs.map(fd => '<label class="gl-td-chk"><input type="checkbox" ' + (d.fields?.[fd.key] ? 'checked' : '') + ' onchange="glTagDesignerToggleField(\'' + fd.key + '\',this.checked)"><span>' + esc(fd.label) + '</span></label>').join('')
+    + '</div>'
+    + '<div class="gl-td-row" style="margin-top:8px;margin-bottom:0">'
+    + '<label class="gl-td-f"><span>Custom Shop Short Name (Optional)</span><input id="glTdShop" type="text" maxlength="32" placeholder="Leave blank for shop name" value="' + esc(d.shopShortName || '') + '" oninput="glTagDesignerUpdate(\'shopShortName\',this.value)"></label>'
+    + '<label class="gl-td-f"><span>Custom Footer Note (Optional)</span><input id="glTdFooter" type="text" maxlength="40" placeholder="e.g. 916 BIS HALLMARK" value="' + esc(d.footerText || '') + '" oninput="glTagDesignerUpdate(\'footerText\',this.value)"></label>'
+    + '</div>'
+    + '</div>'
+    + '</div>'
+    + '<div>'
+    + '<div class="gl-td-card"><h4>Live Tag Preview (1:1 Thermal Output)</h4>'
+    + '<div class="gl-td-preview-box">'
+    + '<canvas id="glTagDesignerCanvas"></canvas>'
+    + '<div id="glTagDesignerMeta" class="muted" style="font-size:11.5px;font-weight:700"></div>'
+    + '</div>'
+    + '<p class="muted" style="font-size:11.3px;margin:8px 0 0;line-height:1.45">💡 <b>Zero-Waste Tip:</b> Always click <b>🧪 Test 1 Tag</b> first to verify alignment on your Bluetooth printer. If blank labels ever feed out on a different brand, switch <b>Bluetooth Printer Protocol</b> above (e.g. DeTong / ESC-POS Label / TSPL) and test 1 tag again.</p>'
+    + '</div>'
+    + '</div>'
+    + '</div>'
+    + '<div class="gl-td-acts">'
+    + '<button type="button" onclick="glTagDesignerReset()">↺ Reset Defaults</button>'
+    + '<button type="button" onclick="glTagDesignerTestOne()">🧪 Test 1 Tag (Safe)</button>'
+    + '<button type="button" class="primary" onclick="glTagDesignerSaveCloud()">☁️ Save Preferences to Cloud</button>'
+    + '</div>'
+    + '</div></section></div>';
+  document.body.insertAdjacentHTML('beforeend', html);
+  window.glTagDesignerRenderPreview();
+};
+
+window.glTagDesignerRenderPreview = function () {
+  const dp = window.goldleafDirectPrint;
+  const draft = window._glTagDesignerDraft;
+  const target = document.getElementById('glTagDesignerCanvas');
+  if (!dp || !draft || !target) return;
+  const rendered = dp.renderTagCanvas(window._glTagDesignerSample || {}, draft);
+  target.width = rendered.width;
+  target.height = rendered.height;
+  target.getContext('2d').drawImage(rendered, 0, 0);
+  const meta = document.getElementById('glTagDesignerMeta');
+  if (meta) {
+    meta.textContent = draft.widthMm + ' × ' + draft.heightMm + ' mm · ' + String(draft.protocol || 'auto').toUpperCase() + ' · ' + String(draft.codeType || 'qr').toUpperCase() + ' · Gap ' + draft.gapMm + 'mm';
+  }
+};
+window.glTagDesignerPresetChanged = function (preset) {
+  const presets = window.goldleafDirectPrint?.TAG_LABEL_PRESETS || [];
+  const pObj = presets.find(x => x.id === preset);
+  const d = window._glTagDesignerDraft || {};
+  d.preset = preset;
+  if (pObj) {
+    d.widthMm = pObj.w;
+    d.heightMm = pObj.h;
+    d.layout = pObj.layout === 'dumbbell' ? 'dumbbell' : 'auto';
+    const wEl = document.getElementById('glTdW'); if (wEl) wEl.value = pObj.w;
+    const hEl = document.getElementById('glTdH'); if (hEl) hEl.value = pObj.h;
+    const lEl = document.getElementById('glTdLayout'); if (lEl) lEl.value = d.layout;
+  }
+  window._glTagDesignerDraft = d;
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerUpdate = function (key, val, markCustom) {
+  const d = window._glTagDesignerDraft || {};
+  if (['widthMm', 'heightMm', 'gapMm', 'darkness', 'rotation', 'offsetXMm', 'offsetYMm', 'fontScale'].includes(key)) {
+    d[key] = Number(val) || 0;
+  } else {
+    d[key] = String(val || '');
+  }
+  if (markCustom) {
+    d.preset = 'custom';
+    const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = 'custom';
+  }
+  window._glTagDesignerDraft = d;
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerToggleField = function (key, checked) {
+  const d = window._glTagDesignerDraft || {};
+  d.fields = Object.assign({}, d.fields || {}, { [key]: !!checked });
+  window._glTagDesignerDraft = d;
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerReset = function () {
+  window.goldleafDirectPrint?.saveTagLabelConfig?.({
+    preset: '50x25', widthMm: 50, heightMm: 25, layout: 'auto', protocol: 'auto',
+    mediaType: 'gap', gapMm: 2, darkness: 10, rotation: 0, offsetXMm: 0, offsetYMm: 0,
+    codeType: 'qr', fontScale: 100, shopShortName: '', footerText: ''
+  }, false);
+  window.glOpenTagLabelDesigner(window._glTagDesignerSample);
+};
+window.glTagDesignerSaveCloud = function () {
+  const saved = window.goldleafDirectPrint?.saveTagLabelConfig?.(window._glTagDesignerDraft || {}, true);
+  glRerenderPrinterCardInPlace('☁️ Tag Label Preferences saved to Cloud (' + saved.widthMm + '×' + saved.heightMm + 'mm · ' + saved.protocol.toUpperCase() + ').');
+  if (typeof say === 'function') say('Tag Label Preferences saved to Cloud (' + saved.widthMm + '×' + saved.heightMm + 'mm · ' + saved.protocol.toUpperCase() + ') — synced across all your devices.');
+  document.getElementById('glTagDesignerModal')?.remove();
+};
+window.glTagDesignerTestOne = async function () {
+  const draft = window._glTagDesignerDraft || {};
+  window.goldleafDirectPrint?.saveTagLabelConfig?.(draft, true);
+  const shop = goldleafContext?.shop_name || 'GOLDLEAF';
+  const sr = typeof window.glGetEffectiveSizeRoutes === 'function' ? window.glGetEffectiveSizeRoutes() : {};
+  const tagR = sr['Tag'] && sr['Tag'].channel === 'bluetooth' ? sr['Tag'] : null;
+  const res = await window.goldleafDirectPrint?.testBluetooth?.(draft.widthMm || 50, shop, tagR?.printerName || '', tagR?.port || '', draft);
+  if (res?.ok) {
+    if (typeof say === 'function') say('✓ ' + (res.message || '1 Test Tag sent to Bluetooth printer!'));
+  } else if (typeof say === 'function') {
+    say(res?.error || 'Could not print test tag. Connect your Bluetooth printer in Settings -> Printer -> Bluetooth.', { forceModal: true, tone: 'danger', title: 'Test 1 Tag' });
+  }
 };
 function glRerenderPrinterCardInPlace(toastText) {
   if (toastText) window._glPrinterToastMsg = toastText;
@@ -837,7 +1053,8 @@ function glRenderOnlinePrintersRows(detectedDetails) {
 
   const chObj = GL_PRINTER_CHANNELS.find(c => c.id === activeCh) || null;
   const list = chObj ? allList.filter(p => p.channel === activeCh) : [];
-  const presetVal = devPref.tagSizePreset || '50x25';
+  const tagCfg = window.goldleafDirectPrint?.getTagLabelConfig?.() || {};
+  const presetVal = tagCfg.preset || devPref.tagSizePreset || '50x25';
   const isCustomTag = presetVal === 'custom';
 
   const channelCards = GL_PRINTER_CHANNELS.map(ch => {
@@ -871,28 +1088,30 @@ function glRenderOnlinePrintersRows(detectedDetails) {
   } else if (activeCh === 'bluetooth') {
     const hasNativeBt = !!window.goldleafDirectPrint?.hasNativeBluetooth?.();
     const isApkLegacy = !hasNativeBt && /GoldleafAPK\/|; wv\)/i.test(navigator.userAgent || '');
-    const btProto = devPref.btProtocol || 'auto';
+    const btProto = tagCfg.protocol || devPref.btProtocol || 'auto';
+    const tagPresets = window.goldleafDirectPrint?.TAG_LABEL_PRESETS || [];
     channelActionBar = '<div class="gl-bt-bar">'
       + (isApkLegacy
-        ? '<a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.32" style="display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 12px;border-radius:8px;background:#0f4c32;color:#fff;font-size:12px;font-weight:800;text-decoration:none">📲 Update Android App (v5) for All Bluetooth Printers</a>'
+        ? '<a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33" style="display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 12px;border-radius:8px;background:#0f4c32;color:#fff;font-size:12px;font-weight:800;text-decoration:none">📲 Update Android App (v6) for All Bluetooth Printers</a>'
         : '<button type="button" class="primary" onclick="glScanAndPairBluetooth()" style="min-height:32px;padding:4px 12px;font-size:12px;font-weight:750;border-radius:8px">📶 ' + (hasNativeBt ? 'Scan Nearby Bluetooth Printers' : 'Scan &amp; Pair Bluetooth Printer') + '</button>')
       + (hasNativeBt ? '<button type="button" onclick="window.GoldleafBluetooth&&GoldleafBluetooth.openBluetoothSettings()" style="min-height:32px;padding:4px 10px;font-size:11.8px;font-weight:700;border-radius:8px">⚙ Phone Bluetooth Settings</button>' : '')
+      + '<button type="button" onclick="glOpenTagLabelDesigner()" style="min-height:32px;padding:4px 11px;font-size:12px;font-weight:800;border-radius:8px;border:1.5px solid #b88728;background:#fef9e7;color:#143828">🏷️ Tag Label Designer (Cloud)</button>'
       + '<label class="gl-bt-tag-sz">⚙️ Protocol:<select onchange="glSetDeviceBtProtocol(this.value)">'
       + '<option value="auto" ' + (btProto === 'auto' ? 'selected' : '') + '>Auto (All Brands)</option>'
-      + '<option value="tspl" ' + (btProto === 'tspl' ? 'selected' : '') + '>TSPL (Seznik / Label)</option>'
+      + '<option value="detong" ' + (btProto === 'detong' ? 'selected' : '') + '>DeTong / Seznik LD0801</option>'
+      + '<option value="escpos-label" ' + (btProto === 'escpos-label' ? 'selected' : '') + '>ESC/POS Label (2"/3" BT)</option>'
+      + '<option value="tspl" ' + (btProto === 'tspl' ? 'selected' : '') + '>TSPL (TSC / Xprinter / TVS)</option>'
+      + '<option value="cpcl" ' + (btProto === 'cpcl' ? 'selected' : '') + '>CPCL (Bixolon / HPRT)</option>'
+      + '<option value="zpl" ' + (btProto === 'zpl' ? 'selected' : '') + '>ZPL (Zebra)</option>'
       + '<option value="escpos" ' + (btProto === 'escpos' ? 'selected' : '') + '>ESC/POS (Receipts)</option>'
-      + '<option value="cpcl" ' + (btProto === 'cpcl' ? 'selected' : '') + '>CPCL (Zebra / Bixolon)</option>'
       + '</select></label>'
       + '<label class="gl-bt-tag-sz">🏷️ Tag Size:<select onchange="glSetDeviceTagSize(this.value)">'
-      + '<option value="50x25" ' + (presetVal === '50x25' ? 'selected' : '') + '>50 × 25 mm</option>'
-      + '<option value="38x25" ' + (presetVal === '38x25' ? 'selected' : '') + '>38 × 25 mm</option>'
-      + '<option value="58x40" ' + (presetVal === '58x40' ? 'selected' : '') + '>58 × 40 mm</option>'
-      + '<option value="80x30" ' + (presetVal === '80x30' ? 'selected' : '') + '>80 × 30 mm</option>'
+      + tagPresets.map(tp => '<option value="' + esc(tp.id) + '" ' + (presetVal === tp.id ? 'selected' : '') + '>' + esc(tp.label) + '</option>').join('')
       + '<option value="custom" ' + (isCustomTag ? 'selected' : '') + '>Custom (W × H)</option>'
       + '</select></label>'
       + (isCustomTag
-        ? '<label class="gl-bt-tag-sz">W:<input type="number" min="20" max="100" value="' + esc(devPref.tagWidthMm || 50) + '" style="width:52px" onchange="glSetDeviceCustomTagDim(\'w\',this.value)">mm</label>'
-          + '<label class="gl-bt-tag-sz">H:<input type="number" min="15" max="100" value="' + esc(devPref.tagHeightMm || 25) + '" style="width:52px" onchange="glSetDeviceCustomTagDim(\'h\',this.value)">mm</label>'
+        ? '<label class="gl-bt-tag-sz">W:<input type="number" min="15" max="100" value="' + esc(tagCfg.widthMm || devPref.tagWidthMm || 50) + '" style="width:52px" onchange="glSetDeviceCustomTagDim(\'w\',this.value)">mm</label>'
+          + '<label class="gl-bt-tag-sz">H:<input type="number" min="10" max="100" value="' + esc(tagCfg.heightMm || devPref.tagHeightMm || 25) + '" style="width:52px" onchange="glSetDeviceCustomTagDim(\'h\',this.value)">mm</label>'
         : '')
       + '</div>';
   }

@@ -940,7 +940,7 @@ render();
             : '<div class="gl-pf-bio-btns"><button type="button" class="primary" onclick="rgaRegisterBiometricUnlock(false).then(()=>glOpenMyProfile(\'Fingerprint\'))">👆 Register Fingerprint</button></div>')
           : (bio.needsApkUpdate
             ? '<div class="gl-pf-bio-btns">'
-              +'<a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.26" onclick="window.say&&say(\'Opening Android download… Tap the downloaded APK to update in-place.\')" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:8px 12px;border-radius:9px;background:linear-gradient(135deg,#0f3d28,#196846);color:#ffffff;border:1.5px solid #d4af37;font-size:12.8px;font-weight:800;text-decoration:none;text-align:center">📲 Download &amp; Update Android App (v3)</a>'
+              +'<a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33" onclick="window.say&&say(\'Opening Android download… Tap the downloaded APK to update in-place.\')" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:8px 12px;border-radius:9px;background:linear-gradient(135deg,#0f3d28,#196846);color:#ffffff;border:1.5px solid #d4af37;font-size:12.8px;font-weight:800;text-decoration:none;text-align:center">📲 Download &amp; Update Secure Android App (v6)</a>'
               +'</div>'
             : ''))
         +'</div>'
@@ -948,21 +948,41 @@ render();
           ? '<div class="gl-pf-row" style="align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px"><div style="font-size:12px"><b>Note:</b> Set a Screen Lock PIN first to activate automatic &amp; manual screen locking.</div><button type="button" class="primary" style="min-height:34px;padding:6px 12px;font-size:12px;border-radius:8px" onclick="glOpenMyProfile(\'Change PIN\')">🔐 Set PIN</button></div>'
           : '<div class="gl-pf-actions"><button type="button" onclick="glOpenMyProfile(\'Change PIN\')">🔐 Change PIN / Timeout</button><button type="button" class="primary" onclick="document.getElementById(\'glMyProfileModal\')?.remove();window.rgaLockAppWithPin&&rgaLockAppWithPin()">🔒 Lock Now</button></div>');
     }else if(window._glProfileTab==='Activities'){
-      const recent=(db?.retailDocuments||[]).slice(-20).reverse();
-      body='<h3 class="gl-pf-title">Activities ('+recent.length+')</h3>'
-        +(recent.length?'<div class="gl-pf-table-wrap">'+table(['Timestamp','Module','Record'],recent.map(d=>[esc(String(d.updatedAt||d.createdAt||'').slice(0,16).replace('T',' ')),esc(d.kind||d.type||'record'),esc(d.name||d.documentNo||d.tagCode||d.chitNumber||d.id?.slice(0,10))]))+'</div>':'<p class="empty">No Histories Found</p>');
+      const q=String(window._glProfActSearch||'');
+      const cat=String(window._glProfActCat||'all');
+      const items=typeof window.glCollectRecentActivities==='function'?window.glCollectRecentActivities({limit:80,search:q,category:cat}):[];
+      body='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
+        +'<h3 class="gl-pf-title" style="margin:0!important">Live Activities ('+items.length+')</h3>'
+        +'<button type="button" onclick="glOpenMyProfile(\'Activities\')" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:750;border-radius:8px">↻ Refresh</button>'
+        +'</div>'
+        +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">'
+        +'<input type="search" placeholder="Search bill, tag, customer, setting…" value="'+esc(q)+'" oninput="window._glProfActSearch=this.value;glRefreshProfileActivitiesTable()" style="flex:1 1 160px;min-height:34px;height:34px;padding:4px 9px;border-radius:8px;font-size:12.5px">'
+        +'<select onchange="window._glProfActCat=this.value;glRefreshProfileActivitiesTable()" style="min-height:34px;height:34px;padding:4px 8px;border-radius:8px;font-size:12px">'
+        +[['all','All Modules'],['sales','Sales & Bills'],['estimates','Estimations'],['tags','Tagging & Stock'],['purchases','Purchases & Lots'],['chit','Chit & Loans'],['parties','Customers & Parties'],['settings','Settings & Printers'],['security','Security']].map(([v,lbl])=>'<option value="'+v+'" '+(cat===v?'selected':'')+'>'+lbl+'</option>').join('')
+        +'</select></div>'
+        +'<div id="glProfileActWrap">'+(typeof window.glRenderActivitiesTable==='function'?window.glRenderActivitiesTable(items,false):'<p class="empty">No Histories Found</p>')+'</div>';
     }else if(window._glProfileTab==='Device Information'){
-      const isMob=/Android|iPhone|iPad|Mobile|GoldleafAPK/i.test(navigator.userAgent||'');
+      const ua=String(navigator.userAgent||'');
+      const isApk=/GoldleafAPK\//i.test(ua);
+      const isAndroid=/Android/i.test(ua);
+      const isMob=/Android|iPhone|iPad|Mobile|GoldleafAPK/i.test(ua);
+      const apkVer=(ua.match(/GoldleafAPK\/(\d+)/i)||[])[1]||'';
       const sr=typeof window.glGetEffectiveSizeRoutes==='function'?window.glGetEffectiveSizeRoutes():{};
       const activePr=Object.entries(sr).map(([k,v])=>k+': '+v.printerName).join(' · ')||'None assigned';
+      const protHtml=isApk
+        ? '<span style="color:#15803d">🛡️ Active — Native Secure Android APK'+(apkVer?(' v'+apkVer):'')+' (OS Screenshots &amp; Screen Recording Blocked)</span>'
+        : isAndroid
+          ? '<span style="color:#b45309">⚠️ Running in Chrome Web App (Android OS allows screenshots inside Chrome)</span><div style="margin-top:6px"><a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33" style="display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:8px;background:#0f4c32;color:#fff;font-size:12px;font-weight:800;text-decoration:none">📲 Install Secure Android APK (Blocks Screenshots &amp; Recording)</a></div>'
+          : '<span style="color:#15803d">🛡️ Active — Web Privacy Curtain, Shortcut &amp; Tab-Capture Shield</span>';
       const row=(lbl,val)=>'<div class="gl-pf-row"><div style="min-width:0;flex:1"><small class="muted" style="display:block;font-size:10.5px">'+lbl+'</small><b style="font-size:12.5px;overflow-wrap:anywhere;word-break:break-word">'+val+'</b></div></div>';
       body='<h3 class="gl-pf-title">Device Information</h3><div style="display:grid;gap:7px">'
-        +row('Device Type',isMob?'Mobile / Android App':'Desktop / Laptop')
+        +row('Device Type',isApk?('Secure Android App (APK v'+(apkVer||'6')+')'):(isMob?'Mobile Browser / Chrome Web App':'Desktop / Laptop'))
+        +row('Screen Protection Status',protHtml)
         +row('Screen Resolution',window.innerWidth+' × '+window.innerHeight)
         +row('Online Status',navigator.onLine?'🟢 Online':'🔴 Offline')
         +row('Active Printers',esc(activePr))
-        +row('App Version','Goldleaf v'+esc(window.GOLDLEAF_VERSION||'2.38.24'))
-        +row('Browser / Agent','<small class="muted" style="font-weight:500">'+esc(navigator.userAgent)+'</small>')
+        +row('App Version','Goldleaf v'+esc(window.GOLDLEAF_VERSION||'2.38.33'))
+        +row('Browser / Agent','<small class="muted" style="font-weight:500">'+esc(ua)+'</small>')
         +'</div>';
     }else if(window._glProfileTab==='My Login Sessions'){
       const curSc=window.glScreenState?.activeCount||1;
@@ -1056,6 +1076,7 @@ render();
       if(idx<0)db.retailDocuments.unshift(next);else db.retailDocuments[idx]=next;
       save();
     }
+    if(typeof window.glRecordActivity==='function')window.glRecordActivity('Profile Updated',String(d.fullName||d.displayName||session?.user?.email||'My Profile'));
     say('Profile details saved.');
     window.glOpenMyProfile('My Details');
   };
@@ -1114,8 +1135,188 @@ render();
       localStorage.setItem(sk,JSON.stringify({appLockPin:newPin,autoLockIdleMins:mins,updatedAt:next.updatedAt}));
     }catch(_){}
     if(typeof window.rgaMarkPinActivity==='function')window.rgaMarkPinActivity(true);
+    if(typeof window.glRecordActivity==='function')window.glRecordActivity('Security PIN Updated','Auto-lock: '+(mins>0?(mins+' min'):'Manual'));
     say('Screen Lock PIN & Auto-Lock Timeout ('+(mins>0?(mins+' min'):'Manual')+') saved.');
     window.glOpenMyProfile('Change PIN');
+  };
+
+  // Unified Real-Time Activity Trail (Strictly sorted newest-first in IST across ALL Goldleaf modules)
+  function glActivityStorageKey(){
+    const sid=(typeof goldleafContext!=='undefined'&&goldleafContext?.shop_id)||'default';
+    return 'goldleaf_live_activity_log_v1:'+sid;
+  }
+  window.glRecordActivity=function(moduleName,detail,category){
+    try{
+      const nowIso=new Date().toISOString();
+      const entry={
+        at:nowIso,
+        ts:Date.now(),
+        user:(typeof session!=='undefined'&&session?.user?.email)||'owner',
+        module:String(moduleName||'Activity'),
+        detail:String(detail||''),
+        cat:String(category||'settings')
+      };
+      const key=glActivityStorageKey();
+      let list=[];
+      try{list=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(list))list=[];}catch(_){list=[];}
+      list.unshift(entry);
+      localStorage.setItem(key,JSON.stringify(list.slice(0,120)));
+      if(typeof db!=='undefined'&&db){
+        if(!Array.isArray(db.activityTrail))db.activityTrail=[];
+        db.activityTrail.unshift(entry);
+        db.activityTrail=db.activityTrail.slice(0,100);
+      }
+    }catch(_){}
+  };
+  function glParseActTs(val){
+    if(typeof val==='number'&&isFinite(val)&&val>0)return val;
+    if(!val)return 0;
+    const s=String(val).trim();
+    if(!s)return 0;
+    const ms=Date.parse(s);
+    if(isFinite(ms)&&ms>0)return ms;
+    const m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if(m){const d=Date.parse(m[1]+'-'+m[2]+'-'+m[3]+'T00:00:00+05:30');if(isFinite(d))return d;}
+    return 0;
+  }
+  function glFormatActIst(ts){
+    if(!ts)return '—';
+    const d=new Date(ts);
+    const diffSec=Math.max(0,Math.floor((Date.now()-ts)/1000));
+    let rel='';
+    if(diffSec<60)rel='Just now';
+    else if(diffSec<3600)rel=Math.floor(diffSec/60)+'m ago';
+    else if(diffSec<86400)rel=Math.floor(diffSec/3600)+'h ago';
+    else if(diffSec<7*86400)rel=Math.floor(diffSec/86400)+'d ago';
+    const ist=d.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true});
+    return rel?(ist+' · '+rel):ist;
+  }
+  function glKindInfo(kind){
+    const k=String(kind||'record').toLowerCase();
+    const map={
+      'retail-sale':['Sales Bill','sales'],
+      'retail-sales':['Sales Bill','sales'],
+      'retail-estimate':['Estimation','estimates'],
+      'retail-quotation':['Estimation','estimates'],
+      'retail-tagging':['Tagging','tags'],
+      'retail-product':['Product Master','tags'],
+      'retail-product-group':['Product Group','tags'],
+      'retail-stock-verification':['Stock Verification','tags'],
+      'retail-lot':['Lot Entry','purchases'],
+      'retail-purchase':['Purchase','purchases'],
+      'retail-purchase-return':['Purchase Return','purchases'],
+      'retail-chit':['Chit Scheme','chit'],
+      'retail-chit-entry':['Chit Payment','chit'],
+      'retail-jewel-loan':['Jewel Loan','chit'],
+      'retail-repair':['Repair Order','sales'],
+      'retail-order':['Custom Order','sales'],
+      'retail-advance':['Customer Advance','sales'],
+      'retail-old-gold':['Old Gold Purchase','purchases'],
+      'retail-app-config':['App & Profile Settings','settings'],
+      'retail-voucher':['Accounts Voucher','sales']
+    };
+    if(map[k])return map[k];
+    if(k.includes('sale')||k.includes('bill'))return [kind,'sales'];
+    if(k.includes('estim')||k.includes('quot'))return [kind,'estimates'];
+    if(k.includes('tag')||k.includes('stock')||k.includes('prod'))return [kind,'tags'];
+    if(k.includes('purch')||k.includes('lot')||k.includes('supp'))return [kind,'purchases'];
+    if(k.includes('chit')||k.includes('loan'))return [kind,'chit'];
+    if(k.includes('cust')||k.includes('part'))return [kind,'parties'];
+    if(k.includes('sec')||k.includes('alert')||k.includes('pin')||k.includes('login'))return [kind,'security'];
+    return [kind.replace(/^retail-/i,'').replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase()),'settings'];
+  }
+  window.glCollectRecentActivities=function(opts){
+    const o=opts||{};
+    const limit=Math.max(10,Math.min(200,Number(o.limit)||80));
+    const search=String(o.search||'').trim().toLowerCase();
+    const category=String(o.category||'all').toLowerCase();
+    const out=[];
+    const seen=new Set();
+    const defUser=(typeof session!=='undefined'&&session?.user?.email)||'owner';
+    const pushItem=(ts,mod,detail,user,cat)=>{
+      const t=glParseActTs(ts);
+      if(!t)return;
+      const m=String(mod||'Activity').trim();
+      const d=String(detail||'—').trim();
+      const c=String(cat||'settings').toLowerCase();
+      const key=m+'|'+d+'|'+Math.floor(t/1000);
+      if(seen.has(key))return;
+      seen.add(key);
+      out.push({ts:t,timeText:glFormatActIst(t),module:m,detail:d,user:String(user||defUser),cat:c});
+    };
+
+    try{
+      const localLogs=JSON.parse(localStorage.getItem(glActivityStorageKey())||'[]');
+      if(Array.isArray(localLogs))localLogs.forEach(x=>{if(x)pushItem(x.ts||x.at,x.module,x.detail,x.user,x.cat);});
+    }catch(_){}
+    try{
+      if(Array.isArray(db?.activityTrail))db.activityTrail.forEach(x=>{if(x)pushItem(x.ts||x.at,x.module,x.detail,x.user,x.cat);});
+    }catch(_){}
+    try{
+      (db?.retailDocuments||[]).forEach(d=>{
+        if(!d)return;
+        const [lbl,cat]=glKindInfo(d.kind||d.type||'record');
+        const ts=d.updatedAt||d.createdAt||d.when||d.billDate||d.tagDate||d.date||d.entryDate;
+        const rec=d.documentNo||d.billNo||d.invoiceNo||d.estimateNo||d.entryNo||d.tagCode||d.chitNumber||d.loanNo||d.name||d.customerName||d.ledgerName||d.product||(d.id?String(d.id).slice(0,12):'Record');
+        const sub=[];
+        if(d.customerName&&rec!==d.customerName)sub.push(d.customerName);
+        if(d.product&&rec!==d.product)sub.push(d.product);
+        if(Number(d.netPayable||d.totalAmount||d.amount)>0)sub.push('₹'+Math.round(Number(d.netPayable||d.totalAmount||d.amount)).toLocaleString('en-IN'));
+        else if(Number(d.grossWeight)>0)sub.push(Number(d.grossWeight).toFixed(3)+'g');
+        const detail=rec+(sub.length?(' · '+sub.join(' · ')):'');
+        pushItem(ts,lbl,detail,d.updatedBy||d.createdBy||defUser,cat);
+      });
+    }catch(_){}
+    try{
+      (db?.sales||[]).forEach(s=>{
+        if(!s)return;
+        const p=typeof person==='function'?person(s.partyId):null;
+        pushItem(s.updatedAt||s.createdAt||s.when||s.date,'Wholesale Sale',(p?.name||s.partyName||'Party')+(Number(s.weight)>0?(' · '+Number(s.weight).toFixed(3)+'g'):''),defUser,'sales');
+      });
+      (db?.payments||[]).forEach(p=>{
+        if(!p)return;
+        const pt=typeof person==='function'?person(p.partyId):null;
+        pushItem(p.updatedAt||p.createdAt||p.when||p.date,'Payment ('+(p.kind||'Receipt')+')',(pt?.name||'Party')+(Number(p.amount)>0?(' · ₹'+Math.round(Number(p.amount)).toLocaleString('en-IN')):''),defUser,'sales');
+      });
+      (db?.customers||[]).forEach(c=>{if(c)pushItem(c.updatedAt||c.createdAt,'Customer',c.name||c.phone||'Customer',defUser,'parties');});
+      (db?.parties||[]).forEach(p=>{if(p)pushItem(p.updatedAt||p.createdAt,'Party',p.name||p.phone||'Party',defUser,'parties');});
+      (db?.retailSuppliers||[]).forEach(s=>{if(s)pushItem(s.updatedAt||s.createdAt,'Supplier',s.name||s.company||'Supplier',defUser,'parties');});
+      (db?.wholesaleLots||[]).forEach(l=>{if(l)pushItem(l.updatedAt||l.createdAt||l.date,'Wholesale Lot',l.lotNo||l.name||'Lot',defUser,'purchases');});
+      (db?.wholesalePacketSales||[]).forEach(s=>{if(s)pushItem(s.updatedAt||s.createdAt||s.date,'Packet Sale',s.invoiceNo||s.partyName||'Packet Sale',defUser,'sales');});
+      (db?.rateHistory||[]).forEach(r=>{if(r)pushItem(r.updatedAt||r.createdAt||r.date,'Rate Book Update',r.label||('22K: ₹'+(r.gold22||r.rate||'')),defUser,'settings');});
+      ['retail','wholesale'].forEach(m=>{
+        const ps=db?.pdfSettings?.[m];
+        if(ps&&ps.updatedAt)pushItem(ps.updatedAt,'Print & Printer Settings',m.toUpperCase()+(ps.tagLabelConfig?(' · Tag '+ps.tagLabelConfig.widthMm+'×'+ps.tagLabelConfig.heightMm+'mm'):''),defUser,'settings');
+      });
+      const secAlerts=Array.isArray(db?.securityAlerts)?db.securityAlerts:[];
+      let localSec=[];try{localSec=JSON.parse(localStorage.getItem('goldleaf-security-alerts')||'[]');}catch(_){}
+      [...secAlerts,...(Array.isArray(localSec)?localSec:[])].slice(0,30).forEach(a=>{
+        if(a)pushItem(a.at,a.eventType||'Security Alert',a.detail||a.page||'Security event',a.user||defUser,'security');
+      });
+      let audit=[];try{audit=JSON.parse(localStorage.getItem('goldleaf_admin_audit_logs')||'[]');}catch(_){}
+      if(Array.isArray(audit))audit.forEach(a=>{if(a)pushItem(a.at,a.action||'Audit',a.target||'',a.actor||defUser,'security');});
+    }catch(_){}
+
+    out.sort((a,b)=>b.ts-a.ts);
+    return out.filter(item=>{
+      if(category!=='all'&&item.cat!==category)return false;
+      if(search&&!(item.module+' '+item.detail+' '+item.user+' '+item.timeText).toLowerCase().includes(search))return false;
+      return true;
+    }).slice(0,limit);
+  };
+  window.glRenderActivitiesTable=function(items,showUser){
+    if(!items||!items.length)return '<p class="empty">No matching activities found.</p>';
+    const cols=showUser?['Time (IST)','User','Module','Details']:['Time (IST)','Module','Details'];
+    const rows=items.map(it=>showUser
+      ?[esc(it.timeText),esc(it.user),'<b>'+esc(it.module)+'</b>',esc(it.detail)]
+      :[esc(it.timeText),'<b>'+esc(it.module)+'</b>',esc(it.detail)]);
+    return '<div class="gl-pf-table-wrap">'+table(cols,rows)+'</div>';
+  };
+  window.glRefreshProfileActivitiesTable=function(){
+    const wrap=document.getElementById('glProfileActWrap');
+    if(!wrap)return;
+    const items=window.glCollectRecentActivities({limit:80,search:window._glProfActSearch||'',category:window._glProfActCat||'all'});
+    wrap.innerHTML=window.glRenderActivitiesTable(items,false);
   };
 })();
 

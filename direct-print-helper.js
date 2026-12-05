@@ -339,15 +339,151 @@
       clearTimeout(timer);
     }
   }
+  const TAG_LABEL_PRESETS = [
+    { id: '50x25', label: '50 × 25 mm (Standard Tag)', w: 50, h: 25, layout: 'standard' },
+    { id: '81x12', label: '81 × 12 mm (Jewellery Rat-Tail)', w: 81, h: 12, layout: 'dumbbell' },
+    { id: '70x15', label: '70 × 15 mm (Jewellery Dumbbell)', w: 70, h: 15, layout: 'dumbbell' },
+    { id: '55x12', label: '55 × 12 mm (Ring / Stud Tail)', w: 55, h: 12, layout: 'dumbbell' },
+    { id: '38x25', label: '38 × 25 mm (Compact Jewellery)', w: 38, h: 25, layout: 'standard' },
+    { id: '40x30', label: '40 × 30 mm (Square Barcode)', w: 40, h: 30, layout: 'standard' },
+    { id: '40x25', label: '40 × 25 mm (Mini Label)', w: 40, h: 25, layout: 'standard' },
+    { id: '40x20', label: '40 × 20 mm (Slim Sticker)', w: 40, h: 20, layout: 'standard' },
+    { id: '50x30', label: '50 × 30 mm (Detail Tag)', w: 50, h: 30, layout: 'standard' },
+    { id: '58x40', label: '58 × 40 mm (2-Inch Large)', w: 58, h: 40, layout: 'standard' },
+    { id: '80x30', label: '80 × 30 mm (3-Inch Wide)', w: 80, h: 30, layout: 'standard' }
+  ];
+  const TAG_FIELD_DEFS = [
+    { key: 'shopName', label: 'Shop Name', def: true },
+    { key: 'tagCode', label: 'Tag / Barcode No', def: true },
+    { key: 'product', label: 'Product / Print Name', def: true },
+    { key: 'metalPurity', label: 'Metal & Purity (916)', def: true },
+    { key: 'grossWeight', label: 'Gross Weight (GW)', def: true },
+    { key: 'netWeight', label: 'Net Weight (NW)', def: true },
+    { key: 'lessWeight', label: 'Less / Stone Wt (LW)', def: false },
+    { key: 'wastage', label: 'Wastage / VA', def: false },
+    { key: 'makingCharge', label: 'Making Charge (MC)', def: false },
+    { key: 'size', label: 'Size (Sz)', def: true },
+    { key: 'pieces', label: 'Pieces / Qty', def: false },
+    { key: 'huid', label: 'HUID Code', def: true },
+    { key: 'rate', label: 'Metal Rate (/g)', def: false },
+    { key: 'totalAmount', label: 'Total Amount / MRP', def: false },
+    { key: 'tagDate', label: 'Tag Date', def: false },
+    { key: 'location', label: 'Counter / Tray / Loc', def: false },
+    { key: 'model', label: 'Model / Reference', def: false }
+  ];
+  function defaultTagLabelConfig() {
+    const fields = {};
+    TAG_FIELD_DEFS.forEach(f => { fields[f.key] = !!f.def; });
+    return {
+      preset: '50x25',
+      widthMm: 50,
+      heightMm: 25,
+      layout: 'auto',
+      protocol: 'auto',
+      mediaType: 'gap',
+      gapMm: 2,
+      darkness: 10,
+      rotation: 0,
+      offsetXMm: 0,
+      offsetYMm: 0,
+      codeType: 'qr',
+      fontScale: 100,
+      shopShortName: '',
+      footerText: '',
+      fields
+    };
+  }
+  function sanitizeTagLabelConfig(raw, fallbackDev) {
+    const base = defaultTagLabelConfig();
+    const src = (raw && typeof raw === 'object') ? raw : {};
+    const dev = (fallbackDev && typeof fallbackDev === 'object') ? fallbackDev : {};
+    const preset = String(src.preset || dev.tagSizePreset || base.preset);
+    const pObj = TAG_LABEL_PRESETS.find(x => x.id === preset);
+    const wMm = Math.max(15, Math.min(100, Number(src.widthMm ?? (pObj ? pObj.w : dev.tagWidthMm)) || base.widthMm));
+    const hMm = Math.max(10, Math.min(100, Number(src.heightMm ?? (pObj ? pObj.h : dev.tagHeightMm)) || base.heightMm));
+    const validProtos = ['auto', 'detong', 'tspl', 'escpos-label', 'cpcl', 'zpl', 'escpos'];
+    const rawProto = String(src.protocol || dev.btProtocol || 'auto').toLowerCase();
+    const fields = Object.assign({}, base.fields);
+    if (src.fields && typeof src.fields === 'object') {
+      TAG_FIELD_DEFS.forEach(f => {
+        if (src.fields[f.key] !== undefined) fields[f.key] = !!src.fields[f.key];
+      });
+    }
+    return {
+      preset,
+      widthMm: wMm,
+      heightMm: hMm,
+      layout: ['auto', 'standard', 'dumbbell'].includes(src.layout) ? src.layout : 'auto',
+      protocol: validProtos.includes(rawProto) ? rawProto : 'auto',
+      mediaType: ['gap', 'continuous', 'blackmark'].includes(src.mediaType) ? src.mediaType : 'gap',
+      gapMm: Math.max(0, Math.min(10, Number(src.gapMm ?? 2) || 0)),
+      darkness: Math.max(1, Math.min(15, Math.round(Number(src.darkness ?? 10) || 10))),
+      rotation: [0, 90, 180, 270].includes(Number(src.rotation)) ? Number(src.rotation) : 0,
+      offsetXMm: Math.max(-10, Math.min(10, Number(src.offsetXMm ?? 0) || 0)),
+      offsetYMm: Math.max(-10, Math.min(10, Number(src.offsetYMm ?? 0) || 0)),
+      codeType: ['qr', 'barcode', 'both', 'none'].includes(src.codeType) ? src.codeType : 'qr',
+      fontScale: Math.max(75, Math.min(130, Math.round(Number(src.fontScale ?? 100) || 100))),
+      shopShortName: String(src.shopShortName || '').slice(0, 32),
+      footerText: String(src.footerText || '').slice(0, 40),
+      fields
+    };
+  }
+  function getTagLabelConfig() {
+    const dev = getDevicePrinterPref();
+    let cloudRaw = null;
+    try {
+      if (typeof pdfConfig === 'function') cloudRaw = pdfConfig('retail')?.tagLabelConfig || null;
+      else if (typeof db !== 'undefined' && db?.pdfSettings?.retail?.tagLabelConfig) cloudRaw = db.pdfSettings.retail.tagLabelConfig;
+    } catch (_) {}
+    return sanitizeTagLabelConfig(cloudRaw, dev);
+  }
+  function saveTagLabelConfig(patch, syncCloud = true) {
+    const cur = getTagLabelConfig();
+    const merged = Object.assign({}, cur, patch || {});
+    if (patch && patch.fields && typeof patch.fields === 'object') {
+      merged.fields = Object.assign({}, cur.fields, patch.fields);
+    }
+    const clean = sanitizeTagLabelConfig(merged, getDevicePrinterPref());
+    setDevicePrinterPref({
+      tagSizePreset: clean.preset,
+      tagWidthMm: clean.widthMm,
+      tagHeightMm: clean.heightMm,
+      btProtocol: clean.protocol
+    });
+    if (syncCloud) {
+      try {
+        if (typeof db !== 'undefined' && db) {
+          const baseRetail = (typeof pdfConfig === 'function' ? pdfConfig('retail') : (db.pdfSettings?.retail || {}));
+          db.pdfSettings = Object.assign({}, db.pdfSettings || {}, {
+            retail: Object.assign({}, baseRetail, {
+              tagLabelConfig: clean,
+              updatedAt: new Date().toISOString()
+            })
+          });
+          if (typeof save === 'function') save();
+        }
+      } catch (_) {}
+      try {
+        if (typeof window.glRecordActivity === 'function') {
+          window.glRecordActivity('Tag Label Preferences', clean.widthMm + '×' + clean.heightMm + 'mm · ' + clean.protocol.toUpperCase() + ' (Cloud Synced)');
+        }
+      } catch (_) {}
+    }
+    return clean;
+  }
+
   function resolveBtProtocol(printerName, prefProto, isTag = false) {
     const p = String(prefProto || 'auto').toLowerCase();
-    if (p === 'tspl' || p === 'escpos' || p === 'cpcl') return p;
+    if (['detong', 'tspl', 'escpos-label', 'cpcl', 'zpl', 'escpos'].includes(p)) return p;
     const nm = String(printerName || '').toLowerCase();
-    if (/zebra|bixolon|hprt|cpcl/.test(nm)) return 'cpcl';
-    if (isTag || /seznik|ld08|tsc|xprinter|xp-|everycom|tvs|label|barcode|munbyn|rongta|honeywell|niimbot/.test(nm)) return 'tspl';
-    return 'escpos';
+    // Seznik LD0801 / DeTong / DothanTech / WePrint / Newyes pocket labelers use native DothanTech 0x1F raster (NOT TSPL!)
+    if (/seznik|ld08|ld-08|detong|dothan|dp2|dp3|dtp|weprint|newyes/.test(nm)) return 'detong';
+    if (/zebra|zd\d|zq\d|gk\d|gx\d|zpl/.test(nm)) return 'zpl';
+    if (/bixolon|hprt|urovo|cpcl/.test(nm)) return 'cpcl';
+    if (/tsc|xprinter|xp-|everycom|tvs|munbyn|rongta|honeywell|rugtek|shreyans|godex|argox|cl-s|cl-e|bar-?code|label/.test(nm)) return 'tspl';
+    return isTag ? 'escpos-label' : 'escpos';
   }
-  function canvasToMonoRows(canvas, dotW, invertForTspl = false) {
+  function canvasToMonoRows(canvas, dotW, invertForTspl = false, threshold = 185) {
     const dotH = Math.max(1, Math.round(canvas.height * (dotW / Math.max(1, canvas.width))));
     const tmp = document.createElement('canvas');
     tmp.width = dotW; tmp.height = dotH;
@@ -368,9 +504,9 @@
           if (x < dotW) {
             const idx = (y * dotW + x) * 4;
             const luma = (299 * img[idx] + 587 * img[idx + 1] + 114 * img[idx + 2]) / 1000;
-            isDark = luma < 180;
+            isDark = luma < threshold;
           }
-          // TSPL BITMAP: 0 = black dot, 1 = white; ESC/POS & CPCL: 1 = black dot, 0 = white
+          // TSPL BITMAP: 0 = black dot, 1 = white; ESC/POS, DeTong, CPCL & ZPL: 1 = black dot, 0 = white
           if (invertForTspl ? !isDark : isDark) byte |= (0x80 >> bit);
         }
         data[ptr++] = byte;
@@ -388,15 +524,91 @@
     out.set(footer, header.length + data.length);
     return out;
   }
-  function buildTsplBytes(canvas, wMm, hMm) {
-    const dotW = Math.max(160, Math.floor((wMm * 8) / 8) * 8);
+  function buildEscPosLabelBytes(canvas, wMm, hMm, opts = {}) {
+    const dotW = Math.max(120, Math.floor((wMm * 8) / 8) * 8);
+    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false);
+    const media = String(opts.mediaType || 'gap');
+    const header = new Uint8Array([0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, rowBytes & 0xFF, (rowBytes >> 8) & 0xFF, dotH & 0xFF, (dotH >> 8) & 0xFF]);
+    // Gap/blackmark label mode uses GS FF (0x1D 0x0C) to stop cleanly at the next label gap without wasting blank tags!
+    const footer = media === 'continuous'
+      ? new Uint8Array([0x1B, 0x4A, 28])
+      : new Uint8Array([0x1D, 0x0C]);
+    const out = new Uint8Array(header.length + data.length + footer.length);
+    out.set(header, 0);
+    out.set(data, header.length);
+    out.set(footer, header.length + data.length);
+    return out;
+  }
+  function dtEncodeShort(v) {
+    return v >= 192 ? [((v >>> 8) | 0xC0) & 0xFF, v & 0xFF] : [v & 0xFF];
+  }
+  function dtBuildCmd(cmd, dataArr) {
+    const d = Array.isArray(dataArr) ? dataArr : [];
+    const packet = [0x1F, cmd & 0xFF, ...dtEncodeShort(d.length), ...d];
+    let sum = 0;
+    for (let i = 1; i < packet.length; i++) sum += packet[i] & 0xFF;
+    packet.push((~sum) & 0xFF);
+    return packet;
+  }
+  function buildDetongBytes(canvas, wMm, hMm, opts = {}) {
+    const dotW = Math.max(120, Math.floor((wMm * 8) / 8) * 8);
+    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, 192);
+    const media = String(opts.mediaType || 'gap');
+    const paperType = media === 'continuous' ? 0 : (media === 'blackmark' ? 2 : 1);
+    const density = Math.max(1, Math.min(15, Math.round(Number(opts.darkness ?? 10) || 10)));
+    const gapMm = Math.max(0, Math.min(10, Math.round(Number(opts.gapMm ?? 2) || 2)));
+    const cmds = [];
+    // Configure media type, darkness & gap spacing per DothanTech / Seznik LD0801 LPAPI protocol
+    cmds.push(...dtBuildCmd(0x42, [paperType]));
+    cmds.push(...dtBuildCmd(0x43, [density]));
+    if (paperType === 1) cmds.push(...dtBuildCmd(0x45, [gapMm]));
+    const pageKey = (Date.now() & 0xFFFF);
+    cmds.push(...dtBuildCmd(0x20, [(pageKey >> 8) & 0xFF, pageKey & 0xFF, 0, 0, 0, 0, 0, 0]));
+    cmds.push(...dtBuildCmd(0x27, [...dtEncodeShort(rowBytes), 1]));
+    let lastRow = null, lastKey = '', repeat = 0;
+    const flushRow = () => {
+      if (!lastRow) return;
+      let offset = 0;
+      while (offset < lastRow.length && lastRow[offset] === 0) offset++;
+      const trimmed = lastRow.slice(offset);
+      cmds.push(...dtBuildCmd(0x21, [...dtEncodeShort(repeat - 1), ...dtEncodeShort(offset), ...trimmed]));
+    };
+    for (let y = 0; y < dotH; y++) {
+      const row = [];
+      const base = y * rowBytes;
+      for (let bx = 0; bx < rowBytes; bx++) row.push(data[base + bx]);
+      const key = row.join(',');
+      if (key === lastKey) {
+        repeat++;
+      } else {
+        flushRow();
+        lastRow = row;
+        lastKey = key;
+        repeat = 1;
+      }
+    }
+    flushRow();
+    cmds.push(...dtBuildCmd(0x28, []));
+    return new Uint8Array(cmds);
+  }
+  function buildTsplBytes(canvas, wMm, hMm, opts = {}) {
+    const dotW = Math.max(120, Math.floor((wMm * 8) / 8) * 8);
     const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, true);
+    const media = String(opts.mediaType || 'gap');
+    const gapMm = Math.max(0, Math.min(10, Number(opts.gapMm ?? 2) || 2));
+    const density = Math.max(1, Math.min(15, Math.round(Number(opts.darkness ?? 10) || 10)));
+    const gapCmd = media === 'continuous'
+      ? 'GAP 0 mm,0 mm\r\n'
+      : (media === 'blackmark' ? ('BLINE ' + gapMm + ' mm,0 mm\r\n') : ('GAP ' + gapMm + ' mm,0 mm\r\n'));
     const enc = new TextEncoder();
     const head = enc.encode(
       'SIZE ' + wMm + ' mm,' + hMm + ' mm\r\n'
-      + 'GAP 2 mm,0 mm\r\n'
-      + 'DIRECTION 1\r\n'
-      + 'DENSITY 10\r\n'
+      + gapCmd
+      + 'SPEED 3\r\n'
+      + 'DENSITY ' + density + '\r\n'
+      + 'DIRECTION 1,0\r\n'
+      + 'REFERENCE 0,0\r\n'
+      + 'SET TEAR ON\r\n'
       + 'CLS\r\n'
       + 'BITMAP 0,0,' + rowBytes + ',' + dotH + ',0,'
     );
@@ -407,22 +619,45 @@
     out.set(tail, head.length + data.length);
     return out;
   }
-  function buildCpclBytes(canvas, wMm, hMm) {
-    const dotW = Math.max(160, Math.floor((wMm * 8) / 8) * 8);
+  function buildCpclBytes(canvas, wMm, hMm, opts = {}) {
+    const dotW = Math.max(120, Math.floor((wMm * 8) / 8) * 8);
     const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false);
     let hex = '';
     for (let i = 0; i < data.length; i++) hex += data[i].toString(16).padStart(2, '0').toUpperCase();
-    const cmd = '! 0 200 200 ' + (dotH + 16) + ' 1\r\nPAGE-WIDTH ' + dotW + '\r\nEG ' + rowBytes + ' ' + dotH + ' 0 0 ' + hex + '\r\nGAP-SENSE\r\nFORM\r\nPRINT\r\n';
+    const media = String(opts.mediaType || 'gap');
+    const sense = media === 'continuous' ? '' : 'GAP-SENSE\r\nFORM\r\n';
+    const cmd = '! 0 200 200 ' + dotH + ' 1\r\nPAGE-WIDTH ' + dotW + '\r\nEG ' + rowBytes + ' ' + dotH + ' 0 0 ' + hex + '\r\n' + sense + 'PRINT\r\n';
     return new TextEncoder().encode(cmd);
+  }
+  function buildZplBytes(canvas, wMm, hMm, opts = {}) {
+    const dotW = Math.max(120, Math.floor((wMm * 8) / 8) * 8);
+    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false);
+    let hex = '';
+    for (let i = 0; i < data.length; i++) hex += data[i].toString(16).padStart(2, '0').toUpperCase();
+    const total = data.length;
+    const zplDark = Math.max(5, Math.min(30, Math.round((Number(opts.darkness ?? 10) || 10) * 2)));
+    const cmd = '^XA^PW' + dotW + '^LL' + dotH + '^SD' + zplDark + '^FO0,0^GFA,' + total + ',' + total + ',' + rowBytes + ',' + hex + '^FS^PQ1^XZ\r\n';
+    return new TextEncoder().encode(cmd);
+  }
+  function buildTagProtocolBytes(proto, canvas, wMm, hMm, opts = {}, isLast = true) {
+    if (proto === 'detong') return buildDetongBytes(canvas, wMm, hMm, opts);
+    if (proto === 'tspl') return buildTsplBytes(canvas, wMm, hMm, opts);
+    if (proto === 'cpcl') return buildCpclBytes(canvas, wMm, hMm, opts);
+    if (proto === 'zpl') return buildZplBytes(canvas, wMm, hMm, opts);
+    if (proto === 'escpos') return buildEscPosBytes(canvas, Math.max(120, Math.floor((wMm * 8) / 8) * 8), isLast);
+    return buildEscPosLabelBytes(canvas, wMm, hMm, opts);
   }
   function resolveActiveBtTarget(explicitName, explicitPort) {
     const pref = getDevicePrinterPref();
+    const tagCfg = getTagLabelConfig();
     const sizeRoutes = pref?.sizeRoutes || {};
-    const btRoute = Object.values(sizeRoutes).find(r => r && r.channel === 'bluetooth' && (!explicitName || r.printerName === explicitName))
+    const tagRoute = sizeRoutes['Tag'] && sizeRoutes['Tag'].channel === 'bluetooth' ? sizeRoutes['Tag'] : null;
+    const btRoute = (explicitName && Object.values(sizeRoutes).find(r => r && r.channel === 'bluetooth' && r.printerName === explicitName))
+      || tagRoute
       || Object.values(sizeRoutes).find(r => r && r.channel === 'bluetooth') || null;
     const name = explicitName || btRoute?.printerName || (_btDevice?.name) || pref?.printerName || '';
     const port = explicitPort || btRoute?.port || pref?.port || '';
-    return { name, port, protocol: pref?.btProtocol || 'auto' };
+    return { name, port, protocol: tagCfg.protocol || pref?.btProtocol || 'auto' };
   }
   async function sendBytesToBluetoothTarget(u8, explicitName, explicitPort) {
     const tgt = resolveActiveBtTarget(explicitName, explicitPort);
@@ -434,14 +669,18 @@
     if (/^COM\d{1,3}$/i.test(String(tgt.port || '').trim())) {
       return await printRawWindowsBtCom(tgt.port.trim().toUpperCase(), u8);
     }
-    // 3. Chrome Web Bluetooth BLE
+    // 3. Chrome Web Bluetooth BLE (safe paced chunking prevents buffer overflow & blank label waste!)
     if (_btChar && _btDevice?.gatt?.connected) {
-      const CHUNK = 120;
+      const useNoResp = !!_btChar.properties.writeWithoutResponse && !_btChar.properties.write;
+      const CHUNK = useNoResp ? 80 : 120;
+      const DELAY = useNoResp ? 14 : 8;
       for (let off = 0; off < u8.length; off += CHUNK) {
-        const slice = u8.slice(off, off + CHUNK);
-        if (_btChar.properties.writeWithoutResponse) await _btChar.writeValueWithoutResponse(slice);
+        const slice = u8.slice(off, Math.min(off + CHUNK, u8.length));
+        if (useNoResp) await _btChar.writeValueWithoutResponse(slice);
         else await _btChar.writeValue(slice);
+        if (off + CHUNK < u8.length) await new Promise(r => setTimeout(r, DELAY));
       }
+      await new Promise(r => setTimeout(r, 120));
       return { ok: true, message: 'Printed via Web Bluetooth (' + (_btDevice.name || 'BLE') + ')' };
     }
     return { ok: false, error: 'Bluetooth printer not connected. Pair your printer in Settings -> Printer -> Bluetooth.' };
@@ -467,8 +706,8 @@
       return false;
     }
     const SERVICE_UUIDS = [
-      '000018f0-0000-1000-8000-00805f9b34fb',
       '0000ff00-0000-1000-8000-00805f9b34fb',
+      '000018f0-0000-1000-8000-00805f9b34fb',
       '0000ff01-0000-1000-8000-00805f9b34fb',
       '0000fff0-0000-1000-8000-00805f9b34fb',
       '0000fee7-0000-1000-8000-00805f9b34fb',
@@ -476,6 +715,8 @@
       '0000af30-0000-1000-8000-00805f9b34fb',
       '0000ffe0-0000-1000-8000-00805f9b34fb',
       '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+      '49535343-fe7d-4ae5-8fa9-9fafd205e45a',
+      '49535343-8841-43f4-a8d4-ecbe34729bb3',
       'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
       '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
       'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f',
@@ -485,11 +726,16 @@
       const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICE_UUIDS });
       const server = await device.gatt.connect();
       let writable = null;
+      const pickBestWriteChar = (chars) =>
+        chars.find(c => /0000ff02|2af1|ffe1/i.test(String(c.uuid || '')) && (c.properties.write || c.properties.writeWithoutResponse))
+        || chars.find(c => c.properties.write)
+        || chars.find(c => c.properties.writeWithoutResponse)
+        || null;
       for (const suuid of SERVICE_UUIDS) {
         try {
           const svc = await server.getPrimaryService(suuid);
           const chars = await svc.getCharacteristics();
-          writable = chars.find(c => c.properties.writeWithoutResponse || c.properties.write);
+          writable = pickBestWriteChar(chars);
           if (writable) break;
         } catch (_) {}
       }
@@ -498,7 +744,7 @@
           const allSvcs = await server.getPrimaryServices();
           for (const svc of allSvcs) {
             const chars = await svc.getCharacteristics().catch(() => []);
-            writable = chars.find(c => c.properties.writeWithoutResponse || c.properties.write);
+            writable = pickBestWriteChar(chars);
             if (writable) break;
           }
         } catch (_) {}
@@ -521,11 +767,11 @@
     const tgt = resolveActiveBtTarget(explicitName, explicitPort);
     const proto = resolveBtProtocol(tgt.name, tgt.protocol, false);
     const dotW = widthMm <= 60 ? 384 : 576;
-    const bytes = proto === 'tspl'
-      ? buildTsplBytes(canvas, widthMm <= 60 ? 50 : 72, Math.max(25, Math.round((canvas.height / Math.max(1, canvas.width)) * (widthMm <= 60 ? 50 : 72))))
-      : proto === 'cpcl'
-        ? buildCpclBytes(canvas, widthMm <= 60 ? 50 : 72, Math.max(25, Math.round((canvas.height / Math.max(1, canvas.width)) * (widthMm <= 60 ? 50 : 72))))
-        : buildEscPosBytes(canvas, dotW, true);
+    const wMm = widthMm <= 60 ? 50 : 72;
+    const hMm = Math.max(25, Math.round((canvas.height / Math.max(1, canvas.width)) * wMm));
+    const bytes = proto === 'escpos'
+      ? buildEscPosBytes(canvas, dotW, true)
+      : buildTagProtocolBytes(proto, canvas, wMm, hMm, getTagLabelConfig(), true);
     const res = await sendBytesToBluetoothTarget(bytes, tgt.name, tgt.port);
     return !!res?.ok;
   }
@@ -617,9 +863,9 @@
         port: String(parsed?.port || ''),
         widthMm: [58, 80].includes(Number(parsed?.widthMm)) ? Number(parsed.widthMm) : 0,
         tagSizePreset: String(parsed?.tagSizePreset || '50x25'),
-        tagWidthMm: Math.max(20, Math.min(100, Number(parsed?.tagWidthMm) || 50)),
-        tagHeightMm: Math.max(15, Math.min(100, Number(parsed?.tagHeightMm) || 25)),
-        btProtocol: ['auto', 'tspl', 'escpos', 'cpcl'].includes(parsed?.btProtocol) ? parsed.btProtocol : 'auto',
+        tagWidthMm: Math.max(15, Math.min(100, Number(parsed?.tagWidthMm) || 50)),
+        tagHeightMm: Math.max(10, Math.min(100, Number(parsed?.tagHeightMm) || 25)),
+        btProtocol: ['auto', 'detong', 'tspl', 'escpos-label', 'cpcl', 'zpl', 'escpos'].includes(parsed?.btProtocol) ? parsed.btProtocol : 'auto',
         sizeRoutesConfigured: !!parsed?.sizeRoutesConfigured,
         sizeRoutes: sanitizeSizeRoutes(parsed?.sizeRoutes)
       };
@@ -641,9 +887,9 @@
         port: String(merged.port || ''),
         widthMm: [58, 80].includes(Number(merged.widthMm)) ? Number(merged.widthMm) : 0,
         tagSizePreset: String(merged.tagSizePreset || '50x25'),
-        tagWidthMm: Math.max(20, Math.min(100, Number(merged.tagWidthMm) || 50)),
-        tagHeightMm: Math.max(15, Math.min(100, Number(merged.tagHeightMm) || 25)),
-        btProtocol: ['auto', 'tspl', 'escpos', 'cpcl'].includes(merged.btProtocol) ? merged.btProtocol : 'auto',
+        tagWidthMm: Math.max(15, Math.min(100, Number(merged.tagWidthMm) || 50)),
+        tagHeightMm: Math.max(10, Math.min(100, Number(merged.tagHeightMm) || 25)),
+        btProtocol: ['auto', 'detong', 'tspl', 'escpos-label', 'cpcl', 'zpl', 'escpos'].includes(merged.btProtocol) ? merged.btProtocol : 'auto',
         sizeRoutesConfigured: !!merged.sizeRoutesConfigured,
         sizeRoutes: sanitizeSizeRoutes(merged.sizeRoutes !== undefined ? merged.sizeRoutes : prev.sizeRoutes)
       };
@@ -690,6 +936,295 @@
     }
     return true;
   }
+  // Pure-JS Code128B 1D Barcode patterns (0..106) for crisp thermal barcode printing with zero external deps
+  const CODE128_PATTERNS = [
+    '212222','222122','222221','121223','121322','131222','122213','122312','132212','221213',
+    '221312','231212','112232','122132','122231','113222','123122','123221','223211','221132',
+    '221231','213212','223112','312131','311222','321122','321221','312212','322112','322211',
+    '212123','212321','232121','111323','131123','131321','112313','132113','132311','211313',
+    '231113','231311','112133','112331','132131','113123','113321','133121','313121','211331',
+    '231131','213113','213311','213131','311123','311321','331121','312113','312311','332111',
+    '314111','221411','431111','111224','111422','121124','121421','141122','141221','112214',
+    '112412','122114','122411','142112','142211','241211','221114','413111','241112','134111',
+    '111242','121142','121241','114212','124112','124211','411212','421112','421211','212141',
+    '214121','412121','111143','111341','131141','114113','114311','411113','411311','113141',
+    '114131','311141','411131','211412','211214','211232','2331112'
+  ];
+  function drawCode128OnCanvas(ctx, rawText, x, y, maxW, barH) {
+    const clean = String(rawText || 'GL-TAG').replace(/[^\x20-\x7E]/g, '').slice(0, 24) || 'GL-TAG';
+    const codes = [104]; // Start B
+    let checksum = 104;
+    for (let i = 0; i < clean.length; i++) {
+      const val = clean.charCodeAt(i) - 32;
+      codes.push(val);
+      checksum += val * (i + 1);
+    }
+    codes.push(checksum % 103);
+    codes.push(106); // Stop
+    const widths = [];
+    let totalModules = 0;
+    codes.forEach(c => {
+      const pat = CODE128_PATTERNS[c] || '212222';
+      for (let j = 0; j < pat.length; j++) {
+        const w = Number(pat[j]);
+        widths.push(w);
+        totalModules += w;
+      }
+    });
+    const modPx = Math.max(1, Math.floor((maxW - 8) / Math.max(1, totalModules)));
+    const actualW = totalModules * modPx;
+    let curX = Math.round(x + Math.max(0, (maxW - actualW) / 2));
+    ctx.fillStyle = '#000000';
+    for (let i = 0; i < widths.length; i++) {
+      const wPx = widths[i] * modPx;
+      if (i % 2 === 0) ctx.fillRect(curX, y, wPx, barH);
+      curX += wPx;
+    }
+    return actualW;
+  }
+  function drawQrDirectOnCanvas(ctx, text, x, y, sizePx) {
+    if (!text || typeof window.QRCode !== 'function') return false;
+    try {
+      const dummy = document.createElement('div');
+      const qr = new window.QRCode(dummy, {
+        text: String(text).trim(),
+        width: sizePx,
+        height: sizePx,
+        colorDark: '#000000',
+        colorLight: '#ffffff',
+        correctLevel: window.QRCode.CorrectLevel.M
+      });
+      const model = qr && qr._oQRCode;
+      if (model) {
+        const count = model.getModuleCount();
+        const padMods = 1;
+        const cell = sizePx / (count + padMods * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x, y, sizePx, sizePx);
+        ctx.fillStyle = '#000000';
+        for (let r = 0; r < count; r++) {
+          for (let c = 0; c < count; c++) {
+            if (model.isDark(r, c)) {
+              ctx.fillRect(
+                Math.floor(x + (c + padMods) * cell),
+                Math.floor(y + (r + padMods) * cell),
+                Math.ceil(cell),
+                Math.ceil(cell)
+              );
+            }
+          }
+        }
+        return true;
+      }
+      const qCan = dummy.querySelector('canvas');
+      if (qCan) { ctx.drawImage(qCan, x, y, sizePx, sizePx); return true; }
+    } catch (_) {}
+    return false;
+  }
+  function buildTagTextLines(t, cfg) {
+    const f = cfg.fields || {};
+    const lines = [];
+    const isSil = t.metalType === 'Silver' || /silver/i.test(String(t.product || ''));
+    if (f.product) {
+      const nm = String(t.printName || t.product || 'Jewellery').trim();
+      if (nm) lines.push({ text: nm, bold: true, lg: true });
+    }
+    const wtParts = [];
+    if (f.grossWeight) wtParts.push('GW:' + (Number(t.grossWeight) || 0).toFixed(3) + 'g');
+    if (f.netWeight) wtParts.push('NW:' + (Number(t.netWeight ?? t.grossWeight) || 0).toFixed(3) + 'g');
+    if (wtParts.length) lines.push({ text: wtParts.join('  '), bold: true });
+    const extraWt = [];
+    if (f.lessWeight && Number(t.lessWeight) > 0) extraWt.push('LW:' + Number(t.lessWeight).toFixed(3) + 'g');
+    if (f.wastage && Number(t.wastage) > 0) extraWt.push('VA:' + Number(t.wastage) + (t.wastageMode === 'grams' ? 'g' : '%'));
+    if (f.makingCharge && Number(t.makingRate) > 0) extraWt.push('MC:' + Math.round(Number(t.makingRate)));
+    if (extraWt.length) lines.push({ text: extraWt.join(' '), bold: false });
+    const meta = [];
+    if (f.metalPurity) meta.push((t.metalType || 'Gold') + (isSil ? '' : (' ' + (Number(t.purity) || 91.6) + '%')));
+    if (f.pieces && Number(t.pieces) > 0) meta.push(Number(t.pieces) + 'pc');
+    if (f.size && t.size) meta.push('Sz:' + String(t.size).trim());
+    if (meta.length) lines.push({ text: meta.join(' · '), bold: false });
+    if (f.huid && t.huid) lines.push({ text: 'HUID:' + String(t.huid).trim(), bold: true });
+    const priceParts = [];
+    if (f.rate && Number(t.rate) > 0) priceParts.push('Rs.' + Math.round(Number(t.rate)) + '/g');
+    if (f.totalAmount && Number(t.totalAmount) > 0) priceParts.push('Amt:Rs.' + Math.round(Number(t.totalAmount)));
+    if (priceParts.length) lines.push({ text: priceParts.join(' · '), bold: true });
+    const misc = [];
+    if (f.model && (t.model || t.reference1)) misc.push(String(t.model || t.reference1).trim());
+    if (f.location && (t.counter || t.tray || t.location)) misc.push(String(t.counter || t.tray || t.location).trim());
+    if (f.tagDate && t.tagDate) misc.push(String(t.tagDate).slice(0, 10));
+    if (misc.length) lines.push({ text: misc.join(' · '), bold: false });
+    if (cfg.footerText) lines.push({ text: String(cfg.footerText).trim(), bold: false });
+    return lines;
+  }
+  function renderTagCanvas(item, cfgOverride) {
+    const cfg = sanitizeTagLabelConfig(Object.assign({}, getTagLabelConfig(), cfgOverride || {}), getDevicePrinterPref());
+    const t = item || {};
+    const wMm = cfg.widthMm;
+    const hMm = cfg.heightMm;
+    const dotW = Math.max(120, Math.floor((wMm * 8) / 8) * 8);
+    const dotH = Math.max(80, Math.round(hMm * 8));
+    const base = document.createElement('canvas');
+    base.width = dotW; base.height = dotH;
+    const ctx = base.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, dotW, dotH);
+    ctx.fillStyle = '#000000';
+    ctx.textBaseline = 'top';
+
+    const f = cfg.fields || {};
+    const shop = String(cfg.shopShortName || (typeof goldleafContext !== 'undefined' ? goldleafContext?.shop_name : window.goldleafContext?.shop_name) || 'GOLDLEAF').trim().toUpperCase();
+    const tagCode = String(t.tagCode || 'GL-1001').trim();
+    const scale = (cfg.fontScale || 100) / 100;
+    const isDumbbell = cfg.layout === 'dumbbell' || (cfg.layout === 'auto' && (wMm / Math.max(1, hMm)) >= 3.2);
+    const lines = buildTagTextLines(t, cfg);
+    const fitText = (txt, maxPx) => {
+      let s = String(txt || '');
+      if (ctx.measureText(s).width <= maxPx) return s;
+      while (s.length > 2 && ctx.measureText(s + '..').width > maxPx) s = s.slice(0, -1);
+      return s;
+    };
+
+    if (isDumbbell) {
+      // Jewellery Rat-Tail / Dumbbell Tag: Printable print area on left ~68% split into 2 fold faces (right ~32% is loop tail)
+      const printW = Math.round(dotW * 0.68);
+      const faceW = Math.floor(printW / 2) - 4;
+      const pad = 4;
+      // Face 1 (Left wing): Shop + Product + Weight + Purity/HUID
+      let cy = pad;
+      const f1Lines = [];
+      if (f.shopName) f1Lines.push({ text: shop, bold: true });
+      lines.slice(0, 4).forEach(l => f1Lines.push(l));
+      const f1Size = Math.max(10, Math.min(18, Math.round(((dotH - pad * 2) / Math.max(2, f1Lines.length)) * 0.82 * scale)));
+      f1Lines.forEach(l => {
+        ctx.font = (l.bold ? 'bold ' : '') + f1Size + 'px Consolas, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(fitText(l.text, faceW - pad * 2), pad, cy);
+        cy += Math.round(f1Size * 1.08);
+      });
+      // Center fold line
+      ctx.fillRect(faceW + 2, 4, 1, dotH - 8);
+      // Face 2 (Right wing): QR / Barcode + Tag Code + extra info
+      const x2 = faceW + 7;
+      if (cfg.codeType === 'qr' || cfg.codeType === 'both') {
+        const qSz = Math.min(dotH - 8, Math.round(faceW * 0.44));
+        drawQrDirectOnCanvas(ctx, tagCode, x2, Math.max(4, Math.floor((dotH - qSz) / 2)), qSz);
+        const tx2 = x2 + qSz + 4;
+        const maxTx2 = Math.max(24, faceW - qSz - 8);
+        let y2 = pad;
+        const f2Size = Math.max(10, Math.min(16, Math.round(dotH * 0.2 * scale)));
+        if (f.tagCode) {
+          ctx.font = 'bold ' + f2Size + 'px Consolas, monospace';
+          ctx.fillText(fitText(tagCode, maxTx2), tx2, y2);
+          y2 += Math.round(f2Size * 1.15);
+        }
+        lines.slice(1, 4).forEach(l => {
+          if (y2 + f2Size > dotH - 2) return;
+          ctx.font = (l.bold ? 'bold ' : '') + Math.max(9, f2Size - 1) + 'px Consolas, monospace';
+          ctx.fillText(fitText(l.text, maxTx2), tx2, y2);
+          y2 += Math.round(f2Size * 1.1);
+        });
+      } else if (cfg.codeType === 'barcode') {
+        const bH = Math.max(24, Math.round(dotH * 0.56));
+        drawCode128OnCanvas(ctx, tagCode, x2, 4, faceW - 6, bH);
+        if (f.tagCode) {
+          const f2Size = Math.max(10, Math.round(dotH * 0.22 * scale));
+          ctx.font = 'bold ' + f2Size + 'px Consolas, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(fitText(tagCode, faceW - 6), x2 + Math.floor((faceW - 6) / 2), bH + 6);
+          ctx.textAlign = 'left';
+        }
+      } else {
+        let y2 = pad;
+        const f2Size = Math.max(10, Math.round(dotH * 0.22 * scale));
+        if (f.tagCode) {
+          ctx.font = 'bold ' + f2Size + 'px Consolas, monospace';
+          ctx.fillText(fitText(tagCode, faceW - 6), x2, y2);
+          y2 += Math.round(f2Size * 1.15);
+        }
+        lines.slice(2, 5).forEach(l => {
+          if (y2 + f2Size > dotH - 2) return;
+          ctx.font = (l.bold ? 'bold ' : '') + Math.max(9, f2Size - 1) + 'px Consolas, monospace';
+          ctx.fillText(fitText(l.text, faceW - 6), x2, y2);
+          y2 += Math.round(f2Size * 1.1);
+        });
+      }
+    } else {
+      // Standard Rectangular Label Layout
+      const pad = Math.max(5, Math.round(Math.min(dotW, dotH) * 0.032));
+      let bodyTop = pad;
+      if (f.shopName || f.tagCode) {
+        const headFont = Math.max(12, Math.min(24, Math.round(dotH * 0.125 * scale)));
+        ctx.font = 'bold ' + headFont + 'px Consolas, monospace';
+        if (f.shopName && f.tagCode) {
+          ctx.textAlign = 'left';
+          ctx.fillText(fitText(shop, Math.round((dotW - pad * 2) * 0.56)), pad, pad);
+          ctx.textAlign = 'right';
+          ctx.fillText(fitText(tagCode, Math.round((dotW - pad * 2) * 0.42)), dotW - pad, pad);
+        } else if (f.shopName) {
+          ctx.textAlign = 'left';
+          ctx.fillText(fitText(shop, dotW - pad * 2), pad, pad);
+        } else {
+          ctx.textAlign = 'left';
+          ctx.fillText(fitText(tagCode, dotW - pad * 2), pad, pad);
+        }
+        ctx.textAlign = 'left';
+        bodyTop = pad + headFont + 4;
+        ctx.fillRect(pad, bodyTop, dotW - pad * 2, 2);
+        bodyTop += 5;
+      }
+
+      let bodyBottom = dotH - pad;
+      if (cfg.codeType === 'barcode' || cfg.codeType === 'both') {
+        const barH = Math.max(26, Math.round((bodyBottom - bodyTop) * (cfg.codeType === 'both' ? 0.28 : 0.34)));
+        const barY = bodyBottom - barH;
+        drawCode128OnCanvas(ctx, tagCode, pad, barY, dotW - pad * 2, barH);
+        bodyBottom = barY - 4;
+      }
+
+      const availH = Math.max(28, bodyBottom - bodyTop);
+      let textX = pad;
+      if (cfg.codeType === 'qr' || cfg.codeType === 'both') {
+        const qrSize = Math.max(44, Math.min(availH - 2, Math.round(dotW * 0.35)));
+        const qrY = bodyTop + Math.max(0, Math.floor((availH - qrSize) / 2));
+        drawQrDirectOnCanvas(ctx, tagCode, pad, qrY, qrSize);
+        textX = pad + qrSize + 8;
+      }
+
+      const textMaxW = Math.max(40, dotW - textX - pad);
+      const lineCount = Math.max(1, lines.length);
+      const stepY = Math.floor(availH / lineCount);
+      const baseFont = Math.max(11, Math.min(26, Math.round(Math.min(stepY * 0.82, dotH * 0.14) * scale)));
+      let cy = bodyTop + Math.max(0, Math.floor((availH - lineCount * Math.round(baseFont * 1.15)) / 2));
+      ctx.textAlign = 'left';
+      lines.forEach(l => {
+        if (cy + 8 > bodyBottom) return;
+        const sz = l.lg ? Math.min(28, Math.round(baseFont * 1.08)) : baseFont;
+        ctx.font = (l.bold ? 'bold ' : '') + sz + 'px Consolas, monospace';
+        ctx.fillText(fitText(l.text, textMaxW), textX, cy);
+        cy += Math.round(sz * 1.15);
+      });
+    }
+
+    // Apply Offset X/Y (mm) & Rotation (0/90/180/270)
+    const ox = Math.round((cfg.offsetXMm || 0) * 8);
+    const oy = Math.round((cfg.offsetYMm || 0) * 8);
+    const rot = Number(cfg.rotation) || 0;
+    if (ox === 0 && oy === 0 && rot === 0) return base;
+    const out = document.createElement('canvas');
+    const swap = rot === 90 || rot === 270;
+    out.width = swap ? dotH : dotW;
+    out.height = swap ? dotW : dotH;
+    const octx = out.getContext('2d');
+    octx.fillStyle = '#ffffff';
+    octx.fillRect(0, 0, out.width, out.height);
+    octx.save();
+    octx.translate(out.width / 2 + ox, out.height / 2 + oy);
+    octx.rotate((rot * Math.PI) / 180);
+    octx.drawImage(base, -dotW / 2, -dotH / 2);
+    octx.restore();
+    return out;
+  }
+
   async function printTagsOverBluetooth(items, tagOpts = {}) {
     if (!Array.isArray(items) || !items.length) return { ok: false, error: 'No tags to print.' };
     const tgt = resolveActiveBtTarget(tagOpts.printerName || '', tagOpts.port || '');
@@ -700,71 +1235,35 @@
       const ok = await connectBluetoothPrinter();
       if (!ok) return { ok: false, error: 'Bluetooth printer not paired or disconnected. Open Settings -> Printer -> Bluetooth.' };
     }
-    const pref = getDevicePrinterPref();
-    const wMm = Math.max(20, Math.min(100, Number(tagOpts.widthMm || pref.tagWidthMm) || 50));
-    const hMm = Math.max(15, Math.min(100, Number(tagOpts.heightMm || pref.tagHeightMm) || 25));
-    const dotW = Math.max(160, Math.floor((wMm * 8) / 8) * 8);
-    const dotH = Math.max(120, Math.round(hMm * 8));
-    const proto = resolveBtProtocol(tgt.name, pref.btProtocol, true);
-    const shop = String((typeof goldleafContext !== 'undefined' ? goldleafContext?.shop_name : window.goldleafContext?.shop_name) || 'GOLDLEAF').toUpperCase();
+    const cfg = sanitizeTagLabelConfig(Object.assign({}, getTagLabelConfig(), tagOpts || {}), getDevicePrinterPref());
+    const wMm = cfg.widthMm;
+    const hMm = cfg.heightMm;
+    const swap = cfg.rotation === 90 || cfg.rotation === 270;
+    const physW = swap ? hMm : wMm;
+    const physH = swap ? wMm : hMm;
+    const proto = resolveBtProtocol(tgt.name, cfg.protocol, true);
     try {
       notify('Printing ' + items.length + ' tag(s) (' + wMm + '×' + hMm + 'mm · ' + proto.toUpperCase() + ') on ' + (tgt.name || 'Bluetooth Printer') + '…');
       for (let i = 0; i < items.length; i++) {
-        const t = items[i] || {};
-        const c = document.createElement('canvas');
-        c.width = dotW; c.height = dotH;
-        const ctx = c.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, dotW, dotH);
-        ctx.fillStyle = '#000000';
-        const pad = 8;
-        const headH = Math.max(24, Math.round(dotH * 0.19));
-        ctx.font = 'bold ' + Math.max(14, Math.round(headH * 0.68)) + 'px Consolas, monospace';
-        ctx.textAlign = 'left';
-        ctx.fillText(shop.slice(0, Math.floor(dotW / 14)), pad, headH - 4);
-        ctx.textAlign = 'right';
-        ctx.fillText(String(t.tagCode || ''), dotW - pad, headH - 4);
-        ctx.fillRect(pad, headH, dotW - pad * 2, 2);
-        const qrSize = Math.min(dotH - headH - pad * 2 - 4, Math.round(dotW * 0.36));
-        const qrX = pad, qrY = headH + 6;
-        try {
-          if (typeof window.QRCode === 'function') {
-            const qBox = document.createElement('div');
-            qBox.style.cssText = 'position:fixed;left:-9999px;top:-9999px';
-            document.body.appendChild(qBox);
-            new window.QRCode(qBox, { text: String(t.tagCode || 'GL-TAG'), width: qrSize, height: qrSize, colorDark: '#000000', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M });
-            const qCan = qBox.querySelector('canvas');
-            if (qCan) ctx.drawImage(qCan, qrX, qrY, qrSize, qrSize);
-            qBox.remove();
-          }
-        } catch (_) {}
-        const tx = qrX + qrSize + 10;
-        const isSil = t.metalType === 'Silver' || /silver/i.test(String(t.product || ''));
-        const fSz = Math.max(14, Math.round((dotH - headH) * 0.16));
-        ctx.textAlign = 'left';
-        ctx.font = 'bold ' + (fSz + 2) + 'px Consolas, monospace';
-        ctx.fillText(String(t.printName || t.product || 'Jewellery').slice(0, 18), tx, qrY + fSz + 2);
-        ctx.font = 'bold ' + fSz + 'px Consolas, monospace';
-        const gw = (Number(t.grossWeight) || 0).toFixed(3);
-        const nw = (Number(t.netWeight ?? t.grossWeight) || 0).toFixed(3);
-        ctx.fillText('GW:' + gw + 'g  NW:' + nw + 'g', tx, qrY + fSz * 2 + 8);
-        const metaLine = (t.metalType || 'Gold') + (isSil ? '' : (' ' + (Number(t.purity) || 92) + '%')) + (Number(t.pieces) > 1 ? (' · ' + t.pieces + 'pcs') : '') + (t.size ? (' · Sz:' + t.size) : '');
-        ctx.font = Math.max(13, fSz - 1) + 'px Consolas, monospace';
-        ctx.fillText(metaLine.slice(0, 22), tx, qrY + fSz * 3 + 14);
-        if (t.huid) ctx.fillText('HUID: ' + String(t.huid).slice(0, 14), tx, qrY + fSz * 4 + 18);
-        else if (Number(t.rate) > 0) ctx.fillText('Rs.' + Math.round(Number(t.rate)) + '/g', tx, qrY + fSz * 4 + 18);
-        const bytes = proto === 'tspl' ? buildTsplBytes(c, wMm, hMm) : (proto === 'cpcl' ? buildCpclBytes(c, wMm, hMm) : buildEscPosBytes(c, dotW, i === items.length - 1));
+        const c = renderTagCanvas(items[i] || {}, cfg);
+        const bytes = buildTagProtocolBytes(proto, c, physW, physH, cfg, i === items.length - 1);
         const res = await sendBytesToBluetoothTarget(bytes, tgt.name, tgt.port);
         if (!res?.ok) return { ok: false, error: res?.error || 'Bluetooth tag print failed.' };
+        if (i + 1 < items.length) await new Promise(r => setTimeout(r, 260));
       }
+      try {
+        if (typeof window.glRecordActivity === 'function') {
+          window.glRecordActivity('Tag Printed (Bluetooth)', items.length + ' tag(s) · ' + wMm + '×' + hMm + 'mm · ' + proto.toUpperCase() + ' on ' + (tgt.name || 'BT Printer'));
+        }
+      } catch (_) {}
       notify('Printed ' + items.length + ' tag(s) (' + wMm + '×' + hMm + 'mm · ' + proto.toUpperCase() + ') on ' + (tgt.name || 'Bluetooth Printer') + '!');
-      return { ok: true, count: items.length };
+      return { ok: true, count: items.length, protocol: proto };
     } catch (err) {
       return { ok: false, error: String(err?.message || err) };
     }
   }
-  async function testBluetoothPrinter(widthMm = 50, shopName = 'Goldleaf ERP', explicitName = '', explicitPort = '') {
-    const pref = getDevicePrinterPref();
+  async function testBluetoothPrinter(widthMm = 50, shopName = 'Goldleaf ERP', explicitName = '', explicitPort = '', cfgOverride = null) {
+    const cfg = sanitizeTagLabelConfig(Object.assign({}, getTagLabelConfig(), cfgOverride || {}), getDevicePrinterPref());
     const tgt = resolveActiveBtTarget(explicitName, explicitPort);
     const hasDirectTarget = (hasNativeAndroidBt() && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(String(tgt.port || '')))
       || /^COM\d{1,3}$/i.test(String(tgt.port || ''))
@@ -774,28 +1273,35 @@
       if (!ok) return { ok: false, error: 'Bluetooth printer not paired or disconnected.' };
     }
     try {
-      const wMm = Math.max(30, Math.min(80, Number(pref.tagWidthMm) || 50));
-      const hMm = Math.max(20, Math.min(60, Number(pref.tagHeightMm) || 25));
-      const proto = resolveBtProtocol(tgt.name, pref.btProtocol, true);
-      const c = document.createElement('canvas');
-      c.width = Math.max(240, Math.floor((wMm * 8) / 8) * 8);
-      c.height = Math.max(160, Math.round(hMm * 8));
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, c.width, c.height);
-      ctx.fillStyle = '#000000';
-      ctx.textAlign = 'center';
-      ctx.font = 'bold 22px Consolas, monospace';
-      ctx.fillText(String(shopName || 'Goldleaf ERP').slice(0, 22), c.width / 2, 34);
-      ctx.fillRect(10, 44, c.width - 20, 2);
-      ctx.font = 'bold 16px Consolas, monospace';
-      ctx.fillText('BT TEST OK (' + proto.toUpperCase() + ')', c.width / 2, 76);
-      ctx.font = '14px Consolas, monospace';
-      ctx.fillText(String(tgt.name || 'Bluetooth').slice(0, 24), c.width / 2, 108);
-      ctx.fillText(new Date().toLocaleTimeString('en-IN'), c.width / 2, 138);
-      const bytes = proto === 'tspl' ? buildTsplBytes(c, wMm, hMm) : (proto === 'cpcl' ? buildCpclBytes(c, wMm, hMm) : buildEscPosBytes(c, c.width, true));
+      const proto = resolveBtProtocol(tgt.name, cfg.protocol, true);
+      const sampleTag = {
+        tagCode: 'GL-TEST-01',
+        product: 'Gold Ring 916',
+        printName: 'Gold Ring 916',
+        metalType: 'Gold',
+        purity: 91.6,
+        grossWeight: 4.25,
+        netWeight: 4.10,
+        lessWeight: 0.15,
+        wastage: 12,
+        wastageMode: 'percent',
+        makingRate: 450,
+        pieces: 1,
+        size: '16',
+        huid: 'AB12CD',
+        rate: 7850,
+        totalAmount: 36500,
+        tagDate: new Date().toISOString().slice(0, 10),
+        counter: 'C1',
+        model: 'TEST-' + proto.toUpperCase()
+      };
+      const c = renderTagCanvas(sampleTag, Object.assign({}, cfg, { shopShortName: cfg.shopShortName || shopName || 'GOLDLEAF' }));
+      const swap = cfg.rotation === 90 || cfg.rotation === 270;
+      const bytes = buildTagProtocolBytes(proto, c, swap ? cfg.heightMm : cfg.widthMm, swap ? cfg.widthMm : cfg.heightMm, cfg, true);
       const res = await sendBytesToBluetoothTarget(bytes, tgt.name, tgt.port);
-      return res?.ok ? { ok: true, message: 'Test printed (' + proto.toUpperCase() + ') on ' + (tgt.name || 'Bluetooth') + '!' } : { ok: false, error: res?.error || 'Failed to print test on Bluetooth printer.' };
+      return res?.ok
+        ? { ok: true, protocol: proto, message: '1 Test Tag printed (' + cfg.widthMm + '×' + cfg.heightMm + 'mm · ' + proto.toUpperCase() + ') on ' + (tgt.name || 'Bluetooth') + '!' }
+        : { ok: false, error: res?.error || 'Failed to print test tag on Bluetooth printer.' };
     } catch (err) {
       return { ok: false, error: String(err?.message || err) };
     }
@@ -1088,6 +1594,11 @@
     hasNativeBluetooth: hasNativeAndroidBt,
     testBluetooth: testBluetoothPrinter,
     printTagsBluetooth: printTagsOverBluetooth,
+    renderTagCanvas,
+    getTagLabelConfig,
+    saveTagLabelConfig,
+    TAG_LABEL_PRESETS,
+    TAG_FIELD_DEFS,
     bluetoothStatus: () => ({ connected: !!(_btChar && _btDevice?.gatt?.connected), name: _btDevice?.name || '', nativeAndroid: hasNativeAndroidBt() }),
     getDevicePrinterPref,
     setDevicePrinterPref,

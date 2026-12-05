@@ -394,7 +394,7 @@ window.rvRenderTagInventoryPanel = function(rows) {
     : '';
 
   return '<section class="panel"><div class="rc-section-title" style="flex-wrap:wrap;gap:8px"><div><h2>Tagging :: Lists (' + filtered.length + ' of ' + rows.length + ' · ' + totPcs + ' pcs · Net ' + rvF(totNet) + ' g)</h2><p class="muted">Search, customize columns, bulk-print QR labels, update status/counter, or click ＋ Create to add tags.</p></div>'
-    + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" id="rvBulkPrintBtn" onclick="rvPrintSelectedTags()">🖨 Print QR (' + rvSelectedTagIds.size + ')</button>' + colPicker + '<button type="button" onclick="rvExportTagsCsv()">Export CSV</button><button type="button" class="primary" onclick="rvToggleTagCreate(true)">＋ Create</button></div></div>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" onclick="window.glOpenTagLabelDesigner&&glOpenTagLabelDesigner()" title="Configure tag label size, fields &amp; Bluetooth protocol (Cloud Synced)" style="border-color:#b88728;font-weight:750">🏷️ Label Setup</button><button type="button" id="rvBulkPrintBtn" onclick="rvPrintSelectedTags()">🖨 Print QR (' + rvSelectedTagIds.size + ')</button>' + colPicker + '<button type="button" onclick="rvExportTagsCsv()">Export CSV</button><button type="button" class="primary" onclick="rvToggleTagCreate(true)">＋ Create</button></div></div>'
     + pendingLotBar
     + bulkBar
     + '<div class="rv-filters">'

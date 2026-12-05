@@ -3430,10 +3430,19 @@
       } else if (['Activities','User Logins','Wrong Login History','Upload History'].includes(active)) {
         let auditLogs = [];
         try { auditLogs = JSON.parse(localStorage.getItem('goldleaf_admin_audit_logs') || '[]'); } catch {}
-        const recentDocs = (db.retailDocuments || []).slice(-20).reverse().map(d => [esc((d.updatedAt || d.createdAt || '').slice(0,16).replace('T',' ')), esc(session?.user?.email || 'owner'), esc(d.kind || 'record'), esc(d.name || d.number || d.tagCode || d.chitNumber || d.id)]);
-        body = '<section class="panel"><h3>' + esc(active) + '</h3>'
+        const actItems = typeof window.glCollectRecentActivities === 'function'
+          ? window.glCollectRecentActivities({ limit: 80, search: rgaState.actSearch || '', category: rgaState.actCat || 'all' })
+          : [];
+        body = '<section class="panel"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px"><h3 style="margin:0">' + esc(active) + (active === 'Activities' ? (' (' + actItems.length + ' latest)') : '') + '</h3>'
+          + (active === 'Activities' ? '<button type="button" onclick="render()" style="min-height:30px;padding:4px 10px;font-size:12px">↻ Refresh Live</button>' : '')
+          + '</div>'
           + (active === 'Activities'
-            ? (recentDocs.length ? table(['Timestamp','User','Module','Record'], recentDocs) : '<p class="empty">No recent activity recorded yet.</p>')
+            ? ('<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">'
+              + '<input type="search" placeholder="Search bill, tag, customer, rate, printer…" value="' + esc(rgaState.actSearch || '') + '" oninput="rgaState.actSearch=this.value;render()" style="flex:1 1 200px;min-height:34px;height:34px;padding:4px 10px">'
+              + '<select onchange="rgaState.actCat=this.value;render()" style="min-height:34px;height:34px;padding:4px 8px">'
+              + [['all','All Modules'],['sales','Sales & Bills'],['estimates','Estimations'],['tags','Tagging & Stock'],['purchases','Purchases & Lots'],['chit','Chit & Loans'],['parties','Customers & Parties'],['settings','Settings & Printers'],['security','Security']].map(([v, lbl]) => '<option value="' + v + '" ' + ((rgaState.actCat || 'all') === v ? 'selected' : '') + '>' + lbl + '</option>').join('')
+              + '</select></div>'
+              + (typeof window.glRenderActivitiesTable === 'function' ? window.glRenderActivitiesTable(actItems, true) : '<p class="empty">No recent activity recorded yet.</p>'))
             : active === 'User Logins'
               ? table(['User','Session','Browser','Status'], [[esc(session?.user?.email || 'owner'), 'Current session', esc(navigator.userAgent.slice(0,48)), '<span class="rco-badge rco-badge-open">Active</span>']])
               : auditLogs.length

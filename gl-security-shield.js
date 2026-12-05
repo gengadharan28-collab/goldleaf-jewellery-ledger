@@ -391,4 +391,24 @@
       };
     }
   } catch (_) {}
+
+  // 11. Android Chrome / PWA Protection Notice: Chrome Web App cannot set Android FLAG_SECURE — guide user to Secure Native APK v6
+  function maybeShowAndroidSecureApkBanner() {
+    try {
+      const ua = String(navigator.userAgent || '');
+      if (!/Android/i.test(ua) || /GoldleafAPK\//i.test(ua) || /; wv\)/i.test(ua)) return;
+      if (!screenProtectionEnabled || !document.body) return;
+      const dismissedAt = Number(localStorage.getItem('gl_android_apk_banner_dismissed') || 0);
+      if (dismissedAt && (Date.now() - dismissedAt) < 12 * 3600 * 1000) return;
+      if (document.getElementById('glAndroidApkSecBanner')) return;
+      const bar = document.createElement('div');
+      bar.id = 'glAndroidApkSecBanner';
+      bar.style.cssText = 'position:fixed;left:8px;right:8px;bottom:10px;z-index:15000;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:11px;background:linear-gradient(135deg,#0f3d28,#145338);color:#fff;border:1.5px solid #d4af37;box-shadow:0 10px 28px rgba(0,0,0,.35);font-size:11.8px;line-height:1.35';
+      bar.innerHTML = '<div style="min-width:0;flex:1"><b>🛡️ Screen Protection Notice:</b> Chrome Web App cannot block Android screenshots/recording. Use the <b>Secure Android APK</b>.</div>'
+        + '<a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33" style="flex:0 0 auto;padding:6px 10px;border-radius:8px;background:#d4af37;color:#0b2419;font-weight:800;font-size:11.5px;text-decoration:none;white-space:nowrap">📲 Get APK v6</a>'
+        + '<button type="button" aria-label="Dismiss" style="flex:0 0 auto;background:transparent;border:0;color:#e2e8f0;font-size:16px;padding:2px 5px;cursor:pointer" onclick="try{localStorage.setItem(\'gl_android_apk_banner_dismissed\',String(Date.now()))}catch(_){};this.parentElement.remove()">✕</button>';
+      document.body.appendChild(bar);
+    } catch (_) {}
+  }
+  window.addEventListener('DOMContentLoaded', () => setTimeout(maybeShowAndroidSecureApkBanner, 2200));
 })();

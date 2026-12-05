@@ -132,7 +132,7 @@ public class MainActivity extends AppCompatActivity {
         s.setAllowContentAccess(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " GoldleafAPK/5");
+        s.setUserAgentString(s.getUserAgentString() + " GoldleafAPK/6");
         webView.addJavascriptInterface(new BiometricBridge(), "GoldleafBiometric");
         webView.addJavascriptInterface(new SecurityBridge(), "GoldleafSecurity");
         webView.addJavascriptInterface(new BluetoothBridge(), "GoldleafBluetooth");
@@ -266,6 +266,12 @@ public class MainActivity extends AppCompatActivity {
         String d = (detail == null ? "" : detail).replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ");
         String js = "window.glReportSecurityEvent && window.glReportSecurityEvent('" + t + "','" + d + "','CRITICAL');";
         webView.post(() -> webView.evaluateJavascript(js, null));
+    }
+
+    @Override
+    public void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        applyNativeSecureFlags(screenProtectionActive);
     }
 
     @Override
@@ -414,13 +420,17 @@ public class MainActivity extends AppCompatActivity {
 
     private static boolean isLikelyPrinterDevice(String name, BluetoothDevice dev) {
         String n = name != null ? name.toLowerCase(Locale.ROOT) : "";
-        if (n.contains("seznik") || n.contains("ld08") || n.contains("print") || n.contains("thermal")
+        if (n.contains("seznik") || n.contains("ld08") || n.contains("detong") || n.contains("dothan")
+            || n.contains("dp2") || n.contains("dp3") || n.contains("dtp") || n.contains("weprint")
+            || n.contains("newyes") || n.contains("print") || n.contains("thermal")
             || n.contains("label") || n.contains("barcode") || n.contains("pos") || n.contains("mtp")
             || n.contains("rpp") || n.contains("xp-") || n.contains("xprinter") || n.contains("rugtek")
             || n.contains("everycom") || n.contains("shreyans") || n.contains("tvs") || n.contains("tsc")
             || n.contains("goojprt") || n.contains("bixolon") || n.contains("niimbot") || n.contains("phomemo")
             || n.contains("munbyn") || n.contains("rongta") || n.contains("zebra") || n.contains("citizen")
-            || n.contains("epson") || n.contains("bt-") || n.contains("pt-") || n.contains("hprt")) {
+            || n.contains("epson") || n.contains("bt-") || n.contains("pt-") || n.contains("hprt")
+            || n.contains("hoin") || n.contains("sunmi") || n.contains("godex") || n.contains("argox")
+            || n.contains("urovo") || n.contains("gprinter")) {
             return true;
         }
         try {
@@ -575,14 +585,14 @@ public class MainActivity extends AppCompatActivity {
                         sock.connect();
                     }
                     OutputStream os = sock.getOutputStream();
-                    int chunk = 512;
+                    int chunk = 256;
                     for (int off = 0; off < payload.length; off += chunk) {
                         int len = Math.min(chunk, payload.length - off);
                         os.write(payload, off, len);
                         os.flush();
-                        Thread.sleep(12);
+                        Thread.sleep(15);
                     }
-                    Thread.sleep(220);
+                    Thread.sleep(260);
                     dispatchBtResult(callbackId, true, "Printed via Bluetooth SPP");
                 } catch (Exception ex) {
                     dispatchBtResult(callbackId, false, ex.getMessage() != null ? ex.getMessage() : "Bluetooth print failed");
