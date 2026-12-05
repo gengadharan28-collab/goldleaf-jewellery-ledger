@@ -2,8 +2,15 @@ package com.goldleaf.erp;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothClass;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothSocket;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.hardware.display.DisplayManager;
@@ -12,6 +19,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
+import android.util.Base64;
 import android.view.Display;
 import android.view.View;
 import android.view.ViewGroup;
@@ -34,17 +43,28 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
 public class MainActivity extends AppCompatActivity {
     private static final String GOLDLEAF_URL = "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/index.html";
     private static final int REQ_PERMS = 101;
+    private static final int REQ_BT_PERMS = 102;
+    private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private WebView webView;
     private View blackoutShield;
     private DisplayManager displayManager;
     private DisplayManager.DisplayListener displayListener;
+    private BroadcastReceiver btDiscoveryReceiver;
+    private final Map<String, String[]> btDiscovered = new LinkedHashMap<>();
     private Object screenCaptureCallbackObj;
     private Object screenRecordingCallbackObj;
     private volatile boolean screenProtectionActive = true;
@@ -112,9 +132,10 @@ public class MainActivity extends AppCompatActivity {
         s.setAllowContentAccess(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " GoldleafAPK/4");
+        s.setUserAgentString(s.getUserAgentString() + " GoldleafAPK/5");
         webView.addJavascriptInterface(new BiometricBridge(), "GoldleafBiometric");
         webView.addJavascriptInterface(new SecurityBridge(), "GoldleafSecurity");
+        webView.addJavascriptInterface(new BluetoothBridge(), "GoldleafBluetooth");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -285,6 +306,12 @@ public class MainActivity extends AppCompatActivity {
                 displayManager.unregisterDisplayListener(displayListener);
             }
         } catch (Exception ignored) {}
+        try {
+            if (btDiscoveryReceiver != null) {
+                unregisterReceiver(btDiscoveryReceiver);
+                btDiscoveryReceiver = null;
+            }
+        } catch (Exception ignored) {}
         super.onDestroy();
     }
 
@@ -353,6 +380,225 @@ public class MainActivity extends AppCompatActivity {
                 ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, REQ_PERMS);
             }
         }
+    }
+
+    private BluetoothAdapter getBtAdapter() {
+        try {
+            BluetoothManager bm = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
+            if (bm != null && bm.getAdapter() != null) return bm.getAdapter();
+        } catch (Exception ignored) {}
+        try {
+            return BluetoothAdapter.getDefaultAdapter();
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    private boolean hasBtConnectPerm() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
+        }
+        return true;
+    }
+
+    private boolean hasBtScanPerm() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED;
+        }
+        return true;
+    }
+
+    private static String escJson(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ").replace("\r", " ");
+    }
+
+    private static boolean isLikelyPrinterDevice(String name, BluetoothDevice dev) {
+        String n = name != null ? name.toLowerCase(Locale.ROOT) : "";
+        if (n.contains("seznik") || n.contains("ld08") || n.contains("print") || n.contains("thermal")
+            || n.contains("label") || n.contains("barcode") || n.contains("pos") || n.contains("mtp")
+            || n.contains("rpp") || n.contains("xp-") || n.contains("xprinter") || n.contains("rugtek")
+            || n.contains("everycom") || n.contains("shreyans") || n.contains("tvs") || n.contains("tsc")
+            || n.contains("goojprt") || n.contains("bixolon") || n.contains("niimbot") || n.contains("phomemo")
+            || n.contains("munbyn") || n.contains("rongta") || n.contains("zebra") || n.contains("citizen")
+            || n.contains("epson") || n.contains("bt-") || n.contains("pt-") || n.contains("hprt")) {
+            return true;
+        }
+        try {
+            BluetoothClass bc = dev != null ? dev.getBluetoothClass() : null;
+            if (bc != null && bc.getMajorDeviceClass() == BluetoothClass.Device.Major.IMAGING) return true;
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    private class BluetoothBridge {
+        @JavascriptInterface
+        public boolean isSupported() {
+            return getBtAdapter() != null;
+        }
+
+        @JavascriptInterface
+        public boolean isEnabled() {
+            BluetoothAdapter ad = getBtAdapter();
+            return ad != null && ad.isEnabled();
+        }
+
+        @JavascriptInterface
+        public boolean hasPermission() {
+            return hasBtConnectPerm();
+        }
+
+        @JavascriptInterface
+        public void requestPermissions() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    ActivityCompat.requestPermissions(MainActivity.this, new String[]{
+                        Manifest.permission.BLUETOOTH_CONNECT,
+                        Manifest.permission.BLUETOOTH_SCAN
+                    }, REQ_BT_PERMS);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openBluetoothSettings() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @SuppressLint("MissingPermission")
+        @JavascriptInterface
+        public String listDevicesJson() {
+            BluetoothAdapter ad = getBtAdapter();
+            if (ad == null) return "{\"ok\":false,\"error\":\"NO_ADAPTER\",\"devices\":[]}";
+            if (!hasBtConnectPerm()) return "{\"ok\":false,\"error\":\"NO_PERMISSION\",\"devices\":[]}";
+            if (!ad.isEnabled()) return "{\"ok\":false,\"error\":\"BT_OFF\",\"devices\":[]}";
+            StringBuilder sb = new StringBuilder();
+            sb.append("{\"ok\":true,\"devices\":[");
+            boolean first = true;
+            Map<String, Boolean> seen = new LinkedHashMap<>();
+            try {
+                Set<BluetoothDevice> bonded = ad.getBondedDevices();
+                if (bonded != null) {
+                    for (BluetoothDevice d : bonded) {
+                        if (d == null || d.getAddress() == null) continue;
+                        String addr = d.getAddress();
+                        String nm = d.getName() != null && !d.getName().trim().isEmpty() ? d.getName().trim() : ("BT-" + addr);
+                        boolean likely = isLikelyPrinterDevice(nm, d);
+                        seen.put(addr, true);
+                        if (!first) sb.append(",");
+                        first = false;
+                        sb.append("{\"name\":\"").append(escJson(nm)).append("\",\"address\":\"").append(escJson(addr))
+                          .append("\",\"paired\":true,\"isPrinter\":").append(likely ? "true" : "false").append("}");
+                    }
+                }
+            } catch (Exception ignored) {}
+            synchronized (btDiscovered) {
+                for (Map.Entry<String, String[]> en : btDiscovered.entrySet()) {
+                    String addr = en.getKey();
+                    if (seen.containsKey(addr)) continue;
+                    String[] info = en.getValue();
+                    if (!first) sb.append(",");
+                    first = false;
+                    sb.append("{\"name\":\"").append(escJson(info[0])).append("\",\"address\":\"").append(escJson(addr))
+                      .append("\",\"paired\":false,\"isPrinter\":").append("1".equals(info[1]) ? "true" : "false").append("}");
+                }
+            }
+            sb.append("]}");
+            return sb.toString();
+        }
+
+        @SuppressLint("MissingPermission")
+        @JavascriptInterface
+        public boolean startDiscovery() {
+            BluetoothAdapter ad = getBtAdapter();
+            if (ad == null || !ad.isEnabled() || !hasBtConnectPerm() || !hasBtScanPerm()) {
+                requestPermissions();
+                return false;
+            }
+            runOnUiThread(() -> {
+                try {
+                    if (btDiscoveryReceiver == null) {
+                        btDiscoveryReceiver = new BroadcastReceiver() {
+                            @Override
+                            public void onReceive(Context context, Intent intent) {
+                                String action = intent != null ? intent.getAction() : "";
+                                if (BluetoothDevice.ACTION_FOUND.equals(action)) {
+                                    BluetoothDevice dev = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+                                    if (dev != null && dev.getAddress() != null) {
+                                        String nm = null;
+                                        try { nm = dev.getName(); } catch (Exception ignored) {}
+                                        if (nm == null || nm.trim().isEmpty()) return;
+                                        boolean likely = isLikelyPrinterDevice(nm, dev);
+                                        synchronized (btDiscovered) {
+                                            btDiscovered.put(dev.getAddress(), new String[]{ nm.trim(), likely ? "1" : "0" });
+                                        }
+                                        if (webView != null) {
+                                            webView.post(() -> webView.evaluateJavascript("window.__glNativeBtFound && window.__glNativeBtFound();", null));
+                                        }
+                                    }
+                                }
+                            }
+                        };
+                        IntentFilter f = new IntentFilter(BluetoothDevice.ACTION_FOUND);
+                        f.addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED);
+                        registerReceiver(btDiscoveryReceiver, f);
+                    }
+                    if (ad.isDiscovering()) ad.cancelDiscovery();
+                    ad.startDiscovery();
+                } catch (Exception ignored) {}
+            });
+            return true;
+        }
+
+        @SuppressLint("MissingPermission")
+        @JavascriptInterface
+        public void printBase64(final String address, final String base64Data, final String callbackId) {
+            new Thread(() -> {
+                BluetoothSocket sock = null;
+                try {
+                    BluetoothAdapter ad = getBtAdapter();
+                    if (ad == null) { dispatchBtResult(callbackId, false, "Bluetooth not available"); return; }
+                    if (!hasBtConnectPerm()) { dispatchBtResult(callbackId, false, "Grant Nearby Devices permission"); return; }
+                    if (!ad.isEnabled()) { dispatchBtResult(callbackId, false, "Turn ON Bluetooth on phone"); return; }
+                    if (ad.isDiscovering()) { try { ad.cancelDiscovery(); } catch (Exception ignored) {} }
+                    BluetoothDevice dev = ad.getRemoteDevice(address);
+                    byte[] payload = Base64.decode(base64Data, Base64.DEFAULT);
+                    try {
+                        sock = dev.createRfcommSocketToServiceRecord(SPP_UUID);
+                        sock.connect();
+                    } catch (Exception primaryEx) {
+                        if (sock != null) { try { sock.close(); } catch (Exception ignored) {} }
+                        sock = dev.createInsecureRfcommSocketToServiceRecord(SPP_UUID);
+                        sock.connect();
+                    }
+                    OutputStream os = sock.getOutputStream();
+                    int chunk = 512;
+                    for (int off = 0; off < payload.length; off += chunk) {
+                        int len = Math.min(chunk, payload.length - off);
+                        os.write(payload, off, len);
+                        os.flush();
+                        Thread.sleep(12);
+                    }
+                    Thread.sleep(220);
+                    dispatchBtResult(callbackId, true, "Printed via Bluetooth SPP");
+                } catch (Exception ex) {
+                    dispatchBtResult(callbackId, false, ex.getMessage() != null ? ex.getMessage() : "Bluetooth print failed");
+                } finally {
+                    if (sock != null) { try { sock.close(); } catch (Exception ignored) {} }
+                }
+            }).start();
+        }
+    }
+
+    private void dispatchBtResult(final String callbackId, final boolean ok, final String message) {
+        if (webView == null) return;
+        final String escId = (callbackId == null ? "" : callbackId).replace("\\", "\\\\").replace("'", "\\'");
+        final String escMsg = (message == null ? "" : message).replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ").replace("\r", " ");
+        final String js = "window.__glNativeBtCallback && window.__glNativeBtCallback('" + escId + "', " + (ok ? "true" : "false") + ", '" + escMsg + "');";
+        webView.post(() -> webView.evaluateJavascript(js, null));
     }
 
     private class SecurityBridge {

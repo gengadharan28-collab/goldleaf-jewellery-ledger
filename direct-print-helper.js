@@ -277,16 +277,209 @@
     return canvas.toDataURL('image/png');
   }
 
+  window._glNativeBtPending = window._glNativeBtPending || {};
+  window.__glNativeBtCallback = function (cbId, ok, msg) {
+    const fn = window._glNativeBtPending && window._glNativeBtPending[cbId];
+    if (fn) {
+      delete window._glNativeBtPending[cbId];
+      fn({ ok: !!ok, message: String(msg || '') });
+    }
+  };
+  function u8ToBase64(u8) {
+    let bin = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < u8.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, u8.subarray(i, Math.min(i + chunk, u8.length)));
+    }
+    return btoa(bin);
+  }
+  function hasNativeAndroidBt() {
+    return !!(window.GoldleafBluetooth && typeof window.GoldleafBluetooth.listDevicesJson === 'function');
+  }
+  function listNativeAndroidBtDevices() {
+    if (!hasNativeAndroidBt()) return { ok: false, error: 'NO_BRIDGE', devices: [] };
+    try {
+      const raw = window.GoldleafBluetooth.listDevicesJson();
+      const parsed = JSON.parse(raw || '{}');
+      return { ok: !!parsed.ok, error: parsed.error || '', devices: Array.isArray(parsed.devices) ? parsed.devices : [] };
+    } catch (e) {
+      return { ok: false, error: String(e?.message || e), devices: [] };
+    }
+  }
+  function printRawNativeAndroidBt(macAddress, u8) {
+    return new Promise((resolve) => {
+      if (!hasNativeAndroidBt()) { resolve({ ok: false, error: 'Android App v5 required for native Classic Bluetooth.' }); return; }
+      const cbId = 'bt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+      window._glNativeBtPending[cbId] = (r) => resolve({ ok: !!r.ok, error: r.ok ? '' : (r.message || 'Bluetooth print failed'), message: r.message || '' });
+      try {
+        window.GoldleafBluetooth.printBase64(String(macAddress || ''), u8ToBase64(u8), cbId);
+      } catch (e) {
+        delete window._glNativeBtPending[cbId];
+        resolve({ ok: false, error: String(e?.message || e) });
+      }
+    });
+  }
+  async function printRawWindowsBtCom(comPort, u8) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 14000);
+    try {
+      const res = await fetch(HELPER + '/bt-print', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        signal: ctl.signal,
+        body: JSON.stringify({ port: String(comPort || ''), rawBase64: u8ToBase64(u8) })
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || j.ok === false) return { ok: false, error: j.error || 'Bluetooth COM print failed.' };
+      return { ok: true, message: 'Printed via Bluetooth COM (' + comPort + ')' };
+    } catch (e) {
+      return { ok: false, error: String(e?.message || e) };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  function resolveBtProtocol(printerName, prefProto, isTag = false) {
+    const p = String(prefProto || 'auto').toLowerCase();
+    if (p === 'tspl' || p === 'escpos' || p === 'cpcl') return p;
+    const nm = String(printerName || '').toLowerCase();
+    if (/zebra|bixolon|hprt|cpcl/.test(nm)) return 'cpcl';
+    if (isTag || /seznik|ld08|tsc|xprinter|xp-|everycom|tvs|label|barcode|munbyn|rongta|honeywell|niimbot/.test(nm)) return 'tspl';
+    return 'escpos';
+  }
+  function canvasToMonoRows(canvas, dotW, invertForTspl = false) {
+    const dotH = Math.max(1, Math.round(canvas.height * (dotW / Math.max(1, canvas.width))));
+    const tmp = document.createElement('canvas');
+    tmp.width = dotW; tmp.height = dotH;
+    const ctx = tmp.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, dotW, dotH);
+    ctx.drawImage(canvas, 0, 0, dotW, dotH);
+    const img = ctx.getImageData(0, 0, dotW, dotH).data;
+    const rowBytes = Math.ceil(dotW / 8);
+    const data = new Uint8Array(rowBytes * dotH);
+    let ptr = 0;
+    for (let y = 0; y < dotH; y++) {
+      for (let bx = 0; bx < rowBytes; bx++) {
+        let byte = 0;
+        for (let bit = 0; bit < 8; bit++) {
+          const x = bx * 8 + bit;
+          let isDark = false;
+          if (x < dotW) {
+            const idx = (y * dotW + x) * 4;
+            const luma = (299 * img[idx] + 587 * img[idx + 1] + 114 * img[idx + 2]) / 1000;
+            isDark = luma < 180;
+          }
+          // TSPL BITMAP: 0 = black dot, 1 = white; ESC/POS & CPCL: 1 = black dot, 0 = white
+          if (invertForTspl ? !isDark : isDark) byte |= (0x80 >> bit);
+        }
+        data[ptr++] = byte;
+      }
+    }
+    return { dotW, dotH, rowBytes, data };
+  }
+  function buildEscPosBytes(canvas, dotW, cut = true) {
+    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false);
+    const header = new Uint8Array([0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, rowBytes & 0xFF, (rowBytes >> 8) & 0xFF, dotH & 0xFF, (dotH >> 8) & 0xFF]);
+    const footer = new Uint8Array(cut ? [0x0A, 0x0A, 0x1D, 0x56, 0x42, 0x00] : [0x0A, 0x0A]);
+    const out = new Uint8Array(header.length + data.length + footer.length);
+    out.set(header, 0);
+    out.set(data, header.length);
+    out.set(footer, header.length + data.length);
+    return out;
+  }
+  function buildTsplBytes(canvas, wMm, hMm) {
+    const dotW = Math.max(160, Math.floor((wMm * 8) / 8) * 8);
+    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, true);
+    const enc = new TextEncoder();
+    const head = enc.encode(
+      'SIZE ' + wMm + ' mm,' + hMm + ' mm\r\n'
+      + 'GAP 2 mm,0 mm\r\n'
+      + 'DIRECTION 1\r\n'
+      + 'DENSITY 10\r\n'
+      + 'CLS\r\n'
+      + 'BITMAP 0,0,' + rowBytes + ',' + dotH + ',0,'
+    );
+    const tail = enc.encode('\r\nPRINT 1,1\r\n');
+    const out = new Uint8Array(head.length + data.length + tail.length);
+    out.set(head, 0);
+    out.set(data, head.length);
+    out.set(tail, head.length + data.length);
+    return out;
+  }
+  function buildCpclBytes(canvas, wMm, hMm) {
+    const dotW = Math.max(160, Math.floor((wMm * 8) / 8) * 8);
+    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false);
+    let hex = '';
+    for (let i = 0; i < data.length; i++) hex += data[i].toString(16).padStart(2, '0').toUpperCase();
+    const cmd = '! 0 200 200 ' + (dotH + 16) + ' 1\r\nPAGE-WIDTH ' + dotW + '\r\nEG ' + rowBytes + ' ' + dotH + ' 0 0 ' + hex + '\r\nGAP-SENSE\r\nFORM\r\nPRINT\r\n';
+    return new TextEncoder().encode(cmd);
+  }
+  function resolveActiveBtTarget(explicitName, explicitPort) {
+    const pref = getDevicePrinterPref();
+    const sizeRoutes = pref?.sizeRoutes || {};
+    const btRoute = Object.values(sizeRoutes).find(r => r && r.channel === 'bluetooth' && (!explicitName || r.printerName === explicitName))
+      || Object.values(sizeRoutes).find(r => r && r.channel === 'bluetooth') || null;
+    const name = explicitName || btRoute?.printerName || (_btDevice?.name) || pref?.printerName || '';
+    const port = explicitPort || btRoute?.port || pref?.port || '';
+    return { name, port, protocol: pref?.btProtocol || 'auto' };
+  }
+  async function sendBytesToBluetoothTarget(u8, explicitName, explicitPort) {
+    const tgt = resolveActiveBtTarget(explicitName, explicitPort);
+    // 1. Native Android Classic Bluetooth SPP (MAC address AA:BB:CC:DD:EE:FF)
+    if (hasNativeAndroidBt() && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(String(tgt.port || '').trim())) {
+      return await printRawNativeAndroidBt(tgt.port.trim(), u8);
+    }
+    // 2. Windows Helper Bluetooth Serial COM port (COMx)
+    if (/^COM\d{1,3}$/i.test(String(tgt.port || '').trim())) {
+      return await printRawWindowsBtCom(tgt.port.trim().toUpperCase(), u8);
+    }
+    // 3. Chrome Web Bluetooth BLE
+    if (_btChar && _btDevice?.gatt?.connected) {
+      const CHUNK = 120;
+      for (let off = 0; off < u8.length; off += CHUNK) {
+        const slice = u8.slice(off, off + CHUNK);
+        if (_btChar.properties.writeWithoutResponse) await _btChar.writeValueWithoutResponse(slice);
+        else await _btChar.writeValue(slice);
+      }
+      return { ok: true, message: 'Printed via Web Bluetooth (' + (_btDevice.name || 'BLE') + ')' };
+    }
+    return { ok: false, error: 'Bluetooth printer not connected. Pair your printer in Settings -> Printer -> Bluetooth.' };
+  }
+
   async function connectBluetoothPrinter() {
+    if (hasNativeAndroidBt()) {
+      if (!window.GoldleafBluetooth.hasPermission()) {
+        window.GoldleafBluetooth.requestPermissions();
+        notify('Grant Nearby Devices permission, then tap Scan Bluetooth again.');
+        return false;
+      }
+      if (!window.GoldleafBluetooth.isEnabled()) {
+        window.GoldleafBluetooth.openBluetoothSettings();
+        notify('Turn ON Bluetooth and pair your printer (e.g. Seznik LD0801), then return to Goldleaf.');
+        return false;
+      }
+      window.GoldleafBluetooth.startDiscovery();
+      return true;
+    }
     if (!navigator.bluetooth) {
-      notify('Direct Bluetooth printing requires Chrome on Android or Windows (Web Bluetooth).', { forceModal: true, tone: 'danger' });
+      notify('Direct Web Bluetooth requires Chrome. On Android App update to v5 for all Classic Bluetooth printers (Seznik, Rugtek, Everycom, Xprinter, etc.).', { forceModal: true, tone: 'danger' });
       return false;
     }
     const SERVICE_UUIDS = [
       '000018f0-0000-1000-8000-00805f9b34fb',
       '0000ff00-0000-1000-8000-00805f9b34fb',
+      '0000ff01-0000-1000-8000-00805f9b34fb',
+      '0000fff0-0000-1000-8000-00805f9b34fb',
+      '0000fee7-0000-1000-8000-00805f9b34fb',
+      '0000ae30-0000-1000-8000-00805f9b34fb',
+      '0000af30-0000-1000-8000-00805f9b34fb',
+      '0000ffe0-0000-1000-8000-00805f9b34fb',
       '49535343-fe7d-4ae5-8fa9-9fafd205e455',
-      'e7810a71-73ae-499d-8c15-faa9aef0c3f2'
+      'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+      '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
+      'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f',
+      '00001101-0000-1000-8000-00805f9b34fb'
     ];
     try {
       const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICE_UUIDS });
@@ -300,7 +493,17 @@
           if (writable) break;
         } catch (_) {}
       }
-      if (!writable) throw new Error('Paired device does not expose an ESC/POS print characteristic.');
+      if (!writable && typeof server.getPrimaryServices === 'function') {
+        try {
+          const allSvcs = await server.getPrimaryServices();
+          for (const svc of allSvcs) {
+            const chars = await svc.getCharacteristics().catch(() => []);
+            writable = chars.find(c => c.properties.writeWithoutResponse || c.properties.write);
+            if (writable) break;
+          }
+        } catch (_) {}
+      }
+      if (!writable) throw new Error('Device paired via BLE but no writable print service found — if this is a Classic Bluetooth SPP printer (e.g. Seznik LD0801), pair it in Windows/Android Bluetooth Settings and use Scan All 4 Channels.');
       _btDevice = device;
       _btChar = writable;
       device.addEventListener('gattserverdisconnected', () => { _btChar = null; });
@@ -314,41 +517,17 @@
     }
   }
 
-  async function printOverBluetooth(canvas, widthMm = 80) {
-    if (!_btChar || !_btDevice?.gatt?.connected) return false;
-    const dotW = widthMm === 58 ? 384 : 576;
-    const dotH = Math.max(1, Math.round(canvas.height * (dotW / canvas.width)));
-    const tmp = document.createElement('canvas');
-    tmp.width = dotW; tmp.height = dotH;
-    const ctx = tmp.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, dotW, dotH);
-    ctx.drawImage(canvas, 0, 0, dotW, dotH);
-    const img = ctx.getImageData(0, 0, dotW, dotH).data;
-    const rowBytes = dotW / 8;
-    const header = [0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, rowBytes & 0xFF, (rowBytes >> 8) & 0xFF, dotH & 0xFF, (dotH >> 8) & 0xFF];
-    const raster = new Uint8Array(header.length + rowBytes * dotH + 4);
-    raster.set(header, 0);
-    let ptr = header.length;
-    for (let y = 0; y < dotH; y++) {
-      for (let bx = 0; bx < rowBytes; bx++) {
-        let byte = 0;
-        for (let bit = 0; bit < 8; bit++) {
-          const idx = (y * dotW + bx * 8 + bit) * 4;
-          const luma = (299 * img[idx] + 587 * img[idx + 1] + 114 * img[idx + 2]) / 1000;
-          if (luma < 185) byte |= (0x80 >> bit);
-        }
-        raster[ptr++] = byte;
-      }
-    }
-    raster.set([0x0A, 0x1D, 0x56, 0x42, 0x00], ptr - 1);
-    const CHUNK = 128;
-    for (let off = 0; off < raster.length; off += CHUNK) {
-      const slice = raster.slice(off, off + CHUNK);
-      if (_btChar.properties.writeWithoutResponse) await _btChar.writeValueWithoutResponse(slice);
-      else await _btChar.writeValue(slice);
-    }
-    return true;
+  async function printOverBluetooth(canvas, widthMm = 80, explicitName = '', explicitPort = '') {
+    const tgt = resolveActiveBtTarget(explicitName, explicitPort);
+    const proto = resolveBtProtocol(tgt.name, tgt.protocol, false);
+    const dotW = widthMm <= 60 ? 384 : 576;
+    const bytes = proto === 'tspl'
+      ? buildTsplBytes(canvas, widthMm <= 60 ? 50 : 72, Math.max(25, Math.round((canvas.height / Math.max(1, canvas.width)) * (widthMm <= 60 ? 50 : 72))))
+      : proto === 'cpcl'
+        ? buildCpclBytes(canvas, widthMm <= 60 ? 50 : 72, Math.max(25, Math.round((canvas.height / Math.max(1, canvas.width)) * (widthMm <= 60 ? 50 : 72))))
+        : buildEscPosBytes(canvas, dotW, true);
+    const res = await sendBytesToBluetoothTarget(bytes, tgt.name, tgt.port);
+    return !!res?.ok;
   }
 
   async function sendToLocalHelper(printer, imageDataUrl, widthMm, driverProfile, forceReprint = false, requireOnline = true) {
@@ -423,14 +602,16 @@
     return out;
   }
   function getDevicePrinterPref() {
-    const empty = { channel: 'auto', activeChannel: 'lan', printerName: '', connectionType: '', port: '', widthMm: 0, tagSizePreset: '50x25', tagWidthMm: 50, tagHeightMm: 25, sizeRoutes: {} };
+    const empty = { channel: 'auto', activeChannel: 'lan', printerName: '', connectionType: '', port: '', widthMm: 0, tagSizePreset: '50x25', tagWidthMm: 50, tagHeightMm: 25, btProtocol: 'auto', sizeRoutesConfigured: false, sizeRoutes: {} };
     try {
       const raw = localStorage.getItem(getDevicePrinterScopeKey());
       if (!raw) return empty;
       const parsed = JSON.parse(raw);
       return {
         channel: ['auto', 'usb', 'lan', 'wifi', 'bluetooth'].includes(parsed?.channel) ? parsed.channel : 'auto',
-        activeChannel: ['usb', 'lan', 'wifi', 'bluetooth'].includes(parsed?.activeChannel) ? parsed.activeChannel : (['usb', 'lan', 'wifi', 'bluetooth'].includes(parsed?.channel) ? parsed.channel : 'lan'),
+        activeChannel: parsed?.activeChannel === '__NONE__'
+          ? '__NONE__'
+          : (['usb', 'lan', 'wifi', 'bluetooth'].includes(parsed?.activeChannel) ? parsed.activeChannel : (['usb', 'lan', 'wifi', 'bluetooth'].includes(parsed?.channel) ? parsed.channel : 'lan')),
         printerName: String(parsed?.printerName || ''),
         connectionType: String(parsed?.connectionType || ''),
         port: String(parsed?.port || ''),
@@ -438,6 +619,8 @@
         tagSizePreset: String(parsed?.tagSizePreset || '50x25'),
         tagWidthMm: Math.max(20, Math.min(100, Number(parsed?.tagWidthMm) || 50)),
         tagHeightMm: Math.max(15, Math.min(100, Number(parsed?.tagHeightMm) || 25)),
+        btProtocol: ['auto', 'tspl', 'escpos', 'cpcl'].includes(parsed?.btProtocol) ? parsed.btProtocol : 'auto',
+        sizeRoutesConfigured: !!parsed?.sizeRoutesConfigured,
         sizeRoutes: sanitizeSizeRoutes(parsed?.sizeRoutes)
       };
     } catch (_) {
@@ -450,7 +633,9 @@
       const merged = Object.assign({}, prev, pref || {});
       const clean = {
         channel: ['auto', 'usb', 'lan', 'wifi', 'bluetooth'].includes(merged.channel) ? merged.channel : 'auto',
-        activeChannel: ['usb', 'lan', 'wifi', 'bluetooth'].includes(merged.activeChannel) ? merged.activeChannel : (['usb', 'lan', 'wifi', 'bluetooth'].includes(merged.channel) ? merged.channel : (prev.activeChannel || 'lan')),
+        activeChannel: merged.activeChannel === '__NONE__'
+          ? '__NONE__'
+          : (['usb', 'lan', 'wifi', 'bluetooth'].includes(merged.activeChannel) ? merged.activeChannel : (['usb', 'lan', 'wifi', 'bluetooth'].includes(merged.channel) ? merged.channel : (prev.activeChannel || 'lan'))),
         printerName: String(merged.printerName || ''),
         connectionType: String(merged.connectionType || ''),
         port: String(merged.port || ''),
@@ -458,12 +643,14 @@
         tagSizePreset: String(merged.tagSizePreset || '50x25'),
         tagWidthMm: Math.max(20, Math.min(100, Number(merged.tagWidthMm) || 50)),
         tagHeightMm: Math.max(15, Math.min(100, Number(merged.tagHeightMm) || 25)),
+        btProtocol: ['auto', 'tspl', 'escpos', 'cpcl'].includes(merged.btProtocol) ? merged.btProtocol : 'auto',
+        sizeRoutesConfigured: !!merged.sizeRoutesConfigured,
         sizeRoutes: sanitizeSizeRoutes(merged.sizeRoutes !== undefined ? merged.sizeRoutes : prev.sizeRoutes)
       };
       localStorage.setItem(getDevicePrinterScopeKey(), JSON.stringify(clean));
       return clean;
     } catch (_) {
-      return { channel: 'auto', activeChannel: 'lan', printerName: '', connectionType: '', port: '', widthMm: 0, tagSizePreset: '50x25', tagWidthMm: 50, tagHeightMm: 25, sizeRoutes: {} };
+      return { channel: 'auto', activeChannel: 'lan', printerName: '', connectionType: '', port: '', widthMm: 0, tagSizePreset: '50x25', tagWidthMm: 50, tagHeightMm: 25, btProtocol: 'auto', sizeRoutesConfigured: false, sizeRoutes: {} };
     }
   }
   async function printRasterOverBluetooth(canvas, dotW, cutAtEnd = true) {
@@ -505,18 +692,23 @@
   }
   async function printTagsOverBluetooth(items, tagOpts = {}) {
     if (!Array.isArray(items) || !items.length) return { ok: false, error: 'No tags to print.' };
-    if (!(_btChar && _btDevice?.gatt?.connected)) {
+    const tgt = resolveActiveBtTarget(tagOpts.printerName || '', tagOpts.port || '');
+    const hasDirectTarget = (hasNativeAndroidBt() && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(String(tgt.port || '')))
+      || /^COM\d{1,3}$/i.test(String(tgt.port || ''))
+      || !!(_btChar && _btDevice?.gatt?.connected);
+    if (!hasDirectTarget) {
       const ok = await connectBluetoothPrinter();
-      if (!ok) return { ok: false, error: 'Bluetooth printer not paired or disconnected.' };
+      if (!ok) return { ok: false, error: 'Bluetooth printer not paired or disconnected. Open Settings -> Printer -> Bluetooth.' };
     }
     const pref = getDevicePrinterPref();
     const wMm = Math.max(20, Math.min(100, Number(tagOpts.widthMm || pref.tagWidthMm) || 50));
     const hMm = Math.max(15, Math.min(100, Number(tagOpts.heightMm || pref.tagHeightMm) || 25));
     const dotW = Math.max(160, Math.floor((wMm * 8) / 8) * 8);
     const dotH = Math.max(120, Math.round(hMm * 8));
+    const proto = resolveBtProtocol(tgt.name, pref.btProtocol, true);
     const shop = String((typeof goldleafContext !== 'undefined' ? goldleafContext?.shop_name : window.goldleafContext?.shop_name) || 'GOLDLEAF').toUpperCase();
     try {
-      notify('Printing ' + items.length + ' tag(s) (' + wMm + '×' + hMm + 'mm) on Bluetooth (' + (_btDevice?.name || 'Thermal') + ')…');
+      notify('Printing ' + items.length + ' tag(s) (' + wMm + '×' + hMm + 'mm · ' + proto.toUpperCase() + ') on ' + (tgt.name || 'Bluetooth Printer') + '…');
       for (let i = 0; i < items.length; i++) {
         const t = items[i] || {};
         const c = document.createElement('canvas');
@@ -561,38 +753,49 @@
         ctx.fillText(metaLine.slice(0, 22), tx, qrY + fSz * 3 + 14);
         if (t.huid) ctx.fillText('HUID: ' + String(t.huid).slice(0, 14), tx, qrY + fSz * 4 + 18);
         else if (Number(t.rate) > 0) ctx.fillText('Rs.' + Math.round(Number(t.rate)) + '/g', tx, qrY + fSz * 4 + 18);
-        await printRasterOverBluetooth(c, dotW, i === items.length - 1);
+        const bytes = proto === 'tspl' ? buildTsplBytes(c, wMm, hMm) : (proto === 'cpcl' ? buildCpclBytes(c, wMm, hMm) : buildEscPosBytes(c, dotW, i === items.length - 1));
+        const res = await sendBytesToBluetoothTarget(bytes, tgt.name, tgt.port);
+        if (!res?.ok) return { ok: false, error: res?.error || 'Bluetooth tag print failed.' };
       }
-      notify('Printed ' + items.length + ' tag(s) (' + wMm + '×' + hMm + 'mm) on Bluetooth Printer!');
+      notify('Printed ' + items.length + ' tag(s) (' + wMm + '×' + hMm + 'mm · ' + proto.toUpperCase() + ') on ' + (tgt.name || 'Bluetooth Printer') + '!');
       return { ok: true, count: items.length };
     } catch (err) {
       return { ok: false, error: String(err?.message || err) };
     }
   }
-  async function testBluetoothPrinter(widthMm = 80, shopName = 'Goldleaf ERP') {
-    if (!(_btChar && _btDevice?.gatt?.connected)) {
+  async function testBluetoothPrinter(widthMm = 50, shopName = 'Goldleaf ERP', explicitName = '', explicitPort = '') {
+    const pref = getDevicePrinterPref();
+    const tgt = resolveActiveBtTarget(explicitName, explicitPort);
+    const hasDirectTarget = (hasNativeAndroidBt() && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(String(tgt.port || '')))
+      || /^COM\d{1,3}$/i.test(String(tgt.port || ''))
+      || !!(_btChar && _btDevice?.gatt?.connected);
+    if (!hasDirectTarget) {
       const ok = await connectBluetoothPrinter();
       if (!ok) return { ok: false, error: 'Bluetooth printer not paired or disconnected.' };
     }
     try {
+      const wMm = Math.max(30, Math.min(80, Number(pref.tagWidthMm) || 50));
+      const hMm = Math.max(20, Math.min(60, Number(pref.tagHeightMm) || 25));
+      const proto = resolveBtProtocol(tgt.name, pref.btProtocol, true);
       const c = document.createElement('canvas');
-      c.width = widthMm <= 60 ? 384 : 544;
-      c.height = 240;
+      c.width = Math.max(240, Math.floor((wMm * 8) / 8) * 8);
+      c.height = Math.max(160, Math.round(hMm * 8));
       const ctx = c.getContext('2d');
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, c.width, c.height);
       ctx.fillStyle = '#000000';
       ctx.textAlign = 'center';
-      ctx.font = 'bold 26px Consolas, monospace';
-      ctx.fillText(String(shopName || 'Goldleaf ERP').slice(0, 26), c.width / 2, 46);
-      ctx.font = '18px Consolas, monospace';
-      ctx.fillText('================================', c.width / 2, 78);
-      ctx.fillText('BLUETOOTH THERMAL TEST OK', c.width / 2, 114);
-      ctx.fillText('Printer: ' + String(_btDevice?.name || 'Bluetooth').slice(0, 22), c.width / 2, 148);
-      ctx.fillText(new Date().toLocaleString('en-IN'), c.width / 2, 182);
-      ctx.fillText('================================', c.width / 2, 214);
-      const sent = await printOverBluetooth(c, widthMm);
-      return sent ? { ok: true, message: 'Test slip printed on Bluetooth printer (' + (_btDevice?.name || 'Thermal') + ')!' } : { ok: false, error: 'Failed to send test data to Bluetooth printer.' };
+      ctx.font = 'bold 22px Consolas, monospace';
+      ctx.fillText(String(shopName || 'Goldleaf ERP').slice(0, 22), c.width / 2, 34);
+      ctx.fillRect(10, 44, c.width - 20, 2);
+      ctx.font = 'bold 16px Consolas, monospace';
+      ctx.fillText('BT TEST OK (' + proto.toUpperCase() + ')', c.width / 2, 76);
+      ctx.font = '14px Consolas, monospace';
+      ctx.fillText(String(tgt.name || 'Bluetooth').slice(0, 24), c.width / 2, 108);
+      ctx.fillText(new Date().toLocaleTimeString('en-IN'), c.width / 2, 138);
+      const bytes = proto === 'tspl' ? buildTsplBytes(c, wMm, hMm) : (proto === 'cpcl' ? buildCpclBytes(c, wMm, hMm) : buildEscPosBytes(c, c.width, true));
+      const res = await sendBytesToBluetoothTarget(bytes, tgt.name, tgt.port);
+      return res?.ok ? { ok: true, message: 'Test printed (' + proto.toUpperCase() + ') on ' + (tgt.name || 'Bluetooth') + '!' } : { ok: false, error: res?.error || 'Failed to print test on Bluetooth printer.' };
     } catch (err) {
       return { ok: false, error: String(err?.message || err) };
     }
@@ -621,21 +824,25 @@
     }
 
     try {
-      // 0A. EXCLUSIVE BLUETOOTH CHANNEL (Per-User / Per-Device Toggle ON for Bluetooth)
+      // 0A. EXCLUSIVE BLUETOOTH CHANNEL (Supports Android Native SPP, Windows BT COM & Chrome Web Bluetooth BLE!)
       if (activeChannel === 'bluetooth') {
-        if (!(_btChar && _btDevice?.gatt?.connected)) {
+        const btPort = sizeRoute?.port || devPref?.port || '';
+        const hasTarget = (hasNativeAndroidBt() && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(String(btPort)))
+          || /^COM\d{1,3}$/i.test(String(btPort))
+          || !!(_btChar && _btDevice?.gatt?.connected);
+        if (!hasTarget) {
           lastPrintAt = 0;
-          notify('Bluetooth printer (' + (targetPrinter || 'Portable Thermal') + ') is selected for this device but not paired in this session. Open Settings -> Printer -> click "Scan & Pair Bluetooth" to connect.', { forceModal: true, tone: 'danger', title: 'Connect Bluetooth Printer' });
+          notify('Bluetooth printer (' + (targetPrinter || 'Portable Thermal') + ') is selected but not connected. Open Settings -> Printer -> Bluetooth to scan & pair.', { forceModal: true, tone: 'danger', title: 'Connect Bluetooth Printer' });
           return true;
         }
-        notify('Printing on Bluetooth printer (' + (_btDevice.name || targetPrinter || 'Thermal') + ')…');
+        notify('Printing on Bluetooth printer (' + (targetPrinter || _btDevice?.name || 'Thermal') + ')…');
         const canvas = await renderReceiptCanvas(model, mode, template, opts.widthMm);
-        if (await printOverBluetooth(canvas, opts.widthMm)) {
-          notify('Printed on Bluetooth Printer (' + (_btDevice.name || 'Thermal') + ')!');
+        if (await printOverBluetooth(canvas, opts.widthMm, targetPrinter, btPort)) {
+          notify('Printed on Bluetooth Printer (' + (targetPrinter || _btDevice?.name || 'Thermal') + ')!');
           return true;
         }
         lastPrintAt = 0;
-        notify('Bluetooth print failed. Check power/paper on ' + (_btDevice.name || 'Bluetooth printer') + ' and retry.', { forceModal: true, tone: 'danger', title: 'Bluetooth Print Error' });
+        notify('Bluetooth print failed. Check power/paper on ' + (targetPrinter || _btDevice?.name || 'Bluetooth printer') + ' and retry.', { forceModal: true, tone: 'danger', title: 'Bluetooth Print Error' });
         return true;
       }
 
@@ -877,9 +1084,11 @@
     print: directPrint,
     pollRemote: pollRemotePrintJobs,
     connectBluetooth: connectBluetoothPrinter,
+    listNativeBluetooth: listNativeAndroidBtDevices,
+    hasNativeBluetooth: hasNativeAndroidBt,
     testBluetooth: testBluetoothPrinter,
     printTagsBluetooth: printTagsOverBluetooth,
-    bluetoothStatus: () => ({ connected: !!(_btChar && _btDevice?.gatt?.connected), name: _btDevice?.name || '' }),
+    bluetoothStatus: () => ({ connected: !!(_btChar && _btDevice?.gatt?.connected), name: _btDevice?.name || '', nativeAndroid: hasNativeAndroidBt() }),
     getDevicePrinterPref,
     setDevicePrinterPref,
     getDeviceStationPref,

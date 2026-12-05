@@ -375,4 +375,20 @@
   window.addEventListener('focus', function () {
     if (!document.hidden) hideCurtainNow();
   });
+  window.addEventListener('pagehide', showCurtainNow);
+  document.addEventListener('freeze', showCurtainNow);
+
+  // 10. Block browser getDisplayMedia tab-recording API when Screen Protection is ON (Web App / PWA)
+  try {
+    if (navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function') {
+      const origGdm = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getDisplayMedia = function () {
+        if (screenProtectionEnabled) {
+          flashShield('Browser screen recording / capture is blocked by Goldleaf Screen Protection.', 'Web Screen Capture Blocked', 'CRITICAL');
+          return Promise.reject(new DOMException('Screen capture is disabled by Goldleaf ERP security policy.', 'NotAllowedError'));
+        }
+        return origGdm.apply(this, arguments);
+      };
+    }
+  } catch (_) {}
 })();

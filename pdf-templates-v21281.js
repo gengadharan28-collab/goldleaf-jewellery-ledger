@@ -553,6 +553,19 @@ function glCollectAllPrinters(detectedDetails) {
       channel: 'bluetooth', online: true, jobCount: 0, live: true, isLan: false, lanIp: '', lanPort: 0
     });
   }
+  // Include ALL paired & nearby discovered Classic Bluetooth printers from Android APK v5 (Seznik, Rugtek, Everycom, Xprinter, Goojprt, TVSE, etc.)
+  if (typeof window.goldleafDirectPrint?.listNativeBluetooth === 'function' && window.goldleafDirectPrint?.hasNativeBluetooth?.()) {
+    const nbt = window.goldleafDirectPrint.listNativeBluetooth();
+    (nbt.devices || []).forEach(d => {
+      if (!d || !d.name || !d.address) return;
+      if (!byName.has(d.name)) {
+        byName.set(d.name, {
+          name: d.name, port: d.address, connectionType: d.paired ? 'Bluetooth SPP (Paired)' : 'Bluetooth Nearby',
+          channel: 'bluetooth', online: !!d.paired, jobCount: 0, live: true, isLan: false, lanIp: '', lanPort: 0, isLikelyPrinter: !!d.isPrinter
+        });
+      }
+    });
+  }
   // Include any printer currently assigned to a paper size or saved in printerRoutes
   const addSaved = (name, r) => {
     if (!name || byName.has(name)) return;
@@ -573,6 +586,16 @@ function glCollectAllPrinters(detectedDetails) {
   if (devPref.printerName) addSaved(devPref.printerName, devPref);
   return [...byName.values()].sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0) || a.name.localeCompare(b.name));
 }
+window.glSetDeviceBtProtocol = function (proto) {
+  const valid = ['auto', 'tspl', 'escpos', 'cpcl'].includes(proto) ? proto : 'auto';
+  window.goldleafDirectPrint?.setDevicePrinterPref?.({ btProtocol: valid });
+  glRerenderPrinterCardInPlace('Bluetooth protocol set to ' + valid.toUpperCase() + '.');
+};
+window.__glNativeBtFound = function () {
+  if (document.getElementById('glOnlinePrintersList') && window._glPrinterChannelFilter === 'bluetooth') {
+    glRerenderPrinterCardInPlace('Found nearby Bluetooth device — select your printer below.');
+  }
+};
 window.glSetDeviceTagSize = function (preset) {
   const map = { '50x25': [50, 25], '38x25': [38, 25], '58x40': [58, 40], '80x30': [80, 30] };
   const dims = map[preset];
@@ -846,8 +869,20 @@ function glRenderOnlinePrintersRows(detectedDetails) {
       + '<button type="button" onclick="glAddManualLanPrinter()" style="min-height:32px;padding:4px 10px;font-size:12px;font-weight:700;white-space:nowrap">＋ Connect IP</button>'
       + '</div>';
   } else if (activeCh === 'bluetooth') {
+    const hasNativeBt = !!window.goldleafDirectPrint?.hasNativeBluetooth?.();
+    const isApkLegacy = !hasNativeBt && /GoldleafAPK\/|; wv\)/i.test(navigator.userAgent || '');
+    const btProto = devPref.btProtocol || 'auto';
     channelActionBar = '<div class="gl-bt-bar">'
-      + '<button type="button" class="primary" onclick="glScanAndPairBluetooth()" style="min-height:32px;padding:4px 12px;font-size:12px;font-weight:750;border-radius:8px">📶 Scan &amp; Pair Bluetooth Printer</button>'
+      + (isApkLegacy
+        ? '<a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.32" style="display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 12px;border-radius:8px;background:#0f4c32;color:#fff;font-size:12px;font-weight:800;text-decoration:none">📲 Update Android App (v5) for All Bluetooth Printers</a>'
+        : '<button type="button" class="primary" onclick="glScanAndPairBluetooth()" style="min-height:32px;padding:4px 12px;font-size:12px;font-weight:750;border-radius:8px">📶 ' + (hasNativeBt ? 'Scan Nearby Bluetooth Printers' : 'Scan &amp; Pair Bluetooth Printer') + '</button>')
+      + (hasNativeBt ? '<button type="button" onclick="window.GoldleafBluetooth&&GoldleafBluetooth.openBluetoothSettings()" style="min-height:32px;padding:4px 10px;font-size:11.8px;font-weight:700;border-radius:8px">⚙ Phone Bluetooth Settings</button>' : '')
+      + '<label class="gl-bt-tag-sz">⚙️ Protocol:<select onchange="glSetDeviceBtProtocol(this.value)">'
+      + '<option value="auto" ' + (btProto === 'auto' ? 'selected' : '') + '>Auto (All Brands)</option>'
+      + '<option value="tspl" ' + (btProto === 'tspl' ? 'selected' : '') + '>TSPL (Seznik / Label)</option>'
+      + '<option value="escpos" ' + (btProto === 'escpos' ? 'selected' : '') + '>ESC/POS (Receipts)</option>'
+      + '<option value="cpcl" ' + (btProto === 'cpcl' ? 'selected' : '') + '>CPCL (Zebra / Bixolon)</option>'
+      + '</select></label>'
       + '<label class="gl-bt-tag-sz">🏷️ Tag Size:<select onchange="glSetDeviceTagSize(this.value)">'
       + '<option value="50x25" ' + (presetVal === '50x25' ? 'selected' : '') + '>50 × 25 mm</option>'
       + '<option value="38x25" ' + (presetVal === '38x25' ? 'selected' : '') + '>38 × 25 mm</option>'
@@ -872,7 +907,7 @@ function glRenderOnlinePrintersRows(detectedDetails) {
       ? (p.online ? '<span class="gl-pr-st is-on">🟢 Online</span>' : '<span class="gl-pr-st is-off">🔴 Offline</span>')
       : '<span class="gl-pr-st is-saved">☁️ Saved</span>';
     const testBtn = p.channel === 'bluetooth'
-      ? '<button type="button" class="gl-pr-test-btn" onclick="glTestBluetoothPrinter()">Test</button>'
+      ? '<button type="button" class="gl-pr-test-btn" onclick="glTestBluetoothPrinter(\'' + safeName + '\',\'' + safePort + '\')">Test</button>'
       : p.isLan
         ? '<button type="button" class="gl-pr-test-btn" onclick="glTestLanPrinter(\'' + safeName + '\',\'' + esc(p.lanIp || '').replace(/'/g, "\\'") + '\',' + (Number(p.lanPort) || 9100) + ')">Test</button>'
         : '<button type="button" class="gl-pr-test-btn" onclick="window.glCheckLivePrinterStatus&&glCheckLivePrinterStatus()">Test</button>';
@@ -1004,8 +1039,16 @@ window.glSetPrinterChannelFilter = function (ch) {
 };
 window.glScanAndPairBluetooth = async function () {
   const metaEl = document.getElementById('glOnlinePrintersMeta');
-  if (metaEl) metaEl.textContent = 'Scanning nearby Bluetooth printers…';
+  if (metaEl) metaEl.textContent = 'Scanning nearby Bluetooth printers (Classic SPP & BLE)…';
   const ok = await window.goldleafDirectPrint?.connectBluetooth?.();
+  if (window.goldleafDirectPrint?.hasNativeBluetooth?.()) {
+    window._glPrinterChannelFilter = 'bluetooth';
+    const nbt = window.goldleafDirectPrint.listNativeBluetooth();
+    const cnt = (nbt.devices || []).length;
+    if (metaEl) metaEl.textContent = cnt ? ('🟢 ' + cnt + ' Bluetooth device(s) listed (scanning nearby…)') : 'Scanning nearby Bluetooth printers… (Pair in Phone Bluetooth Settings if needed)';
+    glRerenderPrinterCardInPlace(cnt ? ('🟢 Found ' + cnt + ' Bluetooth device(s) — select Tag Label or 58mm/80mm on your printer.') : 'Scanning nearby Bluetooth printers… Turn ON your printer Bluetooth & tap Phone Bluetooth Settings if not paired yet.');
+    return;
+  }
   const st = window.goldleafDirectPrint?.bluetoothStatus?.() || { connected: false, name: '' };
   if (ok && st.connected && st.name) {
     window._glPrinterChannelFilter = 'bluetooth';
@@ -1020,14 +1063,14 @@ window.glScanAndPairBluetooth = async function () {
     if (metaEl) metaEl.textContent = '🟢 Paired Bluetooth: ' + st.name;
     glRerenderPrinterCardInPlace('🟢 Paired Bluetooth printer: ' + st.name + (freeSize ? ' (' + freeSize + ')' : '') + '.');
   } else {
-    if (metaEl) metaEl.textContent = 'Bluetooth pairing cancelled or unavailable in this browser.';
-    glRerenderPrinterCardInPlace('Bluetooth scan cancelled or unsupported in this browser (use Chrome on Android/Windows).');
+    if (metaEl) metaEl.textContent = 'Bluetooth pairing cancelled or Classic SPP device — pair in OS Bluetooth Settings & click Scan All 4 Channels.';
+    glRerenderPrinterCardInPlace('For Classic Bluetooth printers (like Seznik LD0801), pair once in Phone/Windows Bluetooth Settings and click Scan All 4 Channels.');
   }
 };
-window.glTestBluetoothPrinter = async function () {
+window.glTestBluetoothPrinter = async function (pName, pPort) {
   const cfg = pdfConfig('retail');
   const wMm = cfg.thermalSize === '2inch' ? 58 : 80;
-  const res = await window.goldleafDirectPrint?.testBluetooth?.(wMm, cfg.shopName || goldleafContext?.shop_name || 'Goldleaf ERP');
+  const res = await window.goldleafDirectPrint?.testBluetooth?.(wMm, cfg.shopName || goldleafContext?.shop_name || 'Goldleaf ERP', pName || '', pPort || '');
   if (res && res.ok) return say('🟢 ' + res.message);
   return say(res?.error || 'Could not print Bluetooth test slip.', { forceModal: true, tone: 'danger', title: 'Bluetooth Test Print' });
 };

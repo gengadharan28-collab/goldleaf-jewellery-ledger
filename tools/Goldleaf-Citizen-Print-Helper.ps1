@@ -604,7 +604,7 @@ public static class GoldleafExactReceiptPrinter {
 }
 "@ -ReferencedAssemblies $xpsRefs
 
-$script:HelperVersion = '2.38.8'
+$script:HelperVersion = '2.38.9'
 
 # Direct Hardware Windows Fingerprint Sensor Bridge (winbio.dll — WinBioIdentify + Foreground Focus Pill)
 # Windows Biometric Framework (WbioSrvc) only delivers fingerprint frames to the process that owns the foreground window.
@@ -742,7 +742,6 @@ public static class GoldleafWinBio {
       uint sess = 0;
       IntPtr prevFg = GetForegroundWindow();
       Form pill = null;
-      Label statusLbl = null;
       try {
         Thread.Sleep(70);
         _cancelRequested = false;
@@ -752,43 +751,10 @@ public static class GoldleafWinBio {
         pill.StartPosition = FormStartPosition.Manual;
         pill.ShowInTaskbar = false;
         pill.TopMost = true;
-        pill.BackColor = Color.FromArgb(15, 53, 36);
-        pill.Size = new Size(332, 74);
-        var wa = Screen.PrimaryScreen.WorkingArea;
-        pill.Location = new Point(wa.Left + (wa.Width - pill.Width) / 2, wa.Top + 26);
-        pill.Paint += (s, pe) => {
-          using (var pen = new Pen(Color.FromArgb(212, 175, 55), 2f)) {
-            pe.Graphics.DrawRectangle(pen, 1, 1, pill.Width - 3, pill.Height - 3);
-          }
-        };
-
-        var titleLbl = new Label();
-        titleLbl.Text = "Goldleaf Fingerprint Ready";
-        titleLbl.ForeColor = Color.FromArgb(253, 242, 208);
-        titleLbl.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
-        titleLbl.AutoSize = false;
-        titleLbl.Bounds = new Rectangle(14, 10, 232, 22);
-        pill.Controls.Add(titleLbl);
-
-        statusLbl = new Label();
-        statusLbl.Text = "Touch your laptop fingerprint sensor...";
-        statusLbl.ForeColor = Color.FromArgb(187, 247, 208);
-        statusLbl.Font = new Font("Segoe UI", 8.8f, FontStyle.Regular);
-        statusLbl.AutoSize = false;
-        statusLbl.Bounds = new Rectangle(14, 36, 232, 22);
-        pill.Controls.Add(statusLbl);
-
-        var pinBtn = new Button();
-        pinBtn.Text = "Use PIN";
-        pinBtn.FlatStyle = FlatStyle.Flat;
-        pinBtn.FlatAppearance.BorderColor = Color.FromArgb(212, 175, 55);
-        pinBtn.BackColor = Color.FromArgb(24, 77, 53);
-        pinBtn.ForeColor = Color.White;
-        pinBtn.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
-        pinBtn.Bounds = new Rectangle(252, 20, 68, 32);
-        pinBtn.Click += (s, e) => { CancelActive(); };
-        pill.Controls.Add(pinBtn);
-
+        pill.Opacity = 0.01;
+        pill.BackColor = Color.Black;
+        pill.Size = new Size(1, 1);
+        pill.Location = new Point(0, 0);
         pill.KeyPreview = true;
         pill.KeyDown += (s, ke) => { if (ke.KeyCode == Keys.Escape) CancelActive(); };
         pill.FormClosed += (s, ce) => {
@@ -837,7 +803,6 @@ public static class GoldleafWinBio {
                     }
                     result = "NoMatch";
                     err = "DifferentUserSID";
-                    try { pill.BeginInvoke(new Action(() => { statusLbl.Text = "Not matched - try again..."; })); } catch {}
                     continue;
                   }
                   if (_cancelRequested || hr == WINBIO_E_CANCELED) {
@@ -847,7 +812,6 @@ public static class GoldleafWinBio {
                   if (hr == WINBIO_E_BAD_CAPTURE || hr == WINBIO_E_NO_MATCH || hr == unchecked((int)0x80098004)) {
                     result = "NoMatch";
                     err = string.Format("hr=0x{0:X8} reject={1}", hr, rejectDetail);
-                    try { pill.BeginInvoke(new Action(() => { statusLbl.Text = "Try placing finger firmly again..."; })); } catch {}
                     continue;
                   }
                   result = "Error";
@@ -1172,6 +1136,68 @@ function Get-PrinterHealth([string]$Printer, [switch]$Fresh) {
   }
 }
 
+function Discover-BluetoothComPrinters {
+  $out = @()
+  try {
+    $btMap = @{}
+    foreach ($bd in @(Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue)) {
+      if ($bd.InstanceId -match 'DEV_([0-9A-F]{12})') {
+        $mac = $Matches[1].ToUpperInvariant()
+        if ($bd.FriendlyName -and -not $btMap.ContainsKey($mac)) {
+          $btMap[$mac] = [string]$bd.FriendlyName
+        }
+      }
+    }
+    foreach ($sp in @(Get-PnpDevice -Class Ports -ErrorAction SilentlyContinue)) {
+      if ($sp.FriendlyName -notmatch 'Bluetooth.*\(COM(\d+)\)') { continue }
+      $comName = 'COM' + $Matches[1]
+      $devName = ''
+      if ($sp.InstanceId -match '&([0-9A-F]{12})_') {
+        $mac = $Matches[1].ToUpperInvariant()
+        if ($mac -ne '000000000000' -and $btMap.ContainsKey($mac)) { $devName = $btMap[$mac] }
+      }
+      # Skip obvious audio headsets & phones; include ALL Bluetooth printers & generic serial SPP devices
+      if ($devName -match 'Buds|Bullets|Headset|Audio|Probass|AirPods|Neckband|Watch|Reno|Xiaomi|Redmi|iPhone|Samsung|OnePlus|Vivo|Oppo|Realme') { continue }
+      if (-not $devName) { continue }
+      $out += @{
+        name = "$devName (BT $comName)";
+        port = $comName;
+        connectionType = 'Bluetooth';
+        online = ($sp.Status -eq 'OK');
+        jobCount = 0;
+        default = $false;
+        isLan = $false;
+        isBtCom = $true;
+        btComPort = $comName
+      }
+    }
+  } catch {}
+  return @($out)
+}
+
+function Send-BluetoothComRaw([string]$ComPort, [string]$RawBase64) {
+  if ($ComPort -notmatch '^COM\d{1,3}$') { throw "Invalid Bluetooth COM port: $ComPort" }
+  $bytes = [Convert]::FromBase64String($RawBase64)
+  if (-not $bytes -or $bytes.Length -eq 0 -or $bytes.Length -gt 2097152) { throw 'Invalid Bluetooth print payload size' }
+  $sp = New-Object System.IO.Ports.SerialPort($ComPort, 115200, [System.IO.Ports.Parity]::None, 8, [System.IO.Ports.StopBits]::One)
+  $sp.WriteTimeout = 8000
+  $sp.ReadTimeout = 2000
+  try {
+    $sp.Open()
+    $chunk = 512
+    for ($off = 0; $off -lt $bytes.Length; $off += $chunk) {
+      $len = [Math]::Min($chunk, $bytes.Length - $off)
+      $sp.Write($bytes, $off, $len)
+      Start-Sleep -Milliseconds 10
+    }
+    Start-Sleep -Milliseconds 180
+    return @{ ok=$true; port=$ComPort; sentBytes=$bytes.Length; mode='Bluetooth SPP COM' }
+  } finally {
+    try { if ($sp.IsOpen) { $sp.Close() } } catch {}
+    try { $sp.Dispose() } catch {}
+  }
+}
+
 $script:AllDetailsCache = $null
 $script:AllDetailsAt = [DateTime]::MinValue
 function Get-AllPrinterDetails([switch]$Fresh, [switch]$IncludeLan) {
@@ -1200,6 +1226,10 @@ function Get-AllPrinterDetails([switch]$Fresh, [switch]$IncludeLan) {
         online=$true; jobCount=0; default=$false; isLan=$true;
         lanIp=$lp.lanIp; lanPort=$lp.lanPort; mac=$lp.mac; brand=$lp.brand
       }
+    }
+    $btList = @(Discover-BluetoothComPrinters)
+    foreach ($bp in $btList) {
+      $list += $bp
     }
   }
   $script:AllDetailsCache = $list
@@ -1378,6 +1408,11 @@ try {
         foreach ($pair in ($body-split'&')) { $kv=$pair-split'=',2; if ($kv.Count -eq 2) { $fields[[Net.WebUtility]::UrlDecode($kv[0])]=[Net.WebUtility]::UrlDecode($kv[1]) } }
         $payload=[PSCustomObject]@{printer=$fields.printer;driverProfile=$fields.driverProfile;imageDataUrl=$fields.imageDataUrl;widthMm=$fields.widthMm;cut=$fields.cut}; $result=Print-Receipt $payload
         Send-Response $stream 200 '<!doctype html><title>Goldleaf Print</title><body style="font:14px Segoe UI;padding:20px">Receipt sent to Citizen printer.<script>setTimeout(()=>window.close(),350)</script></body>' 'text/html'; continue
+      }
+      if ($method -eq 'POST' -and $path -eq '/bt-print') {
+        $payload = $body | ConvertFrom-Json
+        $res = Send-BluetoothComRaw ([string]$payload.port) ([string]$payload.rawBase64)
+        Send-Response $stream 200 ($res | ConvertTo-Json -Compress); continue
       }
       if ($method -eq 'POST' -and $path -eq '/print') {
         $payload=$body|ConvertFrom-Json
