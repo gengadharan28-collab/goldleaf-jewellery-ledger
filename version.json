@@ -1,13 +1,14 @@
 {
-  "version": "2.38.27",
-  "build": "goldleaf-shell-v2575",
+  "version": "2.38.28",
+  "build": "goldleaf-shell-v2576",
   "releasedAt": "2026-12-05",
   "apkVersionCode": 3,
   "apkVersion": "2.38.25",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.26",
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.26",
-  "title": "Clean Shop-Highlighted Lock Screen (PIN Only + Automatic Fingerprint Trigger)",
+  "title": "Direct Native Windows Fingerprint via Goldleaf Helper v2.38.4 (Zero Google Password Manager Popups)",
   "highlights": [
+    "Added native Windows UserConsentVerifier biometric endpoints (/biometric/status & /biometric/verify) to Goldleaf Local Helper v2.38.4 so Windows Laptops/Desktops invoke the built-in Fingerprint sensor directly — completely eliminating Chrome's Google Password Manager & Passkey popups and firing automatically on Lock Screen!",
     "Removed the 'Unlock with Fingerprint' button from the Lock Screen; highlighted the showroom name (SRI RENUGA JEWELLERY) and PIN box cleanly while triggering Fingerprint automatically on lock (plus hints: ['client-device'] for direct local device fingerprint).",
     "Fixed Android APK download button inside WebView by switching to top-level github.com raw URL navigation (without target=_blank or a.download), so both APK v1 and APK v2 immediately hand off Goldleaf-ERP-Secure.apk to Chrome/Android Installer.",
     "Added native Android BiometricPrompt bridge (USE_BIOMETRIC + androidx.biometric:biometric:1.1.0) inside Goldleaf-ERP-Secure.apk (versionCode 3) so Android mobile users get direct phone Fingerprint sensor Register / Change / Test / Turn Off & instant auto-unlock with zero browser popups.",

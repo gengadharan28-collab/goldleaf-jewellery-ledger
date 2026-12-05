@@ -604,7 +604,56 @@ public static class GoldleafExactReceiptPrinter {
 }
 "@ -ReferencedAssemblies $xpsRefs
 
-$script:HelperVersion = '2.38.3'
+$script:HelperVersion = '2.38.4'
+
+# Native Windows Fingerprint / Biometric (UserConsentVerifier) — bypasses Chrome Google Password Manager completely!
+$script:WinBioReady = $false
+try {
+  Add-Type -AssemblyName System.Runtime.WindowsRuntime -ErrorAction Stop
+  $null = [Windows.Security.Credentials.UI.UserConsentVerifier, Windows.Security.Credentials.UI, ContentType = WindowsRuntime]
+  $script:WinBioAsTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+    $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
+  })[0]
+  if ($script:WinBioAsTask) { $script:WinBioReady = $true }
+} catch {}
+
+function Get-WindowsBiometricStatus {
+  if (-not $script:WinBioReady) {
+    return @{ ok=$true; available=$false; status='NotSupported'; method='windows-native-fingerprint' }
+  }
+  try {
+    $op = [Windows.Security.Credentials.UI.UserConsentVerifier]::CheckAvailabilityAsync()
+    $t = $script:WinBioAsTask.MakeGenericMethod([Windows.Security.Credentials.UI.UserConsentVerifierAvailability]).Invoke($null, @($op))
+    $t.Wait(4000) | Out-Null
+    $st = [string]$t.Result
+    return @{ ok=$true; available=($st -eq 'Available'); status=$st; method='windows-native-fingerprint' }
+  } catch {
+    return @{ ok=$true; available=$false; status='Error'; error=$_.Exception.Message; method='windows-native-fingerprint' }
+  }
+}
+
+$script:WinBioBusy = $false
+function Invoke-WindowsBiometricVerify([string]$Message) {
+  if (-not $script:WinBioReady) {
+    return @{ ok=$false; verified=$false; result='NotSupported'; error='Windows native biometric API unavailable on this OS.' }
+  }
+  if ($script:WinBioBusy) {
+    return @{ ok=$false; verified=$false; result='Busy'; error='Fingerprint prompt already open.' }
+  }
+  $script:WinBioBusy = $true
+  try {
+    $msg = if ([string]::IsNullOrWhiteSpace($Message)) { 'Touch your Fingerprint sensor to unlock Goldleaf ERP' } else { $Message.Trim() }
+    $op = [Windows.Security.Credentials.UI.UserConsentVerifier]::RequestVerificationAsync($msg)
+    $t = $script:WinBioAsTask.MakeGenericMethod([Windows.Security.Credentials.UI.UserConsentVerificationResult]).Invoke($null, @($op))
+    $t.Wait(65000) | Out-Null
+    $res = [string]$t.Result
+    return @{ ok=$true; verified=($res -eq 'Verified'); result=$res; method='windows-native-fingerprint' }
+  } catch {
+    return @{ ok=$false; verified=$false; result='Error'; error=$_.Exception.Message }
+  } finally {
+    $script:WinBioBusy = $false
+  }
+}
 $script:CurrentOrigin = ''
 $script:PrintTimestamps = [Collections.Generic.List[DateTime]]::new()
 
@@ -989,7 +1038,17 @@ try {
     $script:CurrentOrigin = [string]$req.Origin
     try {
       if ($method -eq 'GET' -and $path -eq '/health') {
-        Send-Response $stream 200 (@{ok=$true;version=$script:HelperVersion;lanSupport=$true;security='hardened-origin-rfc1918-png';service='Goldleaf Secured USB + LAN Print Bridge'}|ConvertTo-Json -Compress); continue
+        Send-Response $stream 200 (@{ok=$true;version=$script:HelperVersion;lanSupport=$true;biometricSupport=$script:WinBioReady;security='hardened-origin-rfc1918-png';service='Goldleaf Secured USB + LAN Print Bridge'}|ConvertTo-Json -Compress); continue
+      }
+      if ($method -eq 'GET' -and $path -eq '/biometric/status') {
+        $bst = Get-WindowsBiometricStatus
+        Send-Response $stream 200 ($bst|ConvertTo-Json -Compress); continue
+      }
+      if ($method -eq 'POST' -and $path -eq '/biometric/verify') {
+        $bioMsg = 'Touch your Fingerprint sensor to unlock Goldleaf ERP'
+        try { if (-not [string]::IsNullOrWhiteSpace($body)) { $bp = $body | ConvertFrom-Json; if ($bp.message) { $bioMsg = [string]$bp.message } } } catch {}
+        $bres = Invoke-WindowsBiometricVerify $bioMsg
+        Send-Response $stream 200 ($bres|ConvertTo-Json -Compress); continue
       }
       if ($method -eq 'GET' -and $path -like '/lan-scan*') {
         $lanPrinters = @(Discover-LanPrinters -Fresh)

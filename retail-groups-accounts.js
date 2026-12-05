@@ -2129,6 +2129,41 @@
       }
     });
   }
+  window._glWinBioCache = window._glWinBioCache || { checked: false, available: false, status: '' };
+  window.rgaProbeWindowsNativeBio = async function(force = false) {
+    const isMob = /Android|iPhone|iPad|Mobile|GoldleafAPK/i.test(navigator.userAgent || '');
+    if (isMob) return { checked: true, available: false, status: 'Mobile' };
+    if (!force && window._glWinBioCache?.checked && (Date.now() - (window._glWinBioCache.at || 0) < 30000)) {
+      return window._glWinBioCache;
+    }
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 1400);
+      const res = await fetch('http://127.0.0.1:17655/biometric/status', { signal: ctrl.signal, cache: 'no-store' });
+      clearTimeout(t);
+      if (res.ok) {
+        const j = await res.json();
+        window._glWinBioCache = { checked: true, available: !!j?.available, status: String(j?.status || ''), at: Date.now() };
+        return window._glWinBioCache;
+      }
+    } catch (_) {}
+    window._glWinBioCache = { checked: true, available: false, status: 'HelperOffline', at: Date.now() };
+    return window._glWinBioCache;
+  };
+  setTimeout(() => { window.rgaProbeWindowsNativeBio?.(false); }, 600);
+  async function rgaWinNativeBioPrompt(message) {
+    try {
+      const res = await fetch('http://127.0.0.1:17655/biometric/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: String(message || 'Touch your Fingerprint sensor to unlock Goldleaf ERP') })
+      });
+      if (!res.ok) return { ok: false, verified: false, result: 'HttpError' };
+      return await res.json();
+    } catch (e) {
+      return { ok: false, verified: false, result: 'Offline', error: String(e?.message || e || '') };
+    }
+  }
   window.rgaBioStatus = function() {
     const ua = navigator.userAgent || '';
     const isApk = /GoldleafAPK\/|; wv\)/i.test(ua);
@@ -2137,17 +2172,25 @@
     if (hasNative) {
       try { nativeStatus = String(window.GoldleafBiometric.getStatus?.() || (window.GoldleafBiometric.isAvailable?.() ? 'AVAILABLE' : 'UNAVAILABLE')); } catch (_) { nativeStatus = 'AVAILABLE'; }
     }
+    const nativeWindows = !hasNative && !isApk && !!window._glWinBioCache?.available;
     const webSupported = !!(window.PublicKeyCredential && navigator.credentials && typeof navigator.credentials.create === 'function');
-    const supported = hasNative ? (nativeStatus === 'AVAILABLE' || nativeStatus === 'NONE_ENROLLED') : webSupported;
+    const supported = hasNative ? (nativeStatus === 'AVAILABLE' || nativeStatus === 'NONE_ENROLLED') : (nativeWindows || webSupported);
     const needsApkUpdate = !hasNative && isApk && !webSupported;
     let credId = '', meta = null;
     try { credId = String(localStorage.getItem(rgaBioCredKey()) || '').trim(); } catch (_) {}
     try { meta = JSON.parse(localStorage.getItem(rgaBioMetaKey()) || 'null'); } catch (_) {}
-    const enabled = hasNative ? (nativeStatus === 'AVAILABLE' && !!credId) : (webSupported && !!credId && credId !== 'NATIVE_ANDROID_BIO');
-    return { supported, enabled, credId, nativeAndroid: hasNative, nativeStatus, needsApkUpdate, registeredAt: meta?.registeredAt || '', deviceLabel: meta?.deviceLabel || '' };
+    const enabled = hasNative
+      ? (nativeStatus === 'AVAILABLE' && !!credId)
+      : (nativeWindows ? !!credId : (webSupported && !!credId && credId !== 'NATIVE_ANDROID_BIO' && credId !== 'NATIVE_WIN_BIO'));
+    return { supported, enabled, credId, nativeAndroid: hasNative, nativeWindows, nativeStatus, needsApkUpdate, registeredAt: meta?.registeredAt || '', deviceLabel: meta?.deviceLabel || '' };
   };
   window.rgaRegisterBiometricUnlock = async function(isChange = false) {
-    const st = window.rgaBioStatus();
+    const shopTitle = (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || db?.shopName || 'Goldleaf ERP';
+    let st = window.rgaBioStatus();
+    if (!st.nativeAndroid && !st.nativeWindows) {
+      await window.rgaProbeWindowsNativeBio(true);
+      st = window.rgaBioStatus();
+    }
     if (st.nativeAndroid) {
       if (st.nativeStatus === 'NONE_ENROLLED') {
         say('Please add a Fingerprint in your Android Phone Settings -> Security first, then tap Register Fingerprint here.', { forceModal: true, tone: 'danger' });
@@ -2173,12 +2216,29 @@
       render();
       return true;
     }
-    if (!window.PublicKeyCredential || !navigator.credentials) {
-      if (st.needsApkUpdate && typeof window.glDownloadApkUpdate === 'function') {
-        say('Update Goldleaf Android App (v2.38.25) to enable direct Phone Fingerprint Unlock.', { forceModal: true });
+    if (st.nativeWindows) {
+      const res = await rgaWinNativeBioPrompt(String(shopTitle).toUpperCase() + ' — Touch your Fingerprint sensor to ' + (isChange ? 'update' : 'register') + ' direct unlock');
+      if (!res?.verified) {
+        say(res?.result === 'Canceled' ? 'Fingerprint setup cancelled.' : ('Fingerprint not verified (' + (res?.result || 'cancelled') + ').'));
         return false;
       }
-      say('Fingerprint / Biometric unlock requires Chrome/Edge/Safari over HTTPS or Goldleaf Android App v2.38.25+.', { forceModal: true, tone: 'danger' });
+      localStorage.setItem(rgaBioCredKey(), 'NATIVE_WIN_BIO');
+      try {
+        localStorage.setItem(rgaBioMetaKey(), JSON.stringify({
+          registeredAt: new Date().toISOString(),
+          deviceLabel: 'Direct Windows Fingerprint (No Google Password Manager)'
+        }));
+      } catch (_) {}
+      say(isChange ? '🔄 Direct Windows Fingerprint updated!' : '👆 Direct Windows Fingerprint registered (zero Google Password Manager popups)!');
+      render();
+      return true;
+    }
+    if (!window.PublicKeyCredential || !navigator.credentials) {
+      if (st.needsApkUpdate && typeof window.glDownloadApkUpdate === 'function') {
+        say('Update Goldleaf Android App (v3) to enable direct Phone Fingerprint Unlock.', { forceModal: true });
+        return false;
+      }
+      say('Fingerprint / Biometric unlock requires Chrome/Edge/Safari over HTTPS or Goldleaf Android App v3+.', { forceModal: true, tone: 'danger' });
       return false;
     }
     try {
@@ -2232,12 +2292,23 @@
     }
   };
   window.rgaTestBiometricUnlock = async function() {
-    const st = window.rgaBioStatus();
+    let st = window.rgaBioStatus();
+    if (!st.nativeAndroid && !st.nativeWindows) {
+      await window.rgaProbeWindowsNativeBio(true);
+      st = window.rgaBioStatus();
+    }
     if (!st.enabled) { say('Register your Fingerprint first.'); return false; }
     if (st.nativeAndroid) {
       const res = await rgaNativeBioPrompt('Test Fingerprint Unlock', 'Touch your phone fingerprint sensor');
       if (res.ok) { say('✅ Android Fingerprint verified! Screen unlock works automatically.'); return true; }
       say('Fingerprint test cancelled.');
+      return false;
+    }
+    if (st.nativeWindows) {
+      const shopTitle = (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || db?.shopName || 'Goldleaf ERP';
+      const res = await rgaWinNativeBioPrompt(String(shopTitle).toUpperCase() + ' — Touch your Fingerprint sensor to verify');
+      if (res?.verified) { say('✅ Direct Windows Fingerprint verified (zero Google Password Manager)!'); return true; }
+      say('Fingerprint verification cancelled.');
       return false;
     }
     try {
@@ -2267,7 +2338,11 @@
     render();
   };
   window.rgaUnlockWithBiometric = async function(silentAuto = false) {
-    const st = window.rgaBioStatus();
+    let st = window.rgaBioStatus();
+    if (!st.nativeAndroid && !st.nativeWindows && !window._glWinBioCache?.checked) {
+      await window.rgaProbeWindowsNativeBio(false);
+      st = window.rgaBioStatus();
+    }
     if (!st.enabled) return false;
     if (window._glBioPromptBusy) return false;
     window._glBioPromptBusy = true;
@@ -2279,7 +2354,7 @@
         if (!res.ok) {
           if (errEl) {
             errEl.style.color = '#dc2626';
-            errEl.textContent = silentAuto ? '' : 'Fingerprint cancelled — tap Fingerprint again or enter PIN.';
+            errEl.textContent = silentAuto ? '' : 'Fingerprint cancelled — enter PIN or tap lock icon.';
           }
           return false;
         }
@@ -2287,6 +2362,22 @@
         rgaMarkPinActivity(true);
         document.getElementById('glPinLockOverlay')?.remove();
         say('🔓 Unlocked automatically with Fingerprint.');
+        return true;
+      }
+      if (st.nativeWindows) {
+        const shopTitle = (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || db?.shopName || 'Goldleaf ERP';
+        const res = await rgaWinNativeBioPrompt(String(shopTitle).toUpperCase() + ' — Touch your Fingerprint sensor to unlock');
+        if (!res?.verified) {
+          if (errEl) {
+            errEl.style.color = '#dc2626';
+            errEl.textContent = silentAuto ? '' : 'Fingerprint cancelled — enter PIN or tap lock icon.';
+          }
+          return false;
+        }
+        try { localStorage.removeItem(rgaPinLockedKey()); } catch (_) {}
+        rgaMarkPinActivity(true);
+        document.getElementById('glPinLockOverlay')?.remove();
+        say('🔓 Unlocked automatically with Windows Fingerprint.');
         return true;
       }
       const challenge = new Uint8Array(32);
@@ -2310,7 +2401,7 @@
     } catch (err) {
       if (errEl) {
         errEl.style.color = '#dc2626';
-        errEl.textContent = silentAuto ? '' : 'Fingerprint cancelled — tap Fingerprint again or enter PIN.';
+        errEl.textContent = silentAuto ? '' : 'Fingerprint cancelled — enter PIN or tap lock icon.';
       }
       return false;
     } finally {

@@ -902,13 +902,16 @@ render();
         +'</form>';
     }else if(window._glProfileTab==='Fingerprint'){
       const hasPin=!!String(cfg.appLockPin||'').trim();
+      if(typeof window.rgaProbeWindowsNativeBio==='function'&&!window._glWinBioCache?.checked){
+        window.rgaProbeWindowsNativeBio(false).then((wb)=>{if(wb?.available&&document.getElementById('glMyProfileModal')&&window._glProfileTab==='Fingerprint')glOpenMyProfile('Fingerprint');});
+      }
       const bio=typeof window.rgaBioStatus==='function'?window.rgaBioStatus():{supported:false,enabled:false};
       const regTime=bio.registeredAt?new Date(bio.registeredAt).toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true}):'';
       body='<h3 class="gl-pf-title">👆 Fingerprint Register &amp; Change</h3>'
         +'<div class="gl-pf-status-pills">'
         +'<span class="gl-pf-pill '+(bio.enabled?'is-on':'')+'">'+(bio.enabled?'🟢 Fingerprint Active':'⚪ Not Registered')+'</span>'
         +'<span class="gl-pf-pill '+(hasPin?'is-on':'')+'">🔐 Fallback PIN: '+(hasPin?'Active':'Not Set')+'</span>'
-        +(bio.nativeAndroid?'<span class="gl-pf-pill is-on">📱 Native Android Sensor</span>':'')
+        +(bio.nativeAndroid?'<span class="gl-pf-pill is-on">📱 Native Android Sensor</span>':(bio.nativeWindows?'<span class="gl-pf-pill is-on">💻 Direct Windows Fingerprint</span>':''))
         +'</div>'
         +'<div class="gl-pf-bio-card '+(bio.enabled?'is-on':'')+'">'
         +'<div style="min-width:0">'
