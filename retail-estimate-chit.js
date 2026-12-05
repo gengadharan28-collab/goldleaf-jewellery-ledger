@@ -355,7 +355,7 @@ function rcRenderOldGoldItemsMarkup(form){
     + '</div>';
 }
 function rcAllowed(){return !!(session&&goldleafContext?.has_access&&goldleafContext.retail_enabled&&!erpIsAdmin()&&workspaceMode==='retail')}
-const RC_SQL_KINDS = new Set(['purchase','purchase-return','payment','old-purchase','old-return','bill-entry','conversion','retail-estimate','retail-product-group','retail-product','retail-model','retail-tagging','retail-lot','cancelled-purchase-voucher','retail-chit-group','retail-chit-type','retail-chit-mapping','retail-chit-entry','wholesale-lot','wholesale-packet-sale','wholesale-packet-return']);
+const RC_SQL_KINDS = new Set(['purchase','purchase-return','payment','old-purchase','old-return','bill-entry','conversion','retail-estimate','retail-product-group','retail-product','retail-model','retail-tagging','retail-chit-group','retail-chit-type','retail-chit-mapping','retail-chit-entry','wholesale-lot','wholesale-packet-sale','wholesale-packet-return']);
 function rcEnsure() {
   if (!Array.isArray(db.retailDocuments)) db.retailDocuments = [];
   if (!Array.isArray(db.deletedRetailDocumentIds)) db.deletedRetailDocumentIds = [];
