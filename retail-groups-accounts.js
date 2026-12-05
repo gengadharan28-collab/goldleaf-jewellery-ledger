@@ -1737,21 +1737,114 @@
     localStorage.setItem('goldleaf_admin_roles', JSON.stringify(roles));
     render();
   };
+  window.rgaUserAction = function(id, action) {
+    const items = docs('retail-master-item').filter(x => x.masterCat === 'Login Users');
+    const u = items.find(x => x.id === id);
+    if (!u) return;
+    if (action === 'edit') {
+      rgaState.masterCat = 'Login Users';
+      rgaState.masterEditId = id;
+      render();
+      return;
+    }
+    if (action === 'pin') {
+      const pin = prompt('Enter new 4-digit Unlock PIN for ' + u.name + ' (leave blank to clear):', u.userPin || '');
+      if (pin === null) return;
+      const clean = String(pin).trim();
+      if (clean && !/^\d{4,6}$/.test(clean)) return say('PIN must be 4 to 6 digits.');
+      saveDoc('retail-master-item', Object.assign({}, u, { userPin: clean }));
+      say(clean ? '4-digit PIN updated for ' + u.name + '.' : 'PIN cleared for ' + u.name + '.');
+      render();
+      return;
+    }
+    if (action === 'password') {
+      if (!confirm('Send / record Password Reset for ' + u.name + ' (' + u.code + ')?')) return;
+      saveDoc('retail-master-item', Object.assign({}, u, { lastPasswordResetAt: new Date().toISOString() }));
+      say('Password reset marked for ' + u.name + ' (' + u.code + ').');
+      render();
+      return;
+    }
+    if (action === 'hours') {
+      const hrs = prompt('Set allowed Login Hours for ' + u.name + ' (e.g. 09:00 - 21:00):', u.loginHours || '09:00 - 21:00');
+      if (hrs === null) return;
+      saveDoc('retail-master-item', Object.assign({}, u, { loginHours: String(hrs).trim() || '09:00 - 21:00' }));
+      say('Login hours updated for ' + u.name + '.');
+      render();
+      return;
+    }
+    if (action === 'toggleLock') {
+      const nextLocked = u.status !== 'Locked';
+      saveDoc('retail-master-item', Object.assign({}, u, { status: nextLocked ? 'Locked' : 'Active', extraFlag1: !nextLocked }));
+      say(u.name + (nextLocked ? ' locked.' : ' unlocked (Lock Released).'));
+      render();
+      return;
+    }
+    if (action === 'logout') {
+      if (!confirm('Force logout active sessions for ' + u.name + '?')) return;
+      saveDoc('retail-master-item', Object.assign({}, u, { forcedLogoutAt: new Date().toISOString() }));
+      say('Logout signal recorded for ' + u.name + '.');
+      render();
+      return;
+    }
+    if (action === 'delete') {
+      if (!confirm('Delete login user "' + u.name + '"?')) return;
+      rgaDel('retail-master-item', id);
+    }
+  };
+  window.rgaLockAppWithPin = function() {
+    const cfg = docs('retail-app-config')[0] || {};
+    let pin = String(cfg.appLockPin || '').trim();
+    if (!pin) {
+      const entered = prompt('Set a 4-digit Screen Lock PIN first:');
+      if (!entered || !/^\d{4,6}$/.test(entered.trim())) return say('Enter a valid 4 to 6 digit PIN.');
+      pin = entered.trim();
+      saveDoc('retail-app-config', Object.assign({ id: 'retail-app-config-main', kind: 'retail-app-config', accountType: 'customer' }, cfg, { appLockPin: pin }));
+    }
+    document.getElementById('glPinLockOverlay')?.remove();
+    const ov = document.createElement('div');
+    ov.id = 'glPinLockOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(16,35,27,0.92);backdrop-filter:blur(8px);display:grid;place-items:center;padding:16px';
+    ov.innerHTML = '<form id="glPinUnlockForm" style="background:#fff;color:#1e2421;padding:22px 20px;border-radius:16px;width:min(340px,100%);text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.45)">'
+      + '<div style="font-size:28px;margin-bottom:6px">🔒</div>'
+      + '<h2 style="margin:0 0 4px;font-size:17px">The app is locked</h2>'
+      + '<p style="margin:0 0 14px;font-size:12.5px;color:#666">Enter your PIN to continue</p>'
+      + '<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required placeholder="••••" style="width:100%;text-align:center;font-size:22px;letter-spacing:8px;padding:10px;border:1.5px solid #d4af37;border-radius:10px;margin-bottom:10px">'
+      + '<div id="glPinLockErr" style="color:#dc2626;font-size:12px;min-height:16px;margin-bottom:8px"></div>'
+      + '<button type="submit" class="primary" style="width:100%;min-height:40px">Unlock Screen</button></form>';
+    document.body.appendChild(ov);
+    const form = ov.querySelector('#glPinUnlockForm');
+    form.elements.pin.focus();
+    form.onsubmit = function(ev) {
+      ev.preventDefault();
+      if (String(form.elements.pin.value || '').trim() === pin) {
+        ov.remove();
+        say('Screen unlocked.');
+      } else {
+        ov.querySelector('#glPinLockErr').textContent = 'Incorrect PIN. Please try again.';
+        form.elements.pin.value = '';
+        form.elements.pin.focus();
+      }
+    };
+  };
   window.rgaSaveMasterItem = (e) => {
     e.preventDefault(); const f = e.target;
     const cat = rgaState.masterCat || 'Ornament Purity';
     const name = f.name.value.trim(); if (!name) return say('Name is required.');
-    saveDoc('retail-master-item', {
+    const oldRec = rgaState.masterEditId ? docs('retail-master-item').find(x => x.id === rgaState.masterEditId) : null;
+    saveDoc('retail-master-item', Object.assign({}, oldRec || {}, {
       id: rgaState.masterEditId || undefined,
       masterCat: cat, name,
       code: f.code?.value?.trim() || '',
       metalType: f.metalType?.value || 'Gold',
       valueNum: f.valueNum ? n(f.valueNum.value) : 0,
       extraText: f.extraText?.value?.trim() || '',
+      mobile: f.mobile ? f.mobile.value.trim() : (oldRec?.mobile || ''),
+      loginHours: f.loginHours ? f.loginHours.value.trim() : (oldRec?.loginHours || ''),
+      userPin: f.userPin ? f.userPin.value.trim() : (oldRec?.userPin || ''),
       extraFlag1: !!f.extraFlag1?.checked,
       extraFlag2: !!f.extraFlag2?.checked,
       status: f.status?.value || 'Active'
-    });
+    }));
     rgaState.masterEditId = '';
     e.target.reset();
     say(cat + ' saved.'); render();
@@ -1865,12 +1958,21 @@
         + '<label class="rco-field"><span>Lookup Value *</span><input name="name" required placeholder="e.g. Tray A1 / Bridal / VIP" value="' + esc(ed?.name || '') + '"></label>'
         + '<label class="rco-field"><span>Short Code</span><input name="code" placeholder="Optional code" value="' + esc(ed?.code || '') + '"></label>';
     } else if (cat === 'Login Users') {
+      const mbOn = typeof window.glShopHasFeature === 'function' && window.glShopHasFeature('multi_branch');
       const brNames = window.glBranches().map(b => b.name);
+      let roleNames = ['Shop Admin','Branch Manager','Sales Executive','Accountant','Chit Collector','Stock / Tagging Operator','Auditor (Read-Only)'];
+      try {
+        const savedRoles = JSON.parse(localStorage.getItem('goldleaf_admin_roles') || 'null');
+        if (Array.isArray(savedRoles) && savedRoles.length) roleNames = [...new Set([...savedRoles.map(r => r.name).filter(Boolean), ...roleNames])];
+      } catch (_) {}
       fieldsHtml = '<label class="rco-field"><span>Full Name *</span><input name="name" required placeholder="e.g. Arjun Kumar" value="' + esc(ed?.name || '') + '"></label>'
         + '<label class="rco-field"><span>Username / Email *</span><input name="code" required placeholder="staff@showroom.com" value="' + esc(ed?.code || '') + '"></label>'
-        + '<label class="rco-field"><span>Assigned Role</span><select name="extraText">' + opts(['Shop Admin','Branch Manager','Sales Executive','Accountant','Chit Collector','Stock / Tagging Operator','Auditor (Read-Only)'], ed?.extraText || 'Sales Executive') + '</select></label>'
-        + '<label class="rco-field"><span>Allowed Branch</span><select name="metalType">' + opts(['All Branches', ...brNames], ed?.metalType || brNames[0] || 'All Branches') + '</select></label>'
-        + '<label class="rco-check"><input name="extraFlag1" type="checkbox" ' + (ed?.extraFlag1 ? 'checked' : '') + '> Lock Release / Active Login</label>';
+        + '<label class="rco-field"><span>Mobile</span><input name="mobile" type="tel" placeholder="98XXXXXXXX" value="' + esc(ed?.mobile || '') + '"></label>'
+        + '<label class="rco-field"><span>Assigned Role</span><select name="extraText">' + opts(roleNames, ed?.extraText || 'Sales Executive') + '</select></label>'
+        + '<label class="rco-field"><span>' + (mbOn ? 'Allowed Branch' : 'Counter / Branch') + '</span><select name="metalType">' + opts(mbOn ? ['All Branches', ...brNames] : ['Main Showroom'], ed?.metalType || (mbOn ? (brNames[0] || 'All Branches') : 'Main Showroom')) + '</select></label>'
+        + '<label class="rco-field"><span>Login Hours</span><input name="loginHours" placeholder="09:00 - 21:00" value="' + esc(ed?.loginHours || '09:00 - 21:00') + '"></label>'
+        + '<label class="rco-field"><span>Quick Unlock PIN (4-6 digits)</span><input name="userPin" type="password" inputmode="numeric" maxlength="6" placeholder="e.g. 1234" value="' + esc(ed?.userPin || '') + '"></label>'
+        + '<label class="rco-check"><input name="extraFlag1" type="checkbox" ' + (ed ? (ed.extraFlag1 ? 'checked' : '') : 'checked') + '> Active Login (Lock Released)</label>';
     } else if (cat === 'Jewel Loan Schemes') {
       fieldsHtml = '<label class="rco-field"><span>Scheme Name *</span><input name="name" required placeholder="e.g. Gold Loan 12% Regular" value="' + esc(ed?.name || '') + '"></label>'
         + '<label class="rco-field"><span>Ornaments Type</span><select name="metalType">' + opts(['Gold','Silver','Diamond','Platinum'], ed?.metalType || 'Gold') + '</select></label>'
@@ -1886,6 +1988,39 @@
       fieldsHtml = '<label class="rco-field"><span>Module / Voucher Scope *</span><input name="name" required placeholder="e.g. All Accounting & Sales" value="' + esc(ed?.name || 'All Vouchers') + '"></label>'
         + '<label class="rco-field"><span>Lock Up To Date *</span><input name="code" type="date" required value="' + esc(ed?.code || '') + '"></label>'
         + '<label class="rco-field wide"><span>Reason / Audit Note</span><input name="extraText" placeholder="GST Filed / Monthly Audit Closed" value="' + esc(ed?.extraText || '') + '"></label>';
+    }
+    if (cat === 'Login Users') {
+      const maxSc = Math.max(1, Number(goldleafContext?.user_seats) > 0 ? Number(goldleafContext.user_seats) : Number(goldleafContext?.owner_seats || 1));
+      const curSc = window.glScreenState?.activeCount || 1;
+      const userRows = items.map(it => {
+        const isLocked = it.status === 'Locked';
+        const pinBadge = it.userPin ? '<span class="pill">🔑 PIN Set</span>' : '<small class="muted">No PIN</small>';
+        return [
+          '<b>' + esc(it.name) + '</b>' + (it.mobile ? '<br><small class="muted">' + esc(it.mobile) + '</small>' : ''),
+          esc(it.code || '—'),
+          '<b>' + esc(it.extraText || 'Sales Executive') + '</b>',
+          esc(it.metalType || 'Main Showroom'),
+          esc(it.loginHours || '09:00 - 21:00') + '<br>' + pinBadge,
+          '<span class="rco-badge ' + (isLocked ? 'rco-badge-cancel' : 'rco-badge-open') + '">' + esc(it.status || 'Active') + '</span>',
+          '<div style="display:flex;flex-wrap:wrap;gap:4px">'
+            + '<button type="button" title="Edit user" onclick="rgaUserAction(\'' + esc(it.id) + '\',\'edit\')">✎ Edit</button>'
+            + '<button type="button" title="Set / Reset 4-digit PIN" onclick="rgaUserAction(\'' + esc(it.id) + '\',\'pin\')">🔑 PIN</button>'
+            + '<button type="button" title="Reset Password" onclick="rgaUserAction(\'' + esc(it.id) + '\',\'password\')">🔐 Reset Pwd</button>'
+            + '<button type="button" title="Set Login Hours" onclick="rgaUserAction(\'' + esc(it.id) + '\',\'hours\')">🕒 Hours</button>'
+            + '<button type="button" title="' + (isLocked ? 'Release Lock' : 'Lock User') + '" onclick="rgaUserAction(\'' + esc(it.id) + '\',\'toggleLock\')">' + (isLocked ? '🔓 Unlock' : '🔒 Lock') + '</button>'
+            + '<button type="button" title="Force Logout Sessions" onclick="rgaUserAction(\'' + esc(it.id) + '\',\'logout\')">⏏ Logout</button>'
+            + '<button type="button" class="rb-delete-btn" title="Delete User" onclick="rgaUserAction(\'' + esc(it.id) + '\',\'delete\')">×</button>'
+            + '</div>'
+        ];
+      });
+      return tabsHtml
+        + '<div class="rco-toolbar" style="margin-bottom:10px;padding:8px 12px;border:1px solid var(--line,#e2dccf);border-radius:10px;background:var(--paper,#faf8f3)">'
+        + '<div><b>🖥️ Live Concurrent Screens Quota: ' + curSc + ' / ' + maxSc + ' active</b> <small class="muted">(Simultaneous open Desktop/Mobile devices allowed for this shop)</small></div>'
+        + '<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" onclick="rgaLockAppWithPin()">🔒 Lock Screen (PIN)</button><button type="button" onclick="rgaOpenSetting(\'Roles\',\'Roles\')">🛡 Manage Roles</button></div></div>'
+        + '<form onsubmit="rgaSaveMasterItem(event)" class="rco-section-card" style="margin-bottom:14px"><h3>' + (ed ? 'Edit Login User · ' + esc(ed.name) : 'Add Login User') + '</h3><div class="rco-grid">' + fieldsHtml
+        + '<label class="rco-field"><span>Status</span><select name="status">' + opts(['Active','Locked','Inactive'], ed?.status || 'Active') + '</select></label></div>'
+        + '<div class="right" style="margin-top:10px">' + (ed ? '<button type="button" onclick="rgaState.masterEditId=\'\';render()">Cancel</button> ' : '') + '<button type="submit" class="primary">' + (ed ? 'Update User' : '＋ Save User') + '</button></div></form>'
+        + (userRows.length ? table(['User & Mobile','Username / Email','Role','Branch','Login Hours & PIN','Status','User Actions'], userRows) : '<p class="empty">No login users added yet. Add your first staff login above to manage PIN, Password Reset, Login Hours, Lock Release &amp; Logout actions.</p>');
     }
     const rows = items.map(it => [
       '<b>' + esc(it.name) + '</b>', esc(it.code || '—'), esc(it.metalType || '—'),
@@ -2421,7 +2556,7 @@
       + '<section class="panel" style="margin-bottom:12px"><div class="rco-toolbar" style="padding:0"><div class="rco-toolbar-left">'
       + '<input type="search" class="rco-search" placeholder="Search all ' + totalCount + ' settings (App, OTP, Tax, Threshold, Lookup...)" value="' + esc(rgaState.settingsSearch || '') + '" oninput="rgaState.settingsSearch=this.value;render()" style="min-width:290px">'
       + (q ? '<button type="button" onclick="rgaState.settingsSearch=\'\';render()">Reset</button>' : '')
-      + '</div><div class="rco-toolbar-right">' + (backupEnabled ? '<button type="button" class="primary" onclick="rgaOpenSetting(\'Backup\',\'Backup & Restore (Drive / Local)\')">💾 Backup (Drive / Local)</button>' : '') + '<button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">🏪 Shop Profile &amp; GST</button><button type="button" onclick="rgaOpenSetting(\'App & Rules\',\'App\')">⚙ App &amp; Cash Limits</button><button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP\')">🔐 OTP Controls</button></div></div></section>'
+      + '</div><div class="rco-toolbar-right"><button type="button" onclick="rgaLockAppWithPin()">🔒 Lock Screen (PIN)</button><button type="button" onclick="rgaOpenSetting(\'Login Users\',\'Login Users\')">👥 Login Users &amp; Actions</button>' + (backupEnabled ? '<button type="button" class="primary" onclick="rgaOpenSetting(\'Backup\',\'Backup & Restore (Drive / Local)\')">💾 Backup (Drive / Local)</button>' : '') + '<button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">🏪 Shop Profile &amp; GST</button><button type="button" onclick="rgaOpenSetting(\'App & Rules\',\'App\')">⚙ App &amp; Cash Limits</button><button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP\')">🔐 OTP Controls</button></div></div></section>'
       + filteredCats.map(([catName, items]) =>
         '<section class="rco-section-card" style="margin-bottom:12px"><h3>' + esc(catName) + ' <small class="muted">(' + items.length + ')</small></h3>'
         + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:8px">'
