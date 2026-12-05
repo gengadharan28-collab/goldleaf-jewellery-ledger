@@ -765,8 +765,11 @@ const goldleafTenantStyle=document.createElement('style');goldleafTenantStyle.te
   const NOTIF_LAST_RATE_KEY='goldleaf-last-notified-rate-ts';
   window.glNotifyDevice=async function(title,body,tag='goldleaf-alert',route='Rate Book',critical=false){
     try{
-      if(document.visibilityState==='visible'&&typeof window.glModalAlert==='function'&&!document.getElementById('glUniversalNotice')&&!document.getElementById('glUpdateModal')&&!document.getElementById('glRateReminderModal')){
-        window.glModalAlert(String(body||''),{title:String(title||'Goldleaf ERP'),icon:critical?'🚨':'🔔',tone:critical?'danger':'info',okText:'OK'});
+      if(typeof window.glPushNotification==='function'){
+        window.glPushNotification({title:String(title||'Goldleaf ERP'),message:String(body||''),category:critical?'otp':'activity',tone:critical?'danger':'info',icon:critical?'🚨':'🔔'});
+      }
+      if(critical&&document.visibilityState==='visible'&&typeof window.glModalAlert==='function'&&!document.getElementById('glUniversalNotice')){
+        window.glModalAlert(String(body||''),{title:String(title||'Goldleaf ERP'),icon:'🚨',tone:'danger',okText:'OK'});
       }
       if(typeof Notification==='undefined'||Notification.permission!=='granted')return false;
       const opts={

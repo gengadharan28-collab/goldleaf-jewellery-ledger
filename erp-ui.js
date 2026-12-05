@@ -111,6 +111,17 @@ function erpBuildShell(){
   if(bar.__glHtml!==nextBarHtml){bar.__glHtml=nextBarHtml;bar.innerHTML=nextBarHtml;}
   erpSyncToolbarTheme();
   erpSyncUpdatePill();
+  if(ready&&(admin||typeof window.glShopHasFeature!=='function'||window.glShopHasFeature('announcements'))){
+    const brRight=bar.querySelector('.erp-bar-right');
+    if(brRight&&!document.getElementById('glAnnBellBtn')){
+      const bell=document.createElement('button');
+      bell.id='glAnnBellBtn';bell.type='button';bell.className='erp-icon-button';
+      bell.title='Announcements & Notifications';bell.setAttribute('aria-label','Announcements & Notifications');
+      bell.textContent='🔔';bell.onclick=()=>window.glOpenNotificationsPanel?window.glOpenNotificationsPanel('All'):window.glOpenAnnouncements?.();
+      brRight.prepend(bell);
+    }
+    window.glSyncBellBadge?.();
+  }
   const metrics=main.querySelector('.platform-metrics');if(admin&&platformPage==='Dashboard'&&metrics&&!metrics.closest('.erp-admin-overview')){const section=document.createElement('section');section.className='panel erp-admin-overview';section.innerHTML='<div class="erp-panel-heading"><h2>Platform overview</h2><span class="erp-period-tag">All shops</span></div>';metrics.before(section);section.append(metrics);}
 }
 function erpMetric(label,value,target,tone=''){return '<button type="button" class="erp-metric '+tone+'" onclick="go(\''+target+'\')"><span>'+esc(label)+'</span><b>'+esc(value)+'</b>'+erpIcon('arrow')+'</button>';}

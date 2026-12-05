@@ -1624,13 +1624,7 @@
     render();
   };
   window.glOpenAnnouncements = function() {
-    let anns = [];
-    try { anns = JSON.parse(localStorage.getItem('goldleaf_platform_announcements') || '[]').filter(a => a.active !== false); } catch (_) {}
-    const html = anns.length
-      ? anns.map(a => '<div class="rco-section-card" style="margin-bottom:8px;border-left:4px solid ' + (a.severity === 'urgent' ? '#dc2626' : '#d4af37') + '"><b>' + esc(a.title) + '</b> <small class="muted">· ' + esc(String(a.createdAt || '').slice(0, 10)) + '</small><p style="margin:4px 0 0;font-size:12.5px">' + esc(a.message) + '</p></div>').join('')
-      : '<p class="muted" style="margin:6px 0">No active announcements from Goldleaf Admin right now.</p>';
-    document.getElementById('glAnnModal')?.remove();
-    document.body.insertAdjacentHTML('beforeend', '<div id="glAnnModal" class="gl-u-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)this.remove()"><div class="gl-u-dialog" style="width:min(480px,100%)"><div class="gl-u-head"><span class="gl-u-icon tone-info">🔔</span><div class="gl-u-titles"><h3 class="gl-u-title">Notifications &amp; Announcements</h3></div><button type="button" class="gl-u-close" onclick="document.getElementById(\'glAnnModal\')?.remove()" aria-label="Close">×</button></div><div>' + html + '</div><div class="gl-u-actions is-single"><button type="button" class="gl-u-btn is-primary" onclick="document.getElementById(\'glAnnModal\')?.remove()">OK</button></div></div></div>');
+    if (typeof window.glOpenNotificationsPanel === 'function') return window.glOpenNotificationsPanel('All');
   };
 
   window.rgaSaveRetailConfig = (e, sectionKey) => {
@@ -2298,6 +2292,7 @@
           const brEl = document.getElementById('glBranchSwitcher');
           if (brEl) brEl.after(bell); else barRight.prepend(bell);
         }
+        window.glSyncBellBadge?.();
       }
     }
     if (typeof window.erpApplyModuleEntitlements === 'function') window.erpApplyModuleEntitlements();

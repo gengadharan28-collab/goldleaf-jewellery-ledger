@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.30.2';
-  const CURRENT_BUILD = 'goldleaf-shell-v2532';
+  const CURRENT_VERSION = '2.31.0';
+  const CURRENT_BUILD = 'goldleaf-shell-v2533';
   const CURRENT_DATE = '05 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
 

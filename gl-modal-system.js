@@ -46,7 +46,33 @@
       .gl-u-btn.is-primary{background:#18392a;border-color:#18392a;color:#fdf6e3}
       .gl-u-btn.is-danger{background:#dc2626;border-color:#dc2626;color:#ffffff}
       html[data-theme="dark"] .gl-u-btn.is-primary{background:#d4af37;border-color:#d4af37;color:#11231b}
-      @media(max-width:480px){.gl-u-dialog{padding:18px 16px 16px;border-radius:16px}.gl-u-actions{display:grid;grid-template-columns:1fr 1fr}.gl-u-actions.is-single{grid-template-columns:1fr}.gl-u-btn{width:100%;min-height:44px}}
+      #glAnnBellBtn{position:relative!important;overflow:visible!important}
+      .gl-bell-badge{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#dc2626;color:#fff;font-size:10px;font-weight:800;line-height:17px;text-align:center;box-shadow:0 2px 6px rgba(220,38,38,.45);pointer-events:none}
+      .gl-bell-badge.hidden{display:none!important}
+      .gl-ann-backdrop{position:fixed;inset:0;z-index:2147482900;background:rgba(12,22,18,0.42);backdrop-filter:blur(2px);display:flex;justify-content:flex-end;align-items:flex-start;padding:54px 14px 14px;animation:glModalFade .13s ease-out}
+      .gl-ann-panel{width:min(420px,100%);max-height:calc(100dvh - 72px);display:flex;flex-direction:column;background:var(--white,#ffffff);color:var(--ink,#1e2421);border:1px solid var(--line,#dfd6c3);border-radius:16px;box-shadow:0 22px 58px rgba(10,20,15,.3);overflow:hidden;animation:glModalPop .15s cubic-bezier(.22,1,.36,1)}
+      html[data-theme="dark"] .gl-ann-panel{background:#1f2723;color:#f3efe6;border-color:#3a453f}
+      .gl-ann-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line,#e6dfd1);background:var(--paper,#faf8f3)}
+      html[data-theme="dark"] .gl-ann-head{background:#18201c;border-color:#333d38}
+      .gl-ann-tabs{display:flex;gap:5px;padding:8px 12px;border-bottom:1px solid var(--line,#ece6d9);overflow-x:auto;flex-shrink:0}
+      .gl-ann-tab{min-height:28px!important;height:28px!important;padding:0 10px!important;border-radius:999px!important;font-size:11.5px!important;font-weight:700!important;border:1px solid var(--line,#ddd4c0)!important;background:var(--paper,#faf8f3)!important;color:var(--ink,#2c332f)!important;white-space:nowrap;cursor:pointer}
+      .gl-ann-tab.active{background:#18392a!important;border-color:#18392a!important;color:#fdf6e3!important}
+      html[data-theme="dark"] .gl-ann-tab.active{background:#d4af37!important;border-color:#d4af37!important;color:#11231b!important}
+      .gl-ann-list{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+      .gl-ann-item{display:flex;align-items:flex-start;gap:10px;padding:10px 11px;border-radius:11px;border:1px solid var(--line,#e5ded0);border-left:3.5px solid #d4af37;background:var(--white,#fff)}
+      html[data-theme="dark"] .gl-ann-item{background:#252f2a;border-color:#3b4640}
+      .gl-ann-item.tone-ok{border-left-color:#059669}
+      .gl-ann-item.tone-danger{border-left-color:#dc2626}
+      .gl-ann-item.tone-warn{border-left-color:#d97706}
+      .gl-ann-item-ico{width:28px;height:28px;min-width:28px;border-radius:8px;display:grid;place-items:center;font-size:14px;background:rgba(212,175,55,0.14);flex-shrink:0}
+      .gl-ann-item-body{flex:1;min-width:0}
+      .gl-ann-item-title{font-size:12.5px;font-weight:750;line-height:1.3;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+      .gl-ann-item-msg{font-size:12px;line-height:1.4;color:var(--muted,#565d58);margin-top:2px;word-break:break-word}
+      html[data-theme="dark"] .gl-ann-item-msg{color:#c9d0cb}
+      .gl-ann-item-time{font-size:10.5px;color:var(--muted,#7d827e);margin-top:4px}
+      .gl-ann-dismiss{width:26px!important;height:26px!important;min-width:26px!important;min-height:26px!important;padding:0!important;border-radius:7px!important;border:1px solid var(--line,#e2d9c6)!important;background:transparent!important;color:var(--muted,#666)!important;font-size:15px!important;line-height:1!important;display:grid!important;place-items:center!important;cursor:pointer;flex-shrink:0}
+      .gl-ann-dismiss:hover{background:#fee2e2!important;border-color:#fca5a5!important;color:#dc2626!important}
+      @media(max-width:480px){.gl-u-dialog{padding:18px 16px 16px;border-radius:16px}.gl-u-actions{display:grid;grid-template-columns:1fr 1fr}.gl-u-actions.is-single{grid-template-columns:1fr}.gl-u-btn{width:100%;min-height:44px}.gl-ann-backdrop{padding:52px 8px 10px}}
     `;
     document.head.appendChild(st);
   }
@@ -244,14 +270,235 @@
     });
   };
 
-  // Universal modal-backed say() notification + window.alert override
-  window.glModalSay = function (msg, opts) {
+  // ======================== UNIFIED ANNOUNCEMENTS & NOTIFICATIONS FEED ========================
+  function notifScopeKey() {
+    const isAdmin = !!(typeof goldleafContext !== 'undefined' && goldleafContext?.is_super_admin);
+    const sid = isAdmin ? 'super-admin' : ((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id) || 'default-shop');
+    return 'goldleaf_notif_feed_' + sid;
+  }
+  function dismissedAnnKey() {
+    const isAdmin = !!(typeof goldleafContext !== 'undefined' && goldleafContext?.is_super_admin);
+    const sid = isAdmin ? 'super-admin' : ((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id) || 'default-shop');
+    return 'goldleaf_dismissed_ann_' + sid;
+  }
+  function readNotifFeed() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(notifScopeKey()) || '[]');
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+  }
+  function writeNotifFeed(list) {
+    try { localStorage.setItem(notifScopeKey(), JSON.stringify(list.slice(0, 80))); } catch (_) {}
+  }
+  function readDismissedAnns() {
+    try { return new Set(JSON.parse(localStorage.getItem(dismissedAnnKey()) || '[]')); } catch (_) { return new Set(); }
+  }
+  function writeDismissedAnns(set) {
+    try { localStorage.setItem(dismissedAnnKey(), JSON.stringify([...set].slice(-200))); } catch (_) {}
+  }
+
+  window.glPushNotification = function ({ title = '', message = '', category = 'activity', tone = 'info', icon = '🔔', sourceId = '' } = {}) {
+    const cleanMsg = String(message || '').trim();
+    if (!cleanMsg) return null;
+    const list = readNotifFeed();
+    const now = Date.now();
+    // Avoid duplicate burst of exact same message within 3 seconds
+    if (list[0] && list[0].message === cleanMsg && (now - Date.parse(list[0].createdAt || 0)) < 3000) {
+      window.glSyncBellBadge();
+      return list[0];
+    }
+    const item = {
+      id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : ('ntf-' + now + '-' + Math.random().toString(36).slice(2, 6)),
+      source: 'feed',
+      sourceId,
+      category,
+      tone,
+      icon,
+      title: String(title || (tone === 'ok' ? 'Updated' : tone === 'danger' ? 'Alert' : 'Notification')).trim(),
+      message: cleanMsg,
+      read: false,
+      createdAt: new Date(now).toISOString()
+    };
+    list.unshift(item);
+    writeNotifFeed(list);
+    window.glSyncBellBadge();
+    if (document.getElementById('glAnnModal')) window.glOpenNotificationsPanel(window._glAnnActiveTab || 'All', true);
+    return item;
+  };
+
+  window.glGetUnifiedNotifications = function () {
+    const dismissed = readDismissedAnns();
+    const sid = (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id) || '';
+    const isAdmin = !!(typeof goldleafContext !== 'undefined' && goldleafContext?.is_super_admin);
+    let anns = [];
+    try {
+      anns = JSON.parse(localStorage.getItem('goldleaf_platform_announcements') || '[]')
+        .filter(a => a && a.active !== false && !dismissed.has(a.id) && (isAdmin || !a.targetShop || a.targetShop === 'ALL' || a.targetShop === sid))
+        .map(a => ({
+          id: a.id,
+          source: 'announcement',
+          category: 'announcement',
+          tone: a.severity === 'urgent' ? 'danger' : 'info',
+          icon: a.severity === 'urgent' ? '🚨' : '📢',
+          title: a.title || 'Announcement',
+          message: a.message || '',
+          read: false,
+          createdAt: a.createdAt || ''
+        }));
+    } catch (_) {}
+
+    const otpItems = (typeof window.glOtpRequests === 'function' ? window.glOtpRequests() : [])
+      .filter(r => r && r.status === 'Pending' && !dismissed.has('otp:' + r.id))
+      .map(r => ({
+        id: r.id,
+        source: 'otp',
+        category: 'otp',
+        tone: 'warn',
+        icon: '🔐',
+        title: 'OTP Approval · ' + (r.actionLabel || 'Action') + ' (' + (r.requestNo || '') + ')',
+        message: (r.recordSummary ? r.recordSummary + ' · ' : '') + 'By ' + (r.requestedBy || 'Staff') + ' · In-App OTP: ' + (r.otpCode || ''),
+        otpCode: r.otpCode || '',
+        read: false,
+        createdAt: r.requestedAt || r.createdAt || ''
+      }));
+
+    const feed = readNotifFeed();
+    return [...otpItems, ...anns, ...feed]
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  };
+
+  window.glSyncBellBadge = function () {
+    const btn = document.getElementById('glAnnBellBtn');
+    if (!btn) return;
+    const all = window.glGetUnifiedNotifications();
+    const count = all.length;
+    let badge = document.getElementById('glAnnBellBadge');
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.id = 'glAnnBellBadge';
+      badge.className = 'gl-bell-badge';
+      btn.appendChild(badge);
+    }
+    badge.textContent = count > 99 ? '99+' : String(count);
+    badge.classList.toggle('hidden', count <= 0);
+    btn.title = count > 0 ? ('Announcements & Notifications (' + count + ')') : 'Announcements & Notifications';
+  };
+
+  window.glDismissNotification = function (id, source) {
+    if (source === 'announcement') {
+      const set = readDismissedAnns();
+      set.add(id);
+      writeDismissedAnns(set);
+    } else if (source === 'otp') {
+      const set = readDismissedAnns();
+      set.add('otp:' + id);
+      writeDismissedAnns(set);
+    } else {
+      const list = readNotifFeed().filter(x => x.id !== id);
+      writeNotifFeed(list);
+    }
+    window.glSyncBellBadge();
+    if (document.getElementById('glAnnModal')) window.glOpenNotificationsPanel(window._glAnnActiveTab || 'All', true);
+  };
+
+  window.glClearAllNotifications = function () {
+    const all = window.glGetUnifiedNotifications();
+    const set = readDismissedAnns();
+    all.forEach(x => {
+      if (x.source === 'announcement') set.add(x.id);
+      else if (x.source === 'otp') set.add('otp:' + x.id);
+    });
+    writeDismissedAnns(set);
+    writeNotifFeed([]);
+    window.glSyncBellBadge();
+    if (document.getElementById('glAnnModal')) window.glOpenNotificationsPanel('All', true);
+  };
+
+  window._glAnnActiveTab = 'All';
+  window.glOpenNotificationsPanel = function (tab = 'All', isRefresh = false) {
+    injectModalStyles();
+    window._glAnnActiveTab = tab || 'All';
+    const all = window.glGetUnifiedNotifications();
+    const filtered = all.filter(it => {
+      if (tab === 'Announcements') return it.category === 'announcement';
+      if (tab === 'Changes') return it.category === 'activity';
+      if (tab === 'OTP & Alerts') return it.category === 'otp' || it.tone === 'danger' || it.tone === 'warn';
+      return true;
+    });
+    const fmtWhen = (iso) => {
+      if (!iso) return 'Just now';
+      try { return new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+      catch (_) { return String(iso).slice(0, 16).replace('T', ' '); }
+    };
+    const rowsHtml = filtered.length
+      ? filtered.map(it =>
+          '<div class="gl-ann-item tone-' + glEsc(it.tone || 'info') + '">'
+          + '<span class="gl-ann-item-ico">' + it.icon + '</span>'
+          + '<div class="gl-ann-item-body">'
+          + '<div class="gl-ann-item-title"><span>' + glEsc(it.title) + '</span></div>'
+          + '<div class="gl-ann-item-msg">' + glEsc(it.message) + '</div>'
+          + (it.source === 'otp'
+            ? '<div style="display:flex;gap:6px;margin-top:6px"><button type="button" class="primary" style="min-height:28px;padding:2px 10px;font-size:11.5px" onclick="glDecideOtpRequest(\'' + glEsc(it.id) + '\',true,false);glOpenNotificationsPanel(window._glAnnActiveTab,true)">✓ Allow</button><button type="button" class="rb-delete-btn" style="min-height:28px;padding:2px 10px;font-size:11.5px" onclick="glDecideOtpRequest(\'' + glEsc(it.id) + '\',false,false);glOpenNotificationsPanel(window._glAnnActiveTab,true)">✕ Deny</button></div>'
+            : '')
+          + '<div class="gl-ann-item-time">' + glEsc(fmtWhen(it.createdAt)) + '</div>'
+          + '</div>'
+          + '<button type="button" class="gl-ann-dismiss" title="Dismiss" aria-label="Dismiss notification" onclick="glDismissNotification(\'' + glEsc(it.id) + '\',\'' + glEsc(it.source) + '\')">×</button>'
+          + '</div>'
+        ).join('')
+      : '<div style="padding:28px 16px;text-align:center;color:var(--muted,#777);font-size:13px">No notifications in this view.<br><small>All saves, edits, rate updates, OTP alerts &amp; admin announcements appear here automatically.</small></div>';
+
+    const tabs = [
+      ['All', 'All (' + all.length + ')'],
+      ['Announcements', 'Announcements'],
+      ['Changes', 'Changes'],
+      ['OTP & Alerts', 'OTP & Alerts']
+    ];
+    const panelHtml =
+      '<div class="gl-ann-panel" onclick="event.stopPropagation()">'
+      + '<div class="gl-ann-head">'
+      + '<div style="display:flex;align-items:center;gap:8px;min-width:0"><span style="font-size:18px">🔔</span><b style="font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Announcements &amp; Notifications</b></div>'
+      + '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0">'
+      + (all.length ? '<button type="button" style="min-height:28px;padding:2px 9px;font-size:11.5px;font-weight:700" onclick="glClearAllNotifications()">Clear All</button>' : '')
+      + '<button type="button" class="gl-u-close" onclick="document.getElementById(\'glAnnModal\')?.remove()" aria-label="Close">×</button>'
+      + '</div></div>'
+      + '<div class="gl-ann-tabs">' + tabs.map(([k, lbl]) => '<button type="button" class="gl-ann-tab ' + (window._glAnnActiveTab === k ? 'active' : '') + '" onclick="glOpenNotificationsPanel(\'' + k + '\',true)">' + glEsc(lbl) + '</button>').join('') + '</div>'
+      + '<div class="gl-ann-list">' + rowsHtml + '</div>'
+      + '</div>';
+
+    let backdrop = document.getElementById('glAnnModal');
+    if (!backdrop) {
+      backdrop = document.createElement('div');
+      backdrop.id = 'glAnnModal';
+      backdrop.className = 'gl-ann-backdrop';
+      backdrop.setAttribute('role', 'dialog');
+      backdrop.setAttribute('aria-modal', 'true');
+      backdrop.onclick = () => backdrop.remove();
+      document.body.appendChild(backdrop);
+    }
+    backdrop.innerHTML = panelHtml;
+    window.glSyncBellBadge();
+  };
+  window.glOpenAnnouncements = () => window.glOpenNotificationsPanel('All');
+
+  // Universal say(): logs EVERY notification into the live Announcements Panel (with badge + individual × dismiss).
+  // Errors/warnings ALSO open a centered OK modal so critical feedback is never missed.
+  window.glModalSay = function (msg, opts = {}) {
     const clean = String(msg ?? '').trim();
     if (!clean) return;
-    // Keep #toast element clean/hidden so no double toast appears
     const toast = document.getElementById('toast');
     if (toast) toast.textContent = '';
-    return window.glModalAlert(clean, opts);
+    const cfg = classifyNotice(clean, opts);
+    window.glPushNotification({
+      title: cfg.title,
+      message: clean,
+      category: cfg.tone === 'danger' ? 'alert' : 'activity',
+      tone: cfg.tone,
+      icon: cfg.icon
+    });
+    if (cfg.tone === 'danger' || opts?.forceModal) {
+      return window.glModalAlert(clean, opts);
+    }
+    return Promise.resolve();
   };
 
   try {
