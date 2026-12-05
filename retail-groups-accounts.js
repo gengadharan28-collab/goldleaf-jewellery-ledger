@@ -2530,7 +2530,7 @@
             ? '<button type="button" onclick="rgaRegisterBiometricUnlock(true)" style="min-height:38px;border-color:#0f4c32;color:#0f4c32;font-weight:700">🔄 Change Fingerprint</button><button type="button" onclick="rgaDisableBiometricUnlock()" style="min-height:38px;color:#b91c1c;border-color:rgba(220,38,38,.35);font-weight:700">🔴 Turn Off Fingerprint</button>'
             : '<button type="button" onclick="rgaRegisterBiometricUnlock(false)" style="min-height:38px;font-weight:700">👆 Register Fingerprint</button>')
           : (window.rgaBioStatus?.().needsApkUpdate
-            ? '<button type="button" class="primary" onclick="window.glDownloadApkUpdate&&glDownloadApkUpdate()" style="min-height:38px;font-weight:750">📲 Update Android App for Fingerprint</button>'
+            ? '<a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.26" onclick="window.say&&say(\'Opening Android download… Tap the downloaded APK to update in-place.\')" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:6px 12px;border-radius:9px;background:linear-gradient(135deg,#0f3d28,#196846);color:#ffffff;border:1.5px solid #d4af37;font-size:12.5px;font-weight:750;text-decoration:none">📲 Download &amp; Update Android App (v3)</a>'
             : ''))
         + '</div>'
         + '<label class="rco-field wide"><span>Default Estimation Bottom Margin Text</span><input name="estimateBottomText" value="' + esc(cfg.estimateBottomText || '') + '" placeholder="e.g. Valid for today only · Subject to metal rate change"></label>'

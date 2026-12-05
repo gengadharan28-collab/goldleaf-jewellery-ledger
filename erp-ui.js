@@ -924,7 +924,9 @@ render();
               +'</div>'
             : '<div class="gl-pf-bio-btns"><button type="button" class="primary" onclick="rgaRegisterBiometricUnlock(false).then(()=>glOpenMyProfile(\'Fingerprint\'))">👆 Register Fingerprint</button></div>')
           : (bio.needsApkUpdate
-            ? '<div class="gl-pf-bio-btns"><button type="button" class="primary" onclick="window.glDownloadApkUpdate&&glDownloadApkUpdate()">📲 Update Android App (v2.38.25)</button></div>'
+            ? '<div class="gl-pf-bio-btns">'
+              +'<a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.26" onclick="window.say&&say(\'Opening Android download… Tap the downloaded APK to update in-place.\')" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:8px 12px;border-radius:9px;background:linear-gradient(135deg,#0f3d28,#196846);color:#ffffff;border:1.5px solid #d4af37;font-size:12.8px;font-weight:800;text-decoration:none;text-align:center">📲 Download &amp; Update Android App (v3)</a>'
+              +'</div>'
             : ''))
         +'</div>'
         +(!hasPin
