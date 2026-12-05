@@ -442,11 +442,11 @@
       const nowMs = Date.now();
       for (const job of data) {
         if (hasClaimedJobLocally(job.id)) continue;
-        // Skip & auto-expire stale orphaned jobs older than 15 minutes so old backlog never floods the printer
+        // Auto-expire abandoned pending jobs older than 3 minutes so old failed tests never unexpectedly flood paper later
         const ageMs = job.created_at ? (nowMs - Date.parse(job.created_at)) : 0;
-        if (!manual && ageMs > 15 * 60 * 1000) {
+        if (!manual && ageMs > 3 * 60 * 1000) {
           markJobClaimedLocally(job.id);
-          await client.from('goldleaf_print_jobs').update({ status: 'error', error_message: 'Expired (>15 min in queue)' }).eq('id', job.id);
+          await client.from('goldleaf_print_jobs').update({ status: 'error', error_message: 'Expired (>3 min without Print Station)' }).eq('id', job.id);
           continue;
         }
         markJobClaimedLocally(job.id);
@@ -490,11 +490,27 @@
     }
   }
 
+  async function clearPendingCloudJobs() {
+    const shopId = (typeof goldleafContext !== 'undefined' ? goldleafContext?.shop_id : window.goldleafContext?.shop_id) || (typeof session !== 'undefined' ? session?.user?.id : null);
+    if (typeof client === 'undefined' || !client || !shopId) return { ok: false, error: 'Not signed in' };
+    try {
+      const { error } = await client.from('goldleaf_print_jobs')
+        .update({ status: 'error', error_message: 'Cleared by Admin' })
+        .eq('shop_id', shopId)
+        .eq('status', 'pending');
+      if (error) return { ok: false, error: error.message };
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: String(e?.message || e) };
+    }
+  }
+
   window.goldleafDirectPrint = {
     health: helperReady,
     status: helperPrinterStatus,
     listPrinters: listLocalPrinters,
     listRecentCloudJobs,
+    clearPendingCloudJobs,
     print: directPrint,
     pollRemote: pollRemotePrintJobs,
     connectBluetooth: connectBluetoothPrinter,

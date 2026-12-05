@@ -212,11 +212,13 @@ function pdfSettingsPanel(){
         +'<div style="font-weight:800;font-size:13px;color:#0f4c32;margin-bottom:4px">🖨 Sri Renuga Jewellery · Dedicated Citizen CT-D150 Print Helper (v2.33.0)</div>'
         +'<p class="hint" style="margin:0 0 8px">Run this 1-click installer <b>once</b> on the counter laptop where <b>CITIZEN CT-D150</b> is connected (USB / Wi-Fi / Bluetooth). After that, every phone &amp; laptop prints to it automatically with zero double-prints.</p>'
         +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
-        +'<a class="primary" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;text-decoration:none;font-size:12.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.33.0" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Citizen CT-D150 Helper (.cmd)</a>'
+        +'<a class="primary" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;text-decoration:none;font-size:12.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.33.3" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Citizen CT-D150 Helper (.cmd)</a>'
+        +'<button type="button" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R 1-Line Setup</button>'
         +'<button type="button" onclick="window.glCheckLivePrinterStatus&&glCheckLivePrinterStatus()">🩺 Check This PC Printer Status</button>'
         +'<button type="button" onclick="window.goldleafDirectPrint?.connectBluetooth?.()">📶 Pair Bluetooth Printer</button>'
         +'<button type="button" onclick="window.goldleafDirectPrint?.pollRemote?.(true)">↻ Check Cloud Print Queue</button>'
         +'<button type="button" onclick="window.glLoadCloudPrintQueue&&glLoadCloudPrintQueue()">📋 View Recent Cloud Jobs</button>'
+        +'<button type="button" onclick="window.glClearCloudPrintQueue&&glClearCloudPrintQueue()">🧹 Clear Stuck Pending</button>'
         +'</div><p class="hint" id="glLiveBridgeStatus" style="margin:6px 0 0;font-weight:600"></p><div id="glCloudQueueBox" style="margin-top:6px"></div></div>'
       : '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">'
         +'<button type="button" onclick="window.glCheckLivePrinterStatus&&glCheckLivePrinterStatus()">🩺 Check This PC Printer Status</button>'
@@ -385,6 +387,17 @@ window.glLoadCloudPrintQueue=async function(){
   box.innerHTML='<div style="overflow-x:auto;border:1px solid var(--line,#dcd5c5);border-radius:8px;background:var(--white,#fff);padding:6px;font-size:11.5px"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left;padding:3px 6px">Time</th><th style="text-align:left;padding:3px 6px">Printer</th><th style="text-align:left;padding:3px 6px">Status</th><th style="text-align:left;padding:3px 6px">Printed / Error</th></tr></thead><tbody>'
     +res.data.map(j=>'<tr><td style="padding:3px 6px;white-space:nowrap">'+esc(fmtT(j.created_at))+'</td><td style="padding:3px 6px">'+esc(j.printer||'—')+'</td><td style="padding:3px 6px"><b>'+esc(j.status)+'</b></td><td style="padding:3px 6px">'+(j.status==='printed'?esc(fmtT(j.printed_at)):esc(j.error_message||'Waiting for Printer Laptop'))+'</td></tr>').join('')
     +'</tbody></table></div>';
+};
+window.glClearCloudPrintQueue=async function(){
+  if(!(await glModalConfirm('Clear all stuck pending cloud print jobs?')))return;
+  const r=await window.goldleafDirectPrint?.clearPendingCloudJobs?.();
+  if(r&&r.ok){say('Cleared stuck pending print jobs.');window.glLoadCloudPrintQueue?.();}
+  else say('Could not clear pending jobs: '+(r?.error||'unknown'),{forceModal:true,tone:'danger'});
+};
+window.glCopyCitizenInstallCmd=async function(){
+  const cmd='powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=Join-Path $env:LOCALAPPDATA Goldleaf;New-Item -ItemType Directory -Force $d|Out-Null;$f=Join-Path $d Goldleaf-Citizen-Print-Helper.ps1;Get-NetTCPConnection -LocalPort 17655 -State Listen -EA SilentlyContinue|%{Stop-Process -Id $_.OwningProcess -Force -EA SilentlyContinue};iwr -UseBasicParsing https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/tools/Goldleaf-Citizen-Print-Helper.ps1?v=2.33.3 -OutFile $f;Start-Process powershell -WindowStyle Hidden -Args \'-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File\',(\'\\"\'+$f+\'\\"\');Start-Sleep 3;irm \'http://127.0.0.1:17655/status?printer=CITIZEN%20CT-D150\';pause"';
+  try{await navigator.clipboard.writeText(cmd);say('Copied 1-line Citizen Print Helper command! On the Printer Desktop, press Win+R, paste (Ctrl+V), and press Enter.',{forceModal:true,tone:'ok',title:'Copied Setup Command'});}
+  catch(_){say(cmd,{forceModal:true,title:'Run on Printer Desktop (Win+R)'});}
 };
 window.savePdfSettings=function(event){
   event.preventDefault();const c=pdfReadSettingsForm(),mode=event.target.dataset.mode;
