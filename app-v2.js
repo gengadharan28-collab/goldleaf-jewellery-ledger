@@ -765,6 +765,9 @@ const goldleafTenantStyle=document.createElement('style');goldleafTenantStyle.te
   const NOTIF_LAST_RATE_KEY='goldleaf-last-notified-rate-ts';
   window.glNotifyDevice=async function(title,body,tag='goldleaf-alert',route='Rate Book',critical=false){
     try{
+      if(document.visibilityState==='visible'&&typeof window.glModalAlert==='function'&&!document.getElementById('glUniversalNotice')&&!document.getElementById('glUpdateModal')&&!document.getElementById('glRateReminderModal')){
+        window.glModalAlert(String(body||''),{title:String(title||'Goldleaf ERP'),icon:critical?'🚨':'🔔',tone:critical?'danger':'info',okText:'OK'});
+      }
       if(typeof Notification==='undefined'||Notification.permission!=='granted')return false;
       const opts={
         body:String(body||''),

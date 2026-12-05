@@ -1,6 +1,6 @@
 {
-  "version": "2.30.0",
-  "build": "goldleaf-shell-v2530",
+  "version": "2.30.1",
+  "build": "goldleaf-shell-v2531",
   "releasedAt": "2026-12-05",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",

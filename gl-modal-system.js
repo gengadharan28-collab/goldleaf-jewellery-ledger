@@ -14,6 +14,7 @@
     const st = document.createElement('style');
     st.id = 'glUniversalModalCss';
     st.textContent = `
+      #toast{display:none!important}
       .gl-u-backdrop{position:fixed;inset:0;z-index:2147483000;background:rgba(12,22,18,0.58);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px;animation:glModalFade .14s ease-out}
       @keyframes glModalFade{from{opacity:0}to{opacity:1}}
       @keyframes glModalPop{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
