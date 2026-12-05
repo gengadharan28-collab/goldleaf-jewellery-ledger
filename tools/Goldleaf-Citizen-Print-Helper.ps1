@@ -604,9 +604,11 @@ public static class GoldleafExactReceiptPrinter {
 }
 "@ -ReferencedAssemblies $xpsRefs
 
-$script:HelperVersion = '2.38.4'
+$script:HelperVersion = '2.38.5'
 
-# Native Windows Fingerprint / Biometric (UserConsentVerifier) — bypasses Chrome Google Password Manager completely!
+# Native Windows Fingerprint / Biometric (STA Window-Anchored UserConsentVerifierInterop)
+# Anchoring to an active TopMost STA owner Form ensures Windows Security comes to the foreground
+# and accepts the first Synaptics fingerprint touch immediately (zero Google Password Manager popups!).
 $script:WinBioReady = $false
 try {
   Add-Type -AssemblyName System.Runtime.WindowsRuntime -ErrorAction Stop
@@ -614,6 +616,38 @@ try {
   $script:WinBioAsTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
     $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
   })[0]
+  if (-not ('GoldleafWinBio' -as [type])) {
+    Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.WindowsRuntime;
+
+public static class GoldleafWinBio {
+  [DllImport("user32.dll")]
+  public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+  [ComImport, Guid("39E050C3-4E74-441A-8DC0-B81104DF949C"), InterfaceType(ComInterfaceType.InterfaceIsIInspectable)]
+  private interface IUserConsentVerifierInterop {
+    [PreserveSig]
+    int RequestVerificationForWindowAsync(IntPtr appWindow, [MarshalAs(UnmanagedType.HString)] string message, ref Guid riid, out IntPtr asyncOperation);
+  }
+
+  public static object RequestForWindow(Type verifierType, IntPtr hwnd, string message) {
+    object factory = WindowsRuntimeMarshal.GetActivationFactory(verifierType);
+    var interop = (IUserConsentVerifierInterop)factory;
+    Guid riid = new Guid("FA65231F-4178-4961-885A-5C5F845694B9");
+    IntPtr opPtr;
+    int hr = interop.RequestVerificationForWindowAsync(hwnd, message ?? "Touch Fingerprint", ref riid, out opPtr);
+    if (hr != 0) Marshal.ThrowExceptionForHR(hr);
+    try {
+      return Marshal.GetObjectForIUnknown(opPtr);
+    } finally {
+      if (opPtr != IntPtr.Zero) Marshal.Release(opPtr);
+    }
+  }
+}
+"@ -ReferencedAssemblies @('System.Runtime.WindowsRuntime')
+  }
   if ($script:WinBioAsTask) { $script:WinBioReady = $true }
 } catch {}
 
@@ -633,26 +667,84 @@ function Get-WindowsBiometricStatus {
 }
 
 $script:WinBioBusy = $false
-function Invoke-WindowsBiometricVerify([string]$Message) {
+function Start-WindowsBiometricAsync($ClientObj, $StreamObj, [string]$OriginStr, [string]$Message) {
   if (-not $script:WinBioReady) {
-    return @{ ok=$false; verified=$false; result='NotSupported'; error='Windows native biometric API unavailable on this OS.' }
+    try { [GoldleafHttpServer]::WriteResponse($StreamObj, 200, '{"ok":false,"verified":false,"result":"NotSupported"}', 'application/json', $OriginStr) } catch {}
+    try { $ClientObj.Close() } catch {}
+    return
   }
   if ($script:WinBioBusy) {
-    return @{ ok=$false; verified=$false; result='Busy'; error='Fingerprint prompt already open.' }
+    try { [GoldleafHttpServer]::WriteResponse($StreamObj, 200, '{"ok":false,"verified":false,"result":"Busy"}', 'application/json', $OriginStr) } catch {}
+    try { $ClientObj.Close() } catch {}
+    return
   }
   $script:WinBioBusy = $true
-  try {
-    $msg = if ([string]::IsNullOrWhiteSpace($Message)) { 'Touch your Fingerprint sensor to unlock Goldleaf ERP' } else { $Message.Trim() }
-    $op = [Windows.Security.Credentials.UI.UserConsentVerifier]::RequestVerificationAsync($msg)
-    $t = $script:WinBioAsTask.MakeGenericMethod([Windows.Security.Credentials.UI.UserConsentVerificationResult]).Invoke($null, @($op))
-    $t.Wait(65000) | Out-Null
-    $res = [string]$t.Result
-    return @{ ok=$true; verified=($res -eq 'Verified'); result=$res; method='windows-native-fingerprint' }
-  } catch {
-    return @{ ok=$false; verified=$false; result='Error'; error=$_.Exception.Message }
-  } finally {
-    $script:WinBioBusy = $false
-  }
+  $rs = [RunspaceFactory]::CreateRunspace()
+  $rs.ApartmentState = [System.Threading.ApartmentState]::STA
+  $rs.ThreadOptions = [System.Management.Automation.Runspaces.PSThreadOptions]::ReuseThread
+  $rs.Open()
+  $ps = [PowerShell]::Create()
+  $ps.Runspace = $rs
+  $null = $ps.AddScript({
+    param($ClientObj, $StreamObj, $OriginStr, $MsgText, $LogDir)
+    $resObj = @{ ok=$false; verified=$false; result='Error'; method='windows-native-fingerprint' }
+    $form = $null
+    try {
+      Add-Type -AssemblyName System.Windows.Forms
+      Add-Type -AssemblyName System.Runtime.WindowsRuntime
+      $vt = [Windows.Security.Credentials.UI.UserConsentVerifier, Windows.Security.Credentials.UI, ContentType = WindowsRuntime]
+      $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+        $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
+      })[0]
+      $msg = if ([string]::IsNullOrWhiteSpace($MsgText)) { 'Touch your Fingerprint sensor to unlock Goldleaf ERP' } else { $MsgText.Trim() }
+      $form = New-Object System.Windows.Forms.Form
+      $form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::None
+      $form.ShowInTaskbar = $false
+      $form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
+      $form.Width = 2
+      $form.Height = 2
+      $form.Opacity = 0.01
+      $form.TopMost = $true
+      $form.Show()
+      $form.Activate()
+      [GoldleafWinBio]::SetForegroundWindow($form.Handle) | Out-Null
+      [System.Windows.Forms.Application]::DoEvents()
+      $op = [GoldleafWinBio]::RequestForWindow($vt, $form.Handle, $msg)
+      $task = $asTask.MakeGenericMethod([Windows.Security.Credentials.UI.UserConsentVerificationResult]).Invoke($null, @($op))
+      $deadline = [DateTime]::UtcNow.AddSeconds(45)
+      while (-not $task.IsCompleted -and [DateTime]::UtcNow -lt $deadline) {
+        [System.Windows.Forms.Application]::DoEvents()
+        Start-Sleep -Milliseconds 35
+      }
+      if ($task.IsCompleted -and -not $task.IsFaulted -and -not $task.IsCanceled) {
+        $r = [string]$task.Result
+        $resObj = @{ ok=$true; verified=($r -eq 'Verified'); result=$r; method='windows-native-fingerprint' }
+      } else {
+        $resObj = @{ ok=$true; verified=$false; result='Timeout'; method='windows-native-fingerprint' }
+      }
+    } catch {
+      $resObj = @{ ok=$false; verified=$false; result='Error'; error=$_.Exception.Message; method='windows-native-fingerprint' }
+    } finally {
+      if ($form) { try { $form.Close(); $form.Dispose() } catch {} }
+      try {
+        if ($LogDir -and (Test-Path $LogDir)) {
+          $line = "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') | result=$($resObj.result) | verified=$($resObj.verified) | err=$($resObj.error)"
+          Set-Content -Path (Join-Path $LogDir 'last-bio.log') -Value $line -Encoding UTF8 -ErrorAction SilentlyContinue
+        }
+      } catch {}
+      try { [GoldleafHttpServer]::WriteResponse($StreamObj, 200, ($resObj | ConvertTo-Json -Compress), 'application/json', $OriginStr) } catch {}
+      try { $ClientObj.Close() } catch {}
+    }
+  }).AddArgument($ClientObj).AddArgument($StreamObj).AddArgument($OriginStr).AddArgument($Message).AddArgument((Join-Path $env:LOCALAPPDATA 'Goldleaf'))
+  $iar = $ps.BeginInvoke()
+  # Background cleanup watcher so $script:WinBioBusy resets as soon as the STA prompt finishes
+  [System.Threading.ThreadPool]::QueueUserWorkItem([System.Threading.WaitCallback]{
+    param($st)
+    try { $st.PS.EndInvoke($st.Iar) | Out-Null } catch {}
+    try { $st.PS.Dispose() } catch {}
+    try { $st.RS.Close(); $st.RS.Dispose() } catch {}
+    $st.Reset.Invoke()
+  }, @{ PS=$ps; Iar=$iar; RS=$rs; Reset=[Action]{ $script:WinBioBusy = $false } }) | Out-Null
 }
 $script:CurrentOrigin = ''
 $script:PrintTimestamps = [Collections.Generic.List[DateTime]]::new()
@@ -1036,6 +1128,7 @@ try {
     $path = $req.Path
     $body = $req.Body
     $script:CurrentOrigin = [string]$req.Origin
+    $handedOffAsync = $false
     try {
       if ($method -eq 'GET' -and $path -eq '/health') {
         Send-Response $stream 200 (@{ok=$true;version=$script:HelperVersion;lanSupport=$true;biometricSupport=$script:WinBioReady;security='hardened-origin-rfc1918-png';service='Goldleaf Secured USB + LAN Print Bridge'}|ConvertTo-Json -Compress); continue
@@ -1047,8 +1140,9 @@ try {
       if ($method -eq 'POST' -and $path -eq '/biometric/verify') {
         $bioMsg = 'Touch your Fingerprint sensor to unlock Goldleaf ERP'
         try { if (-not [string]::IsNullOrWhiteSpace($body)) { $bp = $body | ConvertFrom-Json; if ($bp.message) { $bioMsg = [string]$bp.message } } } catch {}
-        $bres = Invoke-WindowsBiometricVerify $bioMsg
-        Send-Response $stream 200 ($bres|ConvertTo-Json -Compress); continue
+        $handedOffAsync = $true
+        Start-WindowsBiometricAsync $client $stream $script:CurrentOrigin $bioMsg
+        continue
       }
       if ($method -eq 'GET' -and $path -like '/lan-scan*') {
         $lanPrinters = @(Discover-LanPrinters -Fresh)
@@ -1108,7 +1202,7 @@ try {
     } catch {
       try { Send-Response $stream 500 ((@{ok=$false;error=$_.Exception.Message}|ConvertTo-Json -Compress)) } catch {}
     } finally {
-      try { $client.Close() } catch {}
+      if (-not $handedOffAsync) { try { $client.Close() } catch {} }
     }
   }
 } finally {

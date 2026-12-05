@@ -2451,24 +2451,32 @@
       }
       return false;
     };
-    if (bioSt.enabled) {
-      let bioGestureArmed = true;
-      setTimeout(() => {
-        window.rgaUnlockWithBiometric(true).then((ok) => {
-          if (ok) bioGestureArmed = false;
+    const armBio = () => {
+      const curBio = window.rgaBioStatus();
+      if (curBio.enabled) {
+        let bioGestureArmed = true;
+        setTimeout(() => {
+          window.rgaUnlockWithBiometric(true).then((ok) => {
+            if (ok) bioGestureArmed = false;
+          });
+        }, 120);
+        ov.addEventListener('pointerdown', (ev) => {
+          if (!bioGestureArmed) return;
+          if (ev.target === pinInput || ev.target.closest?.('button')) return;
+          bioGestureArmed = false;
+          window.rgaUnlockWithBiometric(true);
         });
-      }, 120);
-      ov.addEventListener('pointerdown', (ev) => {
-        if (!bioGestureArmed) return;
-        if (ev.target === pinInput || ev.target.closest?.('button')) return;
-        bioGestureArmed = false;
-        window.rgaUnlockWithBiometric(true);
-      });
-      ov.querySelector('#glLockEmblem')?.addEventListener('click', () => {
-        window.rgaUnlockWithBiometric(false);
-      });
+        ov.querySelector('#glLockEmblem')?.addEventListener('click', () => {
+          window.rgaUnlockWithBiometric(false);
+        });
+      } else {
+        setTimeout(() => pinInput?.focus(), 140);
+      }
+    };
+    if (!bioSt.nativeAndroid && !window._glWinBioCache?.checked && typeof window.rgaProbeWindowsNativeBio === 'function') {
+      window.rgaProbeWindowsNativeBio(false).then(armBio);
     } else {
-      setTimeout(() => pinInput?.focus(), 140);
+      armBio();
     }
     pinInput.addEventListener('input', () => {
       errEl.textContent = '';

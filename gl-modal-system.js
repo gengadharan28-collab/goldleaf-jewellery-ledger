@@ -332,27 +332,40 @@
     const ctx = glGetAudioCtx();
     if (!ctx) return;
     try {
-      const playPop = (startAt, fStart, fEnd, dur, peak) => {
+      const playChime = (startAt, fStart, fEnd, dur, peak, type = 'triangle') => {
         const osc = ctx.createOscillator();
+        const over = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = 'sine';
+        const overGain = ctx.createGain();
+        osc.type = type;
         osc.frequency.setValueAtTime(fStart, startAt);
-        osc.frequency.exponentialRampToValueAtTime(fEnd, startAt + dur);
+        osc.frequency.exponentialRampToValueAtTime(fEnd, startAt + dur * 0.7);
+        over.type = 'sine';
+        over.frequency.setValueAtTime(fStart * 2, startAt);
+        over.frequency.exponentialRampToValueAtTime(fEnd * 2, startAt + dur * 0.7);
         gain.gain.setValueAtTime(0.001, startAt);
-        gain.gain.exponentialRampToValueAtTime(peak, startAt + dur * 0.25);
+        gain.gain.exponentialRampToValueAtTime(peak, startAt + 0.015);
         gain.gain.exponentialRampToValueAtTime(0.0008, startAt + dur);
+        overGain.gain.setValueAtTime(0.001, startAt);
+        overGain.gain.exponentialRampToValueAtTime(peak * 0.38, startAt + 0.012);
+        overGain.gain.exponentialRampToValueAtTime(0.0008, startAt + dur * 0.85);
         osc.connect(gain);
+        over.connect(overGain);
         gain.connect(ctx.destination);
+        overGain.connect(ctx.destination);
         osc.start(startAt);
+        over.start(startAt);
         osc.stop(startAt + dur + 0.02);
+        over.stop(startAt + dur + 0.02);
       };
       const t = ctx.currentTime + 0.005;
       if (variant === 'urgent' || variant === 'otp') {
-        playPop(t, 440, 960, 0.09, 0.18);
-        playPop(t + 0.11, 560, 1280, 0.1, 0.16);
+        playChime(t, 587.33, 880, 0.16, 0.62, 'triangle');
+        playChime(t + 0.14, 783.99, 1174.66, 0.22, 0.64, 'triangle');
+        playChime(t + 0.30, 1046.5, 1318.5, 0.26, 0.56, 'sine');
       } else {
-        playPop(t, 380, 860, 0.085, 0.16);
-        playPop(t + 0.055, 760, 1180, 0.065, 0.08);
+        playChime(t, 523.25, 783.99, 0.15, 0.56, 'triangle');
+        playChime(t + 0.12, 783.99, 1046.5, 0.22, 0.58, 'sine');
       }
     } catch (_) {}
   };

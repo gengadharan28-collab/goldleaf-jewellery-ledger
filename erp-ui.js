@@ -52,7 +52,12 @@ document.addEventListener('click',event=>{
     }
   }
 },true);
-function erpSyncToolbarTheme(){const button=document.getElementById('erpToolbarTheme');if(button){button.innerHTML=erpIcon(appTheme==='dark'?'sun':'moon');button.setAttribute('aria-label',appTheme==='dark'?'Switch to light theme':'Switch to dark theme');}}
+function erpSyncToolbarTheme(){
+  const icon=erpIcon(appTheme==='dark'?'sun':'moon');
+  const lbl=appTheme==='dark'?'Switch to light theme':'Switch to dark theme';
+  const b1=document.getElementById('erpToolbarTheme');if(b1){b1.innerHTML=icon;b1.setAttribute('aria-label',lbl);b1.setAttribute('title',lbl);}
+  const b2=document.getElementById('glProfileThemeBtn');if(b2){b2.innerHTML=icon;b2.setAttribute('aria-label',lbl);b2.setAttribute('title',lbl);}
+}
 window.erpSyncUpdatePill=function(){
   const pill=document.getElementById('erpUpdatePill');
   if(pill){
@@ -108,7 +113,7 @@ function erpBuildShell(){
   const updateBtnHtml='<button id="erpUpdatePill" type="button" class="erp-update-pill'+(updatePending?'':' hidden')+'" style="'+(updatePending?'display:inline-flex!important':'display:none!important')+'" onclick="glShowUpdatePrompt(\'manual\')" title="The Office Up to Speed Update · Click to view update" aria-label="Version Update">⚡ <span class="erp-update-pill-text">Update</span></button>';
   const navExpanded=isMob?document.body.classList.contains('erp-mobile-nav-open'):!document.body.classList.contains('erp-sidebar-collapsed');
   const humanSvg='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>';
-  const nextBarHtml='<div class="erp-bar-left"><button id="erpSidebarToggle" type="button" class="erp-icon-button erp-sidebar-toggle" aria-label="Toggle menu" title="Toggle menu" aria-expanded="'+navExpanded+'" onclick="erpToggleSidebar()">'+erpIcon('menu')+'</button><button type="button" class="erp-page-tab" onclick="'+(admin?"platformOpen('Dashboard')":"go('Dashboard')")+'">'+erpIcon('home')+'<span>'+esc(title)+'</span></button><nav class="erp-shortcuts" aria-label="Quick navigation">'+shortcuts.map(([label,icon])=>'<button type="button" class="erp-icon-button" aria-label="'+esc(label)+'" title="'+esc(label)+'" onclick="'+(admin?'platformOpen(\''+label+'\')':(['Estimation / Quotation','Products','Stock & Tagging','Tagging','Chit'].includes(label)?'rcOpenStandalone(\''+label+'\')':'go(\''+label+'\')'))+'">'+erpIcon(icon)+'</button>').join('')+'</nav></div><div class="erp-bar-right">'+rateChipHtml+updateBtnHtml+'<button id="erpToolbarTheme" type="button" class="erp-icon-button" onclick="toggleTheme()" title="Switch Dark / Night Mode"></button>'+(ready&&!(typeof isAppInstalled==='function'&&isAppInstalled())?'<button type="button" class="erp-icon-button erp-install-shortcut" onclick="installApp()" title="Install Desktop App" aria-label="Install Desktop App">'+erpIcon('install')+'</button>':'')+(session?'<button id="glProfileMenuBtn" type="button" class="erp-user-badge" style="cursor:pointer" aria-label="User Profile Menu" title="My Profile · Lock · Sign out" onclick="event.stopPropagation();glToggleProfileMenu()">'+humanSvg+'</button>':'')+'</div>';
+  const nextBarHtml='<div class="erp-bar-left"><button id="erpSidebarToggle" type="button" class="erp-icon-button erp-sidebar-toggle" aria-label="Toggle menu" title="Toggle menu" aria-expanded="'+navExpanded+'" onclick="erpToggleSidebar()">'+erpIcon('menu')+'</button><button type="button" class="erp-page-tab" onclick="'+(admin?"platformOpen('Dashboard')":"go('Dashboard')")+'">'+erpIcon('home')+'<span>'+esc(title)+'</span></button><nav class="erp-shortcuts" aria-label="Quick navigation">'+shortcuts.map(([label,icon])=>'<button type="button" class="erp-icon-button" aria-label="'+esc(label)+'" title="'+esc(label)+'" onclick="'+(admin?'platformOpen(\''+label+'\')':(['Estimation / Quotation','Products','Stock & Tagging','Tagging','Chit'].includes(label)?'rcOpenStandalone(\''+label+'\')':'go(\''+label+'\')'))+'">'+erpIcon(icon)+'</button>').join('')+'</nav></div><div class="erp-bar-right">'+rateChipHtml+updateBtnHtml+(ready&&!(typeof isAppInstalled==='function'&&isAppInstalled())?'<button type="button" class="erp-icon-button erp-install-shortcut" onclick="installApp()" title="Install Desktop App" aria-label="Install Desktop App">'+erpIcon('install')+'</button>':'')+(session?'<button id="glProfileMenuBtn" type="button" class="erp-user-badge" style="cursor:pointer" aria-label="User Profile Menu" title="My Profile · Lock · Theme · Sign out" onclick="event.stopPropagation();glToggleProfileMenu()">'+humanSvg+'</button>':'')+'</div>';
   if(bar.__glHtml!==nextBarHtml){bar.__glHtml=nextBarHtml;bar.innerHTML=nextBarHtml;}
   erpSyncToolbarTheme();
   erpSyncUpdatePill();
@@ -749,23 +754,30 @@ render();
     const svgSessions='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>';
     const svgLock='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>';
     const svgOut='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>';
+    const svgTheme=erpIcon(appTheme==='dark'?'sun':'moon');
+    const themeLbl=appTheme==='dark'?'Switch to light theme':'Switch to dark theme';
     const html='<div id="glProfilePopover" role="menu" aria-label="Profile quick icons">'
       +'<style>'
-      +'#glProfilePopover{position:fixed;top:50px;right:8px;z-index:16000;display:inline-flex;align-items:center;gap:6px;padding:5px 6px;background:var(--white,#ffffff);border:1.5px solid rgba(182,137,40,.48);border-radius:999px;box-shadow:0 12px 30px rgba(10,20,15,.24);max-width:calc(100vw - 16px);box-sizing:border-box}'
+      +'#glProfilePopover{position:fixed;top:50px;right:8px;z-index:16000;display:inline-flex;align-items:center;gap:5px;padding:5px 6px;background:var(--white,#ffffff);border:1.5px solid rgba(182,137,40,.48);border-radius:999px;box-shadow:0 12px 30px rgba(10,20,15,.24);max-width:calc(100vw - 16px);box-sizing:border-box}'
       +'#glProfilePopover .gl-pm-ico{width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;padding:0!important;margin:0!important;border-radius:50%!important;border:1px solid #e3dac7!important;background:#faf7f0!important;color:#143d2b!important;display:inline-grid!important;place-items:center!important;cursor:pointer;flex:0 0 36px!important;transition:transform .12s ease,background .12s ease,border-color .12s ease}'
+      +'#glProfilePopover .gl-pm-ico svg{width:18px;height:18px}'
       +'#glProfilePopover .gl-pm-ico:hover,#glProfilePopover .gl-pm-ico:focus-visible{background:#0f4c32!important;color:#ffffff!important;border-color:#d4af37!important;transform:translateY(-1px);outline:none}'
       +'#glProfilePopover .gl-pm-ico.is-lock{color:#9a6b12!important;border-color:rgba(182,137,40,.45)!important;background:#fdf8eb!important}'
       +'#glProfilePopover .gl-pm-ico.is-lock:hover{background:#b88728!important;color:#ffffff!important;border-color:#b88728!important}'
+      +'#glProfilePopover .gl-pm-ico.is-theme{color:#1e3a5f!important;border-color:rgba(30,58,95,.28)!important;background:#f0f6ff!important}'
+      +'#glProfilePopover .gl-pm-ico.is-theme:hover{background:#1e3a5f!important;color:#fde68a!important;border-color:#d4af37!important}'
       +'#glProfilePopover .gl-pm-ico.is-out{color:#b91c1c!important;border-color:rgba(220,38,38,.32)!important;background:#fef2f2!important}'
       +'#glProfilePopover .gl-pm-ico.is-out:hover{background:#dc2626!important;color:#ffffff!important;border-color:#dc2626!important}'
       +'html[data-theme="dark"] #glProfilePopover{background:#18231e;border-color:rgba(212,175,55,.42)}'
       +'html[data-theme="dark"] #glProfilePopover .gl-pm-ico{background:#223029!important;color:#e7f3ec!important;border-color:#35473e!important}'
       +'html[data-theme="dark"] #glProfilePopover .gl-pm-ico.is-lock{color:#f3cf72!important;border-color:rgba(212,175,55,.45)!important}'
+      +'html[data-theme="dark"] #glProfilePopover .gl-pm-ico.is-theme{color:#fde68a!important;border-color:rgba(212,175,55,.42)!important;background:#263022!important}'
       +'html[data-theme="dark"] #glProfilePopover .gl-pm-ico.is-out{color:#fca5a5!important;border-color:rgba(248,113,113,.38)!important}'
       +'</style>'
       +'<button type="button" class="gl-pm-ico" title="My Profile" aria-label="My Profile" onclick="document.getElementById(\'glProfilePopover\')?.remove();glOpenMyProfile(\'My Details\')">'+svgUser+'</button>'
       +'<button type="button" class="gl-pm-ico" title="Login Sessions" aria-label="Login Sessions" onclick="document.getElementById(\'glProfilePopover\')?.remove();glOpenMyProfile(\'My Login Sessions\')">'+svgSessions+'</button>'
       +'<button type="button" class="gl-pm-ico is-lock" title="Lock Screen" aria-label="Lock Screen" onclick="document.getElementById(\'glProfilePopover\')?.remove();window.rgaLockAppWithPin&&rgaLockAppWithPin()">'+svgLock+'</button>'
+      +'<button type="button" id="glProfileThemeBtn" class="gl-pm-ico is-theme" title="'+themeLbl+'" aria-label="'+themeLbl+'" onclick="event.stopPropagation();toggleTheme()">'+svgTheme+'</button>'
       +'<button type="button" class="gl-pm-ico is-out" title="Sign Out" aria-label="Sign Out" onclick="document.getElementById(\'glProfilePopover\')?.remove();try{localStorage.removeItem(\'gl_pin_locked_\'+(goldleafContext?.shop_id||\'default\'));}catch(_){}window.platformSignOut&&platformSignOut()">'+svgOut+'</button>'
       +'</div>';
     document.body.insertAdjacentHTML('beforeend',html);
