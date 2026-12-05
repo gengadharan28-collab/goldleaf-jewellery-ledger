@@ -365,7 +365,13 @@
             ? (children.length ? table(['Child Group','Ornament Type','Products','Actions'], children.map(c => ['<b>' + esc(c.name) + '</b>', esc(c.ornamentType || '—'), prodCount(c.name), '<button type="button" onclick="rgaState.pgViewId=\'' + esc(c.id) + '\';render()">View</button>'])) : '<p class="empty">No child product groups.</p>')
             : rgaState.pgViewTab === 'Products'
             ? (linkedProds.length ? table(['Product','Purity','Wastage','Making','Stock Net g'], linkedProds.map(p => ['<b>' + esc(p.name) + '</b>', n(p.purity) + '%', n(p.wastage) + (p.wastageMode === 'grams' ? ' g' : '%'), rateMoney(p.makingRate), fmt(p.openingNet) + ' g'])) : '<p class="empty">No products assigned to this group.</p>')
-            : '<div class="rco-section-card"><p><b>Created:</b> ' + esc(g.createdAt || '—') + '</p><p><b>Updated:</b> ' + esc(g.updatedAt || '—') + '</p></div>');
+            : '<div class="rco-section-card">'
+              + (Array.isArray(g.activityHistory) && g.activityHistory.length
+                ? '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"><b>Activity History</b><span class="pill">' + g.activityHistory.length + ' ACTIVITY</span></div>'
+                  + g.activityHistory.map(h => '<div style="padding:8px 10px;border:1px solid var(--line,#e2dccf);border-radius:9px;margin-bottom:6px;background:var(--paper,#faf8f3)"><div><b>' + esc(h.by || 'User') + '</b> -(' + esc(h.action || 'Updated group') + ')- <b>' + esc(h.target || g.name) + '</b></div><small class="muted">' + esc(String(h.at || '').replace('T', ' ').slice(0, 19)) + '</small>'
+                  + (Array.isArray(h.changes) && h.changes.length ? '<details style="margin-top:4px"><summary style="cursor:pointer;font-size:11.5px;color:#0f4c32;font-weight:700">View changes (' + h.changes.length + ')</summary><div style="margin-top:4px;font-size:11.5px">' + h.changes.map(c => '<div><b>' + esc(c.field) + ':</b> <span class="muted">' + esc(c.from ?? '—') + '</span> → <b>' + esc(c.to ?? '—') + '</b></div>').join('') + '</div></details>' : '') + '</div>').join('')
+                : '<p class="empty">No Histories Found</p><p class="muted" style="margin-top:6px"><b>Created:</b> ' + esc(g.createdAt || '—') + ' · <b>Updated:</b> ' + esc(g.updatedAt || '—') + '</p>')
+              + '</div>');
       }
     }
 
@@ -1787,11 +1793,46 @@
     if (typeof window.glOpenNotificationsPanel === 'function') return window.glOpenNotificationsPanel('All');
   };
 
+  window.rgaGetAppConfig = function() {
+    const all = (db?.retailDocuments || []).filter(d => d && (d.kind === 'retail-app-config' || d.type === 'retail-app-config'));
+    const sorted = all.slice().sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+    const main = all.find(d => d.id === 'retail-app-config-main');
+    const merged = Object.assign({ id: 'retail-app-config-main', type: 'retail-app-config', accountType: 'customer' }, ...sorted.slice().reverse(), main || {});
+    if (sorted[0] && main && String(sorted[0].updatedAt || '') > String(main.updatedAt || '')) {
+      Object.assign(merged, sorted[0], { id: 'retail-app-config-main' });
+    }
+    // Also merge local device PIN mirror if present for immediate responsiveness across tabs/reloads
+    try {
+      const sk = 'gl_pin_cfg_' + ((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id) || 'default');
+      const localPin = JSON.parse(localStorage.getItem(sk) || 'null');
+      if (localPin && typeof localPin === 'object') {
+        if (localPin.updatedAt && (!merged.updatedAt || String(localPin.updatedAt) >= String(merged.updatedAt))) {
+          if (localPin.appLockPin !== undefined) merged.appLockPin = localPin.appLockPin;
+          if (localPin.autoLockIdleMins !== undefined) merged.autoLockIdleMins = Number(localPin.autoLockIdleMins) || 0;
+        } else {
+          if (!merged.appLockPin && localPin.appLockPin) merged.appLockPin = localPin.appLockPin;
+          if (!Number(merged.autoLockIdleMins) && Number(localPin.autoLockIdleMins) > 0) merged.autoLockIdleMins = Number(localPin.autoLockIdleMins);
+        }
+      }
+    } catch (_) {}
+    return merged;
+  };
+  function rgaMirrorPinConfigLocally(cfg) {
+    try {
+      const sk = 'gl_pin_cfg_' + ((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id) || 'default');
+      localStorage.setItem(sk, JSON.stringify({
+        appLockPin: String(cfg.appLockPin || '').trim(),
+        autoLockIdleMins: Math.max(0, Number(cfg.autoLockIdleMins) || 0),
+        updatedAt: new Date().toISOString()
+      }));
+    } catch (_) {}
+  }
+
   window.rgaSaveRetailConfig = (e, sectionKey) => {
     e.preventDefault();
     const f = e.target;
-    const oldCfg = docs('retail-app-config')[0] || { id: 'retail-app-config-main', kind: 'retail-app-config', accountType: 'customer' };
-    const next = Object.assign({}, oldCfg);
+    const oldCfg = window.rgaGetAppConfig();
+    const next = Object.assign({}, oldCfg, { id: 'retail-app-config-main' });
     if (sectionKey === 'app') {
       if (f.elements.oldSilverDeduction) next.oldSilverDeduction = n(f.oldSilverDeduction.value);
       if (f.elements.ewayBillLimit) next.ewayBillLimit = n(f.ewayBillLimit.value || 50000);
@@ -1826,6 +1867,8 @@
     hist.unshift({ at: new Date().toISOString(), by: session?.user?.email || 'owner', section: sectionKey });
     next.history = hist;
     saveDoc('retail-app-config', next);
+    rgaMirrorPinConfigLocally(next);
+    if (typeof window.rgaMarkPinActivity === 'function') window.rgaMarkPinActivity(true);
     say((sectionKey === 'otp' ? 'OTP & Security' : 'App & Rules') + ' settings saved.');
     render();
   };
@@ -2036,24 +2079,40 @@
       window.rgaConfirmDel('retail-master-item', id, 'Login User (' + u.name + ')');
     }
   };
+  function rgaPinScopeId() {
+    return String((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id) || (typeof session !== 'undefined' && session?.user?.id) || 'default');
+  }
+  function rgaPinLastKey() { return 'gl_pin_last_activity_' + rgaPinScopeId(); }
+  function rgaPinLockedKey() { return 'gl_pin_locked_' + rgaPinScopeId(); }
+
   function rgaShowPinLockOverlay(pin) {
-    document.getElementById('glPinLockOverlay')?.remove();
+    if (!pin) return;
+    try { localStorage.setItem(rgaPinLockedKey(), '1'); } catch (_) {}
+    if (document.getElementById('glPinLockOverlay')) return;
+    const shopTitle = (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || db?.shopName || 'Goldleaf ERP';
+    const userEmail = (typeof session !== 'undefined' && session?.user?.email) || '';
     const ov = document.createElement('div');
     ov.id = 'glPinLockOverlay';
-    ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(16,35,27,0.92);backdrop-filter:blur(8px);display:grid;place-items:center;padding:16px';
-    ov.innerHTML = '<form id="glPinUnlockForm" style="background:var(--white,#fff);color:var(--ink,#1e2421);padding:22px 20px;border-radius:16px;width:min(340px,100%);text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.45)">'
-      + '<div style="font-size:28px;margin-bottom:6px">🔒</div>'
-      + '<h2 style="margin:0 0 4px;font-size:17px">The app is locked</h2>'
-      + '<p class="muted" style="margin:0 0 14px;font-size:12.5px">Enter your PIN to continue</p>'
-      + '<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required placeholder="••••" style="width:100%;text-align:center;font-size:22px;letter-spacing:8px;padding:10px;border:1.5px solid #d4af37;border-radius:10px;margin-bottom:10px">'
-      + '<div id="glPinLockErr" style="color:#dc2626;font-size:12px;min-height:16px;margin-bottom:8px"></div>'
-      + '<button type="submit" class="primary" style="width:100%;min-height:40px">Unlock Screen</button></form>';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(11,26,19,0.94);backdrop-filter:blur(10px);display:grid;place-items:center;padding:16px';
+    ov.innerHTML = '<form id="glPinUnlockForm" style="background:var(--white,#fff);color:var(--ink,#1e2421);padding:24px 22px;border-radius:18px;border:1.5px solid rgba(212,175,55,0.55);width:min(360px,100%);text-align:center;box-shadow:0 24px 64px rgba(0,0,0,.52)">'
+      + '<div style="width:52px;height:52px;margin:0 auto 10px;border-radius:50%;background:linear-gradient(135deg,#0f3d28,#196846);color:#f4cf72;display:grid;place-items:center;font-size:24px;box-shadow:0 6px 18px rgba(15,61,40,.35)">🔒</div>'
+      + '<h2 style="margin:0 0 3px;font-size:18px;font-weight:800">Screen Locked</h2>'
+      + '<div style="font-size:12px;font-weight:700;color:#0f4c32;margin-bottom:2px">' + esc(shopTitle) + '</div>'
+      + (userEmail ? '<div class="muted" style="font-size:11.5px;margin-bottom:12px">' + esc(userEmail) + '</div>' : '<div style="margin-bottom:12px"></div>')
+      + '<p class="muted" style="margin:0 0 12px;font-size:12.5px">Enter your 4–6 digit PIN to unlock</p>'
+      + '<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required placeholder="••••" style="width:100%;box-sizing:border-box;text-align:center;font-size:24px;letter-spacing:10px;padding:11px;border:1.5px solid #d4af37;border-radius:11px;margin-bottom:8px">'
+      + '<div id="glPinLockErr" style="color:#dc2626;font-size:12px;font-weight:650;min-height:17px;margin-bottom:8px"></div>'
+      + '<button type="submit" class="primary" style="width:100%;min-height:42px;border-radius:10px;font-weight:800;background:linear-gradient(135deg,#0f4c32,#196846);color:#fff;border:0">🔓 Unlock Screen</button>'
+      + '<button type="button" onclick="try{localStorage.removeItem(\'' + rgaPinLockedKey().replace(/'/g, "\\'") + '\');}catch(_){}document.getElementById(\'glPinLockOverlay\')?.remove();window.platformSignOut&&platformSignOut();" style="margin-top:9px;width:100%;min-height:36px;border-radius:9px;font-size:12px;background:transparent;border:1px solid var(--line,#d6cfc0);color:var(--muted,#64748b)">↪ Sign Out Instead</button>'
+      + '</form>';
     document.body.appendChild(ov);
     const form = ov.querySelector('#glPinUnlockForm');
-    form.elements.pin.focus();
+    setTimeout(() => form.elements.pin?.focus(), 40);
     form.onsubmit = function(ev) {
       ev.preventDefault();
       if (String(form.elements.pin.value || '').trim() === pin) {
+        try { localStorage.removeItem(rgaPinLockedKey()); } catch (_) {}
+        rgaMarkPinActivity(true);
         ov.remove();
         say('Screen unlocked.');
       } else {
@@ -2064,7 +2123,7 @@
     };
   }
   window.rgaLockAppWithPin = function() {
-    const cfg = docs('retail-app-config')[0] || {};
+    const cfg = window.rgaGetAppConfig();
     const existingPin = String(cfg.appLockPin || '').trim();
     if (existingPin) {
       rgaShowPinLockOverlay(existingPin);
@@ -2078,14 +2137,16 @@
       onSubmit: (form, setErr) => {
         const clean = String(form.elements.pin.value || '').trim();
         if (!/^\d{4,6}$/.test(clean)) { setErr('Please enter a valid 4 to 6 digit numeric PIN.'); return false; }
-        saveDoc('retail-app-config', Object.assign({ id: 'retail-app-config-main', kind: 'retail-app-config', accountType: 'customer' }, cfg, { appLockPin: clean }));
+        const nextCfg = Object.assign({}, cfg, { id: 'retail-app-config-main', appLockPin: clean });
+        saveDoc('retail-app-config', nextCfg);
+        rgaMirrorPinConfigLocally(nextCfg);
         setTimeout(() => rgaShowPinLockOverlay(clean), 30);
         return true;
       }
     });
   };
   window.rgaChangeAppPin = function() {
-    const cfg = docs('retail-app-config')[0] || {};
+    const cfg = window.rgaGetAppConfig();
     window.glOpenModal({
       id: 'glChangePinModal', icon: '🔐', title: cfg.appLockPin ? 'Change Screen Lock PIN' : 'Set Screen Lock PIN',
       subtitle: 'Enter a new 4 to 6 digit numeric PIN for screen locking (or leave blank to clear PIN).',
@@ -2094,28 +2155,73 @@
       onSubmit: (form, setErr) => {
         const clean = String(form.elements.pin.value || '').trim();
         if (clean && !/^\d{4,6}$/.test(clean)) { setErr('Enter a 4 to 6 digit numeric PIN (or leave blank to disable).'); return false; }
-        saveDoc('retail-app-config', Object.assign({ id: 'retail-app-config-main', kind: 'retail-app-config', accountType: 'customer' }, cfg, { appLockPin: clean }));
+        const nextCfg = Object.assign({}, cfg, { id: 'retail-app-config-main', appLockPin: clean });
+        saveDoc('retail-app-config', nextCfg);
+        rgaMirrorPinConfigLocally(nextCfg);
+        rgaMarkPinActivity(true);
         say(clean ? 'Screen Lock PIN updated.' : 'Screen Lock PIN removed.');
+        render();
         return true;
       }
     });
   };
+
   let rgaLastActivityAt = Date.now();
-  ['mousemove','keydown','touchstart','pointerdown','scroll'].forEach(ev => {
-    window.addEventListener(ev, () => { rgaLastActivityAt = Date.now(); }, { passive: true });
-  });
-  setInterval(() => {
+  let rgaLastMoveX = 0, rgaLastMoveY = 0;
+  function rgaReadLastActivityAt() {
     try {
-      if (typeof session === 'undefined' || !session || document.getElementById('glPinLockOverlay')) return;
-      const cfg = docs('retail-app-config')[0] || {};
+      const saved = Number(localStorage.getItem(rgaPinLastKey()) || 0);
+      if (saved > 0) return Math.min(Date.now(), Math.max(saved, rgaLastActivityAt));
+    } catch (_) {}
+    return rgaLastActivityAt;
+  }
+  function rgaCheckIdlePinLock() {
+    try {
+      if (typeof session === 'undefined' || !session || document.getElementById('glPinLockOverlay')) return false;
+      const cfg = window.rgaGetAppConfig();
       const pin = String(cfg.appLockPin || '').trim();
+      if (!pin) return false;
+      // If screen was already locked before reload/resume, immediately re-lock!
+      try {
+        if (localStorage.getItem(rgaPinLockedKey()) === '1') {
+          rgaShowPinLockOverlay(pin);
+          return true;
+        }
+      } catch (_) {}
       const mins = Number(cfg.autoLockIdleMins || 0);
-      if (!pin || mins <= 0) return;
-      if ((Date.now() - rgaLastActivityAt) >= mins * 60000) {
+      if (mins <= 0) return false;
+      const last = (() => {
+        try { const v = Number(localStorage.getItem(rgaPinLastKey()) || 0); return v > 0 ? v : rgaLastActivityAt; } catch (_) { return rgaLastActivityAt; }
+      })();
+      if ((Date.now() - last) >= mins * 60000) {
         rgaShowPinLockOverlay(pin);
+        return true;
       }
     } catch (_) {}
-  }, 15000);
+    return false;
+  }
+  window.rgaMarkPinActivity = function(forceReset = false) {
+    if (!forceReset && rgaCheckIdlePinLock()) return;
+    rgaLastActivityAt = Date.now();
+    try { localStorage.setItem(rgaPinLastKey(), String(rgaLastActivityAt)); } catch (_) {}
+  };
+  ['keydown', 'touchstart', 'pointerdown', 'mousedown'].forEach(ev => {
+    window.addEventListener(ev, () => window.rgaMarkPinActivity(false), { passive: true, capture: true });
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (Math.abs((e.clientX || 0) - rgaLastMoveX) + Math.abs((e.clientY || 0) - rgaLastMoveY) > 28) {
+      rgaLastMoveX = e.clientX || 0;
+      rgaLastMoveY = e.clientY || 0;
+      window.rgaMarkPinActivity(false);
+    }
+  }, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') rgaCheckIdlePinLock();
+  });
+  window.addEventListener('focus', () => rgaCheckIdlePinLock());
+  window.addEventListener('pageshow', () => rgaCheckIdlePinLock());
+  setInterval(rgaCheckIdlePinLock, 2000);
+  setTimeout(rgaCheckIdlePinLock, 1200);
   window.rgaSaveMasterItem = (e) => {
     e.preventDefault(); const f = e.target;
     const cat = rgaState.masterCat || 'Ornament Purity';
@@ -2145,7 +2251,7 @@
     const tabsHtml = inSettingsRail ? '' : ('<div class="rco-tabs" style="margin-bottom:12px;flex-wrap:wrap">' + RGA_MASTER_TABS.map(t => '<button type="button" class="' + (cat === t ? 'active' : '') + '" onclick="if(typeof page!==\'undefined\'&&page===\'Settings\'&&window.rgaOpenSetting){rgaOpenSetting(\'' + t + '\',\'' + t + '\');}else{rgaState.masterCat=\'' + t + '\';rgaState.masterEditId=\'\';render();}">' + esc(t) + '</button>').join('') + '</div>');
 
     if (cat === 'App & Rules') {
-      const cfg = docs('retail-app-config')[0] || {};
+      const cfg = window.rgaGetAppConfig();
       return tabsHtml + '<form onsubmit="rgaSaveRetailConfig(event,\'app\')" class="rco-section-card"><h3>App Settings, Cash Limits, Printing &amp; Mandatory References</h3><div class="rco-grid">'
         + '<label class="rco-field"><span>Old Jewel Silver Deduction (₹/g)</span><input name="oldSilverDeduction" type="number" step=".01" value="' + esc(cfg.oldSilverDeduction ?? 0) + '"></label>'
         + '<label class="rco-field"><span>E-Way Bill Limit (₹)</span><input name="ewayBillLimit" type="number" step="1" value="' + esc(cfg.ewayBillLimit ?? 50000) + '"></label>'

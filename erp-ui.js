@@ -107,7 +107,8 @@ function erpBuildShell(){
   const updatePending=typeof window.glIsUpdatePending==='function'?window.glIsUpdatePending():false;
   const updateBtnHtml='<button id="erpUpdatePill" type="button" class="erp-update-pill'+(updatePending?'':' hidden')+'" style="'+(updatePending?'display:inline-flex!important':'display:none!important')+'" onclick="glShowUpdatePrompt(\'manual\')" title="The Office Up to Speed Update · Click to view update" aria-label="Version Update">⚡ <span class="erp-update-pill-text">Update</span></button>';
   const navExpanded=isMob?document.body.classList.contains('erp-mobile-nav-open'):!document.body.classList.contains('erp-sidebar-collapsed');
-  const nextBarHtml='<div class="erp-bar-left"><button id="erpSidebarToggle" type="button" class="erp-icon-button erp-sidebar-toggle" aria-label="Toggle menu" title="Toggle menu" aria-expanded="'+navExpanded+'" onclick="erpToggleSidebar()">'+erpIcon('menu')+'</button><button type="button" class="erp-page-tab" onclick="'+(admin?"platformOpen('Dashboard')":"go('Dashboard')")+'">'+erpIcon('home')+'<span>'+esc(title)+'</span></button><nav class="erp-shortcuts" aria-label="Quick navigation">'+shortcuts.map(([label,icon])=>'<button type="button" class="erp-icon-button" aria-label="'+esc(label)+'" title="'+esc(label)+'" onclick="'+(admin?'platformOpen(\''+label+'\')':(['Estimation / Quotation','Products','Stock & Tagging','Tagging','Chit'].includes(label)?'rcOpenStandalone(\''+label+'\')':'go(\''+label+'\')'))+'">'+erpIcon(icon)+'</button>').join('')+'</nav></div><div class="erp-bar-right">'+rateChipHtml+updateBtnHtml+'<button id="erpToolbarTheme" type="button" class="erp-icon-button" onclick="toggleTheme()" title="Switch Dark / Night Mode"></button>'+(ready&&!(typeof isAppInstalled==='function'&&isAppInstalled())?'<button type="button" class="erp-icon-button erp-install-shortcut" onclick="installApp()" title="Install Desktop App" aria-label="Install Desktop App">'+erpIcon('install')+'</button>':'')+(session?'<span class="erp-user-badge" title="'+(admin?'Super Admin':goldleafContext?.shop_name||'Shop account')+'">'+(admin?'SA':'G')+'</span><button type="button" class="erp-icon-button erp-toolbar-signout" onclick="platformSignOut()" aria-label="Sign out" title="Sign out">'+erpIcon('logout')+'<span class="erp-signout-label">Sign out</span></button>':'')+'</div>';
+  const humanSvg='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>';
+  const nextBarHtml='<div class="erp-bar-left"><button id="erpSidebarToggle" type="button" class="erp-icon-button erp-sidebar-toggle" aria-label="Toggle menu" title="Toggle menu" aria-expanded="'+navExpanded+'" onclick="erpToggleSidebar()">'+erpIcon('menu')+'</button><button type="button" class="erp-page-tab" onclick="'+(admin?"platformOpen('Dashboard')":"go('Dashboard')")+'">'+erpIcon('home')+'<span>'+esc(title)+'</span></button><nav class="erp-shortcuts" aria-label="Quick navigation">'+shortcuts.map(([label,icon])=>'<button type="button" class="erp-icon-button" aria-label="'+esc(label)+'" title="'+esc(label)+'" onclick="'+(admin?'platformOpen(\''+label+'\')':(['Estimation / Quotation','Products','Stock & Tagging','Tagging','Chit'].includes(label)?'rcOpenStandalone(\''+label+'\')':'go(\''+label+'\')'))+'">'+erpIcon(icon)+'</button>').join('')+'</nav></div><div class="erp-bar-right">'+rateChipHtml+updateBtnHtml+'<button id="erpToolbarTheme" type="button" class="erp-icon-button" onclick="toggleTheme()" title="Switch Dark / Night Mode"></button>'+(ready&&!(typeof isAppInstalled==='function'&&isAppInstalled())?'<button type="button" class="erp-icon-button erp-install-shortcut" onclick="installApp()" title="Install Desktop App" aria-label="Install Desktop App">'+erpIcon('install')+'</button>':'')+(session?'<button id="glProfileMenuBtn" type="button" class="erp-user-badge" style="cursor:pointer" aria-label="User Profile Menu" title="My Profile · Lock · Sign out" onclick="event.stopPropagation();glToggleProfileMenu()">'+humanSvg+'</button>':'')+'</div>';
   if(bar.__glHtml!==nextBarHtml){bar.__glHtml=nextBarHtml;bar.innerHTML=nextBarHtml;}
   erpSyncToolbarTheme();
   erpSyncUpdatePill();
@@ -698,5 +699,340 @@ render();
       }).observe(document.body,{childList:true,subtree:true});
     }
   });
+})();
+
+// ============================================================================
+// JEWELGROW-PARITY TOP-RIGHT HUMAN PROFILE MENU, MY PROFILE, CALCULATOR & GST
+// ============================================================================
+(function(){
+  if(window.__glProfileMenuInstalled)return;
+  window.__glProfileMenuInstalled=true;
+
+  function getAppCfg(){
+    if(typeof window.rgaGetAppConfig==='function')return window.rgaGetAppConfig();
+    return (db?.retailDocuments||[]).find(d=>d&&(d.kind==='retail-app-config'||d.type==='retail-app-config'))||{};
+  }
+  function getUserProfile(){
+    const cfg=getAppCfg();
+    const prof=cfg.userProfile||{};
+    const email=String(session?.user?.email||'');
+    const shop=String(goldleafContext?.shop_name||db?.shopName||'Goldleaf Showroom');
+    const pdf=(typeof pdfConfig==='function'?pdfConfig('retail'):{})||{};
+    const firstName=prof.firstname||email.split('@')[0]||'Admin';
+    const lastName=prof.lastname||'';
+    return {
+      firstname:firstName,
+      lastname:lastName,
+      fullName:[firstName,lastName].filter(Boolean).join(' ').trim()||firstName,
+      displayName:shop,
+      mobilenumber:prof.mobilenumber||pdf.phone||'',
+      emailid:prof.emailid||email,
+      address_line1:prof.address_line1||pdf.address||'',
+      address_line2:prof.address_line2||'',
+      city:prof.city||'',
+      state:prof.state||'Tamil Nadu',
+      pincode:prof.pincode||'',
+      lastPasswordChangeAt:prof.lastPasswordChangeAt||''
+    };
+  }
+  function closeProfileMenu(){document.getElementById('glProfilePopover')?.remove();}
+  document.addEventListener('click',(ev)=>{
+    const pop=document.getElementById('glProfilePopover');
+    if(pop&&!pop.contains(ev.target)&&!ev.target.closest?.('#glProfileMenuBtn'))pop.remove();
+  });
+  document.addEventListener('keydown',(ev)=>{if(ev.key==='Escape')closeProfileMenu();});
+
+  window.glToggleProfileMenu=function(){
+    const existing=document.getElementById('glProfilePopover');
+    if(existing){existing.remove();return;}
+    const admin=typeof erpIsAdmin==='function'&&erpIsAdmin();
+    const prof=getUserProfile();
+    const isDark=document.documentElement.dataset.theme==='dark';
+    const brName=(typeof window.glActiveBranchObj==='function'&&window.glActiveBranchObj()?.name)||'Main Showroom';
+    const ver=window.GOLDLEAF_VERSION||'2.38.17';
+    const html='<div id="glProfilePopover" role="menu" aria-label="User Profile Menu">'
+      +'<style>'
+      +'#glProfilePopover{position:fixed;top:56px;right:12px;z-index:16000;width:min(282px,calc(100vw - 20px));background:var(--white,#fff);color:var(--ink,#17231d);border:1.5px solid rgba(182,137,40,.42);border-radius:14px;box-shadow:0 18px 46px rgba(10,20,15,.26);overflow:hidden;font-family:inherit}'
+      +'.gl-pm-head{padding:12px 14px;background:linear-gradient(135deg,#0f3524 0%,#184d35 70%,#206144 100%);color:#fff;border-bottom:1px solid rgba(212,175,55,.35)}'
+      +'.gl-pm-user{font-size:14px;font-weight:800;line-height:1.25}'
+      +'.gl-pm-meta{font-size:11px;color:#bbf7d0;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+      +'.gl-pm-quick{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}'
+      +'.gl-pm-quick button{min-height:33px;height:33px;padding:0 10px;border-radius:8px;font-size:12px;font-weight:750;cursor:pointer;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.14);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:5px}'
+      +'.gl-pm-quick button:hover{background:rgba(255,255,255,.24)}'
+      +'.gl-pm-quick button.is-out{background:rgba(220,38,38,.28);border-color:rgba(252,165,165,.45)}'
+      +'.gl-pm-sec{padding:8px 10px;border-bottom:1px solid var(--line,#e6dfd0)}'
+      +'.gl-pm-sec-lbl{font-size:10px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--muted,#6b7280);padding:2px 6px 5px}'
+      +'.gl-pm-item{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:7px 8px;min-height:34px;border:0;border-radius:8px;background:transparent;color:var(--ink,#17231d);font-size:12.6px;font-weight:650;cursor:pointer}'
+      +'.gl-pm-item:hover{background:var(--paper,#f4efe4)}'
+      +'.gl-pm-item small{display:block;font-size:10.5px;font-weight:500;color:var(--muted,#6b7280)}'
+      +'.gl-pm-theme{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:2px 4px}'
+      +'.gl-pm-theme button{min-height:31px;height:31px;border-radius:8px;font-size:11.8px;font-weight:700;border:1px solid var(--line,#d6cfc0);background:var(--paper,#faf8f3);color:var(--ink,#17231d);cursor:pointer}'
+      +'.gl-pm-theme button.active{background:#0f4c32;color:#fff;border-color:#0f4c32}'
+      +'.gl-pm-foot{padding:7px 14px;display:flex;align-items:center;justify-content:space-between;background:var(--paper,#faf8f3);font-size:11px;color:var(--muted,#6b7280)}'
+      +'.gl-pm-foot button{border:0;background:transparent;color:#0f4c32;font-size:11.5px;font-weight:750;cursor:pointer;min-height:24px;padding:0}'
+      +'html[data-theme="dark"] #glProfilePopover{background:#18231e;color:#eef5f0;border-color:rgba(212,175,55,.35)}'
+      +'html[data-theme="dark"] .gl-pm-sec{border-color:#2b3a32}'
+      +'html[data-theme="dark"] .gl-pm-item{color:#eef5f0}'
+      +'html[data-theme="dark"] .gl-pm-item:hover{background:#223029}'
+      +'html[data-theme="dark"] .gl-pm-foot{background:#131c18}'
+      +'html[data-theme="dark"] .gl-pm-foot button{color:#86efac}'
+      +'</style>'
+      +'<div class="gl-pm-head">'
+      +'<div class="gl-pm-user">'+esc(prof.fullName)+' <span style="font-size:10px;padding:1px 6px;border-radius:999px;background:rgba(212,175,55,.28);color:#fde68a;vertical-align:middle">'+(admin?'SUPER ADMIN':'ADMIN')+'</span></div>'
+      +'<div class="gl-pm-meta">'+esc(prof.displayName)+' · '+esc(brName)+'</div>'
+      +'<div class="gl-pm-quick">'
+      +'<button type="button" onclick="document.getElementById(\'glProfilePopover\')?.remove();window.rgaLockAppWithPin&&rgaLockAppWithPin()">🔒 Lock</button>'
+      +'<button type="button" class="is-out" onclick="document.getElementById(\'glProfilePopover\')?.remove();try{localStorage.removeItem(\'gl_pin_locked_\'+(goldleafContext?.shop_id||\'default\'));}catch(_){}window.platformSignOut&&platformSignOut()">↪ Sign out</button>'
+      +'</div></div>'
+      +'<div class="gl-pm-sec">'
+      +'<div class="gl-pm-sec-lbl">My Tools</div>'
+      +'<button type="button" class="gl-pm-item" onclick="document.getElementById(\'glProfilePopover\')?.remove();glOpenQuickCalculator()"><span>🧮</span><span>Calculator</span></button>'
+      +'<button type="button" class="gl-pm-item" onclick="document.getElementById(\'glProfilePopover\')?.remove();glOpenQuickGstCalc()"><span>%</span><span>GST Calc</span></button>'
+      +'<button type="button" class="gl-pm-item" onclick="document.getElementById(\'glProfilePopover\')?.remove();glOpenMyProfile(\'My Details\')"><span>👤</span><span>My Profile<small>Details, Password &amp; PIN</small></span></button>'
+      +'<button type="button" class="gl-pm-item" onclick="document.getElementById(\'glProfilePopover\')?.remove();glOpenMyProfile(\'My Login Sessions\')"><span>🖥️</span><span>Login Sessions</span></button>'
+      +'<button type="button" class="gl-pm-item" onclick="document.getElementById(\'glProfilePopover\')?.remove();if(window.rgaState)rgaState.settingsActive=\'\';go(\'Settings\')"><span>⚙️</span><span>Settings<small>Shop, app and more</small></span></button>'
+      +'</div>'
+      +'<div class="gl-pm-sec">'
+      +'<div class="gl-pm-sec-lbl">Appearance · Theme</div>'
+      +'<div class="gl-pm-theme">'
+      +'<button type="button" class="'+(!isDark?'active':'')+'" onclick="if(document.documentElement.dataset.theme===\'dark\')toggleTheme();document.getElementById(\'glProfilePopover\')?.remove()">☀️ Light</button>'
+      +'<button type="button" class="'+(isDark?'active':'')+'" onclick="if(document.documentElement.dataset.theme!==\'dark\')toggleTheme();document.getElementById(\'glProfilePopover\')?.remove()">🌙 Dark</button>'
+      +'</div></div>'
+      +'<div class="gl-pm-foot"><span>Goldleaf ERP</span><button type="button" onclick="document.getElementById(\'glProfilePopover\')?.remove();go(\'Update History\')">Version v'+esc(ver)+' ↗</button></div>'
+      +'</div>';
+    document.body.insertAdjacentHTML('beforeend',html);
+  };
+
+  window.glOpenQuickCalculator=function(){
+    document.getElementById('glCalcModal')?.remove();
+    const html='<div id="glCalcModal" class="retail-modal-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)this.remove()">'
+      +'<section class="retail-modal" style="width:min(330px,100%)">'
+      +'<div class="retail-modal-head"><div><h2>🧮 Calculator</h2><p>Quick jewellery math</p></div><button type="button" onclick="document.getElementById(\'glCalcModal\')?.remove()">Close</button></div>'
+      +'<div class="retail-modal-scroll">'
+      +'<input id="glCalcDisp" type="text" readonly value="0" style="width:100%;box-sizing:border-box;text-align:right;font-size:22px;font-weight:800;padding:10px 12px;margin-bottom:10px;border-radius:10px">'
+      +'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">'
+      +['C','⌫','%','/','7','8','9','*','4','5','6','-','1','2','3','+','00','0','.','='].map(k=>'<button type="button" class="'+(k==='='?'primary':'')+'" style="min-height:42px;font-size:15px;font-weight:800" onclick="glCalcPress(\''+k+'\')">'+k+'</button>').join('')
+      +'</div></div></section></div>';
+    document.body.insertAdjacentHTML('beforeend',html);
+  };
+  window.glCalcPress=function(k){
+    const d=document.getElementById('glCalcDisp');if(!d)return;
+    if(k==='C'){d.value='0';return;}
+    if(k==='⌫'){d.value=d.value.length>1?d.value.slice(0,-1):'0';return;}
+    if(k==='='){
+      try{
+        const expr=String(d.value).replace(/[^0-9+\-*/.%() ]/g,'').replace(/(\d+(?:\.\d+)?)%/g,'($1/100)');
+        const val=Function('"use strict";return ('+expr+')')();
+        d.value=Number.isFinite(val)?String(Math.round(val*10000)/10000):'Error';
+      }catch(_){d.value='Error';}
+      return;
+    }
+    d.value=(d.value==='0'||d.value==='Error')&&!/[+\-*/.%]/.test(k)?k:(d.value+k);
+  };
+
+  window.glOpenQuickGstCalc=function(){
+    document.getElementById('glGstCalcModal')?.remove();
+    const html='<div id="glGstCalcModal" class="retail-modal-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)this.remove()">'
+      +'<section class="retail-modal" style="width:min(420px,100%)">'
+      +'<div class="retail-modal-head"><div><h2>% GST Calculator</h2><p>Jewellery 3% / 5% / 18% Inclusive &amp; Exclusive</p></div><button type="button" onclick="document.getElementById(\'glGstCalcModal\')?.remove()">Close</button></div>'
+      +'<div class="retail-modal-scroll" style="display:grid;gap:10px">'
+      +'<label class="field">Amount (₹)<input id="glGstAmt" type="number" step="0.01" value="100000" oninput="glCalcGstNow()"></label>'
+      +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
+      +'<label class="field">GST %<select id="glGstRate" onchange="glCalcGstNow()"><option value="3" selected>3% (Jewellery · 1.5% + 1.5%)</option><option value="5">5% (2.5% + 2.5%)</option><option value="12">12%</option><option value="18">18% (Making / Repair)</option></select></label>'
+      +'<label class="field">Mode<select id="glGstMode" onchange="glCalcGstNow()"><option value="excl">Exclusive (+ GST)</option><option value="incl">Inclusive (Reverse GST)</option></select></label>'
+      +'</div>'
+      +'<div id="glGstOut" style="padding:11px 12px;border-radius:10px;border:1px solid var(--line,#dfd5c3);background:var(--paper,#faf8f3);font-size:13px;display:grid;gap:5px"></div>'
+      +'</div></section></div>';
+    document.body.insertAdjacentHTML('beforeend',html);
+    window.glCalcGstNow();
+  };
+  window.glCalcGstNow=function(){
+    const amt=Number(document.getElementById('glGstAmt')?.value)||0;
+    const rate=Number(document.getElementById('glGstRate')?.value)||3;
+    const mode=document.getElementById('glGstMode')?.value||'excl';
+    const base=mode==='incl'?(amt/(1+rate/100)):amt;
+    const gst=mode==='incl'?(amt-base):(base*rate/100);
+    const total=mode==='incl'?amt:(base+gst);
+    const fm=v=>'₹ '+Number(v||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+    const out=document.getElementById('glGstOut');
+    if(out)out.innerHTML='<div>Taxable Value: <b>'+fm(base)+'</b></div><div>CGST ('+(rate/2)+'%): <b>'+fm(gst/2)+'</b> · SGST ('+(rate/2)+'%): <b>'+fm(gst/2)+'</b></div><div>Total GST ('+rate+'%): <b>'+fm(gst)+'</b></div><div style="padding-top:6px;border-top:1px dashed var(--line,#d6cfc0);font-size:15px;color:#0f4c32">Grand Total: <b>'+fm(total)+'</b></div>';
+  };
+
+  window._glProfileTab='My Details';
+  window.glOpenMyProfile=function(tab){
+    window._glProfileTab=tab||window._glProfileTab||'My Details';
+    document.getElementById('glMyProfileModal')?.remove();
+    const prof=getUserProfile();
+    const cfg=getAppCfg();
+    const admin=typeof erpIsAdmin==='function'&&erpIsAdmin();
+    const tabs=['My Details','Edit Details','Change Password','Change PIN','Activities','Device Information','My Login Sessions','Logout'];
+    let body='';
+    if(window._glProfileTab==='My Details'){
+      const row=(ico,lbl,val)=>'<div style="display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line,#e6dfd0);border-radius:10px;background:var(--paper,#faf8f3)"><span style="font-size:16px">'+ico+'</span><div><small class="muted" style="display:block;font-size:10.5px">'+lbl+'</small><b style="font-size:13px">'+esc(val||'—')+'</b></div></div>';
+      const addr=[prof.address_line1,prof.address_line2,prof.city,prof.state,prof.pincode].filter(Boolean).join(', ');
+      body='<h3 style="margin:0 0 10px">Personal Info</h3><div style="display:grid;gap:8px">'
+        +row('👤','Username / Name',prof.fullName)
+        +row('🏪','Display / Business Name',prof.displayName)
+        +row('📞','Mobile Number',prof.mobilenumber||'Not set')
+        +row('✉️','Email',prof.emailid)
+        +row('📍','Address',addr||'Not set')
+        +row('🕒','Current Session Time',new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}))
+        +'</div>';
+    }else if(window._glProfileTab==='Edit Details'){
+      body='<h3 style="margin:0 0 10px">Edit Profile</h3><form id="glEditProfileForm" onsubmit="glSaveMyProfile(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px">'
+        +'<label class="field">First Name<input name="firstname" value="'+esc(prof.firstname)+'" required></label>'
+        +'<label class="field">Last Name<input name="lastname" value="'+esc(prof.lastname)+'"></label>'
+        +'<label class="field">Mobile Number<input name="mobilenumber" value="'+esc(prof.mobilenumber)+'"></label>'
+        +'<label class="field">Email ID<input name="emailid" type="email" value="'+esc(prof.emailid)+'"></label>'
+        +'<label class="field">Address Line 1<input name="address_line1" value="'+esc(prof.address_line1)+'"></label>'
+        +'<label class="field">Address Line 2<input name="address_line2" value="'+esc(prof.address_line2)+'"></label>'
+        +'<label class="field">City<input name="city" value="'+esc(prof.city)+'"></label>'
+        +'<label class="field">State<input name="state" value="'+esc(prof.state)+'"></label>'
+        +'<label class="field">Pincode<input name="pincode" value="'+esc(prof.pincode)+'"></label>'
+        +'<div style="grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;margin-top:6px"><button type="reset">Reset</button><button type="submit" class="primary">Save Changes</button></div>'
+        +'</form>';
+    }else if(window._glProfileTab==='Change Password'){
+      const lastChg=prof.lastPasswordChangeAt?new Date(prof.lastPasswordChangeAt).toLocaleString('en-IN'):'Not changed in this session';
+      body='<h3 style="margin:0 0 6px">Change Password</h3><p class="muted" style="margin:0 0 10px;font-size:12px">Last Password Change: <b>'+esc(lastChg)+'</b></p>'
+        +'<form id="glChangePwdForm" onsubmit="glSubmitChangePassword(event)" style="display:grid;gap:10px;max-width:420px">'
+        +'<label class="field">Old Password<input name="oldPwd" type="password" placeholder="Enter Old Password" autocomplete="current-password"></label>'
+        +'<label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer"><input type="checkbox" onchange="document.querySelectorAll(\'#glChangePwdForm input[data-pwd]\').forEach(i=>i.type=this.checked?\'text\':\'password\')"> Show Password Details</label>'
+        +'<label class="field">New Password <small id="glPwdCounter" class="muted" style="float:right">0 / 30</small><input name="newPwd" data-pwd type="password" required minlength="8" maxlength="30" placeholder="Enter New Password (min 8 chars)" oninput="const c=document.getElementById(\'glPwdCounter\');if(c)c.textContent=this.value.length+\' / 30\'"></label>'
+        +'<label class="field">Confirm Password<input name="confirmPwd" data-pwd type="password" required minlength="8" maxlength="30" placeholder="Enter Confirm Password"></label>'
+        +'<div id="glPwdMsg" style="font-size:12px;font-weight:650"></div>'
+        +'<div style="display:flex;gap:8px"><button type="reset">Reset</button><button type="submit" class="primary">Change Password</button></div>'
+        +'</form>';
+    }else if(window._glProfileTab==='Change PIN'){
+      const hasPin=!!String(cfg.appLockPin||'').trim();
+      const mins=Number(cfg.autoLockIdleMins||0);
+      body='<h3 style="margin:0 0 6px">Change PIN &amp; Auto-Lock Timeout</h3><p class="muted" style="margin:0 0 10px;font-size:12px">Status: <b>'+(hasPin?'PIN Active':'Not Set')+'</b> · Auto-Lock Timeout: <b>'+(mins>0?(mins+' Minute(s)'):'Off (Manual Lock Only)')+'</b></p>'
+        +'<form id="glChangePinProfileForm" onsubmit="glSubmitProfilePin(event)" style="display:grid;gap:10px;max-width:400px">'
+        +(hasPin?'<label class="field">Old PIN<input name="oldPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" required></label>':'')
+        +'<label class="field">New PIN (4–6 digits)<input name="newPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" required></label>'
+        +'<label class="field">Confirm PIN<input name="confirmPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" required></label>'
+        +'<label class="field">Screen Lock PIN Timeout (Idle)<select name="autoLockIdleMins">'
+        +[[0,'Off (Manual Lock Only)'],[1,'1 Minute'],[2,'2 Minutes'],[5,'5 Minutes'],[10,'10 Minutes'],[15,'15 Minutes'],[30,'30 Minutes'],[60,'60 Minutes']].map(([v,lbl])=>'<option value="'+v+'" '+(mins===v?'selected':'')+'>'+lbl+'</option>').join('')
+        +'</select></label>'
+        +'<div id="glPinProfMsg" style="font-size:12px;font-weight:650"></div>'
+        +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="reset">Reset</button><button type="submit" class="primary">Change PIN</button><button type="button" onclick="document.getElementById(\'glMyProfileModal\')?.remove();window.rgaLockAppWithPin&&rgaLockAppWithPin()">🔒 Lock Now</button></div>'
+        +'</form>';
+    }else if(window._glProfileTab==='Activities'){
+      const recent=(db?.retailDocuments||[]).slice(-20).reverse();
+      body='<h3 style="margin:0 0 10px">Activities ('+recent.length+')</h3>'
+        +(recent.length?table(['Timestamp','Module','Record'],recent.map(d=>[esc(String(d.updatedAt||d.createdAt||'').slice(0,16).replace('T',' ')),esc(d.kind||d.type||'record'),esc(d.name||d.documentNo||d.tagCode||d.chitNumber||d.id?.slice(0,10))])):'<p class="empty">No Histories Found</p>');
+    }else if(window._glProfileTab==='Device Information'){
+      const isMob=/Android|iPhone|iPad|Mobile|GoldleafAPK/i.test(navigator.userAgent||'');
+      const sr=typeof window.glGetEffectiveSizeRoutes==='function'?window.glGetEffectiveSizeRoutes():{};
+      const activePr=Object.entries(sr).map(([k,v])=>k+': '+v.printerName).join(' · ')||'None assigned';
+      body='<h3 style="margin:0 0 10px">Device Information</h3><div style="display:grid;gap:7px;font-size:12.8px">'
+        +'<div><b>Device Type:</b> '+(isMob?'Mobile / Android App':'Desktop / Laptop')+'</div>'
+        +'<div><b>Screen Resolution:</b> '+window.innerWidth+' × '+window.innerHeight+'</div>'
+        +'<div><b>Browser / Agent:</b> <small class="muted">'+esc(navigator.userAgent)+'</small></div>'
+        +'<div><b>Online Status:</b> '+(navigator.onLine?'🟢 Online':'🔴 Offline')+'</div>'
+        +'<div><b>Active Printers:</b> '+esc(activePr)+'</div>'
+        +'<div><b>App Version:</b> Goldleaf v'+esc(window.GOLDLEAF_VERSION||'2.38.17')+'</div>'
+        +'</div>';
+    }else if(window._glProfileTab==='My Login Sessions'){
+      const curSc=window.glScreenState?.activeCount||1;
+      const maxSc=Math.max(1,Number(goldleafContext?.user_seats)||Number(goldleafContext?.owner_seats)||1);
+      body='<h3 style="margin:0 0 10px">My Login Sessions</h3>'
+        +'<p class="muted" style="margin:0 0 10px">Concurrent Active Screens: <b>'+curSc+' / '+maxSc+'</b></p>'
+        +table(['User','Shop','Device','Status'],[[esc(prof.emailid),esc(prof.displayName),esc((navigator.userAgent||'').slice(0,52)),'<span class="rco-badge rco-badge-open">Active Now</span>']]);
+    }else if(window._glProfileTab==='Logout'){
+      document.getElementById('glMyProfileModal')?.remove();
+      try{localStorage.removeItem('gl_pin_locked_'+(goldleafContext?.shop_id||'default'));}catch(_){}
+      if(typeof window.platformSignOut==='function')window.platformSignOut();
+      return;
+    }
+
+    const modalHtml='<div id="glMyProfileModal" class="retail-modal-backdrop" role="dialog" aria-modal="true" aria-label="My Profile" onclick="if(event.target===this)this.remove()">'
+      +'<section class="retail-modal" style="width:min(820px,100%)">'
+      +'<div class="retail-modal-head"><div><h2>My Profile · Welcome '+esc(prof.fullName)+'</h2><p>'+esc(prof.displayName)+' · '+(admin?'SUPER ADMIN':'ADMIN')+'</p></div><button type="button" onclick="document.getElementById(\'glMyProfileModal\')?.remove()">Close</button></div>'
+      +'<div class="retail-modal-scroll" style="display:grid;grid-template-columns:200px minmax(0,1fr);gap:14px;align-items:start" id="glMyProfileBody">'
+      +'<style>@media(max-width:680px){#glMyProfileBody{grid-template-columns:1fr!important}#glMyProfileNav{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;gap:5px!important}#glMyProfileNav button{white-space:nowrap!important;width:auto!important}}</style>'
+      +'<div id="glMyProfileNav" style="display:grid;gap:4px">'
+      +tabs.map(t=>'<button type="button" class="'+(window._glProfileTab===t?'primary':'')+'" style="width:100%;text-align:left;min-height:36px;padding:6px 11px;font-size:12.5px;border-radius:9px'+(t==='Logout'?';color:#b91c1c':'')+'" onclick="glOpenMyProfile(\''+t+'\')">'+esc(t)+'</button>').join('')
+      +'</div>'
+      +'<div style="min-width:0">'+body+'</div>'
+      +'</div></section></div>';
+    document.body.insertAdjacentHTML('beforeend',modalHtml);
+  };
+
+  window.glSaveMyProfile=function(ev){
+    ev.preventDefault();
+    const d=Object.fromEntries(new FormData(ev.target));
+    const oldCfg=getAppCfg();
+    const next=Object.assign({},oldCfg,{
+      id:'retail-app-config-main',type:'retail-app-config',accountType:'customer',
+      userProfile:Object.assign({},oldCfg.userProfile||{},d,{updatedAt:new Date().toISOString()}),
+      updatedAt:new Date().toISOString()
+    });
+    if(typeof window.rcSaveDoc==='function')window.rcSaveDoc('retail-app-config',next);
+    else{
+      const idx=(db.retailDocuments||[]).findIndex(x=>x&&x.id===next.id);
+      if(idx<0)db.retailDocuments.unshift(next);else db.retailDocuments[idx]=next;
+      save();
+    }
+    say('Profile details saved.');
+    window.glOpenMyProfile('My Details');
+  };
+
+  window.glSubmitChangePassword=async function(ev){
+    ev.preventDefault();
+    const f=ev.target,msg=document.getElementById('glPwdMsg');
+    const newPwd=String(f.elements.newPwd?.value||'');
+    const confirmPwd=String(f.elements.confirmPwd?.value||'');
+    if(newPwd.length<8){if(msg){msg.style.color='#dc2626';msg.textContent='Password must be at least 8 characters.';}return;}
+    if(newPwd!==confirmPwd){if(msg){msg.style.color='#dc2626';msg.textContent='New Password and Confirm Password do not match.';}return;}
+    if(!client||!session){if(msg){msg.style.color='#dc2626';msg.textContent='Please sign in to change your cloud login password.';}return;}
+    if(msg){msg.style.color='#0f4c32';msg.textContent='Updating login password…';}
+    try{
+      const {error}=await client.auth.updateUser({password:newPwd});
+      if(error)throw error;
+      const oldCfg=getAppCfg();
+      const next=Object.assign({},oldCfg,{
+        id:'retail-app-config-main',type:'retail-app-config',accountType:'customer',
+        userProfile:Object.assign({},oldCfg.userProfile||{},{lastPasswordChangeAt:new Date().toISOString()}),
+        updatedAt:new Date().toISOString()
+      });
+      if(typeof window.rcSaveDoc==='function')window.rcSaveDoc('retail-app-config',next);
+      f.reset();
+      if(msg){msg.style.color='#166534';msg.textContent='✓ Login password updated successfully!';}
+      say('Login password changed successfully.');
+    }catch(err){
+      if(msg){msg.style.color='#dc2626';msg.textContent=String(err?.message||err||'Could not update password.');}
+    }
+  };
+
+  window.glSubmitProfilePin=function(ev){
+    ev.preventDefault();
+    const f=ev.target,msg=document.getElementById('glPinProfMsg');
+    const cfg=getAppCfg();
+    const curPin=String(cfg.appLockPin||'').trim();
+    const oldPin=String(f.elements.oldPin?.value||'').trim();
+    const newPin=String(f.elements.newPin?.value||'').trim();
+    const confirmPin=String(f.elements.confirmPin?.value||'').trim();
+    const mins=Math.max(0,Number(f.elements.autoLockIdleMins?.value)||0);
+    if(curPin&&oldPin!==curPin){if(msg){msg.style.color='#dc2626';msg.textContent='Old PIN is incorrect.';}return;}
+    if(!/^\d{4,6}$/.test(newPin)){if(msg){msg.style.color='#dc2626';msg.textContent='Enter a valid 4 to 6 digit numeric PIN.';}return;}
+    if(newPin!==confirmPin){if(msg){msg.style.color='#dc2626';msg.textContent='New PIN and Confirm PIN do not match.';}return;}
+    const next=Object.assign({},cfg,{
+      id:'retail-app-config-main',type:'retail-app-config',accountType:'customer',
+      appLockPin:newPin,autoLockIdleMins:mins,updatedAt:new Date().toISOString()
+    });
+    if(typeof window.rcSaveDoc==='function')window.rcSaveDoc('retail-app-config',next);
+    else{
+      const idx=(db.retailDocuments||[]).findIndex(x=>x&&x.id===next.id);
+      if(idx<0)db.retailDocuments.unshift(next);else db.retailDocuments[idx]=next;
+      save();
+    }
+    try{
+      const sk='gl_pin_cfg_'+(goldleafContext?.shop_id||'default');
+      localStorage.setItem(sk,JSON.stringify({appLockPin:newPin,autoLockIdleMins:mins,updatedAt:next.updatedAt}));
+    }catch(_){}
+    if(typeof window.rgaMarkPinActivity==='function')window.rgaMarkPinActivity(true);
+    say('Screen Lock PIN & Auto-Lock Timeout ('+(mins>0?(mins+' min'):'Manual')+') saved.');
+    window.glOpenMyProfile('Change PIN');
+  };
 })();
 

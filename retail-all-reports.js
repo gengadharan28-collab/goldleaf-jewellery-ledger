@@ -1973,41 +1973,66 @@
       }
     }
     else if(name === 'Stock Transactions'){
-      subToolbar = '<select onchange="rarState.txType=this.value;render()">'+opts(['All','Inward Only','Outward Only','Tagging','Lot Entry','Purchase','Old Gold','Sale Bill','Sales Return','Purchase Return','Issue Voucher','Receipt Voucher','Metal Voucher','Stock Journal','Conversion'], rarState.txType)+'</select> '
-        + '<select onchange="rarState.metal=this.value;render()">'+opts(['All','Gold','Silver'], rarState.metal)+'</select>';
+      const refMap = { 'Tagging':'TAGGING','Lot Entry':'LOT ENTRY','Purchase':'RETAIL PURCHASE','Old Gold':'OLD GOLD','Sale Bill':'SALE BILL','Sales Return':'SALE BILL RETURN','Purchase Return':'PURCHASE BILL RETURN','Issue Voucher':'ISSUE VOUCHER','Receipt Voucher':'RECEIPT VOUCHER','Metal Voucher':'METAL VOUCHER ITEMS','Stock Journal':'STOCK JOURNAL','Conversion':'CONVERSION' };
+      subToolbar = '<input type="search" placeholder="Search By Ledger Name" style="max-width:190px" value="'+esc(rarState.txLedgerSearch||'')+'" oninput="rarState.txLedgerSearch=this.value;render()"> '
+        + '<select onchange="rarState.txType=this.value;render()">'+opts(['All','Inward Only','Outward Only','Tagging','Lot Entry','Purchase','Old Gold','Sale Bill','Sales Return','Purchase Return','Issue Voucher','Receipt Voucher','Metal Voucher','Stock Journal','Conversion'], rarState.txType)+'</select> '
+        + '<select onchange="rarState.metal=this.value;render()">'+opts(['All','Gold','Silver','Diamond','Alloy'], rarState.metal)+'</select> '
+        + '<label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:650"><input type="checkbox" '+(rarState.txSkipOb?'checked':'')+' onchange="rarState.txSkipOb=this.checked;render()"> Skip OB</label>';
       const txs = [];
-      const addTx = (dt, ref, type, party, product, metal, inPcs, inWt, outPcs, outWt) => {
+      let obPcs = rarState.txSkipOb ? 0 : products.reduce((a,p)=>a+n(p.openingPieces),0);
+      let obWt = rarState.txSkipOb ? 0 : products.reduce((a,p)=>a+n(p.openingNet||p.openingGross),0);
+      const sq = String(rarState.txLedgerSearch||'').trim().toLowerCase();
+      const addTx = (dt, ref, type, party, product, metal, inPcs, inWt, outPcs, outWt, narration='', counter='Main') => {
         const d = dayOf(dt);
-        if(!d || !inRange(d)) return;
+        if(!d) return;
         const m = metal || prodMetalOf(product);
-        if(rarState.metal !== 'All' && m !== rarState.metal) return;
-        if(rarState.txType === 'Inward Only' && inWt <= 0 && inPcs <= 0) return;
-        if(rarState.txType === 'Outward Only' && outWt <= 0 && outPcs <= 0) return;
+        if(rarState.metal !== 'All' && String(m).toLowerCase() !== String(rarState.metal).toLowerCase()) return;
+        if(rarState.from && d < rarState.from){
+          if(!rarState.txSkipOb){ obPcs += (n(inPcs) - n(outPcs)); obWt = rbGrams(obWt + n(inWt) - n(outWt)); }
+          return;
+        }
+        if(!inRange(d)) return;
+        if(rarState.txType === 'Inward Only' && n(inWt) <= 0 && n(inPcs) <= 0) return;
+        if(rarState.txType === 'Outward Only' && n(outWt) <= 0 && n(outPcs) <= 0) return;
         if(!['All','Inward Only','Outward Only'].includes(rarState.txType) && type !== rarState.txType) return;
-        txs.push({ d, ref, type, party: party||'Showroom', product: product||'Jewellery', metal: m, inPcs: n(inPcs), inWt: n(inWt), outPcs: n(outPcs), outWt: n(outWt) });
+        if(sq && ![party, ref, product, narration].join(' ').toLowerCase().includes(sq)) return;
+        txs.push({ d, ref: ref||'—', type: refMap[type]||type.toUpperCase(), party: party||'Showroom', product: product||'Jewellery', metal: m, narration: narration||type, counter: counter||'Main', dPcs: n(outPcs), dWt: n(outWt), cPcs: n(inPcs), cWt: n(inWt) });
       };
-      tags.forEach(t => addTx(t.tagDate||t.createdAt, t.tagCode, 'Tagging', t.supplier||'Tag Lot', t.product, t.metalType, t.pieces||1, t.netWeight??n(t.grossWeight)-n(t.lessWeight), 0, 0));
-      lots.forEach(l => (l.items||[l]).forEach(it => addTx(l.date||l.createdAt, l.entryNo||l.lotNo||l.id?.slice(0,8), 'Lot Entry', l.ledgerName||l.supplier||'Lot', it.product||l.product, it.metal||it.metalType||l.metalType, it.qty??it.pieces??1, it.weight??it.netWeight??it.grossWeight, 0, 0)));
-      purch.forEach(p => purchItemsOf(p).forEach(it => addTx(p.when||p.date||p.createdAt, p.documentNo||p.id.slice(0,8), 'Purchase', getSup(p.supplierId).name, it.product, it.metal, it.pieces||1, it.netWeight, 0, 0)));
-      oldPurch.forEach(p => purchItemsOf(p).forEach(it => addTx(p.when||p.date||p.createdAt, p.documentNo||p.id.slice(0,8), 'Old Gold', getSup(p.supplierId).name||'Customer', it.product||'Old Jewel', it.metal, it.pieces||1, it.netWeight, 0, 0)));
-      sales.forEach(s => saleItemsOf(s).forEach(it => addTx(s.when||s.createdAt, s.documentNo||s.id.slice(0,8), 'Sale Bill', getCust(s.partyId).name, it.product, it.metalType, 0, 0, it.pieces||1, it.netWeight||it.weight)));
-      returns.forEach(r => addTx(r.when||r.date||r.createdAt, r.documentNo||r.id.slice(0,8), 'Sales Return', getCust(r.partyId).name, r.product, r.metalType||prodMetalOf(r.product), n(r.returnPieces)||1, r.returnWeight||r.weight, 0, 0));
-      purchRet.forEach(r => addTx(r.when||r.date||r.createdAt, r.documentNo||r.id.slice(0,8), 'Purchase Return', getSup(r.supplierId).name, r.product, r.metal||'Gold', 0, 0, r.returnQuantity||1, r.returnWeight||r.weight));
-      docs('retail-issue-voucher').filter(v=>v.status!=='Cancelled').forEach(v => addTx(v.date||v.createdAt, v.voucherNo||v.id?.slice(0,8), 'Issue Voucher', v.ledgerName||v.partyName||'Karigar', (v.items&&v.items[0]?.product)||v.item||'Issued Stock', v.metal||'Gold', 0, 0, v.totalPcs||1, v.totalNet||v.totalGross||v.grossWt||v.weight));
-      docs('retail-receipt-voucher').filter(v=>v.status!=='Cancelled').forEach(v => addTx(v.date||v.createdAt, v.voucherNo||v.id?.slice(0,8), 'Receipt Voucher', v.ledgerName||v.partyName||'Karigar', (v.items&&v.items[0]?.product)||v.item||'Received Stock', v.metal||'Gold', v.totalPcs||1, v.totalNet||v.totalGross||v.grossWt||v.weight, 0, 0));
-      docs('retail-metal-voucher').filter(v=>v.status!=='Cancelled').forEach(v => addTx(v.date||v.createdAt, v.voucherNo||v.id?.slice(0,8), 'Metal Voucher', v.ledgerName||v.partyName||'Bullion', (v.items&&v.items[0]?.product)||v.voucherType||'Metal Voucher', v.metal||'Gold', v.totalPcs||1, v.inwardPure||v.totalNet||v.totalGross||0, 0, v.outwardPure||0));
-      docs('retail-stock-journal').filter(v=>v.status!=='Cancelled').forEach(v => addTx(v.date||v.createdAt, v.voucherNo||v.id?.slice(0,8), 'Stock Journal', v.ledgerName||v.partyName||'Journal', (v.items&&v.items[0]?.product)||'Stock Journal', v.metal||'Gold', v.totalPcs||1, v.totalNet||v.totalGross||v.inwardWt||0, 0, v.outwardWt||0));
-      docs('conversion').forEach(c => addTx(c.when||c.date||c.createdAt, c.documentNo||c.id.slice(0,8), 'Conversion', getSup(c.supplierId).name||'Refinery', 'Kacha to Pure', c.metal||'Gold', 1, c.pureReceived||c.outputWeight, 1, c.weight));
+      const taggedPurchIdsTx = new Set(lots.filter(l => l.purchaseId && tags.some(t => t.lotId===l.id || String(t.lotEntry||'').trim().toLowerCase()===String(l.entryNo||l.lotNo||'').trim().toLowerCase())).map(l => l.purchaseId));
+      tags.forEach(t => addTx(t.tagDate||t.createdAt, t.tagCode, 'Tagging', t.supplier||'Tag Lot', t.product, t.metalType, t.origPieces??t.pieces??1, t.origNetWeight??(t.netWeight??n(t.grossWeight)-n(t.lessWeight)), 0, 0, 'Tag '+(t.tagCode||''), t.counter||'Main'));
+      lots.forEach(l => (l.items||[l]).forEach(it => { if(!tags.some(t=>t.lotId===l.id)) addTx(l.date||l.createdAt, l.entryNo||l.lotNo||l.id?.slice(0,8), 'Lot Entry', l.ledgerName||l.supplier||'Lot', it.product||l.product, it.metal||it.metalType||l.metalType, it.qty??it.pieces??1, it.weight??it.netWeight??it.grossWeight, 0, 0, l.remarks||'Lot Entry', it.counter||l.counter||'Main'); }));
+      purch.forEach(p => { if(!taggedPurchIdsTx.has(p.id)) purchItemsOf(p).forEach(it => addTx(p.when||p.date||p.createdAt, p.documentNo||p.id.slice(0,8), 'Purchase', getSup(p.supplierId).name, it.product, it.metal, it.pieces||1, it.netWeight, 0, 0, p.notes||'Retail Purchase', it.counter||'Main')); });
+      oldPurch.forEach(p => purchItemsOf(p).forEach(it => addTx(p.when||p.date||p.createdAt, p.documentNo||p.id.slice(0,8), 'Old Gold', getSup(p.supplierId).name||'Customer', it.product||'Old Jewel', it.metal, it.pieces||1, it.netWeight, 0, 0, p.notes||'Old Gold', it.counter||'Main')));
+      sales.forEach(s => saleItemsOf(s).forEach(it => addTx(s.when||s.createdAt, s.documentNo||s.id.slice(0,8), 'Sale Bill', getCust(s.partyId).name, it.product, it.metalType, 0, 0, it.pieces||1, it.netWeight||it.weight, (it.tagCode?'Tag '+it.tagCode+' · ':'')+(s.notes||'Sale Bill'), it.counter||s.counter||'Main')));
+      returns.forEach(r => addTx(r.when||r.date||r.createdAt, r.documentNo||r.id.slice(0,8), 'Sales Return', getCust(r.partyId).name, r.product, r.metalType||prodMetalOf(r.product), n(r.returnPieces)||1, r.returnWeight||r.weight, 0, 0, r.notes||'Sales Return', r.counter||'Main'));
+      purchRet.forEach(r => addTx(r.when||r.date||r.createdAt, r.documentNo||r.id.slice(0,8), 'Purchase Return', getSup(r.supplierId).name, r.product, r.metal||'Gold', 0, 0, r.returnQuantity||1, r.returnWeight||r.weight, r.notes||'Purchase Return', r.counter||'Main'));
+      docs('retail-issue-voucher').filter(v=>v.status!=='Cancelled').forEach(v => addTx(v.date||v.createdAt, v.voucherNo||v.id?.slice(0,8), 'Issue Voucher', v.ledgerName||v.partyName||'Karigar', (v.items&&v.items[0]?.product)||v.item||'Issued Stock', v.metal||'Gold', 0, 0, v.totalPcs||1, v.totalNet||v.totalGross||v.grossWt||v.weight, v.remarks||'Issue Voucher', v.counter||'Main'));
+      docs('retail-receipt-voucher').filter(v=>v.status!=='Cancelled').forEach(v => addTx(v.date||v.createdAt, v.voucherNo||v.id?.slice(0,8), 'Receipt Voucher', v.ledgerName||v.partyName||'Karigar', (v.items&&v.items[0]?.product)||v.item||'Received Stock', v.metal||'Gold', v.totalPcs||1, v.totalNet||v.totalGross||v.grossWt||v.weight, 0, 0, v.remarks||'Receipt Voucher', v.counter||'Main'));
+      docs('retail-metal-voucher').filter(v=>v.status!=='Cancelled').forEach(v => addTx(v.date||v.createdAt, v.voucherNo||v.id?.slice(0,8), 'Metal Voucher', v.ledgerName||v.partyName||'Bullion', (v.items&&v.items[0]?.product)||v.voucherType||'Metal Voucher', v.metal||'Gold', v.totalPcs||1, v.inwardPure||v.totalNet||v.totalGross||0, 0, v.outwardPure||0, v.remarks||'Metal Voucher', v.counter||'Main'));
+      docs('retail-stock-journal').filter(v=>v.status!=='Cancelled').forEach(v => addTx(v.date||v.createdAt, v.voucherNo||v.id?.slice(0,8), 'Stock Journal', v.ledgerName||v.partyName||'Journal', (v.items&&v.items[0]?.product)||'Stock Journal', v.metal||'Gold', v.totalPcs||1, v.totalNet||v.totalGross||v.inwardWt||0, 0, v.outwardWt||0, v.remarks||'Stock Journal', v.counter||'Main'));
+      docs('conversion').forEach(c => addTx(c.when||c.date||c.createdAt, c.documentNo||c.id.slice(0,8), 'Conversion', getSup(c.supplierId).name||'Refinery', 'Kacha to Pure', c.metal||'Gold', 1, c.pureReceived||c.outputWeight, 1, c.weight, 'Conversion', 'Main'));
 
       txs.sort((a,b)=>a.d.localeCompare(b.d));
-      let runWt=0, totInP=0, totInW=0, totOutP=0, totOutW=0;
-      const rows = txs.map(t => {
-        runWt = rbGrams(runWt + t.inWt - t.outWt);
-        totInP+=t.inPcs; totInW+=t.inWt; totOutP+=t.outPcs; totOutW+=t.outWt;
-        return [esc(t.d),'<b>'+esc(t.ref||'—')+'</b>',esc(t.type),esc(t.party),esc(t.product),esc(t.metal),t.inPcs,fmt(t.inWt)+' g',t.outPcs,fmt(t.outWt)+' g','<b>'+fmt(runWt)+' g</b>'];
-      });
-      if(rows.length) rows.push(['<b>Total ('+rows.length+')</b>','','','','','',totInP,'<b>'+fmt(totInW)+' g</b>',totOutP,'<b>'+fmt(totOutW)+' g</b>','<b>'+fmt(runWt)+' g</b>']);
-      content = rows.length ? rarTable(['Date','Ref / Tag / Bill','Movement Type','Party / Source','Product','Metal','Inward Pcs','Inward Net g','Outward Pcs','Outward Net g','Running Net g'], rows) : '<p class="empty">No stock transactions match the selected filters.</p>';
+      let runPcs=obPcs, runWt=obWt, totDP=0, totDW=0, totCP=0, totCW=0;
+      const signW = w => fmt(Math.abs(w)) + (w >= 0 ? ' Cr' : ' Dr');
+      const bodyHtml = txs.map(t => {
+        totDP+=t.dPcs; totDW=rbGrams(totDW+t.dWt); totCP+=t.cPcs; totCW=rbGrams(totCW+t.cWt);
+        runPcs += (t.cPcs - t.dPcs); runWt = rbGrams(runWt + t.cWt - t.dWt);
+        return '<tr><td>'+esc(t.d)+'</td><td><b>'+esc(t.ref)+'</b></td><td>'+esc(t.party)+'</td><td><span class="pill" style="font-size:10px">'+esc(t.type)+'</span></td><td>'+esc(t.product)+'</td><td>'+esc(t.narration)+'</td><td>'+esc(t.counter)+'</td>'
+          +'<td style="text-align:right">'+(t.dPcs||'')+'</td><td style="text-align:right">'+(t.dWt?fmt(t.dWt):'')+'</td>'
+          +'<td style="text-align:right">'+(t.cPcs||'')+'</td><td style="text-align:right">'+(t.cWt?fmt(t.cWt):'')+'</td>'
+          +'<td style="text-align:right"><b>'+runPcs+'</b></td><td style="text-align:right"><b>'+signW(runWt)+'</b></td></tr>';
+      }).join('');
+      content = '<div class="table"><table style="min-width:1050px"><thead>'
+        + '<tr><th rowspan="2">Date</th><th rowspan="2">Txn No</th><th rowspan="2">Ledger Name</th><th rowspan="2">Reference</th><th rowspan="2">Product Name</th><th rowspan="2">Narration</th><th rowspan="2">Counter</th><th colspan="2" style="text-align:center">Debit</th><th colspan="2" style="text-align:center">Credit</th><th colspan="2" style="text-align:center">Closing</th></tr>'
+        + '<tr><th style="text-align:right">Qty</th><th style="text-align:right">Wgt</th><th style="text-align:right">Qty</th><th style="text-align:right">Wgt</th><th style="text-align:right">Qty</th><th style="text-align:right">Wgt</th></tr>'
+        + '</thead><tbody>'
+        + '<tr style="background:var(--paper,#f6f3ec);font-weight:700"><td colspan="7">Opening Balance</td><td style="text-align:right">'+(obPcs<0?Math.abs(obPcs):0)+'</td><td style="text-align:right">'+(obWt<0?fmt(Math.abs(obWt)):'0.000')+'</td><td style="text-align:right">'+(obPcs>=0?obPcs:0)+'</td><td style="text-align:right">'+(obWt>=0?fmt(obWt):'0.000')+'</td><td style="text-align:right">'+obPcs+'</td><td style="text-align:right">'+signW(obWt)+'</td></tr>'
+        + (bodyHtml || '<tr><td colspan="13" style="text-align:center;padding:18px" class="muted">No stock transactions match the selected filters.</td></tr>')
+        + '</tbody><tfoot>'
+        + '<tr style="background:#f3efe6;font-weight:800"><td colspan="7">Total ('+txs.length+')</td><td style="text-align:right">'+totDP+'</td><td style="text-align:right">'+fmt(totDW)+'</td><td style="text-align:right">'+totCP+'</td><td style="text-align:right">'+fmt(totCW)+'</td><td style="text-align:right">'+runPcs+'</td><td style="text-align:right">'+signW(runWt)+'</td></tr>'
+        + '<tr style="background:#ecfdf5;font-weight:800;color:#0f4c32"><td colspan="11" style="text-align:right">Closing</td><td style="text-align:right">'+runPcs+'</td><td style="text-align:right">'+signW(runWt)+'</td></tr>'
+        + '</tfoot></table></div>';
     }
     else if(name === 'Reorder Report By Default' || name === 'Reorder & Inactive Customer'){
       subToolbar = '<label>Min Reorder Wt g <input type="number" style="width:75px" value="'+n(rarState.minReorderWt)+'" onchange="rarState.minReorderWt=n(this.value);render()"></label> '
