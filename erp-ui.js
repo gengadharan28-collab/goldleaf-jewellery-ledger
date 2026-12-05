@@ -745,50 +745,28 @@ render();
   window.glToggleProfileMenu=function(){
     const existing=document.getElementById('glProfilePopover');
     if(existing){existing.remove();return;}
-    const admin=typeof erpIsAdmin==='function'&&erpIsAdmin();
-    const prof=getUserProfile();
-    const isDark=document.documentElement.dataset.theme==='dark';
-    const brName=(typeof window.glActiveBranchObj==='function'&&window.glActiveBranchObj()?.name)||'Main Showroom';
-    const ver=window.GOLDLEAF_VERSION||'2.38.17';
-    const html='<div id="glProfilePopover" role="menu" aria-label="User Profile Menu">'
+    const svgUser='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>';
+    const svgSessions='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>';
+    const svgLock='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>';
+    const svgOut='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>';
+    const html='<div id="glProfilePopover" role="menu" aria-label="Profile quick icons">'
       +'<style>'
-      +'#glProfilePopover{position:fixed;top:56px;right:12px;z-index:16000;width:min(282px,calc(100vw - 20px));background:var(--white,#fff);color:var(--ink,#17231d);border:1.5px solid rgba(182,137,40,.42);border-radius:14px;box-shadow:0 18px 46px rgba(10,20,15,.26);overflow:hidden;font-family:inherit}'
-      +'.gl-pm-head{padding:12px 14px;background:linear-gradient(135deg,#0f3524 0%,#184d35 70%,#206144 100%);color:#fff;border-bottom:1px solid rgba(212,175,55,.35)}'
-      +'.gl-pm-user{font-size:14px;font-weight:800;line-height:1.25}'
-      +'.gl-pm-meta{font-size:11px;color:#bbf7d0;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
-      +'.gl-pm-quick{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}'
-      +'.gl-pm-quick button{min-height:33px;height:33px;padding:0 10px;border-radius:8px;font-size:12px;font-weight:750;cursor:pointer;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.14);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:5px}'
-      +'.gl-pm-quick button:hover{background:rgba(255,255,255,.24)}'
-      +'.gl-pm-quick button.is-out{background:rgba(220,38,38,.28);border-color:rgba(252,165,165,.45)}'
-      +'.gl-pm-sec{padding:8px 10px;border-bottom:1px solid var(--line,#e6dfd0)}'
-      +'.gl-pm-sec-lbl{font-size:10px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--muted,#6b7280);padding:2px 6px 5px}'
-      +'.gl-pm-item{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:7px 8px;min-height:34px;border:0;border-radius:8px;background:transparent;color:var(--ink,#17231d);font-size:12.6px;font-weight:650;cursor:pointer}'
-      +'.gl-pm-item:hover{background:var(--paper,#f4efe4)}'
-      +'.gl-pm-item small{display:block;font-size:10.5px;font-weight:500;color:var(--muted,#6b7280)}'
-      +'.gl-pm-theme{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:2px 4px}'
-      +'.gl-pm-theme button{min-height:31px;height:31px;border-radius:8px;font-size:11.8px;font-weight:700;border:1px solid var(--line,#d6cfc0);background:var(--paper,#faf8f3);color:var(--ink,#17231d);cursor:pointer}'
-      +'.gl-pm-theme button.active{background:#0f4c32;color:#fff;border-color:#0f4c32}'
-      +'.gl-pm-foot{padding:7px 14px;display:flex;align-items:center;justify-content:space-between;background:var(--paper,#faf8f3);font-size:11px;color:var(--muted,#6b7280)}'
-      +'.gl-pm-foot button{border:0;background:transparent;color:#0f4c32;font-size:11.5px;font-weight:750;cursor:pointer;min-height:24px;padding:0}'
-      +'html[data-theme="dark"] #glProfilePopover{background:#18231e;color:#eef5f0;border-color:rgba(212,175,55,.35)}'
-      +'html[data-theme="dark"] .gl-pm-sec{border-color:#2b3a32}'
-      +'html[data-theme="dark"] .gl-pm-item{color:#eef5f0}'
-      +'html[data-theme="dark"] .gl-pm-item:hover{background:#223029}'
-      +'html[data-theme="dark"] .gl-pm-foot{background:#131c18}'
-      +'html[data-theme="dark"] .gl-pm-foot button{color:#86efac}'
+      +'#glProfilePopover{position:fixed;top:50px;right:8px;z-index:16000;display:inline-flex;align-items:center;gap:6px;padding:5px 6px;background:var(--white,#ffffff);border:1.5px solid rgba(182,137,40,.48);border-radius:999px;box-shadow:0 12px 30px rgba(10,20,15,.24);max-width:calc(100vw - 16px);box-sizing:border-box}'
+      +'#glProfilePopover .gl-pm-ico{width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;padding:0!important;margin:0!important;border-radius:50%!important;border:1px solid #e3dac7!important;background:#faf7f0!important;color:#143d2b!important;display:inline-grid!important;place-items:center!important;cursor:pointer;flex:0 0 36px!important;transition:transform .12s ease,background .12s ease,border-color .12s ease}'
+      +'#glProfilePopover .gl-pm-ico:hover,#glProfilePopover .gl-pm-ico:focus-visible{background:#0f4c32!important;color:#ffffff!important;border-color:#d4af37!important;transform:translateY(-1px);outline:none}'
+      +'#glProfilePopover .gl-pm-ico.is-lock{color:#9a6b12!important;border-color:rgba(182,137,40,.45)!important;background:#fdf8eb!important}'
+      +'#glProfilePopover .gl-pm-ico.is-lock:hover{background:#b88728!important;color:#ffffff!important;border-color:#b88728!important}'
+      +'#glProfilePopover .gl-pm-ico.is-out{color:#b91c1c!important;border-color:rgba(220,38,38,.32)!important;background:#fef2f2!important}'
+      +'#glProfilePopover .gl-pm-ico.is-out:hover{background:#dc2626!important;color:#ffffff!important;border-color:#dc2626!important}'
+      +'html[data-theme="dark"] #glProfilePopover{background:#18231e;border-color:rgba(212,175,55,.42)}'
+      +'html[data-theme="dark"] #glProfilePopover .gl-pm-ico{background:#223029!important;color:#e7f3ec!important;border-color:#35473e!important}'
+      +'html[data-theme="dark"] #glProfilePopover .gl-pm-ico.is-lock{color:#f3cf72!important;border-color:rgba(212,175,55,.45)!important}'
+      +'html[data-theme="dark"] #glProfilePopover .gl-pm-ico.is-out{color:#fca5a5!important;border-color:rgba(248,113,113,.38)!important}'
       +'</style>'
-      +'<div class="gl-pm-head">'
-      +'<div class="gl-pm-user">'+esc(prof.fullName)+' <span style="font-size:10px;padding:1px 6px;border-radius:999px;background:rgba(212,175,55,.28);color:#fde68a;vertical-align:middle">'+(admin?'SUPER ADMIN':'ADMIN')+'</span></div>'
-      +'<div class="gl-pm-meta">'+esc(prof.displayName)+' · '+esc(brName)+'</div>'
-      +'<div class="gl-pm-quick">'
-      +'<button type="button" onclick="document.getElementById(\'glProfilePopover\')?.remove();window.rgaLockAppWithPin&&rgaLockAppWithPin()">🔒 Lock</button>'
-      +'<button type="button" class="is-out" onclick="document.getElementById(\'glProfilePopover\')?.remove();try{localStorage.removeItem(\'gl_pin_locked_\'+(goldleafContext?.shop_id||\'default\'));}catch(_){}window.platformSignOut&&platformSignOut()">↪ Sign out</button>'
-      +'</div></div>'
-      +'<div class="gl-pm-sec">'
-      +'<button type="button" class="gl-pm-item" onclick="document.getElementById(\'glProfilePopover\')?.remove();glOpenMyProfile(\'My Details\')"><span>👤</span><span>My Profile<small>Details, Password, PIN &amp; Fingerprint</small></span></button>'
-      +'<button type="button" class="gl-pm-item" onclick="document.getElementById(\'glProfilePopover\')?.remove();glOpenMyProfile(\'My Login Sessions\')"><span>🖥️</span><span>Login Sessions</span></button>'
-      +'</div>'
-      +'<div class="gl-pm-foot"><span>Goldleaf ERP</span><button type="button" onclick="document.getElementById(\'glProfilePopover\')?.remove();go(\'Update History\')">Version v'+esc(ver)+' ↗</button></div>'
+      +'<button type="button" class="gl-pm-ico" title="My Profile" aria-label="My Profile" onclick="document.getElementById(\'glProfilePopover\')?.remove();glOpenMyProfile(\'My Details\')">'+svgUser+'</button>'
+      +'<button type="button" class="gl-pm-ico" title="Login Sessions" aria-label="Login Sessions" onclick="document.getElementById(\'glProfilePopover\')?.remove();glOpenMyProfile(\'My Login Sessions\')">'+svgSessions+'</button>'
+      +'<button type="button" class="gl-pm-ico is-lock" title="Lock Screen" aria-label="Lock Screen" onclick="document.getElementById(\'glProfilePopover\')?.remove();window.rgaLockAppWithPin&&rgaLockAppWithPin()">'+svgLock+'</button>'
+      +'<button type="button" class="gl-pm-ico is-out" title="Sign Out" aria-label="Sign Out" onclick="document.getElementById(\'glProfilePopover\')?.remove();try{localStorage.removeItem(\'gl_pin_locked_\'+(goldleafContext?.shop_id||\'default\'));}catch(_){}window.platformSignOut&&platformSignOut()">'+svgOut+'</button>'
       +'</div>';
     document.body.insertAdjacentHTML('beforeend',html);
   };
@@ -855,12 +833,22 @@ render();
     const prof=getUserProfile();
     const cfg=getAppCfg();
     const admin=typeof erpIsAdmin==='function'&&erpIsAdmin();
-    const tabs=['My Details','Edit Details','Change Password','Change PIN','Activities','Device Information','My Login Sessions','Logout'];
+    const tabs=[
+      {id:'My Details',ico:'👤',lbl:'My Details'},
+      {id:'Edit Details',ico:'✏️',lbl:'Edit Details'},
+      {id:'Change Password',ico:'🔑',lbl:'Password'},
+      {id:'Change PIN',ico:'🔐',lbl:'Change PIN'},
+      {id:'Fingerprint',ico:'👆',lbl:'Fingerprint'},
+      {id:'Activities',ico:'📜',lbl:'Activities'},
+      {id:'Device Information',ico:'📱',lbl:'Device Info'},
+      {id:'My Login Sessions',ico:'🖥️',lbl:'Sessions'},
+      {id:'Logout',ico:'↪',lbl:'Logout'}
+    ];
     let body='';
     if(window._glProfileTab==='My Details'){
-      const row=(ico,lbl,val)=>'<div style="display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line,#e6dfd0);border-radius:10px;background:var(--paper,#faf8f3)"><span style="font-size:16px">'+ico+'</span><div><small class="muted" style="display:block;font-size:10.5px">'+lbl+'</small><b style="font-size:13px">'+esc(val||'—')+'</b></div></div>';
+      const row=(ico,lbl,val)=>'<div class="gl-pf-row"><span class="gl-pf-ico">'+ico+'</span><div style="min-width:0;flex:1"><small class="muted" style="display:block;font-size:10.5px">'+lbl+'</small><b style="font-size:13px;overflow-wrap:anywhere;word-break:break-word">'+esc(val||'—')+'</b></div></div>';
       const addr=[prof.address_line1,prof.address_line2,prof.city,prof.state,prof.pincode].filter(Boolean).join(', ');
-      body='<h3 style="margin:0 0 10px">Personal Info</h3><div style="display:grid;gap:8px">'
+      body='<h3 class="gl-pf-title">Personal Info</h3><div style="display:grid;gap:8px">'
         +row('👤','Username / Name',prof.fullName)
         +row('🏪','Display / Business Name',prof.displayName)
         +row('📞','Mobile Number',prof.mobilenumber||'Not set')
@@ -869,74 +857,99 @@ render();
         +row('🕒','Current Session Time',new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}))
         +'</div>';
     }else if(window._glProfileTab==='Edit Details'){
-      body='<h3 style="margin:0 0 10px">Edit Profile</h3><form id="glEditProfileForm" onsubmit="glSaveMyProfile(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px">'
-        +'<label class="field">First Name<input name="firstname" value="'+esc(prof.firstname)+'" required></label>'
-        +'<label class="field">Last Name<input name="lastname" value="'+esc(prof.lastname)+'"></label>'
-        +'<label class="field">Mobile Number<input name="mobilenumber" value="'+esc(prof.mobilenumber)+'"></label>'
-        +'<label class="field">Email ID<input name="emailid" type="email" value="'+esc(prof.emailid)+'"></label>'
-        +'<label class="field">Address Line 1<input name="address_line1" value="'+esc(prof.address_line1)+'"></label>'
-        +'<label class="field">Address Line 2<input name="address_line2" value="'+esc(prof.address_line2)+'"></label>'
-        +'<label class="field">City<input name="city" value="'+esc(prof.city)+'"></label>'
-        +'<label class="field">State<input name="state" value="'+esc(prof.state)+'"></label>'
-        +'<label class="field">Pincode<input name="pincode" value="'+esc(prof.pincode)+'"></label>'
-        +'<div style="grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;margin-top:6px"><button type="reset">Reset</button><button type="submit" class="primary">Save Changes</button></div>'
+      body='<h3 class="gl-pf-title">Edit Profile Details</h3><form id="glEditProfileForm" class="gl-pf-form-grid" onsubmit="glSaveMyProfile(event)">'
+        +'<label class="gl-pf-field"><span>First Name *</span><input name="firstname" value="'+esc(prof.firstname)+'" required placeholder="First Name"></label>'
+        +'<label class="gl-pf-field"><span>Last Name</span><input name="lastname" value="'+esc(prof.lastname)+'" placeholder="Last Name"></label>'
+        +'<label class="gl-pf-field"><span>Mobile Number</span><input name="mobilenumber" type="tel" inputmode="tel" value="'+esc(prof.mobilenumber)+'" placeholder="10-digit mobile"></label>'
+        +'<label class="gl-pf-field"><span>Email ID</span><input name="emailid" type="email" value="'+esc(prof.emailid)+'" placeholder="name@example.com"></label>'
+        +'<label class="gl-pf-field is-wide"><span>Address Line 1</span><input name="address_line1" value="'+esc(prof.address_line1)+'" placeholder="Door no, street"></label>'
+        +'<label class="gl-pf-field is-wide"><span>Address Line 2</span><input name="address_line2" value="'+esc(prof.address_line2)+'" placeholder="Area / landmark"></label>'
+        +'<label class="gl-pf-field"><span>City</span><input name="city" value="'+esc(prof.city)+'" placeholder="City"></label>'
+        +'<label class="gl-pf-field"><span>State</span><input name="state" value="'+esc(prof.state)+'" placeholder="State"></label>'
+        +'<label class="gl-pf-field"><span>Pincode</span><input name="pincode" inputmode="numeric" maxlength="10" value="'+esc(prof.pincode)+'" placeholder="Pincode"></label>'
+        +'<div class="gl-pf-actions is-wide"><button type="reset">Reset</button><button type="submit" class="primary">💾 Save Changes</button></div>'
         +'</form>';
     }else if(window._glProfileTab==='Change Password'){
       const lastChg=prof.lastPasswordChangeAt?new Date(prof.lastPasswordChangeAt).toLocaleString('en-IN'):'Not changed in this session';
-      body='<h3 style="margin:0 0 6px">Change Password</h3><p class="muted" style="margin:0 0 10px;font-size:12px">Last Password Change: <b>'+esc(lastChg)+'</b></p>'
-        +'<form id="glChangePwdForm" onsubmit="glSubmitChangePassword(event)" style="display:grid;gap:10px;max-width:420px">'
-        +'<label class="field">Old Password<input name="oldPwd" type="password" placeholder="Enter Old Password" autocomplete="current-password"></label>'
-        +'<label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer"><input type="checkbox" onchange="document.querySelectorAll(\'#glChangePwdForm input[data-pwd]\').forEach(i=>i.type=this.checked?\'text\':\'password\')"> Show Password Details</label>'
-        +'<label class="field">New Password <small id="glPwdCounter" class="muted" style="float:right">0 / 30</small><input name="newPwd" data-pwd type="password" required minlength="8" maxlength="30" placeholder="Enter New Password (min 8 chars)" oninput="const c=document.getElementById(\'glPwdCounter\');if(c)c.textContent=this.value.length+\' / 30\'"></label>'
-        +'<label class="field">Confirm Password<input name="confirmPwd" data-pwd type="password" required minlength="8" maxlength="30" placeholder="Enter Confirm Password"></label>'
-        +'<div id="glPwdMsg" style="font-size:12px;font-weight:650"></div>'
-        +'<div style="display:flex;gap:8px"><button type="reset">Reset</button><button type="submit" class="primary">Change Password</button></div>'
+      body='<h3 class="gl-pf-title">Change Password</h3><p class="muted" style="margin:0 0 10px;font-size:12px">Last Password Change: <b>'+esc(lastChg)+'</b></p>'
+        +'<form id="glChangePwdForm" class="gl-pf-stack" onsubmit="glSubmitChangePassword(event)">'
+        +'<label class="gl-pf-field"><span>Old Password</span><input name="oldPwd" type="password" placeholder="Enter Old Password" autocomplete="current-password"></label>'
+        +'<label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;padding:2px 0"><input type="checkbox" style="width:16px!important;height:16px!important;min-height:16px!important;flex:0 0 16px" onchange="document.querySelectorAll(\'#glChangePwdForm input[data-pwd]\').forEach(i=>i.type=this.checked?\'text\':\'password\')"> Show Password</label>'
+        +'<label class="gl-pf-field"><span style="display:flex;justify-content:space-between"><span>New Password</span><small id="glPwdCounter" class="muted">0 / 30</small></span><input name="newPwd" data-pwd type="password" required minlength="8" maxlength="30" placeholder="Min 8 characters" oninput="const c=document.getElementById(\'glPwdCounter\');if(c)c.textContent=this.value.length+\' / 30\'"></label>'
+        +'<label class="gl-pf-field"><span>Confirm Password</span><input name="confirmPwd" data-pwd type="password" required minlength="8" maxlength="30" placeholder="Confirm New Password"></label>'
+        +'<div id="glPwdMsg" style="font-size:12px;font-weight:700"></div>'
+        +'<div class="gl-pf-actions"><button type="reset">Reset</button><button type="submit" class="primary">Change Password</button></div>'
         +'</form>';
     }else if(window._glProfileTab==='Change PIN'){
       const hasPin=!!String(cfg.appLockPin||'').trim();
       const mins=Number(cfg.autoLockIdleMins||0);
       const bio=typeof window.rgaBioStatus==='function'?window.rgaBioStatus():{supported:false,enabled:false};
-      body='<h3 style="margin:0 0 6px">Change PIN, Fingerprint &amp; Auto-Lock</h3><p class="muted" style="margin:0 0 10px;font-size:12px">PIN: <b>'+(hasPin?'Active':'Not Set')+'</b> · Timeout: <b>'+(mins>0?(mins+' Minute(s)'):'Off (Manual Lock Only)')+'</b> · Biometric: <b>'+(bio.enabled?'🟢 Fingerprint ON':'Off')+'</b></p>'
-        +(bio.supported
-          ? '<div style="padding:10px 12px;border-radius:11px;border:1.5px solid '+(bio.enabled?'#0f4c32':'var(--line,#d6cfc0)')+';background:'+(bio.enabled?'#f0fdf4':'var(--paper,#faf8f3)')+';margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">'
-            +'<div><b style="font-size:12.8px">👆 Fingerprint / Biometric Screen Unlock (This Device)</b><div class="muted" style="font-size:11.3px">Unlock immediately with your Laptop Fingerprint / Windows Hello or Mobile Fingerprint sensor.</div></div>'
-            +(bio.enabled
-              ? '<button type="button" onclick="rgaDisableBiometricUnlock();glOpenMyProfile(\'Change PIN\')" style="min-height:34px;font-weight:700">Disable Fingerprint</button>'
-              : '<button type="button" class="primary" onclick="rgaRegisterBiometricUnlock().then(()=>glOpenMyProfile(\'Change PIN\'))" style="min-height:34px;font-weight:750">👆 Enable Fingerprint</button>')
-            +'</div>'
-          : '')
-        +'<form id="glChangePinProfileForm" onsubmit="glSubmitProfilePin(event)" style="display:grid;gap:10px;max-width:400px">'
-        +(hasPin?'<label class="field">Old PIN<input name="oldPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" required></label>':'')
-        +'<label class="field">New PIN (4–6 digits)<input name="newPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" required></label>'
-        +'<label class="field">Confirm PIN<input name="confirmPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" required></label>'
-        +'<label class="field">Screen Lock PIN Timeout (Idle)<select name="autoLockIdleMins">'
+      body='<h3 class="gl-pf-title">Change PIN &amp; Auto-Lock</h3>'
+        +'<div class="gl-pf-status-pills">'
+        +'<span class="gl-pf-pill '+(hasPin?'is-on':'')+'">🔐 PIN: '+(hasPin?'Active':'Not Set')+'</span>'
+        +'<span class="gl-pf-pill '+(mins>0?'is-on':'')+'">⏱️ '+(mins>0?(mins+' Min Idle'):'Manual Lock')+'</span>'
+        +'<span class="gl-pf-pill '+(bio.enabled?'is-on':'')+'" style="cursor:pointer" onclick="glOpenMyProfile(\'Fingerprint\')">👆 Fingerprint: '+(bio.enabled?'ON':'OFF')+' ↗</span>'
+        +'</div>'
+        +'<form id="glChangePinProfileForm" class="gl-pf-stack" onsubmit="glSubmitProfilePin(event)">'
+        +(hasPin?'<label class="gl-pf-field"><span>Old PIN</span><input name="oldPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" required></label>':'')
+        +'<label class="gl-pf-field"><span>New PIN (4–6 digits)</span><input name="newPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" required></label>'
+        +'<label class="gl-pf-field"><span>Confirm PIN</span><input name="confirmPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" required></label>'
+        +'<label class="gl-pf-field"><span>Screen Lock PIN Timeout (Idle)</span><select name="autoLockIdleMins">'
         +[[0,'Off (Manual Lock Only)'],[1,'1 Minute'],[2,'2 Minutes'],[5,'5 Minutes'],[10,'10 Minutes'],[15,'15 Minutes'],[30,'30 Minutes'],[60,'60 Minutes']].map(([v,lbl])=>'<option value="'+v+'" '+(mins===v?'selected':'')+'>'+lbl+'</option>').join('')
         +'</select></label>'
-        +'<div id="glPinProfMsg" style="font-size:12px;font-weight:650"></div>'
-        +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="reset">Reset</button><button type="submit" class="primary">Change PIN</button><button type="button" onclick="document.getElementById(\'glMyProfileModal\')?.remove();window.rgaLockAppWithPin&&rgaLockAppWithPin()">🔒 Lock Now</button></div>'
+        +'<div id="glPinProfMsg" style="font-size:12px;font-weight:700"></div>'
+        +'<div class="gl-pf-actions-3"><button type="reset">Reset</button><button type="submit" class="primary">💾 Save PIN</button><button type="button" onclick="document.getElementById(\'glMyProfileModal\')?.remove();window.rgaLockAppWithPin&&rgaLockAppWithPin()">🔒 Lock Now</button></div>'
         +'</form>';
+    }else if(window._glProfileTab==='Fingerprint'){
+      const hasPin=!!String(cfg.appLockPin||'').trim();
+      const bio=typeof window.rgaBioStatus==='function'?window.rgaBioStatus():{supported:false,enabled:false};
+      const regTime=bio.registeredAt?new Date(bio.registeredAt).toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true}):'';
+      body='<h3 class="gl-pf-title">👆 Fingerprint Register &amp; Change</h3>'
+        +'<div class="gl-pf-status-pills">'
+        +'<span class="gl-pf-pill '+(bio.enabled?'is-on':'')+'">'+(bio.enabled?'🟢 Fingerprint Active':'⚪ Not Registered')+'</span>'
+        +'<span class="gl-pf-pill '+(hasPin?'is-on':'')+'">🔐 Fallback PIN: '+(hasPin?'Active':'Not Set')+'</span>'
+        +'</div>'
+        +'<div class="gl-pf-bio-card '+(bio.enabled?'is-on':'')+'">'
+        +'<div style="min-width:0">'
+        +'<b style="font-size:13.5px;display:block">'+(bio.enabled?'Fingerprint Registered on This Device':'Register Device Fingerprint / Biometric')+'</b>'
+        +'<div class="muted" style="font-size:12px;margin-top:3px">'+(bio.supported?(bio.enabled?('Sensor: '+(bio.deviceLabel||'Device Biometric')+(regTime?(' · Updated '+regTime):'')):'Touch your Mobile Fingerprint or Laptop Windows Hello sensor to register 1-touch unlock.'):'Open Goldleaf in Chrome / Edge / Safari over HTTPS with device Fingerprint enabled.')+'</div>'
+        +'</div>'
+        +(bio.supported
+          ? (bio.enabled
+            ? '<div class="gl-pf-bio-btns">'
+              +'<button type="button" class="primary" onclick="rgaRegisterBiometricUnlock(true).then(()=>glOpenMyProfile(\'Fingerprint\'))">🔄 Change Fingerprint</button>'
+              +'<button type="button" onclick="rgaTestBiometricUnlock()">✅ Test Fingerprint</button>'
+              +'<button type="button" onclick="rgaDisableBiometricUnlock();glOpenMyProfile(\'Fingerprint\')" style="color:#b91c1c;border-color:rgba(220,38,38,.35)">🔴 Turn Off Fingerprint</button>'
+              +'</div>'
+            : '<div class="gl-pf-bio-btns"><button type="button" class="primary" onclick="rgaRegisterBiometricUnlock(false).then(()=>glOpenMyProfile(\'Fingerprint\'))">👆 Register Fingerprint</button></div>')
+          : '')
+        +'</div>'
+        +(!hasPin
+          ? '<div class="gl-pf-row" style="align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px"><div style="font-size:12px"><b>Note:</b> Set a Screen Lock PIN first to activate automatic &amp; manual screen locking.</div><button type="button" class="primary" style="min-height:34px;padding:6px 12px;font-size:12px;border-radius:8px" onclick="glOpenMyProfile(\'Change PIN\')">🔐 Set PIN</button></div>'
+          : '<div class="gl-pf-actions"><button type="button" onclick="glOpenMyProfile(\'Change PIN\')">🔐 Change PIN / Timeout</button><button type="button" class="primary" onclick="document.getElementById(\'glMyProfileModal\')?.remove();window.rgaLockAppWithPin&&rgaLockAppWithPin()">🔒 Lock Now</button></div>');
     }else if(window._glProfileTab==='Activities'){
       const recent=(db?.retailDocuments||[]).slice(-20).reverse();
-      body='<h3 style="margin:0 0 10px">Activities ('+recent.length+')</h3>'
-        +(recent.length?table(['Timestamp','Module','Record'],recent.map(d=>[esc(String(d.updatedAt||d.createdAt||'').slice(0,16).replace('T',' ')),esc(d.kind||d.type||'record'),esc(d.name||d.documentNo||d.tagCode||d.chitNumber||d.id?.slice(0,10))])):'<p class="empty">No Histories Found</p>');
+      body='<h3 class="gl-pf-title">Activities ('+recent.length+')</h3>'
+        +(recent.length?'<div class="gl-pf-table-wrap">'+table(['Timestamp','Module','Record'],recent.map(d=>[esc(String(d.updatedAt||d.createdAt||'').slice(0,16).replace('T',' ')),esc(d.kind||d.type||'record'),esc(d.name||d.documentNo||d.tagCode||d.chitNumber||d.id?.slice(0,10))]))+'</div>':'<p class="empty">No Histories Found</p>');
     }else if(window._glProfileTab==='Device Information'){
       const isMob=/Android|iPhone|iPad|Mobile|GoldleafAPK/i.test(navigator.userAgent||'');
       const sr=typeof window.glGetEffectiveSizeRoutes==='function'?window.glGetEffectiveSizeRoutes():{};
       const activePr=Object.entries(sr).map(([k,v])=>k+': '+v.printerName).join(' · ')||'None assigned';
-      body='<h3 style="margin:0 0 10px">Device Information</h3><div style="display:grid;gap:7px;font-size:12.8px">'
-        +'<div><b>Device Type:</b> '+(isMob?'Mobile / Android App':'Desktop / Laptop')+'</div>'
-        +'<div><b>Screen Resolution:</b> '+window.innerWidth+' × '+window.innerHeight+'</div>'
-        +'<div><b>Browser / Agent:</b> <small class="muted">'+esc(navigator.userAgent)+'</small></div>'
-        +'<div><b>Online Status:</b> '+(navigator.onLine?'🟢 Online':'🔴 Offline')+'</div>'
-        +'<div><b>Active Printers:</b> '+esc(activePr)+'</div>'
-        +'<div><b>App Version:</b> Goldleaf v'+esc(window.GOLDLEAF_VERSION||'2.38.17')+'</div>'
+      const row=(lbl,val)=>'<div class="gl-pf-row"><div style="min-width:0;flex:1"><small class="muted" style="display:block;font-size:10.5px">'+lbl+'</small><b style="font-size:12.5px;overflow-wrap:anywhere;word-break:break-word">'+val+'</b></div></div>';
+      body='<h3 class="gl-pf-title">Device Information</h3><div style="display:grid;gap:7px">'
+        +row('Device Type',isMob?'Mobile / Android App':'Desktop / Laptop')
+        +row('Screen Resolution',window.innerWidth+' × '+window.innerHeight)
+        +row('Online Status',navigator.onLine?'🟢 Online':'🔴 Offline')
+        +row('Active Printers',esc(activePr))
+        +row('App Version','Goldleaf v'+esc(window.GOLDLEAF_VERSION||'2.38.24'))
+        +row('Browser / Agent','<small class="muted" style="font-weight:500">'+esc(navigator.userAgent)+'</small>')
         +'</div>';
     }else if(window._glProfileTab==='My Login Sessions'){
       const curSc=window.glScreenState?.activeCount||1;
       const maxSc=Math.max(1,Number(goldleafContext?.user_seats)||Number(goldleafContext?.owner_seats)||1);
-      body='<h3 style="margin:0 0 10px">My Login Sessions</h3>'
-        +'<p class="muted" style="margin:0 0 10px">Concurrent Active Screens: <b>'+curSc+' / '+maxSc+'</b></p>'
-        +table(['User','Shop','Device','Status'],[[esc(prof.emailid),esc(prof.displayName),esc((navigator.userAgent||'').slice(0,52)),'<span class="rco-badge rco-badge-open">Active Now</span>']]);
+      body='<h3 class="gl-pf-title">My Login Sessions</h3>'
+        +'<p class="muted" style="margin:0 0 10px;font-size:12.5px">Concurrent Active Screens: <b>'+curSc+' / '+maxSc+'</b></p>'
+        +'<div class="gl-pf-table-wrap">'+table(['User','Shop','Device','Status'],[[esc(prof.emailid),esc(prof.displayName),esc((navigator.userAgent||'').slice(0,42)),'<span class="rco-badge rco-badge-open">Active Now</span>']])+'</div>';
     }else if(window._glProfileTab==='Logout'){
       document.getElementById('glMyProfileModal')?.remove();
       try{localStorage.removeItem('gl_pin_locked_'+(goldleafContext?.shop_id||'default'));}catch(_){}
@@ -945,14 +958,65 @@ render();
     }
 
     const modalHtml='<div id="glMyProfileModal" class="retail-modal-backdrop" role="dialog" aria-modal="true" aria-label="My Profile" onclick="if(event.target===this)this.remove()">'
-      +'<section class="retail-modal" style="width:min(820px,100%)">'
-      +'<div class="retail-modal-head"><div><h2>My Profile · Welcome '+esc(prof.fullName)+'</h2><p>'+esc(prof.displayName)+' · '+(admin?'SUPER ADMIN':'ADMIN')+'</p></div><button type="button" onclick="document.getElementById(\'glMyProfileModal\')?.remove()">Close</button></div>'
-      +'<div class="retail-modal-scroll" style="display:grid;grid-template-columns:200px minmax(0,1fr);gap:14px;align-items:start" id="glMyProfileBody">'
-      +'<style>@media(max-width:680px){#glMyProfileBody{grid-template-columns:1fr!important}#glMyProfileNav{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;gap:5px!important}#glMyProfileNav button{white-space:nowrap!important;width:auto!important}}</style>'
-      +'<div id="glMyProfileNav" style="display:grid;gap:4px">'
-      +tabs.map(t=>'<button type="button" class="'+(window._glProfileTab===t?'primary':'')+'" style="width:100%;text-align:left;min-height:36px;padding:6px 11px;font-size:12.5px;border-radius:9px'+(t==='Logout'?';color:#b91c1c':'')+'" onclick="glOpenMyProfile(\''+t+'\')">'+esc(t)+'</button>').join('')
+      +'<style>'
+      +'#glMyProfileModal{z-index:16500!important;padding:8px!important;box-sizing:border-box!important}'
+      +'#glMyProfileModal *{box-sizing:border-box}'
+      +'#glMyProfileModal > .retail-modal{width:min(820px,calc(100vw - 16px))!important;max-width:100%!important;max-height:calc(100dvh - 16px)!important}'
+      +'#glMyProfileBody{display:grid;grid-template-columns:196px minmax(0,1fr);gap:14px;align-items:start}'
+      +'#glMyProfileNav{display:grid;gap:5px}'
+      +'#glMyProfileNav button{width:100%!important;min-width:0!important;min-height:37px!important;height:auto!important;padding:7px 10px!important;margin:0!important;border-radius:9px!important;border:1px solid var(--line,#dfd5c3)!important;background:var(--paper,#f6f2e8)!important;color:var(--ink,#1d2b24)!important;font-size:12.3px!important;font-weight:700!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:7px!important;text-align:left!important;cursor:pointer;line-height:1.2!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+      +'#glMyProfileNav button.is-active{background:linear-gradient(135deg,#0f3d28 0%,#196846 100%)!important;color:#ffffff!important;border:1.5px solid #d4af37!important;box-shadow:0 3px 10px rgba(15,61,40,.28)!important;font-weight:800!important}'
+      +'#glMyProfileNav button.is-logout{color:#b91c1c!important;border-color:rgba(220,38,38,.3)!important;background:#fef2f2!important}'
+      +'html[data-theme="dark"] #glMyProfileNav button{background:#223029!important;color:#e7f2ec!important;border-color:#34463d!important}'
+      +'html[data-theme="dark"] #glMyProfileNav button.is-active{background:linear-gradient(135deg,#0f4c32 0%,#1d7a52 100%)!important;color:#ffffff!important;border-color:#d4af37!important}'
+      +'html[data-theme="dark"] #glMyProfileNav button.is-logout{background:#341c1c!important;color:#fca5a5!important;border-color:rgba(248,113,113,.35)!important}'
+      +'.gl-pf-title{margin:0 0 10px!important;font-size:15px!important;font-weight:800!important;color:var(--ink,#14251d)!important}'
+      +'html[data-theme="dark"] .gl-pf-title{color:#f3f7f4!important}'
+      +'.gl-pf-row{display:flex;align-items:flex-start;gap:10px;padding:9px 11px;border:1px solid var(--line,#e6dfd0);border-radius:10px;background:var(--paper,#faf8f3);min-width:0}'
+      +'.gl-pf-ico{font-size:16px;flex:0 0 auto;line-height:1.3}'
+      +'.gl-pf-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}'
+      +'.gl-pf-form-grid .is-wide{grid-column:1/-1}'
+      +'.gl-pf-stack{display:grid;gap:10px;width:100%;max-width:440px}'
+      +'.gl-pf-field{display:flex;flex-direction:column;gap:4px;min-width:0;width:100%;font-size:11.5px;font-weight:700;color:var(--muted,#5c574d)}'
+      +'.gl-pf-field input,.gl-pf-field select{width:100%!important;min-width:0!important;max-width:100%!important;min-height:40px!important;height:40px!important;padding:7px 10px!important;border:1px solid var(--line,#d6cfc0)!important;border-radius:9px!important;font-size:15px!important;background:var(--white,#ffffff)!important;color:var(--ink,#17231d)!important}'
+      +'html[data-theme="dark"] .gl-pf-field{color:#b6c7be}'
+      +'html[data-theme="dark"] .gl-pf-field input,html[data-theme="dark"] .gl-pf-field select{background:#121b17!important;color:#eef5f0!important;border-color:#34463d!important}'
+      +'html[data-theme="dark"] .gl-pf-row{background:#141e19;border-color:#2d3d35}'
+      +'.gl-pf-actions{display:grid;grid-template-columns:1fr 1.6fr;gap:8px;margin-top:4px;width:100%}'
+      +'.gl-pf-actions-3{display:grid;grid-template-columns:1fr 1.4fr 1.2fr;gap:8px;margin-top:4px;width:100%}'
+      +'.gl-pf-actions button,.gl-pf-actions-3 button,.gl-pf-bio-btns button{min-height:40px!important;height:auto!important;padding:8px 10px!important;border-radius:9px!important;font-size:12.5px!important;font-weight:750!important;width:100%!important;margin:0!important}'
+      +'.gl-pf-status-pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}'
+      +'.gl-pf-pill{font-size:11px;font-weight:750;padding:4px 9px;border-radius:999px;border:1px solid var(--line,#d6cfc0);background:var(--paper,#f6f2e8);color:var(--muted,#5c574d)}'
+      +'.gl-pf-pill.is-on{background:#e7f7ee;border-color:#86efac;color:#14532d}'
+      +'html[data-theme="dark"] .gl-pf-pill{background:#223029;border-color:#34463d;color:#cfe0d6}'
+      +'html[data-theme="dark"] .gl-pf-pill.is-on{background:#123824;border-color:#22c55e;color:#bbf7d0}'
+      +'.gl-pf-bio-card{padding:11px 12px;border-radius:11px;border:1.5px solid var(--line,#d6cfc0);background:var(--paper,#faf8f3);margin-bottom:12px;display:grid;gap:9px}'
+      +'.gl-pf-bio-card.is-on{border-color:#0f4c32;background:#f0fdf4}'
+      +'html[data-theme="dark"] .gl-pf-bio-card{background:#141e19;border-color:#34463d}'
+      +'html[data-theme="dark"] .gl-pf-bio-card.is-on{background:#102b1d;border-color:#22c55e}'
+      +'.gl-pf-bio-btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:7px}'
+      +'.gl-pf-table-wrap{width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line,#e6dfd0);border-radius:10px}'
+      +'.gl-pf-table-wrap .table{border:0!important;border-radius:0!important;margin:0!important}'
+      +'.gl-pf-table-wrap table{min-width:440px!important;width:100%!important}'
+      +'@media(max-width:680px){'
+      +'#glMyProfileModal > .retail-modal > .retail-modal-head{padding:10px 12px!important}'
+      +'#glMyProfileModal > .retail-modal > .retail-modal-scroll{padding:10px 11px!important}'
+      +'#glMyProfileBody{grid-template-columns:1fr!important;gap:12px!important}'
+      +'#glMyProfileNav{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;padding-bottom:10px;border-bottom:1px dashed var(--line,#dfd5c3)}'
+      +'#glMyProfileNav button{font-size:11.8px!important;padding:7px 8px!important;min-height:36px!important}'
+      +'.gl-pf-form-grid{grid-template-columns:1fr!important;gap:9px!important}'
+      +'.gl-pf-stack{max-width:none!important}'
+      +'.gl-pf-actions-3{grid-template-columns:1fr 1fr!important}'
+      +'.gl-pf-actions-3 button:last-child{grid-column:1/-1!important}'
+      +'}'
+      +'</style>'
+      +'<section class="retail-modal">'
+      +'<div class="retail-modal-head"><div style="min-width:0"><h2>My Profile · '+esc(prof.fullName)+'</h2><p style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(prof.displayName)+' · '+(admin?'SUPER ADMIN':'ADMIN')+'</p></div><button type="button" onclick="document.getElementById(\'glMyProfileModal\')?.remove()" aria-label="Close">✕</button></div>'
+      +'<div class="retail-modal-scroll" id="glMyProfileBody">'
+      +'<div id="glMyProfileNav" role="tablist">'
+      +tabs.map(t=>'<button type="button" role="tab" aria-selected="'+(window._glProfileTab===t.id)+'" class="'+(window._glProfileTab===t.id?'is-active':'')+(t.id==='Logout'?' is-logout':'')+'" onclick="glOpenMyProfile(\''+t.id+'\')"><span>'+t.ico+'</span><span style="overflow:hidden;text-overflow:ellipsis">'+esc(t.lbl)+'</span></button>').join('')
       +'</div>'
-      +'<div style="min-width:0">'+body+'</div>'
+      +'<div style="min-width:0;width:100%">'+body+'</div>'
       +'</div></section></div>';
     document.body.insertAdjacentHTML('beforeend',modalHtml);
   };
