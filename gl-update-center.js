@@ -1,9 +1,9 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.3';
-  const CURRENT_BUILD = 'goldleaf-shell-v2551';
+  const CURRENT_VERSION = '2.38.4';
+  const CURRENT_BUILD = 'goldleaf-shell-v2552';
   const CURRENT_DATE = '05 Dec 2026';
-  const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk';
+  const APK_UPDATE_URL = 'https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk';
 
   function getInstalledApkCode() {
     try {
@@ -16,18 +16,31 @@
   }
 
   function isApkUpdateNeeded() {
+    // Only prompt a native APK shell download if no web ERP update is pending AND remote apkVersionCode is explicitly newer.
+    // Never let native APK download hijack or block in-app web ERP updates (v2.38.x)!
     const installed = getInstalledApkCode();
     if (!installed) return false;
-    const remoteCode = Number(updateState.remoteRelease?.apkVersionCode || 2);
+    const remoteCode = Number(updateState.remoteRelease?.apkVersionCode || 0);
     return remoteCode > installed;
   }
 
   window.glDownloadApkUpdate = function () {
-    const url = updateState.remoteRelease?.apkUrl || APK_UPDATE_URL;
+    const url = updateState.remoteRelease?.apkDirectUrl || updateState.remoteRelease?.apkUrl || APK_UPDATE_URL;
     if (typeof window.say === 'function') {
-      window.say('Downloading Goldleaf Android App update… Tap the file to update in-place.');
+      window.say('Downloading Goldleaf Android App (APK)… Tap the downloaded file to update in-place.');
     }
-    window.location.href = url;
+    try {
+      const a = document.createElement('a');
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.download = 'Goldleaf-ERP-Secure.apk';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => a.remove(), 500);
+    } catch (_) {
+      window.location.href = url;
+    }
   };
 
   window.GOLDLEAF_VERSION = CURRENT_VERSION;
@@ -39,6 +52,18 @@
   try { localStorage.setItem('gl_last_promoted_version', CURRENT_VERSION); } catch (_) {}
 
   const GL_RELEASES = [
+    {
+      version: '2.38.4',
+      date: '05 Dec 2026',
+      tag: 'Current',
+      category: 'Platform & Security',
+      title: '1-Tap Working Update Button (Web & Android APK) + Crisp 1:1 Citizen LAN Printing',
+      notes: [
+        'Fixed dead Update button on Desktop Web, Mobile Web & Android APK: removed hidden ghost modal lock after clicking Later, stopped APK download from hijacking in-app web updates, and cleared stale Service Worker shell caches before atomic cache-busted reload.',
+        'Crisp 1:1 native 203-DPI (544-dot) Citizen CT-D150 LAN & USB thermal printing with uniform 13px GROSS/LESS/NET/WST/RATE/MC headings and clean double dividers.',
+        'Added Screen Lock PIN Idle Timeout (Settings -> App), software-wide emerald Toggle Switches, Order/Repair Gallery + Live Camera attachments, and Mobile 360px compact spacing.'
+      ]
+    },
     {
       version: '2.24.10',
       date: '05 Dec 2026',
@@ -867,12 +892,25 @@
       + '<div style="font-size:12.5px;color:#c9c0b1;max-width:300px;line-height:1.45">' + esc(subText || 'Applying the latest version cleanly. Your records are safe.') + '</div>';
   }
 
+  window.glCloseUpdatePrompt = function () {
+    const modal = document.getElementById('glUpdateModal');
+    if (modal) modal.remove();
+  };
+
+  window.glDismissUpdate = function () {
+    try { localStorage.setItem('gl_update_snooze', String(Date.now())); } catch (_) {}
+    window.glCloseUpdatePrompt();
+    if (typeof window.glUpdatePillVisibility === 'function') window.glUpdatePillVisibility(window.glIsUpdatePending());
+    if (typeof window.say === 'function') window.say('Update postponed · Tap "Update" in the top bar anytime.');
+  };
+
   window.glShowUpdatePrompt = function (reason = 'loaded') {
     ensureUpdateStyles();
     const info = getActiveReleaseBannerData();
     const existing = document.getElementById('glUpdateModal');
     if (existing) {
-      if (existing.dataset.version === String(info.version) && existing.dataset.reason === String(reason)) return;
+      const isHidden = existing.classList.contains('hidden') || existing.style.display === 'none';
+      if (!isHidden && existing.dataset.version === String(info.version) && existing.dataset.reason === String(reason)) return;
       existing.remove();
     }
 
@@ -912,7 +950,7 @@
       + '<button type="button" onclick="glCloseUpdatePrompt();go(\'Update History\')" style="background:transparent;border:0;color:var(--gold,#b89559);font-size:11.5px;font-weight:600;padding:4px 6px;cursor:pointer;text-decoration:underline">Open Update Center</button>'
       + '<div style="display:flex;gap:8px">'
       + '<button type="button" class="gl-update-not-now-btn" onclick="glDismissUpdate()" style="min-height:38px;padding:8px 18px;font-size:12.5px;font-weight:650;border-radius:8px;border:1px solid var(--line,#cbd5e1);background:#f8fafc;color:var(--ink,#334155);cursor:pointer">Later</button>'
-      + '<button type="button" class="primary gl-update-now-btn" onclick="glApplyUpdate()" style="min-height:38px;padding:8px 22px;font-size:12.5px;font-weight:750;border-radius:8px;background:linear-gradient(135deg,#059669,#047857);border:1px solid #059669;color:#fff;cursor:pointer;box-shadow:0 3px 12px rgba(5,150,105,0.3)">' + (isApkUpdateNeeded() ? '📲 Update Android App' : '⚡ Update Now') + '</button>'
+      + '<button type="button" class="primary gl-update-now-btn" onclick="glApplyUpdate()" style="min-height:38px;padding:8px 22px;font-size:12.5px;font-weight:750;border-radius:8px;background:linear-gradient(135deg,#059669,#047857);border:1px solid #059669;color:#fff;cursor:pointer;box-shadow:0 3px 12px rgba(5,150,105,0.3)">⚡ Update Now</button>'
       + '</div>'
       + '</div>'
       + '</div>'
@@ -924,55 +962,68 @@
 
   window.glApplyUpdate = async function () {
     const targetVer = updateState.remoteRelease?.version || CURRENT_VERSION;
-    localStorage.setItem('gl_last_promoted_version', targetVer);
-    localStorage.removeItem('gl_update_snooze');
-    sessionStorage.setItem('gl_update_success_banner', targetVer);
-
-    if (isApkUpdateNeeded()) {
-      if (typeof window.glCloseUpdatePrompt === 'function') window.glCloseUpdatePrompt();
-      window.glDownloadApkUpdate();
-      return;
-    }
+    try {
+      localStorage.setItem('gl_last_promoted_version', targetVer);
+      localStorage.removeItem('gl_update_snooze');
+      sessionStorage.setItem('gl_update_success_banner', targetVer);
+    } catch (_) {}
 
     const waitingWorker = window.glPendingWorker || window.glSwRegistration?.waiting || null;
     window.glUpdateAvailable = false;
     if (typeof window.glUpdatePillVisibility === 'function') window.glUpdatePillVisibility(false);
     if (typeof window.glCloseUpdatePrompt === 'function') window.glCloseUpdatePrompt();
 
-    if (typeof window.glNgApplyHotUpdate === 'function') {
-      await window.glNgApplyHotUpdate(targetVer);
-      return;
-    }
+    showApplyingOverlay('Updating to v' + targetVer + '…', 'Clearing old cached files and loading the latest version cleanly.');
 
-    showApplyingOverlay('Updating to v' + targetVer + '…', 'Switching to pre-warmed modules cleanly.');
-    if ('serviceWorker' in navigator && waitingWorker) {
-      navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true });
-      try { waitingWorker.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
-      setTimeout(() => window.location.reload(), 200);
-      return;
-    }
+    // Always purge stale shell caches & activate any waiting Service Worker (bounded by 1.8s so it NEVER hangs on APK/Web!)
+    try {
+      await Promise.race([
+        (async () => {
+          if ('caches' in window) {
+            const keys = await caches.keys().catch(() => []);
+            await Promise.all(keys.filter(k => k.startsWith('goldleaf-shell-')).map(k => caches.delete(k).catch(() => {})));
+          }
+          if ('serviceWorker' in navigator) {
+            const reg = window.glSwRegistration || await navigator.serviceWorker.getRegistration().catch(() => null);
+            const w = waitingWorker || reg?.waiting;
+            if (reg?.active) { try { reg.active.postMessage({ type: 'CLEAR_CACHES' }); } catch (_) {} }
+            if (w) { try { w.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {} }
+            if (reg) await reg.update().catch(() => {});
+          }
+        })(),
+        new Promise(r => setTimeout(r, 1800))
+      ]);
+    } catch (_) {}
+
     const url = new URL(window.location.href);
     url.searchParams.set('gl_fresh', '1');
-    url.searchParams.set('_upd', '1');
+    url.searchParams.set('_upd', String(Date.now()));
     window.location.replace(url.toString());
   };
 
   window.glForceHardRefresh = async function () {
     showApplyingOverlay('Refreshing Goldleaf ERP…', 'Clearing cached files and loading the latest build.');
     try {
-      if ('serviceWorker' in navigator) {
-        const reg = await navigator.serviceWorker.getRegistration();
-        if (reg?.active) reg.active.postMessage({ type: 'CLEAR_CACHES' });
-        await reg?.update().catch(() => {});
-      }
-      if ('caches' in window) {
-        const keys = await caches.keys();
-        await Promise.all(keys.filter(k => k.startsWith('goldleaf-shell-')).map(k => caches.delete(k)));
-      }
-    } catch (e) {}
-    sessionStorage.setItem('gl_update_success_banner', CURRENT_VERSION);
+      await Promise.race([
+        (async () => {
+          if ('caches' in window) {
+            const keys = await caches.keys().catch(() => []);
+            await Promise.all(keys.filter(k => k.startsWith('goldleaf-shell-')).map(k => caches.delete(k).catch(() => {})));
+          }
+          if ('serviceWorker' in navigator) {
+            const reg = await navigator.serviceWorker.getRegistration().catch(() => null);
+            if (reg?.active) { try { reg.active.postMessage({ type: 'CLEAR_CACHES' }); } catch (_) {} }
+            if (reg?.waiting) { try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {} }
+            await reg?.update().catch(() => {});
+          }
+        })(),
+        new Promise(r => setTimeout(r, 1800))
+      ]);
+    } catch (_) {}
+    try { sessionStorage.setItem('gl_update_success_banner', updateState.remoteRelease?.version || CURRENT_VERSION); } catch (_) {}
     const url = new URL(window.location.href);
-    url.searchParams.set('v', Date.now().toString());
+    url.searchParams.set('gl_fresh', '1');
+    url.searchParams.set('_upd', String(Date.now()));
     window.location.replace(url.toString());
   };
 
@@ -1028,7 +1079,7 @@
       if (res.ok) {
         const data = await res.json();
         updateState.remoteRelease = data;
-        if (isRemoteNewer(data) || isApkUpdateNeeded()) {
+        if (isRemoteNewer(data)) {
           window.glUpdateAvailable = true;
           updateState.status = 'update-available';
           try { window.dispatchEvent(new CustomEvent('gl:update-detected', { detail: { version: data.version || '' } })); } catch (_) {}
@@ -1124,11 +1175,10 @@
       + '<p class="muted" style="margin:0">Build <code>' + esc(CURRENT_BUILD) + '</code> · Released ' + esc(CURRENT_DATE) + ' · Angular <code>v' + esc(window.glAngularVersion || '22.3') + '</code> · SW: ' + esc(updateState.swState) + '</p>'
       + '</div>'
       + '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">'
-      + (isApkUpdateNeeded() ? '<button type="button" class="primary" onclick="glDownloadApkUpdate()">📲 Update Android App (v' + esc(updateState.remoteRelease?.apkVersion || CURRENT_VERSION) + ')</button>' : '')
-      + (updateReady && !isApkUpdateNeeded() ? '<button type="button" class="primary" onclick="glApplyUpdate()">⚡ Install Update Now</button>' : '')
-      + '<button type="button" class="' + (updateReady || isApkUpdateNeeded() ? '' : 'primary') + '" onclick="glCheckForUpdate(true)" ' + (updateState.status === 'checking' ? 'disabled' : '') + '>' + (updateState.status === 'checking' ? 'Checking…' : '↻ Check for Updates') + '</button>'
-      + (!isApkUpdateNeeded() ? '<button type="button" onclick="glDownloadApkUpdate()" title="Download latest Goldleaf Secure Android APK">📲 Android APK</button>' : '')
-      + '<button type="button" onclick="glForceHardRefresh()" title="Clears cached shell files and reloads fresh from server">⚡ Force Refresh Cache</button>'
+      + (updateReady ? '<button type="button" class="primary" onclick="glApplyUpdate()">⚡ Install Update Now (v' + esc(updateState.remoteRelease?.version || CURRENT_VERSION) + ')</button>' : '')
+      + '<button type="button" class="' + (updateReady ? '' : 'primary') + '" onclick="glCheckForUpdate(true)" ' + (updateState.status === 'checking' ? 'disabled' : '') + '>' + (updateState.status === 'checking' ? 'Checking…' : '↻ Check for Updates') + '</button>'
+      + '<button type="button" onclick="glForceHardRefresh()" title="Clears cached shell files and reloads fresh from server">⚡ Force Refresh App</button>'
+      + '<button type="button" onclick="glDownloadApkUpdate()" title="Download latest Goldleaf Secure Android APK">📲 ' + (isApkUpdateNeeded() ? 'Update Android APK' : 'Android APK') + '</button>'
       + '</div>'
       + '</div>'
       + '</section>'

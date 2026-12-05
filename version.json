@@ -1,13 +1,14 @@
 {
-  "version": "2.38.3",
-  "build": "goldleaf-shell-v2551",
+  "version": "2.38.4",
+  "build": "goldleaf-shell-v2552",
   "releasedAt": "2026-12-05",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Crisp 1:1 Native 203-DPI Citizen LAN Print Format · Exact USB & Approved Preview Parity · Mobile Compact Polish",
+  "title": "Fixed 1-Tap In-App Update Button (Web & Android APK) · Crisp 1:1 Native 203-DPI Citizen LAN Print Format",
   "highlights": [
+    "Fixed the dead Update button across Desktop Web, Mobile Web & Android APK (v2.38.4): removed the hidden ghost modal lock after dismissing, stopped native APK downloads from blocking in-app web updates, and added atomic Service Worker + CacheStorage cache purge with unique cache-busting reload so tapping Update Now applies new versions immediately on the first tap.",
     "Fixed 80mm Citizen CT-D150 LAN & Mobile Cloud -> LAN print format bloating/smudging (v2.38.3): removed stacked font-weight 900 + -webkit-text-stroke + 222/232 double-threshold dilation; now renders directly at native 203-DPI 544-dot print-head width (272px × 2, zero resampling blur) in crisp non-bold Consolas with clean double dividers matching your approved preview and prior USB bills 1:1 across LAN, Mobile, USB, Browser Print, and Quick Slip Modal View.",
     "Upgraded Direct LAN Printing in Goldleaf Print Helper v2.38.1 to emit 100% byte-for-byte identical Citizen CT-D150 Windows Driver PRN output (ESC * 33 @ 203 DPI via PrintToFile -> TCP Port 9100, with native ESC * 33 fallback for driverless PCs) so LAN bills match USB bills down to the last dot.",
     "Polished Mobile 360px layout across ALL pages: eliminated excess vertical gaps between top bars, search bars, and cards; upgraded Settings Hub to a compact 2-column Left-Right box grid; fixed Settings -> Printer fieldset right-edge clipping, Products tab truncation, Sales Entry '+ Add Tag' edge spacing, and top Bell badge positioning.",
