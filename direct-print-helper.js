@@ -408,36 +408,143 @@
   function getDevicePrinterPref() {
     try {
       const raw = localStorage.getItem(getDevicePrinterScopeKey());
-      if (!raw) return { channel: 'auto', printerName: '', connectionType: '', port: '' };
+      if (!raw) return { channel: 'auto', printerName: '', connectionType: '', port: '', widthMm: 0, tagSizePreset: '50x25', tagWidthMm: 50, tagHeightMm: 25 };
       const parsed = JSON.parse(raw);
       return {
         channel: ['auto', 'usb', 'lan', 'wifi', 'bluetooth'].includes(parsed?.channel) ? parsed.channel : 'auto',
         printerName: String(parsed?.printerName || ''),
         connectionType: String(parsed?.connectionType || ''),
         port: String(parsed?.port || ''),
-        widthMm: [58, 80].includes(Number(parsed?.widthMm)) ? Number(parsed.widthMm) : 0
+        widthMm: [58, 80].includes(Number(parsed?.widthMm)) ? Number(parsed.widthMm) : 0,
+        tagSizePreset: String(parsed?.tagSizePreset || '50x25'),
+        tagWidthMm: Math.max(20, Math.min(100, Number(parsed?.tagWidthMm) || 50)),
+        tagHeightMm: Math.max(15, Math.min(100, Number(parsed?.tagHeightMm) || 25))
       };
     } catch (_) {
-      return { channel: 'auto', printerName: '', connectionType: '', port: '', widthMm: 0 };
+      return { channel: 'auto', printerName: '', connectionType: '', port: '', widthMm: 0, tagSizePreset: '50x25', tagWidthMm: 50, tagHeightMm: 25 };
     }
   }
   function setDevicePrinterPref(pref) {
     try {
+      const prev = getDevicePrinterPref();
+      const merged = Object.assign({}, prev, pref || {});
       const clean = {
-        channel: ['auto', 'usb', 'lan', 'wifi', 'bluetooth'].includes(pref?.channel) ? pref.channel : 'auto',
-        printerName: String(pref?.printerName || ''),
-        connectionType: String(pref?.connectionType || ''),
-        port: String(pref?.port || ''),
-        widthMm: [58, 80].includes(Number(pref?.widthMm)) ? Number(pref.widthMm) : 0
+        channel: ['auto', 'usb', 'lan', 'wifi', 'bluetooth'].includes(merged.channel) ? merged.channel : 'auto',
+        printerName: String(merged.printerName || ''),
+        connectionType: String(merged.connectionType || ''),
+        port: String(merged.port || ''),
+        widthMm: [58, 80].includes(Number(merged.widthMm)) ? Number(merged.widthMm) : 0,
+        tagSizePreset: String(merged.tagSizePreset || '50x25'),
+        tagWidthMm: Math.max(20, Math.min(100, Number(merged.tagWidthMm) || 50)),
+        tagHeightMm: Math.max(15, Math.min(100, Number(merged.tagHeightMm) || 25))
       };
-      if (clean.channel === 'auto' && !clean.printerName) {
-        localStorage.removeItem(getDevicePrinterScopeKey());
-      } else {
-        localStorage.setItem(getDevicePrinterScopeKey(), JSON.stringify(clean));
-      }
+      localStorage.setItem(getDevicePrinterScopeKey(), JSON.stringify(clean));
       return clean;
     } catch (_) {
-      return { channel: 'auto', printerName: '', connectionType: '', port: '' };
+      return { channel: 'auto', printerName: '', connectionType: '', port: '', widthMm: 0, tagSizePreset: '50x25', tagWidthMm: 50, tagHeightMm: 25 };
+    }
+  }
+  async function printRasterOverBluetooth(canvas, dotW, cutAtEnd = true) {
+    if (!_btChar || !_btDevice?.gatt?.connected) return false;
+    const alignedW = Math.max(128, Math.floor(dotW / 8) * 8);
+    const dotH = Math.max(1, Math.round(canvas.height * (alignedW / canvas.width)));
+    const tmp = document.createElement('canvas');
+    tmp.width = alignedW; tmp.height = dotH;
+    const ctx = tmp.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, alignedW, dotH);
+    ctx.drawImage(canvas, 0, 0, alignedW, dotH);
+    const img = ctx.getImageData(0, 0, alignedW, dotH).data;
+    const rowBytes = alignedW / 8;
+    const header = [0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, rowBytes & 0xFF, (rowBytes >> 8) & 0xFF, dotH & 0xFF, (dotH >> 8) & 0xFF];
+    const footer = cutAtEnd ? [0x0A, 0x0A, 0x1D, 0x56, 0x42, 0x00] : [0x0A, 0x0A];
+    const raster = new Uint8Array(header.length + rowBytes * dotH + footer.length);
+    raster.set(header, 0);
+    let ptr = header.length;
+    for (let y = 0; y < dotH; y++) {
+      for (let bx = 0; bx < rowBytes; bx++) {
+        let byte = 0;
+        for (let bit = 0; bit < 8; bit++) {
+          const idx = (y * alignedW + bx * 8 + bit) * 4;
+          const luma = (299 * img[idx] + 587 * img[idx + 1] + 114 * img[idx + 2]) / 1000;
+          if (luma < 185) byte |= (0x80 >> bit);
+        }
+        raster[ptr++] = byte;
+      }
+    }
+    raster.set(footer, ptr);
+    const CHUNK = 128;
+    for (let off = 0; off < raster.length; off += CHUNK) {
+      const slice = raster.slice(off, off + CHUNK);
+      if (_btChar.properties.writeWithoutResponse) await _btChar.writeValueWithoutResponse(slice);
+      else await _btChar.writeValue(slice);
+    }
+    return true;
+  }
+  async function printTagsOverBluetooth(items, tagOpts = {}) {
+    if (!Array.isArray(items) || !items.length) return { ok: false, error: 'No tags to print.' };
+    if (!(_btChar && _btDevice?.gatt?.connected)) {
+      const ok = await connectBluetoothPrinter();
+      if (!ok) return { ok: false, error: 'Bluetooth printer not paired or disconnected.' };
+    }
+    const pref = getDevicePrinterPref();
+    const wMm = Math.max(20, Math.min(100, Number(tagOpts.widthMm || pref.tagWidthMm) || 50));
+    const hMm = Math.max(15, Math.min(100, Number(tagOpts.heightMm || pref.tagHeightMm) || 25));
+    const dotW = Math.max(160, Math.floor((wMm * 8) / 8) * 8);
+    const dotH = Math.max(120, Math.round(hMm * 8));
+    const shop = String((typeof goldleafContext !== 'undefined' ? goldleafContext?.shop_name : window.goldleafContext?.shop_name) || 'GOLDLEAF').toUpperCase();
+    try {
+      notify('Printing ' + items.length + ' tag(s) (' + wMm + '×' + hMm + 'mm) on Bluetooth (' + (_btDevice?.name || 'Thermal') + ')…');
+      for (let i = 0; i < items.length; i++) {
+        const t = items[i] || {};
+        const c = document.createElement('canvas');
+        c.width = dotW; c.height = dotH;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, dotW, dotH);
+        ctx.fillStyle = '#000000';
+        const pad = 8;
+        const headH = Math.max(24, Math.round(dotH * 0.19));
+        ctx.font = 'bold ' + Math.max(14, Math.round(headH * 0.68)) + 'px Consolas, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(shop.slice(0, Math.floor(dotW / 14)), pad, headH - 4);
+        ctx.textAlign = 'right';
+        ctx.fillText(String(t.tagCode || ''), dotW - pad, headH - 4);
+        ctx.fillRect(pad, headH, dotW - pad * 2, 2);
+        const qrSize = Math.min(dotH - headH - pad * 2 - 4, Math.round(dotW * 0.36));
+        const qrX = pad, qrY = headH + 6;
+        try {
+          if (typeof window.QRCode === 'function') {
+            const qBox = document.createElement('div');
+            qBox.style.cssText = 'position:fixed;left:-9999px;top:-9999px';
+            document.body.appendChild(qBox);
+            new window.QRCode(qBox, { text: String(t.tagCode || 'GL-TAG'), width: qrSize, height: qrSize, colorDark: '#000000', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M });
+            const qCan = qBox.querySelector('canvas');
+            if (qCan) ctx.drawImage(qCan, qrX, qrY, qrSize, qrSize);
+            qBox.remove();
+          }
+        } catch (_) {}
+        const tx = qrX + qrSize + 10;
+        const isSil = t.metalType === 'Silver' || /silver/i.test(String(t.product || ''));
+        const fSz = Math.max(14, Math.round((dotH - headH) * 0.16));
+        ctx.textAlign = 'left';
+        ctx.font = 'bold ' + (fSz + 2) + 'px Consolas, monospace';
+        ctx.fillText(String(t.printName || t.product || 'Jewellery').slice(0, 18), tx, qrY + fSz + 2);
+        ctx.font = 'bold ' + fSz + 'px Consolas, monospace';
+        const gw = (Number(t.grossWeight) || 0).toFixed(3);
+        const nw = (Number(t.netWeight ?? t.grossWeight) || 0).toFixed(3);
+        ctx.fillText('GW:' + gw + 'g  NW:' + nw + 'g', tx, qrY + fSz * 2 + 8);
+        const metaLine = (t.metalType || 'Gold') + (isSil ? '' : (' ' + (Number(t.purity) || 92) + '%')) + (Number(t.pieces) > 1 ? (' · ' + t.pieces + 'pcs') : '') + (t.size ? (' · Sz:' + t.size) : '');
+        ctx.font = Math.max(13, fSz - 1) + 'px Consolas, monospace';
+        ctx.fillText(metaLine.slice(0, 22), tx, qrY + fSz * 3 + 14);
+        if (t.huid) ctx.fillText('HUID: ' + String(t.huid).slice(0, 14), tx, qrY + fSz * 4 + 18);
+        else if (Number(t.rate) > 0) ctx.fillText('Rs.' + Math.round(Number(t.rate)) + '/g', tx, qrY + fSz * 4 + 18);
+        await printRasterOverBluetooth(c, dotW, i === items.length - 1);
+      }
+      notify('Printed ' + items.length + ' tag(s) (' + wMm + '×' + hMm + 'mm) on Bluetooth Printer!');
+      return { ok: true, count: items.length };
+    } catch (err) {
+      return { ok: false, error: String(err?.message || err) };
     }
   }
   async function testBluetoothPrinter(widthMm = 80, shopName = 'Goldleaf ERP') {
@@ -742,6 +849,7 @@
     pollRemote: pollRemotePrintJobs,
     connectBluetooth: connectBluetoothPrinter,
     testBluetooth: testBluetoothPrinter,
+    printTagsBluetooth: printTagsOverBluetooth,
     bluetoothStatus: () => ({ connected: !!(_btChar && _btDevice?.gatt?.connected), name: _btDevice?.name || '' }),
     getDevicePrinterPref,
     setDevicePrinterPref,

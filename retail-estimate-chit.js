@@ -3720,11 +3720,22 @@ window.rcDisplayTagBatch=function(){
   });
 };
 
-window.rcPrintTagBatch=function(items){
+window.rcPrintTagBatch=async function(items){
   items=items||rcTagReadRows();if(!items||!items.length)return;
+  // Direct Bluetooth Tag Label Printing when Bluetooth channel switch is ON (or BT printer is connected)
+  const devPref=window.goldleafDirectPrint?.getDevicePrinterPref?.()||{};
+  const btSt=window.goldleafDirectPrint?.bluetoothStatus?.()||{connected:false};
+  if((devPref.channel==='bluetooth'||btSt.connected)&&typeof window.goldleafDirectPrint?.printTagsBluetooth==='function'){
+    const res=await window.goldleafDirectPrint.printTagsBluetooth(items,{widthMm:devPref.tagWidthMm||50,heightMm:devPref.tagHeightMm||25});
+    if(res&&res.ok)return;
+    if(devPref.channel==='bluetooth'){say(res?.error||'Bluetooth tag print failed. Connect your Bluetooth printer in Settings -> Printer.',{forceModal:true,tone:'danger',title:'Bluetooth Tag Print'});return;}
+  }
+  const tagW=Math.max(20,Math.min(100,Number(devPref.tagWidthMm)||50));
+  const tagH=Math.max(15,Math.min(100,Number(devPref.tagHeightMm)||25));
   const old=document.getElementById('rcTagPrintSheet');old?.remove();
   const sheet=document.createElement('div');sheet.id='rcTagPrintSheet';
-  sheet.innerHTML=items.map((t,idx)=>{
+  sheet.innerHTML='<style>@media print{@page{size:'+tagW+'mm '+tagH+'mm;margin:0}body.goldleaf-tag-printing .rc-tag-print-item{width:'+tagW+'mm!important;min-height:'+tagH+'mm!important;box-sizing:border-box;page-break-after:always}}</style>'
+    +items.map((t,idx)=>{
     const isSil=(t.metalType==='Silver')||String(t.product||'').toLowerCase().includes('silver');
     const purSpan=isSil?'':(' '+n(t.purity)+'%');
     return '<article class="rc-tag-print-item" data-tag="'+esc(t.tagCode||'')+'"><div class="rc-tag-print-head"><span class="rc-tag-brand">'+esc(goldleafContext?.shop_name||'GOLDLEAF')+'</span><span class="rc-tag-code-text">'+esc(t.tagCode||'')+'</span></div><div class="rc-tag-print-main"><div class="rc-tag-qr-box" id="rcPrintQr_'+idx+'">'+rcGenerateQrSvg(t.tagCode||'GL-TAG',66)+'</div><div class="rc-tag-details"><b class="rc-tag-name">'+esc(t.printName||t.product||'Jewellery')+'</b><div class="rc-tag-meta-line"><span>'+esc(t.metalType||'Gold')+purSpan+'</span>'+(t.size?'<span>Sz: '+esc(t.size)+'</span>':'')+'</div><div class="rc-tag-weight-line"><span>GW: '+fmt(t.grossWeight)+'g</span><span>NW: '+fmt(t.netWeight??t.grossWeight)+'g</span></div>'+(n(t.rate)>0?'<div class="rc-tag-price-line">₹'+rateMoney(t.rate)+'/g</div>':'')+(t.huid?'<div class="rc-tag-huid-line">HUID: '+esc(t.huid)+'</div>':'')+'</div></div></article>';
