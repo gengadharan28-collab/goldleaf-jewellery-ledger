@@ -1,13 +1,15 @@
 {
-  "version": "2.38.9",
-  "build": "goldleaf-shell-v2557",
+  "version": "2.38.10",
+  "build": "goldleaf-shell-v2558",
   "releasedAt": "2026-12-05",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Compact Old Exchange & Clean Return Layouts · Balance Due Highlight · Smart Phone Auto-Fill Customer Modal",
+  "title": "Scrollable Add Customer Modal · Locked Live Print, Estimation & Modal View Formats",
   "highlights": [
+    "Fixed vertical scrolling inside the Add Customer modal on both Desktop and Mobile (even with virtual keyboard open): sticky header + independently scrollable form body.",
+    "Locked and backed up all current live Print, Estimation, Quotation, Sales & Modal View formats as the permanent baseline.",
     "Compacted the Old Exchange drawer with single-line header icons (💾 ✎ ＋ ↺ ✕) and automatic save + collapse when clicking Save (💾) or Close (✕).",
     "Cleaned up the Sales Return panel layout to remove congestion with breathable spacing, full-width dropdowns, and neat single-row buttons.",
     "Updated the highlighted emerald bottom bar on Estimation / Quotation to highlight BALANCE DUE (or ✓ BALANCE SETTLED / CUSTOMER CREDIT) instead of Net Payable.",
