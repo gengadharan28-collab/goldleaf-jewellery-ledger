@@ -2309,22 +2309,44 @@ html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable.
   display: flex; align-items: center; justify-content: center; padding: 12px;
 }
 #rcQuickSlipModal {
-  width: min(358px, 95vw); max-height: 88vh;
+  width: min(378px, 95vw); max-height: 88vh;
   display: flex; flex-direction: column; overflow: hidden;
   background: #ffffff !important; color: #000000 !important;
-  border-radius: 14px; border: 1px solid #d4ccbc;
+  border-radius: 14px; border: 1.5px solid #cfc6b2;
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.34);
   animation: rcSlipModalPop 200ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 #rcQuickSlipModal .rc-quick-slip-scroll {
-  padding: 13px 14px 10px; overflow-y: auto; flex: 1 1 auto;
+  padding: 14px 14px 12px; overflow-y: auto; flex: 1 1 auto;
   background: #ffffff !important; color: #000000 !important;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
-  font-size: 12px; line-height: 1.38;
+  font-size: 12.5px; line-height: 1.42;
+}
+#rcQuickSlipModal .rc-quick-slip-scroll .gl-pdf,
+#rcQuickSlipModal .rc-quick-slip-scroll .gl-pdf-thermal,
+#rcQuickSlipModal .rc-quick-slip-scroll .pdf-thermal-estimate-80,
+#rcQuickSlipModal .rc-quick-slip-scroll .pdf-thermal-estimate-58,
+#rcQuickSlipModal .rc-quick-slip-scroll .pdf-thermal-estimate-grid-80 {
+  width: 100% !important; max-width: 100% !important;
+  margin: 0 auto !important; padding: 0 !important;
+  border: 0 !important; box-shadow: none !important; background: #ffffff !important;
 }
 #rcQuickSlipModal .rc-quick-slip-scroll * {
   color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  opacity: 1 !important;
+  font-weight: 600 !important;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+}
+#rcQuickSlipModal .rc-quick-slip-scroll b,
+#rcQuickSlipModal .rc-quick-slip-scroll strong,
+#rcQuickSlipModal .rc-quick-slip-scroll th,
+#rcQuickSlipModal .rc-quick-slip-scroll h1,
+#rcQuickSlipModal .rc-quick-slip-scroll h2,
+#rcQuickSlipModal .rc-quick-slip-scroll h3 {
+  font-weight: 800 !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
 }
 #rcQuickSlipModal .rc-quick-slip-foot {
   padding: 8px 12px; background: #f8f6f0; border-top: 1px solid #e4ded0;

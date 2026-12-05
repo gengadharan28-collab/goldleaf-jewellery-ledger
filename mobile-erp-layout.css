@@ -177,6 +177,9 @@
     padding: 4px !important;
     flex: 0 0 30px !important;
   }
+  body[data-erp] #erpWorkbar .erp-rate-chip > span:nth-child(1) {
+    display: none !important;
+  }
   body[data-erp] select {
     white-space: nowrap !important;
     overflow: hidden !important;
@@ -186,10 +189,7 @@
 }
 @media screen and (max-width: 380px) {
   body[data-erp] #erpWorkbar .erp-page-tab {
-    max-width: 80px !important;
-  }
-  body[data-erp] #erpWorkbar .erp-rate-chip > span:nth-child(3) {
-    display: none !important;
+    max-width: 96px !important;
   }
 }
 

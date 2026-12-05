@@ -2109,85 +2109,23 @@ window.rcCloseQuickSlipModal = function(){
 window.rcViewSavedEstimate = function(id, forcedTemplate=null){
   const q = rcDocs('retail-estimate').find(x=>x.id===id);
   if(!q) return say('Quotation not found.');
+  const cfg = typeof pdfConfig === 'function' ? pdfConfig('retail') : {};
+  const chosenTpl = forcedTemplate || cfg.estimateTemplate || 'detailed-estimate';
   if(forcedTemplate){
-    const cfg = pdfConfig('retail');
-    return pdfPrintModel(rcQuoteModel(q), 'retail', forcedTemplate || cfg.estimateTemplate || 'detailed-estimate', { preview: true });
+    return pdfPrintModel(rcQuoteModel(q), 'retail', chosenTpl, { preview: true });
   }
   window.rcCloseQuickSlipModal();
-  const cfg = typeof pdfConfig === 'function' ? pdfConfig('retail') : {};
   const m = rcQuoteModel(q);
-  const shop = cfg.shopName || (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || db?.shopName || '';
-  const moneyShort = v => '₹' + Math.round(n(v)).toLocaleString('en-IN');
-
-  const itemsHtml = (m.invoiceItems || []).map((it, idx) => {
-    const prodTxt = String(it.product || 'Item').trim();
-    const tagSuffix = it.tagCode ? ' [' + esc(it.tagCode) + ']' : '';
-    const purSuffix = it.purity && it.purity !== '—' ? ' · ' + esc(it.purity) : '';
-    const wstMode = it.wastageMode === 'grams' ? 'g' : '%';
-    const wstDisp = n(it.wastage) > 0 ? (n(it.wastage) + wstMode) : '0%';
-    const cols = [
-      { lbl: 'Gross', val: fmt(it.grossWeight ?? it.weight ?? 0) },
-      { lbl: 'Less', val: fmt(it.stoneWeight ?? it.lessWeight ?? 0) },
-      { lbl: 'Net', val: fmt(it.netWeight ?? 0) },
-      { lbl: 'Wst', val: wstDisp, sub: n(it.wastageAmount) > 0 ? moneyShort(it.wastageAmount) : '' },
-      { lbl: 'Rate', val: n(it.rate) > 0 ? moneyShort(it.rate) : '—' },
-      { lbl: 'MC', val: moneyShort(it.makingTotal ?? it.makingRate ?? 0) }
-    ];
-    return '<div style="padding:5px 0;border-bottom:1px dashed #000">'
-      + '<div style="font-weight:700;margin-bottom:3px">Item ' + (idx + 1) + ' · ' + esc(prodTxt) + tagSuffix + purSuffix + '</div>'
-      + '<div style="display:grid;grid-template-columns:1.05fr .9fr 1.05fr 1fr 1.05fr .95fr;gap:2px;text-align:center;font-size:10.5px;padding:2px 0">'
-      + cols.map(c => '<div><div style="font-size:9px;opacity:.8">' + esc(c.lbl) + '</div><div style="font-weight:600">' + esc(c.val) + '</div>' + (c.sub ? '<div style="font-size:9px">' + esc(c.sub) + '</div>' : '') + '</div>').join('')
-      + '</div>'
-      + '<div style="display:flex;justify-content:space-between;margin-top:3px;font-weight:700"><span>Item Amount</span><span>' + esc(rateMoney(it.subtotal)) + '</span></div>'
-      + '</div>';
-  }).join('');
-
-  const exchHtml = (m.exchange || []).length > 0
-    ? '<div style="padding:5px 0;border-bottom:1px dashed #000">'
-      + '<div style="text-align:center;font-weight:700;margin-bottom:3px">OLD GOLD EXCHANGE</div>'
-      + m.exchange.map(o => '<div style="display:flex;justify-content:space-between;font-size:11px"><span>' + esc(o.product || 'Old Gold') + ' (' + fmt(o.weight || 0) + 'g @ ' + esc(String(o.testingPurity || 91.6)) + '%)</span><span>− ' + esc(rateMoney(o.amount)) + '</span></div>').join('')
-      + '</div>'
-    : '';
-
-  const netIdx = (m.totals || []).findIndex(r => String(r[0] || '').toUpperCase().includes('NET ESTIMATE PAYABLE'));
-  const preTotals = netIdx >= 0 ? m.totals.slice(0, netIdx) : (m.totals || []);
-  const netRow = netIdx >= 0 ? m.totals[netIdx] : ['Net Estimate Payable', rateMoney(q.amount), true];
-  const postTotals = netIdx >= 0 ? m.totals.slice(netIdx + 1) : [];
-
-  const totalsRowsHtml = rows => rows.map(r =>
-    '<div style="display:flex;justify-content:space-between;gap:8px;' + (r[2] ? 'font-weight:700;' : '') + '"><span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span></div>'
-  ).join('');
-
-  const rateStrip = (n(m.goldRate) > 0 || n(m.silverRate) > 0)
-    ? '<div style="display:flex;justify-content:space-between"><span>Gold:' + (n(m.goldRate) > 0 ? moneyShort(m.goldRate) + '/g' : '—') + '</span><span>Silver:' + (n(m.silverRate) > 0 ? moneyShort(m.silverRate) + '/g' : '—') + '</span></div>'
-    : '';
+  const slipHtml = (typeof pdfDocument === 'function')
+    ? pdfDocument(m, cfg, chosenTpl)
+    : '<div style="padding:12px;font-weight:700">ESTIMATION · ' + esc(m.reference || '') + ' · ' + esc(rateMoney(q.amount)) + '</div>';
 
   const backdrop = document.createElement('div');
   backdrop.id = 'rcQuickSlipBackdrop';
   backdrop.addEventListener('click', e => { if(e.target === backdrop) window.rcCloseQuickSlipModal(); });
   backdrop.innerHTML = '<div id="rcQuickSlipModal" role="dialog" aria-modal="true" aria-label="Quotation Slip ' + esc(m.reference || '') + '">'
     + '<div class="rc-quick-slip-scroll">'
-    + '<div style="width:100%;max-width:74mm;margin:0 auto">'
-    + (shop ? '<div style="text-align:center;font-weight:800;font-size:13px;letter-spacing:.4px">' + esc(shop.toUpperCase()) + '</div>' : '')
-    + '<div style="text-align:center;font-weight:700;font-size:13px;letter-spacing:.6px;padding-bottom:3px">ESTIMATION</div>'
-    + '<div style="border-top:1px solid #000;margin:3px 0"></div>'
-    + '<div style="font-size:11.5px;line-height:1.45">'
-    + rateStrip
-    + '<div>Date: ' + esc(m.date || '') + '</div>'
-    + '<div>Quotation No: <b>' + esc(m.reference || '') + '</b></div>'
-    + '<div style="display:flex;justify-content:space-between;gap:6px"><span>' + esc(m.entityName || 'Customer') + '</span><span>' + esc(m.customerPhone || '') + '</span></div>'
-    + '</div>'
-    + '<div style="border-top:1px solid #000;margin:4px 0"></div>'
-    + '<div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;padding-bottom:3px;border-bottom:1px dashed #000"><span>Item / Description</span><span>Amount (₹)</span></div>'
-    + itemsHtml
-    + exchHtml
-    + '<div style="border-top:3px double #000;margin:5px 0 3px"></div>'
-    + '<div style="font-size:11.5px;line-height:1.5">' + totalsRowsHtml(preTotals) + '</div>'
-    + '<div style="border-top:1.5px solid #000;border-bottom:1.5px solid #000;margin:4px 0;padding:4px 0;display:flex;justify-content:space-between;font-size:13px;font-weight:800"><span>Net Estimate Payable</span><span>' + esc(netRow[1]) + '</span></div>'
-    + (postTotals.length ? '<div style="font-size:11.5px;line-height:1.5">' + totalsRowsHtml(postTotals) + '</div>' : '')
-    + (m.notes ? '<div style="font-size:10.5px;margin-top:4px;padding-top:3px;border-top:1px dashed #000">' + esc(m.notes) + '</div>' : '')
-    + '<div style="text-align:center;font-size:10px;margin-top:6px;padding-top:5px;border-top:1px dashed #000">Thanks for visiting! Quotations are valid for today\'s gold rate only.</div>'
-    + '</div>'
+    + slipHtml
     + '</div>'
     + '<div class="rc-quick-slip-foot">'
     + '<span class="pill">' + esc(q.status || 'Draft') + ' · ' + esc(m.reference || '') + '</span>'
