@@ -75,6 +75,10 @@
       .gl-ann-item-time{font-size:10.5px;color:var(--muted,#7d827e);margin-top:4px}
       .gl-ann-dismiss{width:26px!important;height:26px!important;min-width:26px!important;min-height:26px!important;padding:0!important;border-radius:7px!important;border:1px solid var(--line,#e2d9c6)!important;background:transparent!important;color:var(--muted,#666)!important;font-size:15px!important;line-height:1!important;display:grid!important;place-items:center!important;cursor:pointer;flex-shrink:0}
       .gl-ann-dismiss:hover{background:#fee2e2!important;border-color:#fca5a5!important;color:#dc2626!important}
+      .gl-web-pop{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:2147483100;display:flex;align-items:center;gap:10px;max-width:min(460px,calc(100vw - 24px));padding:10px 14px;border-radius:12px;background:#0f3d28;color:#fdf6e3;border:1.5px solid #d4af37;box-shadow:0 14px 36px rgba(10,20,15,.34);font-size:13px;font-weight:700;animation:glModalPop .18s cubic-bezier(.22,1,.36,1)}
+      .gl-web-pop.tone-danger{background:#991b1b;border-color:#fca5a5;color:#fff}
+      .gl-web-pop.tone-warn{background:#92400e;border-color:#fcd34d;color:#fff}
+      .gl-web-pop button{border:0;background:rgba(255,255,255,.16);color:inherit;width:24px;height:24px;min-width:24px;border-radius:6px;cursor:pointer;font-size:15px;line-height:1;display:grid;place-items:center;flex-shrink:0}
       @media(max-width:480px){.gl-u-dialog{padding:18px 16px 16px;border-radius:16px}.gl-u-actions{display:grid;grid-template-columns:1fr 1fr}.gl-u-actions.is-single{grid-template-columns:1fr}.gl-u-btn{width:100%;min-height:44px}.gl-ann-backdrop{padding:52px 8px 10px}.gl-ann-tabs{flex-wrap:wrap!important;overflow-x:visible!important}}
     `;
     document.head.appendChild(st);
@@ -734,30 +738,46 @@
     });
   };
 
-  // Universal say(): logs EVERY notification into the live Announcements Panel (with badge + individual × dismiss).
-  // Errors/warnings ALSO open a centered OK modal so critical feedback is never missed.
+  window.glShowWebPopup = function (msg, cfg = {}) {
+    injectModalStyles();
+    document.getElementById('glWebPopToast')?.remove();
+    if (window._glWebPopTimer) clearTimeout(window._glWebPopTimer);
+    const el = document.createElement('div');
+    el.id = 'glWebPopToast';
+    el.className = 'gl-web-pop tone-' + (cfg.tone || 'ok');
+    el.setAttribute('role', 'status');
+    el.innerHTML = '<span style="font-size:16px;flex-shrink:0">' + (cfg.icon || '✓') + '</span>'
+      + '<span style="flex:1;line-height:1.35">' + glEsc(msg) + '</span>'
+      + '<button type="button" aria-label="Close" onclick="this.parentElement.remove()">×</button>';
+    document.body.appendChild(el);
+    window._glWebPopTimer = setTimeout(() => { el.remove(); }, 3200);
+  };
+
+  // Universal say(): Shows immediate feedback RIGHT ON THE WEBSITE (popup toast / alert modal).
+  // ONLY actual record edits/changes (via glPushRecordChange), OTP approvals, Announcements & Print alerts go to the Notification Bell!
   window.glModalSay = function (msg, opts = {}) {
     const clean = String(msg ?? '').trim();
     if (!clean) return;
     const toast = document.getElementById('toast');
     if (toast) toast.textContent = '';
     const cfg = classifyNotice(clean, opts);
-    // Avoid duplicating generic "saved to cloud" right after a detailed glPushRecordChange
     const isPrint = opts?.category === 'print' || isPrintNotifText(clean, opts?.title || cfg.title);
-    const justLoggedRich = !isPrint && (Date.now() - (window._glLastRichNotifAt || 0)) < 1600 && cfg.tone === 'ok';
-    if (!justLoggedRich) {
+    const isDeletePopup = /\b(deleted|removed|cancelled)\b/i.test(clean);
+    // Only log Print status into Bell -> Print tab (do NOT clutter Bell with delete/routine UI popups; record changes use glPushRecordChange!)
+    if (isPrint && !isDeletePopup) {
       window.glPushNotification({
-        title: opts?.title || (isPrint ? 'Printer & Print' : cfg.title),
+        title: opts?.title || 'Printer & Print',
         message: clean,
-        category: isPrint ? 'print' : (opts?.category || (cfg.tone === 'danger' ? 'alert' : 'activity')),
+        category: 'print',
         tone: cfg.tone,
-        icon: isPrint ? '🖨️' : cfg.icon,
+        icon: '🖨️',
         route: opts?.route || ''
       });
     }
     if (cfg.tone === 'danger' || opts?.forceModal) {
       return window.glModalAlert(clean, opts);
     }
+    window.glShowWebPopup(clean, isDeletePopup ? Object.assign({}, cfg, { icon: '🗑️', tone: 'warn' }) : cfg);
     return Promise.resolve();
   };
 

@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.34';
-  const CURRENT_BUILD = 'goldleaf-shell-v2582';
+  const CURRENT_VERSION = '2.38.35';
+  const CURRENT_BUILD = 'goldleaf-shell-v2583';
   const CURRENT_DATE = '06 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33';
 
@@ -59,9 +59,24 @@
 
   const GL_RELEASES = [
     {
+      version: '2.38.35',
+      date: '06 Dec 2026',
+      tag: 'Current',
+      category: 'Print, Label Studio & Security',
+      title: 'Zero-Flicker Pro Label & Bill Format Designer + Turbo Windows Fingerprint (Helper v2.38.10) + Screen Limit & Delete Popup Fix',
+      notes: [
+        'Pro Tag Label Designer (exclusively inside Settings -> Format Designer & Settings -> Printer): Choose QR / 1D Barcode first, 58mm / 80mm / 104mm Roll Width, Left & Right Outer Margins (mm), Middle Barcode Gap (mm), Auto-Fit to Roll, Single / Double (2-Up) / Triple (3-Up) with compulsory QR auto-fit, 9 Indian Jewellery Rat-Tail / Butterfly / Dumbbell Folding Tag presets, Continuous Lot Batch Copies & Skip-Slot Offset, Curated Universal Thermal Fonts only, Click-to-Resize/Drag on ANY field (Shop Name, Tag Code, Product, Weights, HUID, QR, Barcode) + direct X/Y/Size numeric entry, and Exclusive Printer Lock Toggle Switch.',
+        'Interactive A4 / A5 / 80mm / 58mm Bill Format Designer: Click any section directly in the Live Preview to inspect exact mm/pt dimensions and adjust margins, font scale, total scale, lines & colors in-place with zero flickering, zero scroll jump, and smooth transitions.',
+        'Turbo Windows Direct Fingerprint Unlock (Helper v2.38.10): Pre-warmed parallel WinBio session, instant 0ms post-match HTTP unlock response before driver teardown, real visible emerald-gold top focus strip for WbioSrvc, and blur-curtain exemption on Lock Screen.',
+        'Fixed Web App Screen Limit ("Check Free Slot") false lockouts by switching to persistent per-device ID + 1-click "Switch to This Screen" takeover for your own stale slot.',
+        'Delete / Action popups now appear immediately right on the website (not hidden in Notification Bell — Bell logs actual record Changes, OTP, Announcements & Print only).',
+        'Hardened Android Chrome Installed Shortcut (PWA) Screen Protection gate guiding users to the official Secure Android APK v6, plus 1-tap Latest Android APK Download icon in Update History.'
+      ]
+    },
+    {
       version: '2.38.9',
       date: '05 Dec 2026',
-      tag: 'Current',
+      tag: 'Previous',
       category: 'Estimation & Customer UX',
       title: 'Compact Old Exchange & Uncongested Return Layouts · Balance Due Highlight · Smart Customer Add Modal',
       notes: [
@@ -1219,7 +1234,7 @@
       + (updateReady ? '<button type="button" class="primary" onclick="glApplyUpdate()">⚡ Install Update Now (v' + esc(updateState.remoteRelease?.version || CURRENT_VERSION) + ')</button>' : '')
       + '<button type="button" class="' + (updateReady ? '' : 'primary') + '" onclick="glCheckForUpdate(true)" ' + (updateState.status === 'checking' ? 'disabled' : '') + '>' + (updateState.status === 'checking' ? 'Checking…' : '↻ Check for Updates') + '</button>'
       + '<button type="button" onclick="glForceHardRefresh()" title="Clears cached shell files and reloads fresh from server">⚡ Force Refresh App</button>'
-      + '<button type="button" onclick="glDownloadApkUpdate()" title="Download latest Goldleaf Secure Android APK">📲 ' + (isApkUpdateNeeded() ? 'Update Android APK' : 'Android APK') + '</button>'
+      + '<button type="button" onclick="glDownloadApkUpdate()" title="Download Latest Secure Android APK (v' + esc(updateState.remoteRelease?.apkVersion || '2.38.33') + ' · Build ' + esc(updateState.remoteRelease?.apkVersionCode || 6) + ')" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#0f3d28,#196846);color:#fdf2d0;border:1.5px solid #d4af37;font-weight:800">📲 Latest Android APK (v' + esc(updateState.remoteRelease?.apkVersionCode || 6) + ')</button>'
       + '</div>'
       + '</div>'
       + '</section>'

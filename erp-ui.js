@@ -969,11 +969,14 @@ render();
       const apkVer=(ua.match(/GoldleafAPK\/(\d+)/i)||[])[1]||'';
       const sr=typeof window.glGetEffectiveSizeRoutes==='function'?window.glGetEffectiveSizeRoutes():{};
       const activePr=Object.entries(sr).map(([k,v])=>k+': '+v.printerName).join(' · ')||'None assigned';
-      const protHtml=isApk
-        ? '<span style="color:#15803d">🛡️ Active — Native Secure Android APK'+(apkVer?(' v'+apkVer):'')+' (OS Screenshots &amp; Screen Recording Blocked)</span>'
-        : isAndroid
-          ? '<span style="color:#b45309">⚠️ Running in Chrome Web App (Android OS allows screenshots inside Chrome)</span><div style="margin-top:6px"><a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33" style="display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:8px;background:#0f4c32;color:#fff;font-size:12px;font-weight:800;text-decoration:none">📲 Install Secure Android APK (Blocks Screenshots &amp; Recording)</a></div>'
-          : '<span style="color:#15803d">🛡️ Active — Web Privacy Curtain, Shortcut &amp; Tab-Capture Shield</span>';
+      const spState = typeof window.glGetScreenProtectionState === 'function' ? window.glGetScreenProtectionState() : { enabled: true, policyKnown: false };
+      const protHtml = !spState.enabled
+        ? '<span style="color:#dc2626">🔓 OFF by Super Admin — Screenshots &amp; Screen Recording are currently ALLOWED across all devices. Turn ON in Super Admin -&gt; Audit &amp; Security.</span>'
+        : isApk
+          ? '<span style="color:#15803d">🛡️ Active (ON) — Native Secure Android APK'+(apkVer?(' v'+apkVer):'')+' (OS Screenshots &amp; Screen Recording Blocked)</span>'
+          : isAndroid
+            ? '<span style="color:#b45309">⚠️ Running in Chrome Web App (Android OS allows screenshots inside Chrome)</span><div style="margin-top:6px"><a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33" style="display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:8px;background:#0f4c32;color:#fff;font-size:12px;font-weight:800;text-decoration:none">📲 Install Secure Android APK (Blocks Screenshots &amp; Recording)</a></div>'
+            : '<span style="color:#15803d">🛡️ Active (ON) — Web Privacy Curtain, Shortcut &amp; Tab-Capture Shield</span>';
       const row=(lbl,val)=>'<div class="gl-pf-row"><div style="min-width:0;flex:1"><small class="muted" style="display:block;font-size:10.5px">'+lbl+'</small><b style="font-size:12.5px;overflow-wrap:anywhere;word-break:break-word">'+val+'</b></div></div>';
       body='<h3 class="gl-pf-title">Device Information</h3><div style="display:grid;gap:7px">'
         +row('Device Type',isApk?('Secure Android App (APK v'+(apkVer||'6')+')'):(isMob?'Mobile Browser / Chrome Web App':'Desktop / Laptop'))
@@ -985,11 +988,29 @@ render();
         +row('Browser / Agent','<small class="muted" style="font-weight:500">'+esc(ua)+'</small>')
         +'</div>';
     }else if(window._glProfileTab==='My Login Sessions'){
-      const curSc=window.glScreenState?.activeCount||1;
-      const maxSc=Math.max(1,Number(goldleafContext?.user_seats)||Number(goldleafContext?.owner_seats)||1);
-      body='<h3 class="gl-pf-title">My Login Sessions</h3>'
-        +'<p class="muted" style="margin:0 0 10px;font-size:12.5px">Concurrent Active Screens: <b>'+curSc+' / '+maxSc+'</b></p>'
-        +'<div class="gl-pf-table-wrap">'+table(['User','Shop','Device','Status'],[[esc(prof.emailid),esc(prof.displayName),esc((navigator.userAgent||'').slice(0,42)),'<span class="rco-badge rco-badge-open">Active Now</span>']])+'</div>';
+      const st=window.glScreenState||{};
+      const liveList=Array.isArray(st.screens)&&st.screens.length?st.screens:[];
+      const curSc=liveList.length||st.activeCount||1;
+      const maxSc=Math.max(1,Number(st.maxScreens)||Number(goldleafContext?.user_seats)||Number(goldleafContext?.owner_seats)||1);
+      const myScreenId=st.screenId||'';
+      const rowsHtml=liveList.length
+        ? liveList.map((sc,idx)=>{
+            const isMe=myScreenId&&sc.screen_id===myScreenId;
+            const seen=sc.last_seen_at?new Date(sc.last_seen_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'Now';
+            return [
+              esc(sc.user_email||prof.emailid),
+              (sc.app_type==='apk'?'📱 Android APK':'💻 Web')+' · '+esc(sc.device_label||'Device'),
+              esc(seen),
+              isMe
+                ? '<span class="rco-badge rco-badge-open">This Device · Active</span>'
+                : '<button type="button" style="min-height:26px;padding:2px 8px;font-size:11px;border-radius:6px;border:1px solid #dc2626;background:#fef2f2;color:#b91c1c;font-weight:700;cursor:pointer" onclick="glReleaseScreenSlot(\''+esc(sc.screen_id||'')+'\').then(()=>glClaimScreenSlot(false)).then(()=>glRenderMyProfileModal())">✕ Disconnect</button>'
+            ];
+          })
+        : [[esc(prof.emailid),esc((navigator.userAgent||'').slice(0,42)),'Now','<span class="rco-badge rco-badge-open">This Device · Active</span>']];
+      body='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px"><h3 class="gl-pf-title" style="margin:0">My Login Sessions</h3>'
+        +'<button type="button" style="min-height:30px;padding:3px 10px;font-size:11.5px;border-radius:8px" onclick="window.glClaimScreenSlot&&glClaimScreenSlot(false).then(()=>glRenderMyProfileModal())">↻ Refresh Live</button></div>'
+        +'<p class="muted" style="margin:0 0 10px;font-size:12.5px">Concurrent Active Screens: <b style="color:'+(curSc>=maxSc?'#b45309':'#059669')+'">'+curSc+' / '+maxSc+'</b></p>'
+        +'<div class="gl-pf-table-wrap">'+table(['User','Device / App','Last Active','Status / Action'],rowsHtml)+'</div>';
     }else if(window._glProfileTab==='Logout'){
       document.getElementById('glMyProfileModal')?.remove();
       try{localStorage.removeItem('gl_pin_locked_'+(goldleafContext?.shop_id||'default'));}catch(_){}

@@ -709,33 +709,42 @@ window.glOpenPrintFormatDesigner = function (initialTab = 'tag', sampleTagArg = 
 
 window.glBuildTagDesignerPrinterBarHtml = function () {
   const dp = window.goldleafDirectPrint;
+  const d = window._glTagDesignerDraft || dp?.getTagLabelConfig?.() || {};
   const allP = glCollectAllPrinters(window._glLastDetectedPrinters || []);
   const tagPrinters = allP.filter(p => p.channel === 'bluetooth' || p.channel === 'usb');
   const sr = typeof window.glGetEffectiveSizeRoutes === 'function' ? window.glGetEffectiveSizeRoutes() : {};
   const tagR = sr['Tag'] || null;
   const btSt = dp?.bluetoothStatus?.() || { connected: false, name: '' };
   const hasNativeBt = !!dp?.hasNativeBluetooth?.();
-  const activeLabel = tagR
-    ? ('🟢 ' + esc(tagR.printerName) + ' (' + esc(String(tagR.channel || '').toUpperCase()) + (tagR.port ? ' · ' + esc(tagR.port) : '') + ')')
-    : (btSt.connected ? ('🟢 ' + esc(btSt.name) + ' (BLE)') : '⚠️ No Portable Tag Printer Selected');
-  const selVal = tagR ? (tagR.printerName + '||' + (tagR.channel || 'bluetooth') + '||' + (tagR.port || '')) : '';
-  return '<div class="gl-td-card" style="border-color:#0f4c32;background:linear-gradient(135deg,#f1fbf6,#faf7ef)">'
+  const activeName = d.lockedPrinterName || tagR?.printerName || (btSt.connected ? btSt.name : '');
+  const activeCh = d.lockedPrinterChannel || tagR?.channel || (btSt.connected ? 'bluetooth' : '');
+  const activePort = d.lockedPrinterPort || tagR?.port || '';
+  const activeLabel = activeName
+    ? ((d.lockToPrinter ? '🔒 LOCKED: ' : '🟢 ') + esc(activeName) + ' (' + esc(String(activeCh || 'BT').toUpperCase()) + (activePort ? ' · ' + esc(activePort) : '') + ')')
+    : '⚠️ No Portable Tag Printer Selected';
+  const selVal = activeName ? (activeName + '||' + (activeCh || 'bluetooth') + '||' + (activePort || '')) : '';
+  return '<div class="gl-td-card" style="border-color:' + (d.lockToPrinter ? '#d4af37' : '#0f4c32') + ';background:linear-gradient(135deg,#f1fbf6,#faf7ef)">'
     + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
-    + '<h4 style="margin:0">0. Portable Tag Printer Connection (Bluetooth / USB)</h4>'
-    + '<span style="font-size:11.3px;font-weight:800;color:' + (tagR || btSt.connected ? '#15803d' : '#b45309') + '">' + activeLabel + '</span>'
+    + '<h4 style="margin:0">0. Tag Printer Connection &amp; Exclusive Lock</h4>'
+    + '<span style="font-size:11.2px;font-weight:800;color:' + (d.lockToPrinter ? '#92400e' : (activeName ? '#15803d' : '#b45309')) + '">' + activeLabel + '</span>'
     + '</div>'
-    + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:7px">'
     + '<select id="glTdPrinterSel" onchange="glTagDesignerPickPrinter(this.value)" style="flex:1 1 200px;min-height:34px;height:34px;padding:4px 8px;border-radius:8px;border:1px solid var(--line,#d6cfc0);font-size:12px">'
-    + '<option value="">— Select Paired Bluetooth / USB Portable Printer —</option>'
+    + '<option value="">— Select Paired Bluetooth / USB Tag Printer —</option>'
     + tagPrinters.map(p => {
         const val = p.name + '||' + p.channel + '||' + (p.port || '');
-        const isSel = selVal === val || (tagR && tagR.printerName === p.name);
+        const isSel = selVal === val || (activeName && activeName === p.name);
         return '<option value="' + esc(val) + '" ' + (isSel ? 'selected' : '') + '>' + (p.channel === 'bluetooth' ? '📶 ' : '🔌 ') + esc(p.name) + (p.port ? ' (' + esc(p.port) + ')' : '') + (p.online ? ' · Online' : '') + '</option>';
       }).join('')
     + '</select>'
     + '<button type="button" class="primary" onclick="glTagDesignerScanBluetooth()" style="min-height:34px;padding:4px 11px;font-size:12px;font-weight:750;border-radius:8px">📶 Scan &amp; Pair BT</button>'
     + (hasNativeBt ? '<button type="button" onclick="window.GoldleafBluetooth&&GoldleafBluetooth.openBluetoothSettings()" style="min-height:34px;padding:4px 9px;font-size:11.5px;border-radius:8px">⚙ Phone BT</button>' : '')
-    + '</div></div>';
+    + '</div>'
+    + '<label class="gl-td-chk" style="background:rgba(15,76,50,.06);border-color:' + (d.lockToPrinter ? '#d4af37' : '#d6cfc0') + ';justify-content:space-between">'
+    + '<span style="font-size:11.5px;font-weight:750">🔒 Print Tags <b>EXCLUSIVELY</b> on this selected printer &amp; format only (never fallback to other printers)</span>'
+    + '<input type="checkbox" id="glTdLockPrinterChk" ' + (d.lockToPrinter ? 'checked' : '') + ' onchange="glTagDesignerTogglePrinterLock(this.checked)">'
+    + '</label>'
+    + '</div>';
 };
 
 window.glRenderPrintFormatDesignerModal = function () {
@@ -751,22 +760,38 @@ window.glRenderPrintFormatDesignerModal = function () {
   const savedTagProfiles = Array.isArray(curPdf.savedTagProfiles) ? curPdf.savedTagProfiles : [];
   const savedBillPresets = Array.isArray(curPdf.savedPresets) ? curPdf.savedPresets : [];
   const cols = Number(d.columns) || 1;
-  const totalRollW = Number((Number(d.widthMm || 50) * cols + (cols > 1 ? Number(d.columnGapMm ?? 2) * (cols - 1) : 0)).toFixed(1));
+  const rollW = Number(d.rollWidthMm || 58);
+  const mLeft = Number(d.marginLeftMm ?? 0);
+  const mRight = Number(d.marginRightMm ?? 0);
+  const cGap = cols > 1 ? Number(d.columnGapMm ?? 2) : 0;
+  const totalRollW = Number((mLeft + Number(d.widthMm || 50) * cols + cGap * (cols - 1) + mRight).toFixed(1));
 
-  document.getElementById('glTagDesignerModal')?.remove();
+  const existingModal = document.getElementById('glTagDesignerModal');
 
   const tagBodyHtml = '<div class="gl-td-grid">'
     + '<div>'
     + '<div id="glTdPrinterBarWrap">' + window.glBuildTagDesignerPrinterBarHtml() + '</div>'
-    // Card 1: Single vs Side-by-Side + Label Size & Protocol
-    + '<div class="gl-td-card"><h4>1. Single / Side-by-Side Layout, Size &amp; Universal Protocol</h4>'
-    + '<div class="gl-td-pills" style="margin-bottom:8px">'
-    + [[1, '▭ Single Label (1 / Row)'], [2, '▭▭ Side-by-Side (2 / Row)'], [3, '▭▭▭ Triple (3 / Row)']].map(([n, lbl]) =>
-        '<button type="button" class="gl-td-pill ' + (cols === n ? 'is-on' : '') + '" onclick="glTagDesignerSetCols(' + n + ')">' + lbl + '</button>'
+    // Card 1: QR / Barcode Choice FIRST + Roll Width (58mm/80mm) + Single/Double/Triple + Tail Tags + Outer Margins & Middle Gap + Continuous Lot Batch
+    + '<div class="gl-td-card"><h4>1. Code Type (QR / Barcode First), Roll Width (58mm), Tail Tags &amp; Margins</h4>'
+    + '<div style="margin-bottom:8px"><small class="muted" style="font-size:11px;font-weight:750;display:block;margin-bottom:4px">1st Choose Universal Code Type (QR / 1D Barcode):</small><div class="gl-td-pills" data-pill-group="codeType">'
+    + [['qr', '▣ QR Code'], ['barcode', '║║ 1D Barcode'], ['both', '▣+║ QR + Barcode'], ['none', 'Aa Text Only']].map(([v, lbl]) =>
+        '<button type="button" data-ct="' + v + '" class="gl-td-pill ' + ((d.codeType || 'qr') === v ? 'is-on' : '') + '" onclick="glTagDesignerPillSelect(\'codeType\',\'' + v + '\',this)">' + lbl + '</button>'
+      ).join('')
+    + '</div></div>'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:8px">'
+    + '<div class="gl-td-pills" data-pill-group="columns">'
+    + [[1, '▭ Single (1/Row)'], [2, '▭▭ Double (2/Row)'], [3, '▭▭▭ Triple (3/Row)']].map(([n, lbl]) =>
+        '<button type="button" data-cols="' + n + '" class="gl-td-pill ' + (cols === n ? 'is-on' : '') + '" onclick="glTagDesignerSetCols(' + n + ',this)">' + lbl + '</button>'
       ).join('')
     + '</div>'
+    + '<div class="gl-td-pills" data-pill-group="rollWidthMm">'
+    + [[58, '58mm Roll'], [80, '80mm Roll'], [104, '104mm']].map(([rw, lbl]) =>
+        '<button type="button" data-rw="' + rw + '" class="gl-td-pill ' + (Math.round(rollW) === rw ? 'is-on' : '') + '" onclick="glTagDesignerSetRollWidth(' + rw + ',this)">' + lbl + '</button>'
+      ).join('')
+    + '</div>'
+    + '</div>'
     + '<div class="gl-td-row">'
-    + '<label class="gl-td-f"><span>Label Size Preset (17 Built-in)</span><select id="glTdPreset" onchange="glTagDesignerPresetChanged(this.value)">'
+    + '<label class="gl-td-f"><span>Label &amp; Jewellery Tail Tag Presets (' + presets.length + ')</span><select id="glTdPreset" onchange="glTagDesignerPresetChanged(this.value)">'
     + presets.map(p => '<option value="' + esc(p.id) + '" ' + (d.preset === p.id ? 'selected' : '') + '>' + esc(p.label) + '</option>').join('')
     + '<option value="custom" ' + (d.preset === 'custom' ? 'selected' : '') + '>Custom Size (W × H mm)</option>'
     + '</select></label>'
@@ -780,20 +805,31 @@ window.glRenderPrintFormatDesignerModal = function () {
     + '</select></label>'
     + '</div>'
     + '<div class="gl-td-row-3">'
-    + '<label class="gl-td-f"><span>Single Width (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'widthMm\',-1,true)">−</button><input id="glTdW" type="number" min="15" max="100" value="' + esc(d.widthMm) + '" oninput="glTagDesignerUpdate(\'widthMm\',this.value,true)"><button type="button" onclick="glTagDesignerNudge(\'widthMm\',1,true)">+</button></div></label>'
-    + '<label class="gl-td-f"><span>Single Height (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'heightMm\',-1,true)">−</button><input id="glTdH" type="number" min="10" max="100" value="' + esc(d.heightMm) + '" oninput="glTagDesignerUpdate(\'heightMm\',this.value,true)"><button type="button" onclick="glTagDesignerNudge(\'heightMm\',1,true)">+</button></div></label>'
-    + '<label class="gl-td-f"><span>' + (cols > 1 ? 'Side Gap (mm)' : 'Tag Shape') + '</span>'
-    + (cols > 1
-        ? '<input id="glTdColGap" type="number" min="0" max="10" step="0.5" value="' + esc(d.columnGapMm ?? 2) + '" oninput="glTagDesignerUpdate(\'columnGapMm\',this.value)">'
-        : '<select id="glTdLayout" onchange="glTagDesignerUpdate(\'layout\',this.value)"><option value="auto" ' + (d.layout === 'auto' ? 'selected' : '') + '>Auto</option><option value="standard" ' + (d.layout === 'standard' ? 'selected' : '') + '>Standard Box</option><option value="dumbbell" ' + (d.layout === 'dumbbell' ? 'selected' : '') + '>Jewellery Rat-Tail (Fold)</option></select>')
-    + '</label>'
+    + '<label class="gl-td-f"><span>Single Width (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'widthMm\',-1,true)">−</button><input id="glTdW" type="number" min="15" max="100" step="0.5" value="' + esc(d.widthMm) + '" oninput="glTagDesignerUpdate(\'widthMm\',this.value,true)"><button type="button" onclick="glTagDesignerNudge(\'widthMm\',1,true)">+</button></div></label>'
+    + '<label class="gl-td-f"><span>Single Height (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'heightMm\',-1,true)">−</button><input id="glTdH" type="number" min="10" max="100" step="0.5" value="' + esc(d.heightMm) + '" oninput="glTagDesignerUpdate(\'heightMm\',this.value,true)"><button type="button" onclick="glTagDesignerNudge(\'heightMm\',1,true)">+</button></div></label>'
+    + '<label class="gl-td-f"><span>Roll / Paper Width (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'rollWidthMm\',-1)">−</button><input id="glTdRollW" type="number" min="20" max="110" step="1" value="' + esc(rollW) + '" oninput="glTagDesignerUpdate(\'rollWidthMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'rollWidthMm\',1)">+</button></div></label>'
     + '</div>'
-    + '<div id="glTdRollNote" style="font-size:11.2px;font-weight:750;margin:-2px 0 8px;padding:5px 8px;border-radius:7px;background:rgba(15,76,50,.08);color:#0f4c32">'
-    + '📏 Total Row Width: <b>' + totalRollW + ' mm × ' + esc(d.heightMm) + ' mm</b>'
-    + (cols > 1 ? (' (' + cols + ' labels × ' + esc(d.widthMm) + 'mm + ' + esc(d.columnGapMm ?? 2) + 'mm gap)') : ' (1 label / row)')
-    + (totalRollW > 58 ? ' · 3"/4" Label Printer' : ' · Fits 58mm Portable Printer!')
+    + '<div class="gl-td-row-3">'
+    + '<label class="gl-td-f"><span>⬅ Left Margin (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'marginLeftMm\',-0.5)">−</button><input id="glTdML" type="number" min="0" max="20" step="0.5" value="' + esc(mLeft) + '" oninput="glTagDesignerUpdate(\'marginLeftMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'marginLeftMm\',0.5)">+</button></div></label>'
+    + '<label class="gl-td-f"><span>⬌ Middle Gap (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'columnGapMm\',-0.5)">−</button><input id="glTdColGap" type="number" min="0" max="15" step="0.5" value="' + esc(d.columnGapMm ?? 2) + '" oninput="glTagDesignerUpdate(\'columnGapMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'columnGapMm\',0.5)">+</button></div></label>'
+    + '<label class="gl-td-f"><span>➡ Right Margin (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'marginRightMm\',-0.5)">−</button><input id="glTdMR" type="number" min="0" max="20" step="0.5" value="' + esc(mRight) + '" oninput="glTagDesignerUpdate(\'marginRightMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'marginRightMm\',0.5)">+</button></div></label>'
     + '</div>'
-    + (cols > 1 ? '<label class="gl-td-chk" style="margin-bottom:8px"><input type="checkbox" ' + (d.singleTagFillRow ? 'checked' : '') + ' onchange="glTagDesignerUpdate(\'singleTagFillRow\',this.checked)"><span>When printing 1 tag, print ' + cols + ' identical copies side-by-side (zero wasted sticker)</span></label>' : '')
+    + '<div class="gl-td-row">'
+    + '<label class="gl-td-f"><span>⬆ Top Margin (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'marginTopMm\',-0.5)">−</button><input id="glTdMT" type="number" min="0" max="15" step="0.5" value="' + esc(d.marginTopMm ?? 0) + '" oninput="glTagDesignerUpdate(\'marginTopMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'marginTopMm\',0.5)">+</button></div></label>'
+    + '<label class="gl-td-f"><span>⬇ Bottom Margin (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'marginBottomMm\',-0.5)">−</button><input id="glTdMB" type="number" min="0" max="15" step="0.5" value="' + esc(d.marginBottomMm ?? 0) + '" oninput="glTagDesignerUpdate(\'marginBottomMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'marginBottomMm\',0.5)">+</button></div></label>'
+    + '</div>'
+    + '<div id="glTdRollNote" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11.1px;font-weight:750;margin:-2px 0 8px;padding:6px 8px;border-radius:8px;background:rgba(15,76,50,.08);color:#0f4c32">'
+    + '<span id="glTdRollNoteTxt">📏 Total Row: <b>' + totalRollW + ' mm × ' + esc(d.heightMm) + ' mm</b> / ' + rollW + 'mm Roll</span>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoFitRoll()" style="min-height:24px;padding:2px 8px;font-size:10.8px">⚡ Auto-Fit to ' + rollW + 'mm</button>'
+    + '</div>'
+    + '<div class="gl-td-row-3">'
+    + '<label class="gl-td-f"><span>Tag Shape / Folding Tail</span><select id="glTdLayout" onchange="glTagDesignerUpdate(\'layout\',this.value)"><option value="auto" ' + (d.layout === 'auto' ? 'selected' : '') + '>Auto Detect</option><option value="standard" ' + (d.layout === 'standard' ? 'selected' : '') + '>Standard Sticker Box</option><option value="dumbbell" ' + (d.layout === 'dumbbell' ? 'selected' : '') + '>💍 Rat-Tail / Butterfly Fold</option></select></label>'
+    + '<label class="gl-td-f"><span>Lot Batch Copies / Tag</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'copiesPerTag\',-1)">−</button><input id="glTdCopies" type="number" min="1" max="10" value="' + esc(d.copiesPerTag || 1) + '" oninput="glTagDesignerUpdate(\'copiesPerTag\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'copiesPerTag\',1)">+</button></div></label>'
+    + '<label class="gl-td-f"><span>Skip 1st Row Slots</span><select id="glTdStartCol" onchange="glTagDesignerUpdate(\'startColOffset\',this.value)"><option value="0" ' + ((Number(d.startColOffset) || 0) === 0 ? 'selected' : '') + '>0 (Start Left)</option><option value="1" ' + (Number(d.startColOffset) === 1 ? 'selected' : '') + '>Skip 1 Slot</option><option value="2" ' + (Number(d.startColOffset) === 2 ? 'selected' : '') + '>Skip 2 Slots</option></select></label>'
+    + '</div>'
+    + '<div id="glTdSingleFillWrap" style="display:' + (cols > 1 ? 'block' : 'none') + ';margin-bottom:8px">'
+    + '<label class="gl-td-chk"><input id="glTdSingleFillChk" type="checkbox" ' + (d.singleTagFillRow ? 'checked' : '') + ' onchange="glTagDesignerUpdate(\'singleTagFillRow\',this.checked)"><span id="glTdSingleFillLbl">When printing 1 single tag, fill ' + cols + ' copies side-by-side (Continuous Lot batches auto-pair sequentially!)</span></label>'
+    + '</div>'
     + '<div class="gl-td-row-3">'
     + '<label class="gl-td-f"><span>Paper / Media</span><select id="glTdMedia" onchange="glTagDesignerUpdate(\'mediaType\',this.value)">'
     + '<option value="gap" ' + (d.mediaType === 'gap' ? 'selected' : '') + '>Gap Sticker Roll</option>'
@@ -812,32 +848,44 @@ window.glRenderPrintFormatDesignerModal = function () {
     + '</div>'
     + '</div>'
 
-    // Card 2: Pro Fonts, Bold/Style, QR/Barcode, Lines & Borders, Overall Zoom
-    + '<div class="gl-td-card"><h4>2. Fonts, Bold Style, QR / Barcode, Lines &amp; Zoom</h4>'
+    // Card 2: Universal Thermal Fonts, Barcode Alignment, Lines & Borders
+    + '<div class="gl-td-card"><h4>2. Universal Thermal Fonts, Barcode Align, Tag Placement &amp; Lines</h4>'
     + '<div class="gl-td-row">'
-    + '<label class="gl-td-f"><span>Font Family</span><select id="glTdFontFam" onchange="glTagDesignerUpdate(\'fontFamily\',this.value)">'
+    + '<label class="gl-td-f"><span>Simple Universal Thermal Font</span><select id="glTdFontFam" onchange="glTagDesignerUpdate(\'fontFamily\',this.value)">'
     + fonts.map(fn => '<option value="' + esc(fn.id) + '" ' + (d.fontFamily === fn.id ? 'selected' : '') + '>' + esc(fn.label) + '</option>').join('')
     + '</select></label>'
-    + '<label class="gl-td-f"><span>Text Alignment</span><div class="gl-td-pills">'
+    + '<label class="gl-td-f"><span>Text Alignment</span><div class="gl-td-pills" data-pill-group="textAlign">'
     + [['left', '⬅ Left'], ['center', '⬌ Center'], ['right', '➡ Right']].map(([v, lbl]) =>
-        '<button type="button" class="gl-td-pill ' + ((d.textAlign || 'left') === v ? 'is-on' : '') + '" onclick="glTagDesignerUpdate(\'textAlign\',\'' + v + '\');glRenderPrintFormatDesignerModal()">' + lbl + '</button>'
+        '<button type="button" class="gl-td-pill ' + ((d.textAlign || 'left') === v ? 'is-on' : '') + '" onclick="glTagDesignerPillSelect(\'textAlign\',\'' + v + '\',this)">' + lbl + '</button>'
       ).join('')
     + '</div></label>'
     + '</div>'
     + '<div class="gl-td-pills" style="margin-bottom:8px">'
-    + '<button type="button" class="gl-td-pill ' + (d.boldAll ? 'is-on' : '') + '" onclick="glTagDesignerUpdate(\'boldAll\',' + (!d.boldAll) + ');glRenderPrintFormatDesignerModal()"><b>B</b> All Bold</button>'
-    + '<button type="button" class="gl-td-pill ' + (d.italic ? 'is-on' : '') + '" onclick="glTagDesignerUpdate(\'italic\',' + (!d.italic) + ');glRenderPrintFormatDesignerModal()"><i>I</i> Italic</button>'
-    + '<button type="button" class="gl-td-pill ' + (d.uppercase ? 'is-on' : '') + '" onclick="glTagDesignerUpdate(\'uppercase\',' + (!d.uppercase) + ');glRenderPrintFormatDesignerModal()">AA UPPERCASE</button>'
+    + '<button type="button" class="gl-td-pill ' + (d.boldAll ? 'is-on' : '') + '" onclick="glTagDesignerPillToggle(\'boldAll\',this)"><b>B</b> All Bold</button>'
+    + '<button type="button" class="gl-td-pill ' + (d.italic ? 'is-on' : '') + '" onclick="glTagDesignerPillToggle(\'italic\',this)"><i>I</i> Italic</button>'
+    + '<button type="button" class="gl-td-pill ' + (d.uppercase ? 'is-on' : '') + '" onclick="glTagDesignerPillToggle(\'uppercase\',this)">AA UPPERCASE</button>'
     + '</div>'
-    + '<div style="margin-bottom:8px"><small class="muted" style="font-size:11px;font-weight:700;display:block;margin-bottom:4px">Code Type (QR / 1D Barcode):</small><div class="gl-td-pills">'
-    + [['qr', '▣ QR Code'], ['barcode', '║║ 1D Barcode'], ['both', '▣+║ Both'], ['none', 'Aa Text Only']].map(([v, lbl]) =>
-        '<button type="button" class="gl-td-pill ' + ((d.codeType || 'qr') === v ? 'is-on' : '') + '" onclick="glTagDesignerUpdate(\'codeType\',\'' + v + '\');glRenderPrintFormatDesignerModal()">' + lbl + '</button>'
-      ).join('')
-    + '</div></div>'
     + '<div class="gl-td-row-3">'
     + '<label class="gl-td-f"><span>QR Position</span><select onchange="glTagDesignerUpdate(\'codePos\',this.value)">'
     + '<option value="left" ' + ((d.codePos || 'left') === 'left' ? 'selected' : '') + '>Left Side</option>'
     + '<option value="right" ' + (d.codePos === 'right' ? 'selected' : '') + '>Right Side</option>'
+    + '</select></label>'
+    + '<label class="gl-td-f"><span>Barcode Align</span><select onchange="glTagDesignerUpdate(\'barcodeAlign\',this.value)">'
+    + '<option value="left" ' + (d.barcodeAlign === 'left' ? 'selected' : '') + '>⬅ Left</option>'
+    + '<option value="center" ' + ((d.barcodeAlign || 'center') === 'center' ? 'selected' : '') + '>⬌ Center</option>'
+    + '<option value="right" ' + (d.barcodeAlign === 'right' ? 'selected' : '') + '>➡ Right</option>'
+    + '</select></label>'
+    + '<label class="gl-td-f"><span>Barcode Pos</span><select onchange="glTagDesignerUpdate(\'barcodePos\',this.value)">'
+    + '<option value="bottom" ' + ((d.barcodePos || 'bottom') === 'bottom' ? 'selected' : '') + '>⬇ Bottom</option>'
+    + '<option value="top" ' + (d.barcodePos === 'top' ? 'selected' : '') + '>⬆ Top</option>'
+    + '</select></label>'
+    + '</div>'
+    + '<div class="gl-td-row-3">'
+    + '<label class="gl-td-f"><span>Tag Code Placement</span><select onchange="glTagDesignerUpdate(\'tagCodePos\',this.value)">'
+    + '<option value="header" ' + ((d.tagCodePos || 'header') === 'header' ? 'selected' : '') + '>Header Top-Right</option>'
+    + '<option value="above-product" ' + (d.tagCodePos === 'above-product' ? 'selected' : '') + '>Attached Above Product</option>'
+    + '<option value="below-barcode" ' + (d.tagCodePos === 'below-barcode' ? 'selected' : '') + '>Under 1D Barcode</option>'
+    + '<option value="below-qr" ' + (d.tagCodePos === 'below-qr' ? 'selected' : '') + '>Under QR Code</option>'
     + '</select></label>'
     + '<label class="gl-td-f"><span>QR / Barcode Size (' + esc(d.codeScale || 100) + '%)</span><input type="range" min="60" max="130" step="5" value="' + esc(d.codeScale || 100) + '" oninput="glTagDesignerUpdate(\'codeScale\',this.value);this.previousElementSibling.textContent=\'QR / Barcode Size (\'+this.value+\'%)\'"></label>'
     + '<label class="gl-td-f"><span>Line Spacing</span><select onchange="glTagDesignerUpdate(\'lineSpacing\',this.value)">'
@@ -865,10 +913,20 @@ window.glRenderPrintFormatDesignerModal = function () {
     + '</div>'
     + '</div>'
 
-    // Card 3: Fields & Custom Labels & Cloud Profiles
-    + '<div class="gl-td-card"><h4>3. Choose Fields Inside Label &amp; Editable Prefixes</h4>'
-    + '<div class="gl-td-chk-grid">'
-    + fieldDefs.map(fd => '<label class="gl-td-chk"><input type="checkbox" ' + (d.fields?.[fd.key] ? 'checked' : '') + ' onchange="glTagDesignerToggleField(\'' + fd.key + '\',this.checked)"><span>' + esc(fd.label) + '</span></label>').join('')
+    // Card 3: Fields (Click ✎ on ANY field to resize & drag it immediately!) & Custom Prefixes
+    + '<div class="gl-td-card">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:7px">'
+    + '<h4 style="margin:0">3. Choose Fields (Click ✎ to Resize &amp; Drag Any Field)</h4>'
+    + '<div class="gl-td-pills">'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerEditField(\'qr\')" style="min-height:24px;padding:2px 7px;font-size:10.6px">▣ QR ✎</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerEditField(\'barcode\')" style="min-height:24px;padding:2px 7px;font-size:10.6px">║║ Barcode ✎</button>'
+    + '</div>'
+    + '</div>'
+    + '<div class="gl-td-chk-grid" id="glTdFieldGrid">'
+    + fieldDefs.map(fd => '<div class="gl-td-chk" data-field-chip="' + fd.key + '" style="justify-content:space-between;padding:4px 6px">'
+        + '<label style="display:flex;align-items:center;gap:5px;flex:1;min-width:0;cursor:pointer;margin:0"><input type="checkbox" id="glTdChk_' + fd.key + '" ' + (d.fields?.[fd.key] ? 'checked' : '') + ' onchange="glTagDesignerToggleField(\'' + fd.key + '\',this.checked)"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(fd.label) + '</span></label>'
+        + '<button type="button" onclick="glTagDesignerEditField(\'' + fd.key + '\')" title="Resize &amp; drag ' + esc(fd.label) + ' on preview" style="border:1px solid var(--line,#d6cfc0);background:rgba(15,76,50,.08);color:#0f4c32;border-radius:6px;padding:1px 5px;font-size:10.5px;font-weight:800;cursor:pointer;flex:0 0 auto">✎</button>'
+        + '</div>').join('')
     + '</div>'
     + '<div class="gl-td-row-3" style="margin-top:8px">'
     + '<label class="gl-td-f"><span>Gross Wt Prefix</span><input type="text" maxlength="10" value="' + esc(d.prefixGw ?? 'GW:') + '" oninput="glTagDesignerUpdate(\'prefixGw\',this.value)"></label>'
@@ -882,12 +940,52 @@ window.glRenderPrintFormatDesignerModal = function () {
     + '</div>'
     + '</div>'
 
-    // Right Column: Sticky Live Preview + Post-Print Zoom + Sample Picker + Saved Cloud Roll Profiles
+    // Right Column: Sticky Interactive Live Preview + Drag-and-Drop Alignment + Post-Print Zoom + Saved Profiles
     + '<div class="gl-td-sticky">'
-    + '<div class="gl-td-card"><h4>Live 1:1 Thermal Row Preview</h4>'
+    + '<div class="gl-td-card">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:7px">'
+    + '<h4 style="margin:0">Live 1:1 Interactive Preview</h4>'
+    + '<button type="button" id="glTdFreeToggleBtn" class="gl-td-pill ' + (d.freeLayout ? 'is-on' : '') + '" onclick="glTagDesignerToggleFreeMode(this)" style="min-height:26px;padding:2px 9px;font-size:11px">' + (d.freeLayout ? '✋ Drag Mode ON' : '✋ Enable Free Drag') + '</button>'
+    + '</div>'
     + '<div class="gl-td-preview-box">'
-    + '<canvas id="glTagDesignerCanvas"></canvas>'
+    + '<canvas id="glTagDesignerCanvas" style="touch-action:none;cursor:' + (d.freeLayout ? 'grab' : 'pointer') + '"></canvas>'
     + '<div id="glTagDesignerMeta" class="muted" style="font-size:11.3px;font-weight:750"></div>'
+    + '</div>'
+    + '<div id="glTdFreeInspector" style="display:block;margin-top:8px;padding:8px 9px;border-radius:9px;background:#fffdf4;border:1.5px solid #d4af37">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;flex-wrap:wrap">'
+    + '<b style="font-size:11.3px;color:#0f4c32">🎯 Tap/Drag on Preview or Enter X/Y/Size:</b>'
+    + '<span id="glTdSelDimBadge" style="font-size:10.5px;font-weight:800;padding:2px 6px;border-radius:6px;background:#fef3c7;color:#92400e">Tap any field or ✎</span>'
+    + '</div>'
+    + '<div style="display:flex;gap:5px;margin-bottom:6px;align-items:center">'
+    + '<select id="glTdFreeElSel" onchange="glTagDesignerSelectEl(this.value)" style="flex:1;min-height:30px;height:30px;padding:2px 7px;border-radius:7px;border:1px solid #d6cfc0;font-size:11.8px"></select>'
+    + '<button type="button" onclick="glTagDesignerResetFreePos()" style="min-height:30px;padding:2px 8px;font-size:11px;border-radius:7px" title="Reset all positions">↺ Reset</button>'
+    + '</div>'
+    + '<div class="gl-td-row-3" style="margin-bottom:6px">'
+    + '<label class="gl-td-f"><span>X Pos (mm)</span><input id="glTdElXmm" type="number" step="0.5" min="0" max="100" value="1.5" oninput="glTagDesignerSetElXY(\'x\',this.value)"></label>'
+    + '<label class="gl-td-f"><span>Y Pos (mm)</span><input id="glTdElYmm" type="number" step="0.5" min="0" max="100" value="1.0" oninput="glTagDesignerSetElXY(\'y\',this.value)"></label>'
+    + '<label class="gl-td-f"><span>Size (%)</span><input id="glTdElSizeNum" type="number" step="5" min="55" max="180" value="100" oninput="glTagDesignerSetElSize(this.value)"></label>'
+    + '</div>'
+    + '<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;padding:4px 7px;border-radius:7px;background:rgba(15,76,50,.06)">'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerScaleEl(-10)" style="min-height:24px;padding:1px 7px;font-size:11px">A−</button>'
+    + '<input id="glTdElSizeSlider" type="range" min="55" max="180" step="5" value="100" style="flex:1;min-width:60px" oninput="glTagDesignerSetElSize(this.value)">'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerScaleEl(10)" style="min-height:24px;padding:1px 7px;font-size:11px">A+</button>'
+    + '<b id="glTdElSizeVal" style="font-size:10.8px;min-width:34px;text-align:right;color:#0f4c32">100%</b>'
+    + '</div>'
+    + '<div class="gl-td-pills" style="margin-bottom:5px">'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerMoveEl(-0.5,0)" style="min-height:26px;padding:2px 8px">←</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerMoveEl(0,-0.5)" style="min-height:26px;padding:2px 8px">↑</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerMoveEl(0,0.5)" style="min-height:26px;padding:2px 8px">↓</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerMoveEl(0.5,0)" style="min-height:26px;padding:2px 8px">→</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAlignEl(\'left\')" style="min-height:26px;padding:2px 7px;font-size:10.8px">⬅ L</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAlignEl(\'center\')" style="min-height:26px;padding:2px 7px;font-size:10.8px">⬌ C</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAlignEl(\'right\')" style="min-height:26px;padding:2px 7px;font-size:10.8px">➡ R</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAlignEl(\'top\')" style="min-height:26px;padding:2px 7px;font-size:10.8px">⬆ Top</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAlignEl(\'bottom\')" style="min-height:26px;padding:2px 7px;font-size:10.8px">⬇ Bot</button>'
+    + '</div>'
+    + '<div class="gl-td-pills">'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerToggleElBold()" style="min-height:26px;padding:2px 8px;font-size:11px"><b>B</b> Bold</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerSnapAboveProduct()" style="min-height:26px;padding:2px 8px;font-size:10.8px" title="Attach Tag Code directly above Product name">📎 Tag Above Product</button>'
+    + '</div>'
     + '</div>'
     + '<div style="margin-top:9px;padding:8px 9px;border-radius:9px;background:var(--white,#fff);border:1px solid var(--line,#ddd4c3)">'
     + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px"><b style="font-size:11.5px">🔍 Overall Label Size Zoom (Post-Print Adjust)</b><b id="glTdZoomVal" style="font-size:11.5px;color:#0f4c32">' + esc(d.contentScale || 100) + '%</b></div>'
@@ -925,15 +1023,15 @@ window.glRenderPrintFormatDesignerModal = function () {
     + '<button type="button" class="primary" onclick="glTagDesignerSaveCloud()">☁️ Save Label Setup to Cloud</button>'
     + '</div>';
 
-  // TAB 2: A4 / A5 / 80mm / 58mm Print Format Designer
+  // TAB 2: A4 / A5 / 80mm / 58mm Print Format Designer (Universal Clean Thermal & Invoice Fonts Only)
   const billFonts = [
-    ['Segoe UI, Arial, sans-serif', 'Segoe / Inter Sans (Modern Clean)'],
-    ['Arial, Helvetica, sans-serif', 'Arial (Universal Crisp)'],
-    ['Georgia, "Times New Roman", serif', 'Georgia Serif (Royal Jewellery)'],
-    ['"Times New Roman", serif', 'Times New Roman (Classic Legal)'],
-    ['Consolas, monospace', 'Consolas Mono (Thermal / Tabular)'],
-    ['Verdana, Geneva, sans-serif', 'Verdana (Wide Readable)'],
-    ['"Trebuchet MS", sans-serif', 'Trebuchet MS (Compact Stylish)']
+    ['Arial, Helvetica, sans-serif', 'Universal Invoice Sans (A4 / A5 Standard)'],
+    ['Consolas, "Lucida Console", monospace', 'POS Thermal Mono Font A (80mm / 58mm Standard)'],
+    ['"Lucida Console", Consolas, monospace', 'POS Thermal Mono Font B (Compact Thermal)'],
+    ['"Segoe UI", Arial, sans-serif', 'Modern Clean Sans (A4 / A5)'],
+    ['Tahoma, "Segoe UI", sans-serif', 'Compact Tabular Sans (A5 / Small POS)'],
+    ['"Arial Narrow", Arial, sans-serif', 'Condensed Thermal / Narrow Bill'],
+    ['Verdana, Geneva, sans-serif', 'Wide Clear Invoice Sans']
   ];
   const billColors = [['#0f4c32', 'Emerald'], ['#92400e', 'Royal Gold'], ['#1e3a8a', 'Navy'], ['#7f1d1d', 'Burgundy'], ['#111111', 'Pure Black']];
   const billFormats = [
@@ -948,27 +1046,28 @@ window.glRenderPrintFormatDesignerModal = function () {
     + '<div>'
     + '<div class="gl-td-card"><h4>1. Paper Format &amp; Visual Style (A4 · A5 · 80mm · 58mm)</h4>'
     + '<div class="gl-td-pills" style="margin-bottom:9px">'
-    + billFormats.map(([id, lbl]) => '<button type="button" class="gl-td-pill ' + ((b.paperFormat || 'classic') === id ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'paperFormat\',\'' + id + '\');glRenderPrintFormatDesignerModal()">' + lbl + '</button>').join('')
+    + billFormats.map(([id, lbl]) => '<button type="button" class="gl-td-pill ' + ((b.paperFormat || 'classic') === id ? 'is-on' : '') + '" onclick="glBillDesignerPillPick(\'paperFormat\',\'' + id + '\',this,\'' + esc(lbl) + '\')">' + lbl + '</button>').join('')
     + '</div>'
     + '<div class="gl-td-row">'
     + '<label class="gl-td-f"><span>Bill Font Family</span><select onchange="glBillDesignerUpdate(\'fontFamily\',this.value)">'
     + billFonts.map(([v, lbl]) => '<option value="' + esc(v) + '" ' + (b.fontFamily === v ? 'selected' : '') + '>' + esc(lbl) + '</option>').join('')
     + '</select></label>'
     + '<label class="gl-td-f"><span>Header Alignment</span><div class="gl-td-pills">'
-    + [['left', '⬅ Left'], ['center', '⬌ Center'], ['right', '➡ Right']].map(([v, lbl]) => '<button type="button" class="gl-td-pill ' + ((b.headerAlign || 'left') === v ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'headerAlign\',\'' + v + '\');glRenderPrintFormatDesignerModal()">' + lbl + '</button>').join('')
+    + [['left', '⬅ Left'], ['center', '⬌ Center'], ['right', '➡ Right']].map(([v, lbl]) => '<button type="button" class="gl-td-pill ' + ((b.headerAlign || 'left') === v ? 'is-on' : '') + '" onclick="glBillDesignerPillPick(\'headerAlign\',\'' + v + '\',this)">' + lbl + '</button>').join('')
     + '</div></label>'
     + '</div>'
-    + '<div class="gl-td-row">'
-    + '<label class="gl-td-f"><span>Overall Font Zoom (' + esc(b.fontScale || 100) + '%)</span><input type="range" min="75" max="125" step="5" value="' + esc(b.fontScale || 100) + '" oninput="glBillDesignerUpdate(\'fontScale\',this.value);this.previousElementSibling.textContent=\'Overall Font Zoom (\'+this.value+\'%)\'"></label>'
-    + '<label class="gl-td-f"><span>Grand Total Size (' + esc(b.totalScale || 115) + '%)</span><input type="range" min="100" max="155" step="5" value="' + esc(b.totalScale || 115) + '" oninput="glBillDesignerUpdate(\'totalScale\',this.value);this.previousElementSibling.textContent=\'Grand Total Size (\'+this.value+\'%)\'"></label>'
+    + '<div class="gl-td-row-3">'
+    + '<label class="gl-td-f"><span>Overall Font (%)</span><div class="gl-td-nudge"><button type="button" onclick="glBillDesignerNudgeScale(\'fontScale\',-5,75,125)">−</button><input id="glBdFontNum" type="number" min="75" max="125" step="5" value="' + esc(b.fontScale || 100) + '" oninput="glBillDesignerUpdate(\'fontScale\',this.value)"><button type="button" onclick="glBillDesignerNudgeScale(\'fontScale\',5,75,125)">+</button></div></label>'
+    + '<label class="gl-td-f"><span>Grand Total (%)</span><div class="gl-td-nudge"><button type="button" onclick="glBillDesignerNudgeScale(\'totalScale\',-5,100,155)">−</button><input id="glBdTotNum" type="number" min="100" max="155" step="5" value="' + esc(b.totalScale || 115) + '" oninput="glBillDesignerUpdate(\'totalScale\',this.value)"><button type="button" onclick="glBillDesignerNudgeScale(\'totalScale\',5,100,155)">+</button></div></label>'
+    + '<label class="gl-td-f"><span>Page Margin (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glBillDesignerNudgeScale(\'pageMarginMm\',-1,0,20)">−</button><input id="glBdMargNum" type="number" min="0" max="20" step="1" value="' + esc(b.pageMarginMm ?? 6) + '" oninput="glBillDesignerUpdate(\'pageMarginMm\',this.value)"><button type="button" onclick="glBillDesignerNudgeScale(\'pageMarginMm\',1,0,20)">+</button></div></label>'
     + '</div>'
     + '<div class="gl-td-row">'
     + '<label class="gl-td-f"><span>Table Lines &amp; Borders</span><select onchange="glBillDesignerUpdate(\'tableStyle\',this.value)">'
     + [['grid', 'Full Classic Table Grid'], ['horizontal', 'Clean Horizontal Lines Only'], ['bold-rules', 'Bold Top & Bottom Rules'], ['minimal', 'Minimal Borderless']].map(([v, lbl]) => '<option value="' + v + '" ' + ((b.tableStyle || 'grid') === v ? 'selected' : '') + '>' + lbl + '</option>').join('')
     + '</select></label>'
-    + '<label class="gl-td-f"><span>Header Accent Color</span><div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">'
-    + billColors.map(([hex, nm]) => '<button type="button" title="' + nm + '" onclick="glBillDesignerUpdate(\'accentColor\',\'' + hex + '\');glRenderPrintFormatDesignerModal()" style="width:26px;height:26px;border-radius:50%;border:' + (b.accentColor === hex ? '2.5px solid #d4af37' : '1px solid #cbd5e1') + ';background:' + hex + ';cursor:pointer"></button>').join('')
-    + '<input type="color" value="' + esc(b.accentColor || '#0f4c32') + '" style="width:32px;height:28px;padding:1px;border-radius:6px" oninput="glBillDesignerUpdate(\'accentColor\',this.value)">'
+    + '<label class="gl-td-f"><span>Header Accent Color</span><div id="glBdColorSwatches" style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">'
+    + billColors.map(([hex, nm]) => '<button type="button" title="' + nm + '" data-hex="' + hex + '" onclick="glBillDesignerPickColor(\'' + hex + '\',this)" style="width:26px;height:26px;border-radius:50%;border:' + (b.accentColor === hex ? '2.5px solid #d4af37' : '1px solid #cbd5e1') + ';background:' + hex + ';cursor:pointer"></button>').join('')
+    + '<input id="glBdColorPicker" type="color" value="' + esc(b.accentColor || '#0f4c32') + '" style="width:32px;height:28px;padding:1px;border-radius:6px" oninput="glBillDesignerPickColor(this.value)">'
     + '</div></label>'
     + '</div>'
     + '<div class="gl-td-chk-grid">'
@@ -996,7 +1095,18 @@ window.glRenderPrintFormatDesignerModal = function () {
     + '</div>'
     + '</div>'
     + '<div class="gl-td-sticky">'
-    + '<div class="gl-td-card"><h4>Live ' + esc((billFormats.find(x => x[0] === b.paperFormat) || ['', 'A4'])[1]) + ' Preview</h4>'
+    + '<div class="gl-td-card">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px">'
+    + '<h4 id="glBdPreviewTitle" style="margin:0">Live ' + esc((billFormats.find(x => x[0] === b.paperFormat) || ['', 'A4'])[1]) + ' Preview</h4>'
+    + '<span id="glBdDimBadge" style="font-size:10.8px;font-weight:800;padding:2px 7px;border-radius:999px;background:#ecfdf5;border:1px solid #0f4c32;color:#0f4c32">210 × 297 mm</span>'
+    + '</div>'
+    + '<div id="glBdLiveInspector" style="margin-bottom:8px;padding:7px 9px;border-radius:9px;background:#fffdf4;border:1.5px solid #d4af37;font-size:11.3px">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:5px">'
+    + '<b id="glBdSelSectionLbl" style="color:#0f4c32">👆 Click any section in preview below to adjust directly</b>'
+    + '<span id="glBdSelSizeInfo" style="font-size:10.6px;font-weight:800;color:#92400e"></span>'
+    + '</div>'
+    + '<div id="glBdSelControls" class="gl-td-pills"></div>'
+    + '</div>'
     + '<div id="glBillDesignerPreview" class="gl-td-preview-box" style="align-items:stretch;padding:12px"></div>'
     + '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
     + '<input id="glBdPresetName" type="text" placeholder="Preset name (e.g. Festival A4 / Counter A5)" style="flex:1;min-height:31px;height:31px;padding:3px 8px;border-radius:7px;border:1px solid var(--line,#d6cfc0);font-size:12px">'
@@ -1015,18 +1125,40 @@ window.glRenderPrintFormatDesignerModal = function () {
     + '<button type="button" class="primary" onclick="glBillDesignerSaveCloud()">☁️ Save A4 / A5 / Thermal Format to Cloud</button>'
     + '</div>';
 
-  const html = '<div id="glTagDesignerModal" class="retail-modal-backdrop" role="dialog" aria-modal="true" aria-label="Print &amp; Label Format Designer" onclick="if(event.target===this)this.remove()" style="z-index:17000;padding:8px">'
+  // ZERO-FLICKER IN-PLACE UPDATE: If modal is already open, swap ONLY the scroll pane body & preserve scrollTop (never remove modal backdrop!)
+  if (existingModal) {
+    const scrollEl = existingModal.querySelector('#glTdScrollBody');
+    const prevTab = existingModal.dataset.activeTab || 'tag';
+    const prevScroll = (scrollEl && prevTab === tab) ? scrollEl.scrollTop : 0;
+    existingModal.dataset.activeTab = tab;
+    existingModal.querySelectorAll('#glTdTabBar .gl-td-tab').forEach(btn => {
+      btn.classList.toggle('is-on', btn.dataset.tab === tab);
+    });
+    if (scrollEl) {
+      scrollEl.innerHTML = tab === 'bill' ? billBodyHtml : tagBodyHtml;
+    }
+    if (tab === 'bill') window.glBillDesignerRenderPreview();
+    else window.glTagDesignerRenderPreview();
+    if (scrollEl) {
+      scrollEl.scrollTop = prevScroll;
+      requestAnimationFrame(() => { scrollEl.scrollTop = prevScroll; });
+    }
+    return;
+  }
+
+  const html = '<div id="glTagDesignerModal" data-active-tab="' + tab + '" class="retail-modal-backdrop" role="dialog" aria-modal="true" aria-label="Print &amp; Label Format Designer" onclick="if(event.target===this)this.remove()" style="z-index:17000;padding:8px">'
     + '<style>'
     + '#glTagDesignerModal > .retail-modal{width:min(1060px,calc(100vw - 16px));max-height:calc(100dvh - 16px)}'
+    + '#glTdScrollBody{scroll-behavior:smooth;overflow-anchor:none}'
     + '.gl-td-tabs{display:flex;gap:6px;flex-wrap:wrap;padding:8px 14px;background:var(--paper,#f6f2e8);border-bottom:1px solid var(--line,#ddd4c3)}'
     + 'html[data-theme="dark"] .gl-td-tabs{background:#121c17;border-color:#2b3b33}'
-    + '.gl-td-tab{min-height:36px;padding:6px 14px;border-radius:9px;border:1.5px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:12.5px;font-weight:800;cursor:pointer}'
+    + '.gl-td-tab{min-height:36px;padding:6px 14px;border-radius:9px;border:1.5px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:12.5px;font-weight:800;cursor:pointer;transition:background .16s ease,color .16s ease,border-color .16s ease,box-shadow .16s ease}'
     + '.gl-td-tab.is-on{background:linear-gradient(135deg,#0f3d28,#196846);color:#fff;border-color:#d4af37;box-shadow:0 3px 10px rgba(15,61,40,.25)}'
     + 'html[data-theme="dark"] .gl-td-tab{background:#19251f;color:#e5f0ea;border-color:#33443b}'
     + '.gl-td-grid{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,.78fr);gap:14px;align-items:start}'
     + '@media(max-width:820px){.gl-td-grid{grid-template-columns:1fr}}'
     + '.gl-td-sticky{position:sticky;top:0}'
-    + '.gl-td-card{padding:11px 12px;border-radius:11px;border:1px solid var(--line,#ddd4c3);background:var(--paper,#faf8f3);margin-bottom:10px}'
+    + '.gl-td-card{padding:11px 12px;border-radius:11px;border:1px solid var(--line,#ddd4c3);background:var(--paper,#faf8f3);margin-bottom:10px;transition:border-color .18s ease}'
     + 'html[data-theme="dark"] .gl-td-card{background:#141e19;border-color:#2d3d35}'
     + '.gl-td-card h4{margin:0 0 8px;font-size:12.5px;font-weight:800;color:#0f4c32;letter-spacing:.2px}'
     + 'html[data-theme="dark"] .gl-td-card h4{color:#86efac}'
@@ -1034,21 +1166,25 @@ window.glRenderPrintFormatDesignerModal = function () {
     + '.gl-td-row-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}'
     + '@media(max-width:540px){.gl-td-row,.gl-td-row-3{grid-template-columns:1fr 1fr}}'
     + '.gl-td-f{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:700;color:var(--muted,#5c6962)}'
-    + '.gl-td-f input:not([type="range"]):not([type="color"]),.gl-td-f select{min-height:33px;height:33px;padding:4px 8px;border-radius:8px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:12.3px;width:100%;box-sizing:border-box}'
+    + '.gl-td-f input:not([type="range"]):not([type="color"]),.gl-td-f select{min-height:33px;height:33px;padding:4px 8px;border-radius:8px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:12.3px;width:100%;box-sizing:border-box;transition:border-color .15s ease}'
     + 'html[data-theme="dark"] .gl-td-f input:not([type="range"]):not([type="color"]),html[data-theme="dark"] .gl-td-f select{background:#0f1814;color:#eef5f0;border-color:#34463d}'
-    + '.gl-td-nudge{display:flex;gap:3px;align-items:center}.gl-td-nudge button{min-height:33px;width:28px;padding:0;border-radius:7px;font-weight:800;flex:0 0 28px}.gl-td-nudge input{flex:1;min-width:0;text-align:center}'
+    + '.gl-td-nudge{display:flex;gap:3px;align-items:center}.gl-td-nudge button{min-height:33px;width:28px;padding:0;border-radius:7px;font-weight:800;flex:0 0 28px;transition:transform .1s ease,background .14s ease}.gl-td-nudge button:active{transform:scale(.94)}.gl-td-nudge input{flex:1;min-width:0;text-align:center}'
     + '.gl-td-pills{display:flex;flex-wrap:wrap;gap:5px}'
-    + '.gl-td-pill{min-height:30px;padding:4px 10px;border-radius:8px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:11.6px;font-weight:750;cursor:pointer}'
+    + '.gl-td-pill{min-height:30px;padding:4px 10px;border-radius:8px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:11.6px;font-weight:750;cursor:pointer;transition:background .16s ease,color .16s ease,border-color .16s ease,transform .1s ease}'
+    + '.gl-td-pill:active{transform:scale(.96)}'
     + '.gl-td-pill.is-on{background:#0f4c32;color:#fff!important;border-color:#0f4c32}'
     + 'html[data-theme="dark"] .gl-td-pill{background:#101a15;color:#dce8e0;border-color:#34463d}'
     + 'html[data-theme="dark"] .gl-td-pill.is-on{background:#10b981;color:#052e16!important;border-color:#10b981}'
-    + '.gl-td-chk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(144px,1fr));gap:5px}'
-    + '.gl-td-chk{display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:8px;border:1px solid var(--line,#ddd4c3);background:var(--white,#fff);font-size:11.6px;font-weight:650;cursor:pointer}'
+    + '.gl-td-chk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:5px}'
+    + '.gl-td-chk{display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:8px;border:1px solid var(--line,#ddd4c3);background:var(--white,#fff);font-size:11.6px;font-weight:650;cursor:pointer;transition:border-color .16s ease,background .16s ease,box-shadow .16s ease}'
+    + '.gl-td-chk.is-editing{border-color:#d4af37!important;background:#fffbeb!important;box-shadow:0 0 0 2px rgba(212,175,55,.25)}'
+    + 'html[data-theme="dark"] .gl-td-chk.is-editing{background:#212c1c!important;border-color:#eab308!important}'
     + '.gl-td-chk input{margin:0;width:15px;height:15px;accent-color:#0f4c32}'
     + 'html[data-theme="dark"] .gl-td-chk{background:#0f1814;border-color:#2d3d35;color:#e6f0ea}'
-    + '.gl-td-preview-box{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px 10px;border-radius:11px;border:1.5px dashed #b88728;background:#f5f2ea;min-height:165px;text-align:center}'
+    + '.gl-td-preview-box{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px 10px;border-radius:11px;border:1.5px dashed #b88728;background:#f5f2ea;min-height:165px;text-align:center;transition:background .18s ease}'
     + 'html[data-theme="dark"] .gl-td-preview-box{background:#101915;border-color:#d4af37}'
-    + '#glTagDesignerCanvas{max-width:100%;height:auto;background:#fff;border:1.5px solid #1e293b;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.15);image-rendering:pixelated}'
+    + '#glTagDesignerCanvas{max-width:100%;height:auto;background:#fff;border:1.5px solid #1e293b;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.15);image-rendering:pixelated;transition:box-shadow .18s ease}'
+    + '#glBillDesignerPreview > div{transition:width .2s cubic-bezier(.22,1,.36,1),font-size .16s ease}'
     + '.gl-td-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:10px;padding-top:10px;border-top:1px solid var(--line,#e2dacb)}'
     + '</style>'
     + '<section class="retail-modal">'
@@ -1056,11 +1192,11 @@ window.glRenderPrintFormatDesignerModal = function () {
     + '<div><h2 style="margin:0;font-size:15.5px">🎨 Print &amp; Label Format Designer Studio (Cloud Synced)</h2><p class="muted" style="margin:2px 0 0;font-size:11.4px">Customize Single &amp; Side-by-Side Tag Labels (Fonts, Bold, QR/Barcode, Lines, Zoom) + A4 / A5 / 80mm / 58mm Bill Formats.</p></div>'
     + '<button type="button" onclick="document.getElementById(\'glTagDesignerModal\')?.remove()" aria-label="Close">✕</button>'
     + '</header>'
-    + '<div class="gl-td-tabs">'
-    + '<button type="button" class="gl-td-tab ' + (tab === 'tag' ? 'is-on' : '') + '" onclick="window._glFormatDesignerTab=\'tag\';glRenderPrintFormatDesignerModal()">🏷️ Tag / Barcode Label Designer (Portable BT &amp; USB)</button>'
-    + '<button type="button" class="gl-td-tab ' + (tab === 'bill' ? 'is-on' : '') + '" onclick="window._glFormatDesignerTab=\'bill\';glRenderPrintFormatDesignerModal()">📄 A4 / A5 / 80mm / 58mm Bill Format Designer</button>'
+    + '<div id="glTdTabBar" class="gl-td-tabs">'
+    + '<button type="button" data-tab="tag" class="gl-td-tab ' + (tab === 'tag' ? 'is-on' : '') + '" onclick="window._glFormatDesignerTab=\'tag\';glRenderPrintFormatDesignerModal()">🏷️ Tag / Barcode Label Designer (Portable BT &amp; USB)</button>'
+    + '<button type="button" data-tab="bill" class="gl-td-tab ' + (tab === 'bill' ? 'is-on' : '') + '" onclick="window._glFormatDesignerTab=\'bill\';glRenderPrintFormatDesignerModal()">📄 A4 / A5 / 80mm / 58mm Bill Format Designer</button>'
     + '</div>'
-    + '<div class="retail-modal-scroll">' + (tab === 'bill' ? billBodyHtml : tagBodyHtml) + '</div>'
+    + '<div id="glTdScrollBody" class="retail-modal-scroll">' + (tab === 'bill' ? billBodyHtml : tagBodyHtml) + '</div>'
     + '</section></div>';
   document.body.insertAdjacentHTML('beforeend', html);
   if (tab === 'bill') window.glBillDesignerRenderPreview();
@@ -1074,48 +1210,144 @@ window.glTagDesignerPickPrinter = function (val) {
   Object.keys(sizeRoutes).forEach(sz => {
     if (sizeRoutes[sz]?.printerName === name) delete sizeRoutes[sz];
   });
+  const normCh = ['usb', 'lan', 'wifi', 'bluetooth'].includes(ch) ? ch : 'bluetooth';
   sizeRoutes['Tag'] = {
     printerName: name,
-    channel: ['usb', 'lan', 'wifi', 'bluetooth'].includes(ch) ? ch : 'bluetooth',
-    connectionType: ch === 'bluetooth' ? 'Bluetooth' : 'USB',
+    channel: normCh,
+    connectionType: normCh === 'bluetooth' ? 'Bluetooth' : 'USB',
     port: port || '',
     docs: ['tag']
   };
-  glPersistSizeRoutes(sizeRoutes, sizeRoutes['Tag'].channel);
+  glPersistSizeRoutes(sizeRoutes, normCh);
+  const d = window._glTagDesignerDraft || {};
+  d.lockedPrinterName = name;
+  d.lockedPrinterChannel = normCh;
+  d.lockedPrinterPort = port || '';
+  window._glTagDesignerDraft = d;
   const wrap = document.getElementById('glTdPrinterBarWrap');
   if (wrap) wrap.innerHTML = window.glBuildTagDesignerPrinterBarHtml();
   if (typeof say === 'function') say('✓ Connected "' + name + '" to Tag Label printing!');
+};
+window.glTagDesignerTogglePrinterLock = function (checked) {
+  const d = window._glTagDesignerDraft || {};
+  const sr = typeof window.glGetEffectiveSizeRoutes === 'function' ? window.glGetEffectiveSizeRoutes() : {};
+  const tagR = sr['Tag'] || null;
+  const btSt = window.goldleafDirectPrint?.bluetoothStatus?.() || {};
+  if (checked) {
+    const name = d.lockedPrinterName || tagR?.printerName || (btSt.connected ? btSt.name : '');
+    if (!name) {
+      const chk = document.getElementById('glTdLockPrinterChk');
+      if (chk) chk.checked = false;
+      if (typeof say === 'function') say('Select or pair a Bluetooth / USB printer above first before turning ON Exclusive Lock.', { forceModal: true, tone: 'warn', title: 'Select Printer First' });
+      return;
+    }
+    d.lockToPrinter = true;
+    d.lockedPrinterName = name;
+    d.lockedPrinterChannel = d.lockedPrinterChannel || tagR?.channel || 'bluetooth';
+    d.lockedPrinterPort = d.lockedPrinterPort || tagR?.port || '';
+  } else {
+    d.lockToPrinter = false;
+  }
+  window._glTagDesignerDraft = d;
+  const wrap = document.getElementById('glTdPrinterBarWrap');
+  if (wrap) wrap.innerHTML = window.glBuildTagDesignerPrinterBarHtml();
+  if (typeof say === 'function') say(d.lockToPrinter ? ('🔒 Locked! Tag labels will print ONLY on "' + d.lockedPrinterName + '" in this format.') : 'Exclusive printer lock turned OFF.');
 };
 window.glTagDesignerScanBluetooth = async function () {
   await window.glScanAndPairBluetooth();
   const wrap = document.getElementById('glTdPrinterBarWrap');
   if (wrap) wrap.innerHTML = window.glBuildTagDesignerPrinterBarHtml();
 };
-window.glTagDesignerSetCols = function (n) {
+window.glTagDesignerSetCols = function (n, btnEl) {
   const d = window._glTagDesignerDraft || {};
   d.columns = [1, 2, 3].includes(Number(n)) ? Number(n) : 1;
-  if (d.columns > 1 && Number(d.widthMm) > 45) {
-    d.widthMm = 25; d.heightMm = 15; d.preset = '25x15_2up';
+  const rollW = Number(d.rollWidthMm || 58);
+  const ml = Number(d.marginLeftMm ?? 0);
+  const mr = Number(d.marginRightMm ?? 0);
+  const gap = d.columns > 1 ? Number(d.columnGapMm ?? 2) : 0;
+  const avail = Math.max(15, rollW - ml - mr - gap * (d.columns - 1));
+  if (d.columns === 2 && (Number(d.widthMm) * 2 + gap + ml + mr > rollW)) {
+    d.widthMm = Math.max(15, Math.floor((avail / 2) * 2) / 2);
+    d.heightMm = Math.min(Number(d.heightMm) || 15, 20);
+    d.preset = (d.widthMm === 25 && d.heightMm === 15) ? '25x15_2up' : 'custom';
+  } else if (d.columns === 3 && (Number(d.widthMm) * 3 + gap * 2 + ml + mr > rollW)) {
+    d.widthMm = Math.max(15, Math.floor((avail / 3) * 2) / 2);
+    d.heightMm = Math.min(Number(d.heightMm) || 15, 15);
+    d.preset = 'custom';
   }
+  if (d.columns > 1 && d.codeType === 'none') d.codeType = 'qr';
   window._glTagDesignerDraft = d;
-  window.glRenderPrintFormatDesignerModal();
+  document.querySelectorAll('[data-pill-group="columns"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', Number(b.dataset.cols) === d.columns));
+  const wEl = document.getElementById('glTdW'); if (wEl) wEl.value = d.widthMm;
+  const hEl = document.getElementById('glTdH'); if (hEl) hEl.value = d.heightMm;
+  const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = d.preset || 'custom';
+  const sfWrap = document.getElementById('glTdSingleFillWrap'); if (sfWrap) sfWrap.style.display = d.columns > 1 ? 'block' : 'none';
+  const sfLbl = document.getElementById('glTdSingleFillLbl'); if (sfLbl) sfLbl.textContent = 'When printing 1 single tag, fill ' + d.columns + ' copies side-by-side (Continuous Lot batches auto-pair sequentially!)';
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerSetRollWidth = function (rw) {
+  const d = window._glTagDesignerDraft || {};
+  d.rollWidthMm = Math.max(20, Math.min(110, Number(rw) || 58));
+  window._glTagDesignerDraft = d;
+  document.querySelectorAll('[data-pill-group="rollWidthMm"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', Number(b.dataset.rw) === Math.round(d.rollWidthMm)));
+  const rEl = document.getElementById('glTdRollW'); if (rEl) rEl.value = d.rollWidthMm;
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerAutoFitRoll = function () {
+  const d = window._glTagDesignerDraft || {};
+  const cols = Math.max(1, Math.min(3, Number(d.columns) || 1));
+  const rollW = Math.max(20, Math.min(110, Number(d.rollWidthMm) || 58));
+  const ml = Math.max(0, Number(d.marginLeftMm ?? 0));
+  const mr = Math.max(0, Number(d.marginRightMm ?? 0));
+  const gap = cols > 1 ? Math.max(0, Number(d.columnGapMm ?? 2)) : 0;
+  const fitSingle = Math.max(15, Math.min(100, Math.floor(((rollW - ml - mr - gap * (cols - 1)) / cols) * 2) / 2));
+  d.widthMm = fitSingle;
+  d.preset = 'custom';
+  window._glTagDesignerDraft = d;
+  const wEl = document.getElementById('glTdW'); if (wEl) wEl.value = fitSingle;
+  const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = 'custom';
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerPillSelect = function (key, val, btnEl) {
+  const d = window._glTagDesignerDraft || {};
+  d[key] = val;
+  window._glTagDesignerDraft = d;
+  if (btnEl && btnEl.parentElement) {
+    btnEl.parentElement.querySelectorAll('.gl-td-pill').forEach(b => b.classList.toggle('is-on', b === btnEl));
+  }
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerPillToggle = function (key, btnEl) {
+  const d = window._glTagDesignerDraft || {};
+  d[key] = !d[key];
+  window._glTagDesignerDraft = d;
+  if (btnEl) btnEl.classList.toggle('is-on', !!d[key]);
+  window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerNudge = function (key, delta, markCustom) {
   const d = window._glTagDesignerDraft || {};
-  const cur = Number(d[key]) || (key === 'contentScale' ? 100 : 25);
-  const next = key === 'contentScale'
-    ? Math.max(60, Math.min(130, cur + delta))
-    : Math.max(key === 'widthMm' ? 15 : 10, Math.min(100, cur + delta));
-  d[key] = next;
-  if (markCustom) d.preset = 'custom';
+  const defMap = { contentScale: 100, widthMm: 50, heightMm: 25, rollWidthMm: 58, marginLeftMm: 0, marginRightMm: 0, marginTopMm: 0, marginBottomMm: 0, columnGapMm: 2, copiesPerTag: 1 };
+  const limMap = { contentScale: [60, 130], widthMm: [15, 100], heightMm: [10, 100], rollWidthMm: [20, 110], marginLeftMm: [0, 20], marginRightMm: [0, 20], marginTopMm: [0, 15], marginBottomMm: [0, 15], columnGapMm: [0, 15], copiesPerTag: [1, 10] };
+  const cur = Number(d[key] ?? defMap[key] ?? 0);
+  const [minV, maxV] = limMap[key] || [0, 100];
+  const next = Number(Math.max(minV, Math.min(maxV, cur + delta)).toFixed(1));
+  d[key] = key === 'copiesPerTag' ? Math.round(next) : next;
+  if (markCustom) {
+    d.preset = 'custom';
+    const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = 'custom';
+  }
   window._glTagDesignerDraft = d;
+  const idMap = { widthMm: 'glTdW', heightMm: 'glTdH', rollWidthMm: 'glTdRollW', marginLeftMm: 'glTdML', marginRightMm: 'glTdMR', marginTopMm: 'glTdMT', marginBottomMm: 'glTdMB', columnGapMm: 'glTdColGap', copiesPerTag: 'glTdCopies' };
   if (key === 'contentScale') {
     const sl = document.getElementById('glTdZoomSlider'); if (sl) sl.value = next;
     const vl = document.getElementById('glTdZoomVal'); if (vl) vl.textContent = next + '%';
-    window.glTagDesignerRenderPreview();
-  } else {
-    window.glRenderPrintFormatDesignerModal();
+  } else if (idMap[key]) {
+    const el = document.getElementById(idMap[key]); if (el) el.value = d[key];
   }
+  if (key === 'rollWidthMm') {
+    document.querySelectorAll('[data-pill-group="rollWidthMm"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', Number(b.dataset.rw) === Math.round(next)));
+  }
+  window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerSetZoom = function (val) {
   const d = window._glTagDesignerDraft || {};
@@ -1130,21 +1362,214 @@ window.glTagDesignerPickSample = function (idx) {
   if (list[Number(idx)]) window._glTagDesignerSample = list[Number(idx)];
   window.glTagDesignerRenderPreview();
 };
+window._glTagInteractiveMeta = { boxes: [], selectedId: 'shopName', dotW: 400, dotH: 200, singleW: 400, singleH: 200, leftPx: 0, gapPx: 16 };
+window.glTagDesignerToggleFreeMode = function (btnEl) {
+  const d = window._glTagDesignerDraft || {};
+  d.freeLayout = !d.freeLayout;
+  if (d.freeLayout && (!d.elementLayout || !Object.keys(d.elementLayout).length)) {
+    const dp = window.goldleafDirectPrint;
+    const prevSample = Object.assign({ _isPreviewSample: true }, window._glTagDesignerSample || {});
+    const els = dp?.buildFreeElementList?.(prevSample, d) || [];
+    d.elementLayout = {};
+    els.forEach(e => { d.elementLayout[e.id] = Object.assign({}, e.def); });
+  }
+  window._glTagDesignerDraft = d;
+  const tBtn = btnEl || document.getElementById('glTdFreeToggleBtn');
+  if (tBtn) {
+    tBtn.classList.toggle('is-on', !!d.freeLayout);
+    tBtn.textContent = d.freeLayout ? '✋ Drag Mode ON' : '✋ Enable Free Drag';
+  }
+  const can = document.getElementById('glTagDesignerCanvas');
+  if (can) can.style.cursor = d.freeLayout ? 'grab' : 'pointer';
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerEditField = function (fieldId) {
+  const d = window._glTagDesignerDraft || {};
+  d.fields = Object.assign({}, d.fields || {});
+  if (fieldId === 'qr' && d.codeType !== 'qr' && d.codeType !== 'both') {
+    d.codeType = d.codeType === 'barcode' ? 'both' : 'qr';
+    document.querySelectorAll('[data-pill-group="codeType"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', b.dataset.ct === d.codeType));
+  } else if (fieldId === 'barcode' && d.codeType !== 'barcode' && d.codeType !== 'both') {
+    d.codeType = d.codeType === 'qr' ? 'both' : 'barcode';
+    document.querySelectorAll('[data-pill-group="codeType"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', b.dataset.ct === d.codeType));
+  } else if (fieldId !== 'qr' && fieldId !== 'barcode') {
+    d.fields[fieldId] = true;
+    const chk = document.getElementById('glTdChk_' + fieldId);
+    if (chk) chk.checked = true;
+  }
+  if (!d.freeLayout) window.glTagDesignerToggleFreeMode(document.getElementById('glTdFreeToggleBtn'));
+  window._glTagInteractiveMeta.selectedId = fieldId;
+  window.glTagDesignerEnsureElEntry(fieldId);
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerEnsureElEntry = function (id) {
+  const d = window._glTagDesignerDraft || {};
+  if (!d.freeLayout) {
+    d.freeLayout = true;
+    const tBtn = document.getElementById('glTdFreeToggleBtn');
+    if (tBtn) { tBtn.classList.add('is-on'); tBtn.textContent = '✋ Drag Mode ON'; }
+  }
+  d.elementLayout = d.elementLayout || {};
+  if (!d.elementLayout[id]) {
+    const prevSample = Object.assign({ _isPreviewSample: true }, window._glTagDesignerSample || {});
+    const els = window.goldleafDirectPrint?.buildFreeElementList?.(prevSample, d) || [];
+    const found = els.find(e => e.id === id);
+    d.elementLayout[id] = Object.assign({ x: 5, y: 10, size: 100, align: 'left' }, found ? found.def : {});
+  }
+  return d.elementLayout[id];
+};
+window.glTagDesignerSelectEl = function (id) {
+  const d = window._glTagDesignerDraft || {};
+  if (!d.freeLayout) window.glTagDesignerToggleFreeMode(document.getElementById('glTdFreeToggleBtn'));
+  window._glTagInteractiveMeta.selectedId = id;
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerSetElXY = function (axis, mmVal) {
+  const d = window._glTagDesignerDraft || {};
+  const id = window._glTagInteractiveMeta.selectedId || 'shopName';
+  const entry = window.glTagDesignerEnsureElEntry(id);
+  const dim = axis === 'x' ? Math.max(10, Number(d.widthMm) || 50) : Math.max(8, Number(d.heightMm) || 25);
+  const pct = Number(Math.max(0, Math.min(95, (Number(mmVal) / dim) * 100)).toFixed(1));
+  entry[axis] = pct;
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerSetElSize = function (val) {
+  const id = window._glTagInteractiveMeta.selectedId || 'shopName';
+  const entry = window.glTagDesignerEnsureElEntry(id);
+  entry.size = Math.max(55, Math.min(180, Math.round(Number(val) || 100)));
+  const vl = document.getElementById('glTdElSizeVal'); if (vl) vl.textContent = entry.size + '%';
+  const nm = document.getElementById('glTdElSizeNum'); if (nm && document.activeElement !== nm) nm.value = entry.size;
+  const sl = document.getElementById('glTdElSizeSlider'); if (sl && document.activeElement !== sl) sl.value = entry.size;
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerMoveEl = function (dxMm, dyMm) {
+  const d = window._glTagDesignerDraft || {};
+  const id = window._glTagInteractiveMeta.selectedId || 'tagCode';
+  const entry = window.glTagDesignerEnsureElEntry(id);
+  const stepX = (dxMm / Math.max(10, Number(d.widthMm) || 50)) * 100;
+  const stepY = (dyMm / Math.max(10, Number(d.heightMm) || 25)) * 100;
+  entry.x = Number(Math.max(0, Math.min(95, (Number(entry.x) || 0) + stepX)).toFixed(1));
+  entry.y = Number(Math.max(0, Math.min(95, (Number(entry.y) || 0) + stepY)).toFixed(1));
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerAlignEl = function (where) {
+  const id = window._glTagInteractiveMeta.selectedId || 'tagCode';
+  const entry = window.glTagDesignerEnsureElEntry(id);
+  const meta = window._glTagInteractiveMeta;
+  const box = (meta.boxes || []).find(b => b.id === id);
+  const wPct = box ? (box.w / Math.max(1, meta.dotW || 400)) * 100 : 25;
+  const hPct = box ? (box.h / Math.max(1, meta.dotH || 200)) * 100 : 16;
+  if (where === 'left') { entry.x = 2; entry.align = 'left'; }
+  else if (where === 'center') { entry.x = Number(Math.max(0, (100 - wPct) / 2).toFixed(1)); entry.align = 'center'; }
+  else if (where === 'right') { entry.x = Number(Math.max(0, 98 - wPct).toFixed(1)); entry.align = 'right'; }
+  else if (where === 'top') entry.y = 3;
+  else if (where === 'bottom') entry.y = Number(Math.max(0, 97 - hPct).toFixed(1));
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerScaleEl = function (delta) {
+  const id = window._glTagInteractiveMeta.selectedId || 'shopName';
+  const entry = window.glTagDesignerEnsureElEntry(id);
+  entry.size = Math.max(55, Math.min(180, (Number(entry.size) || 100) + delta));
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerToggleElBold = function () {
+  const id = window._glTagInteractiveMeta.selectedId || 'tagCode';
+  const entry = window.glTagDesignerEnsureElEntry(id);
+  entry.bold = !entry.bold;
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerSnapAboveProduct = function () {
+  const d = window._glTagDesignerDraft || {};
+  d.freeLayout = true;
+  const prod = window.glTagDesignerEnsureElEntry('product');
+  const tc = window.glTagDesignerEnsureElEntry('tagCode');
+  tc.x = prod.x;
+  tc.y = Math.max(2, Number((Number(prod.y || 24) - 13).toFixed(1)));
+  tc.align = prod.align || 'left';
+  window._glTagInteractiveMeta.selectedId = 'tagCode';
+  const insp = document.getElementById('glTdFreeInspector'); if (insp) insp.style.display = 'block';
+  const btn = document.getElementById('glTdFreeToggleBtn'); if (btn) { btn.classList.add('is-on'); btn.textContent = '✋ Drag Mode ON'; }
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerResetFreePos = function () {
+  const d = window._glTagDesignerDraft || {};
+  const els = window.goldleafDirectPrint?.buildFreeElementList?.(window._glTagDesignerSample || {}, d) || [];
+  d.elementLayout = {};
+  els.forEach(e => { d.elementLayout[e.id] = Object.assign({}, e.def); });
+  window.glTagDesignerRenderPreview();
+};
+window.glBindTagCanvasDrag = function (canvasEl) {
+  if (!canvasEl || canvasEl.dataset.dragBound === '1') return;
+  canvasEl.dataset.dragBound = '1';
+  let dragging = null;
+  const toCanvasCoords = (ev) => {
+    const r = canvasEl.getBoundingClientRect();
+    return {
+      x: ((ev.clientX - r.left) / Math.max(1, r.width)) * canvasEl.width,
+      y: ((ev.clientY - r.top) / Math.max(1, r.height)) * canvasEl.height
+    };
+  };
+  const toLocalStickerX = (xCanvas, meta) => {
+    const leftPx = Number(meta.leftPx) || 0;
+    const singleW = Math.max(1, Number(meta.singleW) || canvasEl.width);
+    const step = singleW + (Number(meta.gapPx) || 0);
+    const shifted = Math.max(0, xCanvas - leftPx);
+    return Math.min(singleW, shifted % Math.max(1, step));
+  };
+  canvasEl.addEventListener('pointerdown', (ev) => {
+    const d = window._glTagDesignerDraft || {};
+    if (!d.freeLayout) {
+      window.glTagDesignerToggleFreeMode(document.getElementById('glTdFreeToggleBtn'));
+    }
+    const meta = window._glTagInteractiveMeta;
+    const pt = toCanvasCoords(ev);
+    const localX = toLocalStickerX(pt.x, meta);
+    const hit = (meta.boxes || []).slice().reverse().find(b => localX >= b.x - 8 && localX <= b.x + b.w + 8 && pt.y >= b.y - 8 && pt.y <= b.y + b.h + 8);
+    if (!hit) return;
+    meta.selectedId = hit.id;
+    const entry = window.glTagDesignerEnsureElEntry(hit.id);
+    dragging = { id: hit.id, startX: localX, startY: pt.y, origX: Number(entry.x) || 0, origY: Number(entry.y) || 0 };
+    canvasEl.setPointerCapture?.(ev.pointerId);
+    canvasEl.style.cursor = 'grabbing';
+    window.glTagDesignerRenderPreview();
+  });
+  canvasEl.addEventListener('pointermove', (ev) => {
+    if (!dragging) return;
+    const meta = window._glTagInteractiveMeta;
+    const pt = toCanvasCoords(ev);
+    const localX = toLocalStickerX(pt.x, meta);
+    const dxPct = ((localX - dragging.startX) / Math.max(1, meta.dotW || 400)) * 100;
+    const dyPct = ((pt.y - dragging.startY) / Math.max(1, meta.dotH || 200)) * 100;
+    const entry = window.glTagDesignerEnsureElEntry(dragging.id);
+    entry.x = Number(Math.max(0, Math.min(95, dragging.origX + dxPct)).toFixed(1));
+    entry.y = Number(Math.max(0, Math.min(95, dragging.origY + dyPct)).toFixed(1));
+    window.glTagDesignerRenderPreview();
+  });
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = null;
+    canvasEl.style.cursor = 'grab';
+  };
+  canvasEl.addEventListener('pointerup', endDrag);
+  canvasEl.addEventListener('pointercancel', endDrag);
+};
 window.glTagDesignerRenderPreview = function () {
   const dp = window.goldleafDirectPrint;
   const draft = window._glTagDesignerDraft;
   const target = document.getElementById('glTagDesignerCanvas');
   if (!dp || !draft || !target) return;
-  const s1 = window._glTagDesignerSample || {};
+  window.glBindTagCanvasDrag(target);
+  const s1 = Object.assign({ _isPreviewSample: true }, window._glTagDesignerSample || {});
   const cols = Math.max(1, Math.min(3, Number(draft.columns) || 1));
   const stock = window._glTagDesignerStock || [];
   const rowItems = Array.from({ length: cols }, (_, i) => {
     if (i === 0) return s1;
-    if (stock[i]) return stock[i];
+    if (stock[i]) return Object.assign({ _isPreviewSample: true }, stock[i]);
     return Object.assign({}, s1, { tagCode: String(s1.tagCode || 'GL-1024').replace(/\d+$/, m => String(Number(m) + i)) || ('GL-102' + (4 + i)) });
   });
+  const metaObj = window._glTagInteractiveMeta;
   const res = typeof dp.renderTagRowCanvas === 'function'
-    ? dp.renderTagRowCanvas(rowItems, draft, true)
+    ? dp.renderTagRowCanvas(rowItems, draft, true, draft.freeLayout ? metaObj : null)
     : { canvas: dp.renderTagCanvas(s1, draft), totalWMm: draft.widthMm, totalHMm: draft.heightMm, columns: 1 };
   target.width = res.canvas.width;
   target.height = res.canvas.height;
@@ -1156,10 +1581,59 @@ window.glTagDesignerRenderPreview = function () {
       + ' · ' + String(draft.codeType || 'qr').toUpperCase() + ' · Zoom ' + (draft.contentScale || 100) + '%';
   }
   const rollNote = document.getElementById('glTdRollNote');
+  const rollW = Number(draft.rollWidthMm || 58);
+  const fitsRoll = res.totalWMm <= rollW + 0.1;
   if (rollNote) {
-    rollNote.innerHTML = '📏 Total Row Width: <b>' + res.totalWMm + ' mm × ' + res.totalHMm + ' mm</b>'
-      + (cols > 1 ? (' (' + cols + ' labels × ' + esc(draft.widthMm) + 'mm + ' + esc(draft.columnGapMm ?? 2) + 'mm gap)') : ' (1 label / row)')
-      + (res.totalWMm > 58 ? ' · 3"/4" Label Printer' : ' · Fits 58mm Portable Printer!');
+    const ml = Number(draft.marginLeftMm ?? 0);
+    const mr = Number(draft.marginRightMm ?? 0);
+    const gap = cols > 1 ? Number(draft.columnGapMm ?? 2) : 0;
+    const parts = [];
+    if (ml > 0) parts.push('L:' + ml + 'mm');
+    parts.push(cols + '×' + draft.widthMm + 'mm');
+    if (cols > 1 && gap > 0) parts.push('Gap:' + gap + 'mm');
+    if (mr > 0) parts.push('R:' + mr + 'mm');
+    rollNote.style.background = fitsRoll ? 'rgba(15,76,50,.08)' : 'rgba(220,38,38,.1)';
+    rollNote.style.color = fitsRoll ? '#0f4c32' : '#b91c1c';
+    rollNote.innerHTML = '<span id="glTdRollNoteTxt">📏 ' + parts.join(' + ') + ' = <b>' + res.totalWMm + ' mm</b> / ' + rollW + 'mm Roll '
+      + (fitsRoll ? '✓ Fits' : '⚠ Exceeds Roll!') + '</span>'
+      + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoFitRoll()" style="min-height:24px;padding:2px 8px;font-size:10.8px">⚡ Auto-Fit to ' + rollW + 'mm</button>';
+  }
+  const elSel = document.getElementById('glTdFreeElSel');
+  const activeBoxes = (draft.freeLayout && Array.isArray(metaObj.boxes) && metaObj.boxes.length)
+    ? metaObj.boxes
+    : (dp.buildFreeElementList ? dp.buildFreeElementList(s1, draft).map(e => ({ id: e.id, label: e.label, size: (draft.elementLayout?.[e.id]?.size ?? e.def?.size ?? 100), x: 0, y: 0, w: 0, h: 0 })) : []);
+  if (elSel && activeBoxes.length) {
+    const curIds = activeBoxes.map(b => b.id).join(',');
+    if (elSel.dataset.ids !== curIds) {
+      elSel.dataset.ids = curIds;
+      elSel.innerHTML = activeBoxes.map(b => '<option value="' + esc(b.id) + '">' + esc(b.label) + '</option>').join('');
+    }
+    if (!activeBoxes.some(b => b.id === metaObj.selectedId)) metaObj.selectedId = activeBoxes[0].id;
+    elSel.value = metaObj.selectedId || '';
+    const selBox = activeBoxes.find(b => b.id === metaObj.selectedId);
+    const szPct = Number(draft.elementLayout?.[metaObj.selectedId]?.size ?? selBox?.size ?? 100);
+    const slEl = document.getElementById('glTdElSizeSlider'); if (slEl && document.activeElement !== slEl) slEl.value = szPct;
+    const svEl = document.getElementById('glTdElSizeVal'); if (svEl) svEl.textContent = szPct + '%';
+    const snEl = document.getElementById('glTdElSizeNum'); if (snEl && document.activeElement !== snEl) snEl.value = szPct;
+    const dimBadge = document.getElementById('glTdSelDimBadge');
+    if (selBox) {
+      const xMm = draft.freeLayout && selBox.w > 0 ? ((selBox.x / Math.max(1, metaObj.dotW)) * Number(draft.widthMm || 50)).toFixed(1) : ((Number(draft.elementLayout?.[metaObj.selectedId]?.x || 4) / 100) * Number(draft.widthMm || 50)).toFixed(1);
+      const yMm = draft.freeLayout && selBox.w > 0 ? ((selBox.y / Math.max(1, metaObj.dotH)) * Number(draft.heightMm || 25)).toFixed(1) : ((Number(draft.elementLayout?.[metaObj.selectedId]?.y || 4) / 100) * Number(draft.heightMm || 25)).toFixed(1);
+      const xIn = document.getElementById('glTdElXmm'); if (xIn && document.activeElement !== xIn) xIn.value = xMm;
+      const yIn = document.getElementById('glTdElYmm'); if (yIn && document.activeElement !== yIn) yIn.value = yMm;
+      if (dimBadge) {
+        if (draft.freeLayout && selBox.w > 0) {
+          const wMmEl = ((selBox.w / Math.max(1, metaObj.dotW)) * Number(draft.widthMm || 50)).toFixed(1);
+          const hMmEl = ((selBox.h / Math.max(1, metaObj.dotH)) * Number(draft.heightMm || 25)).toFixed(1);
+          dimBadge.textContent = selBox.label + ' · ' + szPct + '% · X:' + xMm + ' Y:' + yMm + 'mm (' + wMmEl + '×' + hMmEl + 'mm)';
+        } else {
+          dimBadge.textContent = selBox.label + ' · ' + szPct + '% · Drag or enter X/Y/Size';
+        }
+      }
+    }
+    document.querySelectorAll('#glTdFieldGrid [data-field-chip]').forEach(el => {
+      el.classList.toggle('is-editing', draft.freeLayout && el.dataset.fieldChip === metaObj.selectedId);
+    });
   }
 };
 window.glTagDesignerPresetChanged = function (preset) {
@@ -1175,13 +1649,19 @@ window.glTagDesignerPresetChanged = function (preset) {
     d.layout = pObj.layout === 'dumbbell' ? 'dumbbell' : 'auto';
   }
   window._glTagDesignerDraft = d;
-  window.glRenderPrintFormatDesignerModal();
+  document.querySelectorAll('[data-pill-group="columns"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', Number(b.dataset.cols) === (d.columns || 1)));
+  const wEl = document.getElementById('glTdW'); if (wEl) wEl.value = d.widthMm;
+  const hEl = document.getElementById('glTdH'); if (hEl) hEl.value = d.heightMm;
+  const gEl = document.getElementById('glTdColGap'); if (gEl) gEl.value = d.columnGapMm ?? 2;
+  const lEl = document.getElementById('glTdLayout'); if (lEl) lEl.value = d.layout || 'auto';
+  const sfWrap = document.getElementById('glTdSingleFillWrap'); if (sfWrap) sfWrap.style.display = (d.columns || 1) > 1 ? 'block' : 'none';
+  window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerUpdate = function (key, val, markCustom) {
   const d = window._glTagDesignerDraft || {};
-  if (['widthMm', 'heightMm', 'columns', 'columnGapMm', 'gapMm', 'darkness', 'rotation', 'offsetXMm', 'offsetYMm', 'fontScale', 'headerFontScale', 'totalFontScale', 'contentScale', 'codeScale', 'lineSpacing'].includes(key)) {
+  if (['widthMm', 'heightMm', 'rollWidthMm', 'marginLeftMm', 'marginRightMm', 'marginTopMm', 'marginBottomMm', 'columns', 'columnGapMm', 'copiesPerTag', 'startColOffset', 'gapMm', 'darkness', 'rotation', 'offsetXMm', 'offsetYMm', 'fontScale', 'headerFontScale', 'totalFontScale', 'contentScale', 'codeScale', 'lineSpacing'].includes(key)) {
     d[key] = Number(val) || 0;
-  } else if (['boldAll', 'italic', 'uppercase', 'topLine', 'bottomLine', 'showCodeDivider', 'rowDividers', 'singleTagFillRow'].includes(key)) {
+  } else if (['boldAll', 'italic', 'uppercase', 'topLine', 'bottomLine', 'showCodeDivider', 'rowDividers', 'singleTagFillRow', 'lockToPrinter'].includes(key)) {
     d[key] = !!val;
   } else {
     d[key] = String(val || '');
@@ -1189,6 +1669,9 @@ window.glTagDesignerUpdate = function (key, val, markCustom) {
   if (markCustom) {
     d.preset = 'custom';
     const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = 'custom';
+  }
+  if (key === 'rollWidthMm') {
+    document.querySelectorAll('[data-pill-group="rollWidthMm"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', Number(b.dataset.rw) === Math.round(d.rollWidthMm)));
   }
   window._glTagDesignerDraft = d;
   window.glTagDesignerRenderPreview();
@@ -1232,10 +1715,12 @@ window.glTagDesignerDeleteProfile = function (name) {
 };
 window.glTagDesignerReset = function () {
   window.goldleafDirectPrint?.saveTagLabelConfig?.({
-    preset: '50x25', widthMm: 50, heightMm: 25, columns: 1, columnGapMm: 2, singleTagFillRow: false,
+    preset: '50x25', rollWidthMm: 58, widthMm: 50, heightMm: 25, columns: 1, columnGapMm: 2,
+    marginLeftMm: 0, marginRightMm: 0, copiesPerTag: 1, startColOffset: 0, singleTagFillRow: false,
     layout: 'auto', protocol: 'auto', mediaType: 'gap', gapMm: 2, darkness: 10, rotation: 0,
     offsetXMm: 0, offsetYMm: 0, codeType: 'qr', codePos: 'left', codeScale: 100,
-    fontFamily: 'Consolas, monospace', fontScale: 100, headerFontScale: 100, totalFontScale: 115,
+    barcodeAlign: 'center', barcodePos: 'bottom', tagCodePos: 'header', freeLayout: false, elementLayout: {},
+    fontFamily: 'Arial, Helvetica, sans-serif', fontScale: 100, headerFontScale: 100, totalFontScale: 115,
     contentScale: 100, lineSpacing: 1.15, boldAll: false, italic: false, uppercase: false,
     textAlign: 'left', borderStyle: 'none', headerStyle: 'line', topLine: false, bottomLine: false,
     showCodeDivider: false, rowDividers: false, prefixGw: 'GW:', prefixNw: 'NW:', prefixHuid: 'HUID:',
@@ -1265,12 +1750,57 @@ window.glTagDesignerTestOne = async function () {
 };
 
 // TAB 2 (A4 / A5 / 80mm / 58mm Bill Format Designer) Handlers
+window.glBillDesignerPillPick = function (key, val, btnEl, titleLabel) {
+  const b = window._glBillDesignerDraft || {};
+  b[key] = val;
+  window._glBillDesignerDraft = b;
+  if (btnEl && btnEl.parentElement) {
+    btnEl.parentElement.querySelectorAll('.gl-td-pill').forEach(el => el.classList.toggle('is-on', el === btnEl));
+  }
+  if (key === 'paperFormat' && titleLabel) {
+    const h4 = document.getElementById('glBdPreviewTitle');
+    if (h4) h4.textContent = 'Live ' + titleLabel + ' Preview';
+  }
+  window.glBillDesignerRenderPreview();
+};
+window.glBillDesignerPickColor = function (hex, btnEl) {
+  const b = window._glBillDesignerDraft || {};
+  b.accentColor = hex;
+  window._glBillDesignerDraft = b;
+  const wrap = document.getElementById('glBdColorSwatches');
+  if (wrap) {
+    wrap.querySelectorAll('button[data-hex]').forEach(el => {
+      el.style.border = el.dataset.hex === hex ? '2.5px solid #d4af37' : '1px solid #cbd5e1';
+    });
+  }
+  const cp = document.getElementById('glBdColorPicker');
+  if (cp && /^#[0-9a-f]{6}$/i.test(hex)) cp.value = hex;
+  window.glBillDesignerRenderPreview();
+};
 window.glBillDesignerUpdate = function (key, val) {
   const b = window._glBillDesignerDraft || {};
-  if (['fontScale', 'totalScale'].includes(key)) b[key] = Number(val) || 100;
+  if (['fontScale', 'totalScale', 'pageMarginMm'].includes(key)) b[key] = Number(val) || 0;
   else if (typeof val === 'boolean') b[key] = val;
   else b[key] = String(val || '');
   window._glBillDesignerDraft = b;
+  const fIn = document.getElementById('glBdFontNum'); if (fIn && document.activeElement !== fIn) fIn.value = b.fontScale || 100;
+  const tIn = document.getElementById('glBdTotNum'); if (tIn && document.activeElement !== tIn) tIn.value = b.totalScale || 115;
+  const mIn = document.getElementById('glBdMargNum'); if (mIn && document.activeElement !== mIn) mIn.value = b.pageMarginMm ?? 6;
+  window.glBillDesignerRenderPreview();
+};
+window._glBdSelectedSec = 'header';
+window.glBillDesignerSelectSection = function (sec) {
+  window._glBdSelectedSec = sec || 'header';
+  window.glBillDesignerRenderPreview();
+};
+window.glBillDesignerNudgeScale = function (key, delta, minV, maxV) {
+  const b = window._glBillDesignerDraft || {};
+  const def = key === 'pageMarginMm' ? 6 : 100;
+  b[key] = Math.max(minV, Math.min(maxV, Number(b[key] ?? def) + delta));
+  window._glBillDesignerDraft = b;
+  const fIn = document.getElementById('glBdFontNum'); if (fIn) fIn.value = b.fontScale || 100;
+  const tIn = document.getElementById('glBdTotNum'); if (tIn) tIn.value = b.totalScale || 115;
+  const mIn = document.getElementById('glBdMargNum'); if (mIn) mIn.value = b.pageMarginMm ?? 6;
   window.glBillDesignerRenderPreview();
 };
 window.glBillDesignerRenderPreview = function () {
@@ -1280,10 +1810,17 @@ window.glBillDesignerRenderPreview = function () {
   const isThermal = /thermal/i.test(b.paperFormat || '');
   const is58 = b.paperFormat === 'thermal-58';
   const isA5 = /a5/i.test(b.paperFormat || '');
-  const maxW = is58 ? '210px' : (isThermal ? '275px' : (isA5 ? '315px' : '100%'));
+  const dimText = is58 ? '58mm Roll (48mm print)' : (isThermal ? '80mm Roll (72mm print)' : (isA5 ? 'A5 · 148 × 210 mm' : 'A4 · 210 × 297 mm'));
+  const dimBadge = document.getElementById('glBdDimBadge');
+  if (dimBadge) dimBadge.textContent = dimText;
+  const maxW = is58 ? '215px' : (isThermal ? '280px' : (isA5 ? '320px' : '100%'));
   const accent = b.accentColor || '#0f4c32';
   const sc = (Number(b.fontScale) || 100) / 100;
   const tsc = (Number(b.totalScale) || 115) / 100;
+  const sel = window._glBdSelectedSec || 'header';
+  const secRing = (k) => sel === k
+    ? 'outline:2px dashed #d97706;outline-offset:2px;background:rgba(254,243,199,.32);cursor:pointer;border-radius:4px;'
+    : 'cursor:pointer;border-radius:4px;';
   const tdBorder = b.tableStyle === 'horizontal' ? 'border-bottom:1px solid #cbd5e1' : b.tableStyle === 'minimal' ? 'border:0' : b.tableStyle === 'bold-rules' ? 'border-bottom:1px solid #64748b' : 'border:1px solid #cbd5e1';
   const thBorder = b.tableStyle === 'bold-rules' ? ('border-top:2px solid ' + accent + ';border-bottom:2px solid ' + accent) : (b.tableStyle === 'minimal' ? ('border-bottom:1.5px solid ' + accent) : tdBorder);
   const cols = ['Item'];
@@ -1300,27 +1837,69 @@ window.glBillDesignerRenderPreview = function () {
   if (b.showMaking) vals.push('₹450');
   if (b.showRate) vals.push('7,850');
   vals.push('₹36,800');
-  box.innerHTML = '<div style="width:' + maxW + ';margin:0 auto;background:#fff;color:#111;padding:12px 11px;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.14);font-family:' + esc(b.fontFamily || 'Segoe UI, sans-serif') + ';font-size:' + (10.5 * sc).toFixed(1) + 'px;text-align:left;'
+
+  // Update interactive section inspector directly above the live preview (shows exact selected dimensions & live controls!)
+  const lblEl = document.getElementById('glBdSelSectionLbl');
+  const infoEl = document.getElementById('glBdSelSizeInfo');
+  const ctrlEl = document.getElementById('glBdSelControls');
+  if (lblEl && infoEl && ctrlEl) {
+    if (sel === 'header') {
+      lblEl.textContent = '✏️ Editing: Shop Header';
+      infoEl.textContent = dimText + ' · Title ' + (13.5 * sc).toFixed(1) + 'pt · Align ' + String(b.headerAlign || 'left').toUpperCase();
+      ctrlEl.innerHTML = '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeScale(\'fontScale\',-5,75,125)">A−</button>'
+        + '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeScale(\'fontScale\',5,75,125)">A+</button>'
+        + '<button type="button" class="gl-td-pill ' + (b.headerAlign === 'left' ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'headerAlign\',\'left\')">⬅ L</button>'
+        + '<button type="button" class="gl-td-pill ' + (b.headerAlign === 'center' ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'headerAlign\',\'center\')">⬌ C</button>'
+        + '<button type="button" class="gl-td-pill ' + (b.headerAlign === 'right' ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'headerAlign\',\'right\')">➡ R</button>'
+        + '<button type="button" class="gl-td-pill ' + (b.boldHeaders ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'boldHeaders\',' + (!b.boldHeaders) + ')"><b>B</b> Bold</button>'
+        + '<button type="button" class="gl-td-pill ' + (b.topLine ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'topLine\',' + (!b.topLine) + ')">Top Line</button>';
+    } else if (sel === 'table') {
+      lblEl.textContent = '✏️ Editing: Items Table';
+      infoEl.textContent = dimText + ' · ' + cols.length + ' Cols · Body ' + (9.2 * sc).toFixed(1) + 'pt · ' + String(b.tableStyle || 'grid').toUpperCase();
+      ctrlEl.innerHTML = '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeScale(\'fontScale\',-5,75,125)">A−</button>'
+        + '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeScale(\'fontScale\',5,75,125)">A+</button>'
+        + [['grid', 'Grid'], ['horizontal', 'Lines'], ['bold-rules', 'Bold Rules'], ['minimal', 'Clean']].map(([v, l]) =>
+            '<button type="button" class="gl-td-pill ' + ((b.tableStyle || 'grid') === v ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'tableStyle\',\'' + v + '\')">' + l + '</button>'
+          ).join('');
+    } else if (sel === 'total') {
+      lblEl.textContent = '✏️ Editing: Grand Total / Net Payable';
+      infoEl.textContent = dimText + ' · Total ' + (13 * tsc).toFixed(1) + 'pt (' + (b.totalScale || 115) + '%)';
+      ctrlEl.innerHTML = '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeScale(\'totalScale\',-5,100,155)">Total −5%</button>'
+        + '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeScale(\'totalScale\',5,100,155)">Total +5%</button>'
+        + '<button type="button" class="gl-td-pill ' + (b.showExchange ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'showExchange\',' + (!b.showExchange) + ')">Old Exchange</button>';
+    } else {
+      lblEl.textContent = '✏️ Editing: Footer, QR & Signature';
+      infoEl.textContent = dimText + ' · Footer ' + (8.5 * sc).toFixed(1) + 'pt';
+      ctrlEl.innerHTML = '<button type="button" class="gl-td-pill ' + (b.showTerms ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'showTerms\',' + (!b.showTerms) + ')">Terms</button>'
+        + '<button type="button" class="gl-td-pill ' + (b.showBankQR ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'showBankQR\',' + (!b.showBankQR) + ')">UPI QR</button>'
+        + '<button type="button" class="gl-td-pill ' + (b.showSignature ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'showSignature\',' + (!b.showSignature) + ')">Signature</button>'
+        + '<button type="button" class="gl-td-pill ' + (b.bottomLine ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'bottomLine\',' + (!b.bottomLine) + ')">Bottom Line</button>';
+    }
+  }
+
+  box.innerHTML = '<div style="width:' + maxW + ';margin:0 auto;background:#fff;color:#111;padding:' + Math.max(4, Math.min(24, Math.round((Number(b.pageMarginMm ?? 6) || 6) * 1.6))) + 'px;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.14);font-family:' + esc(b.fontFamily || 'Arial, Helvetica, sans-serif') + ';font-size:' + (10.5 * sc).toFixed(1) + 'px;text-align:left;'
     + (b.topLine ? ('border-top:3px solid ' + accent + ';') : '')
     + (b.bottomLine ? ('border-bottom:3px solid ' + accent + ';') : '') + '">'
-    + '<div style="text-align:' + esc(b.headerAlign || 'left') + ';padding-bottom:6px;border-bottom:1px solid #e2e8f0;margin-bottom:6px">'
+    + '<div onclick="glBillDesignerSelectSection(\'header\')" title="Click to adjust Shop Header" style="' + secRing('header') + 'text-align:' + esc(b.headerAlign || 'left') + ';padding:4px 4px 6px;border-bottom:1px solid #e2e8f0;margin-bottom:6px">'
     + '<div style="font-size:' + (13.5 * sc).toFixed(1) + 'px;font-weight:' + (b.boldHeaders ? '900' : '700') + ';color:' + accent + '">' + esc(b.shopName || 'GOLDLEAF JEWELLERY') + '</div>'
     + (b.headerText ? '<div style="font-size:' + (9.5 * sc).toFixed(1) + 'px;color:#475569">' + esc(b.headerText) + '</div>' : '')
     + '<div style="font-size:9px;color:#64748b">TAX INVOICE / BILL · #INV-1042 · ' + new Date().toLocaleDateString('en-IN') + '</div>'
     + '</div>'
-    + ((b.showEstCustomerName || b.showEstCustomerPhone) ? '<div style="font-size:9.5px;margin-bottom:6px;color:#334155">' + (b.showEstCustomerName ? '<b>Customer:</b> Ramesh Kumar ' : '') + (b.showEstCustomerPhone ? '· 98765 43210' : '') + '</div>' : '')
-    + '<table style="width:100%;border-collapse:collapse;font-size:' + (9.2 * sc).toFixed(1) + 'px;margin-bottom:7px"><thead><tr>'
+    + ((b.showEstCustomerName || b.showEstCustomerPhone) ? '<div onclick="glBillDesignerSelectSection(\'header\')" style="font-size:9.5px;margin-bottom:6px;color:#334155;cursor:pointer">' + (b.showEstCustomerName ? '<b>Customer:</b> Ramesh Kumar ' : '') + (b.showEstCustomerPhone ? '· 98765 43210' : '') + '</div>' : '')
+    + '<div onclick="glBillDesignerSelectSection(\'table\')" title="Click to adjust Items Table & Borders" style="' + secRing('table') + 'padding:2px;margin-bottom:7px">'
+    + '<table style="width:100%;border-collapse:collapse;font-size:' + (9.2 * sc).toFixed(1) + 'px"><thead><tr>'
     + cols.map(c => '<th style="padding:3px 4px;text-align:left;' + thBorder + ';color:' + accent + '">' + c + '</th>').join('')
     + '</tr></thead><tbody><tr>'
     + vals.map(v => '<td style="padding:4px;' + tdBorder + '">' + v + '</td>').join('')
-    + '</tr></tbody></table>'
+    + '</tr></tbody></table></div>'
+    + '<div onclick="glBillDesignerSelectSection(\'total\')" title="Click to adjust Grand Total Size" style="' + secRing('total') + 'padding:2px;margin-bottom:6px">'
     + (b.showExchange ? '<div style="font-size:9.2px;color:#475569;margin-bottom:4px">Old Gold Exchange Deduction: − ₹12,000</div>' : '')
-    + '<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 7px;border-radius:5px;background:#f8fafc;border:1px solid #e2e8f0;margin-bottom:6px">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 7px;border-radius:5px;background:#f8fafc;border:1px solid #e2e8f0">'
     + '<b style="font-size:' + (10 * sc).toFixed(1) + 'px">NET PAYABLE</b>'
     + '<b style="font-size:' + (13 * tsc).toFixed(1) + 'px;color:' + accent + '">' + (b.showExchange ? '₹24,800' : '₹36,800') + '</b>'
-    + '</div>'
-    + '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px;font-size:8.5px;color:#64748b">'
-    + '<div style="flex:1">' + (b.showTerms ? esc(b.footerText || 'Thank you for your business.') : '') + '</div>'
+    + '</div></div>'
+    + '<div onclick="glBillDesignerSelectSection(\'footer\')" title="Click to adjust Footer, UPI QR & Signature" style="' + secRing('footer') + 'display:flex;justify-content:space-between;align-items:flex-end;gap:8px;padding:4px;font-size:' + (8.5 * sc).toFixed(1) + 'px;color:#64748b">'
+    + '<div style="flex:1">' + (b.showTerms ? esc(b.footerText || 'Thank you for your business.') : '<span style="opacity:.45">Terms hidden</span>') + '</div>'
     + (b.showBankQR ? '<div style="padding:3px 5px;border:1px solid #94a3b8;border-radius:4px;font-weight:800;color:#111">▣ UPI QR</div>' : '')
     + (b.showSignature ? '<div style="text-align:right;border-top:1px solid #64748b;padding-top:2px;min-width:68px">Auth. Sign</div>' : '')
     + '</div></div>';
@@ -1348,9 +1927,10 @@ window.glBillDesignerSaveCloud = function () {
     showEstCustomerPhone: !!b.showEstCustomerPhone,
     billDesign: {
       paperFormat: b.paperFormat || 'classic',
-      fontFamily: b.fontFamily || 'Segoe UI, Arial, sans-serif',
+      fontFamily: b.fontFamily || 'Arial, Helvetica, sans-serif',
       fontScale: Number(b.fontScale) || 100,
       totalScale: Number(b.totalScale) || 115,
+      pageMarginMm: Number(b.pageMarginMm ?? 6) || 6,
       accentColor: b.accentColor || '#0f4c32',
       headerAlign: b.headerAlign || 'left',
       tableStyle: b.tableStyle || 'grid',

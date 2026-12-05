@@ -122,6 +122,7 @@
     } catch (_) {}
     updateWatermark();
     updateScreenProtectionControl();
+    try { maybeShowAndroidSecureApkBanner(); } catch (_) {}
   }
   function updateScreenProtectionControl() {
     const sw = document.getElementById('glScreenProtectionSwitch');
@@ -164,6 +165,9 @@
       updateScreenProtectionControl();
     }
   }
+  window.glGetScreenProtectionState = function () {
+    return { enabled: !!screenProtectionEnabled, policyKnown: !!policyKnown };
+  };
   window.glRefreshScreenProtectionControl = function () {
     updateScreenProtectionControl();
     return refreshScreenProtection();
@@ -361,6 +365,8 @@
   });
   window.addEventListener('blur', function () {
     if (isPrinting || document.body?.classList.contains('printing-customer-bill')) return;
+    // Never black out Chrome while our own Windows Fingerprint sensor or Goldleaf PIN Lock Screen is active
+    if (window._glBioPromptBusy || document.getElementById('glPinLockOverlay')) return;
     const isApk = /GoldleafAPK\//i.test(navigator.userAgent || '');
     const act = document.activeElement;
     const actTag = String(act?.tagName || '');
@@ -392,23 +398,49 @@
     }
   } catch (_) {}
 
-  // 11. Android Chrome / PWA Protection Notice: Chrome Web App cannot set Android FLAG_SECURE — guide user to Secure Native APK v6
+  // 11. Android Chrome / Chrome Installed Shortcut (PWA) Protection Guard:
+  // Android OS forbids Chrome & Chrome Shortcuts from setting FLAG_SECURE.
+  // When Screen Protection is ON, shield unprotected Android Chrome Installed Shortcuts (standalone PWA) & guide to Secure APK v6!
   function maybeShowAndroidSecureApkBanner() {
     try {
       const ua = String(navigator.userAgent || '');
-      if (!/Android/i.test(ua) || /GoldleafAPK\//i.test(ua) || /; wv\)/i.test(ua)) return;
-      if (!screenProtectionEnabled || !document.body) return;
+      const isAndroid = /Android/i.test(ua);
+      const isApk = /GoldleafAPK\//i.test(ua) || /; wv\)/i.test(ua);
+      if (!isAndroid || isApk || !document.body) return;
+      if (!screenProtectionEnabled) {
+        document.getElementById('glAndroidPwaShieldGate')?.remove();
+        document.getElementById('glAndroidApkSecBanner')?.remove();
+        return;
+      }
+      const isChromeShortcutPwa = !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+      const apkHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33';
+      if (isChromeShortcutPwa && !isSuperAdminUser()) {
+        if (document.getElementById('glAndroidPwaShieldGate')) return;
+        const gate = document.createElement('div');
+        gate.id = 'glAndroidPwaShieldGate';
+        gate.style.cssText = 'position:fixed;inset:0;z-index:2147483640;display:grid;place-items:center;padding:20px;background:linear-gradient(160deg,#091f16,#123a29);color:#f8f4ea;text-align:center;font-family:system-ui,-apple-system,sans-serif';
+        gate.innerHTML = '<div style="max-width:380px;width:100%;padding:24px 20px;border-radius:18px;background:rgba(15,43,31,.94);border:1.5px solid #d4af37;box-shadow:0 24px 60px rgba(0,0,0,.55)">'
+          + '<div style="font-size:44px;margin-bottom:8px">🛡️</div>'
+          + '<h2 style="margin:0 0 8px;font-size:18px;color:#fde68a">Screen Protection Active</h2>'
+          + '<p style="margin:0 0 12px;font-size:13.2px;line-height:1.5;color:#e2ece6">Android Chrome Shortcuts (PWA) cannot block OS Screenshots or Screen Recording. To protect showroom data, please install &amp; open the official <b>Goldleaf Secure Android App (APK)</b>.</p>'
+          + '<a href="' + apkHref + '" style="display:block;width:100%;box-sizing:border-box;padding:12px 16px;border-radius:11px;background:#d4af37;color:#0b2419;font-weight:850;font-size:14px;text-decoration:none;margin-bottom:10px">📲 Download Secure Android APK (Latest)</a>'
+          + '<p style="margin:0;font-size:11.5px;color:#9fb8aa">Once installed, Goldleaf Secure APK automatically blocks all Android screenshots, screen recording, Smart View &amp; recent-app previews.</p>'
+          + '</div>';
+        document.body.appendChild(gate);
+        return;
+      }
       const dismissedAt = Number(localStorage.getItem('gl_android_apk_banner_dismissed') || 0);
       if (dismissedAt && (Date.now() - dismissedAt) < 12 * 3600 * 1000) return;
       if (document.getElementById('glAndroidApkSecBanner')) return;
       const bar = document.createElement('div');
       bar.id = 'glAndroidApkSecBanner';
       bar.style.cssText = 'position:fixed;left:8px;right:8px;bottom:10px;z-index:15000;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:11px;background:linear-gradient(135deg,#0f3d28,#145338);color:#fff;border:1.5px solid #d4af37;box-shadow:0 10px 28px rgba(0,0,0,.35);font-size:11.8px;line-height:1.35';
-      bar.innerHTML = '<div style="min-width:0;flex:1"><b>🛡️ Screen Protection Notice:</b> Chrome Web App cannot block Android screenshots/recording. Use the <b>Secure Android APK</b>.</div>'
-        + '<a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33" style="flex:0 0 auto;padding:6px 10px;border-radius:8px;background:#d4af37;color:#0b2419;font-weight:800;font-size:11.5px;text-decoration:none;white-space:nowrap">📲 Get APK v6</a>'
+      bar.innerHTML = '<div style="min-width:0;flex:1"><b>🛡️ Screen Protection:</b> Chrome cannot block Android screenshots/recording. Install <b>Secure Android APK</b>.</div>'
+        + '<a href="' + apkHref + '" style="flex:0 0 auto;padding:6px 10px;border-radius:8px;background:#d4af37;color:#0b2419;font-weight:800;font-size:11.5px;text-decoration:none;white-space:nowrap">📲 Get APK</a>'
         + '<button type="button" aria-label="Dismiss" style="flex:0 0 auto;background:transparent;border:0;color:#e2e8f0;font-size:16px;padding:2px 5px;cursor:pointer" onclick="try{localStorage.setItem(\'gl_android_apk_banner_dismissed\',String(Date.now()))}catch(_){};this.parentElement.remove()">✕</button>';
       document.body.appendChild(bar);
     } catch (_) {}
   }
-  window.addEventListener('DOMContentLoaded', () => setTimeout(maybeShowAndroidSecureApkBanner, 2200));
+  window.addEventListener('DOMContentLoaded', () => setTimeout(maybeShowAndroidSecureApkBanner, 1200));
+  setInterval(maybeShowAndroidSecureApkBanner, 15000);
 })();

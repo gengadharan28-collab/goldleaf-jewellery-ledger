@@ -2120,12 +2120,21 @@
         return;
       }
       const cbId = 'bio_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
-      window._glNativeBioPending[cbId] = resolve;
+      let settled = false;
+      const done = (payload) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(guardTimer);
+        if (window._glNativeBioPending) delete window._glNativeBioPending[cbId];
+        resolve(payload);
+      };
+      // Safety guard so Android BiometricPrompt can NEVER hang _glBioPromptBusy permanently
+      const guardTimer = setTimeout(() => done({ ok: false, message: 'TIMEOUT' }), 22000);
+      window._glNativeBioPending[cbId] = done;
       try {
         window.GoldleafBiometric.authenticate(String(title || 'Goldleaf Fingerprint'), String(subtitle || 'Touch your fingerprint sensor'), cbId);
       } catch (e) {
-        delete window._glNativeBioPending[cbId];
-        resolve({ ok: false, message: String(e?.message || e || 'ERROR') });
+        done({ ok: false, message: String(e?.message || e || 'ERROR') });
       }
     });
   }
@@ -2157,6 +2166,8 @@
     }
   }
   async function rgaWinNativeBioPrompt(message) {
+    const prevBusy = !!window._glBioPromptBusy;
+    window._glBioPromptBusy = true;
     try {
       const res = await fetch('http://127.0.0.1:17655/biometric/verify', {
         method: 'POST',
@@ -2167,6 +2178,8 @@
       return await res.json();
     } catch (e) {
       return { ok: false, verified: false, result: 'Offline', error: String(e?.message || e || '') };
+    } finally {
+      if (!prevBusy) setTimeout(() => { window._glBioPromptBusy = false; }, 350);
     }
   }
   window.rgaBioStatus = function() {
@@ -2360,8 +2373,8 @@
         const res = await rgaNativeBioPrompt('Unlock Goldleaf ERP', 'Touch your phone fingerprint sensor');
         if (!res.ok) {
           if (errEl) {
-            errEl.style.color = '#dc2626';
-            errEl.textContent = silentAuto ? '' : 'Fingerprint cancelled — enter PIN or tap lock icon.';
+            errEl.style.color = '#b45309';
+            errEl.textContent = '👆 Tap "Unlock with Fingerprint" below or enter PIN.';
           }
           return false;
         }
@@ -2377,7 +2390,9 @@
         if (!res?.verified) {
           if (errEl) {
             errEl.style.color = '#dc2626';
-            errEl.textContent = silentAuto ? '' : 'Fingerprint cancelled — enter PIN or tap lock icon.';
+            errEl.textContent = res?.result === 'NoMatch'
+              ? '👆 Finger not matched — tap 🔒 or place finger firmly again.'
+              : (silentAuto ? '👆 Tap 🔒 to scan Fingerprint again, or enter PIN.' : 'Fingerprint cancelled — enter PIN or tap 🔒.');
           }
           return false;
         }
@@ -2435,6 +2450,7 @@
       + '<div style="font-size:12px;font-weight:750;color:#0f4c32;margin-bottom:8px;letter-spacing:.3px">Enter ' + expectedPin.length + '-Digit PIN</div>'
       + '<input name="pin" type="password" inputmode="numeric" maxlength="' + Math.max(6, expectedPin.length) + '" autocomplete="off" required placeholder="' + dotsPlaceholder + '" style="width:100%;box-sizing:border-box;text-align:center;font-size:26px;font-weight:800;letter-spacing:12px;padding:12px 10px;border:2px solid #d4af37;border-radius:12px;background:#fffdf7;color:#14251d;box-shadow:0 0 0 4px rgba(212,175,55,.16);margin-bottom:8px;outline:none">'
       + '<div id="glPinLockErr" style="color:#dc2626;font-size:12px;font-weight:650;min-height:18px;margin-bottom:6px"></div>'
+      + (bioSt.nativeAndroid && bioSt.enabled ? '<button type="button" id="glAndroidBioBtn" style="margin-bottom:8px;width:100%;min-height:42px;border-radius:11px;font-size:13.5px;font-weight:800;background:linear-gradient(135deg,#0f3d28,#196846);border:1.5px solid #d4af37;color:#fdf2d0;cursor:pointer">👆 Unlock with Fingerprint</button>' : '')
       + '<button type="button" onclick="try{localStorage.removeItem(\'' + rgaPinLockedKey().replace(/'/g, "\\'") + '\');}catch(_){}document.getElementById(\'glPinLockOverlay\')?.remove();window.platformSignOut&&platformSignOut();" style="margin-top:4px;width:100%;min-height:36px;border-radius:9px;font-size:12px;font-weight:650;background:transparent;border:1px solid var(--line,#dfd5c3);color:var(--muted,#64748b);cursor:pointer">↪ Sign Out</button>'
       + '</form>';
     document.body.appendChild(ov);
@@ -2463,11 +2479,19 @@
       const curBio = window.rgaBioStatus();
       if (curBio.enabled) {
         let bioGestureArmed = true;
-        setTimeout(() => {
+        // Android APK needs ~380ms for Activity window focus before BiometricPrompt.authenticate() so OEM OS doesn't drop the dialog!
+        // Windows direct sensor fires immediately on frame 0 (turbo speed!).
+        const trigger = () => {
           window.rgaUnlockWithBiometric(true).then((ok) => {
             if (ok) bioGestureArmed = false;
           });
-        }, 120);
+        };
+        if (curBio.nativeAndroid) setTimeout(trigger, 380);
+        else requestAnimationFrame(trigger);
+        ov.querySelector('#glAndroidBioBtn')?.addEventListener('click', () => {
+          window._glBioPromptBusy = false;
+          window.rgaUnlockWithBiometric(false);
+        });
         ov.addEventListener('pointerdown', (ev) => {
           if (!bioGestureArmed) return;
           if (ev.target === pinInput || ev.target.closest?.('button')) return;
@@ -2475,14 +2499,22 @@
           window.rgaUnlockWithBiometric(true);
         });
         ov.querySelector('#glLockEmblem')?.addEventListener('click', () => {
+          window._glBioPromptBusy = false;
           window.rgaUnlockWithBiometric(false);
         });
       } else {
-        setTimeout(() => pinInput?.focus(), 140);
+        setTimeout(() => pinInput?.focus(), 60);
       }
     };
     if (!bioSt.nativeAndroid && !window._glWinBioCache?.checked && typeof window.rgaProbeWindowsNativeBio === 'function') {
-      window.rgaProbeWindowsNativeBio(false).then(armBio);
+      // If user already registered NATIVE_WIN_BIO previously, arm sensor IMMEDIATELY without waiting for /biometric/status!
+      const prevSavedCred = (() => { try { return localStorage.getItem(rgaBioCredKey()) || ''; } catch (_) { return ''; } })();
+      if (prevSavedCred === 'NATIVE_WIN_BIO') {
+        window._glWinBioCache = { checked: true, available: true, status: 'Available', at: Date.now() };
+        armBio();
+      } else {
+        window.rgaProbeWindowsNativeBio(false).then(armBio);
+      }
     } else {
       armBio();
     }
@@ -2987,7 +3019,7 @@
   // ======================== 10. UNIFIED RETAIL SETTINGS HUB (8 CATEGORIES · 29 MODULES) ========================
   const RGA_SETTINGS_HUB = [
     ['Shop & App', [
-      ['App', 'App & Rules', 'Cash limits, e-way limit, silver deduction, printing & auto-lock'],
+      ['App', 'App & Rules', 'Top Rate Board (24K/22K/Silver/Diamond), limits, printing & auto-lock'],
       ['Printer', 'Printer', 'Live online printers (USB / Wi-Fi / Bluetooth), toggle & roll size'],
       ['Print & Label Format Designer', 'Format Designer', 'Design Single & Side-by-Side Tag Labels (Fonts, Bold, QR/Barcode, Lines, Zoom) + A4 / A5 / 80mm / 58mm Bills'],
       ['Print & PDF Templates', 'PDF Templates', 'Bill & 80mm thermal formats, Citizen Helper, Mobile Bridge & online printers'],

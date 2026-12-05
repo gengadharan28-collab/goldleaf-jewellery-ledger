@@ -604,7 +604,7 @@ public static class GoldleafExactReceiptPrinter {
 }
 "@ -ReferencedAssemblies $xpsRefs
 
-$script:HelperVersion = '2.38.9'
+$script:HelperVersion = '2.38.10'
 
 # Direct Hardware Windows Fingerprint Sensor Bridge (winbio.dll — WinBioIdentify + Foreground Focus Pill)
 # Windows Biometric Framework (WbioSrvc) only delivers fingerprint frames to the process that owns the foreground window.
@@ -651,6 +651,8 @@ public static class GoldleafWinBio {
   [DllImport("winbio.dll")]
   static extern int WinBioIdentify(uint SessionHandle, out uint UnitId, out GL_WINBIO_IDENTITY Identity, out byte SubFactor, out uint RejectDetail);
   [DllImport("winbio.dll")]
+  static extern int WinBioVerify(uint SessionHandle, ref GL_WINBIO_IDENTITY Identity, byte SubFactor, out uint UnitId, [MarshalAs(UnmanagedType.U1)] out bool Match, out uint RejectDetail);
+  [DllImport("winbio.dll")]
   static extern int WinBioFree(IntPtr Address);
 
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -660,18 +662,23 @@ public static class GoldleafWinBio {
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
   [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr hWnd);
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")] static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
 
   private static readonly object _sync = new object();
   private static uint _activeSession = 0;
   private static Form _activeForm = null;
   private static volatile bool _cancelRequested = false;
 
-  private static void ForceFocus(IntPtr targetHwnd) {
+  private static bool ForceFocus(IntPtr targetHwnd) {
     try {
       IntPtr fg = GetForegroundWindow();
+      if (fg == targetHwnd) return true;
       uint fgPid;
       uint fgTid = (fg != IntPtr.Zero) ? GetWindowThreadProcessId(fg, out fgPid) : 0;
       uint myTid = GetCurrentThreadId();
+      // Momentary Alt key tap bypasses Windows ForegroundLockTimeout from background helper processes
+      keybd_event(0x12, 0x38, 0, UIntPtr.Zero);
+      keybd_event(0x12, 0x38, 2, UIntPtr.Zero);
       bool attached = (fgTid != 0 && fgTid != myTid) && AttachThreadInput(fgTid, myTid, true);
       try {
         ShowWindow(targetHwnd, 5);
@@ -680,7 +687,8 @@ public static class GoldleafWinBio {
       } finally {
         if (attached) AttachThreadInput(fgTid, myTid, false);
       }
-    } catch {}
+      return GetForegroundWindow() == targetHwnd;
+    } catch { return false; }
   }
 
   private static GL_WINBIO_IDENTITY GetCurrentUserIdentity() {
@@ -742,19 +750,90 @@ public static class GoldleafWinBio {
       uint sess = 0;
       IntPtr prevFg = GetForegroundWindow();
       Form pill = null;
+      Label statusLbl = null;
+      bool fgAcquired = false;
+      int responseSent = 0;
+      Action<bool, string, string> sendImmediateResponse = (isVer, resStr, errStr) => {
+        if (Interlocked.Exchange(ref responseSent, 1) != 0) return;
+        string safeErr = (errStr ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", " ").Replace("\n", " ");
+        string json = "{\"ok\":" + (isVer || resStr == "Canceled" || resStr == "NoMatch" ? "true" : "false")
+          + ",\"verified\":" + (isVer ? "true" : "false")
+          + ",\"result\":\"" + resStr + "\""
+          + ",\"method\":\"winbio-direct-sensor\""
+          + (safeErr.Length > 0 ? ",\"error\":\"" + safeErr + "\"" : "") + "}";
+        try {
+          byte[] bodyBytes = System.Text.Encoding.UTF8.GetBytes(json);
+          string allowOrigin = string.IsNullOrWhiteSpace(origin) ? "https://gengadharan28-collab.github.io" : origin.Trim();
+          string head = "HTTP/1.1 200 OK\r\n"
+            + "Content-Type: application/json; charset=utf-8\r\n"
+            + "Content-Length: " + bodyBytes.Length + "\r\n"
+            + "Access-Control-Allow-Origin: " + allowOrigin + "\r\n"
+            + "Vary: Origin\r\n"
+            + "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+            + "Access-Control-Allow-Headers: Content-Type, Access-Control-Request-Private-Network\r\n"
+            + "Access-Control-Allow-Private-Network: true\r\n"
+            + "Cache-Control: no-store\r\n"
+            + "Connection: close\r\n\r\n";
+          byte[] headBytes = System.Text.Encoding.ASCII.GetBytes(head);
+          stream.Write(headBytes, 0, headBytes.Length);
+          stream.Write(bodyBytes, 0, bodyBytes.Length);
+          stream.Flush();
+        } catch {}
+        try { client.Close(); } catch {}
+      };
       try {
-        Thread.Sleep(70);
         _cancelRequested = false;
 
+        // Pre-open WinBio session immediately in parallel with focus strip paint for instant sensor arm!
+        uint preSess = 0;
+        var preOpenDone = new ManualResetEventSlim(false);
+        ThreadPool.QueueUserWorkItem(_ => {
+          try {
+            uint sTmp = 0;
+            if (WinBioOpenSession(WINBIO_TYPE_FINGERPRINT, WINBIO_POOL_SYSTEM, WINBIO_FLAG_DEFAULT, IntPtr.Zero, UIntPtr.Zero, IntPtr.Zero, out sTmp) == 0 && sTmp != 0) {
+              preSess = sTmp;
+            }
+          } catch {}
+          preOpenDone.Set();
+        });
+
+        // WbioSrvc requires a real visible top-level foreground window (1x1 transparent windows fail WBF focus!)
+        // Compact emerald-gold top-edge sensor strip grants guaranteed Synaptics hardware focus with ZERO popups!
         pill = new Form();
         pill.FormBorderStyle = FormBorderStyle.None;
         pill.StartPosition = FormStartPosition.Manual;
         pill.ShowInTaskbar = false;
         pill.TopMost = true;
-        pill.Opacity = 0.01;
-        pill.BackColor = Color.Black;
-        pill.Size = new Size(1, 1);
-        pill.Location = new Point(0, 0);
+        pill.BackColor = Color.FromArgb(15, 53, 36);
+        pill.Size = new Size(310, 44);
+        var wa = Screen.PrimaryScreen.WorkingArea;
+        pill.Location = new Point(wa.Left + (wa.Width - pill.Width) / 2, wa.Top + 10);
+        pill.Paint += (s, pe) => {
+          using (var pen = new Pen(Color.FromArgb(212, 175, 55), 2f)) {
+            pe.Graphics.DrawRectangle(pen, 1, 1, pill.Width - 3, pill.Height - 3);
+          }
+        };
+
+        statusLbl = new Label();
+        statusLbl.Text = "Touch Fingerprint Sensor to Unlock";
+        statusLbl.ForeColor = Color.FromArgb(253, 242, 208);
+        statusLbl.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+        statusLbl.AutoSize = false;
+        statusLbl.TextAlign = ContentAlignment.MiddleLeft;
+        statusLbl.Bounds = new Rectangle(12, 7, 232, 30);
+        pill.Controls.Add(statusLbl);
+
+        var pinBtn = new Button();
+        pinBtn.Text = "PIN";
+        pinBtn.FlatStyle = FlatStyle.Flat;
+        pinBtn.FlatAppearance.BorderColor = Color.FromArgb(212, 175, 55);
+        pinBtn.BackColor = Color.FromArgb(24, 77, 53);
+        pinBtn.ForeColor = Color.White;
+        pinBtn.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+        pinBtn.Bounds = new Rectangle(248, 8, 52, 28);
+        pinBtn.Click += (s, e) => { CancelActive(); };
+        pill.Controls.Add(pinBtn);
+
         pill.KeyPreview = true;
         pill.KeyDown += (s, ke) => { if (ke.KeyCode == Keys.Escape) CancelActive(); };
         pill.FormClosed += (s, ce) => {
@@ -767,62 +846,95 @@ public static class GoldleafWinBio {
         lock (_sync) { _activeForm = pill; }
 
         pill.Shown += (s, se) => {
-          ForceFocus(pill.Handle);
+          fgAcquired = ForceFocus(pill.Handle);
           pill.Activate();
           var worker = new Thread(() => {
             System.Threading.Timer timeoutTimer = null;
             try {
-              int hrOpen = WinBioOpenSession(WINBIO_TYPE_FINGERPRINT, WINBIO_POOL_SYSTEM, WINBIO_FLAG_DEFAULT, IntPtr.Zero, UIntPtr.Zero, IntPtr.Zero, out sess);
-              if (hrOpen != 0 || sess == 0) {
-                result = "SensorUnavailable";
-                err = string.Format("WinBioOpenSession failed 0x{0:X8}", hrOpen);
-              } else {
+              var expectedId = GetCurrentUserIdentity();
+              preOpenDone.Wait(1500);
+              if (preSess != 0) {
+                sess = preSess;
                 lock (_sync) { _activeSession = sess; }
-                uint capturedSess = sess;
+                uint capPre = sess;
                 timeoutTimer = new System.Threading.Timer(_ => {
-                  try { WinBioCancel(capturedSess); } catch {}
+                  try { WinBioCancel(capPre); } catch {}
                 }, null, 45000, Timeout.Infinite);
+              }
+              for (int attempt = 0; attempt < 6 && !_cancelRequested; attempt++) {
+                // Only re-assert foreground focus on retries (attempt 0 already focused in pill.Shown — saves 80ms!)
+                if (attempt > 0) {
+                  try {
+                    pill.Invoke(new Action(() => {
+                      if (!pill.IsDisposed) { fgAcquired = ForceFocus(pill.Handle); pill.Activate(); }
+                    }));
+                  } catch {}
+                }
 
-                var expectedId = GetCurrentUserIdentity();
-                for (int attempt = 0; attempt < 6 && !_cancelRequested; attempt++) {
-                  uint unitId = 0;
-                  GL_WINBIO_IDENTITY foundId = new GL_WINBIO_IDENTITY { SidData = new byte[68] };
-                  byte subFactor = 0;
-                  uint rejectDetail = 0;
-                  int hr = WinBioIdentify(sess, out unitId, out foundId, out subFactor, out rejectDetail);
-                  if (hr == 0 && foundId.Type == WINBIO_ID_TYPE_SID && foundId.SidSize == expectedId.SidSize && foundId.SidData != null) {
-                    bool sidOk = true;
-                    for (int i = 0; i < (int)expectedId.SidSize && i < 68; i++) {
-                      if (foundId.SidData[i] != expectedId.SidData[i]) { sidOk = false; break; }
-                    }
-                    if (sidOk) {
-                      verified = true;
-                      result = "Verified";
-                      err = string.Format("unit={0} sub=0x{1:X2}", unitId, subFactor);
-                      break;
-                    }
-                    result = "NoMatch";
-                    err = "DifferentUserSID";
-                    continue;
-                  }
-                  if (_cancelRequested || hr == WINBIO_E_CANCELED) {
-                    result = "Canceled";
+                if (sess == 0) {
+                  int hrOpen = WinBioOpenSession(WINBIO_TYPE_FINGERPRINT, WINBIO_POOL_SYSTEM, WINBIO_FLAG_DEFAULT, IntPtr.Zero, UIntPtr.Zero, IntPtr.Zero, out sess);
+                  if (hrOpen != 0 || sess == 0) {
+                    result = "SensorUnavailable";
+                    err = string.Format("WinBioOpenSession failed 0x{0:X8}", hrOpen);
                     break;
                   }
-                  if (hr == WINBIO_E_BAD_CAPTURE || hr == WINBIO_E_NO_MATCH || hr == unchecked((int)0x80098004)) {
-                    result = "NoMatch";
-                    err = string.Format("hr=0x{0:X8} reject={1}", hr, rejectDetail);
-                    continue;
+                  lock (_sync) { _activeSession = sess; }
+                  uint capturedSess = sess;
+                  if (timeoutTimer != null) { try { timeoutTimer.Dispose(); } catch {} }
+                  timeoutTimer = new System.Threading.Timer(_ => {
+                    try { WinBioCancel(capturedSess); } catch {}
+                  }, null, 45000, Timeout.Infinite);
+                }
+
+                uint unitId = 0;
+                GL_WINBIO_IDENTITY foundId = new GL_WINBIO_IDENTITY { SidData = new byte[68] };
+                byte subFactor = 0;
+                uint rejectDetail = 0;
+                int hr = WinBioIdentify(sess, out unitId, out foundId, out subFactor, out rejectDetail);
+                if (hr == 0 && foundId.Type == WINBIO_ID_TYPE_SID && foundId.SidSize == expectedId.SidSize && foundId.SidData != null) {
+                  bool sidOk = true;
+                  for (int i = 0; i < (int)expectedId.SidSize && i < 68; i++) {
+                    if (foundId.SidData[i] != expectedId.SidData[i]) { sidOk = false; break; }
                   }
-                  result = "Error";
-                  err = string.Format("WinBioIdentify hr=0x{0:X8} reject={1}", hr, rejectDetail);
+                  if (sidOk) {
+                    verified = true;
+                    result = "Verified";
+                    err = string.Format("unit={0} sub=0x{1:X2} fg={2}", unitId, subFactor, fgAcquired);
+                    // TURBO UNLOCK: Send HTTP 200 IMMEDIATELY before WinBioCloseSession/UI teardown (~0ms post-touch latency!)
+                    sendImmediateResponse(true, result, err);
+                    if (prevFg != IntPtr.Zero) { try { SetForegroundWindow(prevFg); } catch {} }
+                    break;
+                  }
+                  result = "NoMatch";
+                  err = "DifferentUserSID";
+                  try { pill.BeginInvoke(new Action(() => { if (!pill.IsDisposed) statusLbl.Text = "Not matched - touch again..."; })); } catch {}
+                  continue;
+                }
+                if (_cancelRequested || hr == WINBIO_E_CANCELED) {
+                  result = "Canceled";
                   break;
                 }
+                if (hr == WINBIO_E_BAD_CAPTURE || hr == WINBIO_E_NO_MATCH || hr == unchecked((int)0x80098004)) {
+                  result = "NoMatch";
+                  err = string.Format("hr=0x{0:X8} reject={1} fg={2}", hr, rejectDetail, fgAcquired);
+                  try { pill.BeginInvoke(new Action(() => { if (!pill.IsDisposed) statusLbl.Text = "Place finger firmly again..."; })); } catch {}
+                  if (hr == unchecked((int)0x80098004)) {
+                    lock (_sync) { if (_activeSession == sess) _activeSession = 0; }
+                    try { WinBioCloseSession(sess); } catch {}
+                    sess = 0;
+                    Thread.Sleep(40);
+                  }
+                  continue;
+                }
+                result = "Error";
+                err = string.Format("WinBioIdentify hr=0x{0:X8} reject={1} fg={2}", hr, rejectDetail, fgAcquired);
+                break;
               }
             } catch (Exception ex) {
               result = "Error";
               err = ex.Message ?? "Exception";
             } finally {
+              sendImmediateResponse(verified, result, err);
               if (timeoutTimer != null) { try { timeoutTimer.Dispose(); } catch {} }
               lock (_sync) { if (_activeSession == sess) _activeSession = 0; }
               if (sess != 0) { try { WinBioCloseSession(sess); } catch {} }
@@ -849,31 +961,7 @@ public static class GoldleafWinBio {
             File.WriteAllText(Path.Combine(logDir, "last-bio.log"), line);
           }
         } catch {}
-        string safeErr = (err ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", " ").Replace("\n", " ");
-        string json = "{\"ok\":" + (verified || result == "Canceled" || result == "NoMatch" ? "true" : "false")
-          + ",\"verified\":" + (verified ? "true" : "false")
-          + ",\"result\":\"" + result + "\""
-          + ",\"method\":\"winbio-direct-sensor\""
-          + (safeErr.Length > 0 ? ",\"error\":\"" + safeErr + "\"" : "") + "}";
-        try {
-          byte[] bodyBytes = System.Text.Encoding.UTF8.GetBytes(json);
-          string allowOrigin = string.IsNullOrWhiteSpace(origin) ? "https://gengadharan28-collab.github.io" : origin.Trim();
-          string head = "HTTP/1.1 200 OK\r\n"
-            + "Content-Type: application/json; charset=utf-8\r\n"
-            + "Content-Length: " + bodyBytes.Length + "\r\n"
-            + "Access-Control-Allow-Origin: " + allowOrigin + "\r\n"
-            + "Vary: Origin\r\n"
-            + "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
-            + "Access-Control-Allow-Headers: Content-Type, Access-Control-Request-Private-Network\r\n"
-            + "Access-Control-Allow-Private-Network: true\r\n"
-            + "Cache-Control: no-store\r\n"
-            + "Connection: close\r\n\r\n";
-          byte[] headBytes = System.Text.Encoding.ASCII.GetBytes(head);
-          stream.Write(headBytes, 0, headBytes.Length);
-          stream.Write(bodyBytes, 0, bodyBytes.Length);
-          stream.Flush();
-        } catch {}
-        try { client.Close(); } catch {}
+        sendImmediateResponse(verified, result, err);
       }
     });
     uiThread.SetApartmentState(ApartmentState.STA);

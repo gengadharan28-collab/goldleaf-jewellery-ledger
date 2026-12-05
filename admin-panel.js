@@ -840,7 +840,12 @@ window.render=function(){
     if(!goldleafContext.is_super_admin&&(!goldleafContext.has_access||!goldleafContext.retail_enabled&&!goldleafContext.wholesale_enabled)){document.getElementById('nav').innerHTML='<button class="active">My subscription</button><button onclick="platformRefresh(true)">Refresh access</button><button onclick="platformSignOut()">Sign out</button>';document.getElementById('app').innerHTML=platformTop(goldleafContext.has_access?'Waiting for workspace approval':'Subscription needs renewal',goldleafContext.shop_name)+`<section class="panel"><h2>${esc(goldleafContext.plan)} plan</h2><p>Expires ${platformDateTime(goldleafContext.expires_at)} · Status: <b>${esc(goldleafContext.subscription_status||'trial')}</b> · Workspaces: <b>${platformModules(goldleafContext)}</b></p><p>${esc(goldleafContext.plan_description||'')}</p><p>${goldleafContext.has_access?'Your shop is registered. Super Admin will enable Retail, Wholesale, or both.':'Your records remain saved. Ask Super Admin to extend validity / apply renewal (changing Account status without extending the expiry date will still show expired).'}</p><div class="platform-subscription"><button type="button" class="primary" onclick="platformRefresh(true)">↻ Refresh access</button><a href="mailto:gengadharan28@gmail.com">Contact Super Admin</a></div></section>`;return;}
     if(!goldleafContext.is_super_admin && window.glScreenState && window.glScreenState.checked && !window.glScreenState.allowed){
       const st = window.glScreenState;
-      const listHtml = (st.screens || []).map((sc, idx) => `<li style="padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px"><span><b>Screen #${idx + 1}</b> · ${sc.app_type === 'apk' ? '📱 Android App' : '💻 Web Browser'} (${esc(sc.device_label || 'Device')}) · ${esc(sc.user_email || '')}</span><span class="muted">Active ${platformDateTime(sc.last_seen_at)}</span></li>`).join('');
+      const myEmail = String(session?.user?.email || '').toLowerCase();
+      const ownScreens = (st.screens || []).filter(sc => !myEmail || String(sc.user_email || '').toLowerCase() === myEmail);
+      const listHtml = (st.screens || []).map((sc, idx) => {
+        const isOwn = !myEmail || String(sc.user_email || '').toLowerCase() === myEmail;
+        return `<li style="padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><span><b>Screen #${idx + 1}</b> · ${sc.app_type === 'apk' ? '📱 Android App' : '💻 Web Browser'} (${esc(sc.device_label || 'Device')}) · ${esc(sc.user_email || '')}</span><span style="display:inline-flex;align-items:center;gap:8px"><span class="muted">Active ${platformDateTime(sc.last_seen_at)}</span>${isOwn && sc.screen_id ? `<button type="button" style="min-height:28px;padding:2px 9px;font-size:11.5px;border-radius:7px;border:1px solid #d97706;background:#fffbeb;color:#92400e;font-weight:750;cursor:pointer" onclick="glTakeOverScreenSlot('${esc(sc.screen_id)}')">🔄 Use Here</button>` : ''}</span></li>`;
+      }).join('');
       const reqSubject = encodeURIComponent(`Extra Screen Subscription Request — ${goldleafContext.shop_name || 'Shop'}`);
       const reqBody = encodeURIComponent(`Hello Super Admin,\n\nWe need extra concurrent screens for ${goldleafContext.shop_name || 'our shop'}.\nCurrent allowed screens: ${st.maxScreens}\nCurrently open screens: ${st.activeCount}\nPlease upgrade our screen subscription.\n`);
       document.getElementById('nav').innerHTML='<button class="active">🔒 Screen Limit</button><button onclick="glClaimScreenSlot(true)">↻ Check Free Slot</button><button onclick="platformSignOut()">↪ Sign out</button>';
@@ -848,9 +853,11 @@ window.render=function(){
         + `<section class="panel" style="border-left:4px solid #d97706">`
         + `<h2 style="margin-top:0;color:#b45309">🔒 Screen Limit Reached (${st.activeCount} / ${st.maxScreens} Screens Active)</h2>`
         + `<p style="font-size:14px;line-height:1.55">Your current plan allows only <b>${st.maxScreens} active screen${st.maxScreens === 1 ? '' : 's'}</b> at the same time on website or mobile app. <b>Every extra screen requires an additional screen subscription.</b></p>`
-        + `<p class="muted">To continue on this device, either close one of the active screens below and tap <b>Check Free Slot</b>, or contact Super Admin to add more screens to your subscription.</p>`
+        + `<p class="muted">If you previously closed this app or switched browsers, click <b>Switch to This Screen</b> below to release your previous stale slot immediately, or close another open device and click <b>Check Free Slot</b>.</p>`
         + (listHtml ? `<div style="margin:14px 0"><div style="font-size:12px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Currently Open Screens (${st.activeCount})</div><ul style="list-style:none;padding:0;margin:0">${listHtml}</ul></div>` : '')
-        + `<div class="platform-subscription" style="margin-top:16px"><button type="button" class="primary" onclick="glClaimScreenSlot(true)">↻ Check Free Slot</button><a class="button" style="display:inline-flex;align-items:center;padding:8px 14px;border-radius:8px;border:1px solid #059669;background:#ecfdf5;color:#065f46;font-weight:700;text-decoration:none" href="mailto:gengadharan28@gmail.com?subject=${reqSubject}&body=${reqBody}">📞 Request Extra Screen Subscription</a><button type="button" class="platform-sign-out" onclick="platformSignOut()">↪ Sign out</button></div>`
+        + `<div class="platform-subscription" style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">`
+        + (ownScreens.length && ownScreens[0].screen_id ? `<button type="button" class="primary" onclick="glTakeOverScreenSlot('${esc(ownScreens[0].screen_id)}')">🔄 Switch to This Screen</button>` : '')
+        + `<button type="button" class="${ownScreens.length ? '' : 'primary'}" onclick="glClaimScreenSlot(true)">↻ Check Free Slot</button><a class="button" style="display:inline-flex;align-items:center;padding:8px 14px;border-radius:8px;border:1px solid #059669;background:#ecfdf5;color:#065f46;font-weight:700;text-decoration:none" href="mailto:gengadharan28@gmail.com?subject=${reqSubject}&body=${reqBody}">📞 Request Extra Screen Subscription</a><button type="button" class="platform-sign-out" onclick="platformSignOut()">↪ Sign out</button></div>`
         + `</section>`;
       return;
     }
@@ -1226,13 +1233,15 @@ window.glScreenState = window.glScreenState || { checked: false, allowed: true, 
 
 function glGetScreenId() {
   try {
-    let id = sessionStorage.getItem('gl_active_screen_id');
+    // Persistent per-device ID in localStorage (prevents reload / reopen / 2nd tab on the SAME device from burning a new screen slot!)
+    let id = localStorage.getItem('gl_device_screen_id') || sessionStorage.getItem('gl_active_screen_id');
     if (!id) {
       id = (typeof crypto !== 'undefined' && crypto.randomUUID)
         ? crypto.randomUUID()
         : ('scr-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));
-      sessionStorage.setItem('gl_active_screen_id', id);
     }
+    localStorage.setItem('gl_device_screen_id', id);
+    sessionStorage.setItem('gl_active_screen_id', id);
     return id;
   } catch (_) {
     return 'scr-fallback-' + Math.random().toString(36).slice(2, 10);
@@ -1275,10 +1284,16 @@ window.glClaimScreenSlot = async function (forceRender = false) {
   }
 };
 
-window.glReleaseScreenSlot = async function () {
-  const screenId = window.glScreenState?.screenId || (() => { try { return sessionStorage.getItem('gl_active_screen_id'); } catch (_) { return ''; } })();
+window.glReleaseScreenSlot = async function (targetId) {
+  const screenId = targetId || window.glScreenState?.screenId || (() => { try { return localStorage.getItem('gl_device_screen_id') || sessionStorage.getItem('gl_active_screen_id'); } catch (_) { return ''; } })();
   if (!screenId || !client || !session || platformIsDemo()) return;
   try { await client.rpc('goldleaf_release_screen', { p_screen_id: screenId }); } catch (_) {}
+};
+
+window.glTakeOverScreenSlot = async function (staleScreenId) {
+  if (!staleScreenId || !client || !session) return window.glClaimScreenSlot(true);
+  try { await client.rpc('goldleaf_release_screen', { p_screen_id: staleScreenId }); } catch (_) {}
+  return await window.glClaimScreenSlot(true);
 };
 
 window.platformKickScreen = async function (screenId) {
