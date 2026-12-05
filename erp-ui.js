@@ -90,7 +90,7 @@ function erpBuildShell(){
   let backdrop=document.getElementById('erpMobileBackdrop');if(!backdrop){backdrop=document.createElement('div');backdrop.id='erpMobileBackdrop';backdrop.className='erp-mobile-backdrop';side.after(backdrop);}if(!backdrop.onclick)backdrop.onclick=()=>erpToggleSidebar(false);
   let bar=document.getElementById('erpWorkbar');if(!bar){bar=document.createElement('div');bar.id='erpWorkbar';bar.className='erp-workbar';main.before(bar);}
   const admin=erpIsAdmin(),ready=!!(session&&goldleafContext?.has_access),title=admin?(platformPage==='Dashboard'?'Super Admin':platformPage):session?page:'Sign in',rateAction=admin?"platformOpen('Shared rates')":"glOpenQuickRateModal()",r=db.rates||{},g24=n(r.gold24),g22=n(r.gold22)||(g24>0?Math.round(g24*22/24):0),slv=n(r.silverBoard)||n(r.silver),dia=n(r.diamond)||n(r.diamondRate);
-  const appCfg=(db.retailDocuments||[]).find(d=>d&&(d.kind==='retail-app-config'||d.type==='retail-app-config'))||{};
+  const appCfg=(typeof window.rgaGetAppConfig==='function'?window.rgaGetAppConfig():((db.retailDocuments||[]).find(d=>d&&(d.kind==='retail-app-config'||d.type==='retail-app-config'))||{}));
   const isMob=window.matchMedia('(max-width:760px)').matches;
   const want24=appCfg.headerRatesCustomized?!!appCfg.show24kHeader:!isMob;
   const want22=appCfg.headerRatesCustomized?!!appCfg.show22kHeader:true;
@@ -785,19 +785,9 @@ render();
       +'<button type="button" class="is-out" onclick="document.getElementById(\'glProfilePopover\')?.remove();try{localStorage.removeItem(\'gl_pin_locked_\'+(goldleafContext?.shop_id||\'default\'));}catch(_){}window.platformSignOut&&platformSignOut()">↪ Sign out</button>'
       +'</div></div>'
       +'<div class="gl-pm-sec">'
-      +'<div class="gl-pm-sec-lbl">My Tools</div>'
-      +'<button type="button" class="gl-pm-item" onclick="document.getElementById(\'glProfilePopover\')?.remove();glOpenQuickCalculator()"><span>🧮</span><span>Calculator</span></button>'
-      +'<button type="button" class="gl-pm-item" onclick="document.getElementById(\'glProfilePopover\')?.remove();glOpenQuickGstCalc()"><span>%</span><span>GST Calc</span></button>'
-      +'<button type="button" class="gl-pm-item" onclick="document.getElementById(\'glProfilePopover\')?.remove();glOpenMyProfile(\'My Details\')"><span>👤</span><span>My Profile<small>Details, Password &amp; PIN</small></span></button>'
+      +'<button type="button" class="gl-pm-item" onclick="document.getElementById(\'glProfilePopover\')?.remove();glOpenMyProfile(\'My Details\')"><span>👤</span><span>My Profile<small>Details, Password, PIN &amp; Fingerprint</small></span></button>'
       +'<button type="button" class="gl-pm-item" onclick="document.getElementById(\'glProfilePopover\')?.remove();glOpenMyProfile(\'My Login Sessions\')"><span>🖥️</span><span>Login Sessions</span></button>'
-      +'<button type="button" class="gl-pm-item" onclick="document.getElementById(\'glProfilePopover\')?.remove();if(window.rgaState)rgaState.settingsActive=\'\';go(\'Settings\')"><span>⚙️</span><span>Settings<small>Shop, app and more</small></span></button>'
       +'</div>'
-      +'<div class="gl-pm-sec">'
-      +'<div class="gl-pm-sec-lbl">Appearance · Theme</div>'
-      +'<div class="gl-pm-theme">'
-      +'<button type="button" class="'+(!isDark?'active':'')+'" onclick="if(document.documentElement.dataset.theme===\'dark\')toggleTheme();document.getElementById(\'glProfilePopover\')?.remove()">☀️ Light</button>'
-      +'<button type="button" class="'+(isDark?'active':'')+'" onclick="if(document.documentElement.dataset.theme!==\'dark\')toggleTheme();document.getElementById(\'glProfilePopover\')?.remove()">🌙 Dark</button>'
-      +'</div></div>'
       +'<div class="gl-pm-foot"><span>Goldleaf ERP</span><button type="button" onclick="document.getElementById(\'glProfilePopover\')?.remove();go(\'Update History\')">Version v'+esc(ver)+' ↗</button></div>'
       +'</div>';
     document.body.insertAdjacentHTML('beforeend',html);

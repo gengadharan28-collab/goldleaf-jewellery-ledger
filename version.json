@@ -1,13 +1,15 @@
 {
-  "version": "2.38.22",
-  "build": "goldleaf-shell-v2570",
+  "version": "2.38.23",
+  "build": "goldleaf-shell-v2571",
   "releasedAt": "2026-12-05",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Mobile Top-Right Human Profile Icon Fixed · My Profile Shortcut in Settings · Fingerprint Unlock",
+  "title": "Clean Human Profile Menu (Lock · Sign out · My Profile · Login Sessions) & Canonical Top Header Rate Sync",
   "highlights": [
+    "Simplified top-right Human Profile menu to show ONLY Lock, Sign out, My Profile, Login Sessions, and Version (removed Calculator, GST Calc, Theme, and duplicate Settings links).",
+    "Wired top header rate bar (24K / 22K / Silver / Diamond) to canonical window.rgaGetAppConfig() so it strictly matches the exact rates checked inside Settings -> App.",
     "Fixed mobile CSS rules that were hiding the top-right Human Profile icon (👤) on phones & Android APK so Lock, My Profile, Change Password, Fingerprint Unlock, Activities, and Sign Out are visible right on the mobile header.",
     "Added a 1-click 'My Profile' tile inside Settings -> Shop & App alongside 'Activities' in Rules & Audit.",
     "Added native Device Fingerprint / Biometric Screen Unlock (Windows Hello Fingerprint on Laptops/Desktops, Android/iOS Fingerprint & Face Unlock on Mobiles) with 1-click setup in My Profile -> Change PIN and Settings -> App, automatic sensor prompt on lock screen, and instant PIN fallback.",
