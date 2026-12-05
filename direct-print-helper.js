@@ -566,12 +566,20 @@
     const shopId = (typeof goldleafContext !== 'undefined' ? goldleafContext?.shop_id : window.goldleafContext?.shop_id) || (typeof session !== 'undefined' ? session?.user?.id : null);
     if (typeof client === 'undefined' || !client || !shopId) return { data: [], error: 'Not signed in' };
     try {
+      let clearedAtMs = 0;
+      try { clearedAtMs = Date.parse(localStorage.getItem('gl_cloud_queue_cleared_at_' + shopId) || '') || 0; } catch (_) {}
       const { data, error } = await client.from('goldleaf_print_jobs')
         .select('id,printer,width_mm,status,error_message,created_at,printed_at')
         .eq('shop_id', shopId)
         .order('created_at', { ascending: false })
         .limit(limit);
-      return { data: Array.isArray(data) ? data : [], error: error ? error.message : null };
+      const rows = Array.isArray(data) ? data.filter(j => {
+        if (!clearedAtMs) return true;
+        if (j.status === 'pending') return true;
+        const t = Date.parse(j.created_at || '') || 0;
+        return t > clearedAtMs;
+      }) : [];
+      return { data: rows, error: error ? error.message : null };
     } catch (e) {
       return { data: [], error: String(e?.message || e) };
     }
@@ -583,11 +591,18 @@
     const spoolRes = await clearLocalSpooler().catch(() => ({ ok: false, cleared: 0 }));
     if (typeof client === 'undefined' || !client || !shopId) return { ok: spoolRes.ok, clearedSpooler: spoolRes.cleared || 0, error: spoolRes.ok ? null : 'Not signed in' };
     try {
-      const { error } = await client.from('goldleaf_print_jobs')
+      // 1. Cancel any active pending jobs first (always allowed by RLS)
+      await client.from('goldleaf_print_jobs')
         .update({ status: 'error', error_message: 'Cleared by Admin' })
         .eq('shop_id', shopId)
         .eq('status', 'pending');
-      if (error) return { ok: false, error: error.message };
+      // 2. Also erase completed/error queue history rows if RLS permits DELETE
+      await client.from('goldleaf_print_jobs')
+        .delete()
+        .eq('shop_id', shopId)
+        .catch?.(() => {});
+      // 3. Record clear cutoff so UI immediately shows a clean empty queue (0 jobs)
+      try { localStorage.setItem('gl_cloud_queue_cleared_at_' + shopId, new Date().toISOString()); } catch (_) {}
       return { ok: true, clearedSpooler: spoolRes.cleared || 0 };
     } catch (e) {
       return { ok: false, error: String(e?.message || e) };

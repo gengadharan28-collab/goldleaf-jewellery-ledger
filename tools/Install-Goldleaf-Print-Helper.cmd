@@ -5,15 +5,15 @@ set "GLDIR=%LOCALAPPDATA%\Goldleaf"
 if not exist "%GLDIR%" mkdir "%GLDIR%"
 
 echo ====================================================================
-echo  Goldleaf Citizen CT-D150 ^& Universal Thermal Print Helper (v2.36.2)
-echo  Supports Direct LAN/Ethernet (Port 9100), USB, Wi-Fi ^& Bluetooth
+echo  Goldleaf Citizen CT-D150 ^& Universal Thermal Print Helper (v2.37.0)
+echo  Secured: Origin Lock + RFC-1918 LAN Only + Strict PNG + Direct LAN 9100
 echo ====================================================================
 echo.
 echo [1/4] Stopping any older Goldleaf Print Helper...
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Get-NetTCPConnection -LocalPort 17655 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }"
 
-echo [2/4] Downloading latest Goldleaf USB + LAN Print Helper (v2.36.2)...
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Invoke-WebRequest -UseBasicParsing 'https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/tools/Goldleaf-Citizen-Print-Helper.ps1?v=2.36.2' -OutFile '%GLDIR%\Goldleaf-Citizen-Print-Helper.ps1'"
+echo [2/4] Downloading latest Secured Goldleaf USB + LAN Print Helper (v2.37.0)...
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Invoke-WebRequest -UseBasicParsing 'https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/tools/Goldleaf-Citizen-Print-Helper.ps1?v=2.37.0' -OutFile '%GLDIR%\Goldleaf-Citizen-Print-Helper.ps1'"
 if errorlevel 1 (
   echo ERROR: Could not download the Goldleaf print helper. Check internet connection.
   pause

@@ -22,6 +22,7 @@ public class GoldleafHttpReq {
   public string Method;
   public string Path;
   public string Body;
+  public string Origin;
 }
 
 public class GoldleafHttpServer {
@@ -29,7 +30,28 @@ public class GoldleafHttpServer {
   private readonly BlockingCollection<GoldleafHttpReq> _queue = new BlockingCollection<GoldleafHttpReq>(128);
   private volatile bool _running = true;
 
+  public static bool IsAllowedOrigin(string origin) {
+    if (string.IsNullOrWhiteSpace(origin)) return true; // Local non-browser CLI/loopback probe
+    string o = origin.Trim().TrimEnd('/').ToLowerInvariant();
+    if (o == "https://gengadharan28-collab.github.io") return true;
+    if (o.StartsWith("http://127.0.0.1") || o.StartsWith("http://localhost") || o.StartsWith("https://localhost")) return true;
+    return false;
+  }
+
+  public static bool IsPrivateLanIp(string ip) {
+    if (string.IsNullOrWhiteSpace(ip)) return false;
+    IPAddress addr;
+    if (!IPAddress.TryParse(ip.Trim(), out addr)) return false;
+    byte[] b = addr.GetAddressBytes();
+    if (b.Length != 4) return false;
+    if (b[0] == 10) return true;
+    if (b[0] == 192 && b[1] == 168) return true;
+    if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return true;
+    return false;
+  }
+
   public GoldleafHttpServer(int port) {
+    // Bound STRICTLY to 127.0.0.1 loopback (never exposed on Wi-Fi / LAN / Internet)
     _listener = new TcpListener(IPAddress.Loopback, port);
     _listener.Start(64);
     var acceptThread = new Thread(AcceptLoop) { IsBackground = true };
@@ -67,7 +89,6 @@ public class GoldleafHttpServer {
       stream.ReadTimeout = 2500;
       stream.WriteTimeout = 8000;
 
-      // Ignore Chrome speculative preconnect sockets that send 0 bytes
       var buf = new byte[65536];
       var ms = new MemoryStream();
       int headerEnd = -1;
@@ -82,18 +103,37 @@ public class GoldleafHttpServer {
       byte[] raw = ms.GetBuffer();
       int totalLen = (int)ms.Length;
       string header = Encoding.ASCII.GetString(raw, 0, headerEnd);
-      string firstLine = header.Split(new[] { "\r\n" }, StringSplitOptions.None)[0];
-      string[] parts = firstLine.Split(' ');
+      string[] headerLines = header.Split(new[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries);
+      if (headerLines.Length == 0) return;
+      string[] parts = headerLines[0].Split(' ');
       if (parts.Length < 2) return;
       string method = parts[0];
       string path = parts[1];
       int contentLength = 0;
-      foreach (string line in header.Split(new[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries)) {
+      string origin = "";
+      string secFetchSite = "";
+      for (int i = 1; i < headerLines.Length; i++) {
+        string line = headerLines[i];
         if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase)) {
           int.TryParse(line.Substring(15).Trim(), out contentLength);
+        } else if (line.StartsWith("Origin:", StringComparison.OrdinalIgnoreCase)) {
+          origin = line.Substring(7).Trim();
+        } else if (line.StartsWith("Sec-Fetch-Site:", StringComparison.OrdinalIgnoreCase)) {
+          secFetchSite = line.Substring(15).Trim().ToLowerInvariant();
         }
       }
-      if (contentLength > 25 * 1024 * 1024) return;
+
+      // Cyber Shield: Reject unauthorized external origins & suspicious cross-site browser requests
+      bool originOk = IsAllowedOrigin(origin) && !(string.IsNullOrWhiteSpace(origin) && secFetchSite == "cross-site");
+      if (!originOk) {
+        WriteResponse(stream, 403, "{\"ok\":false,\"error\":\"Blocked by Goldleaf Origin Security Shield\"}", "application/json", "");
+        return;
+      }
+
+      if (contentLength > 14 * 1024 * 1024) {
+        WriteResponse(stream, 413, "{\"ok\":false,\"error\":\"Payload exceeds 14MB security cap\"}", "application/json", origin);
+        return;
+      }
       int bodyStart = headerEnd + 4;
       stream.ReadTimeout = 10000;
       while ((totalLen - bodyStart) < contentLength) {
@@ -104,13 +144,12 @@ public class GoldleafHttpServer {
       }
       string body = contentLength > 0 ? Encoding.UTF8.GetString(ms.GetBuffer(), bodyStart, Math.Min(contentLength, Math.Max(0, totalLen - bodyStart))) : "";
 
-      // Answer CORS / Private Network Access OPTIONS preflights instantly on worker thread (0ms)!
       if (string.Equals(method, "OPTIONS", StringComparison.OrdinalIgnoreCase)) {
-        WriteResponse(stream, 200, "{\"ok\":true}", "application/json");
+        WriteResponse(stream, 200, "{\"ok\":true}", "application/json", origin);
         return;
       }
 
-      var req = new GoldleafHttpReq { Client = client, Stream = stream, Method = method, Path = path, Body = body };
+      var req = new GoldleafHttpReq { Client = client, Stream = stream, Method = method, Path = path, Body = body, Origin = origin };
       if (_queue.TryAdd(req, 3000)) {
         handedOff = true;
       }
@@ -122,16 +161,23 @@ public class GoldleafHttpServer {
 
   public GoldleafHttpReq Take() { return _queue.Take(); }
 
-  public static void WriteResponse(NetworkStream stream, int status, string body, string contentType) {
-    string reason = status == 200 ? "OK" : "Error";
+  public static void WriteResponse(NetworkStream stream, int status, string body, string contentType, string origin = "") {
+    string reason = status == 200 ? "OK" : (status == 403 ? "Forbidden" : (status == 429 ? "Too Many Requests" : "Error"));
     byte[] bodyBytes = Encoding.UTF8.GetBytes(body ?? "");
+    string allowOrigin = (!string.IsNullOrWhiteSpace(origin) && IsAllowedOrigin(origin))
+      ? origin.Trim()
+      : "https://gengadharan28-collab.github.io";
     string head = "HTTP/1.1 " + status + " " + reason + "\r\n"
       + "Content-Type: " + (contentType ?? "application/json") + "; charset=utf-8\r\n"
       + "Content-Length: " + bodyBytes.Length + "\r\n"
-      + "Access-Control-Allow-Origin: *\r\n"
+      + "Access-Control-Allow-Origin: " + allowOrigin + "\r\n"
+      + "Vary: Origin\r\n"
       + "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
       + "Access-Control-Allow-Headers: Content-Type, Access-Control-Request-Private-Network\r\n"
       + "Access-Control-Allow-Private-Network: true\r\n"
+      + "X-Content-Type-Options: nosniff\r\n"
+      + "X-Frame-Options: DENY\r\n"
+      + "Referrer-Policy: no-referrer\r\n"
       + "Cache-Control: no-store\r\n"
       + "Connection: close\r\n\r\n";
     byte[] headBytes = Encoding.ASCII.GetBytes(head);
@@ -263,7 +309,7 @@ public static class GoldleafDriverPrinter {
 
 public static class GoldleafLanPrinter {
   public static bool TestPort(string host, int port = 9100, int timeoutMs = 900) {
-    if (string.IsNullOrWhiteSpace(host)) return false;
+    if (!GoldleafHttpServer.IsPrivateLanIp(host) || port < 9100 || port > 9109) return false;
     TcpClient tcp = null;
     try {
       tcp = new TcpClient();
@@ -325,6 +371,8 @@ public static class GoldleafLanPrinter {
   }
 
   public static void SendRaw(string host, int port, byte[] data) {
+    if (!GoldleafHttpServer.IsPrivateLanIp(host)) throw new UnauthorizedAccessException("Blocked non-LAN target IP: " + host);
+    if (port < 9100 || port > 9109) throw new UnauthorizedAccessException("Blocked non-thermal print port: " + port);
     using (var tcp = new TcpClient()) {
       tcp.NoDelay = true;
       tcp.SendTimeout = 10000;
@@ -350,9 +398,9 @@ public static class GoldleafLanPrinter {
 
   public static byte[] BuildEscPosRaster(byte[] png, int widthMm = 80) {
     int headDots = widthMm == 58 ? 384 : 576;   // 48mm or 72mm @ 203 DPI
-    int drawDots = widthMm == 58 ? 368 : 544;   // 46mm or 68mm crisp receipt width
+    int drawDots = widthMm == 58 ? 368 : 544;   // 46mm or 68mm exact match to USB Citizen driver
     int leftPad = (headDots - drawDots) / 2;    // 8 dots (58mm) or 16 dots (80mm) centered
-    int rowBytes = headDots / 8;
+    int rowBytes = headDots / 8;                // 48 bytes (58mm) or 72 bytes (80mm)
 
     using (var ms = new MemoryStream(png))
     using (var source = Image.FromStream(ms))
@@ -370,12 +418,20 @@ public static class GoldleafLanPrinter {
       }
 
       var outBuf = new MemoryStream(rowBytes * totalH + 512);
-      // ESC @ (init), ESC a 0 (left align), GS L 0 0 (zero left margin)
-      byte[] init = new byte[] { 0x1B, 0x40, 0x1B, 0x61, 0x00, 0x1D, 0x4C, 0x00, 0x00 };
+      // 1) ESC @ (reset), 2) ESC 3 0 (0-dot line spacing -> ZERO horizontal seams!),
+      // 3) GS L 0 0 (0 left margin), 4) GS W headDots (unlock full 576-dot 72mm Citizen head width),
+      // 5) ESC a 0 (left-align pre-centered 576-dot raster)
+      byte[] init = new byte[] {
+        0x1B, 0x40,
+        0x1B, 0x33, 0x00,
+        0x1D, 0x4C, 0x00, 0x00,
+        0x1D, 0x57, (byte)(headDots & 0xFF), (byte)((headDots >> 8) & 0xFF),
+        0x1B, 0x61, 0x00
+      };
       outBuf.Write(init, 0, init.Length);
 
-      // Stream in 256-row bands so LAN thermal buffers never overflow on long bills
-      const int maxBand = 256;
+      // Single continuous GS v 0 raster (exact pixel-for-pixel parity with USB Citizen driver; splits only >4096 rows)
+      const int maxBand = 4096;
       byte[] line = new byte[rowBytes];
       for (int y0 = 0; y0 < totalH; y0 += maxBand) {
         int bandH = Math.Min(maxBand, totalH - y0);
@@ -391,7 +447,6 @@ public static class GoldleafLanPrinter {
           int rowOff = y * stride;
           Array.Clear(line, 0, rowBytes);
           for (int sx = 0; sx < drawDots; sx++) {
-            // Sharp monochrome bitmap already has 0 (black) or 255 (white) in B, G, R
             if (pixels[rowOff + sx * 3] < 128) {
               int dx = leftPad + sx;
               line[dx >> 3] |= (byte)(0x80 >> (dx & 7));
@@ -401,8 +456,8 @@ public static class GoldleafLanPrinter {
         }
       }
 
-      // Feed 5 lines past cutter blade & perform Citizen partial cut (GS V B 0)
-      byte[] finish = new byte[] { 0x1B, 0x64, 0x05, 0x1D, 0x56, 0x42, 0x00 };
+      // Restore default line spacing (ESC 2), feed exact 12mm past cutter (ESC J 96), partial cut (GS V B 0)
+      byte[] finish = new byte[] { 0x1B, 0x32, 0x1B, 0x4A, 0x60, 0x1D, 0x56, 0x42, 0x00 };
       outBuf.Write(finish, 0, finish.Length);
       return outBuf.ToArray();
     }
@@ -497,11 +552,23 @@ public static class GoldleafExactReceiptPrinter {
 }
 "@ -ReferencedAssemblies $xpsRefs
 
-$script:HelperVersion = '2.36.2'
+$script:HelperVersion = '2.37.0'
+$script:CurrentOrigin = ''
+$script:PrintTimestamps = [Collections.Generic.List[DateTime]]::new()
+
+function Test-PrintRateLimit {
+  $cutoff = [DateTime]::UtcNow.AddMinutes(-1)
+  for ($i = $script:PrintTimestamps.Count - 1; $i -ge 0; $i--) {
+    if ($script:PrintTimestamps[$i] -lt $cutoff) { $script:PrintTimestamps.RemoveAt($i) }
+  }
+  if ($script:PrintTimestamps.Count -ge 45) { return $false }
+  $script:PrintTimestamps.Add([DateTime]::UtcNow)
+  return $true
+}
 
 function Send-Response {
   param($Stream,[int]$Status=200,[string]$Body='{"ok":true}',[string]$Type='application/json')
-  [GoldleafHttpServer]::WriteResponse($Stream,$Status,$Body,$Type)
+  [GoldleafHttpServer]::WriteResponse($Stream,$Status,$Body,$Type,$script:CurrentOrigin)
 }
 
 function Test-CitizenForm([string]$Printer) {
@@ -782,6 +849,11 @@ function Print-Receipt($Payload){
   }
   $encoded=[string]$Payload.imageDataUrl;if($encoded -notmatch '^data:image/png;base64,'){throw 'Invalid receipt image'}
   $raw=[Convert]::FromBase64String(($encoded-replace'^data:image/png;base64,',''))
+  # Cyber Shield: Enforce strict PNG magic signature & 12MB cap (blocks arbitrary raw byte injection)
+  if($raw.Length -lt 32 -or $raw.Length -gt 12582912 -or $raw[0]-ne 0x89 -or $raw[1]-ne 0x50 -or $raw[2]-ne 0x4E -or $raw[3]-ne 0x47){
+    throw 'Blocked invalid receipt payload (strict PNG validation failed)'
+  }
+  if(-not (Test-PrintRateLimit)){ throw 'Print rate limit reached (45 jobs/min cyber protection). Wait a few seconds.' }
   $sha=[System.Security.Cryptography.SHA256]::Create()
   $hash=[BitConverter]::ToString($sha.ComputeHash($raw))
   $sha.Dispose()
@@ -829,9 +901,10 @@ try {
     $method = $req.Method
     $path = $req.Path
     $body = $req.Body
+    $script:CurrentOrigin = [string]$req.Origin
     try {
       if ($method -eq 'GET' -and $path -eq '/health') {
-        Send-Response $stream 200 (@{ok=$true;version=$script:HelperVersion;lanSupport=$true;service='Goldleaf Citizen & Universal Print Bridge (USB + LAN)'}|ConvertTo-Json -Compress); continue
+        Send-Response $stream 200 (@{ok=$true;version=$script:HelperVersion;lanSupport=$true;security='hardened-origin-rfc1918-png';service='Goldleaf Secured USB + LAN Print Bridge'}|ConvertTo-Json -Compress); continue
       }
       if ($method -eq 'GET' -and $path -like '/lan-scan*') {
         $lanPrinters = @(Discover-LanPrinters -Fresh)

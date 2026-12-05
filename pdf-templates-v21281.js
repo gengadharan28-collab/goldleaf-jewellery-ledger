@@ -211,16 +211,16 @@ function pdfSettingsPanel(){
     +'<label class="gl-pr-sw-row"><span><b>💻 Allow THIS PC to Act as Print Station (Per-Device)</b><small>Turn OFF on laptops that do NOT have a printer attached (saved only on this device).</small></span><span class="gl-pr-sw"><input type="checkbox" id="glDeviceStationToggle" '+((window.goldleafDirectPrint?.getDeviceStationPref?.()!=='off')?'checked':'')+' onchange="window.goldleafDirectPrint?.setDeviceStationPref?.(this.checked?\'auto\':\'off\');say(this.checked?\'This PC can act as Print Station when printer is ONLINE.\':\'This PC set to Sender-Only mode (will forward prints to your Printer Laptop).\')"><span class="gl-pr-sw-track"></span></span></label>'
     +(/sri\s*renug?a|renuka/i.test(String(c.shopName||goldleafContext?.shop_name||''))
       ? '<div style="margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(15,76,50,.28);background:rgba(15,76,50,.06)">'
-        +'<div style="font-weight:800;font-size:13px;color:#0f4c32;margin-bottom:4px">🖨 Sri Renuga Jewellery · Dedicated Citizen CT-D150 USB + LAN Print Helper (v2.36.2)</div>'
-        +'<p class="hint" style="margin:0 0 8px">Run this 1-click installer <b>once</b> on any counter PC on the same Wi-Fi/LAN as <b>CITIZEN CT-D150</b> (Direct LAN Ethernet Port 9100, USB, Wi-Fi, or Bluetooth). Auto-detects LAN printers with zero Windows driver setup!</p>'
+        +'<div style="font-weight:800;font-size:13px;color:#0f4c32;margin-bottom:4px">🛡️ Sri Renuga Jewellery · Secured Citizen CT-D150 USB + LAN Print Helper (v2.37.0)</div>'
+        +'<p class="hint" style="margin:0 0 8px">Run this 1-click installer <b>once</b> on any counter PC on the same Wi-Fi/LAN as <b>CITIZEN CT-D150</b> (Direct LAN Ethernet Port 9100, USB, Wi-Fi, or Bluetooth). Cyber-hardened: Goldleaf Origin Lock, RFC-1918 LAN-Only, Strict PNG Validation &amp; Loopback-Only.</p>'
         +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
-        +'<a class="primary" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;text-decoration:none;font-size:12.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.36.2" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Citizen USB+LAN Helper (v2.36.2)</a>'
+        +'<a class="primary" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;text-decoration:none;font-size:12.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.37.0" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Secured USB+LAN Helper (v2.37.0)</a>'
         +'<button type="button" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R 1-Line Setup</button>'
         +'<button type="button" onclick="window.glCheckLivePrinterStatus&&glCheckLivePrinterStatus()">🩺 Check This PC Printer Status</button>'
         +'<button type="button" onclick="window.goldleafDirectPrint?.connectBluetooth?.()">📶 Pair Bluetooth Printer</button>'
         +'<button type="button" onclick="window.goldleafDirectPrint?.pollRemote?.(true)">↻ Check Cloud Print Queue</button>'
         +'<button type="button" onclick="window.glLoadCloudPrintQueue&&glLoadCloudPrintQueue()">📋 View Recent Cloud Jobs</button>'
-        +'<button type="button" onclick="window.glClearCloudPrintQueue&&glClearCloudPrintQueue()">🧹 Clear Stuck Pending</button>'
+        +'<button type="button" onclick="window.glClearCloudPrintQueue&&glClearCloudPrintQueue()">🧹 Clear All Print Queues</button>'
         +'</div><p class="hint" id="glLiveBridgeStatus" style="margin:6px 0 0;font-weight:600"></p><div id="glCloudQueueBox" style="margin-top:6px"></div></div>'
       : '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">'
         +'<button type="button" onclick="window.glCheckLivePrinterStatus&&glCheckLivePrinterStatus()">🩺 Check This PC Printer Status</button>'
@@ -379,11 +379,11 @@ window.glCheckLivePrinterStatus=async function(){
   return say(msg,{forceModal:true,tone:'danger',title:'Printer Offline on This PC'});
 };
 const GL_PRINTER_DOC_OPTIONS = [
-  ['estimate', 'Estimation / Quotation'],
+  ['estimate', 'Estimation'],
   ['sales', 'Sales Bill'],
-  ['chit', 'Chit Receipt'],
-  ['tag', 'Tag / Barcode'],
-  ['order', 'Order / Repair']
+  ['chit', 'Chit'],
+  ['tag', 'Tag'],
+  ['order', 'Order']
 ];
 function glRenderOnlinePrintersRows(detectedDetails) {
   const cfg = pdfConfig('retail');
@@ -451,15 +451,15 @@ function glRenderOnlinePrintersRows(detectedDetails) {
       + '</div>'
       + '</div>'
       + (isOn
-        ? '<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line,#dcd5c5);display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
-          + '<small style="font-weight:700;color:var(--muted,#5c6c63);font-size:11.5px">Print these on ' + esc(p.name) + ':</small>'
+        ? '<div class="gl-doc-sw-bar">'
           + GL_PRINTER_DOC_OPTIONS.map(([dk, dlbl]) => {
               const chk = docs.includes(dk);
-              return '<label style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;border:1px solid ' + (chk ? '#0f4c32' : 'var(--line,#d6cfc0)') + ';background:' + (chk ? 'rgba(15,76,50,.1)' : 'transparent') + ';font-size:11.5px;font-weight:700;cursor:pointer">'
-                + '<input type="checkbox" ' + (chk ? 'checked' : '') + ' onchange="glToggleOnlinePrinterDoc(\'' + safeName + '\',\'' + dk + '\',this.checked)"> ' + esc(dlbl) + '</label>';
+              return '<label class="gl-doc-sw-pill ' + (chk ? 'is-on' : '') + '">'
+                + '<span class="gl-doc-sw"><input type="checkbox" ' + (chk ? 'checked' : '') + ' onchange="glToggleOnlinePrinterDoc(\'' + safeName + '\',\'' + dk + '\',this.checked)"><span class="gl-doc-sw-track"></span></span>'
+                + '<span>' + esc(dlbl) + '</span></label>';
             }).join('')
           + '</div>'
-        : '<div style="margin-top:4px;font-size:11px;color:var(--muted,#627068)">Toggle ON to select which documents (Estimation, Sales Bill, Chit, Tag, Order) print on this printer.</div>')
+        : '<div style="margin-top:4px;font-size:11px;color:var(--muted,#627068)">Turn switch ON to choose which documents print on this printer.</div>')
       + '</div>';
   }).join('');
 }
@@ -471,6 +471,7 @@ window.glOnlinePrintersCardHtml = function () {
     + '<div id="glOnlineHelperBanner" style="margin:6px 0 8px"></div>'
     + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
     + '<button type="button" class="primary" onclick="glRefreshOnlinePrintersPanel(true)">↻ Scan USB &amp; LAN Printers</button>'
+    + '<button type="button" onclick="window.glClearCloudPrintQueue&&glClearCloudPrintQueue()">🧹 Clear All Print Queues</button>'
     + '<small id="glOnlinePrintersMeta" class="muted"></small>'
     + '</div>'
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;padding:8px 10px;border-radius:9px;border:1px dashed var(--line,#d6cfc0);background:rgba(15,76,50,.04)">'
@@ -493,15 +494,15 @@ window.glRefreshOnlinePrintersPanel = async function (manual = false) {
     const lanCnt = info.details.filter(p => p.isLan && p.online).length;
     const usbCnt = info.details.filter(p => !p.isLan && p.online && p.connectionType !== 'Virtual').length;
     if (info.lanSupport) {
-      if (bannerEl) bannerEl.innerHTML = '<div style="padding:8px 11px;border-radius:9px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-size:12px;font-weight:700">🟢 USB + LAN Print Helper v' + esc(info.version || '2.36.0') + ' Active — Detecting LAN (Port 9100) &amp; USB printers live on this network.</div>';
+      if (bannerEl) bannerEl.innerHTML = '<div style="padding:8px 11px;border-radius:9px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-size:12px;font-weight:700">🛡️ Secured USB + LAN Print Helper v' + esc(info.version || '2.37.0') + ' Active — Origin-Locked, LAN-Only &amp; Detecting Printers Live.</div>';
       if (metaEl) metaEl.textContent = 'Found ' + lanCnt + ' online LAN printer(s) + ' + usbCnt + ' online USB/local printer(s).';
     } else {
-      if (bannerEl) bannerEl.innerHTML = '<div style="padding:9px 11px;border-radius:9px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;font-size:12px"><div style="font-weight:800;margin-bottom:5px">🟠 Older Print Helper detected (v' + esc(info.version || '2.34.0') + ') — Update to v2.36.0 to see LAN Printers ONLINE!</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:7px;text-decoration:none;font-size:12px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.36.2" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download USB+LAN Helper (v2.36.2)</a><button type="button" style="padding:5px 10px;font-size:12px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R 1-Line Update</button></div></div>';
-      if (metaEl) metaEl.textContent = 'Found ' + usbCnt + ' local printer(s). Update Helper to v2.36.0 for automatic LAN detection.';
+      if (bannerEl) bannerEl.innerHTML = '<div style="padding:9px 11px;border-radius:9px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;font-size:12px"><div style="font-weight:800;margin-bottom:5px">🟠 Older Print Helper detected (v' + esc(info.version || '2.34.0') + ') — Update to Secured v2.37.0 for LAN &amp; Cyber Protection!</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:7px;text-decoration:none;font-size:12px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.37.0" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Secured USB+LAN Helper (v2.37.0)</a><button type="button" style="padding:5px 10px;font-size:12px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R 1-Line Update</button></div></div>';
+      if (metaEl) metaEl.textContent = 'Found ' + usbCnt + ' local printer(s). Update Helper to v2.37.0 for automatic LAN detection.';
     }
   } else {
-    if (bannerEl) bannerEl.innerHTML = '<div style="padding:9px 11px;border-radius:9px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;font-size:12px"><div style="font-weight:800;margin-bottom:5px">🔴 Local USB + LAN Print Helper is NOT running on this laptop — start it once to detect LAN (Port 9100) printers as 🟢 ONLINE!</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:7px;text-decoration:none;font-size:12px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.36.2" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download USB+LAN Helper (v2.36.2)</a><button type="button" style="padding:5px 10px;font-size:12px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R 1-Line Setup</button></div></div>';
-    if (metaEl) metaEl.textContent = manual ? 'Helper not running on 127.0.0.1:17655 — install/start it above, then click Scan.' : 'Start the v2.36.0 Helper above to see live LAN & USB Online/Offline status.';
+    if (bannerEl) bannerEl.innerHTML = '<div style="padding:9px 11px;border-radius:9px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;font-size:12px"><div style="font-weight:800;margin-bottom:5px">🔴 Secured USB + LAN Print Helper (v2.37.0) is NOT running on this laptop — install/start once to detect LAN printers as 🟢 ONLINE!</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:7px;text-decoration:none;font-size:12px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.37.0" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Secured USB+LAN Helper (v2.37.0)</a><button type="button" style="padding:5px 10px;font-size:12px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R 1-Line Setup</button></div></div>';
+    if (metaEl) metaEl.textContent = manual ? 'Helper not running on 127.0.0.1:17655 — install/start it above, then click Scan.' : 'Start the Secured v2.37.0 Helper above to see live LAN & USB Online/Offline status.';
   }
   if (listEl) listEl.innerHTML = glRenderOnlinePrintersRows(window._glLastDetectedPrinters);
 };
@@ -586,14 +587,19 @@ window.glLoadCloudPrintQueue=async function(){
     +'</tbody></table></div>';
 };
 window.glClearCloudPrintQueue=async function(){
-  if(!(await glModalConfirm('Clear all stuck pending cloud print jobs?')))return;
+  if(!(await glModalConfirm('Erase ALL pending cloud print jobs, history rows, and local Windows print spooler queues?')))return;
   const r=await window.goldleafDirectPrint?.clearPendingCloudJobs?.();
-  if(r&&r.ok){say('Cleared stuck pending print jobs.');window.glLoadCloudPrintQueue?.();}
-  else say('Could not clear pending jobs: '+(r?.error||'unknown'),{forceModal:true,tone:'danger'});
+  if(r&&r.ok){
+    const spMsg=r.clearedSpooler?(' + '+r.clearedSpooler+' Windows spooler job(s) removed'):'';
+    const box=document.getElementById('glCloudQueueBox');
+    if(box)box.innerHTML='<small style="color:#166534;font-weight:700">✅ All print queues cleared (0 pending, 0 history).</small>';
+    say('All print queues erased cleanly'+spMsg+'.');
+  }
+  else say('Could not clear print queue: '+(r?.error||'unknown'),{forceModal:true,tone:'danger'});
 };
 window.glCopyCitizenInstallCmd=async function(){
-  const cmd='powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=Join-Path $env:LOCALAPPDATA Goldleaf;New-Item -ItemType Directory -Force $d|Out-Null;$f=Join-Path $d Goldleaf-Citizen-Print-Helper.ps1;Get-NetTCPConnection -LocalPort 17655 -State Listen -EA SilentlyContinue|%{Stop-Process -Id $_.OwningProcess -Force -EA SilentlyContinue};iwr -UseBasicParsing https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/tools/Goldleaf-Citizen-Print-Helper.ps1?v=2.36.2 -OutFile $f;Start-Process powershell -WindowStyle Hidden -Args \'-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File\',(\'\\"\'+$f+\'\\"\');Start-Sleep 3;irm \'http://127.0.0.1:17655/lan-scan\';pause"';
-  try{await navigator.clipboard.writeText(cmd);say('Copied 1-line USB + LAN Print Helper command (v2.36.2)! Press Win+R, paste (Ctrl+V), and press Enter.',{forceModal:true,tone:'ok',title:'Copied Setup Command'});}
+  const cmd='powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=Join-Path $env:LOCALAPPDATA Goldleaf;New-Item -ItemType Directory -Force $d|Out-Null;$f=Join-Path $d Goldleaf-Citizen-Print-Helper.ps1;Get-NetTCPConnection -LocalPort 17655 -State Listen -EA SilentlyContinue|%{Stop-Process -Id $_.OwningProcess -Force -EA SilentlyContinue};iwr -UseBasicParsing https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/tools/Goldleaf-Citizen-Print-Helper.ps1?v=2.37.0 -OutFile $f;Start-Process powershell -WindowStyle Hidden -Args \'-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File\',(\'\\"\'+$f+\'\\"\');Start-Sleep 3;irm \'http://127.0.0.1:17655/lan-scan\';pause"';
+  try{await navigator.clipboard.writeText(cmd);say('Copied 1-line Secured USB + LAN Print Helper command (v2.37.0)! Press Win+R, paste (Ctrl+V), and press Enter.',{forceModal:true,tone:'ok',title:'Copied Secured Setup Command'});}
   catch(_){say(cmd,{forceModal:true,title:'Run on Printer PC (Win+R)'});}
 };
 window.savePdfSettings=function(event){
@@ -1827,6 +1833,25 @@ pdfStyle.textContent=PDF_DOCUMENT_CSS+`
 .pdf-preview-modal iframe{flex:1;width:100%;min-height:0;border:1px solid #ddd;background:#fff;border-radius:6px}
 .pdf-printer-routing-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;align-items:end;margin-top:8px}
 .pdf-printer-routing-grid .field{min-width:0}
+.gl-pr-sw{position:relative;display:inline-flex;align-items:center;flex-shrink:0;width:42px;height:22px;cursor:pointer;margin:0}
+.gl-pr-sw input{opacity:0!important;width:0!important;height:0!important;position:absolute!important;margin:0!important;pointer-events:none}
+.gl-pr-sw-track{position:absolute;inset:0;border-radius:999px;background:#cbd5e1;transition:background .18s ease}
+.gl-pr-sw-track:after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .18s ease}
+.gl-pr-sw input:checked+.gl-pr-sw-track{background:#0f4c32}
+.gl-pr-sw input:checked+.gl-pr-sw-track:after{transform:translateX(20px)}
+.gl-doc-sw-bar{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line,#dcd5c5);display:flex;align-items:center;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+.gl-doc-sw-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 9px 4px 6px;border-radius:999px;border:1px solid var(--line,#d6cfc0);background:var(--bg,#f8f6f1);font-size:11.5px;font-weight:700;color:var(--ink,#13251c);cursor:pointer;white-space:nowrap;flex-shrink:0;transition:border-color .15s,background .15s}
+.gl-doc-sw-pill.is-on{border-color:#0f4c32;background:rgba(15,76,50,.1);color:#0f4c32}
+.gl-doc-sw{position:relative;display:inline-flex;align-items:center;flex-shrink:0;width:28px;height:16px}
+.gl-doc-sw input{opacity:0!important;width:0!important;height:0!important;position:absolute!important;margin:0!important;pointer-events:none}
+.gl-doc-sw-track{position:absolute;inset:0;border-radius:999px;background:#cbd5e1;transition:background .18s ease}
+.gl-doc-sw-track:after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .18s ease}
+.gl-doc-sw input:checked+.gl-doc-sw-track{background:#0f4c32}
+.gl-doc-sw input:checked+.gl-doc-sw-track:after{transform:translateX(12px)}
+html[data-theme="dark"] .gl-doc-sw-pill{background:#18241e;border-color:rgba(255,255,255,.14);color:#e2ebe5}
+html[data-theme="dark"] .gl-doc-sw-pill.is-on{border-color:#34d399;background:rgba(16,185,129,.18);color:#a7f3d0}
+html[data-theme="dark"] .gl-pr-sw-track,html[data-theme="dark"] .gl-doc-sw-track{background:#3a4a42}
+html[data-theme="dark"] .gl-pr-sw input:checked+.gl-pr-sw-track,html[data-theme="dark"] .gl-doc-sw input:checked+.gl-doc-sw-track{background:#10b981}
 html[data-theme="dark"] .pdf-settings-subhead h3,html[data-theme="dark"] .pdf-thermal-settings legend,html[data-theme="dark"] .pdf-toggles-fieldset legend,html[data-theme="dark"] .pdf-bank-settings legend,html[data-theme="dark"] .pdf-gst-settings legend{color:#eef3f0}
 html[data-theme="dark"] .pdf-choice{background:#1b2320;border-color:#33403a;color:#eef3f0}
 html[data-theme="dark"] .pdf-choice.selected{background:#232c25;border-color:#d1b078}
