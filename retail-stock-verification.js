@@ -1195,9 +1195,23 @@ window.rvSyncInitialStockSection = function(section, subTab = '') {
   else if (section === 'Tagging') rvStockPage = 'tagging';
 };
 
+function rvVisibleRoofSections() {
+  const mbOn = typeof window.glShopHasFeature === 'function' ? window.glShopHasFeature('multi_branch') : false;
+  const mbTransferOn = mbOn && (typeof window.glShopMultiBranchConfig !== 'function' || window.glShopMultiBranchConfig().branchTransfer !== false);
+  const rfidOn = typeof window.glShopHasFeature !== 'function' || window.glShopHasFeature('rfid_verification');
+  const giftOn = typeof window.glShopHasFeature !== 'function' || window.glShopHasFeature('gift_items');
+  const visible = RV_ROOF_SECTIONS.map(sec => {
+    if (sec.heading === 'Verification' && !rfidOn) return null;
+    if (sec.heading === 'Gift Items' && !giftOn) return null;
+    const items = sec.items.filter(([k]) => k !== 'branch-transfer' || mbTransferOn);
+    return items.length ? { heading: sec.heading, items } : null;
+  }).filter(Boolean);
+  return visible.length ? visible : RV_ROOF_SECTIONS;
+}
+
 window.rvStockSidebarSubmenuHtml = function() {
   const activeRoof = ['Stock & Tagging','Tagging','Lot Entry','Stock Verification'].includes(page);
-  return RV_ROOF_SECTIONS.map(sec => '<div class="rga-sidebar-sub-head">' + esc(sec.heading) + '</div>'
+  return rvVisibleRoofSections().map(sec => '<div class="rga-sidebar-sub-head">' + esc(sec.heading) + '</div>'
     + sec.items.map(([key, label]) => '<button type="button" class="' + (activeRoof && rvStockPage === key ? 'active' : '') + '" onclick="rvStockOpen(\'' + esc(key) + '\')"><span>' + esc(label) + '</span></button>').join('')
   ).join('');
 };
@@ -1240,17 +1254,7 @@ window.rvUnifiedStockScreen = function() {
   const soldCount = rvSoldRows().length;
   const verCount = rvRows().length;
 
-  const mbOn = typeof window.glShopHasFeature === 'function' ? window.glShopHasFeature('multi_branch') : false;
-  const mbTransferOn = mbOn && (typeof window.glShopMultiBranchConfig !== 'function' || window.glShopMultiBranchConfig().branchTransfer !== false);
-  const rfidOn = typeof window.glShopHasFeature !== 'function' || window.glShopHasFeature('rfid_verification');
-  const giftOn = typeof window.glShopHasFeature !== 'function' || window.glShopHasFeature('gift_items');
-  const visibleSections = RV_ROOF_SECTIONS.map(sec => {
-    if (sec.heading === 'Verification' && !rfidOn) return null;
-    if (sec.heading === 'Gift Items' && !giftOn) return null;
-    const items = sec.items.filter(([k]) => k !== 'branch-transfer' || mbTransferOn);
-    return items.length ? { heading: sec.heading, items } : null;
-  }).filter(Boolean);
-  const sectionsToShow = visibleSections.length ? visibleSections : RV_ROOF_SECTIONS;
+  const sectionsToShow = rvVisibleRoofSections();
   if (!sectionsToShow.some(s => s.items.some(([k]) => k === rvStockPage))) rvStockPage = sectionsToShow[0].items[0][0];
   const activeSec = sectionsToShow.find(s => s.items.some(([k]) => k === rvStockPage)) || sectionsToShow[0];
   const roofNav = '<div class="rga-compact-roof" role="navigation" aria-label="Stock and Tagging sections">'
