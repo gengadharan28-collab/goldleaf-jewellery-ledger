@@ -444,11 +444,12 @@
     });
   }
 
+  window.glEnhanceTablesNow = enhanceTables;
   const dtPrevRender = window.render;
   window.render = function(){
     const res = dtPrevRender.apply(this, arguments);
-    requestAnimationFrame(enhanceTables);
+    try { enhanceTables(); } catch (_) {}
     return res;
   };
-  requestAnimationFrame(enhanceTables);
+  try { enhanceTables(); } catch (_) {}
 })();

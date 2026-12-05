@@ -1,4 +1,4 @@
-const CACHE = 'goldleaf-shell-v2515';
+const CACHE = 'goldleaf-shell-v2516';
 const CORE_SHELL = [
   './',
   './index.html',
@@ -25,11 +25,12 @@ const CORE_SHELL = [
   './retail-groups-accounts.js?v=2.20.2&compactroof=1&srfull=2&supplierledger=35',
   './retail-all-reports.js?v=2.24.5&reportsroof=2&srfull=1',
   './retail-jewel-loan.js?v=2.21.13&loanfix=5',
-  './gl-update-center.js?v=2.24.10',
+  './gl-datatable-drill.js?v=2.25.0',
+  './gl-update-center.js?v=2.25.0',
   './vue.global.prod.js?v=3.5.13',
-  './gl-vue-shell.js?v=2.23.0',
+  './gl-vue-shell.js?v=2.25.0',
   './gl-security-shield.js?v=2.23.0',
-  './ng-engine/main.js?v=2429',
+  './ng-engine/main.js?v=2430',
   './ng-engine/styles.css?v=2429'
 ];
 
@@ -114,19 +115,12 @@ self.addEventListener('fetch', event => {
     })();
     event.waitUntil(revalidate.catch(() => {}));
 
+    const forceNet = reqUrl.searchParams.has('gl_fresh') || reqUrl.searchParams.has('_upd');
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);
       const cached = (await cache.match('./index.html')) || (await cache.match('./')) || (await caches.match('./'));
-      if (!cached) return revalidate;
-      let timer;
-      try {
-        return await Promise.race([
-          revalidate.catch(() => cached),
-          new Promise(resolve => { timer = setTimeout(() => resolve(cached), 450); })
-        ]);
-      } finally {
-        clearTimeout(timer);
-      }
+      if (!cached || forceNet) return revalidate.catch(() => cached);
+      return cached;
     })());
     return;
   }
