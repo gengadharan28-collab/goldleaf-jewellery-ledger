@@ -886,8 +886,17 @@ html.gl-no-boot-anim *,html.gl-no-boot-anim *::before,html.gl-no-boot-anim *::af
     body[data-erp] .erp-rate-chip b {
       font-size: 9.5px !important;
     }
-    body[data-erp] .erp-user-badge {
-      display: none !important;
+    body[data-erp] .erp-user-badge,
+    body[data-erp] #glProfileMenuBtn {
+      display: inline-grid !important;
+      place-items: center !important;
+      width: 32px !important;
+      height: 32px !important;
+      min-width: 32px !important;
+      min-height: 32px !important;
+      flex: 0 0 32px !important;
+      padding: 0 !important;
+      border-radius: 50% !important;
     }
   }
   #toast:empty { display: none !important; }

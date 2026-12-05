@@ -1,13 +1,15 @@
 {
-  "version": "2.38.21",
-  "build": "goldleaf-shell-v2569",
+  "version": "2.38.22",
+  "build": "goldleaf-shell-v2570",
   "releasedAt": "2026-12-05",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Native Laptop & Mobile Fingerprint / Biometric Screen Unlock · Instant Auto-Unlock PIN",
+  "title": "Mobile Top-Right Human Profile Icon Fixed · My Profile Shortcut in Settings · Fingerprint Unlock",
   "highlights": [
+    "Fixed mobile CSS rules that were hiding the top-right Human Profile icon (👤) on phones & Android APK so Lock, My Profile, Change Password, Fingerprint Unlock, Activities, and Sign Out are visible right on the mobile header.",
+    "Added a 1-click 'My Profile' tile inside Settings -> Shop & App alongside 'Activities' in Rules & Audit.",
     "Added native Device Fingerprint / Biometric Screen Unlock (Windows Hello Fingerprint on Laptops/Desktops, Android/iOS Fingerprint & Face Unlock on Mobiles) with 1-click setup in My Profile -> Change PIN and Settings -> App, automatic sensor prompt on lock screen, and instant PIN fallback.",
     "Removed email address from the Screen Lock PIN overlay for showroom privacy, while unlocking automatically the instant the final PIN digit is entered.",
     "Screen Lock PIN overlay now unlocks automatically the instant the final PIN digit is entered (no Unlock button tap needed), and clears immediately with error feedback if wrong.",

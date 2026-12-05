@@ -2745,6 +2745,7 @@
       ['Printer', 'Printer', 'Live online printers (USB / Wi-Fi / Bluetooth), toggle & roll size'],
       ['Print & PDF Templates', 'PDF Templates', 'Bill & 80mm thermal formats, Citizen Helper, Mobile Bridge & online printers'],
       ['Lock Dates', 'Lock Dates', 'Lock accounting & voucher dates'],
+      ['My Profile', 'My Profile', 'Personal info, edit profile, change password, PIN & fingerprint lock'],
       ['Account / Shop Profile', 'Account', 'Company profile, GST, UPI, purities, sync & backup'],
       ['Backup & Restore (Drive / Local)', 'Backup', 'Download local JSON backup, restore file, or backup to Google Drive'],
       ['Reference Numbers', 'App & Rules', 'Mandatory reference controls on Receipt & Issue vouchers'],
@@ -2791,6 +2792,7 @@
   ];
   window.rgaOpenSetting = function(key, label) {
     if (key === 'Cost Structure') { if (typeof go === 'function') go('Cost Structure'); return; }
+    if (key === 'My Profile') { if (typeof window.glOpenMyProfile === 'function') window.glOpenMyProfile('My Details'); return; }
     rgaState.settingsActive = key;
     rgaState.settingsLabel = label || key;
     if (RGA_MASTER_TABS.includes(key)) { rgaState.masterCat = key; rgaState.masterEditId = ''; }
