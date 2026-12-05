@@ -175,15 +175,245 @@
 
 
   const rcoPhotoPattern = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+  let rcoCameraStream = null;
+  let rcoCameraFacing = 'environment';
+  let rcoCameraTarget = null;
+  let rcoActiveAttachRow = null;
+
+  function rcoEnsureGlobalFileInput(){
+    let inp = document.getElementById('rcoGlobalFileInput');
+    if(!inp){
+      inp = document.createElement('input');
+      inp.id = 'rcoGlobalFileInput';
+      inp.type = 'file';
+      inp.accept = 'image/*';
+      inp.setAttribute('aria-hidden', 'true');
+      inp.tabIndex = -1;
+      // Keep 1x1 opacity:0.01 inside document.body (NOT display:none) so Android WebView onShowFileChooser ALWAYS opens!
+      inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0.01;pointer-events:none;z-index:-1;';
+      document.body.append(inp);
+    }
+    return inp;
+  }
+
+  function rcoCompressImageToJpeg(imgEl){
+    const canvas = document.createElement('canvas');
+    for(const edge of [900, 600, 360]){
+      const scale = Math.min(1, edge / Math.max(imgEl.naturalWidth || imgEl.width || 1, imgEl.naturalHeight || imgEl.height || 1));
+      canvas.width = Math.max(1, Math.round((imgEl.naturalWidth || imgEl.width || 1) * scale));
+      canvas.height = Math.max(1, Math.round((imgEl.naturalHeight || imgEl.height || 1) * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(imgEl, 0, 0, canvas.width, canvas.height);
+      const photo = canvas.toDataURL('image/jpeg', 0.76);
+      if(photo.length <= 120000 && rcoPhotoPattern.test(photo)) return photo;
+    }
+    return '';
+  }
+
+  function rcoDecodeFileToImage(file){
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read file'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('Invalid image'));
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function rcoSyncOrderAttachBadge(row){
+    if(!row) return;
+    const cnt = rcoOrderPhotos(row).length;
+    const badge = row.querySelector('.rco-att-cnt');
+    if(badge){ badge.textContent = cnt ? String(cnt) : ''; badge.hidden = !cnt; }
+  }
+
+  function rcoApplyPhotoToTarget(photo){
+    if(!rcoPhotoPattern.test(photo || '')) return say('Could not process photo. Try another image.');
+    if(!rcoCameraTarget) return;
+    if(rcoCameraTarget.kind === 'order'){
+      const row = rcoCameraTarget.row;
+      const store = row?.querySelector('.rco-order-photo-list');
+      if(!store) return;
+      if(store.children.length >= rcoOrderPhotoLimit) return say('Maximum '+rcoOrderPhotoLimit+' photos per item. Remove one first.');
+      store.insertAdjacentHTML('beforeend', rcoOrderPhotoTile(photo));
+      rcoSyncOrderAttachBadge(row);
+      rcoRefreshOrderAttachModal();
+      say('Photo attached to order item.');
+    } else if(rcoCameraTarget.kind === 'repair'){
+      const field = rcoCameraTarget.field;
+      const preview = field?.querySelector('img');
+      const remove = field?.querySelector('.rco-photo-remove');
+      if(preview){ preview.src = photo; preview.hidden = false; }
+      if(remove) remove.hidden = false;
+      say('Photo attached to repair item.');
+    }
+  }
+
+  window.rcoPickItemPhoto = function(kind, el, useCapture){
+    const row = kind === 'order' ? (rcoActiveAttachRow || el?.closest?.('tr')) : null;
+    const field = kind === 'repair' ? (el?.closest?.('.rco-item-photo') || null) : null;
+    if(kind === 'order' && row && rcoOrderPhotos(row).length >= rcoOrderPhotoLimit){
+      return say('Remove a photo before adding another (max '+rcoOrderPhotoLimit+').');
+    }
+    rcoCameraTarget = { kind, row, field };
+    const inp = rcoEnsureGlobalFileInput();
+    inp.value = '';
+    if(useCapture) inp.setAttribute('capture', 'environment');
+    else inp.removeAttribute('capture');
+    inp.onchange = async () => {
+      const file = inp.files && inp.files[0];
+      if(!file) return;
+      const looksImg = !file.type || file.type.startsWith('image/') || file.type === 'application/octet-stream' || /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(file.name || '');
+      if(!looksImg || file.size > 16 * 1024 * 1024){
+        inp.value = '';
+        return say('Choose an image up to 16 MB.');
+      }
+      try {
+        const img = await rcoDecodeFileToImage(file);
+        const photo = rcoCompressImageToJpeg(img);
+        if(!photo) return say('This photo is too large. Try a smaller image.');
+        rcoApplyPhotoToTarget(photo);
+      } catch {
+        say('Could not read the photo. Try a JPG or PNG image.');
+      } finally {
+        inp.value = '';
+      }
+    };
+    inp.click();
+  };
+
+  window.rcoCloseLiveCamera = function(){
+    if(rcoCameraStream){
+      try { rcoCameraStream.getTracks().forEach(t => t.stop()); } catch {}
+      rcoCameraStream = null;
+    }
+    document.getElementById('rcoCameraModal')?.remove();
+  };
+
+  window.rcoStartCameraStream = async function(facing){
+    rcoCameraFacing = facing || rcoCameraFacing || 'environment';
+    if(rcoCameraStream){
+      try { rcoCameraStream.getTracks().forEach(t => t.stop()); } catch {}
+      rcoCameraStream = null;
+    }
+    const video = document.getElementById('rcoCameraVideo');
+    const status = document.getElementById('rcoCameraStatus');
+    if(!video) return;
+    if(status) status.textContent = 'Starting camera…';
+    try {
+      let stream = null;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: rcoCameraFacing }, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
+      rcoCameraStream = stream;
+      video.srcObject = stream;
+      await video.play().catch(()=>{});
+      if(status) status.textContent = 'Camera ready — tap Capture Photo.';
+    } catch (err) {
+      if(status) status.textContent = 'Live webcam/camera permission unavailable here — tap "Use Device Camera / Gallery" below.';
+    }
+  };
+
+  window.rcoCaptureLiveCamera = function(){
+    const video = document.getElementById('rcoCameraVideo');
+    if(!video || !video.videoWidth || !video.videoHeight) return say('Camera is still loading — or tap "Use Device Camera / Gallery".');
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 900 / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const photo = canvas.toDataURL('image/jpeg', 0.78);
+    rcoCloseLiveCamera();
+    rcoApplyPhotoToTarget(photo);
+  };
+
+  window.rcoOpenLiveCamera = function(kind, el){
+    const row = kind === 'order' ? (rcoActiveAttachRow || el?.closest?.('tr')) : null;
+    const field = kind === 'repair' ? (el?.closest?.('.rco-item-photo') || null) : null;
+    if(kind === 'order' && row && rcoOrderPhotos(row).length >= rcoOrderPhotoLimit){
+      return say('Remove a photo before adding another (max '+rcoOrderPhotoLimit+').');
+    }
+    rcoCameraTarget = { kind, row, field };
+    if(!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function'){
+      return window.rcoPickItemPhoto(kind, el, true);
+    }
+    rcoCloseLiveCamera();
+    const back = document.createElement('div');
+    back.id = 'rcoCameraModal';
+    back.className = 'retail-modal-backdrop';
+    back.style.zIndex = '12150';
+    back.onclick = e => { if(e.target === back) rcoCloseLiveCamera(); };
+    back.innerHTML = '<section class="retail-modal" role="dialog" aria-modal="true" aria-label="Take item photo" style="width:min(440px,94vw);padding:16px">'
+      + '<div class="retail-modal-head"><div><h2 style="margin:0;font-size:15px">📷 Capture Item Photo</h2><p id="rcoCameraStatus" style="margin:2px 0 0;font-size:12px">Starting camera…</p></div>'
+      + '<button type="button" onclick="rcoCloseLiveCamera()">Close</button></div>'
+      + '<div style="margin:10px 0;background:#111;border-radius:10px;overflow:hidden;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center">'
+      + '<video id="rcoCameraVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video></div>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center">'
+      + '<button type="button" onclick="rcoStartCameraStream(rcoCameraFacing===\'environment\'?\'user\':\'environment\')">🔄 Flip</button>'
+      + '<button type="button" onclick="rcoCloseLiveCamera();rcoPickItemPhoto(\''+kind+'\',null,true)">📁 Device Camera / Gallery</button>'
+      + '<button type="button" class="primary" onclick="rcoCaptureLiveCamera()">📸 Capture Photo</button>'
+      + '</div></section>';
+    document.body.append(back);
+    rcoStartCameraStream('environment');
+  };
+
+  function rcoRefreshOrderAttachModal(){
+    const box = document.getElementById('rcoOrderAttachList');
+    if(!box || !rcoActiveAttachRow) return;
+    const photos = rcoOrderPhotos(rcoActiveAttachRow);
+    box.innerHTML = photos.length
+      ? photos.map((src, idx) => '<div style="display:inline-flex;flex-direction:column;align-items:center;gap:4px;padding:6px;border:1px solid var(--line,#ddd);border-radius:9px;background:var(--paper,#faf8f4)">'
+          + '<img src="'+esc(src)+'" alt="Order photo" style="width:92px;height:92px;object-fit:cover;border-radius:6px;cursor:pointer" onclick="window.open(this.src,\'_blank\')">'
+          + '<button type="button" style="padding:2px 8px;font-size:11px" onclick="rcoRemoveOrderAttachAt('+idx+')">✕ Remove</button></div>').join('')
+      : '<p class="muted" style="margin:4px 0;font-size:12px">No photos attached yet. Upload from Gallery or tap Camera below.</p>';
+  }
+
+  window.rcoRemoveOrderAttachAt = function(idx){
+    if(!rcoActiveAttachRow) return;
+    const store = rcoActiveAttachRow.querySelector('.rco-order-photo-list');
+    if(store && store.children[idx]) store.children[idx].remove();
+    rcoSyncOrderAttachBadge(rcoActiveAttachRow);
+    rcoRefreshOrderAttachModal();
+  };
+
+  window.rcoOpenOrderAttachModal = function(btn){
+    rcoActiveAttachRow = btn?.closest?.('tr') || null;
+    if(!rcoActiveAttachRow) return;
+    document.getElementById('rcoOrderAttachModal')?.remove();
+    const back = document.createElement('div');
+    back.id = 'rcoOrderAttachModal';
+    back.className = 'retail-modal-backdrop';
+    back.style.zIndex = '12100';
+    back.onclick = e => { if(e.target === back) back.remove(); };
+    back.innerHTML = '<section class="retail-modal" role="dialog" aria-modal="true" aria-label="Order item attachments" style="width:min(420px,94vw);padding:16px">'
+      + '<div class="retail-modal-head"><div><h2 style="margin:0;font-size:15px">📎 Item Attachments</h2><p style="margin:2px 0 0;font-size:12px">Up to '+rcoOrderPhotoLimit+' photos per item. Save the order to keep them.</p></div>'
+      + '<button type="button" onclick="document.getElementById(\'rcoOrderAttachModal\')?.remove()">Done</button></div>'
+      + '<div id="rcoOrderAttachList" style="display:flex;flex-wrap:wrap;gap:10px;margin:12px 0;min-height:48px"></div>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+      + '<button type="button" class="primary" onclick="rcoPickItemPhoto(\'order\',null,false)">📁 Upload Gallery</button>'
+      + '<button type="button" onclick="rcoOpenLiveCamera(\'order\',null)">📷 Open Camera</button>'
+      + '</div></section>';
+    document.body.append(back);
+    rcoRefreshOrderAttachModal();
+  };
+
   function rcoPhotoMarkup(photo){
     const visible = rcoPhotoPattern.test(photo || '');
-    const picker = (label, icon, capture = '') =>
-      '<label class="rco-photo-action" title="'+label+'"><span aria-hidden="true">'+icon+'</span>'
-      + '<input type="file" accept="image/*" aria-label="'+label+'" '+capture+' onchange="rcoLoadItemPhoto(this)"></label>';
     return '<div class="rco-item-photo">'
-      + picker('Upload item photo', '↑')
-      + picker('Take photo', '📷︎', 'capture="environment"')
-      + '<img alt="Item photo"'+(visible?' src="'+esc(photo)+'"':' hidden')+'>'
+      + '<button type="button" class="rco-photo-action" title="Upload item photo" aria-label="Upload item photo" onclick="rcoPickItemPhoto(\'repair\',this,false)">↑</button>'
+      + '<button type="button" class="rco-photo-action" title="Take photo with camera" aria-label="Take photo" onclick="rcoOpenLiveCamera(\'repair\',this)">📷</button>'
+      + '<img alt="Item photo"'+(visible?' src="'+esc(photo)+'"':' hidden')+' onclick="if(this.src)window.open(this.src,\'_blank\')" style="cursor:pointer">'
       + '<button type="button" class="rco-photo-remove" title="Remove photo" aria-label="Remove photo"'
       + (visible?'':' hidden')+' onclick="rcoRemoveItemPhoto(this)">×</button></div>';
   }
@@ -197,15 +427,9 @@
     const photos = (Array.isArray(item.photos) ? item.photos : [item.photo])
       .filter(photo => rcoPhotoPattern.test(photo || '')).slice(0,rcoOrderPhotoLimit);
     return '<div class="rco-item-photo">'
-      + '<button type="button" aria-label="Order item attachments" title="Order item attachments" onclick="this.nextElementSibling.showModal()">📎</button>'
-      + '<dialog aria-label="Order item attachments" style="margin:auto;width:min(360px,90vw);padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--paper,#fff);color:var(--ink,#222);white-space:normal">'
-      + '<h4 style="margin:0 0 8px">Item attachments</h4>'
-      + '<small>Up to '+rcoOrderPhotoLimit+' photos per item. Save the order to keep them.</small>'
-      + '<div class="rco-order-photo-list" style="display:flex;flex-wrap:wrap;gap:8px;margin-block:10px">'+photos.map(rcoOrderPhotoTile).join('')+'</div>'
-      + '<div style="display:flex;align-items:center;gap:6px">'
-      + '<label class="rco-photo-action" title="Upload photo"><span aria-hidden="true">↑</span><input type="file" accept="image/*" aria-label="Upload photo" onchange="rcoLoadItemPhoto(this)"></label>'
-      + '<label class="rco-photo-action" title="Take photo"><span aria-hidden="true">📷︎</span><input type="file" accept="image/*" capture="environment" aria-label="Take photo" onchange="rcoLoadItemPhoto(this)"></label>'
-      + '<button type="button" onclick="this.closest(\'dialog\').close()" style="width:auto;padding-inline:8px">Done</button></div></dialog></div>';
+      + '<button type="button" class="rco-att-btn" aria-label="Order item attachments" title="Upload or take item photos" onclick="rcoOpenOrderAttachModal(this)">📎<span class="rco-att-cnt"'+(photos.length?'':' hidden')+' style="font-size:10px;font-weight:800;margin-left:2px">'+(photos.length||'')+'</span></button>'
+      + '<div class="rco-order-photo-list" hidden>'+photos.map(rcoOrderPhotoTile).join('')+'</div>'
+      + '</div>';
   }
   function rcoOrderPhotos(row){
     return [...row.querySelectorAll('.rco-order-photo-list img')]
@@ -221,49 +445,19 @@
     preview.hidden = button.hidden = true;
   };
   window.rcoLoadItemPhoto = async input => {
-    const file = input.files[0];
+    const file = input?.files?.[0];
     if(!file) return;
-    input.value = '';
-    if(!file.type.startsWith('image/') || file.size > 16 * 1024 * 1024) return say('Choose an image up to 16 MB.');
-    const field = input.closest('.rco-item-photo');
-    const orderPhotos = field.querySelector('.rco-order-photo-list');
-    if(orderPhotos && orderPhotos.children.length >= rcoOrderPhotoLimit) return say('Remove a photo before adding another.');
-    const remove = field.querySelector('.rco-photo-remove');
-    const url = URL.createObjectURL(file);
-    const pickers = [...field.querySelectorAll('input[type="file"]')];
-    pickers.forEach(picker => { picker.disabled = true; });
-    if(remove) remove.disabled = true;
+    const field = input.closest?.('.rco-item-photo');
+    rcoCameraTarget = { kind: field?.querySelector('.rco-order-photo-list') ? 'order' : 'repair', row: input.closest?.('tr'), field };
     try {
-      const image = new Image();
-      image.src = url;
-      await image.decode();
-      const canvas = document.createElement('canvas');
-      for(const edge of [900, 600, 360]){
-        const scale = Math.min(1, edge / Math.max(image.width, image.height));
-        canvas.width = Math.max(1, Math.round(image.width * scale));
-        canvas.height = Math.max(1, Math.round(image.height * scale));
-        const context = canvas.getContext('2d');
-        context.fillStyle = '#fff';
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        const photo = canvas.toDataURL('image/jpeg', 0.75);
-        if(photo.length > 100000 || !rcoPhotoPattern.test(photo)) continue;
-        if(orderPhotos){
-          orderPhotos.insertAdjacentHTML('beforeend', rcoOrderPhotoTile(photo));
-          return;
-        }
-        const preview = field.querySelector('img');
-        preview.src = photo;
-        preview.hidden = remove.hidden = false;
-        return;
-      }
-      say('This photo is too large. Try a smaller image.');
+      const img = await rcoDecodeFileToImage(file);
+      const photo = rcoCompressImageToJpeg(img);
+      if(photo) rcoApplyPhotoToTarget(photo);
+      else say('This photo is too large. Try a smaller image.');
     } catch {
       say('Could not read the photo. Try a JPG or PNG image.');
     } finally {
-      URL.revokeObjectURL(url);
-      pickers.forEach(picker => { picker.disabled = false; });
-      if(remove) remove.disabled = false;
+      if(input) input.value = '';
     }
   };
 
@@ -811,7 +1005,7 @@
         + '<label class="rco-field"><span>Discount ₹</span><input name="discount" type="number" min="0" step=".01" value="'+(o?.discount||0)+'" oninput="rcoRecalcOrder()"></label>'
         + '<label class="rco-field"><span>Round Type</span><select name="roundType" onchange="rcoRecalcOrder()">'+opts(['Add','Sub'], o?.roundType||'Add')+'</select></label>'
         + '<label class="rco-field"><span>Round Off ₹</span><input name="roundOff" type="number" min="0" step=".01" value="'+(o?.roundOff||0)+'" oninput="rcoRecalcOrder()"></label>'
-        + '<div class="rco-field"><label style="display:flex;align-items:center;gap:6px;margin-top:20px"><input name="gstEnabled" type="checkbox" '+(o?.gstEnabled?'checked':'')+' onchange="rcoRecalcOrder()"> Include 3% GST (1.5% + 1.5%)</label></div>'
+        + '<div class="rco-field" style="justify-content:flex-end"><label class="rco-gst-switch-box"><input name="gstEnabled" type="checkbox" '+(o?.gstEnabled?'checked':'')+' onchange="rcoRecalcOrder()"><span>Include 3% GST (1.5% + 1.5%)</span></label></div>'
         + '</div>'
         + '<div class="cards" style="margin-top:12px">'
         + '<div class="card"><label>SALES AMOUNT</label><b id="rcoTotSales">₹ 0.00</b></div>'

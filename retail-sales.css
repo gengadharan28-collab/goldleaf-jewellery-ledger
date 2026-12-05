@@ -4765,13 +4765,8 @@ body.dark .rb-total-history tbody tr:last-child {
     cursor: pointer;
   }
   #rpDocumentForm .rp-controls .pdf-checkbox input[type="checkbox"] {
-    width: 16px !important;
-    height: 16px !important;
-    min-width: 16px !important;
-    min-height: 16px !important;
     margin: 0 !important;
     padding: 0 !important;
-    flex: 0 0 16px !important;
   }
   #rpDocumentForm .rp-gst-flags-row {
     display: flex !important;

@@ -11,7 +11,9 @@
 .rco-grid-3{display:grid;grid-template-columns:repeat(3,minmax(160px,1fr));gap:10px}
 .rco-grid-2{display:grid;grid-template-columns:repeat(2,minmax(180px,1fr));gap:12px}
 .rco-field{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:650;color:var(--ink,#222);min-width:0}
-.rco-field input,.rco-field select,.rco-field textarea{padding:8px 10px;border:1px solid var(--line,#d8d3c8);border-radius:8px;font-size:13px;background:var(--white,#fff);color:var(--ink,#222);min-height:38px;width:100%;max-width:100%;box-sizing:border-box}
+.rco-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),.rco-field select,.rco-field textarea{padding:8px 10px;border:1px solid var(--line,#d8d3c8);border-radius:8px;font-size:13px;background:var(--white,#fff);color:var(--ink,#222);min-height:38px;width:100%;max-width:100%;box-sizing:border-box}
+.rco-gst-switch-box{display:inline-flex!important;align-items:center!important;gap:9px!important;min-height:38px;padding:6px 11px;border:1px solid var(--line,#d8d3c8);border-radius:8px;background:var(--paper,#faf8f4);font-size:12.5px;font-weight:650;cursor:pointer;box-sizing:border-box}
+html[data-theme="dark"] .rco-gst-switch-box{background:#18201b;border-color:#3b463e;color:#eee8da}
 .rco-field.wide{grid-column:1/-1}
 .rco-section-card{background:var(--white,#fff);border:1px solid var(--line,#e4dfd5);border-radius:12px;padding:14px;margin-bottom:14px;max-width:100%;overflow:hidden}
 .rco-section-card .table{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
@@ -40,13 +42,13 @@
 .rco-display-group label{display:flex;align-items:center;gap:6px;font-size:12px;margin:3px 0;cursor:pointer}
 html[data-theme="dark"] .rco-tabs,html[data-theme="dark"] .rco-filter-box,html[data-theme="dark"] .rco-check-row,html[data-theme="dark"] .rco-family-card,html[data-theme="dark"] .rco-display-group{background:#1d241f;border-color:#354038}
 html[data-theme="dark"] .rco-section-card,html[data-theme="dark"] .rco-cal-cell,html[data-theme="dark"] .rco-search{background:#202923;border-color:#3b463e;color:#eee8da}
-html[data-theme="dark"] .rco-field input,html[data-theme="dark"] .rco-field select,html[data-theme="dark"] .rco-field textarea{background:#18201b;border-color:#3b463e;color:#eee8da}
+html[data-theme="dark"] .rco-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),html[data-theme="dark"] .rco-field select,html[data-theme="dark"] .rco-field textarea{background:#18201b;border-color:#3b463e;color:#eee8da}
 @media(max-width:760px){
   .rco-tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
   .rco-toolbar{flex-direction:column;align-items:stretch}
   .rco-toolbar-left,.rco-toolbar-right{width:100%}
   .rco-search{max-width:100%;width:100%;font-size:16px;min-height:42px}
-  .rco-field input,.rco-field select,.rco-field textarea{font-size:16px;min-height:42px}
+  .rco-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),.rco-field select,.rco-field textarea{font-size:15px;min-height:40px}
   .rco-filter-box,.rco-grid,.rco-grid-3,.rco-grid-2,.rco-display-cols{grid-template-columns:1fr 1fr}
   .rco-cal-grid{min-width:520px}
   .rco-cal-cell{min-height:66px;padding:4px}

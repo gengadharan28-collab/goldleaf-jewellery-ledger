@@ -1671,6 +1671,7 @@
       if (f.elements.minDateValidation) next.minDateValidation = f.minDateValidation.value || '';
       if (f.elements.lockDate) next.lockDate = f.lockDate.value || '';
       if (f.elements.autoLockTime) next.autoLockTime = f.autoLockTime.value || '';
+      if (f.elements.autoLockIdleMins) next.autoLockIdleMins = Math.max(0, Number(f.elements.autoLockIdleMins.value) || 0);
       if (f.elements.estimateBottomText) next.estimateBottomText = f.estimateBottomText.value.trim();
       if (f.elements.considerReceiptInClosing) next.considerReceiptInClosing = !!f.considerReceiptInClosing.checked;
       if (f.elements.considerReceiptInOpening) next.considerReceiptInOpening = !!f.considerReceiptInOpening.checked;
@@ -1949,6 +1950,38 @@
       }
     });
   };
+  window.rgaChangeAppPin = function() {
+    const cfg = docs('retail-app-config')[0] || {};
+    window.glOpenModal({
+      id: 'glChangePinModal', icon: '🔐', title: cfg.appLockPin ? 'Change Screen Lock PIN' : 'Set Screen Lock PIN',
+      subtitle: 'Enter a new 4 to 6 digit numeric PIN for screen locking (or leave blank to clear PIN).',
+      bodyHtml: '<label style="display:grid;gap:5px;font-size:12.5px;font-weight:650">New 4–6 Digit PIN<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••" style="text-align:center;font-size:22px;letter-spacing:8px;padding:10px;border:1.5px solid #d4af37;border-radius:10px"></label>',
+      confirmText: 'Save PIN',
+      onSubmit: (form, setErr) => {
+        const clean = String(form.elements.pin.value || '').trim();
+        if (clean && !/^\d{4,6}$/.test(clean)) { setErr('Enter a 4 to 6 digit numeric PIN (or leave blank to disable).'); return false; }
+        saveDoc('retail-app-config', Object.assign({ id: 'retail-app-config-main', kind: 'retail-app-config', accountType: 'customer' }, cfg, { appLockPin: clean }));
+        say(clean ? 'Screen Lock PIN updated.' : 'Screen Lock PIN removed.');
+        return true;
+      }
+    });
+  };
+  let rgaLastActivityAt = Date.now();
+  ['mousemove','keydown','touchstart','pointerdown','scroll'].forEach(ev => {
+    window.addEventListener(ev, () => { rgaLastActivityAt = Date.now(); }, { passive: true });
+  });
+  setInterval(() => {
+    try {
+      if (typeof session === 'undefined' || !session || document.getElementById('glPinLockOverlay')) return;
+      const cfg = docs('retail-app-config')[0] || {};
+      const pin = String(cfg.appLockPin || '').trim();
+      const mins = Number(cfg.autoLockIdleMins || 0);
+      if (!pin || mins <= 0) return;
+      if ((Date.now() - rgaLastActivityAt) >= mins * 60000) {
+        rgaShowPinLockOverlay(pin);
+      }
+    } catch (_) {}
+  }, 15000);
   window.rgaSaveMasterItem = (e) => {
     e.preventDefault(); const f = e.target;
     const cat = rgaState.masterCat || 'Ornament Purity';
@@ -1992,6 +2025,8 @@
         + '<label class="rco-field"><span>Min Date Validation</span><input name="minDateValidation" type="date" value="' + esc(cfg.minDateValidation || '') + '"></label>'
         + '<label class="rco-field"><span>Global Lock Date</span><input name="lockDate" type="date" value="' + esc(cfg.lockDate || '') + '"></label>'
         + '<label class="rco-field"><span>Auto Lock Schedule Time</span><input name="autoLockTime" type="time" value="' + esc(cfg.autoLockTime || '') + '"></label>'
+        + '<label class="rco-field"><span>Screen Lock PIN Timeout (Idle)</span><select name="autoLockIdleMins">' + [[0,'Off (Manual Lock Only)'],[1,'1 Minute'],[2,'2 Minutes'],[5,'5 Minutes'],[10,'10 Minutes'],[15,'15 Minutes'],[30,'30 Minutes'],[60,'60 Minutes']].map(([v,lbl]) => '<option value="' + v + '" ' + (Number(cfg.autoLockIdleMins || 0) === v ? 'selected' : '') + '>' + lbl + '</option>').join('') + '</select></label>'
+        + '<div class="rco-field" style="justify-content:flex-end"><button type="button" onclick="rgaChangeAppPin()" style="min-height:38px">🔐 ' + (cfg.appLockPin ? 'Change / Clear Lock PIN' : 'Set Screen Lock PIN') + '</button></div>'
         + '<label class="rco-field wide"><span>Default Estimation Bottom Margin Text</span><input name="estimateBottomText" value="' + esc(cfg.estimateBottomText || '') + '" placeholder="e.g. Valid for today only · Subject to metal rate change"></label>'
         + '<div class="rco-field wide" style="padding:10px 12px;border:1px solid var(--line,#e2dccf);border-radius:10px;background:var(--paper,#faf8f3)"><span style="font-weight:750;margin-bottom:6px;display:block">📊 Top Header Rate Display (Desktop &amp; Mobile)</span><div class="rco-check-row">'
         + '<label><input name="show24kHeader" type="checkbox" ' + ((cfg.headerRatesCustomized ? cfg.show24kHeader : true) ? 'checked' : '') + '> Show 24K Gold Rate</label>'
@@ -2018,7 +2053,7 @@
         + '<button type="button" class="primary" onclick="rgaOpenSetting(\'OTP Approvals\',\'OTP Approvals & History\')">📋 OTP Approvals &amp; History' + (pendingOtpCount ? ' (' + pendingOtpCount + ' Pending)' : '') + '</button></div>'
         + '<label style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1.5px solid ' + (cfg.otpMasterEnabled ? '#059669' : '#d4af37') + ';border-radius:11px;background:' + (cfg.otpMasterEnabled ? 'rgba(16,185,129,0.08)' : 'rgba(212,175,55,0.08)') + ';margin-bottom:12px;cursor:pointer">'
         + '<span><b style="font-size:13.5px">Master Toggle: Enable Built-in In-App OTP &amp; Admin Approval</b><br><small class="muted">Turn ON to require Admin Allow/Deny modal or 6-digit in-app OTP for checked actions below. Turn OFF to disable all OTP checks.</small></span>'
-        + '<input name="otpMasterEnabled" type="checkbox" ' + (cfg.otpMasterEnabled ? 'checked' : '') + ' style="width:20px;height:20px;accent-color:#18392a;flex-shrink:0"></label>'
+        + '<input name="otpMasterEnabled" type="checkbox" ' + (cfg.otpMasterEnabled ? 'checked' : '') + '></label>'
         + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin-top:6px">'
         + sw('otpTillDiscount', 'Sale Bill · Till Discount OTP')
         + sw('otpMinWastageMc', 'Sale Bill · Min Wastage / MC OTP')

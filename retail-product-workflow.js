@@ -236,7 +236,7 @@ button.gl-product-card .gl-ng-ico{display:none!important}
 .gl-check-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px;margin-top:2px}
 .gl-check-list label.gl-tick-chip{display:inline-flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:6px!important;min-height:32px!important;height:auto!important;padding:5px 8px!important;margin:0!important;border:1px solid #dfd5c3!important;border-radius:8px!important;background:#fff!important;font-size:11.5px!important;font-weight:600!important;line-height:1.2!important;color:#2c251d!important;cursor:pointer;user-select:none;box-sizing:border-box}
 .gl-check-list label.gl-tick-chip:has(input:checked){border-color:#b88728!important;background:#fdf6e4!important;color:#6e4d0c!important}
-.gl-check-list label.gl-tick-chip input[type="checkbox"]{width:15px!important;height:15px!important;min-width:15px!important;min-height:15px!important;max-width:15px!important;max-height:15px!important;padding:0!important;margin:0!important;flex:0 0 15px!important;accent-color:#18392a;border-radius:4px}
+.gl-check-list label.gl-tick-chip input[type="checkbox"]{margin:0!important}
 .gl-check-list label.gl-tick-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gl-span-two{grid-column:span 2}
 @media(max-width:760px){
@@ -263,7 +263,7 @@ button.gl-product-card .gl-ng-ico{display:none!important}
   .gl-req-group.is-open .gl-req-dropdown-body{display:block!important}
   .gl-check-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px;margin-top:0}
   .gl-check-list label.gl-tick-chip{min-height:34px!important;padding:5px 8px!important;font-size:11.5px!important;gap:6px!important}
-  .gl-check-list label.gl-tick-chip input[type="checkbox"]{width:15px!important;height:15px!important;min-width:15px!important;min-height:15px!important;flex:0 0 15px!important}
+  .gl-check-list label.gl-tick-chip input[type="checkbox"]{margin:0!important}
 }
 @media(max-width:360px){
   .gl-product-card{grid-template-columns:1fr;text-align:center;padding:6px 3px;gap:2px}

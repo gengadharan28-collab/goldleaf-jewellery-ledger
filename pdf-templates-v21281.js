@@ -1805,7 +1805,7 @@ pdfStyle.textContent=PDF_DOCUMENT_CSS+`
 .pdf-choice{display:flex;flex-direction:column;gap:8px;padding:11px;border:1px solid var(--line);border-radius:10px;background:#fff;transition:border-color .15s}
 .pdf-choice.selected{border:2px solid #ac8954;background:#fffdfa}
 .pdf-choice>label{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;cursor:pointer}
-.pdf-choice input[type=radio],.pdf-checkbox input{min-height:18px;width:18px;accent-color:#315849}
+.pdf-choice input[type=radio]{min-height:18px;width:18px;accent-color:#315849}
 .pdf-choice small,.pdf-mini{grid-column:1/-1}
 .pdf-choice small{font-size:10.5px;color:var(--muted);line-height:1.3}
 .pdf-choice button{align-self:flex-start;font-size:11px;padding:3px 8px}

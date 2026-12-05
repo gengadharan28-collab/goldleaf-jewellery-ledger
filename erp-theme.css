@@ -748,7 +748,7 @@ html[data-theme="dark"] .erp-side-mode .erp-side-mode-nav button.active {
 .platform-access-toggle{position:relative!important;cursor:pointer!important;user-select:none;display:flex!important;align-items:center!important;gap:8px!important;min-width:0;padding:9px 11px!important;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
 .platform-access-toggle>input{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;margin:0!important;opacity:0!important;cursor:pointer!important;z-index:2!important}
 .platform-toggle-track{width:39px;height:22px;min-width:39px;border-radius:999px;background:#aaa;padding:3px;transition:.2s}.platform-toggle-track>span{display:block;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:.2s}.platform-access-toggle>input:checked+.platform-toggle-track{background:#218b59}.platform-access-toggle>input:checked+.platform-toggle-track>span{transform:translateX(17px)}
-.platform-access-toggle b,.platform-access-toggle small{display:block}.platform-access-toggle b{font-size:11px}.platform-access-toggle small{font-size:8px;color:var(--muted);margin-top:2px}
+.platform-access-toggle b,.platform-access-toggle small{display:block}.platform-access-toggle b{font-size:12.5px;line-height:1.25}.platform-access-toggle small{font-size:11px;color:var(--muted);margin-top:2px;line-height:1.25}
 html.gl-no-boot-anim *,html.gl-no-boot-anim *::before,html.gl-no-boot-anim *::after{transition:none!important;animation:none!important}
 @keyframes glRouteEnter{from{opacity:.92;transform:translateY(3px)}to{opacity:1;transform:none}}
 @media screen and (prefers-reduced-motion:no-preference){#app.gl-route-enter{animation:glRouteEnter .11s cubic-bezier(.22,1,.36,1)}}
@@ -1577,4 +1577,209 @@ body[data-erp] #app .rco-order-lines {
     margin-top: 8px !important;
     padding-top: 8px !important;
   }
+}
+
+
+/* ==========================================================================
+   v2.38.0 — UNIFIED 4-TIER TYPOGRAPHY SYSTEM + UNIVERSAL TOGGLE SWITCH ENGINE
+   Scoped strictly to ERP UI (excludes .gl-pdf / thermal print templates)
+   ========================================================================== */
+:root {
+  --gl-font-nav: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --gl-font-ui: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --gl-fs-page: 19px;     /* Tier 1: Page titles */
+  --gl-fs-section: 14.5px;/* Tier 2: Section / Card / Modal headings */
+  --gl-fs-body: 13px;     /* Tier 3: Inputs, Buttons, Table cells, Body text */
+  --gl-fs-meta: 11.5px;   /* Tier 4: Labels, Table headers, Hints, Badges */
+}
+
+/* 1. Navigation Font (Dedicated across Sidebar, Settings Rail & Module Tabs) */
+body[data-erp] aside.side,
+body[data-erp] aside.side #nav button,
+body[data-erp] aside.side .erp-nav-label,
+body[data-erp] #glSetRail,
+body[data-erp] #glSetRail .gl-set-rail-btn,
+body[data-erp] .rco-tabs button,
+body[data-erp] .rb-purchase-tabs button,
+body[data-erp] .register-tabs button,
+body[data-erp] .rc-tabs button,
+body[data-erp] .gl-product-switch button {
+  font-family: var(--gl-font-nav) !important;
+}
+body[data-erp] aside.side #nav button,
+body[data-erp] #glSetRail .gl-set-rail-btn,
+body[data-erp] .rco-tabs button,
+body[data-erp] .rb-purchase-tabs button,
+body[data-erp] .register-tabs button {
+  font-size: var(--gl-fs-body) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.005em;
+}
+
+/* 2. Unified Content Font & 4-Tier Size Scale across ALL ERP pages + Super Admin + Modals */
+body[data-erp] .main,
+body[data-erp] #app,
+body[data-erp] .retail-modal,
+body[data-erp] .gl-modal-card {
+  font-family: var(--gl-font-ui);
+}
+body[data-erp] #app > header h1,
+body[data-erp] #app .page-head h1,
+body[data-erp] #app .rb-header h1 {
+  font-family: var(--gl-font-ui) !important;
+  font-size: var(--gl-fs-page) !important;
+  font-weight: 800 !important;
+  line-height: 1.25 !important;
+  letter-spacing: -0.01em;
+}
+body[data-erp] #app .panel > h2,
+body[data-erp] #app .section-heading h2,
+body[data-erp] #app .rc-section-title h2,
+body[data-erp] #app .rco-section-card > h3,
+body[data-erp] #app fieldset > legend,
+body[data-erp] .retail-modal-head h2 {
+  font-family: var(--gl-font-ui) !important;
+  font-size: var(--gl-fs-section) !important;
+  font-weight: 750 !important;
+  line-height: 1.3 !important;
+}
+body[data-erp] #app :is(p, td, button, input, select, textarea, output):not(.gl-pdf *),
+body[data-erp] .retail-modal :is(p, td, button, input, select, textarea) {
+  font-family: var(--gl-font-ui);
+  font-size: var(--gl-fs-body);
+}
+body[data-erp] #app :is(th, .hint, .muted, small, .rco-field > span, .field > label, .rco-badge, .badge):not(.gl-pdf *) {
+  font-family: var(--gl-font-ui);
+  font-size: var(--gl-fs-meta);
+}
+
+@media screen and (max-width: 760px) {
+  :root {
+    --gl-fs-page: 16.5px;
+    --gl-fs-section: 13.5px;
+    --gl-fs-body: 12.5px;
+    --gl-fs-meta: 11px;
+  }
+}
+
+/* 3. Universal Goldleaf Animated Toggle Switch Engine (ALL Checkboxes Software-Wide!)
+   Automatically skips already-wrapped custom hidden-input switches (.platform-access-toggle, .gl-pr-sw, .gl-doc-sw). */
+body[data-erp] input[type="checkbox"]:not(.gl-raw-cb) {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  position: relative !important;
+  display: inline-block !important;
+  vertical-align: middle !important;
+  width: 36px !important;
+  min-width: 36px !important;
+  max-width: 36px !important;
+  height: 20px !important;
+  min-height: 20px !important;
+  max-height: 20px !important;
+  flex: 0 0 36px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: #cbd5e1 !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.14) !important;
+  cursor: pointer !important;
+  transition: background 0.18s ease, box-shadow 0.18s ease !important;
+  box-sizing: border-box !important;
+}
+body[data-erp] input[type="checkbox"]:not(.gl-raw-cb)::before {
+  content: "" !important;
+  position: absolute !important;
+  top: 2px !important;
+  left: 2px !important;
+  width: 16px !important;
+  height: 16px !important;
+  border-radius: 50% !important;
+  background: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28) !important;
+  transition: transform 0.18s ease !important;
+}
+body[data-erp] input[type="checkbox"]:not(.gl-raw-cb):checked {
+  background: #0f4c32 !important;
+}
+body[data-erp] input[type="checkbox"]:not(.gl-raw-cb):checked::before {
+  transform: translateX(16px) !important;
+}
+body[data-erp] input[type="checkbox"]:not(.gl-raw-cb):focus-visible {
+  outline: 2px solid rgba(15, 76, 50, 0.48) !important;
+  outline-offset: 2px !important;
+}
+body[data-erp] input[type="checkbox"]:not(.gl-raw-cb):disabled {
+  opacity: 0.48 !important;
+  cursor: not-allowed !important;
+}
+
+/* Compact 28x16 Toggle Switch inside Tables, Multi-Tag Pickers, Filter Chips & Details Panels */
+body[data-erp] :is(table, .gl-tick-chip, .rc-multitag-tools, .rco-display-group, .rco-check-row, details, .platform-mod-row) input[type="checkbox"]:not(.gl-raw-cb),
+body[data-erp] input[type="checkbox"].rc-multitag-cb {
+  width: 28px !important;
+  min-width: 28px !important;
+  max-width: 28px !important;
+  height: 16px !important;
+  min-height: 16px !important;
+  max-height: 16px !important;
+  flex: 0 0 28px !important;
+}
+body[data-erp] :is(table, .gl-tick-chip, .rc-multitag-tools, .rco-display-group, .rco-check-row, details, .platform-mod-row) input[type="checkbox"]:not(.gl-raw-cb)::before,
+body[data-erp] input[type="checkbox"].rc-multitag-cb::before {
+  width: 12px !important;
+  height: 12px !important;
+  top: 2px !important;
+  left: 2px !important;
+}
+body[data-erp] :is(table, .gl-tick-chip, .rc-multitag-tools, .rco-display-group, .rco-check-row, details, .platform-mod-row) input[type="checkbox"]:not(.gl-raw-cb):checked::before,
+body[data-erp] input[type="checkbox"].rc-multitag-cb:checked::before {
+  transform: translateX(12px) !important;
+}
+
+/* Preserve hidden inputs inside existing custom-wrapped switches so they NEVER double-render */
+body[data-erp] .platform-access-toggle > input[type="checkbox"] {
+  opacity: 0 !important;
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  flex: 0 0 0 !important;
+  z-index: 2 !important;
+  pointer-events: auto !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+body[data-erp] :is(.gl-pr-sw, .gl-doc-sw) > input[type="checkbox"] {
+  opacity: 0 !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: 0 !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  max-height: 0 !important;
+  flex: 0 0 0 !important;
+  position: absolute !important;
+  pointer-events: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+body[data-erp] :is(.platform-access-toggle, .gl-pr-sw, .gl-doc-sw) > input[type="checkbox"]::before {
+  content: none !important;
+  display: none !important;
+}
+
+/* Dark Mode for Universal Toggle Switches */
+html[data-theme="dark"] body[data-erp] input[type="checkbox"]:not(.gl-raw-cb) {
+  background: #3a4a42 !important;
+}
+html[data-theme="dark"] body[data-erp] input[type="checkbox"]:not(.gl-raw-cb):checked {
+  background: #10b981 !important;
+}
+html[data-theme="dark"] body[data-erp] :is(.platform-access-toggle, .gl-pr-sw, .gl-doc-sw) > input[type="checkbox"] {
+  background: transparent !important;
 }
