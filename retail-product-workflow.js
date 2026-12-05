@@ -241,9 +241,9 @@ button.gl-product-card .gl-ng-ico{display:none!important}
 .gl-span-two{grid-column:span 2}
 @media(max-width:760px){
   .gl-product-switch{gap:6px;margin-bottom:8px}
-  .gl-product-card{grid-template-columns:1fr;justify-items:center;text-align:center;gap:3px;min-height:58px;padding:7px 4px;border-radius:10px;overflow:hidden}
-  .gl-product-card>span{grid-row:auto;width:24px;height:24px;font-size:13px;border-radius:7px}
-  .gl-product-card b{font-size:11px!important;line-height:1.15!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;max-width:100%;word-break:break-word}
+  .gl-product-card{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;text-align:center!important;gap:4px!important;min-height:58px;padding:7px 4px;border-radius:10px;overflow:hidden}
+  .gl-product-card>span{grid-row:auto;width:24px;height:24px;font-size:13px;border-radius:7px;flex-shrink:0}
+  .gl-product-card b{font-size:10.5px!important;line-height:1.18!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;max-width:100%;word-break:normal!important;overflow-wrap:normal!important}
   .gl-product-card small{display:none!important}
   .gl-span-two{grid-column:1/-1}
   .gl-req-separated-section{grid-column:1/-1!important;display:flex!important;flex-direction:column!important;gap:10px!important;margin:6px 0 4px!important;padding:12px!important;border:1.5px solid #e2d5c1!important;border-radius:14px!important;background:#faf6ee!important;box-sizing:border-box!important}

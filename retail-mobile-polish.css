@@ -332,10 +332,10 @@ html[data-theme="dark"] body[data-erp] #customerSaleForm .rb-settlement > .panel
 
 /* Final narrow-screen precedence for Retail Sales tag bar. */
 @media screen and (max-width:760px){
-  body.rb-active #customerSaleForm .rb-tag-field-unified{display:grid!important;grid-template-columns:18px minmax(0,1fr) 30px 62px!important;gap:2px!important;padding:3px 4px!important;width:100%!important;overflow:hidden!important}
+  body.rb-active #customerSaleForm .rb-tag-field-unified{display:grid!important;grid-template-columns:18px minmax(0,1fr) 30px 76px!important;gap:2px!important;padding:3px 4px!important;width:100%!important;overflow:hidden!important}
   body.rb-active #customerSaleForm .rb-tag-field-unified input{width:100%!important;min-width:0!important;padding:3px 4px!important;font-size:10px!important;text-overflow:ellipsis!important}
   body.rb-active #customerSaleForm .rb-tag-field-unified .gl-scan-btn-embedded{width:30px!important;min-width:30px!important;padding:3px!important}
-  body.rb-active #customerSaleForm .rb-tag-field-unified .gl-add-tag-btn{width:62px!important;min-width:0!important;padding:3px 4px!important;font-size:9px!important;white-space:nowrap!important}
+  body.rb-active #customerSaleForm .rb-tag-field-unified .gl-add-tag-btn{width:76px!important;min-width:76px!important;padding:3px 5px!important;font-size:9.5px!important;white-space:nowrap!important}
 }
 @media screen and (max-width:350px){
   body.rb-active #customerSaleForm .rb-tag-field-unified{grid-template-columns:16px minmax(0,1fr) 28px 56px!important}
