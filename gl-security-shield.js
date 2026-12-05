@@ -119,16 +119,23 @@
     updateScreenProtectionControl();
   }
   function updateScreenProtectionControl() {
+    const sw = document.getElementById('glScreenProtectionSwitch');
+    if (sw) {
+      sw.checked = policyKnown ? !!screenProtectionEnabled : false;
+      sw.disabled = !policyKnown || policySaving;
+      sw.setAttribute('aria-checked', String(sw.checked));
+    }
     const buttons = document.getElementById('glScreenProtectionButtons');
-    if (!buttons) return;
-    [...buttons.querySelectorAll('button')].forEach((button, index) => {
-      const active = policyKnown && screenProtectionEnabled === (index === 0);
-      button.setAttribute('aria-pressed', String(active));
-      button.classList.toggle('primary', active);
-      button.disabled = !policyKnown || policySaving || active;
-    });
+    if (buttons) {
+      [...buttons.querySelectorAll('button')].forEach((button, index) => {
+        const active = policyKnown && screenProtectionEnabled === (index === 0);
+        button.setAttribute('aria-pressed', String(active));
+        button.classList.toggle('primary', active);
+        button.disabled = !policyKnown || policySaving || active;
+      });
+    }
     const status = document.getElementById('glScreenProtectionStatus');
-    if (status) status.textContent = policySaving ? 'Saving…' : policyKnown ? (screenProtectionEnabled ? 'On' : 'Off') : 'Policy unavailable';
+    if (status) status.textContent = policySaving ? 'Saving…' : policyKnown ? (screenProtectionEnabled ? 'ON · Blank black screen active' : 'OFF · Protection disabled') : 'Policy unavailable';
   }
   async function refreshScreenProtection() {
     if (policySaving || typeof client === 'undefined' || !client) return;
@@ -161,9 +168,14 @@
       updateScreenProtectionControl();
       return;
     }
-    if (!enabled && !window.confirm('Turn off the screen protection and its monitoring for all Goldleaf ERP shops?')) {
-      updateScreenProtectionControl();
-      return;
+    if (!enabled) {
+      const ok = typeof window.glModalConfirm === 'function'
+        ? await window.glModalConfirm('Turn off screen protection for all Goldleaf ERP shops?', { title: 'Turn Off Screen Protection', confirmText: 'Turn Off', danger: true })
+        : true;
+      if (!ok) {
+        updateScreenProtectionControl();
+        return;
+      }
     }
     ++policyRequest;
     policySaving = true;
@@ -193,13 +205,13 @@
     @media screen {
       body:not(.gl-screen-protection-off) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
       input, textarea, select, [contenteditable="true"], .allow-select { -webkit-user-select: text !important; user-select: text !important; -webkit-touch-callout: default !important; }
-      body.gl-privacy-masked > *:not(#glPrivacyCurtain) { filter: blur(20px) brightness(0.4) !important; transition: filter 0.1s ease; }
-      #glPrivacyCurtain { position: fixed; inset: 0; z-index: 2147483646; display: none; align-items: center; justify-content: center; background: rgba(11, 29, 22, 0.95); color: #f6e7be; font-family: system-ui, sans-serif; text-align: center; padding: 24px; }
-      body.gl-privacy-masked #glPrivacyCurtain { display: flex; }
-      #glSecurityWatermark { position: fixed; inset: 0; z-index: 2147483640; pointer-events: none; overflow: hidden; opacity: 0.048; background-repeat: repeat; }
+      body.gl-privacy-masked > *:not(#glPrivacyCurtain) { visibility: hidden !important; }
+      #glPrivacyCurtain { position: fixed; inset: 0; z-index: 2147483646; display: none; background: #000000 !important; }
+      body.gl-privacy-masked #glPrivacyCurtain { display: block; }
+      #glSecurityWatermark { display: none !important; }
     }
     @media print {
-      body.gl-privacy-masked > * { filter: none !important; }
+      body.gl-privacy-masked > * { visibility: visible !important; }
       #glPrivacyCurtain, #glSecurityWatermark { display: none !important; }
     }
   `;
@@ -211,35 +223,19 @@
     if (!el) {
       el = document.createElement('div');
       el.id = 'glPrivacyCurtain';
-      el.innerHTML = '<div><div style="font-size:36px;margin-bottom:8px">🔒</div><h2 style="margin:0 0 6px;font-size:18px;color:#f6d97e">Goldleaf ERP · Screen Protected</h2><p style="margin:0;font-size:13px;opacity:.88">Screen capture, AI mirroring, DevTools inspection &amp; copying are strictly monitored and reported. Return focus to continue.</p></div>';
+      el.setAttribute('aria-hidden', 'true');
+      el.innerHTML = '';
       document.body.appendChild(el);
+    } else if (el.innerHTML) {
+      el.innerHTML = '';
     }
     return el;
   }
 
-  // 5. Dynamic Forensic Watermark (Shop Name + User Email + Date — deters phone-camera leaks)
+  // Watermark disabled per user preference — pure blank black screen only when protection triggers
   function updateWatermark() {
-    if (!document.body) return;
-    let wm = document.getElementById('glSecurityWatermark');
-    if (!screenProtectionEnabled) {
-      wm?.remove();
-      return;
-    }
-    if (!wm) {
-      wm = document.createElement('div');
-      wm.id = 'glSecurityWatermark';
-      document.body.appendChild(wm);
-    }
-    const shop = (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) ? goldleafContext.shop_name : 'Goldleaf ERP';
-    const usr = (typeof session !== 'undefined' && session?.user?.email) ? session.user.email : '';
-    const dt = new Date().toISOString().slice(0, 10);
-    const txt = (shop + (usr ? ' · ' + usr : '') + ' · ' + dt).replace(/[<>&"]/g, '');
-    if (wm.dataset.wmTxt === txt) return;
-    wm.dataset.wmTxt = txt;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="340" height="190"><text x="170" y="98" fill="#7c6c46" font-family="system-ui,sans-serif" font-size="12.5" font-weight="700" text-anchor="middle" transform="rotate(-24 170 98)">${txt}</text></svg>`;
-    wm.style.backgroundImage = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '")';
+    document.getElementById('glSecurityWatermark')?.remove();
   }
-  window.addEventListener('DOMContentLoaded', () => { updateWatermark(); setInterval(updateWatermark, 15000); });
 
   let flashTimer = null;
   function flashShield(msg, eventType, severity = 'HIGH') {
@@ -248,7 +244,6 @@
     document.body?.classList.add('gl-privacy-masked');
     try { if (navigator.clipboard?.writeText) navigator.clipboard.writeText('').catch(() => {}); } catch (_) {}
     if (eventType) logAndNotifySecurity(eventType, msg || 'Restricted action blocked', severity);
-    if (typeof window.say === 'function' && msg) { try { window.say(msg); } catch (_) {} }
     clearTimeout(flashTimer);
     flashTimer = setTimeout(() => {
       if (document.hasFocus() && !document.hidden) document.body?.classList.remove('gl-privacy-masked');

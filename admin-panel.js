@@ -457,12 +457,14 @@ function platformAuditView() {
     + `</section>`;
   return platformTop('Audit & security', 'Monitor real-time security breach alerts, manage login policies, and inspect Super Admin activity logs.')
     + `<section class="panel"><h2>Screen protection</h2>
-      <div id="glScreenProtectionButtons" role="group" aria-label="Screen protection for all Goldleaf ERP shops" style="display:inline-flex;gap:6px">
-        <button type="button" disabled aria-pressed="false" onclick="glSaveScreenProtection(true)">On</button>
-        <button type="button" disabled aria-pressed="false" onclick="glSaveScreenProtection(false)">Off</button>
+      <div id="glScreenProtectionButtons" role="group" aria-label="Screen protection for all Goldleaf ERP shops" style="display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <label class="platform-access-toggle" style="min-width:260px">
+          <input id="glScreenProtectionSwitch" type="checkbox" role="switch" disabled onchange="glSaveScreenProtection(this.checked)">
+          <span class="platform-toggle-track" aria-hidden="true"><span></span></span>
+          <span><b>Screen Protection</b><small><output id="glScreenProtectionStatus" aria-live="polite">Loading…</output></small></span>
+        </label>
       </div>
-      <output id="glScreenProtectionStatus" aria-live="polite">Loading…</output>
-      <p class="muted">Controls the privacy curtain, watermark, screenshot shortcuts, copying and developer-tools checks across signed-in ERP sessions. Open sessions receive changes within 30 seconds.</p></section>`
+      <p class="muted">When turned ON, any tab switch, blur, screenshot shortcut, or inspection attempt displays a pure blank black screen (no text/letters) across signed-in ERP sessions. Changes sync within 30 seconds.</p></section>`
     + breachPanel
     + `<section class="panel"><h2>Platform Security &amp; Session Policy</h2><form onsubmit="platformSaveSecurityPolicy(event)"><div class="grid">`
     + platformInput('Wrong login lockout limit', 'maxWrongLogins', 'number', pol.maxWrongLogins, 'min="3" max="20" required')
