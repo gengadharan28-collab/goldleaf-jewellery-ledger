@@ -115,6 +115,11 @@
     policyKnown = true;
     if (!enabled) hideCurtainNow();
     document.body?.classList.toggle('gl-screen-protection-off', !enabled);
+    try {
+      if (window.GoldleafSecurity && typeof window.GoldleafSecurity.setScreenProtection === 'function') {
+        window.GoldleafSecurity.setScreenProtection(!!enabled);
+      }
+    } catch (_) {}
     updateWatermark();
     updateScreenProtectionControl();
   }

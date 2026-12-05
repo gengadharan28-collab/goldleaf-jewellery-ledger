@@ -444,8 +444,9 @@ window.glGetEffectiveSizeRoutes = function (cfgArg) {
     const r = devRoutes[s.id] || shopRoutes[s.id];
     if (r && r.printerName) out[s.id] = Object.assign({}, r);
   });
-  // Seed backward-compat from legacy thermalPrinterName / a4PrinterName if no sizeRoutes configured yet
-  if (!Object.keys(out).length) {
+  const explicitlyConfigured = !!(devPref?.sizeRoutesConfigured || cfg?.sizeRoutesConfigured);
+  // Seed backward-compat from legacy thermalPrinterName / a4PrinterName ONLY if sizeRoutes were never explicitly configured
+  if (!Object.keys(out).length && !explicitlyConfigured) {
     const defP = String(devPref.printerName || cfg.thermalPrinterName || '').trim();
     if (defP) {
       const legacySize = (devPref.widthMm === 58 || cfg.thermalSize === '2inch') ? '58mm' : '80mm';
@@ -483,7 +484,9 @@ function glPersistSizeRoutes(sizeRoutes, activeChannelOverride) {
   const primaryThermal = clean['80mm'] || clean['58mm'] || null;
   const primaryAny = primaryThermal || clean['Tag'] || clean['A4'] || null;
   const devPrev = window.goldleafDirectPrint?.getDevicePrinterPref?.() || {};
-  const nextActiveCh = activeChannelOverride || devPrev.activeChannel || primaryAny?.channel || 'lan';
+  const nextActiveCh = (activeChannelOverride !== undefined && activeChannelOverride !== null)
+    ? activeChannelOverride
+    : (devPrev.activeChannel || primaryAny?.channel || 'lan');
   window.goldleafDirectPrint?.setDevicePrinterPref?.({
     channel: primaryThermal ? primaryThermal.channel : (primaryAny ? primaryAny.channel : 'auto'),
     activeChannel: nextActiveCh,
@@ -491,7 +494,8 @@ function glPersistSizeRoutes(sizeRoutes, activeChannelOverride) {
     connectionType: primaryThermal ? primaryThermal.connectionType : (primaryAny ? primaryAny.connectionType : ''),
     port: primaryThermal ? primaryThermal.port : (primaryAny ? primaryAny.port : ''),
     widthMm: clean['80mm'] ? 80 : (clean['58mm'] ? 58 : 0),
-    sizeRoutes: clean
+    sizeRoutes: clean,
+    sizeRoutesConfigured: true
   });
   // Auto-sync into shop Print & PDF Templates config so Print & PDF Templates immediately shows Citizen 80mm / A4 / Tag!
   const cur = pdfConfig('retail');
@@ -505,6 +509,7 @@ function glPersistSizeRoutes(sizeRoutes, activeChannelOverride) {
   });
   const nextSettings = Object.assign({}, cur, {
     printerSizeRoutes: clean,
+    sizeRoutesConfigured: true,
     printerRoutes: nextRoutes,
     updatedAt: new Date().toISOString()
   });
@@ -514,9 +519,11 @@ function glPersistSizeRoutes(sizeRoutes, activeChannelOverride) {
   } else if (clean['58mm']) {
     nextSettings.thermalPrinterName = clean['58mm'].printerName;
     nextSettings.thermalSize = '2inch';
+  } else {
+    nextSettings.thermalPrinterName = '';
   }
-  if (clean['A4']) nextSettings.a4PrinterName = clean['A4'].printerName;
-  if (clean['Tag']) nextSettings.tagPrinterName = clean['Tag'].printerName;
+  nextSettings.a4PrinterName = clean['A4'] ? clean['A4'].printerName : '';
+  nextSettings.tagPrinterName = clean['Tag'] ? clean['Tag'].printerName : '';
   db.pdfSettings = Object.assign({}, db.pdfSettings, { retail: nextSettings });
   save();
   return clean;
@@ -610,7 +617,7 @@ window.glToggleChannelHeaderSwitch = function (chId, checked) {
     if (window._glPrinterChannelFilter === valid) {
       window._glPrinterChannelFilter = '__NONE__';
     }
-    if (turnedOff > 0) glPersistSizeRoutes(sizeRoutes, window._glPrinterChannelFilter === '__NONE__' ? '' : window._glPrinterChannelFilter);
+    glPersistSizeRoutes(sizeRoutes, window._glPrinterChannelFilter === '__NONE__' ? '__NONE__' : window._glPrinterChannelFilter);
     glRerenderPrinterCardInPlace(turnedOff > 0
       ? ((chObj ? chObj.label : valid.toUpperCase()) + ' channel turned OFF (' + turnedOff + ' printer disabled).')
       : ((chObj ? chObj.label : valid.toUpperCase()) + ' channel turned OFF.'));

@@ -2,12 +2,18 @@ package com.goldleaf.erp;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.net.Uri;
 import android.graphics.Color;
+import android.hardware.display.DisplayManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Display;
+import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -28,21 +34,31 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import java.util.Locale;
 import java.util.concurrent.Executor;
+import java.util.function.Consumer;
 
 public class MainActivity extends AppCompatActivity {
     private static final String GOLDLEAF_URL = "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/index.html";
     private static final int REQ_PERMS = 101;
     private WebView webView;
+    private View blackoutShield;
+    private DisplayManager displayManager;
+    private DisplayManager.DisplayListener displayListener;
+    private Object screenCaptureCallbackObj;
+    private Object screenRecordingCallbackObj;
+    private volatile boolean screenProtectionActive = true;
+    private volatile boolean osRecordingActive = false;
+    private volatile boolean virtualDisplayActive = false;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final Runnable clearFlashRunnable = () -> updateNativeBlackout();
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        // 100% OS-LEVEL SCREENSHOT, SCREEN RECORDING & RECENT-APPS THUMBNAIL BLOCK
-        getWindow().setFlags(
-            WindowManager.LayoutParams.FLAG_SECURE,
-            WindowManager.LayoutParams.FLAG_SECURE
-        );
+        // Layer 1 & 2: Universal OS-Level Screenshot, Screen Recording & Recent-Apps Block
+        // Works across Samsung One UI, Xiaomi HyperOS/MIUI, Vivo/iQOO, Oppo/Realme/OnePlus, Motorola, Pixel, Nothing
+        applyNativeSecureFlags(true);
         super.onCreate(savedInstanceState);
 
         // Disable Chrome remote WebView DevTools inspection
@@ -60,6 +76,18 @@ public class MainActivity extends AppCompatActivity {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         ));
+
+        // Native pure-black shield overlay (instant blackout if any OEM Screen Recorder / Cast / Virtual Display activates)
+        blackoutShield = new View(this);
+        blackoutShield.setBackgroundColor(Color.BLACK);
+        blackoutShield.setClickable(true);
+        blackoutShield.setFocusable(true);
+        blackoutShield.setVisibility(View.GONE);
+        root.addView(blackoutShield, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
         setContentView(root);
 
         // Auto-fit every phone's notch, camera cutout, status bar, nav bar & keyboard (Android 7 - Android 15+)
@@ -84,15 +112,16 @@ public class MainActivity extends AppCompatActivity {
         s.setAllowContentAccess(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " GoldleafAPK/3");
+        s.setUserAgentString(s.getUserAgentString() + " GoldleafAPK/4");
         webView.addJavascriptInterface(new BiometricBridge(), "GoldleafBiometric");
+        webView.addJavascriptInterface(new SecurityBridge(), "GoldleafSecurity");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                String urlLower = uri.toString().toLowerCase();
-                String host = uri.getHost() != null ? uri.getHost().toLowerCase() : "";
+                String urlLower = uri.toString().toLowerCase(Locale.ROOT);
+                String host = uri.getHost() != null ? uri.getHost().toLowerCase(Locale.ROOT) : "";
                 // Always hand off APK updates, WhatsApp, tel, mailto to native Android apps
                 if (urlLower.contains(".apk") || host.contains("whatsapp.com") || "tel".equals(uri.getScheme()) || "mailto".equals(uri.getScheme())) {
                     startActivity(new Intent(Intent.ACTION_VIEW, uri));
@@ -114,8 +143,203 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        setupDisplayMonitor();
         requestAppPermissions();
         webView.loadUrl(GOLDLEAF_URL);
+    }
+
+    private void applyNativeSecureFlags(boolean enabled) {
+        try {
+            if (enabled) {
+                getWindow().setFlags(
+                    WindowManager.LayoutParams.FLAG_SECURE,
+                    WindowManager.LayoutParams.FLAG_SECURE
+                );
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            } else {
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                setRecentsScreenshotEnabled(!enabled);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void setupDisplayMonitor() {
+        try {
+            displayManager = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
+            if (displayManager == null) return;
+            displayListener = new DisplayManager.DisplayListener() {
+                @Override public void onDisplayAdded(int displayId) { checkCaptureDisplays(); }
+                @Override public void onDisplayRemoved(int displayId) { checkCaptureDisplays(); }
+                @Override public void onDisplayChanged(int displayId) { checkCaptureDisplays(); }
+            };
+            displayManager.registerDisplayListener(displayListener, mainHandler);
+            checkCaptureDisplays();
+        } catch (Exception ignored) {}
+    }
+
+    private void checkCaptureDisplays() {
+        boolean detected = false;
+        String matchedName = "";
+        try {
+            if (displayManager != null) {
+                Display[] displays = displayManager.getDisplays();
+                for (Display d : displays) {
+                    if (d == null || d.getDisplayId() == Display.DEFAULT_DISPLAY) continue;
+                    int flags = d.getFlags();
+                    String name = d.getName() != null ? d.getName().toLowerCase(Locale.ROOT) : "";
+                    boolean isPresentationOrVirtual = (flags & Display.FLAG_PRESENTATION) != 0
+                        || (flags & Display.FLAG_PRIVATE) != 0
+                        || name.contains("record")
+                        || name.contains("virtual")
+                        || name.contains("mirror")
+                        || name.contains("cast")
+                        || name.contains("wfd")
+                        || name.contains("wifi")
+                        || name.contains("scrcpy")
+                        || name.contains("capture")
+                        || name.contains("smart")
+                        || name.contains("dex")
+                        || name.contains("overlay");
+                    if (isPresentationOrVirtual) {
+                        detected = true;
+                        matchedName = d.getName() != null ? d.getName() : "VirtualDisplay";
+                        break;
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        boolean prev = virtualDisplayActive;
+        virtualDisplayActive = detected;
+        updateNativeBlackout();
+        if (detected && !prev && screenProtectionActive) {
+            notifyWebSecurityEvent("Screen Recording / Casting Blocked", "Detected external/virtual display (" + matchedName + ") on " + Build.MANUFACTURER + " " + Build.MODEL);
+        }
+    }
+
+    private void updateNativeBlackout() {
+        runOnUiThread(() -> {
+            if (blackoutShield == null) return;
+            boolean shouldBlock = screenProtectionActive && (osRecordingActive || virtualDisplayActive);
+            blackoutShield.setVisibility(shouldBlock ? View.VISIBLE : View.GONE);
+            if (webView != null) {
+                webView.setVisibility(shouldBlock ? View.INVISIBLE : View.VISIBLE);
+            }
+        });
+    }
+
+    private void flashNativeBlackout(long ms) {
+        if (!screenProtectionActive) return;
+        runOnUiThread(() -> {
+            if (blackoutShield != null) blackoutShield.setVisibility(View.VISIBLE);
+            if (webView != null) webView.setVisibility(View.INVISIBLE);
+            mainHandler.removeCallbacks(clearFlashRunnable);
+            mainHandler.postDelayed(clearFlashRunnable, ms);
+        });
+    }
+
+    private void notifyWebSecurityEvent(String eventType, String detail) {
+        if (webView == null) return;
+        String t = (eventType == null ? "" : eventType).replace("\\", "\\\\").replace("'", "\\'");
+        String d = (detail == null ? "" : detail).replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ");
+        String js = "window.glReportSecurityEvent && window.glReportSecurityEvent('" + t + "','" + d + "','CRITICAL');";
+        webView.post(() -> webView.evaluateJavascript(js, null));
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        applyNativeSecureFlags(screenProtectionActive);
+        registerAndroid14And15CaptureGuards();
+        checkCaptureDisplays();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Re-assert FLAG_SECURE on every resume (critical for Samsung One UI / Xiaomi HyperOS / Oppo / Vivo)
+        applyNativeSecureFlags(screenProtectionActive);
+        checkCaptureDisplays();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            applyNativeSecureFlags(screenProtectionActive);
+            checkCaptureDisplays();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        unregisterAndroid14And15CaptureGuards();
+        super.onStop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        try {
+            if (displayManager != null && displayListener != null) {
+                displayManager.unregisterDisplayListener(displayListener);
+            }
+        } catch (Exception ignored) {}
+        super.onDestroy();
+    }
+
+    private void registerAndroid14And15CaptureGuards() {
+        // Layer 4: Android 14+ (API 34+) Native Screenshot Capture Detection (Samsung One UI 6+, Pixel, Xiaomi, Vivo, Oppo)
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                if (screenCaptureCallbackObj == null) {
+                    android.app.Activity.ScreenCaptureCallback cb = () -> {
+                        if (screenProtectionActive) {
+                            flashNativeBlackout(2200);
+                            notifyWebSecurityEvent("Screenshot Blocked (Android OS)", "OS screenshot attempt blocked on " + Build.MANUFACTURER + " " + Build.MODEL);
+                        }
+                    };
+                    screenCaptureCallbackObj = cb;
+                    registerScreenCaptureCallback(getMainExecutor(), cb);
+                }
+            } catch (Exception ignored) {}
+        }
+        // Layer 5: Android 15+ (API 35+) Live Screen Recording Detection (blocks Samsung/OEM Screen Recorder live!)
+        if (Build.VERSION.SDK_INT >= 35) {
+            try {
+                if (screenRecordingCallbackObj == null) {
+                    Consumer<Integer> recCb = state -> {
+                        boolean rec = (state != null && state == WindowManager.SCREEN_RECORDING_STATE_VISIBLE);
+                        osRecordingActive = rec;
+                        updateNativeBlackout();
+                        if (rec && screenProtectionActive) {
+                            notifyWebSecurityEvent("Screen Recording Blocked (Android 15)", "Live screen recording blocked on " + Build.MANUFACTURER + " " + Build.MODEL);
+                        }
+                    };
+                    screenRecordingCallbackObj = recCb;
+                    int initialState = getWindowManager().addScreenRecordingCallback(getMainExecutor(), recCb);
+                    osRecordingActive = (initialState == WindowManager.SCREEN_RECORDING_STATE_VISIBLE);
+                    updateNativeBlackout();
+                }
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private void unregisterAndroid14And15CaptureGuards() {
+        if (Build.VERSION.SDK_INT >= 34 && screenCaptureCallbackObj != null) {
+            try {
+                unregisterScreenCaptureCallback((android.app.Activity.ScreenCaptureCallback) screenCaptureCallbackObj);
+            } catch (Exception ignored) {}
+            screenCaptureCallbackObj = null;
+        }
+        if (Build.VERSION.SDK_INT >= 35 && screenRecordingCallbackObj != null) {
+            try {
+                @SuppressWarnings("unchecked")
+                Consumer<Integer> recCb = (Consumer<Integer>) screenRecordingCallbackObj;
+                getWindowManager().removeScreenRecordingCallback(recCb);
+            } catch (Exception ignored) {}
+            screenRecordingCallbackObj = null;
+        }
     }
 
     private void requestAppPermissions() {
@@ -128,6 +352,22 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, REQ_PERMS);
             }
+        }
+    }
+
+    private class SecurityBridge {
+        @JavascriptInterface
+        public void setScreenProtection(final boolean enabled) {
+            screenProtectionActive = enabled;
+            runOnUiThread(() -> {
+                applyNativeSecureFlags(enabled);
+                updateNativeBlackout();
+            });
+        }
+
+        @JavascriptInterface
+        public String getProtectionInfo() {
+            return "brand=" + Build.MANUFACTURER + ";model=" + Build.MODEL + ";sdk=" + Build.VERSION.SDK_INT + ";secure=" + screenProtectionActive;
         }
     }
 
