@@ -1500,3 +1500,40 @@ body[data-erp] #app .rco-order-lines {
   overflow-x: auto !important;
   -webkit-overflow-scrolling: touch;
 }
+
+/* Desktop & Laptop Workbar Anti-Overlap Lock (v2.28.1) */
+@media screen and (min-width: 761px) {
+  body[data-erp] #erpWorkbar.erp-workbar {
+    gap: 8px !important;
+    overflow: hidden !important;
+  }
+  body[data-erp] #erpWorkbar .erp-bar-left {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    gap: 8px !important;
+  }
+  body[data-erp] #erpWorkbar .erp-page-tab {
+    flex: 0 0 auto !important;
+    min-width: 92px !important;
+    max-width: 205px !important;
+  }
+  body[data-erp] #erpWorkbar .erp-workbar-mode,
+  body[data-erp] #erpWorkbar .erp-bar-right {
+    flex: 0 0 auto !important;
+    gap: 6px !important;
+  }
+  body[data-erp] #erpWorkbar #glBranchSwitcher {
+    width: auto !important;
+    max-width: 132px !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    font-size: 11px !important;
+    flex: 0 0 auto !important;
+  }
+}
+@media screen and (min-width: 761px) and (max-width: 1360px) {
+  body[data-erp] #erpWorkbar .erp-shortcuts {
+    display: none !important;
+  }
+}

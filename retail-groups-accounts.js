@@ -1960,12 +1960,33 @@
         brSel = document.createElement('select');
         brSel.id = 'glBranchSwitcher';
         brSel.title = 'Active Branch Switcher';
-        brSel.style.cssText = 'height:32px;min-height:32px;max-width:155px;padding:2px 8px;border-radius:8px;border:1px solid var(--line,#ddd);background:var(--white,#fff);color:var(--ink,#222);font-size:11.5px;font-weight:650';
+        brSel.style.cssText = 'width:auto;height:30px;min-height:30px;max-width:132px;padding:2px 7px;border-radius:8px;border:1px solid var(--line,#ddd);background:var(--white,#fff);color:var(--ink,#222);font-size:11px;font-weight:650;flex:0 0 auto';
         brSel.onchange = function() { window.glSetActiveBranch(this.value); };
         barRight.prepend(brSel);
       }
       if (brSel.innerHTML !== brHtml) brSel.innerHTML = brHtml;
       brSel.value = window.glActiveBranchId || '__ALL__';
+      // Mirror branch switcher inside mobile slide-out drawer for phones / Android APK
+      const sideEl = document.querySelector('aside.side');
+      if (sideEl) {
+        let sideBrWrap = document.getElementById('glSideBranchWrap');
+        if (!sideBrWrap) {
+          sideBrWrap = document.createElement('div');
+          sideBrWrap.id = 'glSideBranchWrap';
+          sideBrWrap.style.cssText = 'margin:0 2px 10px;display:none';
+          const sideAnchor = document.getElementById('erpSideMode') || document.getElementById('erpSideCaption') || sideEl.querySelector('.brand');
+          if (sideAnchor) sideAnchor.after(sideBrWrap);
+          else sideEl.prepend(sideBrWrap);
+        }
+        let sideBrSel = document.getElementById('glSideBranchSwitcher');
+        if (!sideBrSel) {
+          sideBrWrap.innerHTML = '<label style="display:grid;gap:3px;font-size:10px;font-weight:750;letter-spacing:.6px;color:var(--muted,#7a705e)">ACTIVE BRANCH<select id="glSideBranchSwitcher" style="width:100%;height:36px;min-height:36px;padding:4px 8px;border-radius:9px;border:1px solid var(--line,#dfd5c3);background:var(--white,#fff);color:var(--ink,#222);font-size:12.5px;font-weight:650"></select></label>';
+          sideBrSel = document.getElementById('glSideBranchSwitcher');
+          if (sideBrSel) sideBrSel.onchange = function() { window.glSetActiveBranch(this.value); };
+        }
+        if (sideBrSel && sideBrSel.innerHTML !== brHtml) sideBrSel.innerHTML = brHtml;
+        if (sideBrSel) sideBrSel.value = window.glActiveBranchId || '__ALL__';
+      }
       let bell = document.getElementById('glAnnBellBtn');
       if (!bell) {
         bell = document.createElement('button');

@@ -201,7 +201,7 @@ html[data-theme="dark"] body.rb-active #customerSaleForm textarea{background:#1b
     font-size:12px!important;
   }
   body.rb-active #customerSaleForm .rb-contact{padding:5px 7px!important;gap:5px!important}
-  body.rb-active #customerSaleForm .rb-items{min-height:155px!important;max-height:350px!important}
+  body.rb-active #customerSaleForm .rb-items{min-height:0!important;max-height:none!important;height:auto!important;overflow:visible!important}
   body.rb-active #customerSaleForm .rb-settlement{gap:6px!important}
   body.rb-active #customerSaleForm .rb-adjustment-grid{gap:4px!important}
   body.rb-active #customerSaleForm .rb-adjustment-grid>button{
@@ -280,11 +280,11 @@ html[data-theme="dark"] body[data-erp] #customerSaleForm .rb-settlement > .panel
   #customerSaleForm button{max-width:100%;overflow-wrap:anywhere}
   body.rb-active #customerSaleForm .rb-section-head{align-items:center!important;gap:4px!important;flex-wrap:wrap!important}
   body.rb-active #customerSaleForm .rb-section-head>div{min-width:0!important;display:flex!important;align-items:center!important;gap:4px!important;flex-wrap:wrap!important}
-  body.rb-active #customerSaleForm .rb-tag-field-unified{display:grid!important;grid-template-columns:18px minmax(0,1fr) 30px 62px!important;gap:2px!important;padding:3px 4px!important;width:100%!important;overflow:hidden!important}
+  body.rb-active #customerSaleForm .rb-tag-field-unified{display:grid!important;grid-template-columns:16px minmax(0,1fr) 30px auto!important;gap:3px!important;padding:3px 5px!important;width:100%!important;overflow:hidden!important}
   body.rb-active #customerSaleForm .rb-tag-field-prefix{display:flex!important;align-items:center!important;justify-content:center!important;font-size:10px!important}
-  body.rb-active #customerSaleForm .rb-tag-field-unified input{width:100%!important;min-width:0!important;padding:3px 4px!important;font-size:10px!important;text-overflow:ellipsis!important}
+  body.rb-active #customerSaleForm .rb-tag-field-unified input{width:100%!important;min-width:0!important;padding:3px 4px!important;font-size:11px!important;text-overflow:ellipsis!important}
   body.rb-active #customerSaleForm .rb-tag-field-unified .gl-scan-btn-embedded{width:30px!important;min-width:30px!important;padding:3px!important}
-  body.rb-active #customerSaleForm .rb-tag-field-unified .gl-add-tag-btn{width:62px!important;min-width:0!important;padding:3px 4px!important;font-size:9px!important;white-space:nowrap!important}
+  body.rb-active #customerSaleForm .rb-tag-field-unified .gl-add-tag-btn{width:auto!important;min-width:68px!important;padding:4px 8px!important;font-size:10px!important;white-space:nowrap!important}
   body.rb-active #customerSaleForm .rb-adjustment-grid>button{min-width:0!important;overflow:hidden!important}
   body.rb-active #customerSaleForm .rb-adjustment-grid>button span,body.rb-active #customerSaleForm .rb-adjustment-grid>button b{max-width:100%!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
   body.rb-active #customerSaleForm .rb-direct-collection-panel>div{min-width:0!important}
