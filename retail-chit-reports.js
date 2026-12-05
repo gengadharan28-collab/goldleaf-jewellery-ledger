@@ -79,12 +79,21 @@ function chitReportRows() {
     return { columns: ['Chit Type Name', 'Total Chit', 'Finished Chit', 'Active Chit', 'Duration', 'Type', 'Amount'], rows: withFilter(rows) };
   }
 
+  const chitMethodMatch = (rawMethod, target) => {
+    const m = String(rawMethod || '').trim().toLowerCase();
+    const t = String(target || '').trim().toLowerCase();
+    if (t === 'cash') return m === 'cash';
+    if (t === 'bank') return /bank|cheque|check|neft|rtgs|imps/.test(m);
+    if (t === 'upi') return /upi|gpay|google pay|phonepe|paytm/.test(m);
+    if (t === 'card') return /card/.test(m);
+    return m === t;
+  };
   if (report === 'Chit Entry Wise') {
     const dates = [...new Set(selectedEntries.filter(row => row.entryType !== 'Closure').map(dateOf))].sort();
     const methods = ['Cash', 'Cashfree', 'Bank', 'Card', 'UPI', 'CCAvenue', 'HDFC PG', 'Razorpay', 'Easebuzz'];
     const rows = dates.map(date => {
       const day = selectedEntries.filter(row => dateOf(row) === date && row.entryType !== 'Closure');
-      return [date, ...methods.map(method => chitMoney(day.filter(row => String(row.method || '').toLowerCase() === method.toLowerCase()).reduce((sum, row) => sum + chitEntryAmount(row), 0))),
+      return [date, ...methods.map(method => chitMoney(day.filter(row => chitMethodMatch(row.method, method)).reduce((sum, row) => sum + chitEntryAmount(row), 0))),
         fmt(day.reduce((sum, row) => sum + chitEntryWeight(row), 0)),
         chitMoney(day.reduce((sum, row) => sum + chitEntryAmount(row), 0))];
     });
@@ -103,9 +112,10 @@ function chitReportRows() {
   }
 
   if (report === 'Monthly Summary') {
-    const months = [...new Set(selectedEntries.map(row => dateOf(row).slice(0, 7)))].filter(Boolean).sort();
+    const nonClosure = selectedEntries.filter(row => row.entryType !== 'Closure');
+    const months = [...new Set(nonClosure.map(row => dateOf(row).slice(0, 7)))].filter(Boolean).sort();
     const rows = months.map(month => {
-      const values = selectedEntries.filter(row => dateOf(row).startsWith(month));
+      const values = nonClosure.filter(row => dateOf(row).startsWith(month));
       const debit = values.filter(row => row.entryType === 'Refund');
       const credit = values.filter(row => row.entryType !== 'Refund');
       return [month, chitMoney(debit.reduce((sum, row) => sum + n(row.amount), 0)),
@@ -122,7 +132,7 @@ function chitReportRows() {
     const rows = selectedEntries.sort(whenCmp).map(entry => {
       const mapping = data.mappingById.get(entry.mappingId) || {};
       return [dateOf(entry), code(mapping), who(mapping), type(mapping).name || '—', entry.entryType || 'Instalment',
-        n(entry.installmentNo), chitMoney(chitEntryAmount(entry)), fmt(chitEntryWeight(entry)),
+        n(entry.installmentNo), chitMoney(entry.entryType === 'Closure' ? n(entry.amount) : chitEntryAmount(entry)), fmt(entry.entryType === 'Closure' ? n(entry.metalWeight) : chitEntryWeight(entry)),
         entry.method || '—', entry.reference || '—'];
     });
     return { columns: ['Date', 'Chit#', 'Customer', 'Chit Type', 'Entry', 'Due No', 'Amount', 'Metal g', 'Method', 'Reference'], rows: withFilter(rows) };
@@ -154,13 +164,16 @@ function chitReportRows() {
     const rows = selected.filter(row => row.status === 'Closed').map(row =>
       [who(row), customer(row).phone || '', type(row).name || '—', code(row),
         n(row.totalDues || type(row).installments), chitMoney(summary(row).paid),
-        chitMoney(summary(row).totalChitAmount), row.maturityDate || '', row.settledAt || '']);
+        chitMoney(n(row.settleAmount) || summary(row).totalChitAmount), row.maturityDate || '', row.settledAt || '']);
     return { columns: ['Customer Name', 'Mobile No', 'Chit Name', 'Chit#', 'Duration', 'Total Collection', 'Settlement Value', 'Maturity Expected Date', 'Closing Date'], rows: withFilter(rows) };
   }
 
   if (report === 'Chit Pending') {
-    const rows = selected.filter(row => (row.status || 'Active') !== 'Closed' &&
-      target(row) > n(summary(row).paid)).map(row => {
+    const rows = selected.filter(row => {
+      if ((row.status || 'Active') === 'Closed') return false;
+      const paidDues = n(summary(row).duesPaid), totalDues = n(row.totalDues || type(row).installments);
+      return target(row) > n(summary(row).paid) || (totalDues > 0 && paidDues < totalDues);
+    }).map(row => {
       const paidDues = n(summary(row).duesPaid);
       const totalDues = n(row.totalDues || type(row).installments);
       return [who(row), customer(row).phone || '', customer(row).city || '', code(row),
@@ -174,7 +187,7 @@ function chitReportRows() {
   const rows = selected.filter(row => dateMatches({ when: row.startDate || row.createdAt })).map(row => {
     const s = summary(row);
     const values = payments(row);
-    const byMethod = method => chitMoney(values.filter(entry => String(entry.method || '').toLowerCase() === method).reduce((sum, entry) => sum + chitEntryAmount(entry), 0));
+    const byMethod = method => chitMoney(values.filter(entry => chitMethodMatch(entry.method, method)).reduce((sum, entry) => sum + chitEntryAmount(entry), 0));
     return [row.startDate || String(row.createdAt || '').slice(0, 10), who(row), customer(row).phone || '',
       customer(row).city || '', group(row).name || '—', type(row).name || '—', code(row),
       row.status || 'Active', n(s.duesPaid), n(s.totalDues), chitMoney(s.paid),

@@ -169,9 +169,9 @@ function erpMultiBranchDashboardHtml(){
   const allSales=(db.sales||[]).filter(s=>s&&s.accountType==='customer');
   const allPays=(db.payments||[]).filter(p=>p&&p.accountType==='customer'&&!(['return','metal'].includes(p.retailKind)));
   const allDocs=typeof window.rcAllDocs==='function'?window.rcAllDocs:(k=>(db.retailDocuments||[]).filter(d=>d&&(d.kind||d.type)===k));
-  const allTags=allDocs('retail-tagging').filter(t=>!/sold|issued|returned|removed|transit/i.test(String(t.status||'')));
+  const allTags=allDocs('retail-tagging').filter(t=>typeof window.rvIsTagSellable==='function'?window.rvIsTagSellable(t):!/sold|issued|returned|removed|transit/i.test(String(t.status||'')));
   const allChits=allDocs('retail-chit-mapping').filter(c=>(c.status||'Active')==='Active');
-  const allOrders=allDocs('retail-order').filter(o=>(o.status||'Open')!=='Delivered');
+  const allOrders=allDocs('retail-order').filter(o=>(o.status||'Open')==='Open');
   const allTransfers=allDocs('retail-branch-transfer');
   const inTransit=allTransfers.filter(tr=>tr.status==='In-Transit');
   const byBr=new Map();

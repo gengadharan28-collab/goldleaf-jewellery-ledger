@@ -216,41 +216,49 @@
     const b2b = [], b2cl = [], b2csMap = new Map(), cdnr = [], hsnMap = new Map();
     sales.forEach(s => {
       const cust = getCust(s.partyId);
-      const val = n(s.amount), gst = n(s.gstAmount), taxable = Math.max(0, val - gst), rt = n(s.gstRate)||3;
+      const val = n(s.saleAmount ?? s.amount), gst = n(s.gstAmount), taxable = n(s.taxableValue) > 0 ? n(s.taxableValue) : Math.max(0, val - gst), rt = n(s.gstRate)||3;
+      const isIgst = n(s.igst) > 0 || String(s.gstMode || '').toLowerCase() === 'igst';
+      const iamt = isIgst ? rbRound(n(s.igst) || gst) : 0;
+      const camt = isIgst ? 0 : rbRound(n(s.cgst) || gst/2);
+      const samt = isIgst ? 0 : rbRound(n(s.sgst) || (gst - camt));
       const pos = String(cust.state||'33-TAMIL NADU').slice(0,2).replace(/[^0-9]/g,'') || '33';
-      const entry = { inum: s.documentNo||s.id.slice(0,8), idt: dayOf(s.when||s.createdAt), val, pos, rchrg:'N', inv_typ:'R', itms:[{ num:1, itm_det:{ rt, txval:taxable, iamt:0, camt:rbRound(gst/2), samt:rbRound(gst/2), csamt:0 } }] };
+      const entry = { inum: s.documentNo||s.id.slice(0,8), idt: dayOf(s.when||s.createdAt), val, pos, rchrg:'N', inv_typ:'R', itms:[{ num:1, itm_det:{ rt, txval:taxable, iamt, camt, samt, csamt:0 } }] };
       if(cust.gst) b2b.push({ ctin: cust.gst, inv: [entry] });
       else if(val > 250000) b2cl.push({ pos, inv: [entry] });
       else {
-        const k = pos+'|'+rt;
-        const cur = b2csMap.get(k) || { sply_ty:'INTRA', pos, typ:'OE', rt, txval:0, iamt:0, camt:0, samt:0, csamt:0 };
+        const k = pos+'|'+rt+'|'+(isIgst?'INTER':'INTRA');
+        const cur = b2csMap.get(k) || { sply_ty:isIgst?'INTER':'INTRA', pos, typ:'OE', rt, txval:0, iamt:0, camt:0, samt:0, csamt:0 };
         cur.txval = rbRound(cur.txval + taxable);
-        cur.camt = rbRound(cur.camt + gst/2);
-        cur.samt = rbRound(cur.samt + gst/2);
+        cur.iamt = rbRound(cur.iamt + iamt);
+        cur.camt = rbRound(cur.camt + camt);
+        cur.samt = rbRound(cur.samt + samt);
         b2csMap.set(k, cur);
       }
       const items = saleItemsOf(s);
-      items.forEach((it, idx) => {
+      items.forEach((it) => {
         const hsn = it.hsn || '7113';
         const h = hsnMap.get(hsn) || { num: hsnMap.size+1, hsn_sc: hsn, desc: it.product||'Jewellery', uqc:'GMS', qty:0, val:0, txval:0, iamt:0, camt:0, samt:0, csamt:0, rt };
-        const share = items.length ? 1/items.length : 1;
-        const itVal = n(it.subtotal||s.amount*share), itGst = gst*share;
+        const share = n(s.subtotal) > 0 ? (n(it.subtotal) / n(s.subtotal)) : (items.length ? 1/items.length : 1);
+        const itTx = rbRound(taxable * share), itGst = rbRound(gst * share), itVal = rbRound(itTx + itGst);
         h.qty = rbGrams(h.qty + n(it.netWeight||it.weight||0));
         h.val = rbRound(h.val + itVal);
-        h.txval = rbRound(h.txval + Math.max(0, itVal - itGst));
-        h.camt = rbRound(h.camt + itGst/2);
-        h.samt = rbRound(h.samt + itGst/2);
+        h.txval = rbRound(h.txval + itTx);
+        h.iamt = rbRound(h.iamt + (isIgst ? itGst : 0));
+        h.camt = rbRound(h.camt + (isIgst ? 0 : itGst/2));
+        h.samt = rbRound(h.samt + (isIgst ? 0 : itGst/2));
         hsnMap.set(hsn, h);
       });
     });
     returns.forEach(r => {
       const cust = getCust(r.partyId);
       const val = n(r.amount), tax = r.gstAmount !== undefined ? n(r.gstAmount) : (r.gstEnabled === false ? 0 : rbRound(val - val/1.03)), txval = r.taxableValue !== undefined ? n(r.taxableValue) : rbRound(val - tax);
-      cdnr.push({ ctin: cust.gst||'URP', nt:[{ ntty:'C', nt_num: r.documentNo||r.reference||r.id.slice(0,8), nt_dt: dayOf(r.when||r.date||r.createdAt), val, itms:[{ num:1, itm_det:{ rt:n(r.gstRate)||3, txval, iamt:n(r.igst), camt:n(r.igst)?0:rbRound(tax/2), samt:n(r.igst)?0:rbRound(tax/2) } }] }] });
+      if (cust.gst) cdnr.push({ ctin: cust.gst, nt:[{ ntty:'C', nt_num: r.documentNo||r.reference||r.id.slice(0,8), nt_dt: dayOf(r.when||r.date||r.createdAt), val, itms:[{ num:1, itm_det:{ rt:n(r.gstRate)||3, txval, iamt:n(r.igst), camt:n(r.igst)?0:rbRound(tax/2), samt:n(r.igst)?0:rbRound(tax/2) } }] }] });
     });
+    const fpDt = (rarState.to||new Date().toISOString().slice(0,10));
+    const fp = fpDt.slice(5,7) + fpDt.slice(0,4);
     return {
       gstin: cfg.gstNumber||'33AAAAA0000A1Z5',
-      fp: (rarState.to||new Date().toISOString().slice(0,10)).slice(0,7).replace('-',''),
+      fp,
       version: 'GST3.0.4',
       hash: 'hash',
       b2b,
@@ -819,7 +827,7 @@
     else if(name === 'Cashbook & Bankbook' || name === 'Cashbook Report' || name === 'Bankbook Report'){
       const book=name==='Bankbook Report'?'Bank':'Cash';
       const group=book==='Bank'?'Bank Accounts':'Cash in hand';
-      const bookLedgers=new Map(ledgersList.filter(l=>l.parentGroup===group).map(l=>[l.id,l]));
+      const bookLedgers=new Map(ledgersList.filter(l=>l.parentGroup===group||(book==='Bank'&&l.parentGroup==='Bank OD A/c')).map(l=>[l.id,l]));
       const entries=[];
       const add=(date,no,type,ledger,party,dr,cr,opening=false)=>{
         if(book==='Bank' && rarState.ledgerId && ledger!==rarState.ledgerId && party!==rarState.ledgerId) return;
@@ -840,8 +848,8 @@
           if(ledger)add(line.date||row.date,row.number||row.id,row.voucherType,ledger.name,row.description||ledger.name,line.debit,line.credit);
         }
       }
-      const allSales=(db.sales||[]).filter(row=>row.accountType==='customer');
-      const allPayments=(db.payments||[]).filter(row=>row.accountType==='customer'&&(row.retailKind||'receipt')!=='return');
+      const allSales=(db.sales||[]).filter(row=>row&&row.accountType==='customer'&&brMatch(row));
+      const allPayments=(db.payments||[]).filter(row=>row&&row.accountType==='customer'&&brMatch(row)&&(row.retailKind||'receipt')!=='return'&&row.retailKind!=='metal'&&!row.isInternalTransfer&&!/chit transfer/i.test(String(row.method||'')));
       const matches=method=>book==='Cash'?/^cash$/i.test(String(method).trim()):/^(?:bank(?: transfer)?|upi|gpay|google pay|phonepe|card|debit card|credit card|cheque|check|neft|rtgs|imps)$/i.test(String(method).trim());
       for(const sale of allSales){
         const collections=sale.collections?.length?sale.collections:[{method:sale.collectedMethod||'Cash',amount:sale.collectedAmount}];
@@ -850,22 +858,16 @@
       for(const payment of allPayments){
         if(matches(payment.method||payment.kind||'Cash'))add(payment.when||payment.createdAt,payment.reference||payment.documentNo||payment.id,'Customer receipt',book,getCust(payment.partyId).name||'Customer',payment.amount,0);
       }
-      for(const ret of (db.payments||[]).filter(row=>row.accountType==='customer'&&row.retailKind==='return'&&n(row.refundAmount)>0)){
+      for(const ret of (db.payments||[]).filter(row=>row&&row.accountType==='customer'&&brMatch(row)&&row.retailKind==='return'&&n(row.refundAmount)>0)){
         const rm=ret.refundMethod||'Cash';
         if(matches(rm))add(ret.when||ret.date||ret.createdAt,ret.documentNo||ret.id,'Sales return refund ('+rm+')',book,getCust(ret.partyId).name||'Customer',0,ret.refundAmount);
       }
-      for(const pur of [...allPurchases(), ...docs('old-purchase')]){
-        const dt=pur.when||pur.date||pur.createdAt, sName=getSup(pur.supplierId).name||'Supplier';
-        if(book==='Cash' && n(pur.paidCash)>0) add(dt,pur.documentNo||pur.id,'Purchase payment (Cash)',book,sName,0,pur.paidCash);
-        if(book==='Bank'){
-          const bPaid = n(pur.paidBank)+n(pur.paidCard)+n(pur.paidUpi);
-          if(bPaid>0) add(dt,pur.documentNo||pur.id,'Purchase payment (Bank/UPI)',book,sName,0,bPaid);
+      if(typeof rpCashBankEvents==='function'){
+        for(const e of rpCashBankEvents()){
+          if(!matches(e.method)) continue;
+          const ledNm = bookLedgers.get(e.ledgerId)?.name || book;
+          add(e.when, e.ref, e.kind+' ('+e.method+')', ledNm, e.details||ledNm, Math.max(0, e.amount), Math.max(0, -e.amount));
         }
-      }
-      for(const sp of docs('payment')){
-        const dt=sp.when||sp.date||sp.createdAt, sName=getSup(sp.supplierId).name||'Supplier';
-        const collections = sp.collections?.length ? sp.collections : [{method: sp.method||'Cash', amount: sp.amountCredit}];
-        for(const c of collections) if(matches(c.method)) add(dt,sp.documentNo||sp.id,'Supplier payment ('+c.method+')',book,sName,0,c.amount);
       }
       const bankOpts = book==='Bank' ? '<select onchange="rarState.ledgerId=this.value;render()"><option value="">All Bank Ledgers</option>'+opts([...bookLedgers.values()].map(l=>l.name), rarState.ledgerId)+'</select> ' : '';
       subToolbar = bankOpts + ['Detailed View','Month Wise','Day Wise'].map(m=>'<button type="button" class="'+(rarState.bookMode===m?'primary':'')+'" onclick="rarState.bookMode=\''+m+'\';render()">'+m+'</button>').join(' ');
@@ -1907,14 +1909,16 @@
             const wt = sub.reduce((a,g)=>a+Math.max(0,g.opNet+g.inNet-g.outNet),0);
             return '<span class="pill"><b>'+m+':</b> '+fmt(wt)+' g</span>';
           }).join('') + '</div>';
+      let totClPcs = 0, totClGross = 0, totClNet = 0;
       const rows = list.map(g=>{
         const clPcs = Math.max(0, g.opPcs + g.inPcs - g.outPcs);
         const clGross = Math.max(0, g.opGross + g.inGross - g.outGross);
         const clNet = Math.max(0, g.opNet + g.inNet - g.outNet);
+        totClPcs += clPcs; totClGross += clGross; totClNet += clNet;
         return ['<b>'+esc(g.k)+'</b>', esc(g.metal), g.opPcs, fmt(g.opNet)+' g', g.inPcs, fmt(g.inNet)+' g', g.outPcs, fmt(g.outNet)+' g', clPcs, fmt(clGross)+' g', '<b>'+fmt(clNet)+' g</b>'];
       });
       const sumK = k => list.reduce((a,x)=>a+x[k],0);
-      if(rows.length) rows.push(['<b>Total</b>','',sumK('opPcs'),fmt(sumK('opNet'))+' g',sumK('inPcs'),fmt(sumK('inNet'))+' g',sumK('outPcs'),fmt(sumK('outNet'))+' g',Math.max(0,sumK('opPcs')+sumK('inPcs')-sumK('outPcs')),fmt(Math.max(0,sumK('opGross')+sumK('inGross')-sumK('outGross')))+' g','<b>'+fmt(Math.max(0,sumK('opNet')+sumK('inNet')-sumK('outNet')))+' g</b>']);
+      if(rows.length) rows.push(['<b>Total</b>','',sumK('opPcs'),fmt(sumK('opNet'))+' g',sumK('inPcs'),fmt(sumK('inNet'))+' g',sumK('outPcs'),fmt(sumK('outNet'))+' g',totClPcs,fmt(totClGross)+' g','<b>'+fmt(totClNet)+' g</b>']);
       content = metalSummaryBar + (rows.length ? rarTable([rarState.stockGroup,'Metal','Opening Pcs','Opening Net g','Received / Tagged Pcs','Received Net g','Sold / Issued Pcs','Issued Net g','Closing Pcs','Closing Gross g','Closing Net g'], rows) : '<p class="empty">No stock groups found.</p>');
     }
     else if(name === 'Overall Stock'){

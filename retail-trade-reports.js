@@ -21,12 +21,13 @@ function tradeReportFiltered(rows) {
   const query = tradeReportSearch.trim().toLowerCase();
   return query ? rows.filter(row => row.join(' ').toLowerCase().includes(query)) : rows;
 }
-function tradeReportSales() { return db.sales.filter(row => ownerType(row) === 'customer' && tradeReportInRange(row)); }
-function tradeReportReturns() { return db.payments.filter(row => ownerType(row) === 'customer' && row.retailKind === 'return' && tradeReportInRange(row)); }
+const tradeBrOk = row => typeof window.glMatchesActiveBranch === 'function' ? window.glMatchesActiveBranch(row) : true;
+function tradeReportSales() { return db.sales.filter(row => ownerType(row) === 'customer' && tradeBrOk(row) && tradeReportInRange(row)); }
+function tradeReportReturns() { return db.payments.filter(row => ownerType(row) === 'customer' && row.retailKind === 'return' && tradeBrOk(row) && tradeReportInRange(row)); }
 function tradeReportPurchases() {
   const seen = new Set();
   return [...rpDocs('purchase'), ...rpDocs('bill-entry'), ...rpDocs('retail-purchase')].filter(d => {
-    if (!d || seen.has(d.id)) return false;
+    if (!d || seen.has(d.id) || !tradeBrOk(d)) return false;
     seen.add(d.id);
     return tradeReportInRange(d);
   });

@@ -1,13 +1,15 @@
 {
-  "version": "2.38.11",
-  "build": "goldleaf-shell-v2559",
+  "version": "2.38.12",
+  "build": "goldleaf-shell-v2560",
   "releasedAt": "2026-12-05",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "JewelGrow End-to-End Parity: Partial-Sale Bulk Tags · Unified Accounts & Ledgers · 4-Channel Printer Switch",
+  "title": "Complete JewelGrow E2E Parity Final Polish: GSTR1 IGST · Unified Reports Cashbook · Trade/Chit Branch Sync · Loan Payment Mode",
   "highlights": [
+    "Finalized GSTR1 JSON/Tables (real IGST split, taxable saleAmount, proportional HSN, MMYYYY period), synced Reports Cashbook/Bankbook to rpCashBankEvents (supporting Cheque & Supplier Refunds + Bank OD A/c), and aligned Stock Total Closing rows with top summary pills.",
+    "Added active-branch scoping to Trade Reports, normalized Chit payment modes (GPay/PhonePe/Bank transfer/Cheque) & Closing/Pending math, fixed HO Dashboard pending orders & partial-tag stock counts, and added Disbursement Mode + RePledge Redemption status sync + unique reference guard in Jewel Loan.",
     "Added 4-Channel Printer Switch (USB · LAN · Wi-Fi · Bluetooth) with unified scanner, per-user/per-device exclusive Toggle Switch routing, and per-device 58mm/80mm width selector so Phone 1 can print exclusively to a portable Bluetooth printer while Phone 2 prints to Counter LAN.",
     "Implemented complete JewelGrow-parity Partial-Sale Bulk Barcode Tags: 1 barcode for 100 pcs/100g stays 'Partially Sold' with exact remaining balance (90 pcs / 90.000 g) on re-scan, blocks overselling, restores cleanly on edit/delete/return, and syncs Tagging, Sold Tags, Stock, Overall Stock, and Partial Sales Report.",
     "Fixed Accounts & System Ledger reconciliation: Main Cash in Hand & Bank Ledgers now match Cashbook/Bankbook/Trial Balance 100%, fixed customer advance/return-credit double-debit in Ledger Statements and bal(), fixed Expenses voucher amount=0 in DayBook Abstract, wired Chit/Order/Repair/Jewel Loan cash flows, and fixed GSTR-3B IGST & Purchase Return ITC.",

@@ -294,6 +294,8 @@
       principalPaid:n(v.principalPaid),interestPaid:n(v.interestPaid),otherCharges:n(v.otherCharges),
       netSettled:net,paymentMode:v.paymentMode||'Bank transfer',remarks:String(v.remarks||'').trim()
     });
+    const parentRp=(db.retailDocuments||[]).find(d=>d&&(d.kind==='retail-jewel-loan-repledge'||d.type==='retail-jewel-loan-repledge')&&d.repledgeNo===v.repledgeNo);
+    if(parentRp){parentRp.status='Redeemed';parentRp.redeemedDate=v.date||today();parentRp.updatedAt=new Date().toISOString();save();}
     say('RePledge redemption saved.');render();
   };
 
@@ -587,6 +589,7 @@
       +field('Gross weight · g','gross','number','required min=".001" step=".001"')
       +field('Stone / less weight · g','less','number','min="0" step=".001"')
       +field('Proposed principal · ₹','principal','number','required min=".01" step=".01"')
+      +'<label class="rb-field"><span>Disbursement Mode</span><select name="paymentMode"><option>Cash</option><option>Bank transfer</option><option>UPI</option><option>Cheque</option></select></label>'
       +field('Other charges · ₹','charges','number','min="0" step=".01"')
       +field('Remarks','remarks','text','maxlength="300"')
       +'</div><button class="primary" type="submit">Save draft</button></form></section>';
@@ -618,6 +621,7 @@
     const numeric=['gross','less','purity','principal','charges'];
     const data=Object.fromEntries(Object.entries(values).map(([key,value])=>[key,numeric.includes(key)?n(value):String(value).trim()]));
     if(!account(data.customerId,'customer')||!data.reference||!data.scheme||!data.item||data.less>=data.gross||data.less<0||data.principal<=0)return say('Check the customer, scheme, pledge and principal.');
+    if(window.glAllJewelLoans().some(l=>String(l.reference||'').trim().toLowerCase()===data.reference.toLowerCase()))return say('Loan reference "'+data.reference+'" already exists. Use a unique reference.');
     const target=currentShop();
     saving=true;
     try{
