@@ -1835,7 +1835,7 @@ html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-quote-table-wrap { border: 0 
   }
   html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable col.rc-col-idx { width: 28px !important; }
   html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable col.rc-col-tag { width: 136px !important; }
-  html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable col.rc-col-prod { width: 108px !important; }
+  html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable col.rc-col-prod { width: 142px !important; }
   html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable col.rc-col-metal { width: 64px !important; }
   html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable col.rc-col-pur { width: 46px !important; }
   html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable col.rc-col-grs { width: 62px !important; }
@@ -1864,6 +1864,9 @@ html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-quote-table-wrap { border: 0 
   html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable .rc-q-combo input { flex: 1 1 auto !important; min-width: 0 !important; }
   html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable .rc-q-tag-wrap { display: flex !important; align-items: center !important; gap: 4px !important; }
   html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable .rc-q-tag-wrap input { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; font-size: 12.5px !important; padding: 2px 5px !important; }
+  html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable .rc-q-prod-wrap { display: flex !important; align-items: center !important; gap: 3px !important; width: 100% !important; min-width: 0 !important; }
+  html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable .rc-q-prod-wrap input[data-q="product"] { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; }
+  html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable .rc-q-prod-wrap input[data-q="pieces"] { width: 38px !important; min-width: 38px !important; max-width: 38px !important; flex: 0 0 38px !important; text-align: center !important; padding: 2px 2px !important; }
   html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable .rc-q-tag-wrap .gl-scan-btn-embedded,
   html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable .rc-tag-remove {
     width: 24px !important; height: 24px !important; min-width: 24px !important; min-height: 24px !important; max-width: 24px !important; max-height: 24px !important; flex: 0 0 24px !important; padding: 0 !important;
