@@ -220,7 +220,8 @@ window.rcApplyTag=function(select){glOldApplyTag(select);const tag=glDocs('retai
 // Retail sales bill now has native rb-tag-field-unified directly in rbBillView
 const glProductStyle=document.createElement('style');glProductStyle.textContent=`
 .gl-product-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 12px}
-.gl-product-card{display:grid;grid-template-columns:40px 1fr;grid-template-rows:auto auto;align-items:center;text-align:left;gap:2px 10px;min-height:64px;padding:10px 14px;border:1px solid var(--line,#ddd);border-radius:12px;background:var(--white,#fff);color:var(--ink,#222);box-shadow:0 2px 8px #2d25200a}
+button.gl-product-card{display:grid!important;grid-template-columns:40px 1fr;grid-template-rows:auto auto;align-items:center;text-align:left;gap:2px 10px;min-height:64px;padding:10px 14px;border:1px solid var(--line,#ddd);border-radius:12px;background:var(--white,#fff);color:var(--ink,#222);box-shadow:0 2px 8px #2d25200a}
+button.gl-product-card .gl-ng-ico{display:none!important}
 .gl-product-card>span{grid-row:1/3;display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:#f4ead7;color:#8d651f;font-size:20px}
 .gl-product-card b{font-size:14px}
 .gl-product-card small{font-size:11px;color:var(--muted,#777)}
