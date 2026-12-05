@@ -1244,6 +1244,10 @@ window.rbOpenReturnPanel=function(button){
     #glSalesReturnPanel.rc-sales-return-dropdown .rb-record-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px 8px!important;margin:0!important;align-items:end!important}
     #glSalesReturnPanel.rc-sales-return-dropdown .rb-field{display:flex!important;flex-direction:column!important;gap:3px!important;padding:0!important;margin:0!important;min-width:0!important}
     #glSalesReturnPanel.rc-sales-return-dropdown .rb-field>span{font-size:11px!important;font-weight:700!important;line-height:1.2!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #glSalesReturnPanel.rc-sales-return-dropdown .rb-field:has(input[type="checkbox"]),
+    #glSalesReturnPanel.rc-sales-return-dropdown label.rb-check{grid-column:1/-1!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;padding:4px 6px!important;border-radius:7px!important;background:rgba(15,76,50,0.04)!important}
+    #glSalesReturnPanel.rc-sales-return-dropdown .rb-field:has(input[type="checkbox"])>span,
+    #glSalesReturnPanel.rc-sales-return-dropdown label.rb-check>span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;font-size:11.5px!important;line-height:1.25!important}
     #glSalesReturnPanel.rc-sales-return-dropdown .rc-og-input{height:32px!important;min-height:32px!important;margin:0!important;padding:4px 7px!important;font-size:12px!important;border-radius:6px!important}
     #glSalesReturnPanel.rc-sales-return-dropdown .rb-wide{grid-column:1/-1!important}
     #glSalesReturnPanel.rc-sales-return-dropdown .right{display:flex!important;flex-wrap:nowrap!important;gap:6px!important;margin:8px 0 0!important;padding-top:6px!important;border-top:1px dashed rgba(182,137,40,0.28)!important}

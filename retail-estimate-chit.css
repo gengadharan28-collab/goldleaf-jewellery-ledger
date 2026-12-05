@@ -1948,6 +1948,8 @@ html body[data-erp] #rcEstimateForm.rc-est-v2c #rcOldGoldDropdown .rc-old-gold-d
 html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-head-meta { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
 html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-head-title { font-weight: 800; font-size: 12px !important; color: #92400e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-old-gold-credit-pill { font-weight: 800; font-size: 11px !important; padding: 1px 6px !important; border-radius: 999px; background: rgba(217, 119, 6, 0.14); color: #92400e; white-space: nowrap; flex-shrink: 0; }
+html body[data-erp] #rcEstimateForm.rc-est-v2c #rcOldGoldBadge,
+html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-old-gold-badge[hidden] { display: none !important; }
 html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-actions-bar { display: inline-flex !important; flex-wrap: nowrap !important; align-items: center !important; gap: 3px !important; flex-shrink: 0 !important; }
 html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-actions-bar button.gl-icon-act { width: 26px !important; min-width: 26px !important; max-width: 26px !important; height: 26px !important; min-height: 26px !important; max-height: 26px !important; flex: 0 0 26px !important; }
 html body[data-erp] #rcEstimateForm.rc-est-v2c #rcOldGoldDropdown .rc-old-gold-fields-grid {
