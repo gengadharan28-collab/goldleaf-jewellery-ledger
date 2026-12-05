@@ -1448,3 +1448,55 @@ html[data-theme="dark"] body[data-erp] #app [style*="background:#eef"] {
   background: #182520 !important;
   color: #f3f4f6 !important;
 }
+
+/* Global Fixed-Alignment & Zero-Horizontal-Scroll Layout Lock (v2.27.0)
+ * Prevents 15-17px Windows scrollbar jumps and prevents wide tables/forms
+ * in Products, Stock & Tagging, Purchase, Sales, or Reports from stretching
+ * the page or shifting menus/headers sideways. */
+html {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  overflow-x: clip;
+}
+body[data-erp],
+body[data-erp] .layout {
+  max-width: 100%;
+  overflow-x: clip !important;
+}
+body[data-erp] #app.main,
+body[data-erp] .rb-screen,
+body[data-erp] .rc-screen,
+body[data-erp] .rc-content,
+body[data-erp] .rv-hub,
+body[data-erp] .rv-body {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow-x: clip !important;
+  box-sizing: border-box !important;
+}
+body[data-erp] .rc-content,
+body[data-erp] .rv-hub,
+body[data-erp] .rv-body {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+body[data-erp] #app .panel,
+body[data-erp] #app form,
+body[data-erp] #app .rc-section-title,
+body[data-erp] #app .rc-tabs,
+body[data-erp] #app .rc-subtabs,
+body[data-erp] #app .rb-tabs,
+body[data-erp] #app .rco-tabs {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+body[data-erp] #app .table,
+body[data-erp] #app .rv-table-wrap,
+body[data-erp] #app .gl-dt-wrap,
+body[data-erp] #app .rco-order-lines {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+}

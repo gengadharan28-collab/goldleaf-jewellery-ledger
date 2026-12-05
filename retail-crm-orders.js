@@ -462,7 +462,7 @@
     const roundOff = n(f.roundOff.value), roundType = f.roundType.value;
     const netAmount = Math.max(0, totalAmt + (roundType==='Sub'?-roundOff:roundOff));
     const paidAmount = receipts.reduce((s,x)=>s+x.amount, 0);
-    const advanceAmount = receipts.filter(x=>x.advance!==false).reduce((s,x)=>s+x.amount, 0) || paidAmount;
+    const advanceAmount = receipts.filter(x=>x.advance!==false).reduce((s,x)=>s+x.amount, 0);
 
     const existing = rcoState.orderEditId ? docs('retail-order').find(x=>x.id===rcoState.orderEditId || x.orderNo===rcoState.orderEditId) : null;
     const history = Array.isArray(existing?.history) ? existing.history.slice() : [];
@@ -1446,7 +1446,7 @@
         if(c.dob && c.dob.slice(5,7)===rcoState.calMonth.slice(5,7)) addEv(rcoState.calMonth+'-'+c.dob.slice(8,10), '🎂 '+c.name, 'bday');
         if(c.anniversary && c.anniversary.slice(5,7)===rcoState.calMonth.slice(5,7)) addEv(rcoState.calMonth+'-'+c.anniversary.slice(8,10), '💍 '+c.name, 'bday');
       });
-      const prevM = new Date(yr, mo-2, 1).toISOString().slice(0,7), nextM = new Date(yr, mo, 1).toISOString().slice(0,7);
+      const prevM = new Date(Date.UTC(yr, mo-2, 1)).toISOString().slice(0,7), nextM = new Date(Date.UTC(yr, mo, 1)).toISOString().slice(0,7);
       let cells = '';
       for(let i=0;i<startDay;i++) cells += '<div class="rco-cal-cell muted"></div>';
       const tod = todayStr();

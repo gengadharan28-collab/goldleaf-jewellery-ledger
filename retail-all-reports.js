@@ -328,22 +328,23 @@
     // 1. GSTR1 & GST REPORTS
     // =========================================================================
     if(name === 'GSTR1 Report'){
+      const saleGrossOf = s => n(s.saleAmount ?? s.amount);
       const b2b = sales.filter(s=>!!getCust(s.partyId).gst);
-      const b2cLarge = sales.filter(s=>!getCust(s.partyId).gst && n(s.amount)>250000);
-      const b2cSmall = sales.filter(s=>!getCust(s.partyId).gst && n(s.amount)<=250000);
+      const b2cLarge = sales.filter(s=>!getCust(s.partyId).gst && saleGrossOf(s)>250000);
+      const b2cSmall = sales.filter(s=>!getCust(s.partyId).gst && saleGrossOf(s)<=250000);
       const missingHsnRows = [];
       sales.forEach(s => saleItemsOf(s).forEach(it => {
-        if(!it.hsn) missingHsnRows.push([esc(dayOf(s.when||s.createdAt)), '<b>'+esc(s.documentNo||s.id.slice(0,8))+'</b>', esc(getCust(s.partyId).name||'Customer'), esc(it.product||'Jewellery'), fmt(it.netWeight||it.weight)+' g', rateMoney(it.subtotal||s.amount), '<span class="rco-badge rco-badge-wait">Default 7113 Applied</span>']);
+        if(!it.hsn) missingHsnRows.push([esc(dayOf(s.when||s.createdAt)), '<b>'+esc(s.documentNo||s.id.slice(0,8))+'</b>', esc(getCust(s.partyId).name||'Customer'), esc(it.product||'Jewellery'), fmt(it.netWeight||it.weight)+' g', rateMoney(it.subtotal||saleGrossOf(s)), '<span class="rco-badge rco-badge-wait">Default 7113 Applied</span>']);
       }));
-      const sumBucket = (arr) => ({
-        cnt: arr.length,
-        taxable: arr.reduce((a,s)=>a+Math.max(0,n(s.amount)-n(s.gstAmount)),0),
-        cgst: arr.reduce((a,s)=>a+n(s.gstAmount)/2,0),
-        sgst: arr.reduce((a,s)=>a+n(s.gstAmount)/2,0),
-        igst: arr.reduce((a,s)=>a+(s.gstMode==='igst'?n(s.gstAmount):0),0),
-        cess: arr.reduce((a,s)=>a+n(s.cessAmount||0),0),
-        tot: arr.reduce((a,s)=>a+n(s.amount),0)
-      });
+      const sumBucket = (arr) => arr.reduce((acc, s) => {
+        const gross = saleGrossOf(s), gst = n(s.gstAmount), isIgst = s.gstMode==='igst' || n(s.igst)>0;
+        acc.cnt++;
+        acc.taxable += n(s.taxableValue ?? Math.max(0, gross - gst));
+        if(isIgst) acc.igst += gst; else { acc.cgst += gst/2; acc.sgst += gst/2; }
+        acc.cess += n(s.cessAmount||0);
+        acc.tot += gross;
+        return acc;
+      }, { cnt:0, taxable:0, cgst:0, sgst:0, igst:0, cess:0, tot:0 });
       const retGstOf = r => r.gstAmount !== undefined ? n(r.gstAmount) : (r.gstEnabled === false ? 0 : rbRound(n(r.amount) - n(r.amount)/1.03));
       const retTax = returns.reduce((a,r)=>a+retGstOf(r),0);
       const retTot = returns.reduce((a,r)=>a+n(r.amount),0);
@@ -644,20 +645,21 @@
         add(row.when||row.date||row.createdAt, row.documentNo||row.id, 'SUPPLIER PAYMENT', s.name||'Supplier', s.parentGroup||'Sundry Creditors', String(row.method||'CASH').toUpperCase()+(row.notes?' · '+row.notes:''), 0, row.amountCredit, 0, n(row.goldCredit)+n(row.silverCredit), 'Payments');
       }
       const chitMap = new Map(docs('retail-chit-mapping').map(m=>[m.id, m]));
-      for(const ce of docs('retail-chit-entry').filter(e=>inRange(e.date||e.createdAt))){
-        const m = chitMap.get(ce.mappingId)||{}, c = getCust(m.customerId);
-        add(ce.date||ce.createdAt, ce.receiptNo||m.chitNumber||ce.id, 'CHIT ENTRY', c.name||m.joinName||'Chit Member', 'Current Liabilities', String(ce.paymentMode||'CASH').toUpperCase()+' · '+(m.chitNumber||'Chit'), ce.amount, 0, 0, ce.metalWeight||ce.weight, 'Chit');
+      for(const ce of docs('retail-chit-entry').filter(e=>e.entryType!=='Closure' && inRange(e.when||e.date||e.createdAt))){
+        const m = chitMap.get(ce.mappingId)||{}, c = getCust(m.customerId), isRef = ce.entryType==='Refund';
+        add(ce.when||ce.date||ce.createdAt, ce.reference||ce.receiptNo||m.chitNumber||ce.id, isRef?'CHIT REFUND':'CHIT ENTRY', c.name||m.joinName||'Chit Member', 'Current Liabilities', String(ce.method||ce.paymentMode||'CASH').toUpperCase()+' · '+(m.chitNumber||'Chit'), isRef?0:ce.amount, isRef?ce.amount:0, 0, ce.metalWeight||ce.weight, 'Chit');
       }
       for(const ord of orders){
-        const c = getCust(ord.customerId), cName = ord.customerName||c.name||'Order Customer';
+        const c = getCust(ord.customerId), cName = ord.customerName||c.name||'Order Customer', oDt = ord.orderDate||ord.date||ord.createdAt;
         if(Array.isArray(ord.receipts) && ord.receipts.length){
-          ord.receipts.forEach((rc, idx) => add(rc.date||ord.date||ord.createdAt, (ord.orderNo||'ORD')+'-R'+(idx+1), 'ORDER RECEIPT', cName, 'Current Liabilities', String(rc.mode||'CASH').toUpperCase()+' · '+(ord.orderNo||'Order'), rc.amount, 0, 0, 0, 'Orders'));
+          ord.receipts.forEach((rc, idx) => add(rc.date||oDt, (ord.orderNo||'ORD')+'-R'+(idx+1), 'ORDER RECEIPT', cName, 'Current Liabilities', String(rc.type||rc.mode||'CASH').toUpperCase()+' · '+(ord.orderNo||'Order'), rc.amount, 0, 0, 0, 'Orders'));
         } else if(n(ord.advanceAmount)>0){
-          add(ord.date||ord.createdAt, ord.orderNo||ord.id, 'ORDER RECEIPT', cName, 'Current Liabilities', 'ADVANCE · '+(ord.orderNo||'Order'), ord.advanceAmount, 0, 0, ord.oldMetalNetWt||0, 'Orders');
+          add(oDt, ord.orderNo||ord.id, 'ORDER RECEIPT', cName, 'Current Liabilities', 'ADVANCE · '+(ord.orderNo||'Order'), ord.advanceAmount, 0, 0, ord.oldMetalNetWt||0, 'Orders');
         }
       }
       for(const rep of docs('retail-repair').filter(r=>inRange(r.date||r.createdAt))){
-        if(n(rep.advanceAmount||rep.charges)>0) add(rep.date||rep.createdAt, rep.repairNo||rep.id, 'REPAIR', rep.customerName||'Customer', 'Direct Incomes', rep.itemName||'Jewellery Repair', rep.advanceAmount||rep.charges, 0, rep.grossWt||0, 0, 'Repair');
+        const repAmt = n(rep.advancePaid ?? rep.advanceAmount ?? rep.totalCharge ?? rep.charges);
+        if(repAmt>0) add(rep.date||rep.createdAt, rep.repairNo||rep.id, 'REPAIR', rep.customerName||'Customer', 'Direct Incomes', rep.item||rep.itemName||'Jewellery Repair', repAmt, 0, rep.grossWt||0, 0, 'Repair');
       }
       for(const jl of allLoans.filter(l=>inRange(l.date||l.createdAt))){
         const c = getCust(jl.customerId);
@@ -1871,7 +1873,17 @@
       if(rarState.overallStockMode === 'Tag vs Non-Tag'){
         const grpMap = new Map();
         const slot = (grp, metal) => { const k = (grp||'General')+'|'+(metal||'Gold'); if(!grpMap.has(k)) grpMap.set(k,{grp:grp||'General',metal:metal||'Gold',tQty:0,tWt:0,ntQty:0,ntWt:0}); return grpMap.get(k); };
+        const nonTagProdMap = new Map(products.filter(p=>p.isNonTagItem).map(p=>[String(p.name||'').trim().toLowerCase(), p]));
         products.forEach(p => { const s = slot(p.group, p.metalType||'Gold'); s.ntQty += n(p.openingPieces); s.ntWt += n(p.openingNet); });
+        lots.forEach(l => (l.items||[]).forEach(it => {
+          const np = nonTagProdMap.get(String(it.product||'').trim().toLowerCase());
+          if(np){ const s = slot(it.group||np.group, it.metal||np.metalType||'Gold'); s.ntQty += n(it.qty??it.pieces??1); s.ntWt += n(it.weight??it.netWeight??it.grossWeight); }
+        }));
+        sales.forEach(sale => saleItemsOf(sale).forEach(it => {
+          if(it.tagCode) return;
+          const np = nonTagProdMap.get(String(it.product||'').trim().toLowerCase());
+          if(np){ const s = slot(it.productGroup||np.group, it.metalType||np.metalType||'Gold'); s.ntQty = Math.max(0, s.ntQty - n(it.pieces||1)); s.ntWt = Math.max(0, s.ntWt - n(it.netWeight||it.weight)); }
+        }));
         availTags.forEach(t => { const s = slot(t.group, prodMetalOf(t.product,t.metalType)); s.tQty += n(t.pieces||1); s.tWt += n(t.netWeight??n(t.grossWeight)-n(t.lessWeight)); });
         const list = [...grpMap.values()].filter(g=>rarState.metal==='All'||g.metal===rarState.metal).sort((a,b)=>a.grp.localeCompare(b.grp));
         const rows = list.map(g => {
@@ -2289,7 +2301,7 @@
         const rows = list.map(r=>{
           const c = getCust(r.customerId);
           totPrin+=n(r.principal); totInt+=n(r.interestAmount); totNet+=n(r.netAmount);
-          return [esc(dayOf(r.date||r.createdAt)),'<b>'+esc(r.releaseNo||r.id?.slice(0,8))+'</b>','<b>'+esc(r.loanRef)+'</b>',esc(c.name||r.customerName||'Borrower'),esc(r.releaseType||'Customer Redemption'),fmt(r.netWt||0)+' g',rateMoney(r.principal),rateMoney(r.interestAmount),rateMoney(r.penaltyCharges||0),rateMoney(r.waiverDiscount||0),'<b>'+rateMoney(r.netAmount)+'</b>',esc(r.paymentMode||'Cash')];
+          return [esc(dayOf(r.date||r.createdAt)),'<b>'+esc(r.releaseNo||r.id?.slice(0,8))+'</b>','<b>'+esc(r.loanRef)+'</b>',esc(c.name||r.customerName||'Borrower'),esc(r.releaseType||'Customer Redemption'),fmt(r.netWt||0)+' g',rateMoney(r.principal),rateMoney(r.interestAmount),rateMoney(r.otherCharges??r.penaltyCharges??0),rateMoney(r.discount??r.waiverDiscount??0),'<b>'+rateMoney(r.netAmount)+'</b>',esc(r.paymentMode||'Cash')];
         });
         rows.push(['<b>Total ('+list.length+' Releases)</b>','','','','','',rateMoney(totPrin),rateMoney(totInt),'','','<b>'+rateMoney(totNet)+'</b>','']);
         content = rarTable(['Date','Release No','Loan Ref','Customer','Release Type','Net Wt g','Principal ₹','Interest ₹','Penalty ₹','Waiver ₹','Total Collected ₹','Mode'], rows);
@@ -2307,8 +2319,9 @@
         const reps = docs('retail-jewel-loan-repledge').filter(r=>inRange(r.date||r.createdAt));
         let totWt=0, totAmt=0;
         const rows = reps.map(r=>{
-          totWt+=n(r.netWt||r.grossWt); totAmt+=n(r.bankLoanAmount||r.amount);
-          return [esc(dayOf(r.date||r.createdAt)),'<b>'+esc(r.repledgeNo||r.reference||r.id?.slice(0,8))+'</b>','<b>'+esc(r.bankName||r.financierName||'Bank Financier')+'</b>',esc(r.loanRef||'—'),fmt(r.netWt||r.grossWt)+' g',n(r.interestRate||9)+'%',esc(r.maturityDate||'—'),'<b>'+rateMoney(r.bankLoanAmount||r.amount)+'</b>','<span class="rco-badge rco-badge-open">'+esc(r.status||'Active')+'</span>'];
+          const rAmt = n(r.repledgeAmount ?? r.bankLoanAmount ?? r.amount);
+          totWt+=n(r.netWt||r.grossWt); totAmt+=rAmt;
+          return [esc(dayOf(r.date||r.createdAt)),'<b>'+esc(r.repledgeNo||r.reference||r.id?.slice(0,8))+'</b>','<b>'+esc(r.financier||r.bankName||r.financierName||'Bank Financier')+'</b>',esc(r.loanRef||'—'),fmt(r.netWt||r.grossWt)+' g',n(r.ratePm??r.interestRate??0)+'%',esc(r.dueDate||r.maturityDate||'—'),'<b>'+rateMoney(rAmt)+'</b>','<span class="rco-badge rco-badge-open">'+esc(r.status||'Active')+'</span>'];
         });
         rows.push(['<b>Total ('+reps.length+' RePledges)</b>','','','',fmt(totWt)+' g','','','<b>'+rateMoney(totAmt)+'</b>','']);
         content = rarTable(['Date','RePledge No','Bank / Financier','Linked Loan Ref','Net Wt g','Bank Rate %','Maturity Date','Bank Loan ₹','Status'], rows);
@@ -2327,17 +2340,17 @@
     // 9. ORDER, REPAIR & ESTIMATION REPORTS
     // =========================================================================
     else if(name === 'Order Tracking Report' || name === 'Order Karigar / Supplier Report' || name === 'Order Advance & Receipt Register' || name === 'Jewellery Repair & Service Report' || name === 'Estimation / Quotation Register' || name === 'Estimation Conversion Analysis'){
-      const ordList = orders.filter(o=>inRange(o.date||o.createdAt));
+      const ordList = orders.filter(o=>inRange(o.orderDate||o.date||o.createdAt));
       if(name === 'Order Tracking Report'){
         subToolbar = ['All','Open','In Progress','Ready','Closed'].map(st=>'<button type="button" class="'+(rarState.orderFilter===st?'primary':'')+'" onclick="rarState.orderFilter=\''+st+'\';render()">'+st+'</button>').join(' ');
         const fOrds = ordList.filter(o=>rarState.orderFilter==='All'||String(o.status||'Open')===rarState.orderFilter);
         let totWt=0, totAmt=0, totPaid=0, totBal=0;
         const rows = fOrds.map(o=>{
           const c = getCust(o.customerId), wt = n(o.totalNetWt||o.items?.reduce((a,x)=>a+n(x.netWt||x.grossWt),0));
-          const amt = n(o.netAmount||o.totalAmount), paid = n(o.paidAmount||o.advanceAmount), og = n(o.oldMetalAmount);
-          const bal = Math.max(0, amt - og - paid);
+          const amt = n(o.netAmount||o.totalAmount), paid = n(o.paidAmount||o.advanceAmount), og = n(o.oldJewelAmount??o.oldMetalAmount);
+          const bal = o.balanceAmount!==undefined ? Math.max(0,n(o.balanceAmount)) : Math.max(0, amt - paid);
           totWt+=wt; totAmt+=amt; totPaid+=paid; totBal+=bal;
-          return [esc(dayOf(o.date||o.createdAt)),'<b>'+esc(o.orderNo||o.id?.slice(0,8))+'</b>',esc(o.deliveryDate||o.dueDate||'—'),'<b>'+esc(o.customerName||c.name||'Customer')+'</b>',esc(o.mobile||c.phone||'—'),(o.items||[]).map(x=>x.product).filter(Boolean).join(', ')||esc(o.product||'Custom Order'),fmt(wt)+' g',rateMoney(amt),rateMoney(og),rateMoney(paid),'<b>'+rateMoney(bal)+'</b>','<span class="rco-badge rco-badge-open">'+esc(o.status||'Open')+'</span>'];
+          return [esc(dayOf(o.orderDate||o.date||o.createdAt)),'<b>'+esc(o.orderNo||o.id?.slice(0,8))+'</b>',esc(o.deliveryDate||o.dueDate||'—'),'<b>'+esc(o.customerName||c.name||'Customer')+'</b>',esc(o.mobile||c.phone||'—'),(o.items||[]).map(x=>x.product).filter(Boolean).join(', ')||esc(o.product||'Custom Order'),fmt(wt)+' g',rateMoney(amt),rateMoney(og),rateMoney(paid),'<b>'+rateMoney(bal)+'</b>','<span class="rco-badge rco-badge-open">'+esc(o.status||'Open')+'</span>'];
         });
         rows.push(['<b>Total ('+fOrds.length+' Orders)</b>','','','','','',fmt(totWt)+' g',rateMoney(totAmt),'',rateMoney(totPaid),'<b>'+rateMoney(totBal)+'</b>','']);
         content = rarTable(['Order Date','Order No','Due Date','Customer','Mobile','Order Items','Net Wt g','Order Value ₹','Old Metal ₹','Advance / Paid ₹','Balance Due ₹','Status'], rows);
@@ -2364,7 +2377,7 @@
           if(Array.isArray(o.receipts) && o.receipts.length){
             o.receipts.forEach((rc, i) => {
               totRec += n(rc.amount);
-              rows.push([esc(dayOf(rc.date||o.date||o.createdAt)),'<b>'+esc((o.orderNo||'ORD')+'-R'+(i+1))+'</b>','<b>'+esc(o.orderNo)+'</b>',esc(cName),esc(o.mobile||c.phone||'—'),esc(rc.mode||'Cash'),'<b>'+rateMoney(rc.amount)+'</b>',esc(rc.ref||rc.notes||'Order Receipt')]);
+              rows.push([esc(dayOf(rc.date||o.orderDate||o.date||o.createdAt)),'<b>'+esc((o.orderNo||'ORD')+'-R'+(i+1))+'</b>','<b>'+esc(o.orderNo)+'</b>',esc(cName),esc(o.mobile||c.phone||'—'),esc(rc.type||rc.mode||'Cash'),'<b>'+rateMoney(rc.amount)+'</b>',esc(rc.ref||rc.notes||'Order Receipt')]);
             });
           } else if(n(o.advanceAmount)>0){
             totRec += n(o.advanceAmount);
@@ -2377,8 +2390,9 @@
         const reps = docs('retail-repair').filter(r=>inRange(r.date||r.createdAt));
         let totWt=0, totChg=0, totAdv=0;
         const rows = reps.map(r=>{
-          totWt+=n(r.grossWt); totChg+=n(r.charges||r.estimatedCost); totAdv+=n(r.advanceAmount);
-          return [esc(dayOf(r.date||r.createdAt)),'<b>'+esc(r.repairNo||r.id?.slice(0,8))+'</b>',esc(r.deliveryDate||'—'),'<b>'+esc(r.customerName||'Customer')+'</b>',esc(r.mobile||'—'),esc(r.itemName||'Ornament'),esc(r.issue||r.workDescription||'Repair'),fmt(r.grossWt)+' g',rateMoney(r.charges||r.estimatedCost),rateMoney(r.advanceAmount),'<b>'+rateMoney(Math.max(0,n(r.charges||r.estimatedCost)-n(r.advanceAmount)))+'</b>','<span class="rco-badge rco-badge-open">'+esc(r.status||'Received')+'</span>'];
+          const chg = n(r.totalCharge??r.charges??r.estimatedCost), adv = n(r.advancePaid??r.advanceAmount);
+          totWt+=n(r.grossWt); totChg+=chg; totAdv+=adv;
+          return [esc(dayOf(r.date||r.createdAt)),'<b>'+esc(r.repairNo||r.id?.slice(0,8))+'</b>',esc(r.deliveryDate||'—'),'<b>'+esc(r.customerName||'Customer')+'</b>',esc(r.mobile||'—'),esc(r.item||r.itemName||'Ornament'),esc(r.serviceType||r.issue||r.workDescription||r.remarks||'Repair'),fmt(r.grossWt)+' g',rateMoney(chg),rateMoney(adv),'<b>'+rateMoney(Math.max(0,chg-adv))+'</b>','<span class="rco-badge rco-badge-open">'+esc(r.status||'Received')+'</span>'];
         });
         rows.push(['<b>Total ('+reps.length+' Repairs)</b>','','','','','','',fmt(totWt)+' g',rateMoney(totChg),rateMoney(totAdv),'<b>'+rateMoney(Math.max(0,totChg-totAdv))+'</b>','']);
         content = rarTable(['Date','Repair No','Delivery Date','Customer','Mobile','Ornament','Work / Defect','Gross Wt g','Est. Charges ₹','Advance ₹','Balance ₹','Status'], rows);
@@ -2560,25 +2574,27 @@
     // =========================================================================
     else if(name === 'Visitor Register & Follow-up Report' || name === 'CRM Lead Pipeline Report' || name === 'Call Log & Tele-Calling Report' || name === 'Customer Feedback Report' || name === 'Birthday & Anniversary Reminder Report'){
       if(name === 'Visitor Register & Follow-up Report'){
-        const list = visitors.filter(v=>inRange(v.date||v.createdAt));
-        const rows = list.map(v=>[esc(dayOf(v.date||v.createdAt)),'<b>'+esc(v.name||'Walk-in Visitor')+'</b>',esc(v.mobile||'—'),esc(v.city||v.area||'—'),esc(v.product||v.lookingFor||'Jewellery'),rateMoney(v.budget||0),esc(v.empRef||v.attendedBy||'Staff'),esc(v.referredBy||'Direct'),'<span class="rco-badge rco-badge-open">'+esc(v.status||'Visited')+'</span>']);
-        rows.push(['<b>Total ('+list.length+' Visitors)</b>','','','','',rateMoney(list.reduce((a,v)=>a+n(v.budget),0)),'','','']);
+        const list = visitors.filter(v=>inRange(v.visitDate||v.date||v.createdAt));
+        const vBud = v => n(v.budget) || (Array.isArray(v.products)?v.products.reduce((s,p)=>s+n(p.amount),0):0);
+        const vReq = v => (Array.isArray(v.products)&&v.products.length?v.products.map(p=>p.product).filter(Boolean).join(', '):'') || v.product || v.lookingFor || 'Jewellery';
+        const rows = list.map(v=>[esc(dayOf(v.visitDate||v.date||v.createdAt)),'<b>'+esc(v.name||'Walk-in Visitor')+'</b>',esc(v.mobile||'—'),esc(v.city||v.area||'—'),esc(vReq(v)),rateMoney(vBud(v)),esc(v.attendBy||v.empRef||v.attendedBy||'Staff'),esc(v.referredBy||'Direct'),'<span class="rco-badge rco-badge-open">'+esc(v.status||'Visited')+'</span>']);
+        rows.push(['<b>Total ('+list.length+' Visitors)</b>','','','','',rateMoney(list.reduce((a,v)=>a+vBud(v),0)),'','','']);
         content = rarTable(['Visit Date','Visitor Name','Mobile','City / Area','Requirement','Est. Budget ₹','Attended By','Source','Status'], rows);
       } else if(name === 'CRM Lead Pipeline Report'){
         const list = leads.filter(l=>inRange(l.date||l.createdAt));
-        const rows = list.map(l=>[esc(dayOf(l.date||l.createdAt)),'<b>'+esc(l.leadNo||l.id?.slice(0,8))+'</b>','<b>'+esc(l.name||l.customerName||'Lead')+'</b>',esc(l.mobile||'—'),esc(l.source||'Walk-in'),esc(l.product||l.interest||'Jewellery'),rateMoney(l.expectedAmount||l.budget||0),esc(l.followUpDate||'—'),'<span class="rco-badge rco-badge-open">'+esc(l.status||'Open')+'</span>']);
+        const rows = list.map(l=>[esc(dayOf(l.date||l.createdAt)),'<b>'+esc(l.leadNo||l.id?.slice(0,8))+'</b>','<b>'+esc(l.name||l.customerName||'Lead')+'</b>',esc(l.mobile||'—'),esc(l.source||'Walk-in'),esc(l.interestedProducts||l.product||l.interest||'Jewellery'),rateMoney(l.expectedAmount||l.budget||0),esc(l.followupDate||l.followUpDate||'—'),'<span class="rco-badge rco-badge-open">'+esc(l.status||'Open')+'</span>']);
         rows.push(['<b>Total ('+list.length+' Leads)</b>','','','','','',rateMoney(list.reduce((a,l)=>a+n(l.expectedAmount||l.budget),0)),'','']);
         content = rarTable(['Date','Lead No','Prospect Name','Mobile','Source','Product Interest','Expected Value ₹','Next Follow-up','Stage'], rows);
       } else if(name === 'Call Log & Tele-Calling Report'){
-        const calls = docs('crm-call-log').filter(c=>inRange(c.date||c.createdAt));
-        const rows = calls.map(c=>[esc(dayOf(c.date||c.createdAt)),'<b>'+esc(c.customerName||c.name||'Customer')+'</b>',esc(c.mobile||'—'),esc(c.callType||'Outgoing'),esc(c.outcome||c.status||'Connected'),esc(c.nextFollowUp||'—'),esc(c.staff||c.handledBy||'CRM Desk'),esc(c.notes||c.remarks||'—')]);
+        const calls = docs('crm-call-log').filter(c=>inRange(c.callDate||c.date||c.createdAt));
+        const rows = calls.map(c=>[esc(dayOf(c.callDate||c.date||c.createdAt)),'<b>'+esc(c.customerName||c.name||'Customer')+'</b>',esc(c.mobile||'—'),esc(c.callType||'Outgoing'),esc(c.callResponse||c.outcome||c.status||'Connected'),esc(c.followupDate||c.nextFollowUp||'—'),esc(c.employee||c.staff||c.handledBy||'CRM Desk'),esc(c.notes||c.remarks||'—')]);
         rows.push(['<b>Total ('+calls.length+' Calls Logged)</b>','','','','','','','']);
         content = rarTable(['Date','Customer / Lead','Mobile','Call Type','Outcome','Next Follow-up','Staff','Remarks'], rows);
       } else if(name === 'Customer Feedback Report'){
-        const fbs = docs('crm-feedback').filter(f=>inRange(f.date||f.createdAt));
-        const rows = fbs.map(f=>[esc(dayOf(f.date||f.createdAt)),'<b>'+esc(f.customerName||f.name||'Customer')+'</b>',esc(f.mobile||'—'),'⭐ '+n(f.rating||5)+'/5',esc(f.category||'Showroom Experience'),esc(f.comments||f.feedback||'Good service'),'<span class="rco-badge rco-badge-open">'+esc(f.status||'Reviewed')+'</span>']);
+        const fbs = docs('crm-feedback').filter(f=>inRange(f.sentOn||f.date||f.createdAt));
+        const rows = fbs.map(f=>[esc(dayOf(f.sentOn||f.date||f.createdAt)),'<b>'+esc(f.customerName||f.name||'Customer')+'</b>',esc(f.mobile||'—'),esc(f.response||('⭐ '+n(f.rating||5)+'/5')),esc(f.campaign||f.category||'Showroom Experience'),esc(f.description||f.comments||f.feedback||'—'),'<span class="rco-badge rco-badge-open">'+esc(f.status||'Reviewed')+'</span>']);
         rows.push(['<b>Total ('+fbs.length+' Feedbacks)</b>','','','','','','']);
-        content = rarTable(['Date','Customer','Mobile','Rating','Category','Feedback Comments','Status'], rows);
+        content = rarTable(['Date','Customer','Mobile','Rating / Response','Campaign / Category','Feedback Comments','Status'], rows);
       } else {
         const rows = custs.map(c=>['<b>'+esc(c.name)+'</b>',esc(c.phone||c.mobile||'—'),esc(c.city||c.area||'—'),esc(c.dob||c.birthDate||'Not Set'),esc(c.anniversary||c.weddingDate||'Not Set'),(db.sales||[]).filter(s=>s.partyId===c.id).length]);
         rows.push(['<b>Total ('+custs.length+' Customers Checked)</b>','','','','','']);

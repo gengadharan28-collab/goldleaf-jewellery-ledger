@@ -6,7 +6,7 @@
 @media(max-width:760px){.rc-chit-definition-form>.rc-grid,.rc-chit-type-form>.rc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.rc-chit-definition-form>.primary{justify-self:stretch;width:100%}.rc-chit-overview .rc-totals{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Standalone Retail pages use the document scroll instead of a clipped app panel. */
-html body.rc-active,html body.rc-active .layout,html body.rc-active .main{height:auto!important;min-height:100vh;overflow:visible!important}html body.rc-active #app{height:auto!important;max-height:none!important;min-height:0;overflow:visible!important}html body.rc-active .rc-screen,html body.rc-active .rc-content{height:auto!important;max-height:none!important;min-height:0;overflow:visible!important}html body.rc-active .rc-content .table{max-width:100%;overflow-x:auto}
+html body.rc-active,html body.rc-active .layout,html body.rc-active .main{height:auto!important;min-height:100vh;overflow-y:visible!important;overflow-x:clip!important;max-width:100%!important}html body.rc-active #app{height:auto!important;max-height:none!important;min-height:0;overflow-y:visible!important;overflow-x:clip!important;max-width:100%!important}html body.rc-active .rc-screen,html body.rc-active .rc-content{height:auto!important;max-height:none!important;min-height:0;overflow-y:visible!important;overflow-x:clip!important;max-width:100%!important;grid-template-columns:minmax(0,1fr)!important}html body.rc-active .rc-content .table{max-width:100%;overflow-x:auto}
 
 /* Keep Retail standalone pages visible in the mobile slide-out side menu */
 

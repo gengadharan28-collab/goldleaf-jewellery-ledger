@@ -207,10 +207,12 @@ window.rvRenderTagInventoryPanel = function(rows) {
     + '<button type="button" onclick="rvBulkMoveTagCounter()">Move</button>'
     + '<button type="button" onclick="rvSelectedTagIds.clear();rvRefreshStockHub()">Clear</button></div>';
 
+  const nonTagProds = new Set(rcDocs('retail-product').filter(p => p.isNonTagItem).map(p => String(p.name || '').trim().toLowerCase()));
   const pendingLots = (window.rvLots ? window.rvLots() : rcDocs('retail-lot')).map(l => {
+    const taggableItems = (l.items || []).filter(x => !nonTagProds.has(String(x.product || '').trim().toLowerCase()));
     const lTags = rows.filter(t => String(t.lotEntry || '').trim().toLowerCase() === String(l.entryNo || '').trim().toLowerCase());
-    const totQty = (l.items || []).reduce((a, x) => a + (Number(x.qty ?? x.pieces) || 0), 0);
-    const totWt = (l.items || []).reduce((a, x) => a + (Number(x.weight ?? x.grossWeight) || 0), 0);
+    const totQty = taggableItems.reduce((a, x) => a + (Number(x.qty ?? x.pieces) || 0), 0);
+    const totWt = taggableItems.reduce((a, x) => a + (Number(x.weight ?? x.grossWeight) || 0), 0);
     const tagQty = lTags.reduce((a, t) => a + (Number(t.pieces) || 1), 0);
     const tagWt = lTags.reduce((a, t) => a + (Number(t.grossWeight) || 0), 0);
     const remQty = Math.max(0, totQty - tagQty);

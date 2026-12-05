@@ -784,7 +784,7 @@
       if (l) saveDoc('retail-ledger', Object.assign({}, l, { openingAmount: amt, openingSide: side, pureWeight: wt, pureSide: wtSide, openingIsAdvance: adv, openingEffectiveDate: effDate, ornamentsType: orn }));
     } else if (kind === 'customer') {
       const c = (db.customers || []).find(x => x.id === id);
-      if (c) { c.opening = side === 'CR' ? -amt : amt; c.openingEffectiveDate = effDate; c.updatedAt = new Date().toISOString(); }
+      if (c) { const obVal = side === 'CR' ? -amt : amt; c.openingAmount = obVal; c.opening = obVal; c.openingEffectiveDate = effDate; c.updatedAt = new Date().toISOString(); }
     } else if (kind === 'supplier') {
       const s = (db.retailSuppliers || []).find(x => x.id === id);
       if (s) { s.openingAmount = side === 'DR' ? -amt : amt; s.openingGold = wtSide === 'DR' ? -wt : wt; s.openingEffectiveDate = effDate; s.updatedAt = new Date().toISOString(); }
@@ -793,7 +793,7 @@
   window.rgaExportOpeningBalances = function() {
     const lines = [['Account Type','Ledger Name','Parent Group','Ornaments Type','OB Amount','Amt Cr/Dr','OB Weight g','Wt Cr/Dr','Is Advance','Effective Date']];
     retailLedgers().forEach(l => lines.push(['Ledger', l.name, l.parentGroup, l.ornamentsType || 'None', n(l.openingAmount).toFixed(2), l.openingSide || 'DR', n(l.pureWeight).toFixed(3), l.pureSide || 'DR', l.openingIsAdvance ? 'Yes' : 'No', l.openingEffectiveDate || '']));
-    (db.customers || []).forEach(c => lines.push(['Customer', c.name, c.parentGroup || 'Sundry Debtors', 'GOLD', Math.abs(n(c.opening)).toFixed(2), n(c.opening) < 0 ? 'CR' : 'DR', '0.000', 'DR', n(c.opening) < 0 ? 'Yes' : 'No', c.openingEffectiveDate || '']));
+    (db.customers || []).forEach(c => { const ob = n(c.openingAmount ?? c.opening); lines.push(['Customer', c.name, c.parentGroup || 'Sundry Debtors', 'GOLD', Math.abs(ob).toFixed(2), ob < 0 ? 'CR' : 'DR', '0.000', 'DR', ob < 0 ? 'Yes' : 'No', c.openingEffectiveDate || '']); });
     (db.retailSuppliers || []).forEach(s => lines.push(['Supplier', s.name, s.parentGroup || 'Sundry Creditors', 'GOLD', Math.abs(n(s.openingAmount)).toFixed(2), n(s.openingAmount) < 0 ? 'DR' : 'CR', Math.abs(n(s.openingGold)).toFixed(3), n(s.openingGold) < 0 ? 'DR' : 'CR', 'No', s.openingEffectiveDate || '']));
     csvDownload('opening-balances.csv', lines);
   };
@@ -807,7 +807,7 @@
       retailLedgers().forEach(l => items.push({ kind: 'ledger', id: l.id, name: l.name, mobile: l.mobile || '', group: l.parentGroup, orn: l.ornamentsType || 'None', amt: Math.abs(n(l.openingAmount)), side: l.openingSide || 'DR', wt: Math.abs(n(l.pureWeight)), wtSide: l.pureSide || 'DR', adv: !!l.openingIsAdvance, date: l.openingEffectiveDate || '' }));
     }
     if (scope === 'All' || scope === 'Customers') {
-      (db.customers || []).forEach(c => items.push({ kind: 'customer', id: c.id, name: c.name, mobile: c.phone || '', group: c.parentGroup || 'Sundry Debtors', orn: 'GOLD', amt: Math.abs(n(c.opening)), side: n(c.opening) < 0 ? 'CR' : 'DR', wt: 0, wtSide: 'DR', adv: n(c.opening) < 0, date: c.openingEffectiveDate || '' }));
+      (db.customers || []).forEach(c => { const ob = n(c.openingAmount ?? c.opening); items.push({ kind: 'customer', id: c.id, name: c.name, mobile: c.phone || '', group: c.parentGroup || 'Sundry Debtors', orn: 'GOLD', amt: Math.abs(ob), side: ob < 0 ? 'CR' : 'DR', wt: 0, wtSide: 'DR', adv: ob < 0, date: c.openingEffectiveDate || '' }); });
     }
     if (scope === 'All' || scope === 'Suppliers') {
       (db.retailSuppliers || []).forEach(s => items.push({ kind: 'supplier', id: s.id, name: s.name, mobile: s.phone || '', group: s.parentGroup || 'Sundry Creditors', orn: 'GOLD', amt: Math.abs(n(s.openingAmount)), side: n(s.openingAmount) < 0 ? 'DR' : 'CR', wt: Math.abs(n(s.openingGold)), wtSide: n(s.openingGold) < 0 ? 'DR' : 'CR', adv: false, date: s.openingEffectiveDate || '' }));
@@ -1562,20 +1562,20 @@
     const oldCfg = docs('retail-app-config')[0] || { id: 'retail-app-config-main', kind: 'retail-app-config', accountType: 'customer' };
     const next = Object.assign({}, oldCfg);
     if (sectionKey === 'app') {
-      next.oldSilverDeduction = n(f.oldSilverDeduction?.value);
-      next.ewayBillLimit = n(f.ewayBillLimit?.value || 50000);
-      next.maxCashReceived = n(f.maxCashReceived?.value || 200000);
-      next.maxCashPerDay = n(f.maxCashPerDay?.value || 200000);
-      next.maxCashPerFy = n(f.maxCashPerFy?.value || 200000);
-      next.maxCashPayment = n(f.maxCashPayment?.value || 10000);
-      next.thermalPrinterSize = f.thermalPrinterSize?.value || '3 Inch';
-      next.autoLockTime = f.autoLockTime?.value || '';
-      next.estimateBottomText = f.estimateBottomText?.value?.trim() || '';
-      next.considerReceiptInClosing = !!f.considerReceiptInClosing?.checked;
-      next.allowFeedbackBillDownload = !!f.allowFeedbackBillDownload?.checked;
-      next.enableChitAutoPay = !!f.enableChitAutoPay?.checked;
-      next.refMandatoryReceipt = !!f.refMandatoryReceipt?.checked;
-      next.refMandatoryIssue = !!f.refMandatoryIssue?.checked;
+      if (f.elements.oldSilverDeduction) next.oldSilverDeduction = n(f.oldSilverDeduction.value);
+      if (f.elements.ewayBillLimit) next.ewayBillLimit = n(f.ewayBillLimit.value || 50000);
+      if (f.elements.maxCashReceived) next.maxCashReceived = n(f.maxCashReceived.value || 200000);
+      if (f.elements.maxCashPerDay) next.maxCashPerDay = n(f.maxCashPerDay.value || 200000);
+      if (f.elements.maxCashPerFy) next.maxCashPerFy = n(f.maxCashPerFy.value || 200000);
+      if (f.elements.maxCashPayment) next.maxCashPayment = n(f.maxCashPayment.value || 10000);
+      if (f.elements.thermalPrinterSize) next.thermalPrinterSize = f.thermalPrinterSize.value || '3 Inch';
+      if (f.elements.autoLockTime) next.autoLockTime = f.autoLockTime.value || '';
+      if (f.elements.estimateBottomText) next.estimateBottomText = f.estimateBottomText.value.trim();
+      if (f.elements.considerReceiptInClosing) next.considerReceiptInClosing = !!f.considerReceiptInClosing.checked;
+      if (f.elements.allowFeedbackBillDownload) next.allowFeedbackBillDownload = !!f.allowFeedbackBillDownload.checked;
+      if (f.elements.enableChitAutoPay) next.enableChitAutoPay = !!f.enableChitAutoPay.checked;
+      if (f.elements.refMandatoryReceipt) next.refMandatoryReceipt = !!f.refMandatoryReceipt.checked;
+      if (f.elements.refMandatoryIssue) next.refMandatoryIssue = !!f.refMandatoryIssue.checked;
     } else if (sectionKey === 'otp') {
       const otpKeys = ['otpTillDiscount','otpMinWastageMc','otpCreditOutstanding','otpSaleCancelDelete','otpSaleEdit','otpChitClose','otpTagEdit','otpChitSettlement','otpBranchIssue','otpChitEntryEdit'];
       otpKeys.forEach(k => { next[k] = !!f.elements[k]?.checked; });

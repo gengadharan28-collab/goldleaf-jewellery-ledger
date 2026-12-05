@@ -318,19 +318,24 @@
   // Auto-apply Cost Structure slab in Estimation Manual Entry when weight changes
   document.addEventListener('change', (e) => {
     const manualCard = e.target.closest?.('#rcQuoteManualCard');
-    if(manualCard && (e.target.name==='mProduct' || e.target.name==='mGross' || e.target.name==='mLess')){
+    if(manualCard && ['mProduct','mGross','mLess','mStoneWt'].includes(e.target.name)){
       const prod = manualCard.querySelector('[name="mProduct"]')?.value;
-      const net = Math.max(0, n(manualCard.querySelector('[name="mGross"]')?.value) - n(manualCard.querySelector('[name="mLess"]')?.value));
+      const less = n(manualCard.querySelector('[name="mStoneWt"]')?.value || manualCard.querySelector('[name="mLess"]')?.value);
+      const net = Math.max(0, n(manualCard.querySelector('[name="mGross"]')?.value) - less);
       const slab = window.rcsLookupSlab(prod, net);
       if(slab){
-        const wstEl = manualCard.querySelector('[name="mWastage"]');
-        const mcEl = manualCard.querySelector('[name="mMakingRate"]');
-        const mcModeEl = manualCard.querySelector('[name="mMakingMode"]');
+        const wstEl = manualCard.querySelector('[name="mWst"], [name="mWastage"]');
+        const wstModeEl = manualCard.querySelector('[name="mWstMode"]');
+        const mcEl = manualCard.querySelector('[name="mMcRate"], [name="mMakingRate"]');
+        const mcModeEl = manualCard.querySelector('[name="mMcMode"], [name="mMakingMode"]');
+        const vaEl = manualCard.querySelector('[name="mValAdded"]');
         if(wstEl && slab.wst > 0) wstEl.value = slab.wst;
+        if(wstModeEl && slab.wstType) wstModeEl.value = slab.wstType === 'Grams' ? 'grams' : 'percent';
         if(mcEl && slab.mc > 0) mcEl.value = slab.mc;
         if(mcModeEl && slab.mcType){
-          mcModeEl.value = slab.mcType==='Per Gram' ? 'gram' : (slab.mcType==='%'||slab.mcType==='% Per Gram') ? 'percent' : 'fixed';
+          mcModeEl.value = slab.mcType==='Per Gram' ? 'gram' : slab.mcType==='Per Piece' ? 'piece' : 'fixed';
         }
+        if(vaEl && slab.va > 0) vaEl.value = slab.va;
       }
     }
   });

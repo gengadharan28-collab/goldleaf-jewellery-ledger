@@ -594,7 +594,7 @@
   }
 
   function installEstimationTabHooks() {
-    if (window.__glVueEstHooksInstalled) return;
+    if (window.__glVueEstHooksInstalled || !VueRef) return;
     if (typeof window.rcQuoteAddTab !== 'function' || typeof window.rcQuoteSwitchTab !== 'function') return;
     window.__glVueEstHooksInstalled = true;
 
@@ -671,12 +671,14 @@
     window.rcQuoteCloseTab = function (tabId) {
       if (window.rcQuoteTabs.length <= 1) return;
       const cached = estTabCache.get(tabId);
-      const itemCount = cached?.hostEl
-        ? cached.hostEl.querySelectorAll('#rcQuoteTable tbody tr.rc-quote-row').length
+      const isActive = window.rcQuoteActiveTabId === tabId;
+      const hostEl = isActive ? document.getElementById('rcEstimateForm') : cached?.hostEl;
+      const itemCount = hostEl
+        ? hostEl.querySelectorAll('#rcQuoteTable tbody tr.rc-quote-row').length
         : (window.rcQuoteTabs.find(x => x.id === tabId)?.items?.length || 0);
       const tab = window.rcQuoteTabs.find(x => x.id === tabId);
       if (tab && itemCount > 0) {
-        const firstProduct = cached?.hostEl?.querySelector('#rcQuoteTable tbody tr.rc-quote-row [name="product"]')?.value?.trim();
+        const firstProduct = hostEl?.querySelector('#rcQuoteTable tbody tr.rc-quote-row [name="product"]')?.value?.trim();
         if ((itemCount > 1 || firstProduct) && !confirm('Close tab "' + (tab.label || 'Customer') + '"? Unsaved changes in this tab will be discarded.')) {
           return;
         }

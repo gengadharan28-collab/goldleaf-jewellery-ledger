@@ -838,7 +838,7 @@ window.rcEstimateCustomerChanged = function(sel) {
   const form = sel.closest('form');
   if (!form) return;
   const custId = sel.value;
-  const chitWrap = form.querySelector('.rc-quote-chit-card');
+  const chitWrap = form.querySelector('.rc-v2c-chit-pick, .rc-quote-chit-card');
   if (chitWrap) {
     const prev = form.elements.chitMappingId?.value || '';
     const keep = prev && rcDocs('retail-chit-mapping').some(m => m.id === prev && m.customerId === custId);
@@ -2353,7 +2353,7 @@ window.rcConvert = function(id){
           weight: n(item.netWeight ?? item.gross),
           purity: 22,
           testingPurity: n(item.testing || 91.6),
-          rate: n(item.rate || q.goldRate),
+          rate: n(item.pureRate || (n(item.testing) > 0 && n(item.rate) > 0 ? rbRound(n(item.rate) * 100 / n(item.testing)) : 0) || q.exchangePureRate || q.goldRate),
           amount: n(item.amount)
         })).join('');
       } else {
@@ -4052,20 +4052,21 @@ window.rcEntryPlan=function(id){
     document.getElementById('rcCardPaid').textContent=rateMoney(paid);
     document.getElementById('rcCardWeight').textContent=isAmountOnly?'N/A (Amount Plan)':(metalPaid>0?(fmt(metalPaid)+' g (Avg '+(s.avgRate>0?rateMoney(s.avgRate)+'/g':'—')+')'):'0.000 g');
     document.getElementById('rcCardRate').textContent=isAmountOnly?'Amount Plan (₹ Only)':(rateMoney(boardRate)+'/g ('+ornType+')');
+    const isEditing = !!rcChitEdit;
     if(isAmountOnly){
       if(rateInp){rateInp.value='';rateInp.readOnly=true;}
       if(wtInp){wtInp.value='0.000';wtInp.readOnly=true;}
     }else{
-      if(rateInp){rateInp.readOnly=false;rateInp.value=boardRate>0?boardRate.toFixed(2):'';}
+      if(rateInp){rateInp.readOnly=false;if(!isEditing || !n(rateInp.value))rateInp.value=boardRate>0?boardRate.toFixed(2):'';}
       if(wtInp){wtInp.readOnly=false;}
     }
     const nextDueInp=document.getElementById('rcEntryInstNo');
-    if(nextDueInp)nextDueInp.value=duesPaid+1;
+    if(nextDueInp && (!isEditing || !n(nextDueInp.value)))nextDueInp.value=duesPaid+1;
     const amtInp=document.getElementById('rcEntryAmount');
     if(amtInp&&(!n(amtInp.value)||amtInp.value==='0')&&n(m.installmentAmount||t?.installmentAmount)>0){
       amtInp.value=n(m.installmentAmount||t?.installmentAmount);
     }
-    if(!isAmountOnly)rcRecalcEntryMetal();
+    if(!isAmountOnly && !isEditing)rcRecalcEntryMetal();
   }
 };
 window.rcSaveChitEntry=function(e){
@@ -4406,6 +4407,8 @@ window.render=function(){
     const appEl=document.getElementById('app');
     if(appEl) appEl.innerHTML=rcRetailScreen();
     document.body.classList.add('rb-active','rc-active');document.body.dataset.erpPage='Retail';
+    const sf=document.getElementById('customerSaleForm');if(sf?.dataset.retailBill&&typeof rbRecalc==='function')rbRecalc(sf);
+    const rf=document.getElementById('rbRecordForm');if(rf?.dataset.kind==='metal'&&typeof rbMetalCalc==='function')rbMetalCalc(rf);if(rf?.dataset.kind==='return'&&typeof rbReturnCalc==='function')rbReturnCalc(rf);
   }else document.body.classList.remove('rc-active');
   rcNavigation();
   return result;

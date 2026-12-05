@@ -226,6 +226,7 @@
     const principal=n(v.principal||loan.principal),interestAmt=n(v.interestAmount),otherCharges=n(v.otherCharges),discount=n(v.discount),roundOff=n(v.roundOff);
     const netAmount=Math.max(0,rbRound(principal+interestAmt+otherCharges-discount+roundOff));
     if(!v.loanRef||netAmount<=0)return say('Select a loan reference and verify the release settlement amount.');
+    if(!editTxId && docs('retail-jewel-loan-redemption').some(r=>r.loanRef===v.loanRef && ['Customer Redemption','Auction Release'].includes(r.releaseType||'Customer Redemption'))) return say('Loan '+v.loanRef+' is already redeemed/released.');
     saveLocalDoc('retail-jewel-loan-redemption',{
       id:editTxId||undefined,
       releaseNo:String(v.releaseNo||'').trim()||('REL-'+Date.now().toString(36).toUpperCase().slice(-6)),
@@ -233,6 +234,7 @@
       loanRef:v.loanRef,
       customerId:loan.customerId||v.customerId||'',
       releaseType:v.releaseType||'Customer Redemption',
+      netWt:Math.max(0,n(loan.gross)-n(loan.less)),
       principal,
       interestUpto:v.interestUpto||v.date||today(),
       interestAmount:interestAmt,

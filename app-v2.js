@@ -247,7 +247,7 @@ window.tx=function(id,type='party'){
   const payments=db.payments.filter(item=>item.partyId===id&&ownerType(item)===type&&inPeriod(item.when)).map(item=>{const method=item.method||item.kind||'Cash',reference=item.reference?' · '+item.reference:'';return Object.assign({},item,{type:'Payment',kind:method,method,desc:type==='customer'?method+' payment'+reference:method,amount:-accountPaymentValue(item)})});
   return [...saleRows,...billReceipts,...payments].sort((a,b)=>whenStr(a).localeCompare(whenStr(b)));
 };
-function v2RetailPureWeight(x){return x.invoiceItems?.length?x.invoiceItems.reduce((s,i)=>s+n(i.netWeight)*n(i.purity)/24,0):n(x.weight)*n(x.purity)/24}
+function v2RetailPureWeight(x){const itemPure=i=>String(i.metalType||'').toLowerCase()==='silver'?0:n(i.netWeight)*(n(i.purity)>24?n(i.purity)/100:n(i.purity)/24);return x.invoiceItems?.length?x.invoiceItems.reduce((s,i)=>s+itemPure(i),0):(String(x.metalType||'').toLowerCase()==='silver'?0:n(x.weight)*(n(x.purity)>24?n(x.purity)/100:n(x.purity)/24))}
 function v2RetailPurityText(x){return x.purityLabel||n(x.purity)+'K'}
 function v2BillPending(x){return window.rbInvoiceBalance?rbInvoiceBalance(x):n(x.amount)-saleCollectionValue(x)}
 function v2CollectionByMethod(x,method){return x.collections?.length?x.collections.filter(c=>c.method===method).reduce((s,c)=>s+n(c.amount),0):(x.collectedMethod||'Cash')===method?saleCollectionValue(x):0}

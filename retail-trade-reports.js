@@ -23,7 +23,14 @@ function tradeReportFiltered(rows) {
 }
 function tradeReportSales() { return db.sales.filter(row => ownerType(row) === 'customer' && tradeReportInRange(row)); }
 function tradeReportReturns() { return db.payments.filter(row => ownerType(row) === 'customer' && row.retailKind === 'return' && tradeReportInRange(row)); }
-function tradeReportPurchases() { return rpDocs('purchase').filter(tradeReportInRange); }
+function tradeReportPurchases() {
+  const seen = new Set();
+  return [...rpDocs('purchase'), ...rpDocs('bill-entry'), ...rpDocs('retail-purchase')].filter(d => {
+    if (!d || seen.has(d.id)) return false;
+    seen.add(d.id);
+    return tradeReportInRange(d);
+  });
+}
 function tradeReportSaleItems(sale) { return (sale.invoiceItems?.length ? sale.invoiceItems : rbInvoiceItems(sale)).map(rbItemCalc); }
 function tradeReportPurchaseItems(doc) { return (doc.items || []).map(item => rpItemCalc(item, doc.kind)); }
 
@@ -34,7 +41,7 @@ function tradeReportData() {
   const sum = (list, key) => list.reduce((value, row) => value + n(row[key]), 0);
 
   if (name === 'Sales Summary') {
-    const saleWeight = sum(sales, 'weight'), saleAmount = sum(sales, 'saleAmount');
+    const saleWeight = sum(sales, 'weight'), saleAmount = sales.reduce((v, row) => v + n(row.saleAmount ?? row.amount), 0);
     const returnWeight = sum(returns, 'returnWeight'), returnAmount = sum(returns, 'amount');
     columns = ['Particular', 'Sales Weight', 'Return Weight', 'Net Weight', 'Sales Amount', 'Return Amount', 'Net Sales'];
     rows = [
@@ -72,29 +79,36 @@ function tradeReportData() {
       tradeReportGrams([...groups.values()].reduce((v,x)=>v+x.weight,0)), tradeReportMoney([...groups.values()].reduce((v,x)=>v+x.amount,0))];
   } else if (name === 'Purchase Abstract') {
     const groups = new Map();
-    purchases.forEach(doc => tradeReportPurchaseItems(doc).forEach(item => {
-      const key = item.metal || 'Other', current = groups.get(key) || { gross: 0, amount: 0, tax: 0, total: 0 };
-      current.gross += n(item.grossWeight); current.amount += n(item.subtotal);
-      const share = n(doc.subtotal) ? n(item.subtotal) / n(doc.subtotal) : 0;
-      current.tax += n(doc.gstAmount) * share; current.total += n(doc.totalAmount) * share;
-      groups.set(key, current);
-    }));
+    purchases.forEach(doc => {
+      const items = tradeReportPurchaseItems(doc);
+      items.forEach(item => {
+        const key = item.metal || 'Other', current = groups.get(key) || { gross: 0, amount: 0, tax: 0, total: 0 };
+        current.gross += n(item.grossWeight); current.amount += n(item.subtotal);
+        const share = n(doc.subtotal) ? n(item.subtotal) / n(doc.subtotal) : (1 / Math.max(1, items.length));
+        current.tax += n(doc.gstAmount) * share; current.total += n(doc.totalAmount) * share;
+        groups.set(key, current);
+      });
+    });
     columns = ['Particular', 'Gross Weight', 'Amount', 'GST', 'Total'];
     rows = [...groups].map(([key,v]) => [key, tradeReportGrams(v.gross), tradeReportMoney(v.amount), tradeReportMoney(v.tax), tradeReportMoney(v.total)]);
     totals = ['Grand total', tradeReportGrams(sum(purchases, 'grossWeight')), tradeReportMoney(sum(purchases, 'subtotal')),
       tradeReportMoney(sum(purchases, 'gstAmount')), tradeReportMoney(sum(purchases, 'totalAmount'))];
   } else if (name === 'Purchase Register') {
     columns = ['Date', 'Purchase No.', 'Supplier', 'Product', 'Metal', 'Pieces', 'Gross Weight', 'Net Weight', 'Pure Weight', 'Amount', 'GST', 'Paid', 'Balance'];
-    rows = purchases.flatMap(doc => tradeReportPurchaseItems(doc).map(item => {
-      const share = n(doc.subtotal) ? n(item.subtotal) / n(doc.subtotal) : 0;
-      return [tradeReportDate(doc), doc.documentNo || '—', rpSupplier(doc.supplierId)?.name || '—', item.product || '—', item.metal || '—', n(item.pieces),
-        tradeReportGrams(item.grossWeight), tradeReportGrams(item.netWeight), tradeReportGrams(item.payablePure), tradeReportMoney(item.subtotal),
-        tradeReportMoney(n(doc.gstAmount) * share), tradeReportMoney(n(doc.paidAmount) * share), tradeReportMoney(n(doc.balance) * share)];
-    }));
+    rows = purchases.flatMap(doc => {
+      const items = tradeReportPurchaseItems(doc);
+      const remBal = typeof rpBillRemainingAmount === 'function' ? rpBillRemainingAmount(doc) : n(doc.balance);
+      return items.map(item => {
+        const share = n(doc.subtotal) ? n(item.subtotal) / n(doc.subtotal) : (1 / Math.max(1, items.length));
+        return [tradeReportDate(doc), doc.documentNo || '—', rpSupplier(doc.supplierId)?.name || '—', item.product || '—', item.metal || '—', n(item.pieces),
+          tradeReportGrams(item.grossWeight), tradeReportGrams(item.netWeight), tradeReportGrams(item.payablePure), tradeReportMoney(item.subtotal),
+          tradeReportMoney(n(doc.gstAmount) * share), tradeReportMoney(n(doc.paidAmount) * share), tradeReportMoney(remBal * share)];
+      });
+    });
     totals = ['Grand total', '', '', '', '', sum(purchases, 'pieces'), tradeReportGrams(sum(purchases, 'grossWeight')),
       tradeReportGrams(sum(purchases, 'netWeight')), tradeReportGrams(purchases.reduce((v,x)=>v+n(x.goldPure)+n(x.silverPure),0)),
       tradeReportMoney(sum(purchases, 'subtotal')), tradeReportMoney(sum(purchases, 'gstAmount')),
-      tradeReportMoney(sum(purchases, 'paidAmount')), tradeReportMoney(sum(purchases, 'balance'))];
+      tradeReportMoney(sum(purchases, 'paidAmount')), tradeReportMoney(purchases.reduce((v,doc)=>v+(typeof rpBillRemainingAmount==='function'?rpBillRemainingAmount(doc):n(doc.balance)),0))];
   } else {
     const bySupplier = name === 'Supplier Wise', groups = new Map();
     purchases.forEach(doc => tradeReportPurchaseItems(doc).forEach(item => {

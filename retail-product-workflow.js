@@ -188,7 +188,7 @@ function glModelPage(){
     if(!glProdFilter.modelShowDisabled&&(m.status||'Active')==='Disabled')return false;
     return true;
   });
-  return '<section class="panel"><div class="rc-section-title"><div><h2>'+(x?'Edit model':'Create model')+'</h2><p class="muted">Models connect to a Product and carry standard print, purity, wastage, making charge and tag defaults.</p></div><span>'+allRows.length+' models</span></div><form class="rc-grid rc-master-form" onsubmit="glSaveModel(event)"><input type="hidden" name="id" value="'+esc(x?.id||'')+'"><label>Product group *<select name="group" required><option value="">Select group</option>'+groups.map(g=>'<option '+(g===(x?.group||'')?'selected':'')+'>'+esc(g)+'</option>').join('')+'</select></label><label>Product *<select name="productId" required onchange="glModelProductChanged(this)"><option value="">Select product</option>'+products.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===x?.productId?'selected':'')+'>'+esc(p.name)+' · '+esc(p.metalType||'Gold')+'</option>').join('')+'</select></label><label>Model name *<input name="name" required maxlength="100" value="'+esc(x?.name||'')+'"></label><label>Model print name<input name="printName" value="'+esc(x?.printName||'')+'"></label><label>Model code<input name="code" maxlength="30" value="'+esc(x?.code||'')+'"></label><label>Metal<select name="metalType">'+glOption([['Gold','Gold'],['Silver','Silver'],['Platinum','Platinum'],['Other','Other']],x?.metalType||'Gold')+'</select></label><label>Ornament purity · %<input name="purity" type="number" min="1" max="100" step=".01" value="'+(x?.purity??92)+'"></label><label>Default weight · g<input name="defaultWeight" type="number" min="0" step=".001" value="'+(x?.defaultWeight??'')+'"></label><label>Minimum wastage<input name="minWastage" type="number" min="0" step=".01" value="'+(x?.minWastage??0)+'"></label><label>Minimum wastage type<select name="minWastageType">'+glOption([['percent','Percentage (%)'],['grams','Weight (g)']],x?.minWastageType||'percent')+'</select></label><label>Maximum wastage<input name="maxWastage" type="number" min="0" step=".01" value="'+(x?.maxWastage??0)+'"></label><label>Maximum wastage type<select name="maxWastageType">'+glOption([['percent','Percentage (%)'],['grams','Weight (g)']],x?.maxWastageType||'percent')+'</select></label><label>Default MC type<select name="makingMode">'+glOption([['piece','Per piece'],['gram','Per gram'],['fixed','Fixed amount'],['percent','Percentage']],x?.makingMode||'piece')+'</select></label><label>Default MC value<input name="makingRate" type="number" min="0" step=".01" value="'+(x?.makingRate??0)+'"></label><label>Tag prefix<input name="tagPrefix" value="'+esc(x?.tagPrefix||'')+'"></label><label>Tag next number<input name="tagNextNumber" type="number" min="0" step="1" value="'+(x?.tagNextNumber??'')+'"></label><label>Status<select name="status">'+glOption([['Active','Active'],['Disabled','Disabled']],x?.status||'Active')+'</select></label><label class="rc-check"><input name="isShownInPrint" type="checkbox" '+(x?.isShownInPrint!==false?'checked':'')+'> Show model in print</label><label class="rc-wide">Remarks<input name="remarks" value="'+esc(x?.remarks||'')+'" placeholder="Optional model notes"></label>'+glRenderReqDropdowns('data-gl-model-required',x,'Old jewellery required fields')+'<div class="rc-actions rc-wide"><button class="primary">'+(x?'Update model':'Save model')+'</button><button type="button" onclick="glModelEdit=\'\';render()">Clear</button></div></form></section>'
+  return '<section class="panel"><div class="rc-section-title"><div><h2>'+(x?'Edit model':'Create model')+'</h2><p class="muted">Models connect to a Product and carry standard print, purity, wastage, making charge and tag defaults.</p></div><span>'+allRows.length+' models</span></div><form class="rc-grid rc-master-form" onsubmit="glSaveModel(event)"><input type="hidden" name="id" value="'+esc(x?.id||'')+'"><label>Product group *<select name="group" required><option value="">Select group</option>'+groups.map(g=>'<option '+(g===(x?.group||'')?'selected':'')+'>'+esc(g)+'</option>').join('')+'</select></label><label>Product *<select name="productId" required onchange="glModelProductChanged(this)"><option value="">Select product</option>'+products.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===x?.productId?'selected':'')+'>'+esc(p.name)+' · '+esc(p.metalType||'Gold')+'</option>').join('')+'</select></label><label>Model name *<input name="name" required maxlength="100" value="'+esc(x?.name||'')+'"></label><label>Model print name<input name="printName" value="'+esc(x?.printName||'')+'"></label><label>Model code<input name="code" maxlength="30" value="'+esc(x?.code||'')+'"></label><label>Metal<select name="metalType">'+glOption([['Gold','Gold'],['Silver','Silver'],['Diamond','Diamond'],['Platinum','Platinum'],['Alloy','Alloy'],['Stone','Stone'],['Gift Item','Gift Item'],['Other','Other']],x?.metalType||'Gold')+'</select></label><label>Ornament purity · %<input name="purity" type="number" min="1" max="100" step=".01" value="'+(x?.purity??92)+'"></label><label>Default weight · g<input name="defaultWeight" type="number" min="0" step=".001" value="'+(x?.defaultWeight??'')+'"></label><label>Minimum wastage<input name="minWastage" type="number" min="0" step=".01" value="'+(x?.minWastage??0)+'"></label><label>Minimum wastage type<select name="minWastageType">'+glOption([['percent','Percentage (%)'],['grams','Weight (g)']],x?.minWastageType||'percent')+'</select></label><label>Maximum wastage<input name="maxWastage" type="number" min="0" step=".01" value="'+(x?.maxWastage??0)+'"></label><label>Maximum wastage type<select name="maxWastageType">'+glOption([['percent','Percentage (%)'],['grams','Weight (g)']],x?.maxWastageType||'percent')+'</select></label><label>Default MC type<select name="makingMode">'+glOption([['piece','Per piece'],['gram','Per gram'],['fixed','Fixed amount'],['percent','Percentage']],x?.makingMode||'piece')+'</select></label><label>Default MC value<input name="makingRate" type="number" min="0" step=".01" value="'+(x?.makingRate??0)+'"></label><label>Tag prefix<input name="tagPrefix" value="'+esc(x?.tagPrefix||'')+'"></label><label>Tag next number<input name="tagNextNumber" type="number" min="0" step="1" value="'+(x?.tagNextNumber??'')+'"></label><label>Status<select name="status">'+glOption([['Active','Active'],['Disabled','Disabled']],x?.status||'Active')+'</select></label><label class="rc-check"><input name="isShownInPrint" type="checkbox" '+(x?.isShownInPrint!==false?'checked':'')+'> Show model in print</label><label class="rc-wide">Remarks<input name="remarks" value="'+esc(x?.remarks||'')+'" placeholder="Optional model notes"></label>'+glRenderReqDropdowns('data-gl-model-required',x,'Old jewellery required fields')+'<div class="rc-actions rc-wide"><button class="primary">'+(x?'Update model':'Save model')+'</button><button type="button" onclick="glModelEdit=\'\';render()">Clear</button></div></form></section>'
     +'<section class="panel"><div class="rc-section-title" style="flex-wrap:wrap;gap:8px"><h2>Model list · '+rows.length+(rows.length!==allRows.length?' of '+allRows.length:'')+'</h2><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" onclick="glExportModelsCsv()">Export CSV</button></div></div>'
     +'<div class="filters" style="margin-bottom:10px"><div class="field"><label>Search</label><input type="search" placeholder="Model, code, product..." value="'+esc(glProdFilter.modelSearch)+'" oninput="glProdFilter.modelSearch=this.value;render()"></div><div class="field"><label>Group</label><select onchange="glProdFilter.modelGroup=this.value;render()"><option value="">All Groups</option>'+groups.map(g=>'<option '+(g===glProdFilter.modelGroup?'selected':'')+'>'+esc(g)+'</option>').join('')+'</select></div><div class="field"><label>Status</label><select onchange="glProdFilter.modelStatus=this.value;render()">'+glOption([['','All Status'],['Active','Active'],['Disabled','Disabled']],glProdFilter.modelStatus)+'</select></div><label style="display:inline-flex;align-items:center;gap:5px;font-size:12px"><input type="checkbox" '+(glProdFilter.modelShowDisabled?'checked':'')+' onchange="glProdFilter.modelShowDisabled=this.checked;render()"> Show Disabled</label><button type="button" onclick="glProdFilter.modelSearch=glProdFilter.modelGroup=glProdFilter.modelStatus=\'\';glProdFilter.modelShowDisabled=false;render()">Reset</button></div>'
     +(rows.length?table(['Group','Product','Model','Print Name','Code','Metal','Purity','Wastage','MC','Tag next','Status','Actions'],rows.map(m=>[esc(m.group||'—'),esc(products.find(p=>p.id===m.productId)?.name||m.productName||'—'),'<b>'+esc(m.name)+'</b>',esc(m.printName||'—'),esc(m.code||'—'),esc(m.metalType||'Gold'),n(m.purity)+'%',n(m.minWastage)+'–'+n(m.maxWastage)+(m.maxWastageType==='grams'?' g':'%'),n(m.makingRate)?rateMoney(m.makingRate):'—',esc(m.tagNextNumber||m.tagPrefix||'—'),esc(m.status||'Active'),'<span style="white-space:nowrap"><button type="button" onclick="glEditModel(\''+esc(m.id)+'\')">Edit</button> <button type="button" class="rb-delete-btn" onclick="glDeleteMasterDoc(\'retail-model\',\''+esc(m.id)+'\',\'Model\')">×</button></span>'])):'<p class="muted">Create a Product first, then add its models here.</p>')+'</section>';
@@ -216,136 +216,7 @@ window.rcItemRow=function(x={}){const html=glOldQuoteItemRow(x);return html.repl
 window.glQuoteProductChanged=function(select){const p=glFindProduct(select.value),row=select.closest('.rc-item');if(!p||!row)return;const values={purity:p.ornamentPurity||p.purity||92,wastage:p.wastage||0,wastageMode:p.wastageMode||'percent',makingRate:p.makingRate||0,makingMode:p.makingMode||'piece',rate:glRateForProduct(p,p.ornamentPurity||p.purity)};for(const [key,value] of Object.entries(values)){let el=row.querySelector('[data-rc="'+key+'"]');if(el)el.value=value}row.dataset.metalType=p.metalType||'Gold';row.closest('form').dataset.entryDirty='1';rcRecalc()};
 const glOldApplyTag=window.rcApplyTag;
 window.rcApplyTag=function(select){glOldApplyTag(select);const tag=glDocs('retail-tagging').find(t=>t.tagCode===select.value),row=select.closest('.rc-item'),p=glFindProduct(tag?.product,tag?.productId);if(!tag||!row)return;const rate=row.querySelector('[data-rc="rate"]');if(rate)rate.value=glRateForProduct(p,tag.purity).toFixed(2);row.dataset.metalType=tag.metalType||p?.metalType||'Gold';row.closest('form').dataset.entryDirty='1';rcRecalc()};
-// Scan/type a Retail tag in the bill: fill the linked product's identity and
-// stock values, then switch to its metal's rate book entry.
-window.rbApplyTagData=function(row,tag){
-  if(!row||!tag)return;
-  const form=row.closest('form');
-  const p=glFindProduct(tag.product,tag.productId);
-  const metalType=tag.metalType||p?.metalType||(String(tag.product||'').toLowerCase().includes('silver')?'Silver':'Gold');
-
-  // 1. Ensure product option exists and select it
-  const prodSel=row.querySelector('[data-item="product"]');
-  if(prodSel&&tag.product){
-    if(![...prodSel.options].some(o=>o.value===tag.product)){
-      prodSel.add(new Option(tag.product,tag.product));
-    }
-    prodSel.value=tag.product;
-  }
-
-  // 2. Weights & pieces
-  const gross=n(tag.grossWeight??tag.netWeight);
-  const less=n(tag.lessWeight||0);
-  const net=Math.max(0,gross-less);
-  const pcs=n(tag.pieces||1);
-  const grossIn=row.querySelector('[data-item="grossWeight"]');if(grossIn)grossIn.value=gross;
-  const lessIn=row.querySelector('[data-item="lessWeight"]');if(lessIn)lessIn.value=less;
-  const pcsIn=row.querySelector('[data-item="pieces"]');if(pcsIn)pcsIn.value=pcs;
-  const netOut=row.querySelector('[data-out="netWeight"]');if(netOut)netOut.textContent=fmt(net);
-
-  // 3. Purity option & value
-  const isSilver = metalType==='Silver'||String(tag.product||'').toLowerCase().includes('silver');
-  const purityVal=tag.purity||(isSilver?92.5:22);
-  const purSel=row.querySelector('[data-item="purity"]');
-  const purCell=row.querySelector('.rb-purity-cell')||purSel?.closest('td');
-  let naSpan=row.querySelector('.rb-purity-na');
-  if(isSilver){
-    if(purSel) purSel.style.display='none';
-    if(!naSpan&&purCell){
-      purCell.insertAdjacentHTML('afterbegin','<span class="rb-purity-na muted">—</span>');
-    } else if(naSpan){
-      naSpan.style.display='inline';
-    }
-  } else {
-    if(purSel) purSel.style.display='';
-    if(naSpan) naSpan.style.display='none';
-  }
-  if(purSel){
-    if(![...purSel.options].some(o=>Number(o.value)===Number(purityVal))){
-      purSel.add(new Option(purityVal+(Number(purityVal)<=24?'K':'%'),purityVal));
-    }
-    purSel.value=purityVal;
-  }
-
-  // 4. Wastage & Making
-  const wstIn=row.querySelector('[data-item="wastage"]');if(wstIn)wstIn.value=tag.wastage||0;
-  const wstMode=row.querySelector('[data-item="wastageMode"]');if(wstMode)wstMode.value=tag.wastageMode||'percent';
-  const mcIn=row.querySelector('[data-item="makingRate"]');if(mcIn)mcIn.value=tag.makingRate||0;
-  const mcMode=row.querySelector('[data-item="makingMode"]');if(mcMode)mcMode.value=tag.makingMode||'piece';
-
-  // 5. Details
-  const huidIn=row.querySelector('[data-item="huid"]');if(huidIn)huidIn.value=tag.huid||'';
-  const tagIn=row.querySelector('[data-item="tagCode"]');if(tagIn)tagIn.value=tag.tagCode;
-  const hsnIn=row.querySelector('[data-item="hsn"]');if(hsnIn)hsnIn.value=tag.hsn||'';
-  const descIn=row.querySelector('[data-item="description"]');if(descIn)descIn.value=tag.printName||'';
-  const grpIn=row.querySelector('[data-item="productGroup"]');if(grpIn)grpIn.value=tag.group||'';
-  const stoneChg=row.querySelector('[data-item="certificateCharge"]');if(stoneChg)stoneChg.value=tag.stoneCharge||0;
-  const stonePcs=row.querySelector('[data-item="stonePieces"]');if(stonePcs)stonePcs.value=tag.stonePieces||0;
-  const stoneWt=row.querySelector('[data-item="stoneWeight"]');if(stoneWt)stoneWt.value=tag.stoneCarat||0;
-
-  // 6. Rate from Rate Book (or tag.rate)
-  let rate=typeof window.rcRateForMetal==='function'?window.rcRateForMetal(metalType,purityVal,p?.rateType,p?.manualRate):glRateForProduct(p,purityVal);
-  if((!rate||rate<=0)&&n(tag.rate)>0)rate=n(tag.rate);
-  const rateIn=row.querySelector('[data-item="rate"]');if(rateIn)rateIn.value=Number(rate||0).toFixed(2);
-
-  // 7. Metal type attribute & hidden input
-  row.dataset.metalType=metalType;
-  let mField=row.querySelector('[data-item="metalType"]');
-  if(!mField){
-    row.insertAdjacentHTML('beforeend','<input type="hidden" data-item="metalType">');
-    mField=row.querySelector('[data-item="metalType"]');
-  }
-  if(mField)mField.value=metalType;
-
-  // 8. Immediately mark dirty and recalculate bill
-  if(form){
-    rbMarkDirty(form);
-    rbRecalc(form);
-  }
-};
-
-window.rbQuickTagScan=function(code,triggerEl){
-  const clean=String(code||'').trim();
-  if(!clean)return say('Enter or scan a tag / barcode.');
-  const tag=glDocs('retail-tagging').find(t=>String(t.tagCode).toLowerCase()===clean.toLowerCase());
-  if(!tag)return say('Tag "'+clean+'" not found in stock.');
-  const form=document.getElementById('customerSaleForm');
-  if(!form)return say('Open Retail Sales Entry to load tags.');
-
-  // Find an empty row or add one
-  let rows=[...form.querySelectorAll('.rb-item')];
-  let targetRow=rows.find(r=>!r.querySelector('[data-item="tagCode"]')?.value&&!r.querySelector('[data-item="grossWeight"]')?.value);
-  if(!targetRow){
-    window.rbAddItem();
-    rows=[...form.querySelectorAll('.rb-item')];
-    targetRow=rows.at(-1);
-  }
-  if(targetRow){
-    window.rbApplyTagData(targetRow,tag);
-    const qIn=document.getElementById('rbQuickTagInput');
-    if(qIn){qIn.value='';qIn.focus();}
-    say('✓ Loaded '+(tag.metalType||'Gold')+' tag '+tag.tagCode+': '+(tag.product||'item')+' · Rate '+rateMoney(tag.rate||targetRow.querySelector('[data-item="rate"]')?.value||0)+'/g');
-  }
-};
-
-// Listen on change, input, and keydown for tagCode inside items table
-document.addEventListener('change',event=>{
-  const field=event.target;
-  if(field?.dataset?.item!=='tagCode'||!field.closest('.rb-item')||workspaceMode!=='retail')return;
-  const tag=glDocs('retail-tagging').find(t=>String(t.tagCode).toLowerCase()===String(field.value).trim().toLowerCase());
-  if(tag)window.rbApplyTagData(field.closest('.rb-item'),tag);
-},true);
-
-document.addEventListener('keydown',event=>{
-  const field=event.target;
-  if(event.key==='Enter'&&field?.dataset?.item==='tagCode'&&field.closest('.rb-item')&&workspaceMode==='retail'){
-    event.preventDefault();
-    const tag=glDocs('retail-tagging').find(t=>String(t.tagCode).toLowerCase()===String(field.value).trim().toLowerCase());
-    if(tag)window.rbApplyTagData(field.closest('.rb-item'),tag);
-    else say('Tag "'+field.value+'" not found in stock.');
-  }
-},true);
-
+// Tag scanning & rbApplyTagData are handled centrally by retail-sales.js (with Sold-tag & HUID protection).
 // Retail sales bill now has native rb-tag-field-unified directly in rbBillView
 const glProductStyle=document.createElement('style');glProductStyle.textContent=`
 .gl-product-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 12px}

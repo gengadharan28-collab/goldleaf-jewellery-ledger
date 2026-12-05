@@ -129,10 +129,10 @@ function chitReportRows() {
   }
 
   if (report === 'Chit Referral' || report === 'By Employee') {
-    const key = report === 'Chit Referral' ? 'referredBy' : 'assignedTo';
-    const people = [...new Set(selected.map(row => row[key]).filter(Boolean))];
+    const pick = row => report === 'Chit Referral' ? row.referredBy : (row.assignee || row.assignedTo);
+    const people = [...new Set(selected.map(pick).filter(Boolean))];
     const rows = people.map(name => {
-      const members = selected.filter(row => row[key] === name);
+      const members = selected.filter(row => pick(row) === name);
       const ids = new Set(members.map(row => row.id));
       const values = selectedEntries.filter(row => ids.has(row.mappingId));
       return [name, members.length, chitMoney(values.reduce((sum, row) => sum + chitEntryAmount(row), 0)),
