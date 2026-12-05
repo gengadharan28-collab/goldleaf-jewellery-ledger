@@ -1,13 +1,15 @@
 {
-  "version": "2.26.0",
-  "build": "goldleaf-shell-v2518",
+  "version": "2.26.1",
+  "build": "goldleaf-shell-v2519",
   "releasedAt": "2026-12-05",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Purchase, Stock & Tagging End-to-End Functional & Report Parity",
+  "title": "Lot Entry -> Tagging Live Sync + Order Tracking & Repair Fixes",
   "highlights": [
+    "Fixed Lot Entry -> Tagging flow: clicking '+ Tag Lot' now stays in Tagging :: Create with all remaining untagged rows pre-filled, selecting any Lot Entry in Tagging :: Create auto-loads supplier & rows, and Tagging :: Lists displays a Pending Lots to Tag quick-action bar.",
+    "Fixed Order Tracking -> Convert to Quotation ('Quote' button) & Bill/Repair conversion: saved quotations now set documentNo, subtotal, taxableValue, gstAmount, amount, and percentage purity (22K -> 91.6%) cleanly.",
     "Kept all 7 Purchase tabs and all 21 Stock & Tagging sub-views intact while fixing every end-to-end calculation, status sync, and report link.",
     "Auto-calculated Diamond Amount (Carats × Rate) in Purchase items, added one-click '+ Lot' shortcut in Purchase History, and wired Conversion payment method/account into Cash & Bank ledgers.",
     "Upgraded Lot Entry & Tagging: remaining-only tag generation from lots, over-tagging guard with auto-Close, Tag Copy button fix, and zero data loss when switching GRAM BASED ↔ ITEM BASED.",

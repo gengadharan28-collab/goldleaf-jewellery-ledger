@@ -91,18 +91,20 @@ window.rvGenerateTagsFromLot = function(lotId) {
     }
   }
   rcTagEdit = '';
+  window.__rvKeepTagCreate = true;
+  window.__rcTagPreserveBatch = tagItems.length ? tagItems : [{}];
+  window.__rcTagPreserveMeta = { lotEntry: lot.entryNo, supplier: lot.ledgerName || '' };
   if (window.rvToggleTagCreate) window.rvToggleTagCreate(true, true);
   if (window.rvStockOpen) window.rvStockOpen('tagging');
   else if (window.rcOpenStandalone) window.rcOpenStandalone('Tagging');
+  window.__rvKeepTagCreate = false;
   setTimeout(() => {
     const f = document.getElementById('rcTagBatchForm');
     if (!f) return;
-    if (f.elements.lotEntry) f.elements.lotEntry.value = lot.entryNo;
-    if (f.elements.supplier) f.elements.supplier.value = lot.ledgerName || '';
+    if (f.elements.lotEntry && !f.elements.lotEntry.value) f.elements.lotEntry.value = lot.entryNo;
+    if (f.elements.supplier && !f.elements.supplier.value) f.elements.supplier.value = lot.ledgerName || '';
     const box = document.getElementById('rcTagRows');
-    if (box && tagItems.length && typeof rcTagRow === 'function') {
-      box.innerHTML = tagItems.map((row, idx) => rcTagRow(row, idx)).join('');
-      if (f.elements.rowCount) f.elements.rowCount.value = tagItems.length;
+    if (box) {
       if (window.rcAutoFillTagCodes) window.rcAutoFillTagCodes();
       box.querySelectorAll('.rc-tag-row').forEach(r => window.rcTagCalcRow?.(r));
     }

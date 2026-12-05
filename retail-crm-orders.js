@@ -532,6 +532,18 @@
     pdfPrintModel(model, 'retail', 'classic');
   };
 
+  function rcoSkinToPurity(skin, ornament){
+    if(ornament==='Silver') return 92.5;
+    const s = String(skin||'').trim().toUpperCase();
+    if(s.includes('24')) return 99.9;
+    if(s.includes('22')) return 91.6;
+    if(s.includes('18')) return 75;
+    if(s.includes('14')) return 58.5;
+    const num = parseFloat(s);
+    if(Number.isFinite(num) && num > 30 && num <= 100) return num;
+    return 91.6;
+  }
+
   window.rcoConvertOrderToBill = (id) => {
     const o = docs('retail-order').find(x=>x.id===id);
     if(!o) return;
@@ -562,7 +574,7 @@
           lessWeight: n(x.lessWt),
           stoneWeight: n(x.stoneWt),
           netWeight: Math.max(0,n(x.receivedWeight ?? x.grossWt)-n(x.lessWt)-n(x.stoneWt)),
-          purity: parseFloat(x.skin) || 22,
+          purity: rcoSkinToPurity(x.skin, x.ornament),
           rate: n(x.rate),
           wastage: n(x.wst),
           wastageMode: 'percent',
@@ -617,7 +629,7 @@
       lessWeight: n(x.lessWt),
       stoneWeight: n(x.stoneWt),
       netWeight: n(x.netWt) || Math.max(0, n(x.grossWt) - n(x.lessWt)),
-      purity: parseFloat(x.skin) || (x.ornament === 'Silver' ? 92.5 : 91.6),
+      purity: rcoSkinToPurity(x.skin, x.ornament),
       rate: n(x.rate) || (typeof v2RateForPurity === 'function' ? v2RateForPurity(22) : n(db.rates?.gold22 || db.rates?.gold24)),
       wastage: n(x.wst),
       wastageMode: 'percent',
@@ -639,11 +651,18 @@
       amount: n(item.amount)
     }));
     const exchangeAmount = ogItems.reduce((s, it) => s + n(it.amount), 0);
-    const quoteNo = existingQuote?.estimateNo || ('EST-ORD-' + String(o.orderNo || '').replace(/^ORD-/i, '') || ('EST-' + Date.now().toString().slice(-6)));
+    const subtotal = rbRound(estItems.reduce((s, it) => s + n(it.subtotal), 0));
+    const disc = n(o.discount);
+    const taxableValue = Math.max(0, rbRound(subtotal - disc));
+    const gstAmount = o.gstEnabled ? rbRound(taxableValue * 0.03) : 0;
+    const totalAmt = Math.max(0, rbRound(taxableValue + gstAmount - exchangeAmount));
+    const totalWeight = rbGrams(estItems.reduce((s, it) => s + n(it.netWeight), 0));
+    const quoteNo = existingQuote?.documentNo || existingQuote?.estimateNo || ('EST-ORD-' + String(o.orderNo || '').replace(/^ORD-/i, '') || ('EST-' + Date.now().toString().slice(-6)));
     const quoteDoc = Object.assign({}, existingQuote || {}, {
       id: existingQuote?.id || crypto.randomUUID(),
       kind: 'retail-estimate',
       type: 'retail-estimate',
+      documentNo: quoteNo,
       estimateNo: quoteNo,
       when: new Date().toISOString().slice(0, 16),
       customerId: o.customerId || '',
@@ -651,8 +670,13 @@
       reference: 'Order: ' + (o.orderNo || ''),
       items: estItems,
       oldGoldItems: ogItems,
+      weight: totalWeight,
+      subtotal: subtotal,
+      taxableValue: taxableValue,
+      gstAmount: gstAmount,
+      amount: totalAmt,
       exchangeAmount: exchangeAmount,
-      discount: n(o.discount),
+      discount: disc,
       discountOnNet: false,
       gstEnabled: !!o.gstEnabled,
       gstRate: o.gstEnabled ? 3 : 0,
@@ -1038,7 +1062,7 @@
             lessWeight: 0,
             stoneWeight: 0,
             netWeight: weight,
-            purity: item.metal === 'Silver' ? 92.5 : 22,
+            purity: item.metal === 'Silver' ? 92.5 : 91.6,
             rate: 0,
             wastage: 0,
             wastageMode: 'percent',

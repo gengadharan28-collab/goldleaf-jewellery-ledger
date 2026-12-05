@@ -207,8 +207,25 @@ window.rvRenderTagInventoryPanel = function(rows) {
     + '<button type="button" onclick="rvBulkMoveTagCounter()">Move</button>'
     + '<button type="button" onclick="rvSelectedTagIds.clear();rvRefreshStockHub()">Clear</button></div>';
 
+  const pendingLots = (window.rvLots ? window.rvLots() : rcDocs('retail-lot')).map(l => {
+    const lTags = rows.filter(t => String(t.lotEntry || '').trim().toLowerCase() === String(l.entryNo || '').trim().toLowerCase());
+    const totQty = (l.items || []).reduce((a, x) => a + (Number(x.qty ?? x.pieces) || 0), 0);
+    const totWt = (l.items || []).reduce((a, x) => a + (Number(x.weight ?? x.grossWeight) || 0), 0);
+    const tagQty = lTags.reduce((a, t) => a + (Number(t.pieces) || 1), 0);
+    const tagWt = lTags.reduce((a, t) => a + (Number(t.grossWeight) || 0), 0);
+    const remQty = Math.max(0, totQty - tagQty);
+    const remWt = Math.max(0, totWt - tagWt);
+    return { lot: l, remQty, remWt };
+  }).filter(x => x.lot.status !== 'Closed' && (x.remQty > 0 || x.remWt > 0.001));
+  const pendingLotBar = pendingLots.length
+    ? '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;margin:0 0 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft)"><strong style="font-size:12.5px">📦 Pending Lots to Tag (' + pendingLots.length + '):</strong>'
+      + pendingLots.slice(0, 8).map(x => '<button type="button" class="gl-dt-btn" style="padding:4px 9px;font-size:12px" onclick="rvGenerateTagsFromLot(\'' + esc(x.lot.id) + '\')">＋ ' + esc(x.lot.entryNo) + (x.lot.ledgerName ? ' · ' + esc(x.lot.ledgerName) : '') + ' (' + x.remQty + ' pcs · ' + rvF(x.remWt) + 'g)</button>').join('')
+      + '</div>'
+    : '';
+
   return '<section class="panel"><div class="rc-section-title" style="flex-wrap:wrap;gap:8px"><div><h2>Tagging :: Lists (' + filtered.length + ' of ' + rows.length + ' · ' + totPcs + ' pcs · Net ' + rvF(totNet) + ' g)</h2><p class="muted">Search, customize columns, bulk-print QR labels, update status/counter, or click ＋ Create to add tags.</p></div>'
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" id="rvBulkPrintBtn" onclick="rvPrintSelectedTags()">🖨 Print QR (' + rvSelectedTagIds.size + ')</button>' + colPicker + '<button type="button" onclick="rvExportTagsCsv()">Export CSV</button><button type="button" class="primary" onclick="rvToggleTagCreate(true)">＋ Create</button></div></div>'
+    + pendingLotBar
     + bulkBar
     + '<div class="rv-filters">'
     + '<label>Search<input type="search" value="' + esc(rvTagListSearch) + '" onchange="rvTagListSearch=this.value;rvRefreshStockHub()" placeholder="Tag, HUID, Lot, Product, Tray"></label>'
@@ -1185,7 +1202,7 @@ window.rvStockSidebarSubmenuHtml = function() {
 window.rvStockOpen = function(key, silent = false) {
   if (!silent && typeof rbCanLeave === 'function' && !rbCanLeave()) return;
   rvStockPage = key;
-  if (key === 'tagging' && !rcTagEdit) rvTagShowCreate = false;
+  if (key === 'tagging' && !rcTagEdit && !window.__rvKeepTagCreate) rvTagShowCreate = false;
   rvVoucherState.showForm = false; rvVoucherState.editId = '';
   rvReorderState.showForm = false; rvReorderState.editId = '';
   if (!rvGiftState.prefillLotId) { rvGiftState.showForm = false; rvGiftState.editId = ''; }
