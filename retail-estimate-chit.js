@@ -1616,17 +1616,17 @@ function rcQuoteForm(){
     +'<div id="rcEstChitBox" class="rc-est-chit-box">'+rcChitDetailsMarkup(quoteChitId, { considerChitWeight: quoteConsiderChit, bonus: quoteChitBonus, deduction: quoteChitDeduction }, 'est', initBill)+'</div>'
     +'</div>'
 
-    // Old Gold Exchange Drawer (Clean 2C+ amber drawer)
+    // Old Gold Exchange Drawer (Compact 2C+ amber drawer, single-line header icons)
     +'<div id="rcPosDrawer_oldgold" class="rc-old-gold-wrap rc-pos-drawer '+(hasOldGold?'has-old-gold':'')+'">'
     +'<div id="rcOldGoldDropdown" class="rc-old-gold-dropdown">'
     +'<div class="rc-old-gold-dropdown-head">'
-    +'<div class="rc-og-head-meta"><span class="rc-og-head-title">Old Gold Exchange</span> <span class="rc-old-gold-credit-pill"><b id="rcOldGoldCreditSummary">'+rateMoney(oldGoldCredit)+'</b></span><b id="rcOldGoldBadge" class="rc-old-gold-badge" hidden>'+rateMoney(oldGoldCredit)+'</b></div>'
+    +'<div class="rc-og-head-meta"><span class="rc-og-head-title">Old Exchange</span> <span class="rc-old-gold-credit-pill"><b id="rcOldGoldCreditSummary">'+rateMoney(oldGoldCredit)+'</b></span><b id="rcOldGoldBadge" class="rc-old-gold-badge" hidden>'+rateMoney(oldGoldCredit)+'</b></div>'
     +'<div class="rc-og-actions-bar gl-icon-act-bar">'
-    +'<button type="button" id="rcOgSaveBtn" class="gl-icon-act primary rc-og-btn rc-og-btn-save" data-gl-ico="save" onclick="rcOldGoldSaveItem()" title="Save Old Gold" aria-label="Save Old Gold">💾</button>'
-    +'<button type="button" id="rcOgEditBtn" class="gl-icon-act rc-og-btn rc-og-btn-edit" data-gl-ico="edit" onclick="rcOldGoldEditTrigger()" title="Edit Old Gold" aria-label="Edit Old Gold">✎</button>'
-    +'<button type="button" id="rcOgAddItemBtn" class="gl-icon-act primary rc-og-btn rc-og-btn-add" data-gl-ico="plus" onclick="rcOldGoldAddItem()" title="Add Another Old Gold Item" aria-label="Add Old Gold Item">＋</button>'
-    +'<button type="button" id="rcOgClearBtn" class="gl-icon-act rc-og-btn rc-og-btn-clear" data-gl-ico="reset" onclick="rcOldGoldClearForm()" title="Clear Old Gold Form" aria-label="Clear Old Gold">↺</button>'
-    +'<button type="button" class="gl-icon-act danger" data-gl-ico="close" onclick="rcTogglePosDrawer(\'oldgold\')" title="Close Old Gold" aria-label="Close Old Gold">✕</button>'
+    +'<button type="button" id="rcOgSaveBtn" class="gl-icon-act primary rc-og-btn rc-og-btn-save" data-gl-ico="save" onclick="rcOldGoldSaveItem(true)" title="Save &amp; Close Old Exchange" aria-label="Save Old Exchange">💾</button>'
+    +'<button type="button" id="rcOgEditBtn" class="gl-icon-act rc-og-btn rc-og-btn-edit" data-gl-ico="edit" onclick="rcOldGoldEditTrigger()" title="Edit Old Exchange" aria-label="Edit Old Exchange">✎</button>'
+    +'<button type="button" id="rcOgAddItemBtn" class="gl-icon-act primary rc-og-btn rc-og-btn-add" data-gl-ico="plus" onclick="rcOldGoldAddItem()" title="Add Another Old Exchange Item" aria-label="Add Old Exchange Item">＋</button>'
+    +'<button type="button" id="rcOgClearBtn" class="gl-icon-act rc-og-btn rc-og-btn-clear" data-gl-ico="reset" onclick="rcOldGoldClearForm()" title="Clear Old Exchange Form" aria-label="Clear Old Exchange">↺</button>'
+    +'<button type="button" class="gl-icon-act danger" data-gl-ico="close" onclick="rcCloseOldGoldDrawer()" title="Save &amp; Close Old Exchange" aria-label="Close Old Exchange">✕</button>'
     +'</div>'
     +'</div>'
     +'<div class="rc-grid rc-old-gold-fields-grid">'
@@ -1699,11 +1699,11 @@ function rcQuoteForm(){
     +'<div id="rcExcessReturnNote" class="rc-excess-note"></div>'
     +'</div>'
 
-    // Emerald Net Payable & Icon-Only Action Bar
+    // Emerald Balance Due & Icon-Only Action Bar
     +'<div id="rcBalanceBox" class="rc-balance-box rc-v2c-net-bar rc-balance-due">'
     +'<div class="rc-v2c-net-info">'
-    +'<div class="rc-v2c-net-kicker">NET PAYABLE · <span id="rcBalanceDocLbl">'+esc(stableDraftDocNo)+'</span></div>'
-    +'<div id="rcBalGrandTotal" class="rc-v2c-net-amt">'+rateMoney(quoteFinalVal)+'</div>'
+    +'<div class="rc-v2c-net-kicker"><span id="rcBalanceBarKicker">BALANCE DUE</span> · <span id="rcBalanceDocLbl">'+esc(stableDraftDocNo)+'</span></div>'
+    +'<div id="rcBalGrandTotal" class="rc-v2c-net-amt">'+rateMoney((quoteFinalVal - (q?.collectedAmount||0)) < 0 && (q?.excessReturnMethod||'Cash') !== 'Keep as Advance' ? 0 : Math.abs(quoteFinalVal - (q?.collectedAmount||0)))+'</div>'
     +'<span id="rcBalAdvance" hidden>'+rateMoney(q?.collectedAmount||0)+'</span><span class="rc-bal-rem-text" hidden>Remaining: </span><span id="rcBalBoxDue" hidden>'+rateMoney(Math.abs(quoteFinalVal - (q?.collectedAmount||0)))+'</span>'
     +'</div>'
     +'<div class="rc-actions gl-icon-act-bar">'
@@ -2513,14 +2513,63 @@ function rcSyncOldGoldUI(){
   }
 }
 
-window.rcOldGoldSaveItem = function(){
+function rcAutoSaveOldGoldDraft(form, silent=true){
+  if(!form) return false;
+  const ogData = rcCollectOldGoldData(form);
+  const draft = ogData.draftItem;
+  if(rcOldGoldFormLocked || (draft.gross <= 0 && draft.amount <= 0)) return false;
+  if(rcOldGoldEditId){
+    const idx = rcOldGoldItems.findIndex(x => x.id === rcOldGoldEditId);
+    const savedItem = Object.assign({}, draft, {
+      id: rcOldGoldEditId,
+      remarks: draft.remarks || rcOldGoldItems[idx]?.remarks || '',
+      product: draft.remarks || draft.type || ('Old Gold #' + (idx + 1))
+    });
+    if(idx >= 0) rcOldGoldItems[idx] = savedItem;
+    rcPopulateOldGoldFormFields(form, savedItem);
+    rcOldGoldFormLocked = true;
+    rcSyncOldGoldUI();
+    rcRecalc();
+    if(!silent) say('Old Exchange item updated.');
+    return true;
+  }
+  const newId = 'og-' + (rcOldGoldItems.length + 1) + '-' + Date.now();
+  const savedItem = Object.assign({}, draft, {
+    id: newId,
+    product: draft.remarks || draft.type || ('Old Gold #' + (rcOldGoldItems.length + 1))
+  });
+  rcOldGoldItems.push(savedItem);
+  rcPopulateOldGoldFormFields(form, savedItem);
+  rcOldGoldEditId = newId;
+  rcOldGoldFormLocked = true;
+  rcSyncOldGoldUI();
+  rcRecalc();
+  if(!silent) say('Old Exchange item saved.');
+  return true;
+}
+
+window.rcCloseOldGoldDrawer = function(){
+  const form = document.getElementById('rcEstimateForm');
+  rcAutoSaveOldGoldDraft(form, false);
+  const drawer = document.getElementById('rcPosDrawer_oldgold');
+  const pill = document.getElementById('rcPill_oldgold');
+  if(drawer) drawer.classList.remove('rc-drawer-open');
+  if(pill) pill.classList.remove('active');
+  rcRecalc();
+};
+
+window.rcOldGoldSaveItem = function(closeAfter=true){
   const form = document.getElementById('rcEstimateForm');
   if(!form) return;
   const ogData = rcCollectOldGoldData(form);
   const draft = ogData.draftItem;
 
   if(draft.gross <= 0 && draft.amount <= 0){
-    say('Enter Old Gold weight or amount to save.');
+    if(rcOldGoldItems.length > 0 && closeAfter){
+      window.rcCloseOldGoldDrawer();
+      return;
+    }
+    say('Enter Old Exchange weight or amount to save.');
     form.elements.exchangeGross?.focus();
     return;
   }
@@ -2539,7 +2588,7 @@ window.rcOldGoldSaveItem = function(){
     rcOldGoldFormLocked = true;
     rcSyncOldGoldUI();
     rcRecalc();
-    say('Old Gold item updated.');
+    say('Old Exchange item updated.');
   } else {
     const newId = 'og-' + (rcOldGoldItems.length + 1) + '-' + Date.now();
     const savedItem = Object.assign({}, draft, {
@@ -2552,7 +2601,15 @@ window.rcOldGoldSaveItem = function(){
     rcOldGoldFormLocked = true;
     rcSyncOldGoldUI();
     rcRecalc();
-    say('Old Gold item saved.');
+    say('Old Exchange item saved.');
+  }
+
+  if(closeAfter !== false){
+    const drawer = document.getElementById('rcPosDrawer_oldgold');
+    const pill = document.getElementById('rcPill_oldgold');
+    if(drawer) drawer.classList.remove('rc-drawer-open');
+    if(pill) pill.classList.remove('active');
+    rcRecalc();
   }
 };
 
@@ -2957,13 +3014,15 @@ window.rcTogglePosDrawer = function(type){
   if(!drawer) return;
   const isCurrentlyOpen = drawer.classList.contains('rc-drawer-open');
   if(isCurrentlyOpen){
+    if(type === 'oldgold') rcAutoSaveOldGoldDraft(document.getElementById('rcEstimateForm'), true);
     drawer.classList.remove('rc-drawer-open');
     if(pill) pill.classList.remove('active');
     rcRecalc();
   } else {
     document.querySelectorAll('.rc-pos-drawer.rc-drawer-open').forEach(d => {
-      d.classList.remove('rc-drawer-open');
       const otherType = d.id.replace('rcPosDrawer_', '');
+      if(otherType === 'oldgold') rcAutoSaveOldGoldDraft(document.getElementById('rcEstimateForm'), true);
+      d.classList.remove('rc-drawer-open');
       document.getElementById('rcPill_' + otherType)?.classList.remove('active');
     });
     drawer.classList.add('rc-drawer-open');
@@ -3181,14 +3240,18 @@ function rcRecalc(){
   if(remainingLabel)remainingLabel.textContent=rateMoney(Math.max(0,bill.balance));
   const useRemaining=document.getElementById('rcUseRemainingDiscount');
   if(useRemaining)useRemaining.disabled=rcQuoteRemainingDiscount(discount,bill.balance,bill.roundOff)===null;
+  const exModeForBal = form.elements.excessReturnMethod?.value || 'Cash';
+  const isExcessSettled = bill.balance < 0 && exModeForBal !== 'Keep as Advance';
+  const displayBalAmt = isExcessSettled ? 0 : Math.abs(bill.balance);
   const elBal = document.getElementById('rcBalanceDue');
-  if(elBal) elBal.textContent = rateMoney(Math.abs(bill.balance));
+  if(elBal) elBal.textContent = rateMoney(displayBalAmt);
   const elBalDueBox = document.getElementById('rcBalBoxDue');
-  if(elBalDueBox) elBalDueBox.textContent = rateMoney(Math.abs(bill.balance));
+  if(elBalDueBox) elBalDueBox.textContent = rateMoney(displayBalAmt);
   const elBalDoc = document.getElementById('rcBalanceDocLbl');
   if(elBalDoc) elBalDoc.textContent = String(form.elements.documentNo?.value || 'NEW').trim() || 'NEW';
   const elBalTot = document.getElementById('rcBalGrandTotal');
-  if(elBalTot) elBalTot.textContent = rateMoney(bill.amount);
+  if(elBalTot) elBalTot.textContent = rateMoney(displayBalAmt);
+  const elBalKicker = document.getElementById('rcBalanceBarKicker');
   const elBalAdv = document.getElementById('rcBalAdvance');
   if(elBalAdv) elBalAdv.textContent = rateMoney(bill.collectedAmount);
   const balBox = document.getElementById('rcBalanceBox');
@@ -3196,17 +3259,20 @@ function rcRecalc(){
     balBox.classList.remove('rc-balance-paid', 'rc-balance-due', 'rc-balance-credit');
     const balLbl = document.getElementById('rcBalanceLabel');
     const balRemText = balBox.querySelector('.rc-bal-rem-text');
-    if(bill.balance === 0 && (bill.amount > 0 || bill.collectedAmount > 0)){
+    if((bill.balance === 0 || isExcessSettled) && (bill.amount > 0 || bill.collectedAmount > 0)){
       balBox.classList.add('rc-balance-paid');
       if(balLbl) balLbl.textContent = '✓ Settled';
+      if(elBalKicker) elBalKicker.textContent = '✓ BALANCE SETTLED';
       if(balRemText) balRemText.textContent = 'Settled: ';
     } else if(bill.balance < 0){
       balBox.classList.add('rc-balance-credit');
-      if(balLbl) balLbl.textContent = 'Excess Return';
-      if(balRemText) balRemText.textContent = 'Excess: ';
+      if(balLbl) balLbl.textContent = 'Customer Credit';
+      if(elBalKicker) elBalKicker.textContent = 'CUSTOMER CREDIT';
+      if(balRemText) balRemText.textContent = 'Credit: ';
     } else {
       balBox.classList.add('rc-balance-due');
       if(balLbl) balLbl.textContent = 'Balance Due';
+      if(elBalKicker) elBalKicker.textContent = 'BALANCE DUE';
       if(balRemText) balRemText.textContent = 'Remaining: ';
     }
   }

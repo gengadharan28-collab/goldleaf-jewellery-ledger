@@ -1933,30 +1933,33 @@ html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-v2c-disc-foot { display: flex
 html body[data-erp] #rcEstimateForm.rc-est-v2c #rcUseRemainingDiscount { min-height: 28px !important; padding: 3px 10px !important; border-radius: 999px !important; font-weight: 700 !important; background: rgba(5, 150, 105, 0.14); color: #059669; border: 1px solid rgba(5, 150, 105, 0.35); }
 html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-v2c-chit-pick select { width: 100%; min-height: 36px !important; height: 36px !important; }
 
-/* Old Gold Drawer (.adj-drawer.og + .og-grid) */
+/* Old Gold Drawer (.adj-drawer.og + .og-grid) — Compact & Single-Line Header Icons */
 html body[data-erp] #rcEstimateForm.rc-est-v2c #rcPosDrawer_oldgold.rc-drawer-open {
   background: #fffbeb !important; border-color: rgba(182, 137, 40, 0.45) !important; padding: 0 !important;
 }
 html body[data-erp] #rcEstimateForm.rc-est-v2c #rcOldGoldDropdown {
-  display: block !important; margin: 0 !important; padding: 9px 10px !important;
+  display: block !important; margin: 0 !important; padding: 7px 8px !important;
   border: 0 !important; background: transparent !important; box-shadow: none !important;
 }
 html body[data-erp] #rcEstimateForm.rc-est-v2c #rcOldGoldDropdown .rc-old-gold-dropdown-head {
-  display: flex !important; justify-content: space-between !important; align-items: center !important; gap: 6px; flex-wrap: wrap;
-  margin-bottom: 7px !important; padding: 0 0 6px !important; border-bottom: 1px dashed rgba(182, 137, 40, 0.35);
+  display: flex !important; justify-content: space-between !important; align-items: center !important; gap: 5px !important; flex-wrap: nowrap !important;
+  margin-bottom: 6px !important; padding: 0 0 5px !important; border-bottom: 1px dashed rgba(182, 137, 40, 0.35);
 }
-html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-head-meta { display: flex; align-items: center; gap: 6px; }
-html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-head-title { font-weight: 800; color: #92400e; }
-html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-old-gold-credit-pill { font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(217, 119, 6, 0.14); color: #92400e; }
+html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-head-meta { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
+html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-head-title { font-weight: 800; font-size: 12px !important; color: #92400e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-old-gold-credit-pill { font-weight: 800; font-size: 11px !important; padding: 1px 6px !important; border-radius: 999px; background: rgba(217, 119, 6, 0.14); color: #92400e; white-space: nowrap; flex-shrink: 0; }
+html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-actions-bar { display: inline-flex !important; flex-wrap: nowrap !important; align-items: center !important; gap: 3px !important; flex-shrink: 0 !important; }
+html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-actions-bar button.gl-icon-act { width: 26px !important; min-width: 26px !important; max-width: 26px !important; height: 26px !important; min-height: 26px !important; max-height: 26px !important; flex: 0 0 26px !important; }
 html body[data-erp] #rcEstimateForm.rc-est-v2c #rcOldGoldDropdown .rc-old-gold-fields-grid {
-  display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 7px !important; align-items: end !important;
+  display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 5px 6px !important; align-items: end !important;
 }
-html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-field { min-width: 0 !important; overflow: hidden !important; background: transparent !important; border: 0 !important; padding: 0 !important; }
-html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-label-row { min-height: 20px; display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-bottom: 2px; min-width: 0; }
-html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-label-text { font-weight: 700 !important; color: var(--muted, #627068); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-input { width: 100% !important; min-width: 0 !important; min-height: 36px !important; height: 36px !important; padding: 4px 7px !important; border-radius: 7px !important; }
-html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-ratebook-tag { border: 1px solid rgba(182, 137, 40, 0.45); border-radius: 6px; padding: 0 5px !important; height: 24px !important; min-height: 24px !important; width: auto !important; max-width: 82px !important; background: var(--white, #fff); color: #92400e; flex-shrink: 0; }
-html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-new-type-btn { padding: 0 7px !important; min-height: 24px !important; height: 24px !important; border-radius: 999px !important; flex-shrink: 0; }
+html body[data-erp] #rcEstimateForm.rc-est-v2c #rcOldGoldDropdown .rc-og-remarks { grid-column: 1 / -1 !important; }
+html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-field { min-width: 0 !important; overflow: hidden !important; background: transparent !important; border: 0 !important; padding: 0 !important; display: flex !important; flex-direction: column !important; gap: 2px !important; }
+html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-label-row { min-height: 17px !important; display: flex; justify-content: space-between; align-items: center; gap: 3px; margin-bottom: 0 !important; min-width: 0; }
+html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-label-text { font-size: 10.5px !important; line-height: 1.2 !important; font-weight: 700 !important; color: var(--muted, #627068); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-input { width: 100% !important; min-width: 0 !important; min-height: 30px !important; height: 30px !important; padding: 2px 6px !important; border-radius: 6px !important; font-size: 12px !important; }
+html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-ratebook-tag { border: 1px solid rgba(182, 137, 40, 0.45); border-radius: 5px; padding: 0 4px !important; height: 19px !important; min-height: 19px !important; font-size: 10px !important; width: auto !important; max-width: 68px !important; background: var(--white, #fff); color: #92400e; flex-shrink: 0; }
+html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-og-new-type-btn { padding: 0 6px !important; min-height: 19px !important; height: 19px !important; font-size: 10px !important; border-radius: 999px !important; flex-shrink: 0; }
 
 /* Payment Received Drawer */
 html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-pos-payment-head { display: flex !important; justify-content: space-between !important; align-items: center !important; gap: 6px; margin-bottom: 6px !important; }
@@ -2046,21 +2049,21 @@ html body[data-erp] .rc-quotation-history table th, html body[data-erp] .rc-quot
   html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-2box-card { padding: 6px 9px !important; gap: 6px !important; }
   html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals { gap: 4px !important; padding: 5px !important; }
   html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div { padding: 4px 7px !important; gap: 1px !important; }
-  html body[data-erp] #rcEstimateForm.rc-est-v2c #rcOldGoldDropdown .rc-old-gold-fields-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 7px !important; align-items: end !important; }
+  html body[data-erp] #rcEstimateForm.rc-est-v2c #rcOldGoldDropdown .rc-old-gold-fields-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 5px 6px !important; align-items: end !important; }
   html body[data-erp] #rcEstimateForm.rc-est-v2c #rcOldGoldDropdown .rc-og-field {
     display: flex !important; flex-direction: column !important; align-items: stretch !important; justify-content: flex-start !important;
-    gap: 3px !important; width: 100% !important; max-width: 100% !important; padding: 0 !important; border: 0 !important; background: transparent !important;
+    gap: 2px !important; width: 100% !important; max-width: 100% !important; padding: 0 !important; border: 0 !important; background: transparent !important;
   }
   html body[data-erp] #rcEstimateForm.rc-est-v2c #rcOldGoldDropdown .rc-og-label-row {
-    width: 100% !important; justify-content: space-between !important; gap: 4px !important; min-width: 0 !important;
+    width: 100% !important; justify-content: space-between !important; gap: 3px !important; min-width: 0 !important;
   }
   html body[data-erp] #rcEstimateForm.rc-est-v2c #rcOldGoldDropdown .rc-og-field input:not([type="checkbox"]):not([type="radio"]),
   html body[data-erp] #rcEstimateForm.rc-est-v2c #rcOldGoldDropdown .rc-og-field select:not(.rc-og-ratebook-tag) {
     width: 100% !important; max-width: 100% !important; min-width: 0 !important;
-    height: 36px !important; min-height: 36px !important; padding: 4px 7px !important; border-radius: 7px !important;
+    height: 32px !important; min-height: 32px !important; padding: 3px 6px !important; border-radius: 6px !important;
   }
   html body[data-erp] #rcEstimateForm.rc-est-v2c #rcOldGoldDropdown .rc-og-ratebook-tag {
-    width: auto !important; max-width: 78px !important; height: 24px !important; min-height: 24px !important; padding: 0 5px !important;
+    width: auto !important; max-width: 66px !important; height: 20px !important; min-height: 20px !important; padding: 0 4px !important;
   }
   html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-pos-labels-row { display: none !important; }
   html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-pos-row { grid-template-columns: 1fr 0.85fr !important; gap: 5px !important; }

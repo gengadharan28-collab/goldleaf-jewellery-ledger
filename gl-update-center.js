@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.7';
-  const CURRENT_BUILD = 'goldleaf-shell-v2555';
+  const CURRENT_VERSION = '2.38.8';
+  const CURRENT_BUILD = 'goldleaf-shell-v2556';
   const CURRENT_DATE = '05 Dec 2026';
   const APK_UPDATE_URL = 'https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk';
 
@@ -53,9 +53,22 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.7',
+      version: '2.38.8',
       date: '05 Dec 2026',
       tag: 'Current',
+      category: 'Estimation & Customer UX',
+      title: 'Compact Old Exchange & Uncongested Return Layouts · Balance Due Highlight · Smart Customer Add Modal',
+      notes: [
+        'Compacted the Old Exchange drawer with all 5 action icons locked on one single line and auto-save/auto-close on both Save (💾) and Close (✕).',
+        'Redesigned the Sales Return drawer layout to eliminate congestion with clean spacing, full-width wide controls, and balanced single-row action buttons.',
+        'Updated the bottom highlighted emerald bar on Estimation / Quotation to highlight Balance Due (and ✓ Balance Settled when paid/settled) instead of Net Payable.',
+        'Upgraded the Add Customer modal with a clean modern 2-column emerald-gold design (Name, Phone, City, Address, Notes) that automatically pre-fills any phone number or name typed in the Customer Search box.'
+      ]
+    },
+    {
+      version: '2.38.7',
+      date: '05 Dec 2026',
+      tag: 'Previous',
       category: 'Notifications & Estimation',
       title: 'Dedicated Print Tab in Notification Bell Panel & Manual Entry Quantity (Qty) Field',
       notes: [

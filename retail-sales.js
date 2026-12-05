@@ -348,17 +348,88 @@ function rbFormTotals(form){
   return Object.assign(totals,{collections,exchange,salesReturnItems:srData.items,...allocation,voucher,amount:rbRound(totals.amount-voucher.credit),balance:rbRound(totals.balance-voucher.credit)});
 }
 function rbTotalRow(label,id,value){return '<div class="rb-total-row"><span>'+label+'</span><b id="'+id+'">'+rateMoney(value)+'</b></div>';}
-window.rbOpenCustomerAdd=function(){
+window.rbOpenCustomerAdd=function(prefillArg){
   const panelId='rbAddCustomerPanel';
   document.getElementById(panelId)?.remove();
-  const fields='<form id="rbAddCustomerForm" class="rb-quick-customer-fields" onsubmit="saveCustomer(event,rbUseAddedCustomer)">'
-    +rbInput('Customer name *','name','','text','required autocomplete="name"')
-    +rbInput('Phone','phone','','tel','autocomplete="tel"')
-    +rbInput('City','city','','text','autocomplete="address-level2"')
-    +'</form>';
-  const actions='<button type="submit" form="rbAddCustomerForm" class="primary">Save customer</button>';
-  document.body.insertAdjacentHTML('beforeend',rbModal(panelId,'Add customer',fields,actions));
-  rbDialog(panelId);
+
+  // Auto-detect phone number or name typed in Estimation or Sales customer search input
+  let rawQuery = typeof prefillArg === 'string' ? prefillArg.trim() : '';
+  if(!rawQuery){
+    const estInp = document.getElementById('rcQuoteCustInput');
+    const estForm = document.getElementById('rcEstimateForm');
+    const estCid = estForm?.elements?.customerId?.value || '';
+    const estVal = String(estInp?.value || '').trim();
+    if(estVal){
+      const existingEst = estCid ? (db.customers || []).find(c => c.id === estCid) : null;
+      const existingLbl = existingEst ? [existingEst.name, existingEst.phone].filter(Boolean).join(' · ') : '';
+      if(!existingEst || (estVal !== existingEst.name && estVal !== existingLbl)) rawQuery = estVal;
+    }
+  }
+  if(!rawQuery){
+    const saleInp = document.querySelector('#customerSaleForm .rb-customer-search input[type="search"]');
+    const saleVal = String(saleInp?.value || '').trim();
+    if(saleVal) rawQuery = saleVal;
+  }
+
+  const digitsOnly = rawQuery.replace(/\D/g, '');
+  const isPhonePrefill = digitsOnly.length >= 3 && /^[+\d\s().-]+$/.test(rawQuery);
+  const prefillPhone = isPhonePrefill ? rawQuery : '';
+  const prefillName = (!isPhonePrefill && rawQuery) ? rawQuery : '';
+  const prefillNote = prefillPhone
+    ? ('Phone ' + prefillPhone + ' auto-filled — enter Customer Name & City')
+    : prefillName
+      ? ('Name "' + prefillName + '" auto-filled — enter Phone & City')
+      : 'Quick customer registration for Estimation & Sales';
+
+  const modalHtml = '<div id="'+panelId+'" class="retail-modal-backdrop gl-cust-add-backdrop" role="dialog" aria-modal="true" aria-label="Add Customer" onclick="if(event.target===this){rbDialog(\''+panelId+'\',false);this.remove();}">'
+    +'<style>'
+    +'.gl-cust-add-backdrop{position:fixed;inset:0;z-index:2147482500;background:rgba(12,22,18,.52);backdrop-filter:blur(3px);display:grid;place-items:center;padding:14px}'
+    +'.gl-cust-add-card{width:min(440px,100%);max-height:92dvh;overflow-y:auto;background:var(--white,#ffffff);color:var(--ink,#13251c);border:1px solid rgba(182,137,40,.38);border-radius:16px;box-shadow:0 22px 54px rgba(10,20,15,.32);overflow:hidden;box-sizing:border-box}'
+    +'.gl-cust-add-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;background:linear-gradient(135deg,#0f3524 0%,#184d35 65%,#206144 100%);color:#fff}'
+    +'.gl-cust-add-head-left{display:flex;align-items:center;gap:10px;min-width:0}'
+    +'.gl-cust-add-avatar{width:34px;height:34px;border-radius:10px;background:rgba(212,175,55,.22);border:1px solid rgba(212,175,55,.5);display:grid;place-items:center;font-size:17px;flex-shrink:0}'
+    +'.gl-cust-add-title{font-size:14.5px;font-weight:800;line-height:1.2;color:#fff}'
+    +'.gl-cust-add-sub{font-size:11px;color:#bbf7d0;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    +'.gl-cust-add-x{width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border-radius:8px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);color:#fff;font-size:16px;display:grid;place-items:center;cursor:pointer;flex-shrink:0}'
+    +'.gl-cust-add-form{padding:13px 14px 12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 10px;box-sizing:border-box}'
+    +'.gl-cust-add-field{display:flex;flex-direction:column;gap:3px;min-width:0;margin:0}'
+    +'.gl-cust-add-field.is-full{grid-column:1/-1}'
+    +'.gl-cust-add-field>span{font-size:11px;font-weight:750;color:var(--muted,#4b5e54);letter-spacing:.01em}'
+    +'.gl-cust-add-field input{width:100%;box-sizing:border-box;min-width:0;height:36px;min-height:36px;padding:5px 10px;border-radius:8px;border:1.3px solid var(--line,#d8cfbe);background:var(--white,#fff);color:var(--ink,#13251c);font-size:13px;font-weight:600}'
+    +'.gl-cust-add-field input:focus{outline:none;border-color:#0f4c32;box-shadow:0 0 0 2.5px rgba(15,76,50,.14)}'
+    +'.gl-cust-add-foot{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;padding-top:8px;margin-top:2px;border-top:1px dashed var(--line,#e2d9c6)}'
+    +'.gl-cust-add-foot button{min-height:36px;height:36px;padding:0 14px;border-radius:9px;font-size:12.5px;font-weight:750;cursor:pointer}'
+    +'.gl-cust-add-foot .gl-ca-cancel{border:1px solid var(--line,#d8cfbe);background:var(--paper,#faf8f3);color:var(--ink,#1f2622)}'
+    +'.gl-cust-add-foot .gl-ca-save{border:0;background:linear-gradient(135deg,#0f4c32,#196846);color:#fff;box-shadow:0 4px 12px rgba(15,76,50,.25)}'
+    +'html[data-theme="dark"] .gl-cust-add-card{background:#1b2420;color:#eef5f0;border-color:rgba(212,175,55,.35)}'
+    +'html[data-theme="dark"] .gl-cust-add-field>span{color:#a8beb1}'
+    +'html[data-theme="dark"] .gl-cust-add-field input{background:#131b18;color:#f3efe6;border-color:#35443d}'
+    +'html[data-theme="dark"] .gl-cust-add-foot .gl-ca-cancel{background:#25312c;color:#eef5f0;border-color:#3b4b43}'
+    +'@media(max-width:400px){.gl-cust-add-form{grid-template-columns:1fr;gap:8px}}'
+    +'</style>'
+    +'<section class="gl-cust-add-card">'
+    +'<header class="gl-cust-add-head">'
+    +'<div class="gl-cust-add-head-left"><span class="gl-cust-add-avatar">👤</span><div style="min-width:0"><div class="gl-cust-add-title">Add New Customer</div><div class="gl-cust-add-sub">'+esc(prefillNote)+'</div></div></div>'
+    +'<button type="button" class="gl-cust-add-x" aria-label="Close" onclick="rbDialog(\''+panelId+'\',false);document.getElementById(\''+panelId+'\')?.remove()">×</button>'
+    +'</header>'
+    +'<form id="rbAddCustomerForm" class="gl-cust-add-form" onsubmit="saveCustomer(event,rbUseAddedCustomer)">'
+    +'<label class="gl-cust-add-field is-full"><span>Customer Name *</span><input name="name" type="text" required autocomplete="name" placeholder="e.g. Smt. Bhoomi Rani" value="'+esc(prefillName)+'"></label>'
+    +'<label class="gl-cust-add-field"><span>Phone Number</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="10-digit mobile" value="'+esc(prefillPhone)+'"></label>'
+    +'<label class="gl-cust-add-field"><span>City / Town</span><input name="city" type="text" autocomplete="address-level2" placeholder="e.g. Theni, Madurai"></label>'
+    +'<label class="gl-cust-add-field is-full"><span>Address (optional)</span><input name="address" type="text" autocomplete="street-address" placeholder="Street / Area"></label>'
+    +'<label class="gl-cust-add-field is-full"><span>Notes (optional)</span><input name="notes" type="text" placeholder="Landmark / Reference"></label>'
+    +'<div class="gl-cust-add-foot">'
+    +'<button type="button" class="gl-ca-cancel" onclick="rbDialog(\''+panelId+'\',false);document.getElementById(\''+panelId+'\')?.remove()">Cancel</button>'
+    +'<button type="submit" class="gl-ca-save">✓ Save Customer</button>'
+    +'</div>'
+    +'</form>'
+    +'</section>'
+    +'</div>';
+
+  document.body.insertAdjacentHTML('beforeend', modalHtml);
+  const f = document.getElementById('rbAddCustomerForm');
+  const focusEl = prefillName ? f?.elements?.phone : f?.elements?.name;
+  setTimeout(() => focusEl?.focus({ preventScroll: true }), 40);
 };
 window.rbUseAddedCustomer=function(customer){
   rbDialog('rbAddCustomerPanel',false);
@@ -1168,16 +1239,18 @@ window.rbOpenReturnPanel=function(button){
   }
   section.querySelector('[data-close-return]')?.addEventListener('click',()=>section.close());
   if(quoteStyle)section.insertAdjacentHTML('beforeend',`<style>
-    #glSalesReturnPanel.rc-sales-return-dropdown{padding:5px!important;margin:3px 0!important;max-width:480px!important}
-    #glSalesReturnPanel.rc-sales-return-dropdown .rc-old-gold-dropdown-head{margin:0 0 3px!important;padding:0!important}
-    #glSalesReturnPanel.rc-sales-return-dropdown .rb-record-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:3px 5px!important;margin:0!important}
-    #glSalesReturnPanel.rc-sales-return-dropdown .rb-field{gap:1px!important;padding:0!important;margin:0!important}
-    #glSalesReturnPanel.rc-sales-return-dropdown .rc-og-input{height:30px!important;min-height:30px!important;margin:0!important;padding:2px 5px!important}
-    #glSalesReturnPanel.rc-sales-return-dropdown .rb-wide{grid-column:auto!important}
-    #glSalesReturnPanel.rc-sales-return-dropdown .right{display:flex!important;gap:5px!important;margin:4px 0 0!important}
-    #glSalesReturnPanel.rc-sales-return-dropdown .right button{height:30px!important;min-height:30px!important;margin:0!important}
-    #glSalesReturnPanel .rb-quote-return-actions button{min-width:0!important;width:100%;white-space:nowrap;padding:2px 3px!important;font-size:11px!important}
+    #glSalesReturnPanel.rc-sales-return-dropdown{padding:9px 10px!important;margin:6px 0!important;max-width:100%!important;border-radius:9px!important;background:#fffbeb!important;border:1px solid rgba(182,137,40,0.45)!important;box-sizing:border-box!important}
+    #glSalesReturnPanel.rc-sales-return-dropdown .rc-old-gold-dropdown-head{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:space-between!important;gap:6px!important;margin:0 0 7px!important;padding:0 0 6px!important;border-bottom:1px dashed rgba(182,137,40,0.35)!important}
+    #glSalesReturnPanel.rc-sales-return-dropdown .rb-record-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px 8px!important;margin:0!important;align-items:end!important}
+    #glSalesReturnPanel.rc-sales-return-dropdown .rb-field{display:flex!important;flex-direction:column!important;gap:3px!important;padding:0!important;margin:0!important;min-width:0!important}
+    #glSalesReturnPanel.rc-sales-return-dropdown .rb-field>span{font-size:11px!important;font-weight:700!important;line-height:1.2!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #glSalesReturnPanel.rc-sales-return-dropdown .rc-og-input{height:32px!important;min-height:32px!important;margin:0!important;padding:4px 7px!important;font-size:12px!important;border-radius:6px!important}
+    #glSalesReturnPanel.rc-sales-return-dropdown .rb-wide{grid-column:1/-1!important}
+    #glSalesReturnPanel.rc-sales-return-dropdown .right{display:flex!important;flex-wrap:nowrap!important;gap:6px!important;margin:8px 0 0!important;padding-top:6px!important;border-top:1px dashed rgba(182,137,40,0.28)!important}
+    #glSalesReturnPanel.rc-sales-return-dropdown .right button{height:31px!important;min-height:31px!important;margin:0!important;border-radius:7px!important}
+    #glSalesReturnPanel .rb-quote-return-actions button{min-width:0!important;flex:1 1 0!important;white-space:nowrap!important;padding:3px 6px!important;font-size:11.5px!important;font-weight:700!important}
     #glSalesReturnPanel label[hidden]{display:none!important}
+    html[data-theme="dark"] #glSalesReturnPanel.rc-sales-return-dropdown{background:#1f2723!important;border-color:rgba(212,175,55,0.35)!important}
   </style>`);
   const picker=section.querySelector('[data-return-edit]');
   const hostForm=button.closest('#customerSaleForm,#rcEstimateForm');
@@ -1233,11 +1306,11 @@ window.rbOpenReturnPanel=function(button){
       const notes=form.querySelector('[name="notes"]')?.closest('label');
       if(reason&&notes){
         const pair=document.createElement('div');
-        pair.style.cssText='grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;min-width:0';
+        pair.style.cssText='grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 8px;min-width:0';
         grid.append(pair);
         pair.append(reason,notes);
       }
-      actions.style.cssText='display:flex!important;flex-flow:row nowrap!important;align-items:center!important;justify-content:space-between!important;gap:3px!important;width:100%;overflow-x:auto';
+      actions.style.cssText='display:flex!important;flex-flow:row nowrap!important;align-items:center!important;justify-content:space-between!important;gap:6px!important;width:100%';
       actions.classList.add('rb-quote-return-actions');
       const actionButton=(label,action)=>{
         const control=document.createElement('button');
@@ -1270,7 +1343,7 @@ window.rbOpenReturnPanel=function(button){
         [clearButton,'clear','✕','Clear']
       ]){
         control.classList.add('rc-og-btn','rc-og-btn-'+kind);
-        control.style.cssText='display:inline-flex!important;flex:1 0 auto!important;width:auto!important;min-width:0!important;align-items:center!important;justify-content:center!important;gap:2px!important;white-space:nowrap!important;padding:2px 4px!important;font-size:11px!important';
+        control.style.cssText='display:inline-flex!important;flex:1 1 0!important;width:auto!important;min-width:0!important;align-items:center!important;justify-content:center!important;gap:4px!important;white-space:nowrap!important;padding:3px 6px!important;font-size:11.5px!important';
 
         const glyph=document.createElement('span');
         glyph.setAttribute('aria-hidden','true');
