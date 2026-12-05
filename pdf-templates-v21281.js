@@ -1472,16 +1472,16 @@ const PDF_DOCUMENT_CSS=`
 .thermal-bold{font-weight:800;color:#000}
 .thermal-title{font-size:15px;font-weight:800;letter-spacing:.3px;margin-bottom:2px;color:#000}
 .thermal-addr{font-size:9.5px;font-weight:600;margin-bottom:3px;color:#000}
-.thermal-doc-title{font-size:13.5px;margin:0 0 4px 0;font-weight:400;letter-spacing:.8px;color:#000}
-.thermal-divider{overflow:hidden;white-space:nowrap;margin:4px 0;font-family:monospace;letter-spacing:-1px;color:#000;font-weight:400}
-.thermal-divider.is-single{width:100%;height:0;font-size:0;line-height:0;border-top:1px dashed #000;margin:4px 0}
-.thermal-divider.is-double{width:100%;height:0;font-size:0;line-height:0;border-top:3px double #000;margin:5px 0}
-.thermal-item-cols{display:grid;grid-template-columns:1.05fr 0.90fr 1.05fr 1.00fr 1.05fr 0.95fr;gap:2px;width:100%;box-sizing:border-box;margin-top:4px;padding:4px 0;border-top:1px dashed #000;border-bottom:1px dashed #000}
+.thermal-doc-title{font-size:13.5px;margin:0 0 4px 0;font-weight:800!important;letter-spacing:.8px;color:#000}
+.thermal-divider{overflow:hidden;white-space:nowrap;margin:4px 0;font-family:Consolas,ui-monospace,monospace;letter-spacing:-1px;color:#000;font-weight:700}
+.thermal-divider.is-single{width:100%;height:0;font-size:0;line-height:0;border-top:1.5px dashed #000;margin:4px 0}
+.thermal-divider.is-double{width:100%;height:0;font-size:0;line-height:0;border-top:3.5px double #000;margin:5px 0}
+.thermal-item-cols{display:grid;grid-template-columns:1.05fr 0.90fr 1.05fr 1.00fr 1.05fr 0.95fr;gap:2px;width:100%;box-sizing:border-box;margin-top:4px;padding:4px 0;border-top:1.5px dashed #000;border-bottom:1.5px dashed #000}
 .thermal-col{display:flex;flex-direction:column;align-items:flex-start;min-width:0;overflow:visible}
-.thermal-col-lbl{font-size:11px!important;text-transform:uppercase;line-height:1.2;font-weight:400!important;letter-spacing:-0.45px;white-space:nowrap}
-.thermal-col-val{font-size:13px!important;line-height:1.25;white-space:nowrap;font-weight:400!important;letter-spacing:-0.55px}
-.thermal-col-sub{font-size:11.5px!important;line-height:1.15;white-space:nowrap;font-weight:400!important;letter-spacing:-0.55px}
-.thermal-item-amt-bottom{display:flex;justify-content:space-between;align-items:baseline;width:100%;padding:3px 0;font-size:14px!important;font-weight:400!important}
+.thermal-col-lbl{font-size:11px!important;text-transform:uppercase;line-height:1.2;font-weight:700!important;letter-spacing:-0.45px;white-space:nowrap;color:#000!important}
+.thermal-col-val{font-size:13px!important;line-height:1.25;white-space:nowrap;font-weight:800!important;letter-spacing:-0.55px;color:#000!important}
+.thermal-col-sub{font-size:11.5px!important;line-height:1.15;white-space:nowrap;font-weight:700!important;letter-spacing:-0.55px;color:#000!important}
+.thermal-item-amt-bottom{display:flex;justify-content:space-between;align-items:baseline;width:100%;padding:3px 0;font-size:14px!important;font-weight:800!important;color:#000!important}
 .thermal-item-amt-bottom .thermal-right,.thermal-row .thermal-right{font-size:14.5px!important}
 .thermal-rate-row,.thermal-rate-row span,.thermal-rate-row .thermal-right{font-size:12.5px!important;white-space:nowrap!important;gap:4px}
 .thermal-row{display:flex;justify-content:space-between;margin:2px 0;color:#000;font-weight:600}
