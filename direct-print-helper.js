@@ -405,23 +405,43 @@
     const userId = (typeof session !== 'undefined' ? session?.user?.id : window.session?.user?.id) || 'local';
     return DEVICE_PRINTER_KEY + ':' + shopId + ':' + userId;
   }
+  function sanitizeSizeRoutes(raw) {
+    const out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    ['80mm', '58mm', 'A4', 'Tag'].forEach(k => {
+      const v = raw[k];
+      if (v && typeof v === 'object' && v.printerName) {
+        out[k] = {
+          printerName: String(v.printerName || ''),
+          channel: ['usb', 'lan', 'wifi', 'bluetooth'].includes(v.channel) ? v.channel : 'usb',
+          connectionType: String(v.connectionType || ''),
+          port: String(v.port || ''),
+          docs: Array.isArray(v.docs) ? v.docs.map(String) : []
+        };
+      }
+    });
+    return out;
+  }
   function getDevicePrinterPref() {
+    const empty = { channel: 'auto', activeChannel: 'lan', printerName: '', connectionType: '', port: '', widthMm: 0, tagSizePreset: '50x25', tagWidthMm: 50, tagHeightMm: 25, sizeRoutes: {} };
     try {
       const raw = localStorage.getItem(getDevicePrinterScopeKey());
-      if (!raw) return { channel: 'auto', printerName: '', connectionType: '', port: '', widthMm: 0, tagSizePreset: '50x25', tagWidthMm: 50, tagHeightMm: 25 };
+      if (!raw) return empty;
       const parsed = JSON.parse(raw);
       return {
         channel: ['auto', 'usb', 'lan', 'wifi', 'bluetooth'].includes(parsed?.channel) ? parsed.channel : 'auto',
+        activeChannel: ['usb', 'lan', 'wifi', 'bluetooth'].includes(parsed?.activeChannel) ? parsed.activeChannel : (['usb', 'lan', 'wifi', 'bluetooth'].includes(parsed?.channel) ? parsed.channel : 'lan'),
         printerName: String(parsed?.printerName || ''),
         connectionType: String(parsed?.connectionType || ''),
         port: String(parsed?.port || ''),
         widthMm: [58, 80].includes(Number(parsed?.widthMm)) ? Number(parsed.widthMm) : 0,
         tagSizePreset: String(parsed?.tagSizePreset || '50x25'),
         tagWidthMm: Math.max(20, Math.min(100, Number(parsed?.tagWidthMm) || 50)),
-        tagHeightMm: Math.max(15, Math.min(100, Number(parsed?.tagHeightMm) || 25))
+        tagHeightMm: Math.max(15, Math.min(100, Number(parsed?.tagHeightMm) || 25)),
+        sizeRoutes: sanitizeSizeRoutes(parsed?.sizeRoutes)
       };
     } catch (_) {
-      return { channel: 'auto', printerName: '', connectionType: '', port: '', widthMm: 0, tagSizePreset: '50x25', tagWidthMm: 50, tagHeightMm: 25 };
+      return empty;
     }
   }
   function setDevicePrinterPref(pref) {
@@ -430,18 +450,20 @@
       const merged = Object.assign({}, prev, pref || {});
       const clean = {
         channel: ['auto', 'usb', 'lan', 'wifi', 'bluetooth'].includes(merged.channel) ? merged.channel : 'auto',
+        activeChannel: ['usb', 'lan', 'wifi', 'bluetooth'].includes(merged.activeChannel) ? merged.activeChannel : (['usb', 'lan', 'wifi', 'bluetooth'].includes(merged.channel) ? merged.channel : (prev.activeChannel || 'lan')),
         printerName: String(merged.printerName || ''),
         connectionType: String(merged.connectionType || ''),
         port: String(merged.port || ''),
         widthMm: [58, 80].includes(Number(merged.widthMm)) ? Number(merged.widthMm) : 0,
         tagSizePreset: String(merged.tagSizePreset || '50x25'),
         tagWidthMm: Math.max(20, Math.min(100, Number(merged.tagWidthMm) || 50)),
-        tagHeightMm: Math.max(15, Math.min(100, Number(merged.tagHeightMm) || 25))
+        tagHeightMm: Math.max(15, Math.min(100, Number(merged.tagHeightMm) || 25)),
+        sizeRoutes: sanitizeSizeRoutes(merged.sizeRoutes !== undefined ? merged.sizeRoutes : prev.sizeRoutes)
       };
       localStorage.setItem(getDevicePrinterScopeKey(), JSON.stringify(clean));
       return clean;
     } catch (_) {
-      return { channel: 'auto', printerName: '', connectionType: '', port: '', widthMm: 0, tagSizePreset: '50x25', tagWidthMm: 50, tagHeightMm: 25 };
+      return { channel: 'auto', activeChannel: 'lan', printerName: '', connectionType: '', port: '', widthMm: 0, tagSizePreset: '50x25', tagWidthMm: 50, tagHeightMm: 25, sizeRoutes: {} };
     }
   }
   async function printRasterOverBluetooth(canvas, dotW, cutAtEnd = true) {
@@ -587,9 +609,16 @@
     lastPrintAt = now;
 
     const devPref = getDevicePrinterPref();
-    const activeChannel = devPref?.channel || 'auto';
-    const targetPrinter = devPref?.printerName || opts.printerName;
     if (devPref?.widthMm === 58 || devPref?.widthMm === 80) opts.widthMm = devPref.widthMm;
+    const jobSizeKey = (opts.widthMm === 58 || /58/.test(String(template || ''))) ? '58mm' : '80mm';
+    const sizeRoute = devPref?.sizeRoutes?.[jobSizeKey] || cfg?.printerSizeRoutes?.[jobSizeKey]
+      || devPref?.sizeRoutes?.[jobSizeKey === '80mm' ? '58mm' : '80mm'] || cfg?.printerSizeRoutes?.[jobSizeKey === '80mm' ? '58mm' : '80mm'] || null;
+    const activeChannel = sizeRoute?.channel || devPref?.channel || 'auto';
+    const targetPrinter = sizeRoute?.printerName || devPref?.printerName || opts.printerName;
+    if (!devPref?.widthMm && sizeRoute) {
+      if (devPref?.sizeRoutes?.['58mm']?.printerName === targetPrinter && !devPref?.sizeRoutes?.['80mm']) opts.widthMm = 58;
+      else if (devPref?.sizeRoutes?.['80mm']?.printerName === targetPrinter) opts.widthMm = 80;
+    }
 
     try {
       // 0A. EXCLUSIVE BLUETOOTH CHANNEL (Per-User / Per-Device Toggle ON for Bluetooth)

@@ -173,17 +173,23 @@ function pdfSettingsPanel(){
     +'</div>'
     +'</fieldset>' : '';
 
+  const _syncedSizeRoutes = (typeof window.glGetEffectiveSizeRoutes === 'function') ? window.glGetEffectiveSizeRoutes(c) : (c.printerSizeRoutes || {});
+  const _effThermalPrinter = _syncedSizeRoutes['80mm']?.printerName || _syncedSizeRoutes['58mm']?.printerName || c.thermalPrinterName || '';
+  const _effThermalSize = _syncedSizeRoutes['80mm'] ? '3inch' : (_syncedSizeRoutes['58mm'] ? '2inch' : (c.thermalSize || '3inch'));
+  const _effA4Printer = _syncedSizeRoutes['A4']?.printerName || c.a4PrinterName || '';
+
   // Thermal POS Printer Configuration
   const thermalSettings = 
-    '<fieldset class="pdf-thermal-settings">'
+    (typeof window.glSyncedPrintersSummaryHtml === 'function' ? window.glSyncedPrintersSummaryHtml(c) : '')
+    +'<fieldset class="pdf-thermal-settings">'
     +'<legend>Thermal POS Printer Configuration</legend>'
-    +'<p class="hint">Configure default thermal roll width, feed spacing, and estimation disclaimer footer.</p>'
+    +'<p class="hint">Configure default thermal roll width, feed spacing, and estimation disclaimer footer. Roll size &amp; printer name auto-sync from <b>Settings → Printer</b>.</p>'
     +'<div class="grid">'
     +'<label class="field">Thermal Printer Roll Size<select name="thermalSize">'
-    +'<option value="3inch" '+(c.thermalSize==='3inch'?'selected':'')+'>3 Inch (80mm) · Standard POS (Recommended)</option>'
-    +'<option value="2inch" '+(c.thermalSize==='2inch'?'selected':'')+'>2 Inch (58mm) · Mini Bluetooth Slip</option>'
-    +'<option value="4inch" '+(c.thermalSize==='4inch'?'selected':'')+'>4 Inch (100mm) · Wide Thermal</option>'
-    +'<option value="custom" '+(c.thermalSize==='custom'?'selected':'')+'>Custom Width</option>'
+    +'<option value="3inch" '+(_effThermalSize==='3inch'?'selected':'')+'>3 Inch (80mm) · Standard POS (Recommended)</option>'
+    +'<option value="2inch" '+(_effThermalSize==='2inch'?'selected':'')+'>2 Inch (58mm) · Mini Bluetooth Slip</option>'
+    +'<option value="4inch" '+(_effThermalSize==='4inch'?'selected':'')+'>4 Inch (100mm) · Wide Thermal</option>'
+    +'<option value="custom" '+(_effThermalSize==='custom'?'selected':'')+'>Custom Width</option>'
     +'</select></label>'
     +pdfSettingField('Feed blank lines at end','thermalFeed',c.thermalFeed,'number','min="0" max="10" step="1"')
     +'</div>'
@@ -191,7 +197,7 @@ function pdfSettingsPanel(){
     +'</fieldset>'
     +'<fieldset class="pdf-thermal-settings">'
     +'<legend>Shop Printer Routing (80mm Thermal + Separate A4)</legend>'
-    +'<p class="hint">Scoped exclusively to this shop login (Sri Renuka CT-D150 &amp; multi-brand 80mm + A4 setup). A4/A5 bills print directly to your A4 printer; configure your shop’s 80mm thermal route below.</p>'
+    +'<p class="hint">Scoped exclusively to this shop login (Sri Renuka CT-D150 &amp; multi-brand 80mm + A4 setup). Values auto-sync with your selections in <b>Settings → Printer</b>.</p>'
     +'<div class="pdf-printer-routing-grid">'
     +'<label class="field">80mm Thermal Print Mode<select name="thermalPrintMode">'
     +'<option value="auto" '+((c.thermalPrintMode||'auto')==='auto'?'selected':'')+'>Auto (Use Bridge if running, else Browser 80mm · Recommended)</option>'
@@ -203,12 +209,11 @@ function pdfSettingsPanel(){
     +'<option value="citizen-ctd150" '+(c.thermalDriverProfile==='citizen-ctd150'?'selected':'')+'>Citizen CT-D150 (72mm Fixed 279mm Form)</option>'
     +'<option value="universal-thermal" '+(c.thermalDriverProfile==='universal-thermal'?'selected':'')+'>Universal 80mm / 58mm (Epson, TVS, Rugtek, Posiflex, Star)</option>'
     +'</select></label>'
-    +'<label class="field">Thermal Printer Name (Windows)<div style="display:flex;gap:6px;width:100%;min-width:0"><input name="thermalPrinterName" id="glThermalPrinterInput" list="glInstalledPrintersList" value="'+esc(c.thermalPrinterName||'')+'" placeholder="e.g. CITIZEN CT-D150 or EPSON TM-T82" style="flex:1;min-width:0;width:100%"><button type="button" style="flex-shrink:0;white-space:nowrap" onclick="window.glDetectShopPrinters&&glDetectShopPrinters()" title="Load installed printers from local print bridge">↻ Detect</button></div><datalist id="glInstalledPrintersList"></datalist></label>'
-    +pdfSettingField('A4 / Laser Printer Label (Reference)','a4PrinterName',c.a4PrinterName||'','','placeholder="e.g. HP LaserJet / Canon (Browser Print)" style="width:100%;min-width:0"')
+    +'<label class="field">Thermal Printer Name (Auto-Synced)<div style="display:flex;gap:6px;width:100%;min-width:0"><input name="thermalPrinterName" id="glThermalPrinterInput" list="glInstalledPrintersList" value="'+esc(_effThermalPrinter)+'" placeholder="e.g. CITIZEN CT-D150 or EPSON TM-T82" style="flex:1;min-width:0;width:100%"><button type="button" style="flex-shrink:0;white-space:nowrap" onclick="window.glDetectShopPrinters&&glDetectShopPrinters()" title="Load installed printers from local print bridge">↻ Detect</button></div><datalist id="glInstalledPrintersList"></datalist></label>'
+    +pdfSettingField('A4 / Laser Printer Label (Auto-Synced)','a4PrinterName',_effA4Printer,'','placeholder="e.g. HP LaserJet / Canon (Browser Print)" style="width:100%;min-width:0"')
     +'</div>'
     +'<p class="hint" id="glPrinterDetectStatus" style="margin-top:4px"></p>'
     +'</fieldset>'
-    +glOnlinePrintersCardHtml()
     +'<fieldset class="pdf-thermal-settings">'
     +'<legend>Multi-Laptop &amp; Mobile Thermal Print Bridge (USB · Wi-Fi · Bluetooth)</legend>'
     +'<p class="hint">Print from ANY mobile phone or ANY laptop signed into this shop — jobs automatically route to whichever laptop has your thermal printer ONLINE (USB, Wi-Fi, or Bluetooth). Offline laptops never steal jobs.</p>'
@@ -386,14 +391,34 @@ window.glCheckLivePrinterStatus=async function(){
   if(el)el.textContent=msg;
   return say(msg,{forceModal:true,tone:'danger',title:'Printer Offline on This PC'});
 };
-const GL_PRINTER_DOC_OPTIONS = [
-  ['estimate', 'Estimation'],
-  ['sales', 'Sales Bill'],
-  ['chit', 'Chit'],
-  ['tag', 'Tag'],
-  ['order', 'Order']
+const GL_PRINTER_CHANNELS = [
+  { id: 'usb', label: 'USB', icon: '🔌', sub: 'Direct Cable' },
+  { id: 'lan', label: 'LAN', icon: '🌐', sub: 'Ethernet IP' },
+  { id: 'wifi', label: 'Wi-Fi', icon: '📡', sub: 'Wireless Net' },
+  { id: 'bluetooth', label: 'Bluetooth', icon: '📶', sub: 'Portable / Tag' }
 ];
-window._glPrinterChannelFilter = window._glPrinterChannelFilter || 'all';
+const GL_PRINTER_SIZES = [
+  { id: '80mm', label: '80mm Thermal' },
+  { id: '58mm', label: '58mm Roll' },
+  { id: 'A4', label: 'A4 Bill' },
+  { id: 'Tag', label: 'Tag Label' }
+];
+const GL_PRINTER_DOC_TYPES = [
+  { id: 'estimate', label: 'Estimation' },
+  { id: 'sales', label: 'Sales Bill' },
+  { id: 'chit', label: 'Chit' },
+  { id: 'repair', label: 'Repair' },
+  { id: 'order', label: 'Order' },
+  { id: 'tag', label: 'Tag' }
+];
+function glDefaultDocsForSize(sizeId) {
+  if (sizeId === 'A4') return ['sales', 'chit'];
+  if (sizeId === 'Tag') return ['tag'];
+  return ['estimate', 'repair', 'order'];
+}
+window._glLastDetectedPrinters = window._glLastDetectedPrinters || [];
+window._glPrinterToastMsg = window._glPrinterToastMsg || '';
+
 function glInferPrinterChannel(connectionType, port, name, isLan) {
   const s = [connectionType, port, name].join(' ').toLowerCase();
   if (/bluetooth|\bbt\b|ble/.test(s)) return 'bluetooth';
@@ -401,118 +426,146 @@ function glInferPrinterChannel(connectionType, port, name, isLan) {
   if (isLan || /lan|ethernet|tcp|9100|\d{1,3}(?:\.\d{1,3}){3}/.test(s)) return 'lan';
   return 'usb';
 }
-function glRenderChannelToggleBox(allList) {
-  const devPref = window.goldleafDirectPrint?.getDevicePrinterPref?.() || { channel: 'auto', printerName: '', widthMm: 0, tagSizePreset: '50x25', tagWidthMm: 50, tagHeightMm: 25 };
-  const btStatus = window.goldleafDirectPrint?.bluetoothStatus?.() || { connected: false, name: '' };
-  const cfg = pdfConfig('retail');
-  const findFirst = (ch) => (allList || []).find(p => p.channel === ch && p.online) || (allList || []).find(p => p.channel === ch) || null;
-  const rowsDef = [
-    { ch: 'usb', ico: '🔌', title: 'USB Printer', match: findFirst('usb'), fallback: 'Direct USB Thermal Printer (PC)' },
-    { ch: 'lan', ico: '🌐', title: 'LAN Printer', match: findFirst('lan'), fallback: cfg.thermalPrinterName && /\d+\.\d+\.\d+\.\d+/.test(cfg.thermalPrinterName) ? cfg.thermalPrinterName : 'Network Ethernet Port 9100' },
-    { ch: 'wifi', ico: '📡', title: 'Wi-Fi Printer', match: findFirst('wifi'), fallback: 'Wireless Wi-Fi Thermal Printer' },
-    { ch: 'bluetooth', ico: '📶', title: 'Bluetooth Printer', match: findFirst('bluetooth'), fallback: btStatus.name || (devPref.channel === 'bluetooth' && devPref.printerName ? devPref.printerName : 'Portable 58mm / 80mm & Tag Label') }
-  ];
-  const presetVal = devPref.tagSizePreset || '50x25';
-  const isCustomTag = presetVal === 'custom';
-  return '<style>'
-    + '.gl-ch-sw-box{margin:8px 0 10px;border:1.5px solid rgba(15,76,50,.28);border-radius:12px;background:var(--paper,#faf8f3);padding:9px 10px}'
-    + '.gl-ch-sw-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:7px}'
-    + '.gl-ch-sw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}'
-    + '@media(max-width:680px){.gl-ch-sw-grid{grid-template-columns:1fr}}'
-    + '.gl-ch-sw-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line,#dcd5c5);background:var(--white,#fff);transition:border-color .16s,background .16s}'
-    + '.gl-ch-sw-item.is-on{border-color:#0f4c32;background:#f0fdf4}'
-    + '.gl-ch-sw-info{min-width:0;flex:1}'
-    + '.gl-ch-sw-title{display:flex;align-items:center;gap:6px;font-size:12.8px;font-weight:800;color:var(--ink,#13251c)}'
-    + '.gl-ch-sw-sub{font-size:11px;color:var(--muted,#627068);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}'
-    + '.gl-ch-sw-badge{padding:1px 6px;border-radius:999px;font-size:10px;font-weight:800}'
-    + '.gl-ch-sw-badge.on{background:#0f4c32;color:#fff}'
-    + '.gl-ch-sw-badge.off{background:#e2e8f0;color:#475569}'
-    + '.gl-ch-size-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line,#d8cfbe);font-size:11.8px}'
-    + '.gl-ch-size-bar label{display:inline-flex;align-items:center;gap:5px;font-weight:700;color:var(--ink,#13251c)}'
-    + '.gl-ch-size-bar select,.gl-ch-size-bar input{min-height:29px;height:29px;padding:2px 7px;border-radius:7px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);font-size:11.8px;font-weight:700}'
-    + 'html[data-theme="dark"] .gl-ch-sw-box{background:#121b17;border-color:rgba(212,175,55,.28)}'
-    + 'html[data-theme="dark"] .gl-ch-sw-item{background:#18241e;border-color:#2d3d35}'
-    + 'html[data-theme="dark"] .gl-ch-sw-item.is-on{background:#0f2e20;border-color:#34d399}'
-    + 'html[data-theme="dark"] .gl-ch-sw-title{color:#eef5f0}'
-    + '</style>'
-    + '<div class="gl-ch-sw-box">'
-    + '<div class="gl-ch-sw-head"><b style="font-size:12.6px;color:var(--ink,#13251c)">⚡ This Device Printer Channel Switches (ON = Print ONLY Here)</b>'
-    + (devPref.channel !== 'auto' ? '<span style="font-size:11px;font-weight:800;color:#0f4c32">Active: ' + esc(devPref.channel.toUpperCase()) + ' ONLY</span>' : '<span style="font-size:11px;color:var(--muted,#627068)">Mode: Auto (turn any switch ON to lock this device)</span>')
-    + '</div>'
-    + '<div class="gl-ch-sw-grid">'
-    + rowsDef.map(r => {
-        const isOn = devPref.channel === r.ch;
-        const subName = r.ch === 'bluetooth'
-          ? (btStatus.connected ? ('🟢 Paired: ' + btStatus.name) : (isOn && devPref.printerName ? ('🔵 ' + devPref.printerName + ' (Tap Pair)') : r.fallback))
-          : (r.match ? ((r.match.online ? '🟢 ' : '🔴 ') + r.match.name) : r.fallback);
-        const targetNm = r.ch === 'bluetooth' ? (btStatus.name || (isOn ? devPref.printerName : '') || 'Bluetooth Thermal') : (r.match?.name || '');
-        const safeNm = esc(targetNm).replace(/'/g, "\\'");
-        const pairMini = r.ch === 'bluetooth'
-          ? '<button type="button" style="padding:3px 7px;min-height:26px;font-size:10.8px;font-weight:700;border-radius:6px;white-space:nowrap" onclick="glScanAndPairBluetooth()">Pair</button>'
-          : '';
-        return '<div class="gl-ch-sw-item ' + (isOn ? 'is-on' : '') + '">'
-          + '<div class="gl-ch-sw-info">'
-          + '<div class="gl-ch-sw-title"><span>' + r.ico + ' ' + r.title + '</span><span class="gl-ch-sw-badge ' + (isOn ? 'on' : 'off') + '">' + (isOn ? 'ON' : 'OFF') + '</span></div>'
-          + '<div class="gl-ch-sw-sub" title="' + esc(subName) + '">' + esc(subName) + '</div>'
-          + '</div>'
-          + '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0">'
-          + pairMini
-          + '<label class="gl-pr-sw" title="Switch ' + r.title + ' ON or OFF for this device">'
-          + '<input type="checkbox" ' + (isOn ? 'checked' : '') + ' onchange="glToggleChannelSwitch(\'' + r.ch + '\',this.checked,\'' + safeNm + '\')">'
-          + '<span class="gl-pr-sw-track"></span></label>'
-          + '</div>'
-          + '</div>';
-      }).join('')
-    + '</div>'
-    + '<div class="gl-ch-size-bar">'
-    + '<label>🧾 Receipt Width:<select onchange="glSetDevicePrinterWidth(this.value)">'
-    + '<option value="0" ' + (!devPref.widthMm ? 'selected' : '') + '>Shop Default</option>'
-    + '<option value="80" ' + (devPref.widthMm === 80 ? 'selected' : '') + '>80mm (3")</option>'
-    + '<option value="58" ' + (devPref.widthMm === 58 ? 'selected' : '') + '>58mm (2" Portable)</option>'
-    + '</select></label>'
-    + '<label>🏷️ Tag / Label Size:<select onchange="glSetDeviceTagSize(this.value)">'
-    + '<option value="50x25" ' + (presetVal === '50x25' ? 'selected' : '') + '>50 × 25 mm (Standard Tag)</option>'
-    + '<option value="38x25" ' + (presetVal === '38x25' ? 'selected' : '') + '>38 × 25 mm (Compact Tag)</option>'
-    + '<option value="58x40" ' + (presetVal === '58x40' ? 'selected' : '') + '>58 × 40 mm (2" BT Label)</option>'
-    + '<option value="80x30" ' + (presetVal === '80x30' ? 'selected' : '') + '>80 × 30 mm (3" Wide Tag)</option>'
-    + '<option value="custom" ' + (isCustomTag ? 'selected' : '') + '>Custom (W × H mm)</option>'
-    + '</select></label>'
-    + (isCustomTag
-      ? '<label>W:<input type="number" min="20" max="100" value="' + esc(devPref.tagWidthMm) + '" style="width:54px" onchange="glSetDeviceCustomTagDim(\'w\',this.value)">mm</label>'
-        + '<label>H:<input type="number" min="15" max="100" value="' + esc(devPref.tagHeightMm) + '" style="width:54px" onchange="glSetDeviceCustomTagDim(\'h\',this.value)">mm</label>'
-      : '')
-    + (btStatus.connected ? '<button type="button" style="padding:3px 9px;min-height:28px;font-size:11.2px;font-weight:700;border-radius:7px" onclick="glTestBluetoothPrinter()">🖨 Test BT Slip</button>' : '')
-    + '</div>'
-    + '</div>';
+function glDefaultSizeForPrinter(p) {
+  const nm = String(p?.name || '').toLowerCase();
+  if (p?.channel === 'bluetooth' && /tag|label|barcode/i.test(nm)) return 'Tag';
+  if (p?.channel === 'bluetooth' && /58|2\s*inch|portable|mini/i.test(nm)) return '58mm';
+  if (/laser|deskjet|inkjet|ecotank|officejet|lbp|a4|hp |canon|brother/i.test(nm)) return 'A4';
+  if (/tag|label|tsc|zebra|barcode/i.test(nm)) return 'Tag';
+  return '80mm';
 }
-window.glToggleChannelSwitch = async function (ch, checked, suggestedName) {
-  if (!checked) {
-    window.goldleafDirectPrint?.setDevicePrinterPref?.({ channel: 'auto', printerName: '', connectionType: '', port: '' });
-    const listEl = document.getElementById('glOnlinePrintersList');
-    if (listEl) listEl.innerHTML = glRenderOnlinePrintersRows(window._glLastDetectedPrinters);
-    return say(ch.toUpperCase() + ' switch turned OFF (Auto mode restored for this device).');
-  }
-  if (ch === 'bluetooth') {
-    const btSt = window.goldleafDirectPrint?.bluetoothStatus?.() || { connected: false, name: '' };
-    if (!btSt.connected) {
-      await window.glScanAndPairBluetooth();
-      const after = window.goldleafDirectPrint?.bluetoothStatus?.() || { connected: false, name: '' };
-      if (!after.connected) {
-        window.goldleafDirectPrint?.setDevicePrinterPref?.({ channel: 'bluetooth', printerName: suggestedName || 'Bluetooth Thermal', connectionType: 'Bluetooth', port: 'Web Bluetooth (BLE)' });
-        const listEl = document.getElementById('glOnlinePrintersList');
-        if (listEl) listEl.innerHTML = glRenderOnlinePrintersRows(window._glLastDetectedPrinters);
-        say('Bluetooth switch turned ON for this device. Tap Pair to connect your portable Bluetooth printer.');
-      }
-      return;
+window.glGetEffectiveSizeRoutes = function (cfgArg) {
+  const cfg = cfgArg || pdfConfig('retail');
+  const devPref = window.goldleafDirectPrint?.getDevicePrinterPref?.() || {};
+  const devRoutes = (devPref && devPref.sizeRoutes && typeof devPref.sizeRoutes === 'object') ? devPref.sizeRoutes : {};
+  const shopRoutes = (cfg && cfg.printerSizeRoutes && typeof cfg.printerSizeRoutes === 'object') ? cfg.printerSizeRoutes : {};
+  const out = {};
+  GL_PRINTER_SIZES.forEach(s => {
+    const r = devRoutes[s.id] || shopRoutes[s.id];
+    if (r && r.printerName) out[s.id] = Object.assign({}, r);
+  });
+  // Seed backward-compat from legacy thermalPrinterName / a4PrinterName if no sizeRoutes configured yet
+  if (!Object.keys(out).length) {
+    const defP = String(devPref.printerName || cfg.thermalPrinterName || '').trim();
+    if (defP) {
+      const legacySize = (devPref.widthMm === 58 || cfg.thermalSize === '2inch') ? '58mm' : '80mm';
+      const isLan = /\d{1,3}(?:\.\d{1,3}){3}/.test(defP);
+      const ch = (devPref.channel && devPref.channel !== 'auto') ? devPref.channel : glInferPrinterChannel('', '', defP, isLan);
+      out[legacySize] = { printerName: defP, channel: ch, connectionType: ch.toUpperCase(), port: devPref.port || '' };
     }
-    window.goldleafDirectPrint?.setDevicePrinterPref?.({ channel: 'bluetooth', printerName: btSt.name, connectionType: 'Bluetooth', port: 'Web Bluetooth (BLE)' });
-  } else {
-    window.goldleafDirectPrint?.setDevicePrinterPref?.({ channel: ch, printerName: suggestedName || '', connectionType: ch.toUpperCase(), port: '' });
+    const defA4 = String(cfg.a4PrinterName || '').trim();
+    if (defA4 && (!out['80mm'] || out['80mm'].printerName !== defA4) && (!out['58mm'] || out['58mm'].printerName !== defA4)) {
+      const chA4 = glInferPrinterChannel('', '', defA4, /\d{1,3}(?:\.\d{1,3}){3}/.test(defA4));
+      out['A4'] = { printerName: defA4, channel: chA4, connectionType: chA4.toUpperCase(), port: '' };
+    }
   }
-  const listEl = document.getElementById('glOnlinePrintersList');
-  if (listEl) listEl.innerHTML = glRenderOnlinePrintersRows(window._glLastDetectedPrinters);
-  say(ch.toUpperCase() + ' switch turned ON — this device will print ONLY on ' + (suggestedName || ch.toUpperCase()) + '.');
+  return out;
 };
+function glPersistSizeRoutes(sizeRoutes, activeChannelOverride) {
+  const clean = {};
+  const usedPrinters = new Set();
+  GL_PRINTER_SIZES.forEach(s => {
+    const r = sizeRoutes && sizeRoutes[s.id];
+    if (r && r.printerName && !usedPrinters.has(r.printerName)) {
+      usedPrinters.add(r.printerName);
+      const validDocs = Array.isArray(r.docs) && r.docs.length
+        ? r.docs.filter(d => GL_PRINTER_DOC_TYPES.some(dt => dt.id === d))
+        : glDefaultDocsForSize(s.id);
+      clean[s.id] = {
+        printerName: String(r.printerName),
+        channel: ['usb', 'lan', 'wifi', 'bluetooth'].includes(r.channel) ? r.channel : 'usb',
+        connectionType: String(r.connectionType || ''),
+        port: String(r.port || ''),
+        docs: validDocs
+      };
+    }
+  });
+  const primaryThermal = clean['80mm'] || clean['58mm'] || null;
+  const primaryAny = primaryThermal || clean['Tag'] || clean['A4'] || null;
+  const devPrev = window.goldleafDirectPrint?.getDevicePrinterPref?.() || {};
+  const nextActiveCh = activeChannelOverride || devPrev.activeChannel || primaryAny?.channel || 'lan';
+  window.goldleafDirectPrint?.setDevicePrinterPref?.({
+    channel: primaryThermal ? primaryThermal.channel : (primaryAny ? primaryAny.channel : 'auto'),
+    activeChannel: nextActiveCh,
+    printerName: primaryThermal ? primaryThermal.printerName : (primaryAny ? primaryAny.printerName : ''),
+    connectionType: primaryThermal ? primaryThermal.connectionType : (primaryAny ? primaryAny.connectionType : ''),
+    port: primaryThermal ? primaryThermal.port : (primaryAny ? primaryAny.port : ''),
+    widthMm: clean['80mm'] ? 80 : (clean['58mm'] ? 58 : 0),
+    sizeRoutes: clean
+  });
+  // Auto-sync into shop Print & PDF Templates config so Print & PDF Templates immediately shows Citizen 80mm / A4 / Tag!
+  const cur = pdfConfig('retail');
+  const nextRoutes = Object.assign({}, cur.printerRoutes || {});
+  Object.keys(nextRoutes).forEach(k => { nextRoutes[k] = Object.assign({}, nextRoutes[k], { enabled: false }); });
+  Object.keys(clean).forEach(sz => {
+    const r = clean[sz];
+    nextRoutes[r.printerName] = Object.assign({}, nextRoutes[r.printerName] || {}, {
+      enabled: true, connectionType: r.connectionType || r.channel.toUpperCase(), port: r.port || '', size: sz, docs: r.docs
+    });
+  });
+  const nextSettings = Object.assign({}, cur, {
+    printerSizeRoutes: clean,
+    printerRoutes: nextRoutes,
+    updatedAt: new Date().toISOString()
+  });
+  if (clean['80mm']) {
+    nextSettings.thermalPrinterName = clean['80mm'].printerName;
+    nextSettings.thermalSize = '3inch';
+  } else if (clean['58mm']) {
+    nextSettings.thermalPrinterName = clean['58mm'].printerName;
+    nextSettings.thermalSize = '2inch';
+  }
+  if (clean['A4']) nextSettings.a4PrinterName = clean['A4'].printerName;
+  if (clean['Tag']) nextSettings.tagPrinterName = clean['Tag'].printerName;
+  db.pdfSettings = Object.assign({}, db.pdfSettings, { retail: nextSettings });
+  save();
+  return clean;
+}
+function glCollectAllPrinters(detectedDetails) {
+  const cfg = pdfConfig('retail');
+  const routes = Object.assign({}, cfg.printerRoutes || {});
+  const sizeRoutes = window.glGetEffectiveSizeRoutes(cfg);
+  const devPref = window.goldleafDirectPrint?.getDevicePrinterPref?.() || {};
+  const btStatus = window.goldleafDirectPrint?.bluetoothStatus?.() || { connected: false, name: '' };
+  const byName = new Map();
+  (Array.isArray(detectedDetails) ? detectedDetails : []).forEach(p => {
+    if (!p || !p.name) return;
+    if (p.connectionType === 'Virtual' && !routes[p.name]?.enabled) return;
+    const isLan = !!p.isLan || /LAN/i.test(String(p.connectionType || '')) || /\d{1,3}(?:\.\d{1,3}){3}/.test(String(p.port || p.name));
+    const channel = glInferPrinterChannel(p.connectionType, p.port, p.name, isLan);
+    byName.set(p.name, {
+      name: p.name, port: p.port || '',
+      connectionType: p.connectionType || (channel === 'bluetooth' ? 'Bluetooth' : channel === 'wifi' ? 'Wi-Fi' : channel === 'lan' ? 'LAN / Ethernet' : 'USB'),
+      channel, online: !!p.online, jobCount: Number(p.jobCount || 0), live: true,
+      isLan, lanIp: p.lanIp || '', lanPort: Number(p.lanPort || 0) || 9100
+    });
+  });
+  if (btStatus.connected && btStatus.name) {
+    byName.set(btStatus.name, {
+      name: btStatus.name, port: 'Web Bluetooth (BLE)', connectionType: 'Bluetooth',
+      channel: 'bluetooth', online: true, jobCount: 0, live: true, isLan: false, lanIp: '', lanPort: 0
+    });
+  }
+  // Include any printer currently assigned to a paper size or saved in printerRoutes
+  const addSaved = (name, r) => {
+    if (!name || byName.has(name)) return;
+    const mIp = String(r?.port || name).match(/(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{2,5}))?/);
+    const isLan = !!mIp || /lan|ethernet/i.test(String(r?.connectionType || r?.channel || ''));
+    const ch = ['usb', 'lan', 'wifi', 'bluetooth'].includes(r?.channel) ? r.channel : glInferPrinterChannel(r?.connectionType, r?.port, name, isLan);
+    byName.set(name, {
+      name, port: r?.port || (mIp ? mIp[1] + ':' + (mIp[2] || '9100') : ''),
+      connectionType: r?.connectionType || (ch === 'bluetooth' ? 'Bluetooth' : ch === 'wifi' ? 'Wi-Fi' : mIp ? 'LAN / Ethernet' : 'USB'),
+      channel: ch, online: false, jobCount: 0, live: false,
+      isLan: ch === 'lan' || !!mIp, lanIp: mIp ? mIp[1] : '', lanPort: mIp && mIp[2] ? Number(mIp[2]) : 9100
+    });
+  };
+  Object.values(sizeRoutes).forEach(r => addSaved(r?.printerName, r));
+  Object.keys(routes).forEach(nm => addSaved(nm, routes[nm]));
+  if (cfg.thermalPrinterName) addSaved(cfg.thermalPrinterName, {});
+  if (cfg.a4PrinterName) addSaved(cfg.a4PrinterName, {});
+  if (devPref.printerName) addSaved(devPref.printerName, devPref);
+  return [...byName.values()].sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0) || a.name.localeCompare(b.name));
+}
 window.glSetDeviceTagSize = function (preset) {
   const map = { '50x25': [50, 25], '38x25': [38, 25], '58x40': [58, 40], '80x30': [80, 30] };
   const dims = map[preset];
@@ -522,156 +575,374 @@ window.glSetDeviceTagSize = function (preset) {
     tagWidthMm: dims ? dims[0] : (cur.tagWidthMm || 50),
     tagHeightMm: dims ? dims[1] : (cur.tagHeightMm || 25)
   });
-  const listEl = document.getElementById('glOnlinePrintersList');
-  if (listEl) listEl.innerHTML = glRenderOnlinePrintersRows(window._glLastDetectedPrinters);
-  say('Tag label size set to ' + (dims ? (dims[0] + ' × ' + dims[1] + ' mm') : 'Custom') + ' for this device.');
+  glRerenderPrinterCardInPlace('Tag label size set to ' + (dims ? (dims[0] + ' × ' + dims[1] + ' mm') : 'Custom') + '.');
 };
 window.glSetDeviceCustomTagDim = function (axis, val) {
   const num = Math.max(axis === 'w' ? 20 : 15, Math.min(100, Number(val) || (axis === 'w' ? 50 : 25)));
   window.goldleafDirectPrint?.setDevicePrinterPref?.(axis === 'w' ? { tagSizePreset: 'custom', tagWidthMm: num } : { tagSizePreset: 'custom', tagHeightMm: num });
-  say('Custom tag ' + (axis === 'w' ? 'width' : 'height') + ' saved (' + num + ' mm).');
+  glRerenderPrinterCardInPlace('Custom tag ' + (axis === 'w' ? 'width' : 'height') + ' saved (' + num + ' mm).');
 };
-function glRenderOnlinePrintersRows(detectedDetails) {
-  const cfg = pdfConfig('retail');
-  const routes = Object.assign({}, cfg.printerRoutes || {});
-  const devPref = window.goldleafDirectPrint?.getDevicePrinterPref?.() || { channel: 'auto', printerName: '' };
-  const btStatus = window.goldleafDirectPrint?.bluetoothStatus?.() || { connected: false, name: '' };
-  const chFilter = window._glPrinterChannelFilter || 'all';
-  const byName = new Map();
-  // Seed from live detected printers on this PC & LAN (USB / LAN Port 9100 / Wi-Fi / Bluetooth; skip pure virtual PDF/Fax unless enabled)
-  (Array.isArray(detectedDetails) ? detectedDetails : []).forEach(p => {
-    if (!p || !p.name) return;
-    if (p.connectionType === 'Virtual' && !routes[p.name]?.enabled) return;
-    const isLan = !!p.isLan || /LAN/i.test(String(p.connectionType || '')) || /\d{1,3}(?:\.\d{1,3}){3}/.test(String(p.port || p.name));
-    const channel = glInferPrinterChannel(p.connectionType, p.port, p.name, isLan);
-    byName.set(p.name, {
-      name: p.name, port: p.port || '', connectionType: p.connectionType || (channel === 'bluetooth' ? 'Bluetooth' : channel === 'wifi' ? 'Wi-Fi' : channel === 'lan' ? 'LAN / Ethernet' : 'USB'),
-      channel, online: !!p.online, jobCount: Number(p.jobCount || 0), live: true,
-      isLan, lanIp: p.lanIp || '', lanPort: Number(p.lanPort || 0) || 9100, mac: p.mac || ''
-    });
-  });
-  // Include live paired Web Bluetooth portable printer (Mobile / Windows Chrome)
-  if (btStatus.connected && btStatus.name) {
-    const btLabel = btStatus.name;
-    byName.set(btLabel, {
-      name: btLabel, port: 'Web Bluetooth (BLE)', connectionType: 'Bluetooth',
-      channel: 'bluetooth', online: true, jobCount: 0, live: true,
-      isLan: false, lanIp: '', lanPort: 0, mac: ''
-    });
-  } else if (devPref.channel === 'bluetooth' && devPref.printerName && !byName.has(devPref.printerName)) {
-    byName.set(devPref.printerName, {
-      name: devPref.printerName, port: 'Web Bluetooth (BLE)', connectionType: 'Bluetooth',
-      channel: 'bluetooth', online: false, jobCount: 0, live: true,
-      isLan: false, lanIp: '', lanPort: 0, mac: ''
-    });
-  }
-  // Also include saved printer routes & shop's primary thermal printer (so Mobile / other laptops see & configure them too!)
-  Object.keys(routes).forEach(name => {
-    const r = routes[name] || {};
-    const mIp = String(r.port || name).match(/(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{2,5}))?/);
-    if (!byName.has(name)) {
-      const isLan = !!mIp || /LAN/i.test(String(r.connectionType || ''));
-      const channel = glInferPrinterChannel(r.connectionType, r.port, name, isLan);
-      byName.set(name, {
-        name, port: r.port || (mIp ? mIp[1] + ':' + (mIp[2] || '9100') : ''),
-        connectionType: r.connectionType || (channel === 'bluetooth' ? 'Bluetooth' : channel === 'wifi' ? 'Wi-Fi' : mIp ? 'LAN / Ethernet' : 'USB'),
-        channel, online: false, jobCount: 0, live: false,
-        isLan, lanIp: mIp ? mIp[1] : '', lanPort: mIp && mIp[2] ? Number(mIp[2]) : 9100, mac: ''
-      });
-    }
-  });
-  const defP = String(cfg.thermalPrinterName || '').trim();
-  if (defP && !byName.has(defP)) {
-    const mIp = defP.match(/(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{2,5}))?/);
-    const channel = glInferPrinterChannel('', '', defP, !!mIp);
-    byName.set(defP, {
-      name: defP, port: mIp ? mIp[1] + ':' + (mIp[2] || '9100') : '',
-      connectionType: mIp ? 'LAN / Ethernet' : (channel === 'bluetooth' ? 'Bluetooth' : channel === 'wifi' ? 'Wi-Fi' : 'USB'),
-      channel, online: false, jobCount: 0, live: false, isLan: !!mIp,
-      lanIp: mIp ? mIp[1] : '', lanPort: mIp && mIp[2] ? Number(mIp[2]) : 9100, mac: ''
-    });
-  }
-  const allList = [...byName.values()].sort((a, b) => {
-    const aSel = devPref.channel !== 'auto' && devPref.printerName === a.name ? 1 : 0;
-    const bSel = devPref.channel !== 'auto' && devPref.printerName === b.name ? 1 : 0;
-    return bSel - aSel || (b.online ? 1 : 0) - (a.online ? 1 : 0) || (b.isLan ? 1 : 0) - (a.isLan ? 1 : 0) || a.name.localeCompare(b.name);
-  });
-  const list = chFilter === 'all' ? allList : allList.filter(p => p.channel === chFilter);
-  const channelSwitchBox = glRenderChannelToggleBox(allList);
-  const activeBanner = devPref.channel !== 'auto' && devPref.printerName
-    ? '<div style="margin-top:6px;padding:7px 10px;border-radius:9px;background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46;font-size:11.8px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><span><b>✓ Locked for This User / Device:</b> ' + esc(devPref.printerName) + ' (<b>' + esc(devPref.channel.toUpperCase()) + ' ONLY</b> · ' + (devPref.widthMm ? devPref.widthMm + 'mm' : 'Shop Width') + ' · Tag ' + esc(devPref.tagWidthMm || 50) + '×' + esc(devPref.tagHeightMm || 25) + 'mm)</span><button type="button" style="padding:3px 8px;font-size:11px;border-radius:6px" onclick="glResetDevicePrinterPref()">Reset to Auto</button></div>'
-    : '';
-  if (!list.length) {
-    return channelSwitchBox + activeBanner + '<p class="muted" style="margin:8px 0 0;font-size:12px">No ' + (chFilter === 'all' ? 'USB / LAN / Wi-Fi / Bluetooth' : chFilter.toUpperCase()) + ' printers found yet. Click <b>↻ Scan USB · LAN · Wi-Fi · Bluetooth</b>' + (chFilter === 'bluetooth' || chFilter === 'all' ? ' or <b>📶 Scan &amp; Pair Bluetooth</b>' : '') + ' above.</p>';
-  }
-  return channelSwitchBox + activeBanner + list.map(p => {
-    const rt = routes[p.name] || { enabled: p.name === defP, docs: ['estimate', 'sales'] };
-    const isDeviceActive = devPref.channel !== 'auto' ? (devPref.printerName === p.name) : !!rt.enabled;
-    const docs = Array.isArray(rt.docs) ? rt.docs : ['estimate', 'sales'];
-    const connIco = p.channel === 'lan' ? '🌐' : p.channel === 'wifi' ? '📡' : p.channel === 'bluetooth' ? '📶' : '🔌';
-    const chTag = p.channel === 'lan' ? 'LAN' : p.channel === 'wifi' ? 'Wi-Fi' : p.channel === 'bluetooth' ? 'Bluetooth' : 'USB';
-    const badge = p.live
-      ? (p.online ? '<span style="padding:2px 7px;border-radius:999px;background:#dcfce7;color:#166534;font-size:10.5px;font-weight:800">🟢 ONLINE</span>' : '<span style="padding:2px 7px;border-radius:999px;background:#fee2e2;color:#991b1b;font-size:10.5px;font-weight:800">🔴 OFFLINE</span>')
-      : '<span style="padding:2px 7px;border-radius:999px;background:#e2e8f0;color:#334155;font-size:10.5px;font-weight:700">☁️ Cloud Saved</span>';
-    const safeName = esc(p.name).replace(/'/g, "\\'");
-    const testBtn = p.channel === 'bluetooth'
-      ? '<button type="button" style="padding:4px 9px;font-size:11px;font-weight:700;border-radius:7px" onclick="glTestBluetoothPrinter()">🖨 Test BT</button>'
-      : p.isLan
-        ? '<button type="button" style="padding:4px 9px;font-size:11px;font-weight:700;border-radius:7px" onclick="glTestLanPrinter(\'' + safeName + '\',\'' + esc(p.lanIp || '').replace(/'/g, "\\'") + '\',' + (Number(p.lanPort) || 9100) + ')">🖨 Test LAN</button>'
-        : '';
-    return '<div style="padding:10px 11px;border-radius:10px;border:1.5px solid ' + (isDeviceActive ? '#0f4c32' : 'var(--line,#dcd5c5)') + ';background:var(--white,#fff);margin-top:8px">'
-      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">'
-      + '<div style="min-width:0;flex:1">'
-      + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:13px">' + esc(p.name) + '</b>' + badge + '<span style="padding:2px 7px;border-radius:999px;background:#f1f5f9;color:#0f172a;font-size:10.5px;font-weight:700">' + connIco + ' ' + chTag + '</span>' + (p.port ? '<span style="font-size:11px;color:var(--muted,#627068)">' + esc(p.port) + '</span>' : '') + '</div>'
-      + '</div>'
-      + '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0">'
-      + testBtn
-      + '<label class="gl-pr-sw" title="Turn ON to print EXCLUSIVELY on this ' + chTag + ' printer for this user/device"><input type="checkbox" ' + (isDeviceActive ? 'checked' : '') + ' onchange="glToggleOnlinePrinterRoute(\'' + safeName + '\',this.checked,\'' + esc(p.connectionType).replace(/'/g, "\\'") + '\',\'' + esc(p.port).replace(/'/g, "\\'") + '\',\'' + esc(p.channel) + '\')"><span class="gl-pr-sw-track"></span></label>'
-      + '</div>'
-      + '</div>'
-      + (isDeviceActive
-        ? '<div class="gl-doc-sw-bar">'
-          + GL_PRINTER_DOC_OPTIONS.map(([dk, dlbl]) => {
-              const chk = docs.includes(dk);
-              return '<label class="gl-doc-sw-pill ' + (chk ? 'is-on' : '') + '">'
-                + '<span class="gl-doc-sw"><input type="checkbox" ' + (chk ? 'checked' : '') + ' onchange="glToggleOnlinePrinterDoc(\'' + safeName + '\',\'' + dk + '\',this.checked)"><span class="gl-doc-sw-track"></span></span>'
-                + '<span>' + esc(dlbl) + '</span></label>';
-            }).join('')
-          + '</div>'
-        : '<div style="margin-top:4px;font-size:11px;color:var(--muted,#627068)">Turn toggle switch ON to print ONLY on this ' + chTag + ' printer for this user.</div>')
-      + '</div>';
-  }).join('');
-}
-window._glLastDetectedPrinters = window._glLastDetectedPrinters || [];
-window.glSetPrinterChannelFilter = function (ch) {
-  window._glPrinterChannelFilter = ch || 'all';
-  const card = document.getElementById('glOnlinePrintersCard');
-  if (card) {
-    card.querySelectorAll('[data-pr-ch]').forEach(b => {
-      b.classList.toggle('primary', b.dataset.prCh === window._glPrinterChannelFilter);
-    });
-  }
+function glRerenderPrinterCardInPlace(toastText) {
+  if (toastText) window._glPrinterToastMsg = toastText;
   const listEl = document.getElementById('glOnlinePrintersList');
   if (listEl) listEl.innerHTML = glRenderOnlinePrintersRows(window._glLastDetectedPrinters);
+}
+window.glSelectPrinterChannel = function (chId) {
+  const valid = ['usb', 'lan', 'wifi', 'bluetooth'].includes(chId) ? chId : 'lan';
+  window._glPrinterChannelFilter = valid;
+  window.goldleafDirectPrint?.setDevicePrinterPref?.({ activeChannel: valid });
+  const chObj = GL_PRINTER_CHANNELS.find(c => c.id === valid);
+  glRerenderPrinterCardInPlace('Viewing ' + (chObj ? chObj.label : valid.toUpperCase()) + ' live printers (other active channels remain ON).');
+};
+window.glToggleChannelHeaderSwitch = function (chId, checked) {
+  const valid = ['usb', 'lan', 'wifi', 'bluetooth'].includes(chId) ? chId : 'lan';
+  const chObj = GL_PRINTER_CHANNELS.find(c => c.id === valid);
+  if (checked) {
+    window._glPrinterChannelFilter = valid;
+    window.goldleafDirectPrint?.setDevicePrinterPref?.({ activeChannel: valid });
+    glRerenderPrinterCardInPlace((chObj ? chObj.label : valid.toUpperCase()) + ' channel ON — select a printer & paper size below.');
+  } else {
+    const sizeRoutes = window.glGetEffectiveSizeRoutes();
+    let turnedOff = 0;
+    Object.keys(sizeRoutes).forEach(sz => {
+      if (sizeRoutes[sz]?.channel === valid) { delete sizeRoutes[sz]; turnedOff++; }
+    });
+    if (turnedOff > 0) glPersistSizeRoutes(sizeRoutes, window._glPrinterChannelFilter || valid);
+    glRerenderPrinterCardInPlace(turnedOff > 0
+      ? ((chObj ? chObj.label : valid.toUpperCase()) + ' channel turned OFF (' + turnedOff + ' printer disabled).')
+      : ((chObj ? chObj.label : valid.toUpperCase()) + ' has no active printers.'));
+  }
+};
+window.glTogglePrinterDocType = function (printerName, docId) {
+  const sizeRoutes = window.glGetEffectiveSizeRoutes();
+  const mySize = Object.keys(sizeRoutes).find(sz => sizeRoutes[sz]?.printerName === printerName);
+  if (!mySize) return;
+  const r = sizeRoutes[mySize];
+  const curDocs = new Set(Array.isArray(r.docs) && r.docs.length ? r.docs : glDefaultDocsForSize(mySize));
+  if (curDocs.has(docId)) {
+    if (curDocs.size <= 1) {
+      glRerenderPrinterCardInPlace('Keep at least 1 document type assigned, or turn the printer OFF.');
+      return;
+    }
+    curDocs.delete(docId);
+  } else {
+    // Move this document type cleanly from any other printer so each document prints to 1 chosen printer
+    Object.keys(sizeRoutes).forEach(sz => {
+      if (sz !== mySize && Array.isArray(sizeRoutes[sz]?.docs)) {
+        sizeRoutes[sz].docs = sizeRoutes[sz].docs.filter(d => d !== docId);
+      }
+    });
+    curDocs.add(docId);
+  }
+  r.docs = [...curDocs];
+  glPersistSizeRoutes(sizeRoutes, r.channel);
+  const dObj = GL_PRINTER_DOC_TYPES.find(d => d.id === docId);
+  glRerenderPrinterCardInPlace('✓ Updated "' + (dObj ? dObj.label : docId) + '" for ' + printerName + ' (' + mySize + ').');
+};
+window.glTogglePrinterEnable = function (printerName, enabled, channel, connectionType, port) {
+  const sizeRoutes = window.glGetEffectiveSizeRoutes();
+  if (!enabled) {
+    Object.keys(sizeRoutes).forEach(sz => {
+      if (sizeRoutes[sz]?.printerName === printerName) delete sizeRoutes[sz];
+    });
+    glPersistSizeRoutes(sizeRoutes, channel);
+    glRerenderPrinterCardInPlace(printerName + ' turned OFF.');
+    return;
+  }
+  // Already has a size? keep it. Otherwise pick first UNLOCKED paper size (never steal from another active printer!)
+  const alreadySz = Object.keys(sizeRoutes).find(sz => sizeRoutes[sz]?.printerName === printerName);
+  if (alreadySz) {
+    glPersistSizeRoutes(sizeRoutes, channel);
+    glRerenderPrinterCardInPlace(printerName + ' active on ' + alreadySz + '.');
+    return;
+  }
+  const preferred = glDefaultSizeForPrinter({ name: printerName, channel });
+  const candidates = [preferred, ...GL_PRINTER_SIZES.map(s => s.id).filter(id => id !== preferred)];
+  const freeSize = candidates.find(sz => !sizeRoutes[sz]);
+  if (!freeSize) {
+    glRerenderPrinterCardInPlace('🔒 All 4 paper sizes (80mm, 58mm, A4, Tag) are already assigned to other printers. Turn one OFF first.');
+    say('All paper sizes are already assigned to other active printers. Turn one OFF first.');
+    return;
+  }
+  sizeRoutes[freeSize] = { printerName, channel, connectionType: connectionType || channel.toUpperCase(), port: port || '' };
+  glPersistSizeRoutes(sizeRoutes, channel);
+  glRerenderPrinterCardInPlace('✓ ' + printerName + ' switched ON for ' + freeSize + ' (synced to Print & PDF Templates).');
+};
+window.glAssignPrinterPaperSize = function (printerName, sizeId, channel, connectionType, port) {
+  const sizeRoutes = window.glGetEffectiveSizeRoutes();
+  const currentOwner = sizeRoutes[sizeId]?.printerName || '';
+  // STRICT RULE: If ANOTHER printer already holds this paper size, DO NOT allow clicking/stealing it!
+  if (currentOwner && currentOwner !== printerName) {
+    const msg = '🔒 ' + sizeId + ' is locked to "' + currentOwner + '". Select another paper size or turn OFF "' + currentOwner + '" first.';
+    glRerenderPrinterCardInPlace(msg);
+    say(msg);
+    return;
+  }
+  // Toggle OFF if clicking the same size already active on this printer
+  if (currentOwner === printerName) {
+    delete sizeRoutes[sizeId];
+    glPersistSizeRoutes(sizeRoutes, channel);
+    glRerenderPrinterCardInPlace('Removed ' + sizeId + ' from ' + printerName + '.');
+    return;
+  }
+  // STRICT 1-SIZE-PER-PRINTER RULE: Remove any previous size held by THIS printer before assigning the new one
+  Object.keys(sizeRoutes).forEach(sz => {
+    if (sizeRoutes[sz]?.printerName === printerName) delete sizeRoutes[sz];
+  });
+  sizeRoutes[sizeId] = { printerName, channel, connectionType: connectionType || channel.toUpperCase(), port: port || '' };
+  glPersistSizeRoutes(sizeRoutes, channel);
+  glRerenderPrinterCardInPlace('✓ ' + printerName + ' → ' + sizeId + ' saved & auto-synced to Print & PDF Templates.');
+};
+window.glSyncedPrintersSummaryHtml = function (cfgArg) {
+  const sizeRoutes = window.glGetEffectiveSizeRoutes(cfgArg);
+  const chips = GL_PRINTER_SIZES.map(sz => {
+    const r = sizeRoutes[sz.id];
+    const docTxt = r ? (Array.isArray(r.docs) && r.docs.length ? r.docs : glDefaultDocsForSize(sz.id))
+      .map(id => (GL_PRINTER_DOC_TYPES.find(d => d.id === id)?.label || id)).join(', ') : '';
+    return '<div class="gl-sync-pr-chip ' + (r ? 'is-on' : '') + '">'
+      + '<span class="gl-sync-pr-sz">' + esc(sz.label) + '</span>'
+      + '<b class="gl-sync-pr-nm">' + (r ? (esc(r.printerName) + ' <small>(' + esc(String(r.channel || '').toUpperCase()) + ')</small>') : '<span class="muted">Not assigned</span>') + '</b>'
+      + (docTxt ? '<small style="font-size:10.5px;color:var(--muted,#627068)">' + esc(docTxt) + '</small>' : '')
+      + '</div>';
+  }).join('');
+  return '<style>'
+    + '.gl-sync-pr-box{margin:0 0 12px;padding:11px 13px;border-radius:12px;border:1.5px solid rgba(15,76,50,.32);background:linear-gradient(135deg,#f3fbf7 0%,#faf7ef 100%)}'
+    + '.gl-sync-pr-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}'
+    + '.gl-sync-pr-head b{font-size:13px;color:#0f4c32}'
+    + '.gl-sync-pr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:7px}'
+    + '.gl-sync-pr-chip{padding:7px 10px;border-radius:9px;border:1px solid var(--line,#dcd5c5);background:var(--white,#fff);display:flex;flex-direction:column;gap:2px}'
+    + '.gl-sync-pr-chip.is-on{border-color:#0f4c32;background:#ecfdf5}'
+    + '.gl-sync-pr-sz{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:var(--muted,#627068)}'
+    + '.gl-sync-pr-nm{font-size:12px;color:var(--ink,#13251c);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '.gl-sync-pr-chip.is-on .gl-sync-pr-sz{color:#0f4c32}'
+    + 'html[data-theme="dark"] .gl-sync-pr-box{background:linear-gradient(135deg,#10231b 0%,#1a211d 100%);border-color:rgba(212,175,55,.35)}'
+    + 'html[data-theme="dark"] .gl-sync-pr-head b{color:#86efac}'
+    + 'html[data-theme="dark"] .gl-sync-pr-chip{background:#18241e;border-color:#2c3b33}'
+    + 'html[data-theme="dark"] .gl-sync-pr-chip.is-on{background:#0f2e20;border-color:#34d399}'
+    + 'html[data-theme="dark"] .gl-sync-pr-nm{color:#eef5f0}'
+    + '</style>'
+    + '<div class="gl-sync-pr-box">'
+    + '<div class="gl-sync-pr-head">'
+    + '<div><b>🖨 Active Printers (Auto-Synced from Settings → Printer)</b><div style="font-size:11.3px;color:var(--muted,#627068)">Each printer &amp; paper size configured in Settings → Printer automatically updates here.</div></div>'
+    + '<button type="button" onclick="window.rgaOpenSetting&&rgaOpenSetting(\'Printer\',\'Printer\')" style="min-height:32px;padding:4px 11px;font-size:11.8px;font-weight:750;border-radius:8px">⚙ Change in Printer Settings</button>'
+    + '</div>'
+    + '<div class="gl-sync-pr-grid">' + chips + '</div>'
+    + '</div>';
+};
+function glRenderOnlinePrintersRows(detectedDetails) {
+  const devPref = window.goldleafDirectPrint?.getDevicePrinterPref?.() || {};
+  const sizeRoutes = window.glGetEffectiveSizeRoutes();
+  const allList = glCollectAllPrinters(detectedDetails);
+  const activeCh = ['usb', 'lan', 'wifi', 'bluetooth'].includes(window._glPrinterChannelFilter)
+    ? window._glPrinterChannelFilter
+    : (['usb', 'lan', 'wifi', 'bluetooth'].includes(devPref.activeChannel) ? devPref.activeChannel : 'lan');
+  window._glPrinterChannelFilter = activeCh;
+
+  const chObj = GL_PRINTER_CHANNELS.find(c => c.id === activeCh) || GL_PRINTER_CHANNELS[1];
+  const list = allList.filter(p => p.channel === activeCh);
+  const presetVal = devPref.tagSizePreset || '50x25';
+  const isCustomTag = presetVal === 'custom';
+
+  const channelCards = GL_PRINTER_CHANNELS.map(ch => {
+    const isViewing = activeCh === ch.id;
+    const activeInCh = Object.values(sizeRoutes).filter(r => r && r.channel === ch.id);
+    const activeCount = activeInCh.length;
+    const isSwitchOn = activeCount > 0 || isViewing;
+    return '<div class="gl-ch-card ' + (isViewing ? 'is-viewing ' : '') + (activeCount > 0 ? 'is-on' : '') + '" onclick="glSelectPrinterChannel(\'' + ch.id + '\')">'
+      + '<div class="gl-ch-card-l">'
+      + '<div class="gl-ch-card-t"><span>' + ch.icon + '</span><span>' + esc(ch.label) + '</span>' + (isViewing ? '<span class="gl-ch-view-dot">Viewing</span>' : '') + '</div>'
+      + '<div class="gl-ch-card-s">' + (activeCount > 0 ? ('✓ ' + activeCount + ' ON · ' + esc(activeInCh.map(x => Object.keys(sizeRoutes).find(k => sizeRoutes[k] === x)).filter(Boolean).join(', '))) : esc(ch.sub)) + '</div>'
+      + '</div>'
+      + '<label class="gl-pr-sw" onclick="event.stopPropagation()" title="' + (activeCount > 0 ? esc(ch.label) + ' has active printer(s) — toggle OFF to disable' : 'Switch ' + esc(ch.label) + ' ON') + '">'
+      + '<input type="checkbox" ' + (isSwitchOn ? 'checked' : '') + ' onchange="glToggleChannelHeaderSwitch(\'' + ch.id + '\',this.checked)">'
+      + '<span class="gl-pr-sw-track"></span></label>'
+      + '</div>';
+  }).join('');
+
+  let channelActionBar = '';
+  if (activeCh === 'lan' || activeCh === 'wifi') {
+    channelActionBar = '<div class="gl-lan-add-row" style="margin:6px 0 8px">'
+      + '<b style="font-size:11.8px;color:var(--ink,#13251c);flex-shrink:0">' + chObj.icon + ' Direct ' + chObj.label + ' IP:</b>'
+      + '<input type="text" id="glLanIpInput" placeholder="e.g. 192.168.29.147" style="flex:1 1 130px;min-width:110px;max-width:190px;min-height:32px;padding:4px 8px;border-radius:7px;border:1px solid var(--line,#d6cfc0);font-size:12px">'
+      + '<input type="number" id="glLanPortInput" value="9100" min="1" max="65535" style="width:68px;flex:0 0 68px;min-height:32px;padding:4px 6px;border-radius:7px;border:1px solid var(--line,#d6cfc0);font-size:12px" title="TCP Print Port (9100)">'
+      + '<button type="button" onclick="glAddManualLanPrinter()" style="min-height:32px;padding:4px 10px;font-size:12px;font-weight:700;white-space:nowrap">＋ Connect IP</button>'
+      + '</div>';
+  } else if (activeCh === 'bluetooth') {
+    channelActionBar = '<div class="gl-bt-bar">'
+      + '<button type="button" class="primary" onclick="glScanAndPairBluetooth()" style="min-height:32px;padding:4px 12px;font-size:12px;font-weight:750;border-radius:8px">📶 Scan &amp; Pair Bluetooth Printer</button>'
+      + '<label class="gl-bt-tag-sz">🏷️ Tag Size:<select onchange="glSetDeviceTagSize(this.value)">'
+      + '<option value="50x25" ' + (presetVal === '50x25' ? 'selected' : '') + '>50 × 25 mm</option>'
+      + '<option value="38x25" ' + (presetVal === '38x25' ? 'selected' : '') + '>38 × 25 mm</option>'
+      + '<option value="58x40" ' + (presetVal === '58x40' ? 'selected' : '') + '>58 × 40 mm</option>'
+      + '<option value="80x30" ' + (presetVal === '80x30' ? 'selected' : '') + '>80 × 30 mm</option>'
+      + '<option value="custom" ' + (isCustomTag ? 'selected' : '') + '>Custom (W × H)</option>'
+      + '</select></label>'
+      + (isCustomTag
+        ? '<label class="gl-bt-tag-sz">W:<input type="number" min="20" max="100" value="' + esc(devPref.tagWidthMm || 50) + '" style="width:52px" onchange="glSetDeviceCustomTagDim(\'w\',this.value)">mm</label>'
+          + '<label class="gl-bt-tag-sz">H:<input type="number" min="15" max="100" value="' + esc(devPref.tagHeightMm || 25) + '" style="width:52px" onchange="glSetDeviceCustomTagDim(\'h\',this.value)">mm</label>'
+        : '')
+      + '</div>';
+  }
+
+  const printerCards = list.length ? list.map(p => {
+    const mySize = Object.keys(sizeRoutes).find(sz => sizeRoutes[sz]?.printerName === p.name) || '';
+    const isEnabled = !!mySize;
+    const safeName = esc(p.name).replace(/'/g, "\\'");
+    const safeConn = esc(p.connectionType || '').replace(/'/g, "\\'");
+    const safePort = esc(p.port || '').replace(/'/g, "\\'");
+    const badge = p.live
+      ? (p.online ? '<span class="gl-pr-st is-on">🟢 Online</span>' : '<span class="gl-pr-st is-off">🔴 Offline</span>')
+      : '<span class="gl-pr-st is-saved">☁️ Saved</span>';
+    const testBtn = p.channel === 'bluetooth'
+      ? '<button type="button" class="gl-pr-test-btn" onclick="glTestBluetoothPrinter()">Test</button>'
+      : p.isLan
+        ? '<button type="button" class="gl-pr-test-btn" onclick="glTestLanPrinter(\'' + safeName + '\',\'' + esc(p.lanIp || '').replace(/'/g, "\\'") + '\',' + (Number(p.lanPort) || 9100) + ')">Test</button>'
+        : '<button type="button" class="gl-pr-test-btn" onclick="window.glCheckLivePrinterStatus&&glCheckLivePrinterStatus()">Test</button>';
+
+    const sizePills = GL_PRINTER_SIZES.map(sz => {
+      const isMine = mySize === sz.id;
+      const lockedBy = sizeRoutes[sz.id]?.printerName && sizeRoutes[sz.id].printerName !== p.name ? sizeRoutes[sz.id].printerName : '';
+      return '<button type="button" class="gl-sz-pill ' + (isMine ? 'is-active' : lockedBy ? 'is-locked' : '') + '" '
+        + (lockedBy ? 'disabled aria-disabled="true" title="Locked: ' + esc(sz.label) + ' is already active on ' + esc(lockedBy) + '. Choose another paper size."' : 'title="Assign ' + esc(sz.label) + ' to ' + esc(p.name) + '"')
+        + ' onclick="glAssignPrinterPaperSize(\'' + safeName + '\',\'' + sz.id + '\',\'' + p.channel + '\',\'' + safeConn + '\',\'' + safePort + '\')">'
+        + (isMine ? '✓ ' : lockedBy ? '🔒 ' : '') + esc(sz.label)
+        + '</button>';
+    }).join('');
+
+    const myDocs = isEnabled
+      ? (Array.isArray(sizeRoutes[mySize]?.docs) && sizeRoutes[mySize].docs.length ? sizeRoutes[mySize].docs : glDefaultDocsForSize(mySize))
+      : [];
+    const docPills = isEnabled
+      ? '<div class="gl-sz-row" style="margin-top:6px;padding-top:6px"><span class="gl-sz-lbl">Print For (Select):</span>'
+        + GL_PRINTER_DOC_TYPES.map(dt => {
+            const onDoc = myDocs.includes(dt.id);
+            return '<button type="button" class="gl-doc-chip ' + (onDoc ? 'is-on' : '') + '" onclick="glTogglePrinterDocType(\'' + safeName + '\',\'' + dt.id + '\')">'
+              + (onDoc ? '✓ ' : '+ ') + esc(dt.label) + '</button>';
+          }).join('')
+        + '</div>'
+      : '';
+
+    return '<div class="gl-pr-card ' + (isEnabled ? 'is-on' : '') + '">'
+      + '<div class="gl-pr-card-top">'
+      + '<div class="gl-pr-card-info">'
+      + '<div class="gl-pr-card-name"><b>' + esc(p.name) + '</b>' + badge + '</div>'
+      + '<div class="gl-pr-card-meta">' + esc(p.port || p.connectionType || chObj.label) + (mySize ? ' · Assigned: <b>' + esc(mySize) + '</b>' : '') + '</div>'
+      + '</div>'
+      + '<div class="gl-pr-card-act">'
+      + testBtn
+      + '<label class="gl-pr-sw" title="Turn ' + esc(p.name) + ' ON or OFF">'
+      + '<input type="checkbox" ' + (isEnabled ? 'checked' : '') + ' onchange="glTogglePrinterEnable(\'' + safeName + '\',this.checked,\'' + p.channel + '\',\'' + safeConn + '\',\'' + safePort + '\')">'
+      + '<span class="gl-pr-sw-track"></span></label>'
+      + '</div>'
+      + '</div>'
+      + '<div class="gl-sz-row"><span class="gl-sz-lbl">Paper Size (1 per printer):</span>' + sizePills + '</div>'
+      + docPills
+      + '</div>';
+  }).join('') : '<div class="gl-pr-empty">No live ' + esc(chObj.label) + ' printers detected right now. '
+    + (activeCh === 'bluetooth' ? 'Click <b>📶 Scan &amp; Pair Bluetooth Printer</b> above.' : activeCh === 'lan' || activeCh === 'wifi' ? 'Enter your printer IP above or click <b>↻ Scan Live</b>.' : 'Connect your USB printer and click <b>↻ Scan Live</b>.') + '</div>';
+
+  const summaryChips = GL_PRINTER_SIZES.map(sz => {
+    const r = sizeRoutes[sz.id];
+    return '<span class="gl-rt-chip ' + (r ? 'is-on' : '') + '"><b>' + esc(sz.id) + ':</b> '
+      + (r ? ('<span>' + esc(r.printerName) + ' (' + esc(String(r.channel || '').toUpperCase()) + ')</span>') : '<span class="muted">Not assigned</span>')
+      + '</span>';
+  }).join('');
+
+  return '<style id="glNewPrinterUiCss">'
+    + '.gl-ch-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0 10px}'
+    + '@media(max-width:720px){.gl-ch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}'
+    + '.gl-ch-card{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:11px;border:1.5px solid var(--line,#dcd5c5);background:var(--white,#fff);cursor:pointer;transition:border-color .16s,box-shadow .16s}'
+    + '.gl-ch-card.is-on{border-color:#0f4c32;background:#f0fdf4}'
+    + '.gl-ch-card.is-viewing{border-color:#b88728;box-shadow:0 0 0 1.5px #b88728}'
+    + '.gl-ch-card.is-on.is-viewing{border-color:#0f4c32;box-shadow:0 0 0 1.5px #0f4c32}'
+    + '.gl-ch-view-dot{font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:999px;background:#fef3c7;color:#92400e}'
+    + '.gl-doc-chip{min-height:26px;height:26px;padding:0 9px;border-radius:7px;font-size:11px;font-weight:700;border:1px solid var(--line,#d6cfc0);background:var(--paper,#faf8f3);color:var(--ink,#13251c);cursor:pointer}'
+    + '.gl-doc-chip.is-on{background:#184d35;color:#ffffff!important;border-color:#184d35}'
+    + 'html[data-theme="dark"] .gl-doc-chip{background:#131d18;border-color:#33443b;color:#dce8e0}'
+    + 'html[data-theme="dark"] .gl-doc-chip.is-on{background:#10b981;color:#052e16!important;border-color:#10b981}'
+    + '.gl-ch-card-l{min-width:0;flex:1}'
+    + '.gl-ch-card-t{display:flex;align-items:center;gap:5px;font-size:12.8px;font-weight:800;color:var(--ink,#13251c)}'
+    + '.gl-ch-card-s{font-size:11px;color:var(--muted,#627068);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}'
+    + '.gl-ch-card.is-on .gl-ch-card-s{color:#0f4c32;font-weight:700}'
+    + '.gl-pr-list-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:4px 0 7px}'
+    + '.gl-pr-list-ttl{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted,#627068)}'
+    + '.gl-bt-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 8px;padding:7px 10px;border-radius:9px;background:var(--paper,#faf8f3);border:1px solid var(--line,#dcd5c5)}'
+    + '.gl-bt-tag-sz{display:inline-flex;align-items:center;gap:5px;font-size:11.8px;font-weight:700;color:var(--ink,#13251c)}'
+    + '.gl-bt-tag-sz select,.gl-bt-tag-sz input{min-height:29px;height:29px;padding:2px 7px;border-radius:7px;border:1px solid var(--line,#d6cfc0);font-size:11.8px;font-weight:700}'
+    + '.gl-pr-card{padding:11px 12px;border-radius:11px;border:1.5px solid var(--line,#dcd5c5);background:var(--white,#fff);margin-bottom:8px;transition:border-color .16s}'
+    + '.gl-pr-card.is-on{border-color:#0f4c32;box-shadow:0 2px 8px rgba(15,76,50,.08)}'
+    + '.gl-pr-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}'
+    + '.gl-pr-card-info{min-width:0;flex:1}'
+    + '.gl-pr-card-name{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13.3px;color:var(--ink,#13251c)}'
+    + '.gl-pr-card-meta{font-size:11.3px;color:var(--muted,#627068);margin-top:2px}'
+    + '.gl-pr-card-act{display:flex;align-items:center;gap:8px;flex-shrink:0}'
+    + '.gl-pr-test-btn{min-height:30px;height:30px;padding:0 10px;border-radius:8px;font-size:11.5px;font-weight:700}'
+    + '.gl-pr-st{padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:800}'
+    + '.gl-pr-st.is-on{background:#dcfce7;color:#166534}'
+    + '.gl-pr-st.is-off{background:#fee2e2;color:#991b1b}'
+    + '.gl-pr-st.is-saved{background:#e2e8f0;color:#334155}'
+    + '.gl-sz-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:9px;padding-top:8px;border-top:1px dashed var(--line,#e2d9c6)}'
+    + '.gl-sz-lbl{font-size:11.3px;font-weight:700;color:var(--muted,#627068);margin-right:2px}'
+    + '.gl-sz-pill{min-height:29px;height:29px;padding:0 11px;border-radius:999px;font-size:11.5px;font-weight:750;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);cursor:pointer;transition:all .14s}'
+    + '.gl-sz-pill:hover:not(:disabled){border-color:#0f4c32}'
+    + '.gl-sz-pill.is-active{background:#0f4c32;color:#ffffff!important;border-color:#0f4c32}'
+    + '.gl-sz-pill.is-locked,.gl-sz-pill:disabled{opacity:.48;cursor:not-allowed;background:var(--paper,#f4f1ea);color:var(--muted,#7a766d);border-style:dashed}'
+    + '.gl-pr-empty{padding:12px;border-radius:10px;border:1px dashed var(--line,#d6cfc0);background:var(--paper,#faf8f3);font-size:12px;color:var(--muted,#627068);margin-bottom:8px}'
+    + '.gl-rt-foot{margin-top:10px;padding-top:9px;border-top:1px solid var(--line,#e2d9c6)}'
+    + '.gl-rt-foot-h{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.3px;color:var(--muted,#627068);margin-bottom:6px}'
+    + '.gl-rt-chips{display:flex;flex-wrap:wrap;gap:6px}'
+    + '.gl-rt-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:8px;border:1px solid var(--line,#dcd5c5);background:var(--white,#fff);font-size:11.5px}'
+    + '.gl-rt-chip.is-on{border-color:#86efac;background:#f0fdf4;color:#14532d}'
+    + '.gl-pr-toast{margin-top:8px;padding:7px 10px;border-radius:8px;border:1px solid rgba(15,76,50,.28);background:#f0fdf4;color:#14532d;font-size:11.8px;font-weight:650}'
+    + '.gl-pr-sw{position:relative;display:inline-flex;align-items:center;flex-shrink:0;width:42px;height:23px}'
+    + '.gl-pr-sw input{opacity:0;width:0;height:0;position:absolute}'
+    + '.gl-pr-sw-track{position:absolute;inset:0;border-radius:999px;background:#cbd5e1;transition:background .18s ease;cursor:pointer}'
+    + '.gl-pr-sw-track:after{content:"";position:absolute;left:3px;top:3px;width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .18s ease}'
+    + '.gl-pr-sw input:checked+.gl-pr-sw-track{background:#0f4c32}'
+    + '.gl-pr-sw input:checked+.gl-pr-sw-track:after{transform:translateX(19px)}'
+    + 'html[data-theme="dark"] .gl-ch-card,html[data-theme="dark"] .gl-pr-card,html[data-theme="dark"] .gl-rt-chip{background:#18241e;border-color:#2c3b33;color:#eef5f0}'
+    + 'html[data-theme="dark"] .gl-ch-card.is-on,html[data-theme="dark"] .gl-pr-card.is-on,html[data-theme="dark"] .gl-rt-chip.is-on{background:#0f2e20;border-color:#34d399;color:#d1fae5}'
+    + 'html[data-theme="dark"] .gl-ch-card-t,html[data-theme="dark"] .gl-pr-card-name{color:#eef5f0}'
+    + 'html[data-theme="dark"] .gl-sz-pill{background:#131d18;border-color:#33443b;color:#eef5f0}'
+    + 'html[data-theme="dark"] .gl-sz-pill.is-active{background:#10b981;color:#052e16!important;border-color:#10b981}'
+    + 'html[data-theme="dark"] .gl-pr-toast{background:#0f2e20;border-color:#34d399;color:#a7f3d0}'
+    + '</style>'
+    + '<div class="gl-ch-grid">' + channelCards + '</div>'
+    + '<div class="gl-pr-list-head">'
+    + '<span class="gl-pr-list-ttl">' + chObj.icon + ' ' + esc(chObj.label) + ' Live Printers (' + list.length + ' detected)</span>'
+    + '</div>'
+    + channelActionBar
+    + printerCards
+    + '<div class="gl-rt-foot">'
+    + '<div class="gl-rt-foot-h"><span><b>Active Paper Size Routing</b> (1 size per printer · locked across other printers)</span><span>Auto-synced with Print &amp; PDF Templates</span></div>'
+    + '<div class="gl-rt-chips">' + summaryChips + '</div>'
+    + (window._glPrinterToastMsg ? '<div class="gl-pr-toast">' + esc(window._glPrinterToastMsg) + '</div>' : '')
+    + '</div>';
+}
+window.glSetPrinterChannelFilter = function (ch) {
+  window.glSelectPrinterChannel(ch);
 };
 window.glScanAndPairBluetooth = async function () {
   const metaEl = document.getElementById('glOnlinePrintersMeta');
-  if (metaEl) metaEl.textContent = 'Scanning nearby Bluetooth thermal printers…';
+  if (metaEl) metaEl.textContent = 'Scanning nearby Bluetooth printers…';
   const ok = await window.goldleafDirectPrint?.connectBluetooth?.();
   const st = window.goldleafDirectPrint?.bluetoothStatus?.() || { connected: false, name: '' };
   if (ok && st.connected && st.name) {
-    window.goldleafDirectPrint?.setDevicePrinterPref?.({ channel: 'bluetooth', printerName: st.name, connectionType: 'Bluetooth', port: 'Web Bluetooth (BLE)' });
-    const cur = pdfConfig('retail');
-    const routes = Object.assign({}, cur.printerRoutes || {});
-    routes[st.name] = Object.assign({}, routes[st.name] || {}, { enabled: true, connectionType: 'Bluetooth', port: 'Web Bluetooth (BLE)', docs: ['estimate', 'sales'] });
-    db.pdfSettings = Object.assign({}, db.pdfSettings, { retail: Object.assign({}, cur, { printerRoutes: routes, updatedAt: new Date().toISOString() }) });
-    save();
-    if (metaEl) metaEl.textContent = '🟢 Paired & locked to Bluetooth printer: ' + st.name + ' (Bluetooth ONLY for this user).';
-  } else if (metaEl) {
-    metaEl.textContent = 'Bluetooth scan cancelled or unsupported in this browser (use Chrome on Android/Windows).';
+    window._glPrinterChannelFilter = 'bluetooth';
+    const sizeRoutes = window.glGetEffectiveSizeRoutes();
+    const freeSize = !sizeRoutes['Tag'] ? 'Tag' : (!sizeRoutes['58mm'] ? '58mm' : (!sizeRoutes['80mm'] ? '80mm' : ''));
+    if (freeSize) {
+      sizeRoutes[freeSize] = { printerName: st.name, channel: 'bluetooth', connectionType: 'Bluetooth', port: 'Web Bluetooth (BLE)' };
+      glPersistSizeRoutes(sizeRoutes, 'bluetooth');
+    } else {
+      window.goldleafDirectPrint?.setDevicePrinterPref?.({ activeChannel: 'bluetooth' });
+    }
+    if (metaEl) metaEl.textContent = '🟢 Paired Bluetooth: ' + st.name;
+    glRerenderPrinterCardInPlace('🟢 Paired Bluetooth printer: ' + st.name + (freeSize ? ' (' + freeSize + ')' : '') + '.');
+  } else {
+    if (metaEl) metaEl.textContent = 'Bluetooth pairing cancelled or unavailable in this browser.';
+    glRerenderPrinterCardInPlace('Bluetooth scan cancelled or unsupported in this browser (use Chrome on Android/Windows).');
   }
-  const listEl = document.getElementById('glOnlinePrintersList');
-  if (listEl) listEl.innerHTML = glRenderOnlinePrintersRows(window._glLastDetectedPrinters);
 };
 window.glTestBluetoothPrinter = async function () {
   const cfg = pdfConfig('retail');
@@ -681,64 +952,55 @@ window.glTestBluetoothPrinter = async function () {
   return say(res?.error || 'Could not print Bluetooth test slip.', { forceModal: true, tone: 'danger', title: 'Bluetooth Test Print' });
 };
 window.glSetDevicePrinterWidth = function (w) {
-  const cur = window.goldleafDirectPrint?.getDevicePrinterPref?.() || { channel: 'auto', printerName: '' };
-  window.goldleafDirectPrint?.setDevicePrinterPref?.(Object.assign({}, cur, { widthMm: Number(w) || 0 }));
-  const listEl = document.getElementById('glOnlinePrintersList');
-  if (listEl) listEl.innerHTML = glRenderOnlinePrintersRows(window._glLastDetectedPrinters);
-  say('This device paper width set to ' + (Number(w) ? (Number(w) + 'mm') : 'Shop Default') + '.');
+  window.goldleafDirectPrint?.setDevicePrinterPref?.({ widthMm: Number(w) || 0 });
+  glRerenderPrinterCardInPlace('Receipt width updated to ' + (Number(w) ? (Number(w) + 'mm') : 'Shop Default') + '.');
 };
 window.glResetDevicePrinterPref = function () {
-  window.goldleafDirectPrint?.setDevicePrinterPref?.({ channel: 'auto', printerName: '', connectionType: '', port: '' });
-  const listEl = document.getElementById('glOnlinePrintersList');
-  if (listEl) listEl.innerHTML = glRenderOnlinePrintersRows(window._glLastDetectedPrinters);
-  say('Printer routing reset to Auto (USB / LAN / Wi-Fi / Bluetooth) for this device.');
+  glPersistSizeRoutes({}, 'lan');
+  glRerenderPrinterCardInPlace('All printer paper-size assignments reset.');
 };
 window.glOnlinePrintersCardHtml = function () {
-  const ch = window._glPrinterChannelFilter || 'all';
   return '<fieldset class="pdf-thermal-settings" id="glOnlinePrintersCard">'
-    + '<legend>🖨 Live Connected Printers (USB · LAN · Wi-Fi · Bluetooth)</legend>'
-    + '<p class="hint">Scan <b>USB, LAN, Wi-Fi &amp; Bluetooth</b> printers in one place. Turn ON any printer’s toggle switch and THIS user/device will print <b>exclusively</b> on that printer.</p>'
-    + '<div id="glOnlineHelperBanner" style="margin:6px 0 8px"></div>'
-    + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px">'
-    + '<button type="button" class="primary" onclick="glRefreshOnlinePrintersPanel(true)">↻ Scan USB · LAN · Wi-Fi · Bluetooth</button>'
-    + '<button type="button" onclick="glScanAndPairBluetooth()" style="font-weight:700">📶 Scan &amp; Pair Bluetooth</button>'
-    + '<button type="button" onclick="window.glClearCloudPrintQueue&&glClearCloudPrintQueue()">🧹 Clear Queues</button>'
+    + '<legend>🖨 Settings → Printer (USB · LAN · Wi-Fi · Bluetooth)</legend>'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">'
+    + '<div style="font-size:12px;color:var(--muted,#627068)">Turn ON a channel to see only its live printers · 1 paper size per printer · Auto-syncs to <b>Print &amp; PDF Templates</b></div>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
+    + '<button type="button" class="primary" style="min-height:32px;padding:4px 11px;font-size:12px;font-weight:750;border-radius:8px" onclick="glRefreshOnlinePrintersPanel(true)">↻ Scan Live</button>'
+    + '<button type="button" style="min-height:32px;padding:4px 10px;font-size:12px;font-weight:700;border-radius:8px" onclick="window.glClearCloudPrintQueue&&glClearCloudPrintQueue()">🧹 Clear Queues</button>'
+    + '<button type="button" style="min-height:32px;padding:4px 10px;font-size:12px;font-weight:700;border-radius:8px" onclick="window.rgaOpenSetting&&rgaOpenSetting(\'PDF Templates\',\'Print & PDF Templates\')">Print &amp; PDF Templates →</button>'
     + '</div>'
-    + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">'
-    + [['all', 'All Channels'], ['usb', '🔌 USB'], ['lan', '🌐 LAN'], ['wifi', '📡 Wi-Fi'], ['bluetooth', '📶 Bluetooth']].map(([k, lbl]) =>
-        '<button type="button" data-pr-ch="' + k + '" class="' + (ch === k ? 'primary' : '') + '" style="padding:4px 10px;min-height:30px;font-size:11.5px;font-weight:700;border-radius:999px" onclick="glSetPrinterChannelFilter(\'' + k + '\')">' + lbl + '</button>'
-      ).join('')
-    + '<small id="glOnlinePrintersMeta" class="muted" style="margin-left:4px"></small>'
     + '</div>'
-    + '<div class="gl-lan-add-row">'
-    + '<b style="font-size:11.8px;color:var(--ink,#13251c);flex-shrink:0">🌐 Direct LAN / Wi-Fi IP:</b>'
-    + '<input type="text" id="glLanIpInput" placeholder="e.g. 192.168.29.147" style="flex:1 1 130px;min-width:110px;max-width:180px;min-height:32px;padding:4px 8px;border-radius:7px;border:1px solid var(--line,#d6cfc0);font-size:12px">'
-    + '<input type="number" id="glLanPortInput" value="9100" min="1" max="65535" placeholder="9100" style="width:68px;flex:0 0 68px;min-height:32px;padding:4px 6px;border-radius:7px;border:1px solid var(--line,#d6cfc0);font-size:12px" title="Raw TCP Print Port (usually 9100)">'
-    + '<button type="button" onclick="glAddManualLanPrinter()" style="min-height:32px;padding:4px 10px;font-size:12px;font-weight:700;white-space:nowrap">＋ Connect IP</button>'
-    + '</div>'
+    + '<div id="glOnlineHelperBanner" style="margin:4px 0 6px"></div>'
+    + '<small id="glOnlinePrintersMeta" class="muted" style="display:block;margin-bottom:4px"></small>'
     + '<div id="glOnlinePrintersList">' + glRenderOnlinePrintersRows(window._glLastDetectedPrinters) + '</div>'
     + '</fieldset>';
 };
 window.glRefreshOnlinePrintersPanel = async function (manual = false) {
+  if (!manual && window._glLastPrinterScanAt && (Date.now() - window._glLastPrinterScanAt) < 60000 && Array.isArray(window._glLastDetectedPrinters) && window._glLastDetectedPrinters.length) {
+    const listElCached = document.getElementById('glOnlinePrintersList');
+    if (listElCached) listElCached.innerHTML = glRenderOnlinePrintersRows(window._glLastDetectedPrinters);
+    return;
+  }
   const listEl = document.getElementById('glOnlinePrintersList');
   const metaEl = document.getElementById('glOnlinePrintersMeta');
   const bannerEl = document.getElementById('glOnlineHelperBanner');
-  if (metaEl) metaEl.textContent = 'Scanning local LAN (Port 9100) + USB / Wi-Fi / Bluetooth printers…';
+  if (metaEl) metaEl.textContent = 'Scanning live USB, LAN, Wi-Fi & Bluetooth printers…';
   const info = await window.goldleafDirectPrint?.listPrinters?.(manual, true);
+  window._glLastPrinterScanAt = Date.now();
   if (info && Array.isArray(info.details)) {
     window._glLastDetectedPrinters = info.details;
     const lanCnt = info.details.filter(p => p.isLan && p.online).length;
     const usbCnt = info.details.filter(p => !p.isLan && p.online && p.connectionType !== 'Virtual').length;
     if (info.lanSupport) {
-      if (bannerEl) bannerEl.innerHTML = '<div style="padding:8px 11px;border-radius:9px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-size:12px;font-weight:700">🛡️ Secured USB + LAN Print Helper v' + esc(info.version || '2.37.0') + ' Active — Origin-Locked, LAN-Only &amp; Detecting Printers Live.</div>';
-      if (metaEl) metaEl.textContent = 'Found ' + lanCnt + ' online LAN printer(s) + ' + usbCnt + ' online USB/local printer(s).';
+      if (bannerEl) bannerEl.innerHTML = '<div style="padding:7px 10px;border-radius:9px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-size:11.8px;font-weight:700">🟢 Print Helper v' + esc(info.version || '2.38.3') + ' Live — Detecting USB, LAN &amp; Wi-Fi Printers.</div>';
+      if (metaEl) metaEl.textContent = 'Detected ' + lanCnt + ' online LAN printer(s) + ' + usbCnt + ' online USB/local printer(s).';
     } else {
-      if (bannerEl) bannerEl.innerHTML = '<div style="padding:9px 11px;border-radius:9px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;font-size:12px"><div style="font-weight:800;margin-bottom:5px">🟠 Older Print Helper detected (v' + esc(info.version || '2.34.0') + ') — Update to Secured v2.38.3 for Crisp LAN &amp; Cyber Protection!</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:7px;text-decoration:none;font-size:12px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.3" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Secured USB+LAN Helper (v2.38.3)</a><button type="button" style="padding:5px 10px;font-size:12px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R 1-Line Update</button></div></div>';
-      if (metaEl) metaEl.textContent = 'Found ' + usbCnt + ' local printer(s). Update Helper to v2.38.3 for automatic LAN detection.';
+      if (bannerEl) bannerEl.innerHTML = '<div style="padding:8px 10px;border-radius:9px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;font-size:11.8px"><div style="font-weight:800;margin-bottom:4px">🟠 Older Print Helper (v' + esc(info.version || '2.34.0') + ') — Update to v2.38.3 for Direct LAN &amp; USB</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:7px;text-decoration:none;font-size:11.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.3" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Helper v2.38.3</a><button type="button" style="padding:4px 9px;font-size:11.5px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R Update</button></div></div>';
+      if (metaEl) metaEl.textContent = 'Detected ' + usbCnt + ' local printer(s). Update Helper to v2.38.3 for LAN detection.';
     }
   } else {
-    if (bannerEl) bannerEl.innerHTML = '<div style="padding:9px 11px;border-radius:9px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;font-size:12px"><div style="font-weight:800;margin-bottom:5px">🔴 Secured USB + LAN Print Helper (v2.38.3) is NOT running on this laptop — install/start once to detect LAN printers as 🟢 ONLINE!</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:7px;text-decoration:none;font-size:12px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.3" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Secured USB+LAN Helper (v2.38.3)</a><button type="button" style="padding:5px 10px;font-size:12px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R 1-Line Setup</button></div></div>';
-    if (metaEl) metaEl.textContent = manual ? 'Helper not running on 127.0.0.1:17655 — install/start it above, then click Scan.' : 'Start the Secured v2.37.0 Helper above to see live LAN & USB Online/Offline status.';
+    if (bannerEl) bannerEl.innerHTML = '<div style="padding:8px 10px;border-radius:9px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;font-size:11.8px"><div style="font-weight:800;margin-bottom:4px">🔴 Print Helper v2.38.3 not running on this PC — start it once to detect USB &amp; LAN printers live</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:7px;text-decoration:none;font-size:11.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.3" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Helper v2.38.3</a><button type="button" style="padding:4px 9px;font-size:11.5px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R Setup</button></div></div>';
+    if (metaEl) metaEl.textContent = manual ? 'Helper not running on 127.0.0.1:17655 — start it above, then click Scan Live.' : 'Start Print Helper v2.38.3 above to see live USB & LAN status.';
   }
   if (listEl) listEl.innerHTML = glRenderOnlinePrintersRows(window._glLastDetectedPrinters);
 };
@@ -746,65 +1008,34 @@ window.glAddManualLanPrinter = async function () {
   const ip = String(document.getElementById('glLanIpInput')?.value || '').trim();
   const port = Number(document.getElementById('glLanPortInput')?.value || 9100) || 9100;
   if (!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(ip)) return say('Enter a valid printer LAN IP address (e.g. 192.168.29.147).', { forceModal: true, tone: 'danger' });
-  const label = 'CITIZEN LAN (' + ip + (port !== 9100 ? ':' + port : '') + ')';
+  const activeCh = window._glPrinterChannelFilter === 'wifi' ? 'wifi' : 'lan';
+  const label = (activeCh === 'wifi' ? 'WIFI PRINTER (' : 'CITIZEN LAN (') + ip + (port !== 9100 ? ':' + port : '') + ')';
   const metaEl = document.getElementById('glOnlinePrintersMeta');
   if (metaEl) metaEl.textContent = 'Testing TCP connection to ' + ip + ':' + port + '…';
   const st = await window.goldleafDirectPrint?.status?.(label, true);
-  const cur = pdfConfig('retail');
-  const routes = Object.assign({}, cur.printerRoutes || {});
-  routes[label] = { enabled: true, connectionType: 'LAN / Ethernet', port: ip + ':' + port, docs: ['estimate', 'sales'] };
-  const nextSettings = Object.assign({}, cur, { printerRoutes: routes, thermalPrinterName: label, updatedAt: new Date().toISOString() });
-  db.pdfSettings = Object.assign({}, db.pdfSettings, { retail: nextSettings });
-  save();
+  const sizeRoutes = window.glGetEffectiveSizeRoutes();
+  const freeSize = !sizeRoutes['80mm'] ? '80mm' : (!sizeRoutes['A4'] ? 'A4' : (!sizeRoutes['58mm'] ? '58mm' : ''));
+  if (freeSize) {
+    sizeRoutes[freeSize] = { printerName: label, channel: activeCh, connectionType: activeCh === 'wifi' ? 'Wi-Fi' : 'LAN / Ethernet', port: ip + ':' + port };
+    glPersistSizeRoutes(sizeRoutes, activeCh);
+  }
   const existing = (window._glLastDetectedPrinters || []).filter(p => p.name !== label);
-  if (st && st.helperUp) {
-    existing.unshift({ name: label, port: ip + ':' + port, connectionType: 'LAN / Ethernet', online: !!st.online, jobCount: 0, isLan: true, lanIp: ip, lanPort: port });
-    window._glLastDetectedPrinters = existing;
-  }
-  const listEl = document.getElementById('glOnlinePrintersList');
-  if (listEl) listEl.innerHTML = glRenderOnlinePrintersRows(window._glLastDetectedPrinters);
-  if (st && st.helperUp && st.online) {
-    if (metaEl) metaEl.textContent = '🟢 Connected! ' + label + ' is ONLINE on Port ' + port + '.';
-    say('Connected to ' + label + ' (ONLINE)! Ready for Desktop & Mobile printing.');
-  } else if (st && st.helperUp && !st.lanSupport) {
-    if (metaEl) metaEl.textContent = 'Saved ' + label + ' — update PC Print Helper to v2.36.0 to enable Direct LAN Port 9100 printing.';
-    say('Saved ' + label + '. Please click "Download Citizen USB+LAN Helper (v2.36.2)" or "Copy Win+R 1-Line Setup" on this PC to activate Direct LAN printing.', { forceModal: true, title: 'Update Helper to v2.36.0' });
-  } else {
-    if (metaEl) metaEl.textContent = 'Saved ' + label + ' to shop settings (not reachable from this device right now).';
-    say('Saved ' + label + ' to shop printer settings.');
-  }
+  existing.unshift({ name: label, port: ip + ':' + port, connectionType: activeCh === 'wifi' ? 'Wi-Fi' : 'LAN / Ethernet', online: !!(st && st.helperUp && st.online), jobCount: 0, isLan: true, lanIp: ip, lanPort: port });
+  window._glLastDetectedPrinters = existing;
+  glRerenderPrinterCardInPlace(st && st.helperUp && st.online
+    ? ('🟢 Connected ' + label + (freeSize ? ' (' + freeSize + ')' : '') + ' — ONLINE!')
+    : ('Saved ' + label + (freeSize ? ' (' + freeSize + ')' : '') + '.'));
 };
 window.glTestLanPrinter = async function (printerName, lanIp, lanPort = 9100) {
   const shopName = pdfConfig('retail').shopName || goldleafContext?.shop_name || 'Goldleaf ERP';
   say('Sending LAN Test Slip to ' + (lanIp || printerName) + ':' + lanPort + '…');
   const res = await window.goldleafDirectPrint?.testLan?.(printerName, lanIp, lanPort, shopName);
   if (res && res.ok) return say('🟢 ' + (res.message || 'LAN Test Slip printed successfully!'));
-  return say(res?.error || 'Could not print LAN test slip. Ensure PC Print Helper v2.36.0 is running on the same LAN.', { forceModal: true, tone: 'danger', title: 'LAN Test Print' });
+  return say(res?.error || 'Could not print LAN test slip. Ensure PC Print Helper v2.38.3 is running on the same LAN.', { forceModal: true, tone: 'danger', title: 'LAN Test Print' });
 };
 window.glToggleOnlinePrinterRoute = function (printerName, enabled, connectionType, port, channelArg) {
-  const cur = pdfConfig('retail');
-  const routes = Object.assign({}, cur.printerRoutes || {});
-  const prev = routes[printerName] || { docs: ['estimate', 'sales'] };
   const ch = channelArg || glInferPrinterChannel(connectionType, port, printerName, /lan|ethernet/i.test(String(connectionType || '')));
-  routes[printerName] = Object.assign({}, prev, { enabled: !!enabled, connectionType: connectionType || prev.connectionType || '', port: port || prev.port || '', docs: Array.isArray(prev.docs) && prev.docs.length ? prev.docs : ['estimate', 'sales'] });
-  const nextSettings = Object.assign({}, cur, { printerRoutes: routes, updatedAt: new Date().toISOString() });
-  if (enabled && ch !== 'bluetooth' && routes[printerName].docs.includes('estimate')) nextSettings.thermalPrinterName = printerName;
-  db.pdfSettings = Object.assign({}, db.pdfSettings, { retail: nextSettings });
-  save();
-  // Exclusive per-user / per-device lock so toggling ON routes ALL prints for THIS user ONLY to this printer!
-  if (enabled) {
-    window.goldleafDirectPrint?.setDevicePrinterPref?.({ channel: ch, printerName, connectionType: connectionType || ch.toUpperCase(), port: port || '' });
-  } else {
-    const curDev = window.goldleafDirectPrint?.getDevicePrinterPref?.();
-    if (curDev && curDev.printerName === printerName) {
-      window.goldleafDirectPrint?.setDevicePrinterPref?.({ channel: 'auto', printerName: '', connectionType: '', port: '' });
-    }
-  }
-  const listEl = document.getElementById('glOnlinePrintersList');
-  if (listEl) listEl.innerHTML = glRenderOnlinePrintersRows(window._glLastDetectedPrinters);
-  say(enabled
-    ? (printerName + ' (' + ch.toUpperCase() + ') switched ON — this user/device will print ONLY on ' + printerName + '.')
-    : (printerName + ' turned OFF for this device.'));
+  window.glTogglePrinterEnable(printerName, enabled, ch, connectionType, port);
 };
 window.glToggleOnlinePrinterDoc = function (printerName, docKey, checked) {
   const cur = pdfConfig('retail');
@@ -813,13 +1044,9 @@ window.glToggleOnlinePrinterDoc = function (printerName, docKey, checked) {
   const set = new Set(Array.isArray(prev.docs) ? prev.docs : []);
   if (checked) set.add(docKey); else set.delete(docKey);
   routes[printerName] = Object.assign({}, prev, { enabled: true, docs: [...set] });
-  const nextSettings = Object.assign({}, cur, { printerRoutes: routes, updatedAt: new Date().toISOString() });
-  if (docKey === 'estimate' && checked) nextSettings.thermalPrinterName = printerName;
-  db.pdfSettings = Object.assign({}, db.pdfSettings, { retail: nextSettings });
+  db.pdfSettings = Object.assign({}, db.pdfSettings, { retail: Object.assign({}, cur, { printerRoutes: routes, updatedAt: new Date().toISOString() }) });
   save();
-  const listEl = document.getElementById('glOnlinePrintersList');
-  if (listEl) listEl.innerHTML = glRenderOnlinePrintersRows(window._glLastDetectedPrinters);
-  say('Updated ' + printerName + ' document assignment.');
+  glRerenderPrinterCardInPlace('Updated ' + printerName + ' document assignment.');
 };
 window.pdfSettingsPanel = pdfSettingsPanel;
 window.glLoadCloudPrintQueue=async function(){

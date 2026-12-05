@@ -2953,8 +2953,10 @@
         rgaState.masterCat = active;
         body = '<section class="panel">' + rgaMastersView() + '</section>';
       }
-      if (['Printer', 'PDF Templates', 'Account'].includes(active) && typeof window.glRefreshOnlinePrintersPanel === 'function') {
-        setTimeout(() => window.glRefreshOnlinePrintersPanel(false), 60);
+      if (active === 'Printer' && typeof window.glRefreshOnlinePrintersPanel === 'function') {
+        if (!window._glLastPrinterScanAt || (Date.now() - window._glLastPrinterScanAt) >= 60000) {
+          setTimeout(() => window.glRefreshOnlinePrintersPanel(false), 60);
+        }
       }
       return header('Settings · ' + (rgaState.settingsLabel || active), '')
         + '<div class="gl-set-shell">'
