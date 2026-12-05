@@ -106,7 +106,7 @@
   async function listLocalPrinters(fresh = false, scanLan = true) {
     if (isMobileDevice()) return null;
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), scanLan ? 5500 : 2500);
+    const timer = setTimeout(() => ctl.abort(), scanLan ? 9000 : 3000);
     try {
       const qs = '?scanLan=' + (scanLan ? '1' : '0') + (fresh ? '&fresh=1' : '');
       const res = await fetch(HELPER + '/printers' + qs, { cache: 'no-store', signal: ctl.signal });
