@@ -468,6 +468,7 @@ window.glOnlinePrintersCardHtml = function () {
   return '<fieldset class="pdf-thermal-settings" id="glOnlinePrintersCard">'
     + '<legend>🖨 Live Connected Printers (LAN / Ethernet · USB · Wi-Fi · Bluetooth)</legend>'
     + '<p class="hint">Auto-discovers printers on your <b>LAN / Wi-Fi network (Port 9100)</b> AND USB/Bluetooth printers — no USB cable or Windows driver port needed! Turn ON any online printer and choose which documents print on it.</p>'
+    + '<div id="glOnlineHelperBanner" style="margin:6px 0 8px"></div>'
     + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
     + '<button type="button" class="primary" onclick="glRefreshOnlinePrintersPanel(true)">↻ Scan USB &amp; LAN Printers</button>'
     + '<small id="glOnlinePrintersMeta" class="muted"></small>'
@@ -484,19 +485,23 @@ window.glOnlinePrintersCardHtml = function () {
 window.glRefreshOnlinePrintersPanel = async function (manual = false) {
   const listEl = document.getElementById('glOnlinePrintersList');
   const metaEl = document.getElementById('glOnlinePrintersMeta');
+  const bannerEl = document.getElementById('glOnlineHelperBanner');
   if (metaEl) metaEl.textContent = 'Scanning local LAN (Port 9100) + USB / Wi-Fi / Bluetooth printers…';
   const info = await window.goldleafDirectPrint?.listPrinters?.(manual, true);
   if (info && Array.isArray(info.details)) {
     window._glLastDetectedPrinters = info.details;
     const lanCnt = info.details.filter(p => p.isLan && p.online).length;
     const usbCnt = info.details.filter(p => !p.isLan && p.online && p.connectionType !== 'Virtual').length;
-    if (metaEl) {
-      metaEl.textContent = info.lanSupport
-        ? ('Found ' + lanCnt + ' online LAN printer(s) + ' + usbCnt + ' online USB/local printer(s).')
-        : ('Found ' + usbCnt + ' local printer(s). Update Print Helper to v2.36.0 for automatic LAN Port 9100 detection!');
+    if (info.lanSupport) {
+      if (bannerEl) bannerEl.innerHTML = '<div style="padding:8px 11px;border-radius:9px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-size:12px;font-weight:700">🟢 USB + LAN Print Helper v' + esc(info.version || '2.36.0') + ' Active — Detecting LAN (Port 9100) &amp; USB printers live on this network.</div>';
+      if (metaEl) metaEl.textContent = 'Found ' + lanCnt + ' online LAN printer(s) + ' + usbCnt + ' online USB/local printer(s).';
+    } else {
+      if (bannerEl) bannerEl.innerHTML = '<div style="padding:9px 11px;border-radius:9px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;font-size:12px"><div style="font-weight:800;margin-bottom:5px">🟠 Older Print Helper detected (v' + esc(info.version || '2.34.0') + ') — Update to v2.36.0 to see LAN Printers ONLINE!</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:7px;text-decoration:none;font-size:12px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.36.0" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download USB+LAN Helper (v2.36.0)</a><button type="button" style="padding:5px 10px;font-size:12px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R 1-Line Update</button></div></div>';
+      if (metaEl) metaEl.textContent = 'Found ' + usbCnt + ' local printer(s). Update Helper to v2.36.0 for automatic LAN detection.';
     }
   } else {
-    if (metaEl) metaEl.textContent = manual ? 'Local Print Helper not running on this device — showing cloud-saved printer routes.' : 'Showing saved shop printer routes (click Scan on a PC running the v2.36.0 Helper to auto-detect LAN & USB printers).';
+    if (bannerEl) bannerEl.innerHTML = '<div style="padding:9px 11px;border-radius:9px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;font-size:12px"><div style="font-weight:800;margin-bottom:5px">🔴 Local USB + LAN Print Helper is NOT running on this laptop — start it once to detect LAN (Port 9100) printers as 🟢 ONLINE!</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:7px;text-decoration:none;font-size:12px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.36.0" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download USB+LAN Helper (v2.36.0)</a><button type="button" style="padding:5px 10px;font-size:12px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R 1-Line Setup</button></div></div>';
+    if (metaEl) metaEl.textContent = manual ? 'Helper not running on 127.0.0.1:17655 — install/start it above, then click Scan.' : 'Start the v2.36.0 Helper above to see live LAN & USB Online/Offline status.';
   }
   if (listEl) listEl.innerHTML = glRenderOnlinePrintersRows(window._glLastDetectedPrinters);
 };
