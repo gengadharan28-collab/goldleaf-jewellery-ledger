@@ -140,9 +140,11 @@
     const w = canvas.width, h = canvas.height;
     const image = context.getImageData(0, 0, w, h);
     const pixels = image.data;
+    // High thermal darkness threshold (222) converts every anti-aliased edge of Gross/Less/Net/Wastage/MC
+    // into solid pitch-black #000000 dots matching the Estimation Quick Slip View thickness.
     for (let i = 0; i < pixels.length; i += 4) {
       const luminance = (299 * pixels[i] + 587 * pixels[i + 1] + 114 * pixels[i + 2]) / 1000;
-      const val = luminance < 170 ? 0 : 255;
+      const val = luminance < 222 ? 0 : 255;
       pixels[i] = pixels[i + 1] = pixels[i + 2] = val;
       pixels[i + 3] = 255;
     }
@@ -166,10 +168,11 @@
       + 'html{margin:0!important;padding:0!important;width:' + boxW + 'mm!important;background:#fff!important;}body{margin:0!important;padding:0!important;width:' + boxW + 'mm!important;box-sizing:border-box!important;background:#fff!important;color:#000!important;overflow:hidden!important;}'
       + PDF_DOCUMENT_CSS
       + '.gl-pdf-thermal,.pdf-thermal-ticket,.pdf-thermal-estimate-grid-80{display:block!important;position:relative!important;margin:0!important;width:' + boxW + 'mm!important;max-width:' + boxW + 'mm!important;height:auto!important;padding:0!important;border:' + (sharpEstimate ? '0' : '2px solid #000') + '!important;box-sizing:border-box!important;box-shadow:none!important;background:#fff!important;color:#000!important;overflow:hidden!important;}'
-      + '.gl-pdf,.gl-pdf *{color:#000!important;-webkit-text-fill-color:#000!important;-webkit-text-stroke:0!important;font-weight:400!important;text-rendering:geometricPrecision!important}'
-      + '.grid80-top,.grid80-product-total,.grid80-summary-row.grid80-highlight,.est-plain-head,.est-plain-highlight,.thermal-items-head,.thermal-total-highlight{border-top-width:1.5px!important;border-bottom-width:1.5px!important;border-color:#000!important}'
-      + '.grid80-meta,.grid80-plain-item,.grid80-sec-label,.est-plain-item,.est-plain-section{border-color:#000!important;border-width:1px!important}'
-      + (sharpEstimate ? '.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span{font-family:monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:400!important;-webkit-text-stroke:0!important;text-shadow:none!important;text-rendering:geometricPrecision!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}' : '')
+      + '.gl-pdf,.gl-pdf *{color:#000!important;-webkit-text-fill-color:#000!important;font-weight:700!important;-webkit-text-stroke:0.25px #000!important;text-rendering:geometricPrecision!important}'
+      + '.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.grid80-top strong,.grid80-plain-head,.grid80-plain-sub,.grid80-product-total,.grid80-summary-row.grid80-highlight,.est-plain-head,.est-plain-highlight,.thermal-total-highlight{font-weight:900!important;-webkit-text-stroke:0.45px #000!important}'
+      + '.grid80-top,.grid80-product-total,.grid80-summary-row.grid80-highlight,.est-plain-head,.est-plain-highlight,.thermal-items-head,.thermal-total-highlight{border-top-width:1.8px!important;border-bottom-width:1.8px!important;border-color:#000!important}'
+      + '.grid80-meta,.grid80-plain-item,.grid80-sec-label,.est-plain-item,.est-plain-section{border-color:#000!important;border-width:1.4px!important}'
+      + (sharpEstimate ? '.gl-pdf,.gl-pdf *,.gl-pdf small,.gl-pdf span,.gl-pdf td{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:700!important;-webkit-text-stroke:0.28px #000!important;text-shadow:none!important;text-rendering:geometricPrecision!important;background-color:transparent!important}.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.grid80-top strong,.grid80-plain-head,.grid80-plain-sub,.grid80-product-total,.grid80-summary-row.grid80-highlight{font-weight:900!important;-webkit-text-stroke:0.48px #000!important}.gl-pdf{background-color:#fff!important}' : '')
       + '</style></head><body>' + pdfDocument(model, cfg, template) + '</body></html>');
     doc.close();
     try {

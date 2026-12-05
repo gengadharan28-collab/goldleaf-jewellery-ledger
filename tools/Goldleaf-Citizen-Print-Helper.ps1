@@ -59,25 +59,32 @@ public static class GoldleafRawPrinter {
 }
 public static class GoldleafDriverPrinter {
   static Bitmap ToSharpMonochrome(Image source) {
-    Bitmap bitmap=new Bitmap(source.Width,source.Height,PixelFormat.Format24bppRgb);
+    // Scale cleanly to native 203-DPI Citizen CT-D150 print head dot width (544 dots = 68mm @ 203 DPI)
+    // BEFORE thresholding so thin Gross/Less/Net/Wastage/MC strokes stay thick, crisp & pitch-black.
+    const int targetW = 544;
+    int targetH = Math.Max(1, (int)Math.Ceiling(source.Height * (targetW / (double)Math.Max(1, source.Width))));
+    Bitmap bitmap=new Bitmap(targetW,targetH,PixelFormat.Format24bppRgb);
+    bitmap.SetResolution(203f, 203f);
     using(Graphics graphics=Graphics.FromImage(bitmap)) {
       graphics.Clear(Color.White);
-      graphics.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+      graphics.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
       graphics.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
-      graphics.DrawImage(source,0,0,source.Width,source.Height);
+      graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.HighQuality;
+      graphics.DrawImage(source,0,0,targetW,targetH);
     }
     Rectangle rect=new Rectangle(0,0,bitmap.Width,bitmap.Height);
     BitmapData data=bitmap.LockBits(rect,ImageLockMode.ReadWrite,PixelFormat.Format24bppRgb);
     try {
-      int length=Math.Abs(data.Stride)*bitmap.Height;
+      int stride=Math.Abs(data.Stride);
+      int length=stride*bitmap.Height;
       byte[] pixels=new byte[length];
       Marshal.Copy(data.Scan0,pixels,0,length);
       for(int y=0;y<bitmap.Height;y++) {
-        int row=y*Math.Abs(data.Stride);
+        int row=y*stride;
         for(int x=0;x<bitmap.Width;x++) {
           int i=row+x*3;
           int luma=(pixels[i]*114+pixels[i+1]*587+pixels[i+2]*299)/1000;
-          byte value=(byte)(luma<210?0:255);
+          byte value=(byte)(luma<232?0:255);
           pixels[i]=pixels[i+1]=pixels[i+2]=value;
         }
       }
@@ -109,6 +116,8 @@ public static class GoldleafDriverPrinter {
       doc.OriginAtMargins=false;
       int left=(paperWidth-imageWidth)/2;
       doc.PrintPage+=(sender,e)=>{
+        e.Graphics.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+        e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.None;
         e.Graphics.DrawImage(image,left,0,imageWidth,imageHeight);
         e.HasMorePages=false;
       };
@@ -379,21 +388,21 @@ try{while($true){
     while(($data.Length-$bodyStart)-lt$contentLength){$n=$stream.Read($buffer,0,$buffer.Length);if($n-le 0){break};$old=$data.Length;[Array]::Resize([ref]$data,$old+$n);[Array]::Copy($buffer,0,$data,$old,$n)}
     if($method-eq'OPTIONS'){Send-Response $stream;continue};
     if($method-eq'GET'-and$path-eq'/health'){
-      Send-Response $stream 200 '{"ok":true,"version":"2.33.0","service":"Goldleaf Citizen & Universal Print Bridge"}';continue
+      Send-Response $stream 200 '{"ok":true,"version":"2.34.0","service":"Goldleaf Citizen & Universal Print Bridge"}';continue
     }
     if($method-eq'GET'-and$path-like'/status*'){
       $qPrinter='CITIZEN CT-D150'
       if($path -match '[?&]printer=([^&]+)'){$qPrinter=[Net.WebUtility]::UrlDecode($Matches[1])}
       $freshFlag = ($path -match '[?&]fresh=1')
       $h = Get-PrinterHealth $qPrinter -Fresh:$freshFlag
-      Send-Response $stream 200 (@{ok=$true;version='2.33.0';printer=$qPrinter;found=$h.found;online=$h.online;offline=$h.offline;port=$h.port;connectionType=$h.connectionType;jobCount=$h.jobCount;warning=$h.warning}|ConvertTo-Json -Compress);continue
+      Send-Response $stream 200 (@{ok=$true;version='2.34.0';printer=$qPrinter;found=$h.found;online=$h.online;offline=$h.offline;port=$h.port;connectionType=$h.connectionType;jobCount=$h.jobCount;warning=$h.warning}|ConvertTo-Json -Compress);continue
     }
     if($method-eq'GET'-and$path-eq'/printers'){
       $printers=@([System.Drawing.Printing.PrinterSettings]::InstalledPrinters)
       $details=@(Get-AllPrinterDetails)
       $defDoc=New-Object Drawing.Printing.PrintDocument
       $defName=try{$defDoc.PrinterSettings.PrinterName}catch{''}finally{$defDoc.Dispose()}
-      Send-Response $stream 200 (@{ok=$true;version='2.33.0';printers=$printers;details=$details;defaultPrinter=$defName}|ConvertTo-Json -Compress);continue
+      Send-Response $stream 200 (@{ok=$true;version='2.34.0';printers=$printers;details=$details;defaultPrinter=$defName}|ConvertTo-Json -Compress);continue
     }
     if($method-eq'POST'-and$path-eq'/print-form'){
       $body=[Text.Encoding]::UTF8.GetString($data,$bodyStart,$contentLength);$fields=@{}
