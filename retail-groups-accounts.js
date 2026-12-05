@@ -2207,6 +2207,7 @@
             residentKey: 'discouraged',
             requireResidentKey: false
           },
+          hints: ['client-device'],
           timeout: 60000,
           attestation: 'none'
         }
@@ -2248,6 +2249,7 @@
           rpId: location.hostname || 'localhost',
           allowCredentials: [{ id: rgaB64ToBuf(st.credId), type: 'public-key', transports: ['internal'] }],
           userVerification: 'required',
+          hints: ['client-device'],
           timeout: 60000
         }
       });
@@ -2295,6 +2297,7 @@
           rpId: location.hostname || 'localhost',
           allowCredentials: [{ id: rgaB64ToBuf(st.credId), type: 'public-key', transports: ['internal'] }],
           userVerification: 'required',
+          hints: ['client-device'],
           timeout: 60000
         }
       });
@@ -2322,24 +2325,19 @@
     if (document.getElementById('glPinLockOverlay')) return;
     const shopTitle = (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || db?.shopName || 'Goldleaf ERP';
     const bioSt = window.rgaBioStatus();
-    const isMob = /Android|iPhone|iPad|Mobile|GoldleafAPK/i.test(navigator.userAgent || '');
-    const bioBtnLabel = isMob ? '👆 Unlock with Fingerprint' : '👆 Unlock with Fingerprint / Windows Hello';
     const dotsPlaceholder = '•'.repeat(Math.max(4, expectedPin.length));
     const ov = document.createElement('div');
     ov.id = 'glPinLockOverlay';
-    ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(11,26,19,0.94);backdrop-filter:blur(10px);display:grid;place-items:center;padding:16px';
-    ov.innerHTML = '<form id="glPinUnlockForm" style="background:var(--white,#fff);color:var(--ink,#1e2421);padding:24px 22px;border-radius:18px;border:1.5px solid rgba(212,175,55,0.55);width:min(360px,100%);text-align:center;box-shadow:0 24px 64px rgba(0,0,0,.52)">'
-      + '<div style="width:52px;height:52px;margin:0 auto 10px;border-radius:50%;background:linear-gradient(135deg,#0f3d28,#196846);color:#f4cf72;display:grid;place-items:center;font-size:24px;box-shadow:0 6px 18px rgba(15,61,40,.35)">🔒</div>'
-      + '<h2 style="margin:0 0 3px;font-size:18px;font-weight:800">Screen Locked</h2>'
-      + '<div style="font-size:12.5px;font-weight:700;color:#0f4c32;margin-bottom:12px">' + esc(shopTitle) + '</div>'
-      + (bioSt.enabled
-        ? '<button type="button" id="glBioUnlockBtn" onclick="rgaUnlockWithBiometric(false)" style="width:100%;min-height:46px;margin-bottom:12px;border-radius:11px;font-size:13.5px;font-weight:800;background:linear-gradient(135deg,#0f4c32,#196846);color:#fff;border:1.5px solid #d4af37;box-shadow:0 6px 16px rgba(15,76,50,.28);cursor:pointer">' + bioBtnLabel + '</button>'
-          + '<div class="muted" style="font-size:11px;margin-bottom:8px">— or enter ' + expectedPin.length + '-digit PIN (opens automatically) —</div>'
-        : '<p class="muted" style="margin:0 0 12px;font-size:12.5px">Enter your ' + expectedPin.length + '-digit PIN to unlock automatically</p>')
-      + '<input name="pin" type="password" inputmode="numeric" maxlength="' + Math.max(6, expectedPin.length) + '" autocomplete="off" required placeholder="' + dotsPlaceholder + '" style="width:100%;box-sizing:border-box;text-align:center;font-size:24px;letter-spacing:10px;padding:11px;border:1.5px solid #d4af37;border-radius:11px;margin-bottom:8px">'
-      + '<div id="glPinLockErr" style="color:#dc2626;font-size:12px;font-weight:650;min-height:17px;margin-bottom:8px"></div>'
-      + '<button type="submit" class="primary" style="width:100%;min-height:42px;border-radius:10px;font-weight:800;background:linear-gradient(135deg,#0f4c32,#196846);color:#fff;border:0">🔓 Unlock Screen</button>'
-      + '<button type="button" onclick="try{localStorage.removeItem(\'' + rgaPinLockedKey().replace(/'/g, "\\'") + '\');}catch(_){}document.getElementById(\'glPinLockOverlay\')?.remove();window.platformSignOut&&platformSignOut();" style="margin-top:9px;width:100%;min-height:36px;border-radius:9px;font-size:12px;background:transparent;border:1px solid var(--line,#d6cfc0);color:var(--muted,#64748b)">↪ Sign Out Instead</button>'
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(11,26,19,0.95);backdrop-filter:blur(12px);display:grid;place-items:center;padding:16px';
+    ov.innerHTML = '<form id="glPinUnlockForm" style="background:var(--white,#ffffff);color:var(--ink,#1e2421);padding:26px 22px 20px;border-radius:20px;border:2px solid #d4af37;width:min(350px,100%);text-align:center;box-shadow:0 26px 70px rgba(0,0,0,.58)">'
+      + '<div id="glLockEmblem" title="' + (bioSt.enabled ? 'Touch Fingerprint sensor' : 'Screen Locked') + '" style="width:54px;height:54px;margin:0 auto 14px;border-radius:50%;background:linear-gradient(135deg,#0f3d28,#196846);color:#f4cf72;display:grid;place-items:center;font-size:24px;border:1.5px solid #d4af37;box-shadow:0 8px 22px rgba(15,61,40,.38);cursor:' + (bioSt.enabled ? 'pointer' : 'default') + '">🔒</div>'
+      + '<div style="margin:0 0 18px;padding:11px 14px;border-radius:13px;background:linear-gradient(135deg,#0f3524 0%,#184d35 65%,#1f6144 100%);border:1.5px solid #d4af37;box-shadow:0 8px 20px rgba(15,53,36,.26)">'
+      + '<div style="font-size:17.5px;font-weight:900;letter-spacing:.4px;color:#fdf2d0;text-transform:uppercase;line-height:1.25">' + esc(shopTitle) + '</div>'
+      + '</div>'
+      + '<div style="font-size:12px;font-weight:750;color:#0f4c32;margin-bottom:8px;letter-spacing:.3px">Enter ' + expectedPin.length + '-Digit PIN</div>'
+      + '<input name="pin" type="password" inputmode="numeric" maxlength="' + Math.max(6, expectedPin.length) + '" autocomplete="off" required placeholder="' + dotsPlaceholder + '" style="width:100%;box-sizing:border-box;text-align:center;font-size:26px;font-weight:800;letter-spacing:12px;padding:12px 10px;border:2px solid #d4af37;border-radius:12px;background:#fffdf7;color:#14251d;box-shadow:0 0 0 4px rgba(212,175,55,.16);margin-bottom:8px;outline:none">'
+      + '<div id="glPinLockErr" style="color:#dc2626;font-size:12px;font-weight:650;min-height:18px;margin-bottom:6px"></div>'
+      + '<button type="button" onclick="try{localStorage.removeItem(\'' + rgaPinLockedKey().replace(/'/g, "\\'") + '\');}catch(_){}document.getElementById(\'glPinLockOverlay\')?.remove();window.platformSignOut&&platformSignOut();" style="margin-top:4px;width:100%;min-height:36px;border-radius:9px;font-size:12px;font-weight:650;background:transparent;border:1px solid var(--line,#dfd5c3);color:var(--muted,#64748b);cursor:pointer">↪ Sign Out</button>'
       + '</form>';
     document.body.appendChild(ov);
     const form = ov.querySelector('#glPinUnlockForm');
@@ -2362,13 +2360,25 @@
       }
       return false;
     };
-    setTimeout(() => {
-      if (bioSt.enabled) {
+    if (bioSt.enabled) {
+      let bioGestureArmed = true;
+      setTimeout(() => {
+        window.rgaUnlockWithBiometric(true).then((ok) => {
+          if (ok) bioGestureArmed = false;
+        });
+      }, 120);
+      ov.addEventListener('pointerdown', (ev) => {
+        if (!bioGestureArmed) return;
+        if (ev.target === pinInput || ev.target.closest?.('button')) return;
+        bioGestureArmed = false;
         window.rgaUnlockWithBiometric(true);
-      } else {
-        pinInput?.focus();
-      }
-    }, 240);
+      });
+      ov.querySelector('#glLockEmblem')?.addEventListener('click', () => {
+        window.rgaUnlockWithBiometric(false);
+      });
+    } else {
+      setTimeout(() => pinInput?.focus(), 140);
+    }
     pinInput.addEventListener('input', () => {
       errEl.textContent = '';
       const clean = String(pinInput.value || '').replace(/\D+/g, '');
