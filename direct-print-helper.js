@@ -424,10 +424,10 @@
       }
 
       const { data, error } = await client.from('goldleaf_print_jobs')
-        .select('id,printer,image_data_url,width_mm')
+        .select('id,printer,image_data_url,width_mm,created_at')
         .eq('shop_id', shopId)
         .eq('status', 'pending')
-        .order('created_at', { ascending: true })
+        .order('created_at', { ascending: false })
         .limit(5);
       if (error) {
         if (manual) notify('Print queue error: ' + error.message, { forceModal: true, tone: 'danger' });
@@ -439,8 +439,16 @@
       }
 
       const driverProf = cfgR.thermalDriverProfile || cfgW.thermalDriverProfile || 'auto';
+      const nowMs = Date.now();
       for (const job of data) {
         if (hasClaimedJobLocally(job.id)) continue;
+        // Skip & auto-expire stale orphaned jobs older than 15 minutes so old backlog never floods the printer
+        const ageMs = job.created_at ? (nowMs - Date.parse(job.created_at)) : 0;
+        if (!manual && ageMs > 15 * 60 * 1000) {
+          markJobClaimedLocally(job.id);
+          await client.from('goldleaf_print_jobs').update({ status: 'error', error_message: 'Expired (>15 min in queue)' }).eq('id', job.id);
+          continue;
+        }
         markJobClaimedLocally(job.id);
         const pName = job.printer || shopPrinter;
         try {
@@ -449,7 +457,6 @@
             // Printer went offline -> leave status='pending' for online laptop!
             break;
           }
-          // Proven plain UPDATE (identical to working v2.24.0 — zero RLS .select() trap!)
           await client.from('goldleaf_print_jobs').update({ status: 'printed', printed_at: new Date().toISOString() }).eq('id', job.id);
           if (!res?.duplicateSkipped) notify('Printed remote job on ' + pName);
         } catch (jobErr) {
@@ -468,10 +475,26 @@
   window.addEventListener('goldleaf-v2-ready', () => setTimeout(() => pollRemotePrintJobs(false), 700));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pollRemotePrintJobs(false); });
 
+  async function listRecentCloudJobs(limit = 8) {
+    const shopId = (typeof goldleafContext !== 'undefined' ? goldleafContext?.shop_id : window.goldleafContext?.shop_id) || (typeof session !== 'undefined' ? session?.user?.id : null);
+    if (typeof client === 'undefined' || !client || !shopId) return { data: [], error: 'Not signed in' };
+    try {
+      const { data, error } = await client.from('goldleaf_print_jobs')
+        .select('id,printer,width_mm,status,error_message,created_at,printed_at')
+        .eq('shop_id', shopId)
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      return { data: Array.isArray(data) ? data : [], error: error ? error.message : null };
+    } catch (e) {
+      return { data: [], error: String(e?.message || e) };
+    }
+  }
+
   window.goldleafDirectPrint = {
     health: helperReady,
     status: helperPrinterStatus,
     listPrinters: listLocalPrinters,
+    listRecentCloudJobs,
     print: directPrint,
     pollRemote: pollRemotePrintJobs,
     connectBluetooth: connectBluetoothPrinter,

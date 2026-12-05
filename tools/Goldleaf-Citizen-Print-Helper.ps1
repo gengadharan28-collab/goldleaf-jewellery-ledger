@@ -264,9 +264,6 @@ function Get-PrinterHealth([string]$Printer, [switch]$Fresh) {
     $connType = Get-ConnectionType $port
     $stateInt = [int]$p.PrinterState
     $isOff = [bool]$p.WorkOffline -or ($p.PrinterStatus -eq 7) -or (($stateInt -band 128) -ne 0) -or ($p.DetectedErrorState -in @(4,5,6,7,8,9,10,11))
-    if (-not $isOff -and $connType -eq 'USB') {
-      if (-not (Test-UsbPrinterConnected $Printer)) { $isOff = $true }
-    }
     $jobs = 0
     try { $jobs = @(Get-PrintJob -PrinterName $Printer -ErrorAction SilentlyContinue).Count } catch {}
     $warn = ''

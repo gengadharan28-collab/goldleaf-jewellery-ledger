@@ -216,12 +216,14 @@ function pdfSettingsPanel(){
         +'<button type="button" onclick="window.glCheckLivePrinterStatus&&glCheckLivePrinterStatus()">🩺 Check This PC Printer Status</button>'
         +'<button type="button" onclick="window.goldleafDirectPrint?.connectBluetooth?.()">📶 Pair Bluetooth Printer</button>'
         +'<button type="button" onclick="window.goldleafDirectPrint?.pollRemote?.(true)">↻ Check Cloud Print Queue</button>'
-        +'</div><p class="hint" id="glLiveBridgeStatus" style="margin:6px 0 0;font-weight:600"></p></div>'
+        +'<button type="button" onclick="window.glLoadCloudPrintQueue&&glLoadCloudPrintQueue()">📋 View Recent Cloud Jobs</button>'
+        +'</div><p class="hint" id="glLiveBridgeStatus" style="margin:6px 0 0;font-weight:600"></p><div id="glCloudQueueBox" style="margin-top:6px"></div></div>'
       : '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">'
         +'<button type="button" onclick="window.glCheckLivePrinterStatus&&glCheckLivePrinterStatus()">🩺 Check This PC Printer Status</button>'
         +'<button type="button" onclick="window.goldleafDirectPrint?.connectBluetooth?.()">📶 Pair Bluetooth Printer</button>'
         +'<button type="button" onclick="window.goldleafDirectPrint?.pollRemote?.(true)">↻ Check Cloud Print Queue</button>'
-        +'</div><p class="hint" id="glLiveBridgeStatus" style="margin:6px 0 0;font-weight:600"></p>')
+        +'<button type="button" onclick="window.glLoadCloudPrintQueue&&glLoadCloudPrintQueue()">📋 View Recent Cloud Jobs</button>'
+        +'</div><p class="hint" id="glLiveBridgeStatus" style="margin:6px 0 0;font-weight:600"></p><div id="glCloudQueueBox" style="margin-top:6px"></div>')
     +'</fieldset>'
     +(retail?'<fieldset class="pdf-thermal-settings">'
       +'<legend>Old Gold Pure Rate Source</legend>'
@@ -371,6 +373,18 @@ window.glCheckLivePrinterStatus=async function(){
   const msg='🟠 Helper Running, but '+printer+' is OFFLINE on this PC ('+(st.connectionType||'USB')+(st.port?' · '+st.port:'')+', '+st.jobCount+' queued). This PC will NOT steal jobs — prints will automatically forward to the laptop where '+printer+' IS online.';
   if(el)el.textContent=msg;
   return say(msg,{forceModal:true,tone:'danger',title:'Printer Offline on This PC'});
+};
+window.glLoadCloudPrintQueue=async function(){
+  const box=document.getElementById('glCloudQueueBox');
+  if(!box)return;
+  box.innerHTML='<small class="muted">Loading recent cloud print jobs…</small>';
+  const res=await window.goldleafDirectPrint?.listRecentCloudJobs?.(8);
+  if(!res||res.error){box.innerHTML='<small style="color:#a23b32">Could not load queue: '+esc(res?.error||'unavailable')+'</small>';return;}
+  if(!res.data.length){box.innerHTML='<small class="muted">No recent cloud print jobs found.</small>';return;}
+  const fmtT=iso=>iso?new Date(iso).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
+  box.innerHTML='<div style="overflow-x:auto;border:1px solid var(--line,#dcd5c5);border-radius:8px;background:var(--white,#fff);padding:6px;font-size:11.5px"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left;padding:3px 6px">Time</th><th style="text-align:left;padding:3px 6px">Printer</th><th style="text-align:left;padding:3px 6px">Status</th><th style="text-align:left;padding:3px 6px">Printed / Error</th></tr></thead><tbody>'
+    +res.data.map(j=>'<tr><td style="padding:3px 6px;white-space:nowrap">'+esc(fmtT(j.created_at))+'</td><td style="padding:3px 6px">'+esc(j.printer||'—')+'</td><td style="padding:3px 6px"><b>'+esc(j.status)+'</b></td><td style="padding:3px 6px">'+(j.status==='printed'?esc(fmtT(j.printed_at)):esc(j.error_message||'Waiting for Printer Laptop'))+'</td></tr>').join('')
+    +'</tbody></table></div>';
 };
 window.savePdfSettings=function(event){
   event.preventDefault();const c=pdfReadSettingsForm(),mode=event.target.dataset.mode;
