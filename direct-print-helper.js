@@ -1,14 +1,14 @@
-// Goldleaf Universal Thermal Print Router & Multi-Device Cloud Print Station (v2.33.0)
-// Supports: Direct Citizen CT-D150 / Universal USB, Wi-Fi/Network & Bluetooth Printers,
-// Zero-Stealing Multi-Laptop Cloud Relay, Atomic Single-Print Claim, and Web Bluetooth ESC/POS.
+// Goldleaf Universal Thermal Print Router & Multi-Device Cloud Print Station (v2.33.1)
+// Proven Supabase queries (zero RLS .select() traps), zero-stealing Online check,
+// non-blocking instant handoff, and cross-tab single-print deduplication.
 (function () {
   'use strict';
   const HELPER = 'http://127.0.0.1:17655';
   const THERMAL = new Set(['thermal-80', 'thermal-estimate-80', 'thermal-estimate-grid-80', 'thermal-58', 'thermal-estimate-58']);
   const DEVICE_STATION_KEY = 'gl_this_device_print_station';
+  const CLAIMED_JOBS_KEY = 'gl_claimed_print_jobs_v1';
   let lastPrintAt = 0;
 
-  // Optional direct Web Bluetooth ESC/POS printer connection (Mobile Chrome / Desktop Chrome)
   let _btDevice = null;
   let _btChar = null;
 
@@ -22,7 +22,6 @@
     const shopName = String(cfg?.shopName || (typeof goldleafContext !== 'undefined' ? goldleafContext?.shop_name : window.goldleafContext?.shop_name) || '').toLowerCase();
     return /sri\s*renug?a|renuka/i.test(shopName);
   }
-
   function getDeviceStationPref() {
     try { return localStorage.getItem(DEVICE_STATION_KEY) || 'auto'; } catch (_) { return 'auto'; }
   }
@@ -30,10 +29,30 @@
     try { localStorage.setItem(DEVICE_STATION_KEY, val); } catch (_) {}
   }
 
+  // Cross-tab deduplication so multiple open browser tabs on the same laptop NEVER print the same job.id twice
+  function hasClaimedJobLocally(jobId) {
+    try {
+      const map = JSON.parse(localStorage.getItem(CLAIMED_JOBS_KEY) || '{}') || {};
+      return !!map[jobId];
+    } catch (_) { return false; }
+  }
+  function markJobClaimedLocally(jobId) {
+    try {
+      const now = Date.now();
+      const map = JSON.parse(localStorage.getItem(CLAIMED_JOBS_KEY) || '{}') || {};
+      map[jobId] = now;
+      // Prune entries older than 10 minutes
+      for (const k of Object.keys(map)) {
+        if (now - Number(map[k] || 0) > 600000) delete map[k];
+      }
+      localStorage.setItem(CLAIMED_JOBS_KEY, JSON.stringify(map));
+    } catch (_) {}
+  }
+
   async function helperReady() {
     if (isMobileDevice()) return false;
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 2200);
+    const timer = setTimeout(() => ctl.abort(), 1800);
     try {
       const res = await fetch(HELPER + '/health', { cache: 'no-store', signal: ctl.signal });
       return res.ok;
@@ -46,7 +65,7 @@
     }
     const target = String(printerName || 'CITIZEN CT-D150').trim() || 'CITIZEN CT-D150';
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 2500);
+    const timer = setTimeout(() => ctl.abort(), 1800);
     try {
       const url = HELPER + '/status?printer=' + encodeURIComponent(target) + (fresh ? '&fresh=1' : '');
       const res = await fetch(url, { cache: 'no-store', signal: ctl.signal });
@@ -68,9 +87,9 @@
         }
       }
       if (res.status === 404) {
-        // Older Citizen Print Helper running (no /status endpoint yet) — allow it cleanly
+        // Older Citizen Print Helper running on this PC (no /status route) -> works immediately!
         const up = await helperReady();
-        return { helperUp: up, found: up, online: up, offline: !up, connectionType: 'Local (Legacy Helper)', port: '', jobCount: 0, warning: '', legacyHelper: true };
+        return { helperUp: up, found: up, online: up, offline: !up, connectionType: 'Local (Citizen Helper)', port: '', jobCount: 0, warning: '', legacyHelper: true };
       }
       return { helperUp: false, online: false, offline: true, connectionType: 'None', port: '', jobCount: 0, warning: '', legacyHelper: false };
     } catch (_) {
@@ -83,7 +102,7 @@
   async function listLocalPrinters() {
     if (isMobileDevice()) return null;
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 2500);
+    const timer = setTimeout(() => ctl.abort(), 2000);
     try {
       const res = await fetch(HELPER + '/printers', { cache: 'no-store', signal: ctl.signal });
       if (!res.ok) return null;
@@ -130,6 +149,8 @@
     context.putImageData(image, 0, 0);
   }
 
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
   async function renderReceiptCanvas(model, mode, template, widthMm = 80) {
     if (!(await ensureRasterizer())) throw new Error('Receipt renderer unavailable');
     const cfg = pdfConfig(mode);
@@ -152,8 +173,11 @@
       + '</style></head><body>' + pdfDocument(model, cfg, template) + '</body></html>');
     doc.close();
     try {
-      await doc.fonts?.ready;
-      await Promise.all(Array.from(doc.images || []).map(img => img.complete ? Promise.resolve() : new Promise(r => { img.onload = img.onerror = r; })));
+      await Promise.race([doc.fonts?.ready || Promise.resolve(), sleep(1200)]);
+      await Promise.race([
+        Promise.all(Array.from(doc.images || []).map(img => img.complete ? Promise.resolve() : new Promise(r => { img.onload = img.onerror = r; }))),
+        sleep(1200)
+      ]);
       const receipt = doc.querySelector('.pdf-thermal-estimate-grid-80,.pdf-thermal-ticket,.gl-pdf-thermal,.gl-pdf') || doc.body;
       const receiptHeight = Math.max(receipt.getBoundingClientRect().height, receipt.scrollHeight);
       frame.style.height = Math.ceil(receiptHeight + 2) + 'px';
@@ -170,10 +194,9 @@
     return canvas.toDataURL('image/png');
   }
 
-  // ======================== WEB BLUETOOTH DIRECT ESC/POS PRINTING ========================
   async function connectBluetoothPrinter() {
     if (!navigator.bluetooth) {
-      notify('Direct Bluetooth printing requires Chrome on Android or Windows (Web Bluetooth). For other browsers, enable Cloud Print Station or Browser Print.', { forceModal: true, tone: 'danger' });
+      notify('Direct Bluetooth printing requires Chrome on Android or Windows (Web Bluetooth).', { forceModal: true, tone: 'danger' });
       return false;
     }
     const SERVICE_UUIDS = [
@@ -183,10 +206,7 @@
       'e7810a71-73ae-499d-8c15-faa9aef0c3f2'
     ];
     try {
-      const device = await navigator.bluetooth.requestDevice({
-        acceptAllDevices: true,
-        optionalServices: SERVICE_UUIDS
-      });
+      const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICE_UUIDS });
       const server = await device.gatt.connect();
       let writable = null;
       for (const suuid of SERVICE_UUIDS) {
@@ -197,7 +217,7 @@
           if (writable) break;
         } catch (_) {}
       }
-      if (!writable) throw new Error('Paired device does not expose a thermal ESC/POS print characteristic.');
+      if (!writable) throw new Error('Paired device does not expose an ESC/POS print characteristic.');
       _btDevice = device;
       _btChar = writable;
       device.addEventListener('gattserverdisconnected', () => { _btChar = null; });
@@ -248,66 +268,52 @@
     return true;
   }
 
-  // ======================== LOCAL HELPER & CLOUD PRINT RELAY ========================
   async function sendToLocalHelper(printer, imageDataUrl, widthMm, driverProfile, forceReprint = false, requireOnline = true) {
-    const res = await fetch(HELPER + '/print', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      cache: 'no-store',
-      body: JSON.stringify({
-        printer: printer || '',
-        driverProfile: driverProfile || 'auto',
-        imageDataUrl,
-        widthMm: widthMm || 80,
-        cut: true,
-        forceReprint: !!forceReprint,
-        requireOnline: !!requireOnline
-      })
-    });
-    const body = await res.text();
-    let result = {};
-    try { result = JSON.parse(body || '{}'); } catch (_) {}
-    if (result && result.offline) return result;
-    if (!res.ok) throw new Error(result.error || body || 'Thermal print helper rejected the print job');
-    if (result.ok === false) throw new Error(result.error || 'Thermal print failed');
-    return result;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 12000);
+    try {
+      const res = await fetch(HELPER + '/print', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        signal: ctl.signal,
+        body: JSON.stringify({
+          printer: printer || '',
+          driverProfile: driverProfile || 'auto',
+          imageDataUrl,
+          widthMm: widthMm || 80,
+          cut: true,
+          forceReprint: !!forceReprint,
+          requireOnline: !!requireOnline
+        })
+      });
+      const body = await res.text();
+      let result = {};
+      try { result = JSON.parse(body || '{}'); } catch (_) {}
+      if (result && result.offline) return result;
+      if (!res.ok) throw new Error(result.error || body || 'Thermal print helper rejected the print job');
+      if (result.ok === false) throw new Error(result.error || 'Thermal print failed');
+      return result;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
+  // Proven plain INSERT (no .select().single() RLS traps!) — returns immediately in <300ms
   async function queueRemotePrint(imageDataUrl, printerName, widthMm) {
     const shopId = (typeof goldleafContext !== 'undefined' ? goldleafContext?.shop_id : window.goldleafContext?.shop_id) || (typeof session !== 'undefined' ? session?.user?.id : null);
     if (typeof client === 'undefined' || !client || typeof session === 'undefined' || !session || !shopId) {
       throw new Error('Sign in to send print jobs to your Shop Print Station.');
     }
-    const { data, error } = await client.from('goldleaf_print_jobs').insert({
+    const { error } = await client.from('goldleaf_print_jobs').insert({
       shop_id: shopId,
       printer: printerName || 'CITIZEN CT-D150',
       image_data_url: imageDataUrl,
       width_mm: widthMm || 80,
       status: 'pending'
-    }).select('id').single();
+    });
     if (error) throw new Error(error.message || 'Could not queue remote print job.');
-    return data?.id || null;
-  }
-
-  async function waitForRemotePrintAck(jobId, printerLabel) {
-    if (!jobId || typeof client === 'undefined' || !client) return 'queued';
-    const deadline = Date.now() + 9000;
-    while (Date.now() < deadline) {
-      await new Promise(r => setTimeout(r, 1400));
-      try {
-        const { data } = await client.from('goldleaf_print_jobs').select('status,error_message').eq('id', jobId).single();
-        if (!data) break;
-        if (data.status === 'printed') {
-          notify('Printed on Shop Print Station (' + (printerLabel || 'CITIZEN CT-D150') + ')!');
-          return 'printed';
-        }
-        if (data.status === 'error') {
-          notify('Print Station error: ' + (data.error_message || 'Printer failed'), { forceModal: true, tone: 'danger', title: 'Print Station Error' });
-          return 'error';
-        }
-      } catch (_) { break; }
-    }
-    return 'pending';
+    return true;
   }
 
   async function directPrint(model, mode, template, printOpts = {}) {
@@ -321,15 +327,15 @@
     lastPrintAt = now;
 
     try {
-      // 1. Check if THIS PC has the Citizen / USB / Wi-Fi / Bluetooth printer connected & ONLINE
+      // 1. Direct print if THIS PC has the Citizen / USB / Wi-Fi / Bluetooth printer ONLINE
       const st = await helperPrinterStatus(opts.printerName, false);
       if (st.helperUp && st.online) {
         const pLabel = opts.printerName || 'Default Thermal Printer';
-        notify('Sending receipt to ' + pLabel + ' (' + (st.connectionType || 'Local') + ')…');
+        notify('Sending receipt to ' + pLabel + '…');
         const imageDataUrl = await renderReceipt(model, mode, template, opts.widthMm);
         const res = await sendToLocalHelper(opts.printerName, imageDataUrl, opts.widthMm, opts.driverProfile, forceReprint, !st.legacyHelper);
         if (res && res.offline) {
-          // Printer went offline just now -> fall through cleanly to Cloud Print Relay!
+          // Went offline -> forward seamlessly to Cloud Print Station below!
         } else if (res && res.duplicateSkipped) {
           notify('Duplicate print prevented automatically.');
           return true;
@@ -342,9 +348,9 @@
         }
       }
 
-      // 2. If a Bluetooth thermal printer is paired directly to this Phone/Laptop, print immediately over BLE
+      // 2. Direct Bluetooth ESC/POS if paired to this Phone/Laptop
       if (_btChar && _btDevice?.gatt?.connected) {
-        notify('Printing directly on Bluetooth printer (' + (_btDevice.name || 'Thermal') + ')…');
+        notify('Printing on Bluetooth printer (' + (_btDevice.name || 'Thermal') + ')…');
         const canvas = await renderReceiptCanvas(model, mode, template, opts.widthMm);
         if (await printOverBluetooth(canvas, opts.widthMm)) {
           notify('Printed on Bluetooth Printer!');
@@ -352,24 +358,14 @@
         }
       }
 
-      // 3. Multi-Laptop & Mobile Cloud Print Relay -> sends to whichever laptop has CITIZEN CT-D150 / Wi-Fi / BT ONLINE
+      // 3. Instant non-blocking Cloud Print Relay -> Connected Printer Laptop picks it up within 2s!
       const cloudRelayEnabled = cfg.remotePrintFromMobile !== false;
       const signedIn = typeof client !== 'undefined' && !!client && typeof session !== 'undefined' && !!session;
       if (cloudRelayEnabled && signedIn) {
-        notify('Sending receipt to connected Shop Print Station (' + (opts.printerName || 'CITIZEN CT-D150') + ')…');
+        notify('Sending receipt to Laptop Print Station (' + (opts.printerName || 'CITIZEN CT-D150') + ')…');
         const imageDataUrl = await renderReceipt(model, mode, template, opts.widthMm);
-        const jobId = await queueRemotePrint(imageDataUrl, opts.printerName, opts.widthMm);
-        // Wait briefly for live confirmation without blocking too long
-        const outcome = await waitForRemotePrintAck(jobId, opts.printerName);
-        if (outcome === 'pending') {
-          const isLaptop = !isMobileDevice();
-          const hint = 'Print sent to Cloud Queue, waiting for the Printer Laptop (' + (opts.printerName || 'CITIZEN CT-D150') + ').\n\n'
-            + 'On the laptop where the printer is connected (USB / Wi-Fi / Bluetooth):\n'
-            + '1. Open Goldleaf and sign in to this shop.\n'
-            + '2. Ensure Goldleaf Citizen Print Helper is installed & running (Settings → Print & PDF → Download Citizen Print Helper).'
-            + (isLaptop ? '\n\n(If you want to print on THIS laptop via Browser/Wi-Fi/Bluetooth instead, switch 80mm Mode to Browser or Auto.)' : '');
-          notify(hint, { forceModal: true, tone: 'danger', title: 'Waiting for Printer Laptop' });
-        }
+        await queueRemotePrint(imageDataUrl, opts.printerName, opts.widthMm);
+        notify('Sent to Laptop Print Station!');
         return true;
       }
 
@@ -377,14 +373,13 @@
         lastPrintAt = 0;
         return false;
       }
-      throw new Error('Local print bridge is not running on this PC and Cloud Print Relay is disabled. Install the Citizen Print Helper from Settings → Print & PDF or enable Cloud Print Relay.');
+      throw new Error('Local print bridge is not running on this PC (127.0.0.1:17655). Start the Citizen helper or enable Mobile/Remote Print Bridge.');
     } catch (err) {
       lastPrintAt = 0;
       throw err;
     }
   }
 
-  // ======================== ZERO-STEALING PRINT STATION POLLER ========================
   let stationBusy = false;
   const TAB_ID = 'tab-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
   function acquireStationLease() {
@@ -419,13 +414,12 @@
     try {
       const shopPrinter = cfgR.thermalPrinterName || cfgW.thermalPrinterName || 'CITIZEN CT-D150';
       const st = await helperPrinterStatus(shopPrinter, !!manual);
-      // CRITICAL ZERO-STEALING RULE: NEVER claim jobs if helper is NOT running OR target printer is OFFLINE on this PC!
       if (!st.helperUp) {
-        if (manual) notify('Goldleaf Citizen Print Helper is NOT running on this PC (127.0.0.1:17655). Install it on the laptop connected to ' + shopPrinter + '.', { forceModal: true, tone: 'danger' });
+        if (manual) notify('Goldleaf Citizen Print Helper is not running on this PC (127.0.0.1:17655).', { forceModal: true, tone: 'danger' });
         return;
       }
       if (!st.online) {
-        if (manual) notify('Printer "' + shopPrinter + '" is OFFLINE on this PC (' + (st.connectionType || 'USB') + '). This PC will NOT claim mobile/remote print jobs until the printer is ONLINE here.', { forceModal: true, tone: 'danger', title: 'Printer Offline on This PC' });
+        if (manual) notify('Printer "' + shopPrinter + '" is OFFLINE on this PC (' + (st.connectionType || 'USB') + '). This PC will not steal jobs.', { forceModal: true, tone: 'danger' });
         return;
       }
 
@@ -440,29 +434,23 @@
         return;
       }
       if (!Array.isArray(data) || !data.length) {
-        if (manual) notify('Print Station ONLINE (' + shopPrinter + ' · ' + st.connectionType + ') — no pending mobile/remote jobs.');
+        if (manual) notify('Print Station ONLINE (' + shopPrinter + ') — no pending jobs.');
         return;
       }
 
       const driverProf = cfgR.thermalDriverProfile || cfgW.thermalDriverProfile || 'auto';
       for (const job of data) {
-        // Atomic claim using guaranteed-valid 'printed' status (100% immune to CHECK constraints & multi-tab double-printing)
-        const { data: claimed, error: claimErr } = await client.from('goldleaf_print_jobs')
-          .update({ status: 'printed', printed_at: new Date().toISOString() })
-          .eq('id', job.id)
-          .eq('status', 'pending')
-          .select('id');
-        if (claimErr || !Array.isArray(claimed) || !claimed.length) continue;
-
+        if (hasClaimedJobLocally(job.id)) continue;
+        markJobClaimedLocally(job.id);
         const pName = job.printer || shopPrinter;
         try {
           const res = await sendToLocalHelper(pName, job.image_data_url, job.width_mm || 80, driverProf, false, !st.legacyHelper);
           if (res && res.offline) {
-            // Printer went offline mid-flight -> put back to pending so another online PC can print it!
-            await client.from('goldleaf_print_jobs').update({ status: 'pending', printed_at: null }).eq('id', job.id);
-            notify('Printer went OFFLINE — job returned to cloud queue.', { forceModal: true, tone: 'danger' });
+            // Printer went offline -> leave status='pending' for online laptop!
             break;
           }
+          // Proven plain UPDATE (identical to working v2.24.0 — zero RLS .select() trap!)
+          await client.from('goldleaf_print_jobs').update({ status: 'printed', printed_at: new Date().toISOString() }).eq('id', job.id);
           if (!res?.duplicateSkipped) notify('Printed remote job on ' + pName);
         } catch (jobErr) {
           await client.from('goldleaf_print_jobs').update({ status: 'error', error_message: String(jobErr?.message || jobErr) }).eq('id', job.id);

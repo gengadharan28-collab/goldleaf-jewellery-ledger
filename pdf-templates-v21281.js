@@ -963,7 +963,7 @@ function pdfLedgerModel(type,template){
 }
 
 let pdfActiveDocPreview = null;
-let _glPrintInFlight = false;
+let _glPrintInFlightAt = 0;
 
 function glPrintedHistoryMap() {
   try { return JSON.parse(sessionStorage.getItem('gl_printed_docs_v1') || '{}') || {}; }
@@ -1007,8 +1007,8 @@ function glMarkDocumentPrinted(key) {
 }
 
 async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=false,options={}){
-  if(_glPrintInFlight){
-    return say('A print job is already being sent. Please wait a moment…');
+  if(_glPrintInFlightAt && (Date.now() - _glPrintInFlightAt) < 6000){
+    return;
   }
   const c=pdfConfig(mode);
   const isEstimate = model.kind==='estimate' || String(model.title||'').includes('ESTIMATION') || String(model.title||'').includes('QUOTATION');
@@ -1025,14 +1025,14 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
   const isGrid80 = template === 'thermal-estimate-grid-80';
   const thermalWidth = isThermal80 ? 80 : (isThermal58 ? 58 : 0);
 
-  // Route 80mm / 58mm thermal receipts per shop Admin configuration:
-  // Option B (helper / bridge) handles CT-D150 or any Windows thermal printer directly;
-  // Option A (browser) falls back cleanly to exact end-to-end 80mm / 58mm monochrome iframe print.
-  _glPrintInFlight = true;
+  // Route 80mm / 58mm thermal receipts per device role & shop Admin configuration:
+  // On a 'printer-host' laptop without Helper running yet, falls back cleanly to Browser 80mm print immediately!
+  _glPrintInFlightAt = Date.now();
   try {
   if(thermalWidth){
     const wantHelper=c.thermalPrintMode==='helper';
     const wantBrowser=c.thermalPrintMode==='browser';
+    const deviceRole = window.goldleafDirectPrint?.getDeviceRole?.() || 'auto';
     if(!wantBrowser && window.goldleafDirectPrint && typeof window.goldleafDirectPrint.print==='function'){
       try{
         if(await window.goldleafDirectPrint.print(model,mode,template,{ forceReprint, docKey: docPrintKey })){
@@ -1041,13 +1041,14 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
         }
       }catch(err){
         console.warn('Thermal direct print unavailable.',err);
-        if(wantHelper){
+        // On a Printer Host laptop, ALWAYS fall back cleanly to local Browser 80mm print instead of dead-ending!
+        if(wantHelper && deviceRole !== 'printer-host'){
           const helperError=String(err&&err.message||err||'Unknown print error');
           return say('Print bridge error: '+helperError,{forceModal:true,tone:'danger'});
         }
       }
     }
-    if(wantHelper) return say('Local print bridge did not respond. Start helper or switch Thermal Mode to Auto / Browser.',{forceModal:true,tone:'danger'});
+    if(wantHelper && deviceRole !== 'printer-host') return say('Local print bridge did not respond. Start helper or switch Thermal Mode to Auto / Browser.',{forceModal:true,tone:'danger'});
   }
 
   let pageSize = 'A4 portrait';
@@ -1140,7 +1141,7 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
     window.print();
   }
   } finally {
-    _glPrintInFlight = false;
+    _glPrintInFlightAt = 0;
   }
 }
 
