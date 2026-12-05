@@ -1,4 +1,4 @@
-// Goldleaf Universal Thermal Print Router & Multi-Device Cloud Print Station (v2.38.5)
+// Goldleaf Universal Thermal Print Router & Multi-Device Cloud Print Station (v2.38.6)
 // Supports Direct LAN/Ethernet Port 9100 (auto-discovery + raw ESC/POS), USB, Wi-Fi, Bluetooth,
 // proven Supabase queries (zero RLS .select() traps), zero-stealing Online check,
 // non-blocking instant handoff, and cross-tab single-print deduplication.
@@ -14,7 +14,7 @@
   let _btChar = null;
 
   function notify(message, opts) {
-    if (typeof window.say === 'function') window.say(message, opts);
+    if (typeof window.say === 'function') window.say(message, Object.assign({ category: 'print', icon: '🖨️' }, opts || {}));
   }
   function isMobileDevice() {
     return /Android|iPhone|iPad|iPod|Mobile|GoldleafAPK/i.test(navigator.userAgent || '');

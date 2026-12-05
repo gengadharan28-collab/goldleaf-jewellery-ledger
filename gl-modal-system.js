@@ -54,8 +54,11 @@
       html[data-theme="dark"] .gl-ann-panel{background:#1f2723;color:#f3efe6;border-color:#3a453f}
       .gl-ann-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line,#e6dfd1);background:var(--paper,#faf8f3)}
       html[data-theme="dark"] .gl-ann-head{background:#18201c;border-color:#333d38}
-      .gl-ann-tabs{display:flex;gap:5px;padding:8px 12px;border-bottom:1px solid var(--line,#ece6d9);overflow-x:auto;flex-shrink:0}
-      .gl-ann-tab{min-height:28px!important;height:28px!important;padding:0 10px!important;border-radius:999px!important;font-size:11.5px!important;font-weight:700!important;border:1px solid var(--line,#ddd4c0)!important;background:var(--paper,#faf8f3)!important;color:var(--ink,#2c332f)!important;white-space:nowrap;cursor:pointer}
+      .gl-ann-tabs{display:flex;gap:5px;padding:8px 10px;border-bottom:1px solid var(--line,#ece6d9);overflow-x:auto;flex-shrink:0;scrollbar-width:none}
+      .gl-ann-tabs::-webkit-scrollbar{display:none}
+      .gl-ann-tab{min-height:28px!important;height:28px!important;padding:0 9px!important;border-radius:999px!important;font-size:11.2px!important;font-weight:700!important;border:1px solid var(--line,#ddd4c0)!important;background:var(--paper,#faf8f3)!important;color:var(--ink,#2c332f)!important;white-space:nowrap;cursor:pointer;flex-shrink:0}
+      .gl-ann-print-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;border-bottom:1px solid var(--line,#ece6d9);background:rgba(15,76,50,0.05);font-size:11.5px;flex-shrink:0}
+      html[data-theme="dark"] .gl-ann-print-bar{background:rgba(212,175,55,0.08)}
       .gl-ann-tab.active{background:#18392a!important;border-color:#18392a!important;color:#fdf6e3!important}
       html[data-theme="dark"] .gl-ann-tab.active{background:#d4af37!important;border-color:#d4af37!important;color:#11231b!important}
       .gl-ann-list{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
@@ -354,9 +357,21 @@
     } catch (_) {}
   };
 
+  function isPrintNotifText(msg, title) {
+    const s = (String(title || '') + ' ' + String(msg || '')).trim();
+    return /\b(printer|printers|print\s*queue|print\s*queues|print\s*bridge|print\s*helper|print\s*station|thermal|citizen|lan\s*test|reprint|cloud\s*print|bluetooth\s*printer|sender-only|80mm|58mm)\b|printed\s+(?:successfully|via|on|to)\b|sent\s+to\s+.*print/i.test(s);
+  }
+  function isPrintNotification(it) {
+    return !!(it && (it.category === 'print' || isPrintNotifText(it.message, it.title)));
+  }
+
   window.glPushNotification = function ({ title = '', message = '', category = 'activity', tone = 'info', icon = '🔔', sourceId = '', route = '', undo = null, silent = false } = {}) {
     const cleanMsg = String(message || '').trim();
     if (!cleanMsg) return null;
+    if ((category === 'activity' || category === 'alert') && isPrintNotifText(cleanMsg, title)) {
+      category = 'print';
+      if (!icon || icon === '🔔' || icon === '✓' || icon === 'ℹ️') icon = '🖨️';
+    }
     const list = readNotifFeed();
     const now = Date.now();
     // Avoid duplicate burst of exact same message within 3 seconds
@@ -558,15 +573,38 @@
     if (document.getElementById('glAnnModal')) window.glOpenNotificationsPanel('All', true);
   };
 
+  window.glClearPrintNotifications = function () {
+    const kept = readNotifFeed().filter(x => !isPrintNotification(x));
+    writeNotifFeed(kept);
+    window.glSyncBellBadge();
+    if (document.getElementById('glAnnModal')) window.glOpenNotificationsPanel('Print', true);
+  };
+
+  window.glOpenPrinterSettingsFromBell = function () {
+    document.getElementById('glAnnModal')?.remove();
+    try {
+      if (typeof window.erpOpenPage === 'function') window.erpOpenPage('Settings');
+      else if (typeof window.setPage === 'function') window.setPage('Settings');
+      else if (typeof page !== 'undefined') { page = 'Settings'; if (typeof render === 'function') render(); }
+      setTimeout(() => {
+        try {
+          if (typeof window.rgaOpenSetting === 'function') window.rgaOpenSetting('Printer', 'Printer');
+        } catch (_) {}
+      }, 60);
+    } catch (_) {}
+  };
+
   window._glAnnActiveTab = 'All';
   window.glOpenNotificationsPanel = function (tab = 'All', isRefresh = false) {
     injectModalStyles();
     window._glAnnActiveTab = tab || 'All';
     const all = window.glGetUnifiedNotifications();
+    const printCount = all.filter(isPrintNotification).length;
     const filtered = all.filter(it => {
       if (tab === 'Announcements') return it.category === 'announcement';
-      if (tab === 'Changes') return it.category === 'activity';
-      if (tab === 'OTP & Alerts') return it.category === 'otp' || it.tone === 'danger' || it.tone === 'warn';
+      if (tab === 'Changes') return it.category === 'activity' && !isPrintNotification(it);
+      if (tab === 'OTP & Alerts') return it.category === 'otp' || (!isPrintNotification(it) && (it.tone === 'danger' || it.tone === 'warn'));
+      if (tab === 'Print') return isPrintNotification(it);
       return true;
     });
     const fmtWhen = (iso) => {
@@ -574,6 +612,9 @@
       try { return new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); }
       catch (_) { return String(iso).slice(0, 16).replace('T', ' '); }
     };
+    const emptyMsg = tab === 'Print'
+      ? 'No print alerts right now.<br><small>Direct LAN, USB, Mobile Cloud print queue, Bluetooth &amp; printer status alerts appear here automatically.</small>'
+      : 'No notifications in this view.<br><small>All saves, edits, rate updates, OTP alerts, print alerts &amp; admin announcements appear here automatically.</small>';
     const rowsHtml = filtered.length
       ? filtered.map(it =>
           '<div class="gl-ann-item tone-' + glEsc(it.tone || 'info') + '">'
@@ -596,14 +637,21 @@
           + '<button type="button" class="gl-ann-dismiss" title="Dismiss" aria-label="Dismiss notification" onclick="glDismissNotification(\'' + glEsc(it.id) + '\',\'' + glEsc(it.source) + '\')">×</button>'
           + '</div>'
         ).join('')
-      : '<div style="padding:28px 16px;text-align:center;color:var(--muted,#777);font-size:13px">No notifications in this view.<br><small>All saves, edits, rate updates, OTP alerts &amp; admin announcements appear here automatically.</small></div>';
+      : '<div style="padding:28px 16px;text-align:center;color:var(--muted,#777);font-size:13px">' + emptyMsg + '</div>';
 
     const tabs = [
       ['All', 'All (' + all.length + ')'],
       ['Announcements', 'Announcements'],
       ['Changes', 'Changes'],
-      ['OTP & Alerts', 'OTP & Alerts']
+      ['OTP & Alerts', 'OTP & Alerts'],
+      ['Print', '🖨️ Print' + (printCount ? ' (' + printCount + ')' : '')]
     ];
+    const printSubBar = window._glAnnActiveTab === 'Print'
+      ? '<div class="gl-ann-print-bar"><span style="font-weight:700;color:var(--ink,#13251c)">🖨️ Printer &amp; Queue Activity</span><div style="display:flex;gap:6px">'
+        + '<button type="button" style="min-height:26px;padding:2px 8px;font-size:11px;font-weight:700;border-radius:7px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);cursor:pointer" onclick="glOpenPrinterSettingsFromBell()">⚙ Printer Settings</button>'
+        + (printCount ? '<button type="button" style="min-height:26px;padding:2px 8px;font-size:11px;font-weight:700;border-radius:7px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);cursor:pointer" onclick="glClearPrintNotifications()">Clear Print</button>' : '')
+        + '</div></div>'
+      : '';
     const panelHtml =
       '<div class="gl-ann-panel" onclick="event.stopPropagation()">'
       + '<div class="gl-ann-head">'
@@ -614,6 +662,7 @@
       + '<button type="button" class="gl-u-close" onclick="document.getElementById(\'glAnnModal\')?.remove()" aria-label="Close">×</button>'
       + '</div></div>'
       + '<div class="gl-ann-tabs">' + tabs.map(([k, lbl]) => '<button type="button" class="gl-ann-tab ' + (window._glAnnActiveTab === k ? 'active' : '') + '" onclick="glOpenNotificationsPanel(\'' + k + '\',true)">' + glEsc(lbl) + '</button>').join('') + '</div>'
+      + printSubBar
       + '<div class="gl-ann-list">' + rowsHtml + '</div>'
       + '</div>';
 
@@ -681,14 +730,16 @@
     if (toast) toast.textContent = '';
     const cfg = classifyNotice(clean, opts);
     // Avoid duplicating generic "saved to cloud" right after a detailed glPushRecordChange
-    const justLoggedRich = (Date.now() - (window._glLastRichNotifAt || 0)) < 1600 && cfg.tone === 'ok';
+    const isPrint = opts?.category === 'print' || isPrintNotifText(clean, opts?.title || cfg.title);
+    const justLoggedRich = !isPrint && (Date.now() - (window._glLastRichNotifAt || 0)) < 1600 && cfg.tone === 'ok';
     if (!justLoggedRich) {
       window.glPushNotification({
-        title: cfg.title,
+        title: opts?.title || (isPrint ? 'Printer & Print' : cfg.title),
         message: clean,
-        category: cfg.tone === 'danger' ? 'alert' : 'activity',
+        category: isPrint ? 'print' : (opts?.category || (cfg.tone === 'danger' ? 'alert' : 'activity')),
         tone: cfg.tone,
-        icon: cfg.icon
+        icon: isPrint ? '🖨️' : cfg.icon,
+        route: opts?.route || ''
       });
     }
     if (cfg.tone === 'danger' || opts?.forceModal) {

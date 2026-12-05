@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.5';
-  const CURRENT_BUILD = 'goldleaf-shell-v2553';
+  const CURRENT_VERSION = '2.38.6';
+  const CURRENT_BUILD = 'goldleaf-shell-v2554';
   const CURRENT_DATE = '05 Dec 2026';
   const APK_UPDATE_URL = 'https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk';
 
@@ -53,9 +53,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.5',
+      version: '2.38.6',
       date: '05 Dec 2026',
       tag: 'Current',
+      category: 'Notifications & Estimation',
+      title: 'Dedicated Print Tab in Notification Bell Panel & Manual Entry Quantity (Qty) Field',
+      notes: [
+        'Added a dedicated 🖨️ Print tab inside the Notification Bell Panel (All, Announcements, Changes, OTP & Alerts, 🖨️ Print) with automatic routing of LAN/USB/Mobile Cloud/Bluetooth print alerts out of Changes & OTP Alerts plus 1-click Printer Settings & Clear Print shortcuts.',
+        'Added a Quantity (Qty / Pcs) field inside Estimation / Quotation Manual Entry and inline editable Qty in the Estimation items table, multiplying per-piece making charges and displaying (×Qty) on 80mm thermal receipts & Modal View.'
+      ]
+    },
+    {
+      version: '2.38.5',
+      date: '05 Dec 2026',
+      tag: 'Previous',
       category: 'Sales & POS Print',
       title: 'Unified OLD EXCHANGE Sequence, Zero Balance Settled Row & +1 Crisp 80mm Darkness (USB + LAN + Settings)',
       notes: [

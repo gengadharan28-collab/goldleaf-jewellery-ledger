@@ -813,8 +813,10 @@ function pdfThermalMarkup(model,c,size='80mm'){
       if (showCol(c.showRate, 'rate')) estCols.push({ lbl:'Rate', val:(rateVal>0?esc(moneyShort(rateVal)):'—'), fr:'1.05fr' });
       if (showCol(c.showMaking, 'making')) estCols.push({ lbl:'MC', val:(mcVal>0?esc(moneyShort(mcVal)):'₹0'), fr:'0.95fr' });
 
+      const qtyPcs = Math.max(1, Math.round(n(it.pieces || 1)));
+      const showQtyTag = qtyPcs > 1 || (gridSet && gridSet.has('pieces'));
       html += '<div class="thermal-item-entry">'
-        +'<div class="thermal-item-main"><span>Item '+(itemIdx+1)+' · '+esc(rawName)+'</span></div>'
+        +'<div class="thermal-item-main"><span>Item '+(itemIdx+1)+' · '+esc(rawName)+(showQtyTag ? ' (×'+qtyPcs+')' : '')+'</span></div>'
         +(estCols.length ? '<div class="thermal-item-cols" style="grid-template-columns:'+estCols.map(col=>col.fr).join(' ')+'">'
           +estCols.map(col=>'<div class="thermal-col"><span class="thermal-col-lbl">'+col.lbl+'</span><span class="thermal-col-val">'+col.val+'</span>'+(col.sub?'<span class="thermal-col-sub">'+col.sub+'</span>':'')+'</div>').join('')
           +'</div>' : '')
@@ -822,7 +824,8 @@ function pdfThermalMarkup(model,c,size='80mm'){
         +'</div>';
       continue;
     }
-    const desc = it.product + (c.showHuid && it.huid ? ' [HUID:'+it.huid+']' : '');
+    const qtyPcsStd = Math.max(1, Math.round(n(it.pieces || 1)));
+    const desc = it.product + (qtyPcsStd > 1 ? ' (×' + qtyPcsStd + ')' : '') + (c.showHuid && it.huid ? ' [HUID:'+it.huid+']' : '');
     const metaParts = [];
     if(c.showGrossLess && (it.grossWeight || it.lessWeight)) metaParts.push('Gr:'+fmt(it.grossWeight||it.weight)+'g Less:'+fmt(it.lessWeight||0)+'g');
     if(c.showNetWeight) metaParts.push('Net:'+fmt(it.netWeight||it.weight)+'g');

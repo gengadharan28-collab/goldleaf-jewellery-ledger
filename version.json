@@ -1,13 +1,15 @@
 {
-  "version": "2.38.5",
-  "build": "goldleaf-shell-v2553",
+  "version": "2.38.6",
+  "build": "goldleaf-shell-v2554",
   "releasedAt": "2026-12-05",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Customizable Old Exchange Tickboxes · Modal View Button · Zero Duplicate Exchange · +1 Crisp Thermal Print Darkness",
+  "title": "Dedicated Print Tab in Notification Bell Panel · Manual Entry Quantity (Qty) Field in Estimation",
   "highlights": [
+    "Added a dedicated 🖨️ Print tab in the Notification Bell Panel (All, Announcements, Changes, OTP & Alerts, 🖨️ Print) — routes all LAN, USB, Mobile Cloud Queue, Bluetooth & printer alerts cleanly into Print with 1-click Printer Settings and Clear Print actions.",
+    "Added Quantity (Qty / Pcs) field to Estimation / Quotation Manual Entry and editable Qty box per item row, automatically scaling per-piece Making Charges and printing (×Qty) on thermal receipts & Modal View.",
     "Added customizable Old Exchange · Displayed Fields tickboxes inside Settings -> Print & PDF Settings (Weight / Gross g, Less Wt, Net Wt, Touch %, Rate ₹/g, Remarks) — only checked fields print under the centered OLD EXCHANGE heading across Estimation, Quotation, Sales, Modal View, USB, Direct LAN, Mobile Cloud & PDF.",
     "Eliminated the duplicate Old exchange line below ==== and finalized exact totals sequence across Estimation, Quotation, Sales Bill, Modal View & Print/PDF Preview: centered OLD EXCHANGE -> Items total -> GST 3% -> Purchase value -> Discount -> Net Payable -> Collected -> Excess returned -> ✓ Balance settled (₹ 0.00) at the very last line, with single-line non-wrapping amounts.",
     "Added a dedicated Modal View (👁️) icon right under NET PAYABLE on the Estimation / Quotation page for instant 1-tap live slip preview before or after saving, synchronized 1:1 with the +1 minute darker crisp thermal print format.",

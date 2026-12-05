@@ -870,6 +870,7 @@ function rcQuoteModeBodyMarkup(mode, inStockTags){
       +'<label><span>Metal</span><select name="mMetal" onchange="rcManualMetalChange(this)"><option value="Gold">Gold</option><option value="Silver">Silver</option><option value="Platinum">Platinum</option></select></label>'
       +'<label><span>Purity %</span><input name="mPurity" type="number" min="1" max="100" step=".01" value="92" oninput="rcManualPurityChange(this)"></label>'
       +'<label><span>Product *</span><input name="mProduct" list="rcQuoteProdList" placeholder="Ring, Chain..."></label>'
+      +'<label><span>Qty (Pcs)</span><input name="mQty" type="number" min="1" step="1" value="1" placeholder="1"></label>'
       +'<label><span>HUID</span><input name="mHuid" placeholder="Optional"></label>'
       +'<label><span>Gross g</span><input name="mGross" type="number" min="0" step=".001" placeholder="0.000"></label>'
       +'<label><span>Stone g</span><input name="mStoneWt" type="number" min="0" step=".001" value="0"></label>'
@@ -960,7 +961,7 @@ function rcQuoteItemRow(x={}, i=0){
   return '<tr class="rc-quote-row" data-id="'+esc(x.id||crypto.randomUUID())+'">'
     +'<td class="rc-index" data-label="Item #"><span class="rc-q-idx-badge">#'+(i+1)+'</span></td>'
     +'<td class="rc-q-cell-tag" data-label="Tag / Barcode"><div class="rc-q-tag-wrap"><input data-q="tagCode" value="'+esc(x.tagCode||'')+'" placeholder="Tag / Code" onchange="window.rcQuoteRowTagChanged&&rcQuoteRowTagChanged(this)"><button type="button" class="gl-scan-btn gl-scan-btn-embedded" onclick="window.openQrScannerForQuoteRow&&openQrScannerForQuoteRow(this)" title="Scan Tag" aria-label="Scan Tag">'+(window.glScanIconSvg||'<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M2 4a2 2 0 0 1 2-2h4v2H4v4H2V4zm14-2h4a2 2 0 0 1 2 2v4h-2V4h-4V2zM2 16h2v4h4v2H4a2 2 0 0 1-2-2v-4zm18 4h-4v2h4a2 2 0 0 0 2-2v-4h-2v4zM5 8h4v4H5V8zm8 0h4v4h-4V8zm-6 6h4v4H7v-4zm6-2h4v1h-4v-1zm0 3h2v1h-2v-1z"/></svg>')+'</button></div><input type="hidden" data-q="huid" value="'+esc(x.huid||'')+'"><input type="hidden" data-q="productId" value="'+esc(p?.id||x.productId||'')+'"></td>'
-    +'<td class="rc-q-cell-product" data-label="Product Name"><input data-q="product" list="rcQuoteProdList" value="'+esc(name)+'" placeholder="Product name" onchange="window.rcQuoteRowProductChanged&&rcQuoteRowProductChanged(this)"></td>'
+    +'<td class="rc-q-cell-product" data-label="Product Name"><div style="display:flex;gap:4px;align-items:center;min-width:0"><input data-q="product" list="rcQuoteProdList" value="'+esc(name)+'" placeholder="Product name" style="flex:1;min-width:0" onchange="window.rcQuoteRowProductChanged&&rcQuoteRowProductChanged(this)"><input data-q="pieces" type="number" min="1" step="1" value="'+pcs+'" title="Qty (Pcs)" aria-label="Quantity" style="width:44px;min-width:44px;flex-shrink:0;text-align:center;padding-left:2px;padding-right:2px" oninput="rcQuoteRowCalc(this)"></div></td>'
     +'<td class="rc-q-cell-metal" data-label="Metal"><select data-q="metalType" onchange="rcQuoteRowMetalChanged(this)"><option value="Gold" '+(metal==='Gold'?'selected':'')+'>Gold</option><option value="Silver" '+(metal==='Silver'?'selected':'')+'>Silver</option><option value="Platinum" '+(metal==='Platinum'?'selected':'')+'>Platinum</option></select></td>'
     +'<td class="rc-q-cell-purity" data-label="Purity %">'+(isSilver?'<input data-q="purity" type="hidden" value="'+purity+'"><span class="rc-q-purity-na muted">—</span>':'<input data-q="purity" type="number" min="1" max="100" step=".01" value="'+purity+'" oninput="rcQuoteRowPurityChanged(this)">')+'</td>'
     +'<td class="rc-q-cell-gross" data-label="Gross Wt (g)"><input data-q="grossWeight" type="number" min="0" step=".001" value="'+(gross||'')+'" placeholder="0.000" oninput="rcQuoteRowCalc(this)"></td>'
@@ -969,7 +970,7 @@ function rcQuoteItemRow(x={}, i=0){
     +'<td class="rc-q-cell-wastage" data-label="Wastage"><div class="rc-q-combo"><select data-q="wastageMode" onchange="rcQuoteRowCalc(this)"><option value="percent" '+(wstMode==='percent'?'selected':'')+'>%</option><option value="grams" '+(wstMode==='grams'?'selected':'')+'>g</option></select><input data-q="wastage" type="number" min="0" step=".01" value="'+wst+'" oninput="rcQuoteRowCalc(this)"></div></td>'
     +'<td class="rc-q-cell-making" data-label="Making Charge"><div class="rc-q-combo"><select data-q="makingMode" onchange="rcQuoteRowCalc(this)"><option value="piece" '+(mcMode==='piece'?'selected':'')+'>/pc</option><option value="gram" '+(mcMode==='gram'?'selected':'')+'>/g</option><option value="fixed" '+(mcMode==='fixed'?'selected':'')+'>Fix</option><option value="percent" '+(mcMode==='percent'?'selected':'')+'>%</option></select><input data-q="makingRate" type="number" min="0" step=".01" value="'+mcRate+'" oninput="rcQuoteRowCalc(this)"></div></td>'
     +'<td class="rc-q-cell-rate" data-label="Rate ₹/g"><input data-q="rate" type="number" min="0" step=".01" value="'+rateVal.toFixed(2)+'" oninput="rcQuoteRowCalc(this)"></td>'
-    +'<td class="rc-q-cell-ratetax" data-label="Rate + GST"><span class="rc-q-ratetax">₹'+rateTax.toFixed(2)+'</span><input type="hidden" data-q="valueAdded" value="'+valAdded+'"><input type="hidden" data-q="pieces" value="'+pcs+'"></td>'
+    +'<td class="rc-q-cell-ratetax" data-label="Rate + GST"><span class="rc-q-ratetax">₹'+rateTax.toFixed(2)+'</span><input type="hidden" data-q="valueAdded" value="'+valAdded+'"></td>'
     +'<td class="rc-q-cell-amount" data-label="Line Amount"><b class="rc-q-lineamount">'+rateMoney(lineTotal)+'</b></td>'
     +'<td class="rc-q-cell-remove" data-label=""><button type="button" class="gl-icon-act danger rc-tag-remove" data-gl-ico="del" onclick="rcQuoteRemoveRow(this)" title="Remove item" aria-label="Remove item">🗑</button></td>'
     +'</tr>';
@@ -1234,6 +1235,7 @@ window.rcQuoteAddManualItem = function(){
   const metal = f.querySelector('[name="mMetal"]').value;
   const purity = n(f.querySelector('[name="mPurity"]').value)||92;
   const prod = f.querySelector('[name="mProduct"]').value.trim();
+  const qty = Math.max(1, Math.round(n(f.querySelector('[name="mQty"]')?.value) || 1));
   const gross = n(f.querySelector('[name="mGross"]').value);
   const stoneWt = n(f.querySelector('[name="mStoneWt"]').value);
   const stoneAmt = n(f.querySelector('[name="mStoneAmt"]').value);
@@ -1266,7 +1268,7 @@ window.rcQuoteAddManualItem = function(){
     rate: rate,
     valueAdded: valAdded,
     huid: huid,
-    pieces: 1
+    pieces: qty
   };
 
   const existing = rcQuoteReadRows();
@@ -1280,12 +1282,13 @@ window.rcQuoteAddManualItem = function(){
 
   // Clear manual inputs
   f.querySelector('[name="mProduct"]').value = '';
+  const qtyEl = f.querySelector('[name="mQty"]'); if(qtyEl) qtyEl.value = '1';
   f.querySelector('[name="mGross"]').value = '';
   f.querySelector('[name="mStoneWt"]').value = '';
   f.querySelector('[name="mStoneAmt"]').value = '';
   f.querySelector('[name="mWst"]').value = '0';
   f.querySelector('[name="mMcRate"]').value = '0';
-  say('Added manual item ' + prod + ' to quotation.');
+  say('Added manual item ' + prod + (qty > 1 ? ' (×' + qty + ' pcs)' : '') + ' to quotation.');
 };
 
 // Mode 3: Multi-tag Selection Dialog
