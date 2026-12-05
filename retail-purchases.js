@@ -9,7 +9,7 @@ function rpEnsure(){
 }
 function rpDocs(kind,supplierId){
   rpEnsure();
-  return db.retailDocuments.filter(x=>(!kind||x.kind===kind||(kind==='bill-tax-group'&&x.type===kind))&&(!supplierId||x.supplierId===supplierId));
+  return db.retailDocuments.filter(x=>x&&(!kind||(x.kind||x.type)===kind)&&(!supplierId||x.supplierId===supplierId));
 }
 function rpCancelledVouchers(kind){
   return rpDocs('cancelled-purchase-voucher').flatMap(archive=>{
@@ -170,7 +170,7 @@ function rpPurchaseCalc(items,options={}){
 
   const goldPure=rbGrams(rows.filter(x=>x.metal==='Gold').reduce((s,x)=>s+x.payablePure,0));
   const silverPure=rbGrams(rows.filter(x=>x.metal==='Silver').reduce((s,x)=>s+x.payablePure,0));
-  const charges=rbRound(rows.reduce((s,x)=>s+x.makingTotal+x.otherAmount+x.stoneAmount+x.diamondAmount-x.itemDiscount,0)+otherCharges+tax+tcsAmount-tdsAmount-discount+roundOff);
+  const charges=rbRound(rows.reduce((s,x)=>s+x.makingTotal+x.otherAmount+x.stoneAmount+x.diamondAmount-x.itemDiscount,0)+otherCharges+(inclusive?0:tax)+tcsAmount-tdsAmount-discount+roundOff);
   const amountDebit=basis==='metal'?charges:totalAmount;
 
   // Multi-Mode Payment Breakdown
@@ -258,7 +258,14 @@ function rpSupplierBalance(id,exclude='',asOf=''){
 }
 function rpStockSources(exclude=''){
   const sources=rpDocs('old-purchase').map(d=>({id:d.id,label:(d.documentNo||d.id.slice(0,8))+' · '+(rpSupplier(d.supplierId)?.name||'Seller'),metal:d.metal||d.items?.[0]?.metal||'Gold',weight:n(d.netWeight),pure:(d.items||[]).reduce((s,x)=>s+n(x.pureWeight),0),amount:n(d.totalAmount),returned:rpDocs('old-return').filter(x=>x.sourceId===d.id).reduce((s,x)=>s+n(x.returnWeight),0)}));
-  for(const s of rbCustomerSales()){const items=(s.oldGoldItems||[]).filter(x=>!x.purchaseDocId);if(items.length)sources.push({id:'sale:'+s.id,label:'Exchange '+(s.documentNo||s.id.slice(0,8))+' · '+accountName(s.partyId,'customer'),metal:'Gold',weight:items.reduce((v,x)=>v+n(x.weight),0),pure:items.reduce((v,x)=>v+n(x.pureGrams),0),amount:items.reduce((v,x)=>v+n(x.amount),0),returned:0});}
+  for(const s of rbCustomerSales()){
+    const items=(s.oldGoldItems||[]).filter(x=>!x.purchaseDocId);
+    if(!items.length)continue;
+    for(const metal of ['Gold','Silver']){
+      const mItems=items.filter(x=>(x.metal||(/silver/i.test(String(x.type||x.product||''))?'Silver':'Gold'))===metal);
+      if(mItems.length)sources.push({id:'sale:'+s.id+(metal==='Silver'?':silver':''),label:'Exchange '+(s.documentNo||s.id.slice(0,8))+' · '+accountName(s.partyId,'customer')+' ('+metal+')',metal,weight:mItems.reduce((v,x)=>v+n(x.weight),0),pure:mItems.reduce((v,x)=>v+n(x.pureGrams),0),amount:mItems.reduce((v,x)=>v+n(x.amount),0),returned:0});
+    }
+  }
   return sources.map(s=>{const used=rpDocs('conversion').filter(x=>x.id!==exclude).reduce((sum,d)=>sum+(d.sources||[]).filter(x=>x.sourceId===s.id).reduce((v,x)=>v+n(x.weight),0),0),available=rbGrams(s.weight-s.returned-used);return Object.assign({},s,{available:Math.max(0,available)});});
 }
 function rpConversionCalc(sources,options={}){
@@ -296,7 +303,7 @@ window.rpEditDocument=function(id){
   const d=rpDocs().find(x=>x.id===id);
   if(!d)return;
   if(d.partialTagReturns?.length)return say('Cancel this partial-tag return before replacing it.');
-  rpEdit=id;rpSection=RP_SECTIONS[RP_KINDS.indexOf(d.kind)];page='Purchase';render();window.scrollTo?.(0,0);
+  rpEdit=id;rpSection=RP_SECTIONS[RP_KINDS.indexOf(d.kind==='retail-purchase'?'purchase':d.kind)]||'Purchase';page='Purchase';render();window.scrollTo?.(0,0);
 };
 
 const rpPriorDirty=window.rbDirty;
@@ -1188,7 +1195,7 @@ function rpReadDocument(form){
       ...Object.fromEntries(['paidCashAccount','paidBankAccount','paidCardAccount','paidUpiAccount','paidChequeAccount','paidCardType','paidCardRef','paidCardProvider','paidChequeRef'].map(key=>[key,String(f[key]?.value||'').trim()])),
       items:t.rows,metal:t.rows[0]?.metal||'Gold',roundMode:f.roundMode?.value||'none',manualRound:n(f.manualRound?.value),
       taxPaidAmount:taxPayments.length?rbRound(taxPayments.reduce((sum,row)=>sum+row.amount,0)):n(f.taxPaidAmount?.value),taxPaidReference:f.taxPaidReference?.value?.trim()||'',taxPaidRemarks:f.taxPaidRemarks?.value?.trim()||'',
-      paidMethod:t.paidBank>0?'Bank':t.paidUpi>0?'UPI':t.paidCard>0?'Card':'Cash'
+      paidMethod:t.paidBank>0?'Bank':t.paidUpi>0?'UPI':t.paidCard>0?'Card':t.paidCheque>0?'Cheque':'Cash'
     });
   }
 
@@ -1254,7 +1261,7 @@ function rpReadDocument(form){
 }
 
 function rpDependencies(id){
-  return rpDocs().some(x=>x.sourceId===id||(x.kind==='retail-lot'&&x.purchaseId===id)||(x.sources||[]).some(s=>s.sourceId===id))||rbCustomerSales().some(x=>(x.oldGoldItems||[]).some(p=>p.purchaseDocId===id));
+  return rpDocs().some(x=>x.sourceId===id||((x.kind||x.type)==='retail-lot'&&x.purchaseId===id)||x.oldJewelPurchaseId===id||(x.sources||[]).some(s=>s.sourceId===id))||rbCustomerSales().some(x=>(x.oldGoldItems||[]).some(p=>p.purchaseDocId===id));
 }
 function rpFinancialSignature(d){
   return JSON.stringify(['kind','supplierId','items','basis','discount','otherCharges','extraCharges','taxGroups','gstEnabled','gstRate','taxTreatment','roundMode','totalAmount','amountDebit','goldDebit','silverDebit','paidAmount','tdsTcsMode','tdsAmount','tcsAmount','paidCash','paidBank','paidCard','paidUpi','paidCheque','metalDelivered'].map(k=>d[k]));

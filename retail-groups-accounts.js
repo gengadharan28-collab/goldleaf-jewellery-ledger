@@ -431,6 +431,118 @@
   const retailLedgers = () => docs('retail-ledger');
   const cashBank = rows => rows.filter(l => [cashGroup, bankGroup].includes(l.parentGroup));
 
+  const isCashStrict = m => /^cash$/i.test(String(m || 'Cash').trim());
+  const isInternalXfer = (p, m) => !!(p?.isInternalTransfer || /chit transfer|advance transfer|bill adjustment|internal/i.test(String(m || p?.method || '')));
+  const rgaBrMatch = r => typeof window.glMatchesActiveBranch === 'function' ? window.glMatchesActiveBranch(r) : true;
+  function rgaPrimaryCashLedgerId() {
+    const leds = retailLedgers().filter(l => !l.disabled && l.parentGroup === cashGroup);
+    return (leds.find(l => /main\s*cash/i.test(l.name)) || leds[0])?.id || '';
+  }
+  function rgaPrimaryBankLedgerId() {
+    const leds = retailLedgers().filter(l => !l.disabled && (l.parentGroup === bankGroup || l.parentGroup === 'Bank OD A/c'));
+    return (leds.find(l => /main\s*bank/i.test(l.name)) || leds[0])?.id || '';
+  }
+  function rgaCollectRetailCashBankEvents(asOfDate = '') {
+    const evs = [];
+    const okDate = d => !asOfDate || !d || String(d).slice(0, 10) <= asOfDate;
+    const pCashId = rgaPrimaryCashLedgerId(), pBankId = rgaPrimaryBankLedgerId();
+    const push = (date, ref, voucher, party, mode, dr, cr, explicitLedgerId = '') => {
+      const d = String(date || '').slice(0, 10);
+      if (!okDate(d) || (n(dr) <= 0 && n(cr) <= 0)) return;
+      const isCash = explicitLedgerId ? (retailLedgers().find(l => l.id === explicitLedgerId)?.parentGroup === cashGroup) : isCashStrict(mode);
+      const ledgerId = explicitLedgerId || (isCash ? pCashId : pBankId);
+      evs.push({ date: d, ref, voucher, party, mode: mode || (isCash ? 'Cash' : 'Bank'), dr: n(dr), cr: n(cr), isCash, ledgerId });
+    };
+    // 1. Shop opening cash/bank
+    for (const row of docs('retail-shop-opening')) {
+      if (!['Cash in hand', 'Bank'].includes(row.category)) continue;
+      push(row.when, 'OB', 'Shop Opening', row.description || row.category, row.category === 'Bank' ? 'Bank' : 'Cash', n(row.amount), 0);
+    }
+    // 2. Customer sales collections
+    (db.sales || []).filter(s => s && s.accountType === 'customer' && rgaBrMatch(s)).forEach(s => {
+      const cols = s.collections?.length ? s.collections : (n(s.collectedAmount) > 0 ? [{ method: s.collectedMethod || 'Cash', amount: s.collectedAmount }] : []);
+      cols.forEach(c => {
+        if (n(c.amount) > 0 && !isInternalXfer(null, c.method)) {
+          push(s.when || s.createdAt, s.documentNo || s.id.slice(0, 8), 'Bill Receipt', accountName(s.partyId, 'customer'), c.method, c.amount, 0);
+        }
+      });
+    });
+    // 3. Customer receipts, cash advances & return refunds (skip metal & internal chit transfers!)
+    (db.payments || []).filter(p => p && p.accountType === 'customer' && p.retailKind !== 'metal' && rgaBrMatch(p)).forEach(p => {
+      const custLabel = accountName(p.partyId, 'customer');
+      if (p.retailKind === 'return') {
+        if (n(p.refundAmount) > 0) push(p.when || p.date || p.createdAt, p.documentNo || p.id.slice(0, 8), 'Return Refund', custLabel, p.refundMethod || 'Cash', 0, p.refundAmount);
+        return;
+      }
+      const m = p.method || p.kind || 'Cash';
+      if (isInternalXfer(p, m)) return;
+      push(p.when || p.date || p.createdAt, p.documentNo || p.id.slice(0, 8), p.kind || 'Receipt', custLabel, m, p.amount, 0);
+    });
+    // 4. Purchase / Supplier cash & bank events
+    for (const e of (typeof rpCashBankEvents === 'function' ? rpCashBankEvents(asOfDate) : [])) {
+      push(e.when, e.ref, e.kind, e.details || e.kind, e.method, Math.max(0, e.amount), Math.max(0, -e.amount), e.ledgerId || '');
+    }
+    // 5. Chit installments, refunds & cash payouts
+    docs('retail-chit-entry').forEach(e => {
+      const et = String(e.entryType || 'Instalment');
+      if (et === 'Bonus Credit') return;
+      const custLabel = accountName(e.customerId, 'customer');
+      if (et === 'Closure') {
+        if (e.settleMethod === 'payout' || (!e.settleMethod && e.method === 'Cash' && String(e.reference || '').startsWith('SETTLE-'))) {
+          push(e.when || e.date || e.createdAt, e.reference || 'CHIT', 'Chit Cash Payout', custLabel, e.method || 'Cash', 0, n(e.amount));
+        }
+        return;
+      }
+      if (et === 'Refund') {
+        push(e.when || e.date || e.createdAt, e.reference || 'CHIT', 'Chit Refund', custLabel, e.method || 'Cash', 0, n(e.amount));
+      } else if (n(e.amount) > 0) {
+        push(e.when || e.date || e.createdAt, e.reference || ('CHIT #' + (e.installmentNo || '')), 'Chit ' + et, custLabel, e.method || 'Cash', n(e.amount), 0);
+      }
+    });
+    // 6. Order advances/receipts (for open/non-converted orders not yet in db.payments)
+    docs('retail-order').filter(o => o.status !== 'Cancel' && !o.convertedToBill).forEach(o => {
+      const custLabel = o.customerName || accountName(o.customerId, 'customer');
+      if (Array.isArray(o.receipts) && o.receipts.length) {
+        o.receipts.forEach(r => { if (n(r.amount) > 0) push(r.date || o.orderDate || o.createdAt, o.orderNo || 'ORD', 'Order Advance', custLabel, r.mode || r.type || 'Cash', r.amount, 0); });
+      } else if (n(o.paidAmount || o.advanceAmount) > 0) {
+        push(o.orderDate || o.createdAt, o.orderNo || 'ORD', 'Order Advance', custLabel, 'Cash', n(o.paidAmount || o.advanceAmount), 0);
+      }
+    });
+    // 7. Repair receipts (for non-cancelled, non-converted repairs)
+    docs('retail-repair').filter(r => r.status !== 'Cancelled' && !r.convertedToBill).forEach(r => {
+      const custLabel = r.customerName || accountName(r.customerId, 'customer');
+      if (Array.isArray(r.receipts) && r.receipts.length) {
+        r.receipts.forEach(rc => { if (n(rc.amount) > 0) push(rc.date || r.date || r.createdAt, r.repairNo || 'REP', 'Repair Receipt', custLabel, rc.type || rc.mode || 'Cash', rc.amount, 0); });
+      } else if (n(r.advancePaid) > 0) {
+        push(r.date || r.createdAt, r.repairNo || 'REP', 'Repair Receipt', custLabel, 'Cash', n(r.advancePaid), 0);
+      }
+    });
+    // 8. Jewel Loan disbursals, topups, interest & redemptions
+    if (typeof window.glAllJewelLoans === 'function') {
+      (window.glAllJewelLoans() || []).forEach(l => {
+        const baseP = n(l.basePrincipal ?? l.principal);
+        if (baseP > 0) push(l.date || l.createdAt, l.reference || 'LOAN', 'Jewel Loan Disbursal', l.customerName || 'Borrower', l.paymentMode || 'Cash', 0, baseP);
+        if (n(l.charges) > 0) push(l.date || l.createdAt, l.reference || 'LOAN', 'Loan Charges', l.customerName || 'Borrower', l.paymentMode || 'Cash', n(l.charges), 0);
+      });
+    }
+    docs('retail-jewel-loan-topup').forEach(t => {
+      if (n(t.amount) > 0) {
+        if (/part/i.test(String(t.type || ''))) push(t.date || t.createdAt, t.loanRef || 'LOAN', 'Loan Part Principal', t.customerName || 'Borrower', t.paymentMode || 'Cash', n(t.amount), 0);
+        else push(t.date || t.createdAt, t.loanRef || 'LOAN', 'Loan Topup', t.customerName || 'Borrower', t.paymentMode || 'Cash', 0, n(t.amount));
+      }
+    });
+    if (typeof window.glJewelLoanInterests === 'function') {
+      (window.glJewelLoanInterests() || []).forEach(x => {
+        if (n(x.netAmount || x.interestAmount) > 0) push(x.date || x.createdAt, x.loanRef || 'LOAN', 'Loan Interest', x.customerName || 'Borrower', x.paymentMode || 'Cash', n(x.netAmount || x.interestAmount), 0);
+      });
+    }
+    if (typeof window.glJewelLoanRedemptions === 'function') {
+      (window.glJewelLoanRedemptions() || []).forEach(x => {
+        if (n(x.netAmount) > 0) push(x.date || x.createdAt, x.loanRef || 'LOAN', 'Loan Redemption', x.customerName || 'Borrower', x.paymentMode || 'Cash', n(x.netAmount), 0);
+      });
+    }
+    return evs;
+  }
   function rgaLedgerCurrentBalance(ledger) {
     let dr = ledger.openingSide === 'DR' ? n(ledger.openingAmount) : 0;
     let cr = ledger.openingSide === 'CR' ? n(ledger.openingAmount) : 0;
@@ -443,7 +555,9 @@
         else { wtDr += n(line.debit); wtCr += n(line.credit); }
       }
     }
-    for(const e of (typeof rpCashBankEvents==='function'?rpCashBankEvents():[]).filter(e=>e.ledgerId===ledger.id)){dr+=Math.max(0,e.amount);cr+=Math.max(0,-e.amount);}
+    for (const e of rgaCollectRetailCashBankEvents('').filter(ev => ev.ledgerId === ledger.id)) {
+      dr += e.dr; cr += e.cr;
+    }
     const netAmt = dr - cr;
     const netWt = wtDr - wtCr;
     return { dr, cr, netAmt, side: netAmt >= 0 ? 'DR' : 'CR', absAmt: Math.abs(netAmt), netWt, wtSide: netWt >= 0 ? 'DR' : 'CR', absWt: Math.abs(netWt) };
@@ -478,7 +592,9 @@
           });
         }
       }
-      for(const e of (typeof rpCashBankEvents==='function'?rpCashBankEvents():[]).filter(e=>e.ledgerId===led.id))txRows.push({date:e.when,ref:e.ref,type:e.kind,particulars:e.method+(e.details?' · '+e.details:''),dr:Math.max(0,e.amount),cr:Math.max(0,-e.amount),wt:0});
+      for (const e of rgaCollectRetailCashBankEvents('').filter(ev => ev.ledgerId === led.id)) {
+        txRows.push({ date: e.date, ref: e.ref, type: e.voucher, particulars: [e.party, e.mode].filter(Boolean).join(' · '), dr: e.dr, cr: e.cr, wt: 0 });
+      }
       txRows.sort((a,b)=>(a.ref==='OB'?-1:b.ref==='OB'?1:String(a.date).localeCompare(String(b.date))));
       return { name: led.name, group: led.parentGroup, mobile: led.mobile || '', rows: txRows };
     }
@@ -506,16 +622,13 @@
             if (n(p.refundAmount) > 0) {
               txRows.push({ date: String(p.when || p.date || '').slice(0, 10), ref: p.documentNo || p.id.slice(0, 8), type: 'Return Refund Paid', particulars: 'Refund · ' + (p.refundMethod || 'Cash') + (p.refundReference ? ' · ' + p.refundReference : ''), dr: n(p.refundAmount), cr: 0, wt: 0 });
             }
-            const usedViaAdv = Math.max(0, rbRound(n(p.amount) - n(p.refundAmount) - unalloc));
-            if (usedViaAdv > 0) {
-              txRows.push({ date: String(p.when || p.date || '').slice(0, 10), ref: p.documentNo || p.id.slice(0, 8), type: 'Return Credit Applied', particulars: 'Applied to Sales Bill', dr: usedViaAdv, cr: 0, wt: 0 });
-            }
           }
           return;
         }
         if (p.retailKind === 'metal') return;
         const usedAdv = p.retailKind === 'advance' && typeof rbCashUsed === 'function' ? rbCashUsed(p.id) : 0;
-        txRows.push({ date: String(p.when || p.date || '').slice(0, 10), ref: p.documentNo || p.id.slice(0, 8), type: p.kind || 'Receipt', particulars: [p.method, p.product, p.reference, p.notes].filter(Boolean).join(' · '), dr: usedAdv > 0 ? usedAdv : 0, cr: n(p.amount), wt: n(p.pureGrams) });
+        const advNote = usedAdv > 0 ? ('Applied ₹' + usedAdv.toLocaleString('en-IN', { maximumFractionDigits: 2 })) : '';
+        txRows.push({ date: String(p.when || p.date || '').slice(0, 10), ref: p.documentNo || p.id.slice(0, 8), type: p.kind || 'Receipt', particulars: [p.method, p.product, p.reference, advNote, p.notes].filter(Boolean).join(' · '), dr: 0, cr: n(p.amount), wt: n(p.pureGrams) });
       });
       txRows.sort((a,b)=>(a.ref==='OB'?-1:b.ref==='OB'?1:String(a.date).localeCompare(String(b.date))));
       return { name: cust.name, group: cust.parentGroup || 'Sundry Debtors', mobile: cust.phone || '', rows: txRows };
@@ -523,8 +636,8 @@
     const sup = (db.retailSuppliers || []).find(s => 'sup:' + s.id === targetId || s.id === targetId);
     if (sup) {
       const txRows = [];
-      if (n(sup.openingAmount) !== 0 || n(sup.openingGold) !== 0) {
-        txRows.push({ date: 'Opening', ref: 'OB', type: 'Opening Balance', particulars: 'Supplier opening', dr: n(sup.openingAmount) < 0 ? Math.abs(n(sup.openingAmount)) : 0, cr: n(sup.openingAmount) > 0 ? n(sup.openingAmount) : 0, wt: n(sup.openingGold) });
+      if (n(sup.openingAmount) !== 0 || n(sup.openingGold) !== 0 || n(sup.openingSilver) !== 0) {
+        txRows.push({ date: 'Opening', ref: 'OB', type: 'Opening Balance', particulars: 'Supplier opening', dr: n(sup.openingAmount) < 0 ? Math.abs(n(sup.openingAmount)) : 0, cr: n(sup.openingAmount) > 0 ? n(sup.openingAmount) : 0, wt: n(sup.openingGold) + n(sup.openingSilver) });
       }
       if(typeof rpSupplierEvents==='function')rpSupplierEvents(sup.id).forEach(p=>{
         txRows.push({date:String(p.when||'').slice(0,10),ref:p.ref,type:p.kind,particulars:p.details||'',dr:p.amount<0?-p.amount:0,cr:p.amount>0?p.amount:0,wt:n(p.gold)+n(p.silver)});
@@ -1132,7 +1245,7 @@
     if (docs(postingKind).some(row => row.id !== id && row.number.toLowerCase() === number.toLowerCase())) return say('That entry number already exists.');
     const saved = {
       id, kind: postingKind, accountType: 'customer', voucherType, measure, total: debit / scale, date: v.date, number,
-      source: v.source, destination: v.destination, amount: n(v.amount), direction: voucherType === 'Bill Entry' ? billEntryDirection(v.direction) : v.direction, description: v.description.trim(), detail: v.detail,
+      source: v.source, destination: v.destination, amount: voucherType === 'Expenses' ? (debit / scale) : n(v.amount), direction: voucherType === 'Bill Entry' ? billEntryDirection(v.direction) : v.direction, description: v.description.trim(), detail: v.detail,
       dueDate: v.dueDate, attendedBy: v.attendedBy, paymentMode: v.paymentMode, expenseItems,
       billNumber: v.billNumber?.trim() || '', billStatus: v.billStatus || '', billWeight: n(v.billWeight),
       lines: lines.map(row => ({ ...row, debit: row.debit / scale, credit: row.credit / scale })), createdAt: old?.createdAt || now, updatedAt: now
@@ -1176,34 +1289,29 @@
       entries.push({ date: d, ref, voucher, party, mode, dr: n(dr), cr: n(cr) });
     };
 
-    const isCashMode = m => /cash/i.test(String(m || 'Cash'));
-    (db.sales || []).filter(s => s.accountType === 'customer').forEach(s => {
-      const cols = s.collections?.length ? s.collections : (n(s.collectedAmount) > 0 ? [{ method: s.collectedMethod || 'Cash', amount: s.collectedAmount }] : []);
-      if (bTab === 'DayBook') pushTx(s.when, s.documentNo || s.id.slice(0, 8), 'Sales Bill', accountName(s.partyId, 'customer'), s.collectedMethod || 'Bill', s.amount, s.collectedAmount);
-      cols.forEach(c => {
-        if (bTab === 'Cashbook' && isCashMode(c.method)) pushTx(s.when, s.documentNo || s.id.slice(0, 8), 'Bill Receipt', accountName(s.partyId, 'customer'), c.method, c.amount, 0);
-        if (bTab === 'Bankbook' && !isCashMode(c.method)) pushTx(s.when, s.documentNo || s.id.slice(0, 8), 'Bill Receipt', accountName(s.partyId, 'customer'), c.method, c.amount, 0);
+    const isCashMode = m => isCashStrict(m);
+    if (bTab === 'DayBook') {
+      (db.sales || []).filter(s => s && s.accountType === 'customer' && rgaBrMatch(s)).forEach(s => {
+        pushTx(s.when, s.documentNo || s.id.slice(0, 8), 'Sales Bill', accountName(s.partyId, 'customer'), s.collectedMethod || 'Bill', s.amount, s.collectedAmount);
       });
-    });
-    (db.payments || []).filter(p => p.accountType === 'customer' && p.retailKind !== 'metal').forEach(p => {
-      if (p.retailKind === 'return') {
-        const custLabel = accountName(p.partyId, 'customer');
-        if (bTab === 'DayBook') {
-          pushTx(p.when || p.date, p.documentNo || p.id.slice(0, 8), 'Sales Return', custLabel + (p.product ? ' · ' + p.product : ''), p.appliedToBillNo ? ('Adj. ' + p.appliedToBillNo) : (p.method || 'Credit Note'), 0, p.amount);
+      (db.payments || []).filter(p => p && p.accountType === 'customer' && p.retailKind === 'return' && rgaBrMatch(p)).forEach(p => {
+        pushTx(p.when || p.date, p.documentNo || p.id.slice(0, 8), 'Sales Return', accountName(p.partyId, 'customer') + (p.product ? ' · ' + p.product : ''), p.appliedToBillNo ? ('Adj. ' + p.appliedToBillNo) : (p.method || 'Credit Note'), 0, p.amount);
+      });
+      rgaCollectRetailCashBankEvents('').forEach(ev => {
+        if (ev.voucher === 'Bill Receipt') return;
+        pushTx(ev.date, ev.ref, ev.voucher, ev.party, ev.mode, ev.dr, ev.cr);
+      });
+    } else {
+      // Include cash/bank ledger opening balances
+      retailLedgers().filter(l => !l.disabled && ((bTab === 'Cashbook' && l.parentGroup === cashGroup) || (bTab === 'Bankbook' && (l.parentGroup === bankGroup || l.parentGroup === 'Bank OD A/c')))).forEach(l => {
+        if (n(l.openingAmount) > 0) pushTx(l.openingEffectiveDate || 'Opening', 'OB', 'Opening Balance', l.name, bTab === 'Cashbook' ? 'Cash' : 'Bank', l.openingSide === 'DR' ? l.openingAmount : 0, l.openingSide === 'CR' ? l.openingAmount : 0);
+      });
+      rgaCollectRetailCashBankEvents('').forEach(ev => {
+        if ((bTab === 'Cashbook' && ev.isCash) || (bTab === 'Bankbook' && !ev.isCash)) {
+          pushTx(ev.date, ev.ref, ev.voucher, ev.party, ev.mode, ev.dr, ev.cr);
         }
-        if (n(p.refundAmount) > 0) {
-          const rm = p.refundMethod || 'Cash';
-          if (bTab === 'DayBook' || (bTab === 'Cashbook' && isCashMode(rm)) || (bTab === 'Bankbook' && !isCashMode(rm))) {
-            pushTx(p.when || p.date, p.documentNo || p.id.slice(0, 8), 'Return Refund', custLabel, rm, 0, p.refundAmount);
-          }
-        }
-        return;
-      }
-      const m = p.method || p.kind || 'Cash';
-      if (bTab === 'DayBook' || (bTab === 'Cashbook' && isCashMode(m)) || (bTab === 'Bankbook' && !isCashMode(m))) {
-        pushTx(p.when || p.date, p.documentNo || p.id.slice(0, 8), p.kind || 'Receipt', accountName(p.partyId, 'customer'), m, p.amount, 0);
-      }
-    });
+      });
+    }
     docs(postingKind).filter(v => (v.measure || 'Amount') === 'Amount').forEach(v => {
       if (bTab === 'DayBook') {
         pushTx(v.date, v.billNumber || v.number, v.voucherType, v.description || v.detail || v.voucherType, v.paymentMode || v.direction || 'Journal', v.total, v.total);
@@ -1211,16 +1319,12 @@
         (v.lines || []).forEach(l => {
           const led = ledMap.get(l.ledgerId);
           if (!led) return;
-          if ((bTab === 'Cashbook' && led.parentGroup === cashGroup) || (bTab === 'Bankbook' && led.parentGroup === bankGroup)) {
+          if ((bTab === 'Cashbook' && led.parentGroup === cashGroup) || (bTab === 'Bankbook' && (led.parentGroup === bankGroup || led.parentGroup === 'Bank OD A/c'))) {
             pushTx(l.date || v.date, v.billNumber || v.number, v.voucherType, led.name + (l.remarks ? ' · ' + l.remarks : ''), v.paymentMode || v.direction || 'Voucher', l.debit, l.credit);
           }
         });
       }
     });
-
-    for(const e of typeof rpCashBankEvents==='function'?rpCashBankEvents():[]){
-      if(bTab==='DayBook'||(bTab==='Cashbook'&&isCashMode(e.method))||(bTab==='Bankbook'&&!isCashMode(e.method)))pushTx(e.when,e.ref,e.kind,ledMap.get(e.ledgerId)?.name||'Unassigned account',e.method,Math.max(0,e.amount),Math.max(0,-e.amount));
-    }
     entries.sort((a, b) => String(a.date).localeCompare(String(b.date)));
     let run = 0;
     const totDr = entries.reduce((s, e) => s + e.dr, 0), totCr = entries.reduce((s, e) => s + e.cr, 0);
@@ -1270,21 +1374,22 @@
         if (row.measure === 'Amount') addLine(ledger.name, ledger.parentGroup, entry.debit, entry.credit);
       }
     });
-    const custSales = (db.sales || []).filter(s => s.accountType === 'customer' && String(s.when || s.createdAt || '').slice(0, 10) <= asOf);
-    const custPays = (db.payments || []).filter(p => p.accountType === 'customer' && String(p.when || p.date || p.createdAt || '').slice(0, 10) <= asOf);
+    const custSales = (db.sales || []).filter(s => s && s.accountType === 'customer' && rgaBrMatch(s) && String(s.when || s.createdAt || '').slice(0, 10) <= asOf);
+    const custPays = (db.payments || []).filter(p => p && p.accountType === 'customer' && rgaBrMatch(p) && String(p.when || p.date || p.createdAt || '').slice(0, 10) <= asOf);
     const custReturns = custPays.filter(p => p.retailKind === 'return');
-    const custReceiptsAndAdv = custPays.filter(p => p.retailKind !== 'return' && p.retailKind !== 'metal');
+    const custReceiptsAndAdv = custPays.filter(p => p.retailKind !== 'return' && p.retailKind !== 'metal' && !isInternalXfer(p, p.method));
 
     (db.customers || []).forEach(c => {
       const cBal = typeof bal === 'function' ? rbRound(bal(c.id, 'customer')) : rbRound(n(c.openingAmount ?? c.opening));
       addLine(c.name, c.parentGroup || 'Sundry Debtors', cBal > 0 ? cBal : 0, cBal < 0 ? Math.abs(cBal) : 0);
     });
     const allPurDocs = (() => {
-      const a = docs('retail-purchase').filter(p => String(p.when || p.date || p.createdAt || '').slice(0, 10) <= asOf);
-      const b = docs('purchase').filter(p => String(p.when || p.date || p.createdAt || '').slice(0, 10) <= asOf);
-      const seen = new Set(a.map(x => x.id));
-      return [...a, ...b.filter(x => !seen.has(x.id))];
+      const combined = [...docs('retail-purchase'), ...docs('purchase'), ...docs('bill-entry')].filter(p => String(p.when || p.date || p.createdAt || '').slice(0, 10) <= asOf);
+      const seen = new Set();
+      return combined.filter(x => { if (!x || seen.has(x.id)) return false; seen.add(x.id); return true; });
     })();
+    const oldPurDocs = docs('old-purchase').filter(p => String(p.when || p.date || p.createdAt || '').slice(0, 10) <= asOf);
+    const purRetDocs = [...docs('purchase-return'), ...docs('old-return')].filter(p => String(p.when || p.date || p.createdAt || '').slice(0, 10) <= asOf);
     (db.retailSuppliers || []).forEach(s => {
       const balance=typeof rpSupplierBalance==='function'?rpSupplierBalance(s.id,'',asOf):{amount:n(s.openingAmount),gold:n(s.openingGold),silver:n(s.openingSilver)};
       const sBal=balance.amount;
@@ -1301,14 +1406,21 @@
     const returnsExGst = rbRound(Math.max(0, returnsGross - returnsGst));
     if (returnsExGst > 0) addLine('Sales Return A/c', 'Sales Accounts', returnsExGst, 0);
 
-    const netGstPayable = rbRound(salesGstOut - returnsGst);
-    if (netGstPayable !== 0) addLine('GST Output Tax (CGST / SGST)', 'Duties & Taxes', netGstPayable < 0 ? Math.abs(netGstPayable) : 0, netGstPayable > 0 ? netGstPayable : 0);
+    const purGstIn = rbRound(allPurDocs.reduce((a, p) => a + n(p.gstAmount || p.taxAmount), 0));
+    const purRetGst = rbRound(purRetDocs.reduce((a, r) => a + n(r.returnTax ? (n(r.returnTax.cgst) + n(r.returnTax.sgst) + n(r.returnTax.igst)) : 0), 0));
+    const netGstPayable = rbRound(salesGstOut - returnsGst - purGstIn + purRetGst);
+    if (netGstPayable !== 0) addLine('GST Net Tax (Output − Input ITC)', 'Duties & Taxes', netGstPayable < 0 ? Math.abs(netGstPayable) : 0, netGstPayable > 0 ? netGstPayable : 0);
 
-    const oldGoldStock = rbRound(custSales.reduce((a, s) => a + n(s.exchangeAmount), 0));
-    if (oldGoldStock > 0) addLine('Old Gold Exchange Stock', 'Stock in hand', oldGoldStock, 0);
+    const directOldGoldStock = rbRound(custSales.reduce((a, s) => a + (s.oldGoldItems?.length ? s.oldGoldItems.filter(x => !x.purchaseDocId).reduce((m, x) => m + n(x.amount), 0) : n(s.exchangeAmount)), 0));
+    const oldPurNetVal = rbRound(oldPurDocs.reduce((a, p) => a + n(p.totalAmount ?? p.amount), 0) - docs('old-return').filter(r => String(r.when || r.date || r.createdAt || '').slice(0, 10) <= asOf).reduce((a, r) => a + n(r.creditAmount), 0));
+    if (directOldGoldStock + oldPurNetVal > 0) addLine('Old Gold & Silver Stock', 'Stock in hand', rbRound(directOldGoldStock + oldPurNetVal), 0);
 
+    // Chit liability (Installments Cr - Refunds/Payouts/Redemptions Dr)
+    const chitCollected = rbRound(docs('retail-chit-entry').filter(e => String(e.when || e.date || e.createdAt || '').slice(0, 10) <= asOf && e.entryType !== 'Closure' && e.entryType !== 'Bonus Credit').reduce((a, e) => a + (e.entryType === 'Refund' ? -1 : 1) * n(e.amount), 0));
+    const chitPayouts = rbRound(docs('retail-chit-entry').filter(e => String(e.when || e.date || e.createdAt || '').slice(0, 10) <= asOf && e.entryType === 'Closure' && (e.settleMethod === 'payout' || (!e.settleMethod && e.method === 'Cash' && String(e.reference || '').startsWith('SETTLE-')))).reduce((a, e) => a + n(e.amount), 0));
     const chitRedeemed = rbRound(custSales.reduce((a, s) => a + n(s.chitAmount), 0));
-    if (chitRedeemed > 0) addLine('Chit Scheme Redemption', 'Current Liabilities', chitRedeemed, 0);
+    const netChitLiab = rbRound(chitCollected - chitPayouts - chitRedeemed);
+    if (netChitLiab !== 0) addLine('Chit Scheme Deposits', 'Current Liabilities', netChitLiab < 0 ? Math.abs(netChitLiab) : 0, netChitLiab > 0 ? netChitLiab : 0);
 
     const metalAdvApplied = rbRound(custSales.reduce((a, s) => a + n(s.metalAdvanceAmount), 0));
     if (metalAdvApplied > 0) addLine('Metal Advance Adjusted', 'Current Liabilities', metalAdvApplied, 0);
@@ -1316,43 +1428,65 @@
     const voucherDisc = rbRound(custSales.reduce((a, s) => a + n(s.giftVoucherCredit), 0));
     if (voucherDisc > 0) addLine('Gift Voucher Promotional Discount', 'Direct Expenses', voucherDisc, 0);
 
-    const isCashM = m => /^cash$/i.test(String(m || 'Cash').trim());
-    let cashNet = 0, bankNet = 0;
-    custSales.forEach(s => {
-      const cols = s.collections?.length ? s.collections : (n(s.collectedAmount) > 0 ? [{ method: s.collectedMethod || 'Cash', amount: s.collectedAmount }] : []);
-      cols.forEach(col => { if (isCashM(col.method)) cashNet += n(col.amount); else bankNet += n(col.amount); });
+    // Open Order Advances (Current Liabilities) & Repair Income (Direct Incomes)
+    const openOrderAdv = rbRound(docs('retail-order').filter(o => o.status !== 'Cancel' && !o.convertedToBill && String(o.orderDate || o.createdAt || '').slice(0, 10) <= asOf).reduce((a, o) => a + n(o.paidAmount || o.advanceAmount), 0));
+    if (openOrderAdv > 0) addLine('Customer Order Advances', 'Current Liabilities', 0, openOrderAdv);
+    const repairRev = rbRound(docs('retail-repair').filter(r => r.status !== 'Cancelled' && !r.convertedToBill && String(r.date || r.createdAt || '').slice(0, 10) <= asOf).reduce((a, r) => a + n(r.advancePaid), 0));
+    if (repairRev > 0) addLine('Repair & Service Income', 'Direct Incomes', 0, repairRev);
+
+    // Jewel Loan Principal Receivable & Interest Income
+    if (typeof window.glAllJewelLoans === 'function') {
+      const loanOut = rbRound((window.glAllJewelLoans() || []).filter(l => String(l.date || l.createdAt || '').slice(0, 10) <= asOf).reduce((a, l) => a + n(l.basePrincipal ?? l.principal), 0));
+      const loanTop = rbRound(docs('retail-jewel-loan-topup').filter(t => String(t.date || t.createdAt || '').slice(0, 10) <= asOf).reduce((a, t) => a + (/part/i.test(String(t.type || '')) ? -n(t.amount) : n(t.amount)), 0));
+      const loanRedPrin = rbRound((typeof window.glJewelLoanRedemptions === 'function' ? window.glJewelLoanRedemptions() : []).filter(r => String(r.date || r.createdAt || '').slice(0, 10) <= asOf).reduce((a, r) => a + n(r.principal || r.principalPaid), 0));
+      const netLoanAsset = rbRound(Math.max(0, loanOut + loanTop - loanRedPrin));
+      if (netLoanAsset > 0) addLine('Jewel Loans Receivable', 'Loans & Advances(Assets)', netLoanAsset, 0);
+      const loanIntInc = rbRound((typeof window.glJewelLoanInterests === 'function' ? window.glJewelLoanInterests() : []).filter(x => String(x.date || x.createdAt || '').slice(0, 10) <= asOf).reduce((a, x) => a + n(x.netAmount || x.interestAmount), 0) + (typeof window.glJewelLoanRedemptions === 'function' ? window.glJewelLoanRedemptions() : []).filter(x => String(x.date || x.createdAt || '').slice(0, 10) <= asOf).reduce((a, x) => a + n(x.interestAmount), 0));
+      if (loanIntInc > 0) addLine('Jewel Loan Interest Income', 'Direct Incomes', 0, loanIntInc);
+    }
+
+    // Route ALL retail cash/bank movements into the actual active Cash/Bank ledgers (eliminating Main Cash = ₹0 vs Cashbook mismatch!)
+    const ledById = new Map(postingLedgers.map(l => [l.id, l]));
+    rgaCollectRetailCashBankEvents(asOf).forEach(ev => {
+      if (ev.voucher === 'Shop Opening') return; // already posted above from retail-shop-opening
+      const led = ev.ledgerId ? ledById.get(ev.ledgerId) : null;
+      if (led) addLine(led.name, led.parentGroup, ev.dr, ev.cr);
+      else addLine(ev.isCash ? 'Retail Cash Counter' : 'Retail Bank & UPI Settlements', ev.isCash ? cashGroup : bankGroup, ev.dr, ev.cr);
     });
-    custReceiptsAndAdv.forEach(p => {
-      const m = p.method || p.kind || 'Cash';
-      if (isCashM(m)) cashNet += n(p.amount); else bankNet += n(p.amount);
-    });
-    custReturns.forEach(r => {
-      if (n(r.refundAmount) > 0) {
-        if (isCashM(r.refundMethod || 'Cash')) cashNet -= n(r.refundAmount);
-        else bankNet -= n(r.refundAmount);
+
+    const totalPurExGst = rbRound(allPurDocs.reduce((a, p) => a + Math.max(0, n(p.basis === 'metal' ? p.amountDebit : (p.totalAmount ?? p.netAmount ?? p.amount)) - n(p.gstAmount || p.taxAmount)), 0));
+    const purRetExGst = rbRound(docs('purchase-return').filter(r => String(r.when || r.date || r.createdAt || '').slice(0, 10) <= asOf).reduce((a, r) => a + Math.max(0, n(r.creditAmount) - n(r.returnTax ? (n(r.returnTax.cgst) + n(r.returnTax.sgst) + n(r.returnTax.igst)) : 0)), 0));
+    if (totalPurExGst > 0) addLine('Retail Jewellery Purchases', 'Purchase Accounts', totalPurExGst, 0);
+    if (purRetExGst > 0) addLine('Purchase Return A/c', 'Purchase Accounts', 0, purRetExGst);
+    const convLabour = rbRound(docs('conversion').filter(c => String(c.when || c.date || c.createdAt || '').slice(0, 10) <= asOf).reduce((a, c) => a + n(c.labourCharge), 0));
+    if (convLabour > 0) addLine('Refining & Conversion Charges', 'Direct Expenses', convLabour, 0);
+
+    // Aggregate duplicate ledger rows cleanly by (ledgerName, parentGroup)
+    const aggMap = new Map();
+    lines.forEach(l => {
+      const k = l.ledgerName + '||' + l.parentGroup;
+      if (!aggMap.has(k)) aggMap.set(k, { ...l });
+      else {
+        const cur = aggMap.get(k);
+        cur.debit = rbRound(cur.debit + l.debit);
+        cur.credit = rbRound(cur.credit + l.credit);
+        cur.grossWt = rbGrams(cur.grossWt + l.grossWt);
+        cur.pureWt = rbGrams(cur.pureWt + l.pureWt);
       }
     });
-    for(const e of typeof rpCashBankEvents==='function'?rpCashBankEvents(asOf):[]){
-      const ledger=postingLedgers.find(l=>l.id===e.ledgerId);
-      if(ledger)addLine(ledger.name,ledger.parentGroup,Math.max(0,e.amount),Math.max(0,-e.amount));
-      else if(isCashM(e.method))cashNet+=e.amount;
-      else bankNet+=e.amount;
-    }
-    cashNet = rbRound(cashNet); bankNet = rbRound(bankNet);
-    if (cashNet !== 0) addLine('Retail Cash Counter', cashGroup, cashNet > 0 ? cashNet : 0, cashNet < 0 ? Math.abs(cashNet) : 0);
-    if (bankNet !== 0) addLine('Retail Bank & UPI Settlements', bankGroup, bankNet > 0 ? bankNet : 0, bankNet < 0 ? Math.abs(bankNet) : 0);
+    const merged = [...aggMap.values()].map(l => {
+      const net = rbRound(l.debit - l.credit);
+      return { ...l, debit: net > 0 ? net : 0, credit: net < 0 ? Math.abs(net) : 0 };
+    }).filter(l => l.debit > 0 || l.credit > 0 || l.grossWt !== 0 || l.pureWt !== 0);
 
-    const totalPur = rbRound(allPurDocs.reduce((a, p) => a + n(p.totalAmount ?? p.netAmount ?? p.amount), 0));
-    if (totalPur > 0) addLine('Retail Jewellery Purchases', 'Purchase Accounts', totalPur, 0);
-
-    const sumDr = rbRound(lines.reduce((a, l) => a + n(l.debit), 0));
-    const sumCr = rbRound(lines.reduce((a, l) => a + n(l.credit), 0));
+    const sumDr = rbRound(merged.reduce((a, l) => a + n(l.debit), 0));
+    const sumCr = rbRound(merged.reduce((a, l) => a + n(l.credit), 0));
     const openDiff = rbRound(sumDr - sumCr);
     if (Math.abs(openDiff) >= 0.01) {
-      addLine('Opening Capital Balance', 'Capital Account', openDiff < 0 ? Math.abs(openDiff) : 0, openDiff > 0 ? openDiff : 0);
+      merged.push({ ledgerName: 'Opening Capital Balance', parentGroup: 'Capital Account', groupType: grpTypeMap['Capital Account'] || 'LIABILITY', debit: openDiff < 0 ? Math.abs(openDiff) : 0, credit: openDiff > 0 ? openDiff : 0, grossWt: 0, pureWt: 0 });
     }
 
-    return lines;
+    return merged;
   }
   window.rgaComputeAccountLines = rgaComputeAccountLines;
 

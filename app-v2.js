@@ -199,8 +199,12 @@ const v2OriginalPayVal=payVal,v2OriginalTogglePay=window.togglePay;
 window.payVal=function(item){return ownerType(item)==='party'&&item.kind==='Cash'&&item.cashPurpose==='hallmark'?0:v2OriginalPayVal(item)};
 window.accountPaymentValue=function(item){
   if(ownerType(item)==='customer'){
+    if(item?.retailKind==='metal')return 0;
     if(item?.retailKind==='return'){
-      return typeof window.rbReturnUnallocatedCredit==='function'?window.rbReturnUnallocatedCredit(item):Math.max(0,n(item.amount)-n(item.refundAmount));
+      // Deduct ONLY refunds and direct salesReturnAllocations (NOT advanceAllocations, because sale.amount already debits pre-advance bill value!)
+      const viaSrAlloc=(db.sales||[]).filter(s=>s&&s.accountType==='customer').reduce((sum,s)=>sum+(s.salesReturnAllocations||[]).filter(a=>a.returnId===item.id).reduce((aSum,a)=>aSum+n(a.amount),0),0);
+      const legacyInBill=(viaSrAlloc===0&&item.appliedToSaleId)?n(item.amount):0;
+      return Math.max(0,n(item.amount)-n(item.refundAmount)-viaSrAlloc-legacyInBill);
     }
     return n(item.amount);
   }

@@ -77,10 +77,147 @@ let rvGiftState = { showForm: false, editId: '', search: '', from: '', to: '', p
 const rvToday = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const rvCustomDocs = kind => (db.retailDocuments || []).filter(d => d && (d.kind === kind || d.type === kind));
 const rvRows = () => rvCustomDocs('retail-stock-verification');
-const rvTags = () => rcDocs('retail-tagging').filter(t => (t.status || 'In stock') === 'In stock');
+const rvRound3 = v => Math.round((Number(v) || 0) * 1000) / 1000;
+window.rvTagAllowsPartial = function(tag) {
+  if (!tag) return false;
+  if (tag.allowPartialSale || tag.isPartialSale || tag.isPacketTag) return true;
+  const pName = String(tag.product || '').trim().toLowerCase();
+  if (!pName) return false;
+  const prod = (typeof rcDocs === 'function' ? rcDocs('retail-product') : []).find(p => p.id === tag.productId || String(p.name || '').trim().toLowerCase() === pName);
+  return !!(prod && (prod.isAllowPartialSales || prod.isPartialSaleProduct));
+};
+window.rvTagRemaining = function(tag, excludeSaleId = '') {
+  if (!tag) return { isPartial: false, origPieces: 0, origGross: 0, origLess: 0, origNet: 0, soldPieces: 0, soldGross: 0, soldNet: 0, remPieces: 0, remGross: 0, remLess: 0, remNet: 0, sales: [] };
+  const isPartial = window.rvTagAllowsPartial(tag);
+  const origPieces = Math.max(1, Math.round(Number(tag.origPieces ?? tag.pieces) || 1));
+  const origGross = rvRound3(Number(tag.origGrossWeight ?? tag.grossWeight) || 0);
+  const origLess = rvRound3(Number(tag.origLessWeight ?? tag.lessWeight) || 0);
+  const origNet = rvRound3(tag.origNetWeight !== undefined ? Number(tag.origNetWeight) : Math.max(0, origGross - origLess));
+  const code = String(tag.tagCode || '').trim().toLowerCase();
+  let soldPieces = 0, soldGross = 0, soldNet = 0;
+  const salesList = [];
+  if (code) {
+    for (const s of (db.sales || [])) {
+      if (!s || s.accountType !== 'customer' || (excludeSaleId && s.id === excludeSaleId)) continue;
+      for (const it of (s.invoiceItems || [])) {
+        if (String(it.tagCode || '').trim().toLowerCase() !== code) continue;
+        const p = Math.max(1, Math.round(Number(it.pieces) || 1));
+        const g = rvRound3(Number(it.grossWeight || it.weight) || 0);
+        const nt = rvRound3(Number(it.netWeight || it.weight) || 0);
+        soldPieces += p; soldGross = rvRound3(soldGross + g); soldNet = rvRound3(soldNet + nt);
+        salesList.push({ saleId: s.id, billNo: s.documentNo || s.id.slice(0, 8), when: s.when || s.createdAt || '', itemId: it.id || '', pieces: p, grossWeight: g, netWeight: nt, amount: Number(it.subtotal || it.lineAmount || 0) });
+      }
+    }
+    for (const ret of (db.payments || [])) {
+      if (!ret || ret.accountType !== 'customer' || ret.retailKind !== 'return') continue;
+      if (String(ret.tagCode || '').trim().toLowerCase() !== code) continue;
+      const rp = Math.max(0, Math.round(Number(ret.returnPieces) || (Number(ret.returnWeight) > 0 ? 1 : 0)));
+      const rg = rvRound3(Number(ret.grossWeight || ret.returnWeight) || 0);
+      const rnt = rvRound3(Number(ret.returnWeight) || 0);
+      soldPieces = Math.max(0, soldPieces - rp);
+      soldGross = rvRound3(Math.max(0, soldGross - rg));
+      soldNet = rvRound3(Math.max(0, soldNet - rnt));
+    }
+  }
+  const remGross = rvRound3(Math.max(0, origGross - soldGross));
+  const remNet = rvRound3(Math.max(0, origNet - soldNet));
+  const remLess = rvRound3(Math.max(0, remGross - remNet));
+  const rawRemPcs = Math.max(0, origPieces - soldPieces);
+  const fullySold = !isPartial
+    ? (salesList.length > 0 && soldNet > 0.0005)
+    : (remNet <= 0.0005 || (origPieces > 1 && rawRemPcs <= 0));
+  const remPieces = fullySold ? 0 : (origPieces > 1 ? Math.max(1, rawRemPcs) : 1);
+  return { isPartial, origPieces, origGross, origLess, origNet, soldPieces, soldGross, soldNet, remPieces, remGross, remLess, remNet, fullySold, sales: salesList };
+};
+window.rvRecomputeTagBalance = function(tag) {
+  if (!tag || tag.supplierReturnId) return tag;
+  const stLower = String(tag.status || 'In stock').toLowerCase();
+  if (/transit|issued|removed|returned/.test(stLower)) return tag;
+  const info = window.rvTagRemaining(tag, '');
+  const now = new Date().toISOString();
+  if (info.isPartial || tag.origGrossWeight !== undefined || info.sales.length > 0) {
+    if (tag.origPieces === undefined) tag.origPieces = info.origPieces;
+    if (tag.origGrossWeight === undefined) tag.origGrossWeight = info.origGross;
+    if (tag.origLessWeight === undefined) tag.origLessWeight = info.origLess;
+    if (tag.origNetWeight === undefined) tag.origNetWeight = info.origNet;
+  }
+  if (info.isPartial) {
+    tag.allowPartialSale = true;
+    tag.soldPieces = info.soldPieces;
+    tag.soldGrossWeight = info.soldGross;
+    tag.soldNetWeight = info.soldNet;
+    tag.partialSaleCount = info.sales.length;
+    tag.partialSales = info.sales;
+    if (info.fullySold) {
+      tag.status = 'Sold';
+      tag.pieces = info.origPieces;
+      tag.grossWeight = info.origGross;
+      tag.lessWeight = info.origLess;
+      tag.netWeight = info.origNet;
+      const last = info.sales[info.sales.length - 1];
+      tag.soldBySaleId = last?.saleId || tag.soldBySaleId || '';
+      tag.soldBillNo = last?.billNo || tag.soldBillNo || '';
+      tag.soldAt = last?.when || tag.soldAt || '';
+    } else if (info.sales.length > 0 && (info.soldPieces > 0 || info.soldNet > 0.0005)) {
+      tag.status = 'Partially Sold';
+      tag.pieces = info.remPieces;
+      tag.grossWeight = info.remGross;
+      tag.lessWeight = info.remLess;
+      tag.netWeight = info.remNet;
+      tag.soldBySaleId = '';
+      tag.soldBillNo = info.sales.map(x => x.billNo).join(', ');
+      tag.soldAt = info.sales[info.sales.length - 1]?.when || '';
+    } else {
+      tag.status = 'In stock';
+      tag.pieces = info.origPieces;
+      tag.grossWeight = info.origGross;
+      tag.lessWeight = info.origLess;
+      tag.netWeight = info.origNet;
+      tag.soldBySaleId = '';
+      tag.soldBillNo = '';
+      tag.soldAt = '';
+    }
+    if (typeof window.rcCalcTagTotal === 'function') {
+      tag.totalAmount = window.rcCalcTagTotal(tag);
+    }
+    tag.updatedAt = now;
+  } else {
+    if (info.sales.length > 0 && info.soldNet > 0.0005) {
+      const last = info.sales[info.sales.length - 1];
+      tag.status = 'Sold';
+      tag.soldBySaleId = last.saleId;
+      tag.soldBillNo = last.billNo;
+      tag.soldAt = last.when;
+      tag.updatedAt = now;
+    } else if (tag.soldBySaleId) {
+      tag.status = 'In stock';
+      tag.soldBySaleId = '';
+      tag.soldBillNo = '';
+      tag.soldAt = '';
+      tag.updatedAt = now;
+    }
+  }
+  return tag;
+};
+window.rvSyncAllPartialTags = function() {
+  const tags = typeof rcAllDocs === 'function' ? rcAllDocs('retail-tagging') : (db.retailDocuments || []).filter(d => d && (d.kind === 'retail-tagging' || d.type === 'retail-tagging'));
+  for (const t of tags) {
+    if (window.rvTagAllowsPartial(t) || t.partialSaleCount > 0 || t.origGrossWeight !== undefined) {
+      window.rvRecomputeTagBalance(t);
+    }
+  }
+};
+window.rvIsTagSellable = function(t) {
+  if (!t || t.supplierReturnId) return false;
+  const st = String(t.status || 'In stock');
+  if (st === 'In stock') return true;
+  if (/partial/i.test(st)) return (Number(t.netWeight ?? t.grossWeight) || 0) > 0.0005 && (Number(t.pieces) || 0) > 0;
+  return false;
+};
+const rvTags = () => rcDocs('retail-tagging').filter(t => window.rvIsTagSellable(t));
 const rvNum = x => Number(x) || 0;
 const rvWeight = t => rvNum(t.grossWeight || t.weight);
-const rvQty = t => rvNum(t.pieces) || 1;
+const rvQty = t => (t.pieces !== undefined && t.pieces !== null && t.pieces !== '') ? rvNum(t.pieces) : 1;
 const rvStats = a => ({ tags: a.length, qty: a.reduce((s, t) => s + rvQty(t), 0), weight: a.reduce((s, t) => s + rvWeight(t), 0) });
 const rvF = x => rvNum(x).toFixed(3);
 const rvDateText = x => String(x || '').slice(0, 10);
@@ -204,6 +341,7 @@ window.rvToggleTagCol = function(col, checked) {
 };
 
 window.rvRenderTagInventoryPanel = function(rows) {
+  window.rvSyncAllPartialTags();
   const groups = rvProductGroups();
   const filtered = rows.filter(t => {
     const d = String(t.tagDate || t.createdAt || '').slice(0, 10);
@@ -243,8 +381,8 @@ window.rvRenderTagInventoryPanel = function(rows) {
     const lTags = rows.filter(t => String(t.lotEntry || '').trim().toLowerCase() === String(l.entryNo || '').trim().toLowerCase());
     const totQty = taggableItems.reduce((a, x) => a + (Number(x.qty ?? x.pieces) || 0), 0);
     const totWt = taggableItems.reduce((a, x) => a + (Number(x.weight ?? x.grossWeight) || 0), 0);
-    const tagQty = lTags.reduce((a, t) => a + (Number(t.pieces) || 1), 0);
-    const tagWt = lTags.reduce((a, t) => a + (Number(t.grossWeight) || 0), 0);
+    const tagQty = lTags.reduce((a, t) => a + (Number(t.origPieces ?? t.pieces) || 1), 0);
+    const tagWt = lTags.reduce((a, t) => a + (Number(t.origGrossWeight ?? t.grossWeight) || 0), 0);
     const remQty = Math.max(0, totQty - tagQty);
     const remWt = Math.max(0, totWt - tagWt);
     return { lot: l, remQty, remWt };
@@ -264,19 +402,26 @@ window.rvRenderTagInventoryPanel = function(rows) {
     + '<label>From<input type="date" value="' + esc(rvTagListFrom) + '" onchange="rvTagListFrom=this.value;rvRefreshStockHub()"></label>'
     + '<label>To<input type="date" value="' + esc(rvTagListTo) + '" onchange="rvTagListTo=this.value;rvRefreshStockHub()"></label>'
     + '<label>Group<select onchange="rvTagListGroup=this.value;rvRefreshStockHub()">' + rvOptions(groups, rvTagListGroup, 'All Groups') + '</select></label>'
-    + '<label>Metal<select onchange="rvTagListMetal=this.value;rvRefreshStockHub()">' + rvOptions(['Gold','Silver','Platinum','Other'], rvTagListMetal, 'All Metals') + '</select></label>'
-    + '<label>Status<select onchange="rvTagListStatus=this.value;rvRefreshStockHub()">' + rvOptions(['In stock','Reserved','Sold','Removed','Returned to supplier'], rvTagListStatus, 'All Status') + '</select></label>'
+    + '<label>Metal<select onchange="rvTagListMetal=this.value;rvRefreshStockHub()">' + rvOptions(['Gold','Silver','Diamond','Platinum','Gift Item','Other'], rvTagListMetal, 'All Metals') + '</select></label>'
+    + '<label>Status<select onchange="rvTagListStatus=this.value;rvRefreshStockHub()">' + rvOptions(['In stock','Partially Sold','Reserved','Sold','Issued','In-Transit','Removed','Returned to supplier'], rvTagListStatus, 'All Status') + '</select></label>'
     + '<button type="button" onclick="rvTagListSearch=rvTagListFrom=rvTagListTo=rvTagListGroup=rvTagListMetal=rvTagListStatus=\'\';rvRefreshStockHub()">Reset</button>'
     + '</div>'
     + (filtered.length ? '<div class="rv-table-wrap"><table class="rv-table"><thead><tr><th><input type="checkbox" title="Select all" onchange="rvToggleSelectAllTags(this.checked)"></th>'
       + keepIdx.map(i => '<th>' + esc(allCols[i]) + '</th>').join('') + '<th>Actions</th></tr></thead><tbody>'
       + filtered.map(t => {
+        const isPartialActive = String(t.status || '') === 'Partially Sold' && Number(t.origPieces || 0) > 0;
+        const qtyCell = isPartialActive ? ('<b>' + rvQty(t) + '</b> <small class="muted">/ ' + rvNum(t.origPieces) + '</small>') : rvQty(t);
+        const grossCell = isPartialActive ? (rvF(t.grossWeight) + ' <small class="muted">/ ' + rvF(t.origGrossWeight) + '</small>') : rvF(t.grossWeight);
+        const netCell = isPartialActive ? ('<b>' + rvF(t.netWeight) + '</b> <small class="muted">/ ' + rvF(t.origNetWeight) + '</small>') : ('<b>' + rvF(t.netWeight) + '</b>');
+        const statusCell = isPartialActive
+          ? '<span style="padding:2px 7px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:10.5px;font-weight:700;white-space:nowrap">Partially Sold (' + rvNum(t.soldPieces) + ' sold)</span>'
+          : esc(t.status || 'In stock');
         const cells = [
           esc(t.tagDate || '—'), '<b>' + esc(t.tagCode) + '</b>', esc(t.lotEntry || '—'), esc(t.product), esc(t.model || '—'), esc(t.group || '—'),
-          esc(t.metalType || 'Gold'), rvQty(t), rvF(t.grossWeight), '<b>' + rvF(t.netWeight) + '</b>',
+          esc(t.metalType || 'Gold'), qtyCell, grossCell, netCell,
           (t.wastage || 0) + (t.wastageMode === 'grams' ? 'g' : '%'), rateMoney(t.makingRate || 0),
           rateMoney(t.rate), '<b>' + rateMoney(t.totalAmount) + '</b>', esc(t.size || '—'),
-          n(t.stonePieces || 0), rvF(t.stoneCarat || 0), esc(t.huid || '—'), esc(t.counter || '—'), esc(t.tray || '—'), esc(t.reference1 || '—'), esc(t.status || 'In stock')
+          n(t.stonePieces || 0), rvF(t.stoneCarat || 0), esc(t.huid || '—'), esc(t.counter || '—'), esc(t.tray || '—'), esc(t.reference1 || '—'), statusCell
         ];
         return '<tr><td><input type="checkbox" data-rv-tag-chk="' + esc(t.id) + '" ' + (rvSelectedTagIds.has(t.id) ? 'checked' : '') + ' onchange="rvToggleSelectTag(\'' + esc(t.id) + '\',this.checked)"></td>'
           + keepIdx.map(i => '<td>' + cells[i] + '</td>').join('')
@@ -297,7 +442,7 @@ window.rvBulkUpdateTagStatus = function() {
   const st = document.getElementById('rvBulkStatusSel')?.value;
   if (!st) return say('Choose a target status first.');
   if (!rvSelectedTagIds.size) return say('Select at least one tag.');
-  if(rcDocs('retail-tagging').some(tag=>rvSelectedTagIds.has(tag.id)&&(tag.supplierReturnId||tag.supplierPartialReturnId)))return say('Deselect tags with an active supplier return.');
+  if(rcDocs('retail-tagging').some(tag=>rvSelectedTagIds.has(tag.id)&&(tag.supplierReturnId||tag.supplierPartialReturnId||tag.soldBySaleId||(tag.partialSales&&tag.partialSales.length)||tag.transferId)))return say('Deselect tags with active sales, transfers or supplier returns.');
   let count = 0;
   const now = new Date().toISOString();
   for (const t of rcDocs('retail-tagging')) {
@@ -311,7 +456,7 @@ window.rvBulkMoveTagCounter = function() {
   const val = String(document.getElementById('rvBulkCounterIn')?.value || '').trim();
   if (!val) return say('Enter a Counter or Tray name to move selected tags.');
   if (!rvSelectedTagIds.size) return say('Select at least one tag.');
-  if(rcDocs('retail-tagging').some(tag=>rvSelectedTagIds.has(tag.id)&&(tag.supplierReturnId||tag.supplierPartialReturnId)))return say('Deselect tags with an active supplier return.');
+  if(rcDocs('retail-tagging').some(tag=>rvSelectedTagIds.has(tag.id)&&(tag.supplierReturnId||tag.supplierPartialReturnId||tag.soldBySaleId||(tag.partialSales&&tag.partialSales.length)||tag.transferId)))return say('Deselect tags with active sales, transfers or supplier returns.');
   let count = 0;
   const now = new Date().toISOString();
   for (const t of rcDocs('retail-tagging')) {
@@ -822,7 +967,7 @@ function rvVoucherView(kind, title, prefix) {
       + '<label>Team / Staff<input name="team" list="rvTeamDl" value="' + esc(ed?.team || '') + '" placeholder="Team / employee"><datalist id="rvTeamDl">' + teams.map(t => '<option value="' + esc(t) + '">').join('') + '</datalist></label>'
       + (rvDetailedVoucher(kind) ? rvVoucherDetailedFields(kind,ed,prods)
       : (
-      + '<label>Ornament / Metal<select name="metal">' + ['Gold','Silver','Diamond','Platinum'].map(m => '<option ' + (ed?.metal === m ? 'selected' : '') + '>' + m + '</option>').join('') + '</select></label>'
+        '<label>Ornament / Metal<select name="metal">' + ['Gold','Silver','Diamond','Platinum'].map(m => '<option ' + (ed?.metal === m ? 'selected' : '') + '>' + m + '</option>').join('') + '</select></label>'
       + '<label>' + (isJournal ? 'Source Product' : 'Product / Bullion') + ' *<input name="product" required list="rvProdDl" value="' + esc(ed?.product || '') + '" placeholder="Select or type"><datalist id="rvProdDl">' + prods.map(p => '<option value="' + esc(p) + '">').join('') + '</datalist></label>'
       + (isMetal ? '<label>Tag Code<input name="tagCode" value="' + esc(ed?.tagCode || '') + '"></label><label>HUID<input name="huid" value="' + esc(ed?.huid || '') + '"></label><label>HSN<input name="hsn" value="' + esc(ed?.hsn || '7113') + '"></label>' : '')
       + '<label>Total Qty<input type="number" name="pieces" min="1" step="1" value="' + (ed?.pieces || 1) + '"></label>'
@@ -1152,32 +1297,56 @@ function rvGiftWorkflowPage(pageKey) {
 }
 
 // ======================== SOLD TAGS ========================
-function rvSaleTagMap() {
-  const map = new Map();
-  (db.sales || []).filter(s => s.accountType === 'customer').forEach(s => (s.invoiceItems || []).forEach(item => {
+function rvSaleTagEntries() {
+  const list = [];
+  const brOk = s => typeof window.glMatchesActiveBranch === 'function' ? window.glMatchesActiveBranch(s) : true;
+  (db.sales || []).filter(s => s && s.accountType === 'customer' && brOk(s)).forEach(s => (s.invoiceItems || []).forEach(item => {
     const code = String(item.tagCode || '').trim().toLowerCase();
-    if (code) map.set(code, { sale: s, item });
+    if (code) list.push({ code, sale: s, item });
   }));
-  return map;
+  return list;
 }
 function rvSoldRows() {
-  const saleMap = rvSaleTagMap(), tags = rcDocs('retail-tagging'), known = new Set(), rows = [];
-  tags.forEach(t => {
-    const key = String(t.tagCode || '').toLowerCase(), match = saleMap.get(key);
-    if (t.status !== 'Sold' && (!match || t.returnedByReturnId)) return;
-    known.add(key);
-    rows.push({ tag: t, sale: match?.sale, item: match?.item });
+  window.rvSyncAllPartialTags();
+  const entries = rvSaleTagEntries(), tags = rcDocs('retail-tagging'), tagByCode = new Map(), seenCodes = new Set(), rows = [];
+  tags.forEach(t => tagByCode.set(String(t.tagCode || '').trim().toLowerCase(), t));
+  entries.forEach(({ code, sale, item }) => {
+    seenCodes.add(code);
+    const t = tagByCode.get(code);
+    const soldRowTag = {
+      id: t?.id || '',
+      tagCode: t?.tagCode || item.tagCode,
+      product: t?.product || item.product,
+      group: t?.group || item.productGroup || '—',
+      metalType: t?.metalType || item.metalType || 'Gold',
+      pieces: rvNum(item.pieces) || 1,
+      grossWeight: rvNum(item.grossWeight || item.weight),
+      netWeight: rvNum(item.netWeight || item.weight),
+      huid: t?.huid || item.huid || '',
+      totalAmount: rvNum(item.subtotal || item.lineAmount),
+      status: t?.status || 'Sold',
+      isPartialRem: t && String(t.status || '') === 'Partially Sold' ? (rvQty(t) + ' pcs / ' + rvF(t.netWeight) + ' g left') : ''
+    };
+    rows.push({ tag: soldRowTag, sale, item });
   });
-  for (const [key, match] of saleMap) {
-    if (!known.has(key)) rows.push({ tag: { tagCode: match.item.tagCode, product: match.item.product, group: match.item.productGroup, pieces: match.item.pieces, grossWeight: match.item.grossWeight, netWeight: match.item.netWeight, huid: match.item.huid, metalType: match.item.metalType }, sale: match.sale, item: match.item });
-  }
+  tags.forEach(t => {
+    const code = String(t.tagCode || '').trim().toLowerCase();
+    if (t.status === 'Sold' && !seenCodes.has(code) && !t.returnedByReturnId) {
+      rows.push({ tag: t, sale: null, item: null });
+    }
+  });
   return rows;
 }
 window.rvRestoreManualSoldTag = async function(tagId) {
   const t = rcDocs('retail-tagging').find(x => x.id === tagId);
   if (!t) return;
+  const info = window.rvTagRemaining(t, '');
+  if (info.sales.length > 0) return say('Tag ' + t.tagCode + ' is linked to active sales bill(s). Edit or delete those bills first.');
   if (!(await glModalConfirm('Return tag ' + t.tagCode + ' to In Stock?'))) return;
-  t.status = 'In stock'; t.soldBySaleId = ''; t.soldBillNo = ''; t.soldAt = ''; t.updatedAt = new Date().toISOString();
+  t.status = 'In stock'; t.soldBySaleId = ''; t.soldBillNo = ''; t.soldAt = '';
+  if (t.origPieces !== undefined) { t.pieces = t.origPieces; t.grossWeight = t.origGrossWeight; t.lessWeight = t.origLessWeight; t.netWeight = t.origNetWeight; }
+  t.soldPieces = 0; t.soldGrossWeight = 0; t.soldNetWeight = 0; t.partialSaleCount = 0; t.partialSales = [];
+  t.updatedAt = new Date().toISOString();
   save(); rvRefreshStockHub(); say('Tag ' + t.tagCode + ' returned to stock.');
 };
 function rvSoldView() {
@@ -1188,22 +1357,24 @@ function rvSoldView() {
   });
   const total = rvStats(rows.map(x => x.tag));
   const amount = rows.reduce((a, x) => a + rvNum(x.item?.subtotal || x.item?.lineAmount || x.tag.totalAmount), 0);
-  return '<section class="panel"><div class="rc-section-title"><div><h2>Sold Tags :: Lists</h2><p class="muted">Tags linked to saved retail sales bills and tags manually marked Sold.</p></div><span>' + rows.length + ' sold tags</span></div><div class="rv-summary rv-sold-summary">' + rvCard('Sold tags', total) + '<div class="rv-stat"><small>Sales value</small><b>₹ ' + amount.toLocaleString('en-IN', { maximumFractionDigits: 2 }) + '</b><span>Recorded bills</span></div></div><div class="rv-filters"><label>Search<input type="search" value="' + esc(rvSoldSearch) + '" onchange="rvSoldSearch=this.value;rvRefreshStockHub()" placeholder="Tag, product or bill"></label><label>Sale date<input type="date" value="' + esc(rvSoldDate) + '" onchange="rvSoldDate=this.value;rvRefreshStockHub()"></label><button type="button" onclick="rvSoldSearch=rvSoldDate=\'\';rvRefreshStockHub()">Reset</button><button type="button" onclick="rvSoldExport()">CSV</button><button type="button" onclick="window.print()">Print / PDF</button></div>'
-    + (rows.length ? '<div class="rv-table-wrap"><table class="rv-table"><thead><tr><th>Tag</th><th>Product</th><th>Group</th><th>Metal</th><th>Qty</th><th>Gross g</th><th>Net g</th><th>HUID</th><th>Bill / Date</th><th>Sale Value ₹</th><th>Action</th></tr></thead><tbody>'
-      + rows.map(x => '<tr><td><b>' + esc(x.tag.tagCode || '—') + '</b></td><td>' + esc(x.tag.product || '—') + '</td><td>' + esc(x.tag.group || '—') + '</td><td>' + esc(x.tag.metalType || '—') + '</td><td>' + rvQty(x.tag) + '</td><td>' + rvF(rvWeight(x.tag)) + '</td><td>' + rvF(x.tag.netWeight) + '</td><td>' + esc(x.tag.huid || '—') + '</td><td>' + esc(x.sale?.documentNo || x.tag.soldBillNo || 'Manual') + '<small>' + esc(rvDateText(x.sale?.when || x.tag.soldAt)) + '</small></td><td>' + rvNum(x.item?.subtotal || x.item?.lineAmount || x.tag.totalAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + '</td><td>' + (x.sale?.id ? '<button type="button" onclick="rbEdit(\'' + esc(x.sale.id) + '\')">Open Bill</button>' : (x.tag.id ? '<button type="button" onclick="rvRestoreManualSoldTag(\'' + esc(x.tag.id) + '\')">Restore</button>' : '—')) + '</td></tr>').join('')
+  return '<section class="panel"><div class="rc-section-title"><div><h2>Sold Tags :: Lists</h2><p class="muted">Full &amp; partial tag sales linked to saved retail sales bills and manually marked Sold tags.</p></div><span>' + rows.length + ' sold entries</span></div><div class="rv-summary rv-sold-summary">' + rvCard('Sold tags', total) + '<div class="rv-stat"><small>Sales value</small><b>₹ ' + amount.toLocaleString('en-IN', { maximumFractionDigits: 2 }) + '</b><span>Recorded bills</span></div></div><div class="rv-filters"><label>Search<input type="search" value="' + esc(rvSoldSearch) + '" onchange="rvSoldSearch=this.value;rvRefreshStockHub()" placeholder="Tag, product or bill"></label><label>Sale date<input type="date" value="' + esc(rvSoldDate) + '" onchange="rvSoldDate=this.value;rvRefreshStockHub()"></label><button type="button" onclick="rvSoldSearch=rvSoldDate=\'\';rvRefreshStockHub()">Reset</button><button type="button" onclick="rvSoldExport()">CSV</button><button type="button" onclick="window.print()">Print / PDF</button></div>'
+    + (rows.length ? '<div class="rv-table-wrap"><table class="rv-table"><thead><tr><th>Tag</th><th>Product</th><th>Group</th><th>Metal</th><th>Sold Qty</th><th>Sold Gross g</th><th>Sold Net g</th><th>HUID</th><th>Bill / Date</th><th>Sale Value ₹</th><th>Action</th></tr></thead><tbody>'
+      + rows.map(x => '<tr><td><b>' + esc(x.tag.tagCode || '—') + '</b>' + (x.tag.isPartialRem ? '<div style="font-size:10px;color:#0f4c32;font-weight:700">' + esc(x.tag.isPartialRem) + '</div>' : '') + '</td><td>' + esc(x.tag.product || '—') + '</td><td>' + esc(x.tag.group || '—') + '</td><td>' + esc(x.tag.metalType || '—') + '</td><td>' + rvQty(x.tag) + '</td><td>' + rvF(rvWeight(x.tag)) + '</td><td>' + rvF(x.tag.netWeight) + '</td><td>' + esc(x.tag.huid || '—') + '</td><td>' + esc(x.sale?.documentNo || x.tag.soldBillNo || 'Manual') + '<small>' + esc(rvDateText(x.sale?.when || x.tag.soldAt)) + '</small></td><td>' + rvNum(x.item?.subtotal || x.item?.lineAmount || x.tag.totalAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + '</td><td>' + (x.sale?.id ? '<button type="button" onclick="rbEdit(\'' + esc(x.sale.id) + '\')">Open Bill</button>' : (x.tag.id ? '<button type="button" onclick="rvRestoreManualSoldTag(\'' + esc(x.tag.id) + '\')">Restore</button>' : '—')) + '</td></tr>').join('')
       + '</tbody><tfoot><tr><th>TOTAL · ' + rows.length + '</th><th colspan="3"></th><th>' + total.qty + '</th><th>' + rvF(total.weight) + '</th><th>' + rvF(rows.reduce((a, x) => a + rvNum(x.tag.netWeight), 0)) + '</th><th colspan="2"></th><th>₹ ' + amount.toLocaleString('en-IN', { maximumFractionDigits: 2 }) + '</th><th></th></tr></tfoot></table></div>' : '<p class="rv-no-tags">No sold tags found for these filters.</p>') + '</section>';
 }
 
 window.rvSyncSoldTags = function(previous, sale) {
-  const before = new Set((previous?.invoiceItems || []).map(x => String(x.tagCode || '').toLowerCase()).filter(Boolean));
-  const now = new Set((sale?.invoiceItems || []).map(x => String(x.tagCode || '').toLowerCase()).filter(Boolean));
-  for (const tag of rcDocs('retail-tagging')) {
-    if(tag.supplierReturnId)continue;
-    const code = String(tag.tagCode || '').toLowerCase();
-    if (now.has(code)) {
-      tag.status = 'Sold'; tag.soldBySaleId = sale.id; tag.soldBillNo = sale.documentNo; tag.soldAt = sale.when; tag.updatedAt = new Date().toISOString();
-    } else if (before.has(code) && tag.soldBySaleId === previous?.id) {
-      tag.status = 'In stock'; tag.soldBySaleId = ''; tag.soldBillNo = ''; tag.soldAt = ''; tag.updatedAt = new Date().toISOString();
+  const affected = new Set([
+    ...(previous?.invoiceItems || []).map(x => String(x.tagCode || '').trim().toLowerCase()),
+    ...(sale?.invoiceItems || []).map(x => String(x.tagCode || '').trim().toLowerCase())
+  ].filter(Boolean));
+  if (!affected.size) return;
+  const allTags = typeof rcAllDocs === 'function' ? rcAllDocs('retail-tagging') : rcDocs('retail-tagging');
+  for (const tag of allTags) {
+    if (tag.supplierReturnId) continue;
+    const code = String(tag.tagCode || '').trim().toLowerCase();
+    if (affected.has(code)) {
+      window.rvRecomputeTagBalance(tag);
     }
   }
 };
@@ -1231,8 +1402,7 @@ function rvVisibleRoofSections() {
   const giftOn = typeof window.glShopHasFeature !== 'function' || window.glShopHasFeature('gift_items');
   const visible = RV_ROOF_SECTIONS.map(sec => {
     if (sec.heading === 'Verification' && !rfidOn) return null;
-    if (sec.heading === 'Gift Items' && !giftOn) return null;
-    const items = sec.items.filter(([k]) => k !== 'branch-transfer' || mbTransferOn);
+    const items = sec.items.filter(([k]) => (k !== 'branch-transfer' || mbTransferOn) && (giftOn || !['gift-item', 'gift-purchase', 'gift-lot', 'gift-tagging'].includes(k)));
     return items.length ? { heading: sec.heading, items } : null;
   }).filter(Boolean);
   return visible.length ? visible : RV_ROOF_SECTIONS;
@@ -1277,6 +1447,7 @@ window.rvStockOpen = function(key, silent = false) {
 };
 
 window.rvUnifiedStockScreen = function() {
+  window.rvSyncAllPartialTags();
   const allLots = window.rvLots ? window.rvLots() : [];
   const inStock = rvTags();
   const inStockWt = inStock.reduce((s, t) => s + rvNum(t.netWeight || t.grossWeight), 0);
@@ -1344,8 +1515,9 @@ window.rvSaveBranchTransfer = async function(e) {
   const fromBr = brs.find(b => b.id === fromBranchId) || { id: fromBranchId, name: fromBranchId };
   const toBr = brs.find(b => b.id === toBranchId) || { id: toBranchId, name: toBranchId };
   const tagCodes = String(v.tagCodes || '').split(/[,\s]+/).map(s => s.trim()).filter(Boolean);
-  const matchedTags = tagCodes.map(c => rcDocs('retail-tagging').find(t => String(t.tagCode || '').toLowerCase() === c.toLowerCase())).filter(Boolean);
-  const badTag = matchedTags.find(t => /sold|issued|transit|returned|removed/i.test(String(t.status || '')));
+  const allTagsPool = typeof rcAllDocs === 'function' ? rcAllDocs('retail-tagging') : rcDocs('retail-tagging');
+  const matchedTags = tagCodes.map(c => allTagsPool.find(t => String(t.tagCode || '').toLowerCase() === c.toLowerCase())).filter(Boolean);
+  const badTag = matchedTags.find(t => !window.rvIsTagSellable(t));
   if (badTag) return say('Tag ' + badTag.tagCode + ' is not available in stock (' + badTag.status + ').');
   const totalPcs = matchedTags.length ? matchedTags.reduce((s, t) => s + rvQty(t), 0) : rvNum(v.loosePcs || 0);
   const totalWt = matchedTags.length ? matchedTags.reduce((s, t) => s + rvNum(t.netWeight || t.grossWeight), 0) : rvNum(v.looseWt || 0);
@@ -1355,8 +1527,8 @@ window.rvSaveBranchTransfer = async function(e) {
     id: crypto.randomUUID(), kind: 'retail-branch-transfer', accountType: 'customer',
     transferNo: String(v.transferNo || '').trim() || ('BT-' + Date.now().toString(36).toUpperCase().slice(-6)),
     date: v.date || rvToday(),
-    fromBranchId: fromBr.id, fromBranchName: fromBr.name,
-    toBranchId: toBr.id, toBranchName: toBr.name,
+    fromBranchId: fromBr.id, fromBranchName: fromBr.name, fromBranchCode: fromBr.code || '',
+    toBranchId: toBr.id, toBranchName: toBr.name, toBranchCode: toBr.code || '',
     metal: v.metal || 'Gold',
     tagIds: matchedTags.map(t => t.id),
     tagCodes: matchedTags.map(t => t.tagCode),
@@ -1365,6 +1537,7 @@ window.rvSaveBranchTransfer = async function(e) {
     status: 'In-Transit', createdAt: now, updatedAt: now
   };
   matchedTags.forEach(t => {
+    t.preTransferStatus = t.status || 'In stock';
     t.status = 'In-Transit';
     t.transferId = doc.id;
     t.transferToBranchId = toBr.id;
@@ -1393,14 +1566,18 @@ window.rvReceiveBranchTransfer = async function(id) {
   tr.status = 'Received';
   tr.receivedAt = now;
   tr.updatedAt = now;
+  const allTagsPool = typeof rcAllDocs === 'function' ? rcAllDocs('retail-tagging') : (db.retailDocuments || []).filter(d => d && (d.kind === 'retail-tagging' || d.type === 'retail-tagging'));
   (tr.tagIds || []).forEach(tid => {
-    const t = rcDocs('retail-tagging').find(x => x.id === tid);
+    const t = allTagsPool.find(x => x.id === tid);
     if (t) {
-      t.status = 'In stock';
+      t.status = t.preTransferStatus || 'In stock';
+      t.preTransferStatus = '';
       t.branchId = tr.toBranchId;
       t.branchName = tr.toBranchName;
+      if (tr.toBranchCode) t.branchCode = tr.toBranchCode;
       t.location = tr.toBranchName;
       t.transferId = '';
+      t.transferToBranchId = '';
       t.updatedAt = now;
     }
   });
@@ -1415,13 +1592,18 @@ window.rvCancelBranchTransfer = async function(id) {
   const now = new Date().toISOString();
   tr.status = 'Cancelled';
   tr.updatedAt = now;
+  const allTagsPool = typeof rcAllDocs === 'function' ? rcAllDocs('retail-tagging') : (db.retailDocuments || []).filter(d => d && (d.kind === 'retail-tagging' || d.type === 'retail-tagging'));
   (tr.tagIds || []).forEach(tid => {
-    const t = rcDocs('retail-tagging').find(x => x.id === tid);
+    const t = allTagsPool.find(x => x.id === tid);
     if (t) {
-      t.status = 'In stock';
+      t.status = t.preTransferStatus || 'In stock';
+      t.preTransferStatus = '';
       t.branchId = tr.fromBranchId;
       t.branchName = tr.fromBranchName;
+      if (tr.fromBranchCode) t.branchCode = tr.fromBranchCode;
+      t.location = tr.fromBranchName;
       t.transferId = '';
+      t.transferToBranchId = '';
       t.updatedAt = now;
     }
   });

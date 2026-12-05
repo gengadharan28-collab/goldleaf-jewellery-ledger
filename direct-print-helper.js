@@ -399,6 +399,76 @@
     return true;
   }
 
+  const DEVICE_PRINTER_KEY = 'goldleaf_device_active_printer_v1';
+  function getDevicePrinterScopeKey() {
+    const shopId = (typeof goldleafContext !== 'undefined' ? goldleafContext?.shop_id : window.goldleafContext?.shop_id) || 'default';
+    const userId = (typeof session !== 'undefined' ? session?.user?.id : window.session?.user?.id) || 'local';
+    return DEVICE_PRINTER_KEY + ':' + shopId + ':' + userId;
+  }
+  function getDevicePrinterPref() {
+    try {
+      const raw = localStorage.getItem(getDevicePrinterScopeKey());
+      if (!raw) return { channel: 'auto', printerName: '', connectionType: '', port: '' };
+      const parsed = JSON.parse(raw);
+      return {
+        channel: ['auto', 'usb', 'lan', 'wifi', 'bluetooth'].includes(parsed?.channel) ? parsed.channel : 'auto',
+        printerName: String(parsed?.printerName || ''),
+        connectionType: String(parsed?.connectionType || ''),
+        port: String(parsed?.port || ''),
+        widthMm: [58, 80].includes(Number(parsed?.widthMm)) ? Number(parsed.widthMm) : 0
+      };
+    } catch (_) {
+      return { channel: 'auto', printerName: '', connectionType: '', port: '', widthMm: 0 };
+    }
+  }
+  function setDevicePrinterPref(pref) {
+    try {
+      const clean = {
+        channel: ['auto', 'usb', 'lan', 'wifi', 'bluetooth'].includes(pref?.channel) ? pref.channel : 'auto',
+        printerName: String(pref?.printerName || ''),
+        connectionType: String(pref?.connectionType || ''),
+        port: String(pref?.port || ''),
+        widthMm: [58, 80].includes(Number(pref?.widthMm)) ? Number(pref.widthMm) : 0
+      };
+      if (clean.channel === 'auto' && !clean.printerName) {
+        localStorage.removeItem(getDevicePrinterScopeKey());
+      } else {
+        localStorage.setItem(getDevicePrinterScopeKey(), JSON.stringify(clean));
+      }
+      return clean;
+    } catch (_) {
+      return { channel: 'auto', printerName: '', connectionType: '', port: '' };
+    }
+  }
+  async function testBluetoothPrinter(widthMm = 80, shopName = 'Goldleaf ERP') {
+    if (!(_btChar && _btDevice?.gatt?.connected)) {
+      const ok = await connectBluetoothPrinter();
+      if (!ok) return { ok: false, error: 'Bluetooth printer not paired or disconnected.' };
+    }
+    try {
+      const c = document.createElement('canvas');
+      c.width = widthMm <= 60 ? 384 : 544;
+      c.height = 240;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillStyle = '#000000';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 26px Consolas, monospace';
+      ctx.fillText(String(shopName || 'Goldleaf ERP').slice(0, 26), c.width / 2, 46);
+      ctx.font = '18px Consolas, monospace';
+      ctx.fillText('================================', c.width / 2, 78);
+      ctx.fillText('BLUETOOTH THERMAL TEST OK', c.width / 2, 114);
+      ctx.fillText('Printer: ' + String(_btDevice?.name || 'Bluetooth').slice(0, 22), c.width / 2, 148);
+      ctx.fillText(new Date().toLocaleString('en-IN'), c.width / 2, 182);
+      ctx.fillText('================================', c.width / 2, 214);
+      const sent = await printOverBluetooth(c, widthMm);
+      return sent ? { ok: true, message: 'Test slip printed on Bluetooth printer (' + (_btDevice?.name || 'Thermal') + ')!' } : { ok: false, error: 'Failed to send test data to Bluetooth printer.' };
+    } catch (err) {
+      return { ok: false, error: String(err?.message || err) };
+    }
+  }
+
   async function directPrint(model, mode, template, printOpts = {}) {
     if (!THERMAL.has(template)) return false;
     const cfg = typeof pdfConfig === 'function' ? pdfConfig(mode) : {};
@@ -409,14 +479,54 @@
     if (!forceReprint && now - lastPrintAt < 2500) return true;
     lastPrintAt = now;
 
+    const devPref = getDevicePrinterPref();
+    const activeChannel = devPref?.channel || 'auto';
+    const targetPrinter = devPref?.printerName || opts.printerName;
+    if (devPref?.widthMm === 58 || devPref?.widthMm === 80) opts.widthMm = devPref.widthMm;
+
     try {
-      // 1. Direct print if THIS PC has the Citizen / USB / Wi-Fi / Bluetooth printer ONLINE
-      const st = await helperPrinterStatus(opts.printerName, false);
+      // 0A. EXCLUSIVE BLUETOOTH CHANNEL (Per-User / Per-Device Toggle ON for Bluetooth)
+      if (activeChannel === 'bluetooth') {
+        if (!(_btChar && _btDevice?.gatt?.connected)) {
+          lastPrintAt = 0;
+          notify('Bluetooth printer (' + (targetPrinter || 'Portable Thermal') + ') is selected for this device but not paired in this session. Open Settings -> Printer -> click "Scan & Pair Bluetooth" to connect.', { forceModal: true, tone: 'danger', title: 'Connect Bluetooth Printer' });
+          return true;
+        }
+        notify('Printing on Bluetooth printer (' + (_btDevice.name || targetPrinter || 'Thermal') + ')…');
+        const canvas = await renderReceiptCanvas(model, mode, template, opts.widthMm);
+        if (await printOverBluetooth(canvas, opts.widthMm)) {
+          notify('Printed on Bluetooth Printer (' + (_btDevice.name || 'Thermal') + ')!');
+          return true;
+        }
+        lastPrintAt = 0;
+        notify('Bluetooth print failed. Check power/paper on ' + (_btDevice.name || 'Bluetooth printer') + ' and retry.', { forceModal: true, tone: 'danger', title: 'Bluetooth Print Error' });
+        return true;
+      }
+
+      // 0B. EXCLUSIVE USB CHANNEL (Per-User / Per-Device Toggle ON for USB)
+      if (activeChannel === 'usb') {
+        const st = await helperPrinterStatus(targetPrinter, false);
+        if (st.helperUp && st.online) {
+          const pLabel = targetPrinter || 'USB Thermal Printer';
+          notify('Sending receipt to USB printer (' + pLabel + ')…');
+          const imageDataUrl = await renderReceipt(model, mode, template, opts.widthMm);
+          const res = await sendToLocalHelper(targetPrinter, imageDataUrl, opts.widthMm, opts.driverProfile, forceReprint, !st.legacyHelper);
+          if (res && res.duplicateSkipped) { notify('Duplicate print prevented automatically.'); return true; }
+          if (res && res.warning) { notify(res.warning, { forceModal: true, tone: 'danger', title: 'USB Printer Offline / Attention' }); return true; }
+          if (!res?.offline) { notify('Printed on USB · ' + pLabel); return true; }
+        }
+        lastPrintAt = 0;
+        notify('USB Printer "' + (targetPrinter || 'USB Thermal') + '" is OFFLINE or Print Helper is not running on this device.', { forceModal: true, tone: 'danger', title: 'USB Printer Offline' });
+        return true;
+      }
+
+      // 1. Direct print if THIS PC has the selected LAN / Wi-Fi / USB printer ONLINE
+      const st = await helperPrinterStatus(targetPrinter, false);
       if (st.helperUp && st.online) {
-        const pLabel = opts.printerName || 'Default Thermal Printer';
+        const pLabel = targetPrinter || 'Default Thermal Printer';
         notify('Sending receipt to ' + pLabel + '…');
         const imageDataUrl = await renderReceipt(model, mode, template, opts.widthMm);
-        const res = await sendToLocalHelper(opts.printerName, imageDataUrl, opts.widthMm, opts.driverProfile, forceReprint, !st.legacyHelper);
+        const res = await sendToLocalHelper(targetPrinter, imageDataUrl, opts.widthMm, opts.driverProfile, forceReprint, !st.legacyHelper);
         if (res && res.offline) {
           // Went offline -> forward seamlessly to Cloud Print Station below!
         } else if (res && res.duplicateSkipped) {
@@ -431,8 +541,8 @@
         }
       }
 
-      // 2. Direct Bluetooth ESC/POS if paired to this Phone/Laptop
-      if (_btChar && _btDevice?.gatt?.connected) {
+      // 2. Direct Bluetooth ESC/POS if paired to this Phone/Laptop (only in Auto mode — never hijack explicit LAN/Wi-Fi)
+      if (activeChannel === 'auto' && _btChar && _btDevice?.gatt?.connected) {
         notify('Printing on Bluetooth printer (' + (_btDevice.name || 'Thermal') + ')…');
         const canvas = await renderReceiptCanvas(model, mode, template, opts.widthMm);
         if (await printOverBluetooth(canvas, opts.widthMm)) {
@@ -445,9 +555,9 @@
       const cloudRelayEnabled = cfg.remotePrintFromMobile !== false;
       const signedIn = typeof client !== 'undefined' && !!client && typeof session !== 'undefined' && !!session;
       if (cloudRelayEnabled && signedIn) {
-        notify('Sending receipt to Laptop Print Station (' + (opts.printerName || 'CITIZEN CT-D150') + ')…');
+        notify('Sending receipt to Laptop Print Station (' + (targetPrinter || 'CITIZEN CT-D150') + ')…');
         const imageDataUrl = await renderReceipt(model, mode, template, opts.widthMm);
-        await queueRemotePrint(imageDataUrl, opts.printerName, opts.widthMm);
+        await queueRemotePrint(imageDataUrl, targetPrinter, opts.widthMm);
         notify('Sent to Laptop Print Station!');
         return true;
       }
@@ -631,7 +741,10 @@
     print: directPrint,
     pollRemote: pollRemotePrintJobs,
     connectBluetooth: connectBluetoothPrinter,
+    testBluetooth: testBluetoothPrinter,
     bluetoothStatus: () => ({ connected: !!(_btChar && _btDevice?.gatt?.connected), name: _btDevice?.name || '' }),
+    getDevicePrinterPref,
+    setDevicePrinterPref,
     getDeviceStationPref,
     setDeviceStationPref,
     helperUrl: HELPER

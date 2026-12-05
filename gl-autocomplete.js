@@ -380,8 +380,8 @@
       const codeL = code.toLowerCase();
       if (excludeCodes.has(codeL)) continue;
       const status = String(t.status || 'In stock');
-      const isInStock = status.toLowerCase() === 'in stock';
-      const isSold = status.toLowerCase() === 'sold';
+      const isInStock = status.toLowerCase() === 'in stock' || (status.toLowerCase() === 'partially sold' && Number(t.netWeight ?? t.grossWeight) > 0.0005);
+      const isSold = status.toLowerCase() === 'sold' || status.toLowerCase() === 'partially sold';
 
       // When query is empty: show only In stock (or Sold for Sales Return)
       if (!tokens.length) {

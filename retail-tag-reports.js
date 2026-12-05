@@ -10,9 +10,9 @@ function tagReportOpen(name){window.tradeReportActive=false;window.tagReportActi
 function tagReportClose(){window.tagReportActive=false;go('Reports')}
 function tagReportSet(field,value){({search:()=>tagReportSearch=value,metal:()=>tagReportMetal=value,group:()=>tagReportGroup=value,asof:()=>tagReportAsOf=value,from:()=>tagReportFrom=value,to:()=>tagReportTo=value,supplier:()=>tagReportSupplier=value,status:()=>tagReportStatus=value,age:()=>tagReportAge=value})[field]?.();render()}
 function tagReportDate(t){return String(t.tagDate||t.createdAt||'').slice(0,10)}
-function tagReportMetalOf(t){if(t.metalType)return t.metalType;const p=rcDocs('retail-product').find(p=>p.id===t.productId);return p?.metalType||(/silver/i.test(t.product||'')?'Silver':'Gold')}
-function tagReportAvailable(t){return !/sold|issued|returned|removed/i.test(String(t?.status||''))}
-function tagReportAll(){return rcDocs('retail-tagging').filter(t=>t&&t.tagCode)}
+function tagReportMetalOf(t){const p=rcDocs('retail-product').find(p=>p.id===t.productId||String(p.name||'').toLowerCase()===String(t.product||'').toLowerCase());if(p?.metalType)return p.metalType;if(t.metalType)return t.metalType;return /silver/i.test(t.product||'')?'Silver':'Gold'}
+function tagReportAvailable(t){const st=String(t?.status||'');if(/partial/i.test(st))return n(t?.netWeight??t?.grossWeight)>0.0005&&n(t?.pieces)>0;return !/sold|issued|returned|removed|transit/i.test(st)}
+function tagReportAll(){if(typeof window.rvSyncAllPartialTags==='function')window.rvSyncAllPartialTags();return rcDocs('retail-tagging').filter(t=>t&&t.tagCode)}
 function tagReportFiltered(){const term=tagReportSearch.trim().toLowerCase(),asof=tagReportAsOf;return tagReportAll().filter(t=>{
   const date=tagReportDate(t),metal=tagReportMetalOf(t);
   if(tagReportMetal!=='All'&&metal!==tagReportMetal)return false;
@@ -28,7 +28,7 @@ function tagReportFiltered(){const term=tagReportSearch.trim().toLowerCase(),aso
   if(tagReportStatus==='Sold'&&tagReportAvailable(t))return false;
   return !term||[t.tagCode,t.huid,t.group,t.product,t.model,t.lotEntry,t.supplier,t.location,t.counter].some(v=>String(v||'').toLowerCase().includes(term));
 })}
-function tagReportSum(rows){return {count:rows.length,qty:rows.reduce((a,t)=>a+n(t.pieces||1),0),gross:rows.reduce((a,t)=>a+n(t.grossWeight),0),net:rows.reduce((a,t)=>a+n(t.netWeight??n(t.grossWeight)-n(t.lessWeight)),0),stone:rows.reduce((a,t)=>a+n(t.stoneCarat),0),amount:rows.reduce((a,t)=>a+n(t.totalAmount),0)}}
+function tagReportSum(rows){return {count:rows.length,qty:rows.reduce((a,t)=>a+(t.pieces!==undefined?n(t.pieces):1),0),gross:rows.reduce((a,t)=>a+n(t.grossWeight),0),net:rows.reduce((a,t)=>a+n(t.netWeight??n(t.grossWeight)-n(t.lessWeight)),0),stone:rows.reduce((a,t)=>a+n(t.stoneCarat),0),amount:rows.reduce((a,t)=>a+n(t.totalAmount),0)}}
 function tagReportKey(t){return tagReportGroup==='Product'?String(t.product||'Unassigned'):tagReportGroup==='Model'?String(t.model||'Unassigned'):String(t.group||'Unassigned')}
 function tagReportGrouped(rows,keyfn){const map=new Map();rows.forEach(t=>{const k=keyfn(t);if(!map.has(k))map.set(k,[]);map.get(k).push(t)});return [...map].sort((a,b)=>a[0].localeCompare(b[0]))}
 function tagReportLine(t){return [esc(t.tagCode),esc(tagReportDate(t)),esc(t.group||'—'),esc(t.product||'—'),esc(tagReportMetalOf(t)),n(t.pieces||1),fmt(t.grossWeight),fmt(t.netWeight??n(t.grossWeight)-n(t.lessWeight)),esc(t.huid||'—'),esc(t.status||'In stock')]}

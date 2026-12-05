@@ -36,9 +36,11 @@ window.glDeleteMasterDoc=async function(kind,id,label){
   const pending=save();render();rcSaveStatus(pending,label+' deleted');
 };
 function glLiveTagStockMap(){
+  if(typeof window.rvSyncAllPartialTags==='function')window.rvSyncAllPartialTags();
   const map=new Map();
   for(const t of glDocs('retail-tagging')){
-    if((t.status||'In stock')!=='In stock')continue;
+    const sellable=typeof window.rvIsTagSellable==='function'?window.rvIsTagSellable(t):(t.status||'In stock')==='In stock';
+    if(!sellable)continue;
     const key=String(t.productId||t.product||'').toLowerCase();
     const cur=map.get(key)||{tags:0,pcs:0,net:0};
     cur.tags++;cur.pcs+=n(t.pieces)||1;cur.net+=n(t.netWeight??(n(t.grossWeight)-n(t.lessWeight)));

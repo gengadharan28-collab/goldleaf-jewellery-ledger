@@ -307,7 +307,8 @@ function rbGiftVoucher(code,billDate,invoiceId,amount,cashAdvance){
   const voucher=rcDocs('crm-voucher').find(row=>String(row.code||'').trim().toUpperCase()===code.toUpperCase());
   const fail=error=>({credit:0,id:'',code,error});
   if(!voucher)return fail('Gift voucher code was not found.');
-  if(voucher.isRedeemed||rbCustomerSales().some(row=>row.id!==invoiceId&&row.giftVoucherId===voucher.id))return fail('This voucher has already been redeemed.');
+  if(voucher.isRedeemed&&voucher.redeemedBySaleId&&voucher.redeemedBySaleId!==invoiceId)return fail('This voucher has already been redeemed.');
+  if((db.sales||[]).some(row=>row&&row.accountType==='customer'&&row.id!==invoiceId&&row.giftVoucherId===voucher.id))return fail('This voucher has already been redeemed.');
   if(!billDate||!voucher.validFrom||!voucher.validTo||billDate<voucher.validFrom||billDate>voucher.validTo)return fail('Gift voucher is outside its valid dates.');
   if(amount<n(voucher.minPurchase))return fail('The bill does not meet this voucher’s minimum purchase.');
   const credit=rbRound(voucher.redeemType==='Percentage'?amount*n(voucher.amount)/100:n(voucher.amount));
@@ -469,14 +470,26 @@ function rbValidateBill(form,t,forSave=true){
   const f=form.elements,id=f.id.value,customer=f.partyId.value;if(!account(customer,'customer'))return 'Select a registered customer.';
   if(t.voucher?.error)return t.voucher.error;
   if(!t.rows.length)return 'Add at least one jewellery item.';
-  for(let i=0;i<t.rows.length;i++){const x=t.rows[i];if(!x.product||x.grossWeight<=0||x.lessWeight<0||x.netWeight<=0||x.purity<=0||x.purity>100||!Number.isInteger(x.pieces)||x.pieces<1||x.rate<=0||x.wastage<0||x.makingRate<0||n(x.stoneWeight)<0||n(x.stoneRate)<0||n(x.certificateCharge)<0||x.otherAmount<0)return 'Check product, weight, purity, pieces and charges in item '+(i+1)+'.';}
+  for(let i=0;i<t.rows.length;i++){const x=t.rows[i];const hasServiceCharge=(n(x.makingTotal)+n(x.stoneAmount)+n(x.otherAmount))>0;if(!x.product||x.grossWeight<=0||x.lessWeight<0||x.netWeight<=0||x.purity<=0||x.purity>100||!Number.isInteger(x.pieces)||x.pieces<1||(x.rate<=0&&!hasServiceCharge)||x.wastage<0||x.makingRate<0||n(x.stoneWeight)<0||n(x.stoneRate)<0||n(x.certificateCharge)<0||x.otherAmount<0)return 'Check product, weight, purity, pieces and charges in item '+(i+1)+'.';}
   const tagCodes=t.rows.map(x=>String(x.tagCode||'').trim().toLowerCase()).filter(Boolean);if(new Set(tagCodes).size!==tagCodes.length)return 'The same tag cannot appear twice on one bill.';
   for(const row of t.rows){
     const code=String(row.tagCode||'').trim().toLowerCase();
     if(!code)continue;
     const tag=rcDocs('retail-tagging').find(x=>String(x.tagCode||'').trim().toLowerCase()===code);
     if(tag?.supplierReturnId)return 'Tag '+tag.tagCode+' was returned to its supplier.';
-    if(tag?.status==='Sold'&&tag.soldBySaleId!==id)return 'Tag '+tag.tagCode+' is already sold.';
+    if(tag&&/transit|issued|removed|reserved/i.test(String(tag.status||'')))return 'Tag '+tag.tagCode+' is currently '+tag.status+' and cannot be billed.';
+    if(tag&&typeof window.rvTagRemaining==='function'){
+      const rem=window.rvTagRemaining(tag,id);
+      if(rem.isPartial){
+        if(rem.remNet<=0.0005||rem.remPieces<=0)return 'Tag '+tag.tagCode+' has no remaining stock left (fully sold).';
+        if(rem.origPieces>1&&n(row.pieces)>rem.remPieces)return 'Tag '+tag.tagCode+' only has '+rem.remPieces+' pcs remaining (entered '+n(row.pieces)+').';
+        if(n(row.netWeight)>rem.remNet+0.001||n(row.grossWeight)>rem.remGross+0.001)return 'Tag '+tag.tagCode+' only has '+rem.remNet.toFixed(3)+' g remaining (entered '+n(row.netWeight).toFixed(3)+' g).';
+      }else if(tag.status==='Sold'&&tag.soldBySaleId!==id){
+        return 'Tag '+tag.tagCode+' is already sold.';
+      }
+    }else if(tag?.status==='Sold'&&tag.soldBySaleId!==id){
+      return 'Tag '+tag.tagCode+' is already sold.';
+    }
     if(tag?.supplierPartialReturnId&&(n(row.pieces)!==n(tag.pieces)||Math.abs(n(row.netWeight)-n(tag.netWeight))>.0005)){
       return 'Tag '+tag.tagCode+' was partly returned. Select the tag again to use its remaining pieces and weight.';
     }
@@ -498,7 +511,7 @@ function rbValidateBill(form,t,forSave=true){
 }
 function rbBuildSale(form,t,photo){const f=form.elements,id=f.id.value,old=rbCustomerSales().find(x=>x.id===id),primary=t.rows[0],products=[...new Set(t.rows.map(x=>x.product))],now=new Date().toISOString();return Object.assign({},old||{},{id:id||crypto.randomUUID(),accountType:'customer',partyId:f.partyId.value,when:f.when.value,documentNo:f.documentNo.value.trim()||'S-'+Date.now().toString(36).toUpperCase(),deliveryId:f.deliveryId.value,salesType:f.salesType.value,paymentTerms:f.paymentTerms?.value||'Immediate',dueDate:f.dueDate?.value||'',counter:f.counter.value.trim(),salesperson:f.salesperson.value.trim(),placeOfSupply:f.placeOfSupply.value.trim(),reference:f.reference.value.trim(),notes:f.notes.value.trim(),chitMappingId:t.chitMappingId||f.chitMappingId?.value||'',chitNumber:t.chitNumber||rcDocs('retail-chit-mapping').find(m=>m.id===f.chitMappingId?.value)?.chitNumber||'',chitPaid:t.chitPaid,chitBonus:t.chitBonus,chitDeduction:t.chitDeduction,chitAmount:t.chitAmount,considerChitWeight:t.considerChitWeight,chitMetalWeight:t.chitMetalWeight,chitUsedWeight:t.chitUsedWeight,chitPrincipalUsed:t.chitPrincipalUsed,chitRateBenefit:t.chitRateBenefit,chitWastageDiscount:t.chitWastageDiscount,chitMakingDiscount:t.chitMakingDiscount,chitTotalBenefit:t.chitTotalBenefit,product:products.join(' + '),weight:t.weight,grossWeight:t.grossWeight,pieces:t.pieces,purity:t.weight>0?t.pureGold*24/t.weight:primary.purity,purityLabel:[...new Set(t.rows.map(x=>x.purity+'K'))].join(' / '),wastage:primary.wastage,wastageLabel:t.rows.length>1?'Item-wise':primary.wastage+(primary.wastageMode==='grams'?' g':'%'),rate24:primary.rate*24/primary.purity,ratePerGram:primary.rate,makingPerPiece:primary.makingMode==='piece'?primary.makingRate:0,invoiceItems:t.rows,entryVersion:2,discount:t.discount,discountOnNet:true,discountMode:t.discountMode,discountValue:t.discountValue,subtotal:t.subtotal,goldAmount:t.goldAmount,wastageAmount:t.wastageAmount,makingTotal:t.makingTotal,stoneAmount:t.stoneAmount,otherAmount:t.otherAmount,pureGoldGrams:t.pureGold,wastageGrams:t.rows.reduce((s,x)=>s+x.wastageGrams,0),gstEnabled:t.gstEnabled,gstRate:t.gstRate,gstMode:t.gstMode,gstAmount:t.gstAmount,cgst:t.cgst,sgst:t.sgst,igst:t.igst,taxableValue:t.taxableValue,taxTreatment:t.taxTreatment,hsn:f.hsn?.value||'',roundMode:f.roundMode.value,roundOff:t.roundOff,saleBeforeRound:t.saleBeforeRound,saleAmount:t.saleAmount,amount:t.amount,giftVoucherId:t.voucher.id,giftVoucherCode:t.voucher.code,giftVoucherCredit:t.voucher.credit,exchangeAmount:t.exchangeAmount,exchangePureGrams:t.exchange.reduce((s,x)=>s+x.pureGrams,0),oldGoldItems:t.exchange.map(({hasEntry,...x})=>x),salesReturnAmount:t.salesReturnAmount,salesReturnItems:(t.salesReturnItems||[]).map(x=>Object.assign({},x)),salesReturnAllocations:old?.salesReturnAllocations||[],collections:t.collections,collectedAmount:t.collectedAmount,collectedMethod:t.collections.map(x=>x.method).filter((x,i,a)=>a.indexOf(x)===i).join(' + ')||'Cash',collectedReference:t.collections.map(x=>x.reference?x.method+': '+x.reference:'').filter(Boolean).join(' · '),cashAdvanceAmount:t.cashAdvance,advanceAllocations:t.advanceAllocations,metalAdvanceAmount:t.metalCredit,metalAdvanceRate:n(f.metalAdvanceRate?.value),metalAllocations:t.metalAllocations,photo:photo??old?.photo??'',createdAt:old?.createdAt||now,updatedAt:now});}
 const rbPreviousSaveSale=window.saveSale;
-window.saveSale=async function(event){if(!event.target?.dataset.retailBill)return rbPreviousSaveSale(event);event.preventDefault();const form=event.target;if(rbSaving||!form.reportValidity())return;const t=rbFormTotals(form),error=rbValidateBill(form,t);if(error)return say(error);if(form.elements.id.value&&!(await glModalConfirm('Save changes to this sales bill?')))return;if(form.elements.id.value&&typeof window.glRequireOtp==='function'&&!(await window.glRequireOtp('otpSaleEdit','Sales Bill Edit','Bill '+(form.elements.documentNo?.value||form.elements.id.value))))return;rbSaving=true;try{const file=form.elements.photo?.files?.[0];let photo;if(file){if(file.size>4*1024*1024)return say('Choose a product photo below 4 MB.');photo=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});}const currentTotals=rbFormTotals(form),currentError=rbValidateBill(form,currentTotals);if(currentError)return say(currentError);const oldSale=rbCustomerSales().find(x=>x.id===form.elements.id.value),sale=rbBuildSale(form,currentTotals,photo);const nowIso=new Date().toISOString(),keptReturnIds=new Set((currentTotals.salesReturnItems||[]).map(x=>x.returnId).filter(Boolean));if(oldSale?.salesReturnAllocations?.length){if(!Array.isArray(db.deletedPaymentIds))db.deletedPaymentIds=[];for(const alloc of oldSale.salesReturnAllocations){if(!alloc?.returnId||keptReturnIds.has(alloc.returnId))continue;const prevRet=(db.payments||[]).find(p=>p.id===alloc.returnId&&p.retailKind==='return');if(!prevRet)continue;if(prevRet.createdBySaleId===sale.id){window.rvSyncReturnedTag(prevRet,true);if(!db.deletedPaymentIds.includes(String(prevRet.id)))db.deletedPaymentIds.push(String(prevRet.id));db.payments=(db.payments||[]).filter(p=>p.id!==prevRet.id);}else{prevRet.appliedToSaleId='';prevRet.appliedToBillNo='';prevRet.updatedAt=nowIso;}}}const srAllocations=[],syncedReturnItems=[];for(let srIdx=0;srIdx<(currentTotals.salesReturnItems||[]).length;srIdx++){const entry=currentTotals.salesReturnItems[srIdx],existing=entry.returnId?(db.payments||[]).find(p=>p.id===entry.returnId&&p.retailKind==='return'):null,origSale=entry.invoiceId?rbCustomerSales().find(x=>x.id===entry.invoiceId):null,amt=rbRound(entry.amount),gstOn=entry.gstEnabled!==false,gstRate=gstOn?(n(entry.gstRate)||3):0,taxable=n(entry.taxableValue)>0?rbRound(entry.taxableValue):(gstOn?rbRound(amt/(1+gstRate/100)):amt),gstAmt=rbRound(amt-taxable);const rec=Object.assign({},existing||{},{id:existing?.id||crypto.randomUUID(),accountType:'customer',retailKind:'return',kind:'Sales return',method:'Bill adjustment',partyId:sale.partyId,when:sale.when,documentNo:existing?.documentNo||('SR-'+Date.now().toString(36).toUpperCase()+(srIdx>0?'-'+(srIdx+1):'')),createdBySaleId:existing?(existing.createdBySaleId||''):sale.id,appliedToSaleId:sale.id,appliedToBillNo:sale.documentNo,invoiceId:entry.invoiceId||'',invoiceNo:entry.invoiceNo||origSale?.documentNo||'',sourceItemId:entry.sourceItemId||'',tagCode:entry.tagCode||'',hsn:entry.hsn||'7113',metalType:entry.metalType||'Gold',product:entry.product||'Sales Return',grossWeight:rbGrams(n(entry.grossWeight||entry.returnWeight)),lessWeight:rbGrams(n(entry.lessWeight)),returnWeight:rbGrams(n(entry.returnWeight)),returnPieces:n(entry.returnPieces)||(n(entry.returnWeight)>0?1:0),rate:n(entry.rate),gstEnabled:gstOn,gstRate,taxableValue:taxable,gstAmount:gstAmt,cgst:origSale?.gstMode==='igst'?0:rbRound(gstAmt/2),sgst:origSale?.gstMode==='igst'?0:rbRound(gstAmt-rbRound(gstAmt/2)),igst:origSale?.gstMode==='igst'?gstAmt:0,amount:amt,refundAmount:0,refundMethod:'',refundReference:'',reason:entry.reason||('Adjusted in Bill '+sale.documentNo),notes:entry.notes||'',reference:origSale?.documentNo||sale.documentNo,createLotEntry:!!entry.createLotEntry,createdAt:existing?.createdAt||nowIso,updatedAt:nowIso});const pIdx=(db.payments||[]).findIndex(p=>p.id===rec.id);if(pIdx>=0)db.payments[pIdx]=rec;else db.payments.push(rec);window.rvSyncReturnedTag(rec,false);srAllocations.push({returnId:rec.id,amount:rec.amount});syncedReturnItems.push(Object.assign({},entry,{returnId:rec.id,documentNo:rec.documentNo}));}sale.salesReturnAllocations=srAllocations;sale.salesReturnItems=syncedReturnItems;sale.salesReturnAmount=rbRound(srAllocations.reduce((s,a)=>s+n(a.amount),0));const index=db.sales.findIndex(x=>x.id===sale.id);if(index<0)db.sales.push(sale);else db.sales[index]=sale;const today=String(sale.when||'').slice(0,10)||new Date().toISOString().slice(0,10);if(oldSale?.chitMappingId&&oldSale.chitMappingId!==sale.chitMappingId){const prevMapIdx=(db.retailDocuments||[]).findIndex(x=>x.kind==='retail-chit-mapping'&&x.id===oldSale.chitMappingId&&x.settledBySaleId===sale.id);if(prevMapIdx>=0){const pm=db.retailDocuments[prevMapIdx];db.retailDocuments[prevMapIdx]=Object.assign({},pm,{status:'Active',settledAt:'',settledBySaleId:'',settledBillNo:'',settleMethod:'',updatedAt:new Date().toISOString()});db.retailDocuments=db.retailDocuments.filter(x=>!(x.kind==='retail-chit-entry'&&x.entryType==='Closure'&&x.mappingId===pm.id&&x.settledBySaleId===sale.id));}}if(sale.chitMappingId){const mIdx=(db.retailDocuments||[]).findIndex(x=>x.kind==='retail-chit-mapping'&&x.id===sale.chitMappingId);if(mIdx>=0){const m=db.retailDocuments[mIdx];db.retailDocuments[mIdx]=Object.assign({},m,{status:'Closed',settledAt:today,settledBySaleId:sale.id,settledBillNo:sale.documentNo,settleMethod:'sale_bill',settleAmount:sale.chitAmount,settleWeight:sale.chitUsedWeight,updatedAt:new Date().toISOString()});const cIdx=db.retailDocuments.findIndex(x=>x.kind==='retail-chit-entry'&&x.entryType==='Closure'&&x.mappingId===m.id&&x.settledBySaleId===sale.id);const closureRow={id:cIdx>=0?db.retailDocuments[cIdx].id:crypto.randomUUID(),kind:'retail-chit-entry',accountType:'customer',customerId:sale.partyId,mappingId:m.id,when:today,entryType:'Closure',installmentNo:999,amount:sale.chitAmount,goldRate:0,metalWeight:sale.chitUsedWeight||0,method:'Sales Bill Redemption',reference:'BILL-'+sale.documentNo,settledBySaleId:sale.id,remarks:'Redeemed in Sales Bill '+sale.documentNo+(sale.chitUsedWeight>0?' ('+fmt(sale.chitUsedWeight)+' g adjusted)':''),createdAt:cIdx>=0?db.retailDocuments[cIdx].createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};if(cIdx>=0)db.retailDocuments[cIdx]=closureRow;else db.retailDocuments.push(closureRow);}}const print=event.submitter?.value==='print';if(window.rvSyncSoldTags)rvSyncSoldTags(oldSale,sale);const sCust=(typeof account==='function'?account(sale.partyId,'customer')?.name:'')||sale.customerName||'Customer';window.glPushRecordChange?.({module:'Sales Bill',action:oldSale?'Edited':'Created',docNo:sale.documentNo||sale.id.slice(0,8),partyName:sCust,oldAmt:oldSale?n(oldSale.saleAmount??oldSale.amount):null,newAmt:n(sale.saleAmount??sale.amount),oldWt:oldSale?n(oldSale.weight):null,newWt:n(sale.weight),extra:n(sale.collectedAmount)>0?'Collected ₹'+n(sale.collectedAmount).toLocaleString('en-IN'):'',route:'Sales',undo:{collection:'sales',id:sale.id,actionType:oldSale?'restore':'remove',prevRecord:oldSale?JSON.parse(JSON.stringify(oldSale)):null}});edit=null;save();render();say('Sales bill saved. Ledger and cloud sync are updated.');if(print)rbPrintSaved(sale.id,null,{directPrint:true});}catch(error){say('Could not save this bill: '+error.message);}finally{rbSaving=false;}};
+window.saveSale=async function(event){if(!event.target?.dataset.retailBill)return rbPreviousSaveSale(event);event.preventDefault();const form=event.target;if(rbSaving||!form.reportValidity())return;const t=rbFormTotals(form),error=rbValidateBill(form,t);if(error)return say(error);if(form.elements.id.value&&!(await glModalConfirm('Save changes to this sales bill?')))return;if(form.elements.id.value&&typeof window.glRequireOtp==='function'&&!(await window.glRequireOtp('otpSaleEdit','Sales Bill Edit','Bill '+(form.elements.documentNo?.value||form.elements.id.value))))return;rbSaving=true;try{const file=form.elements.photo?.files?.[0];let photo;if(file){if(file.size>4*1024*1024)return say('Choose a product photo below 4 MB.');photo=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});}const currentTotals=rbFormTotals(form),currentError=rbValidateBill(form,currentTotals);if(currentError)return say(currentError);const oldSale=rbCustomerSales().find(x=>x.id===form.elements.id.value),sale=rbBuildSale(form,currentTotals,photo);const nowIso=new Date().toISOString(),keptReturnIds=new Set((currentTotals.salesReturnItems||[]).map(x=>x.returnId).filter(Boolean));if(oldSale?.salesReturnAllocations?.length){if(!Array.isArray(db.deletedPaymentIds))db.deletedPaymentIds=[];for(const alloc of oldSale.salesReturnAllocations){if(!alloc?.returnId||keptReturnIds.has(alloc.returnId))continue;const prevRet=(db.payments||[]).find(p=>p.id===alloc.returnId&&p.retailKind==='return');if(!prevRet)continue;if(prevRet.createdBySaleId===sale.id){window.rvSyncReturnedTag(prevRet,true);if(!db.deletedPaymentIds.includes(String(prevRet.id)))db.deletedPaymentIds.push(String(prevRet.id));db.payments=(db.payments||[]).filter(p=>p.id!==prevRet.id);}else{prevRet.appliedToSaleId='';prevRet.appliedToBillNo='';prevRet.updatedAt=nowIso;}}}const srAllocations=[],syncedReturnItems=[];for(let srIdx=0;srIdx<(currentTotals.salesReturnItems||[]).length;srIdx++){const entry=currentTotals.salesReturnItems[srIdx],existing=entry.returnId?(db.payments||[]).find(p=>p.id===entry.returnId&&p.retailKind==='return'):null,origSale=entry.invoiceId?rbCustomerSales().find(x=>x.id===entry.invoiceId):null,amt=rbRound(entry.amount),gstOn=entry.gstEnabled!==false,gstRate=gstOn?(n(entry.gstRate)||3):0,taxable=n(entry.taxableValue)>0?rbRound(entry.taxableValue):(gstOn?rbRound(amt/(1+gstRate/100)):amt),gstAmt=rbRound(amt-taxable);let rec;if(existing&&existing.createdBySaleId&&existing.createdBySaleId!==sale.id){rec=existing;rec.appliedToSaleId=sale.id;rec.appliedToBillNo=sale.documentNo;rec.updatedAt=nowIso;}else if(existing&&!existing.createdBySaleId){rec=existing;rec.appliedToSaleId=sale.id;rec.appliedToBillNo=sale.documentNo;rec.updatedAt=nowIso;}else{rec=Object.assign({},existing||{},{id:existing?.id||crypto.randomUUID(),accountType:'customer',retailKind:'return',kind:'Sales return',method:'Bill adjustment',partyId:sale.partyId,when:sale.when,documentNo:existing?.documentNo||('SR-'+Date.now().toString(36).toUpperCase()+(srIdx>0?'-'+(srIdx+1):'')),createdBySaleId:existing?(existing.createdBySaleId||''):sale.id,appliedToSaleId:sale.id,appliedToBillNo:sale.documentNo,invoiceId:entry.invoiceId||'',invoiceNo:entry.invoiceNo||origSale?.documentNo||'',sourceItemId:entry.sourceItemId||'',tagCode:entry.tagCode||'',hsn:entry.hsn||'7113',metalType:entry.metalType||'Gold',product:entry.product||'Sales Return',grossWeight:rbGrams(n(entry.grossWeight||entry.returnWeight)),lessWeight:rbGrams(n(entry.lessWeight)),returnWeight:rbGrams(n(entry.returnWeight)),returnPieces:n(entry.returnPieces)||(n(entry.returnWeight)>0?1:0),rate:n(entry.rate),gstEnabled:gstOn,gstRate,taxableValue:taxable,gstAmount:gstAmt,cgst:origSale?.gstMode==='igst'?0:rbRound(gstAmt/2),sgst:origSale?.gstMode==='igst'?0:rbRound(gstAmt-rbRound(gstAmt/2)),igst:origSale?.gstMode==='igst'?gstAmt:0,amount:amt,refundAmount:0,refundMethod:'',refundReference:'',reason:entry.reason||('Adjusted in Bill '+sale.documentNo),notes:entry.notes||'',reference:origSale?.documentNo||sale.documentNo,createLotEntry:!!entry.createLotEntry,createdAt:existing?.createdAt||nowIso,updatedAt:nowIso});const pIdx=(db.payments||[]).findIndex(p=>p.id===rec.id);if(pIdx>=0)db.payments[pIdx]=rec;else db.payments.push(rec);window.rvSyncReturnedTag(rec,false);}srAllocations.push({returnId:rec.id,amount:amt});syncedReturnItems.push(Object.assign({},entry,{returnId:rec.id,documentNo:rec.documentNo}));}sale.salesReturnAllocations=srAllocations;sale.salesReturnItems=syncedReturnItems;sale.salesReturnAmount=rbRound(srAllocations.reduce((s,a)=>s+n(a.amount),0));const index=db.sales.findIndex(x=>x.id===sale.id);if(index<0)db.sales.push(sale);else db.sales[index]=sale;const today=String(sale.when||'').slice(0,10)||new Date().toISOString().slice(0,10);if(oldSale?.giftVoucherId&&oldSale.giftVoucherId!==sale.giftVoucherId){const pv=(db.retailDocuments||[]).find(x=>x&&(x.kind==='crm-voucher'||x.type==='crm-voucher')&&x.id===oldSale.giftVoucherId);if(pv){pv.isRedeemed=false;pv.redeemedBySaleId='';pv.redeemedAt='';pv.updatedAt=nowIso;}}if(sale.giftVoucherId){const cv=(db.retailDocuments||[]).find(x=>x&&(x.kind==='crm-voucher'||x.type==='crm-voucher')&&x.id===sale.giftVoucherId);if(cv){cv.isRedeemed=true;cv.redeemedBySaleId=sale.id;cv.redeemedAt=today;cv.updatedAt=nowIso;}}if(oldSale?.chitMappingId&&oldSale.chitMappingId!==sale.chitMappingId){const prevMapIdx=(db.retailDocuments||[]).findIndex(x=>x.kind==='retail-chit-mapping'&&x.id===oldSale.chitMappingId&&x.settledBySaleId===sale.id);if(prevMapIdx>=0){const pm=db.retailDocuments[prevMapIdx];db.retailDocuments[prevMapIdx]=Object.assign({},pm,{status:'Active',settledAt:'',settledBySaleId:'',settledBillNo:'',settleMethod:'',settleAmount:0,settleWeight:0,updatedAt:new Date().toISOString()});if(!Array.isArray(db.deletedRetailDocumentIds))db.deletedRetailDocumentIds=[];db.retailDocuments.filter(x=>x.kind==='retail-chit-entry'&&x.entryType==='Closure'&&x.mappingId===pm.id&&x.settledBySaleId===sale.id).forEach(x=>{if(!db.deletedRetailDocumentIds.includes(String(x.id)))db.deletedRetailDocumentIds.push(String(x.id));});db.retailDocuments=db.retailDocuments.filter(x=>!(x.kind==='retail-chit-entry'&&x.entryType==='Closure'&&x.mappingId===pm.id&&x.settledBySaleId===sale.id));}}if(sale.chitMappingId){const mIdx=(db.retailDocuments||[]).findIndex(x=>x.kind==='retail-chit-mapping'&&x.id===sale.chitMappingId);if(mIdx>=0){const m=db.retailDocuments[mIdx];db.retailDocuments[mIdx]=Object.assign({},m,{status:'Closed',settledAt:today,settledBySaleId:sale.id,settledBillNo:sale.documentNo,settleMethod:'sale_bill',settleAmount:sale.chitAmount,settleWeight:sale.chitUsedWeight,updatedAt:new Date().toISOString()});const cIdx=db.retailDocuments.findIndex(x=>x.kind==='retail-chit-entry'&&x.entryType==='Closure'&&x.mappingId===m.id&&x.settledBySaleId===sale.id);const closureRow={id:cIdx>=0?db.retailDocuments[cIdx].id:crypto.randomUUID(),kind:'retail-chit-entry',accountType:'customer',customerId:sale.partyId,mappingId:m.id,when:today,entryType:'Closure',installmentNo:999,amount:sale.chitAmount,goldRate:0,metalWeight:sale.chitUsedWeight||0,method:'Sales Bill Redemption',reference:'BILL-'+sale.documentNo,settledBySaleId:sale.id,remarks:'Redeemed in Sales Bill '+sale.documentNo+(sale.chitUsedWeight>0?' ('+fmt(sale.chitUsedWeight)+' g adjusted)':''),createdAt:cIdx>=0?db.retailDocuments[cIdx].createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};if(cIdx>=0)db.retailDocuments[cIdx]=closureRow;else db.retailDocuments.push(closureRow);}}const print=event.submitter?.value==='print';if(window.rvSyncSoldTags)rvSyncSoldTags(oldSale,sale);const sCust=(typeof account==='function'?account(sale.partyId,'customer')?.name:'')||sale.customerName||'Customer';window.glPushRecordChange?.({module:'Sales Bill',action:oldSale?'Edited':'Created',docNo:sale.documentNo||sale.id.slice(0,8),partyName:sCust,oldAmt:oldSale?n(oldSale.saleAmount??oldSale.amount):null,newAmt:n(sale.saleAmount??sale.amount),oldWt:oldSale?n(oldSale.weight):null,newWt:n(sale.weight),extra:n(sale.collectedAmount)>0?'Collected ₹'+n(sale.collectedAmount).toLocaleString('en-IN'):'',route:'Sales',undo:{collection:'sales',id:sale.id,actionType:oldSale?'restore':'remove',prevRecord:oldSale?JSON.parse(JSON.stringify(oldSale)):null}});edit=null;save();render();say('Sales bill saved. Ledger and cloud sync are updated.');if(print)rbPrintSaved(sale.id,null,{directPrint:true});}catch(error){say('Could not save this bill: '+error.message);}finally{rbSaving=false;}};
 
 function rbInvoiceOptions(customer,id='',empty='Customer account · no bill link'){return '<option value="">'+empty+'</option>'+rbCustomerSales(customer).map(x=>'<option value="'+x.id+'" '+(x.id===id?'selected':'')+'>'+esc((x.documentNo||x.id.slice(0,8))+' · '+x.product)+' · '+rateMoney(rbInvoiceBalance(x))+'</option>').join('');}
 function rbScope(el){return el?.closest?.('#rbRecordForm,[data-rb-record-form]')||el?.form||document.getElementById('rbRecordForm');}
@@ -506,7 +519,7 @@ function rbField(scope,name){return scope?.querySelector?.('[name="'+name+'"]')|
 function rbReturnLimit(invoice,itemId,exclude=''){const items=rbInvoiceItems(invoice),item=items.find(x=>x.id===itemId);if(!item)return {weight:0,amount:0,pieces:0};const returns=rbRecords('return',invoice.partyId).filter(x=>x.invoiceId===invoice.id&&x.sourceItemId===itemId&&x.id!==exclude),subtotal=n(invoice.subtotal)||items.reduce((s,x)=>s+n(x.subtotal),0),billNet=n(invoice.saleBeforeRound)>0?n(invoice.saleBeforeRound):(n(invoice.saleAmount)>0?Math.max(0,n(invoice.saleAmount)-n(invoice.roundOff)):subtotal),lineValue=subtotal>0?rbRound(billNet*n(item.subtotal)/subtotal):rbRound(n(item.subtotal));return {weight:rbGrams(Math.max(0,n(item.netWeight)-returns.reduce((s,x)=>s+n(x.returnWeight),0))),amount:rbRound(Math.max(0,lineValue-returns.reduce((s,x)=>s+n(x.amount),0))),pieces:Math.max(0,(n(item.pieces)||0)-returns.reduce((s,x)=>s+n(x.returnPieces),0)),item,lineValue};}
 function rbSoldTagOptions(customer='',selectedCode=''){
   const allTags=typeof rcDocs==='function'?rcDocs('retail-tagging'):(db.retailDocuments||[]).filter(d=>d&&(d.kind==='retail-tagging'||d.type==='retail-tagging'));
-  const sold=allTags.filter(t=>t.status==='Sold'||(selectedCode&&String(t.tagCode||'').toLowerCase()===String(selectedCode).toLowerCase()));
+  const sold=allTags.filter(t=>t.status==='Sold'||t.status==='Partially Sold'||(t.partialSales&&t.partialSales.length)||(selectedCode&&String(t.tagCode||'').toLowerCase()===String(selectedCode).toLowerCase()));
   const filtered=customer?sold.filter(t=>{if(!t.soldBySaleId)return true;const s=rbCustomerSales().find(x=>x.id===t.soldBySaleId);return !s||s.partyId===customer;}):sold;
   return '<option value="">Select or scan sold tag (optional)</option>'+filtered.map(t=>{
     const s=t.soldBySaleId?rbCustomerSales().find(x=>x.id===t.soldBySaleId):null;
@@ -728,7 +741,6 @@ window.rbSaveRecord=async function(event){
     if(product.toLowerCase().includes('silver'))metalType='Silver';
     const gstOn=rbField(scope,'returnGstEnabled')?!!rbField(scope,'returnGstEnabled').checked:(sale?!!sale.gstEnabled:true);
     const gstRate=gstOn?(n(sale?.gstRate)||3):0,taxableValue=gstOn?rbRound(amount/(1+gstRate/100)):amount,gstAmount=rbRound(amount-taxableValue);
-    if(old)window.rvSyncReturnedTag(old,true);
     Object.assign(item,{
       kind:'Sales return',
       method:refundAmount>=amount-.01?('Refund · '+refundMethod):(refundAmount>0?('Partial refund · '+refundMethod):'Account credit'),
@@ -740,10 +752,11 @@ window.rbSaveRecord=async function(event){
       createLotEntry:!!rbField(scope,'createLotEntry')?.checked,
       reason:get('reason'),reference:sale?.documentNo||refundReference||tagCode||''
     });
-    window.rvSyncReturnedTag(item,false);
   }
   else{const amount=n(get('amount')),method=get('method')||'Cash',invoiceId=kind==='receipt'?get('invoiceId'):'';if(amount<=0||!RB_METHODS.includes(method))return say('Enter a valid amount and payment method.');if(kind==='advance'&&id&&(amount+.001<rbCashUsed(id)||old.partyId!==effectivePartyId&&rbCashUsed(id)>0))return say('This advance is already applied. Keep its customer and at least the used amount.');if(invoiceId){const sale=rbCustomerSales(effectivePartyId).find(x=>x.id===invoiceId),available=sale?rbInvoiceBalance(sale)+(old?.invoiceId===invoiceId?n(old.amount):0):0;if(!sale||amount>Math.max(0,available)+.001)return say('Receipt exceeds this bill’s remaining balance. Leave the bill link blank to record account credit.');}Object.assign(item,{kind:kind==='advance'?'Amount advance':'Receipt',method,amount:rbRound(amount),invoiceId,reference:get('reference').trim()});}
-  if(id&&!(await glModalConfirm('Save changes to this '+kind+' entry?')))return;const index=db.payments.findIndex(x=>x.id===item.id);const oldPay=index>=0?JSON.parse(JSON.stringify(db.payments[index])):null;if(index<0)db.payments.push(item);else db.payments[index]=item;const pCust=(typeof account==='function'?account(item.partyId,'customer')?.name:'')||'Customer';window.glPushRecordChange?.({module:rbSection||'Receipt',action:id?'Edited':'Created',docNo:item.documentNo||item.id.slice(0,8),partyName:pCust,oldAmt:oldPay?n(oldPay.amount):null,newAmt:n(item.amount),extra:item.method||'',route:'Sales',undo:{collection:'payments',id:item.id,actionType:oldPay?'restore':'remove',prevRecord:oldPay}});edit=null;save();render();say(rbSection+' saved.');
+  if(id&&!(await glModalConfirm('Save changes to this '+kind+' entry?')))return;
+  if(kind==='return'){if(old)window.rvSyncReturnedTag(old,true);window.rvSyncReturnedTag(item,false);}
+  const index=db.payments.findIndex(x=>x.id===item.id);const oldPay=index>=0?JSON.parse(JSON.stringify(db.payments[index])):null;if(index<0)db.payments.push(item);else db.payments[index]=item;const pCust=(typeof account==='function'?account(item.partyId,'customer')?.name:'')||'Customer';window.glPushRecordChange?.({module:rbSection||'Receipt',action:id?'Edited':'Created',docNo:item.documentNo||item.id.slice(0,8),partyName:pCust,oldAmt:oldPay?n(oldPay.amount):null,newAmt:n(item.amount),extra:item.method||'',route:'Sales',undo:{collection:'payments',id:item.id,actionType:oldPay?'restore':'remove',prevRecord:oldPay}});edit=null;save();render();say(rbSection+' saved.');
 };
 
 function rbBuildChitPdfData(doc,items=[]){
@@ -887,18 +900,18 @@ window.rbDeleteSale=async function(id){
   if(!(await glModalConfirm(msg)))return;
   if(typeof window.glRequireOtp==='function'&&!(await window.glRequireOtp('otpSaleCancelDelete','Sales Bill Delete','Bill '+docLabel)))return;
   const now=new Date().toISOString();
+  // Remove sale from db.sales first so deterministic rvSyncSoldTags computes exact remaining stock for partial-sale tags!
+  db.sales=(db.sales||[]).filter(x=>x&&x.id!==id);
+  if(!Array.isArray(db.deletedSaleIds))db.deletedSaleIds=[];
+  if(!db.deletedSaleIds.includes(String(id)))db.deletedSaleIds.push(String(id));
   if(window.rvSyncSoldTags)window.rvSyncSoldTags(sale,{invoiceItems:[]});
-  const saleTagCodes=new Set((sale.invoiceItems||[]).map(x=>String(x.tagCode||'').trim().toLowerCase()).filter(Boolean));
   for(const d of (db.retailDocuments||[])){
     if(!d)continue;
-    if((d.kind==='retail-tagging'||d.type==='retail-tagging')&&(d.soldBySaleId===id||(saleTagCodes.has(String(d.tagCode||'').trim().toLowerCase())&&d.status==='Sold'))){
-      d.status='In stock';d.soldBySaleId='';d.soldBillNo='';d.soldAt='';d.updatedAt=now;
-    }
     if((d.kind==='retail-chit-mapping'||d.type==='retail-chit-mapping')&&d.settledBySaleId===id){
-      d.status='Active';d.settledAt='';d.settledBySaleId='';d.settledBillNo='';d.settleMethod='';d.updatedAt=now;
+      d.status='Active';d.settledAt='';d.settledBySaleId='';d.settledBillNo='';d.settleMethod='';d.settleAmount=0;d.settleWeight=0;d.updatedAt=now;
     }
     if((d.kind==='crm-voucher'||d.type==='crm-voucher')&&sale.giftVoucherId&&d.id===sale.giftVoucherId){
-      d.isRedeemed=false;d.redeemedBySaleId='';d.updatedAt=now;
+      d.isRedeemed=false;d.redeemedBySaleId='';d.redeemedAt='';d.updatedAt=now;
     }
   }
   if(!Array.isArray(db.deletedRetailDocumentIds))db.deletedRetailDocumentIds=[];
@@ -1028,6 +1041,9 @@ window.updateHistoryView=function(){return rbAndroidHistory().replace('Goldleaf 
 
 window.rbApplyTagData = function(row, tag) {
   if(!row || !tag) return;
+  if (typeof window.rvRecomputeTagBalance === 'function' && window.rvTagAllowsPartial?.(tag)) {
+    window.rvRecomputeTagBalance(tag);
+  }
   const form = row.closest('form');
   const product = (typeof rcDocs === 'function' ? rcDocs('retail-product') : []).find(p=>p.id===tag.productId) ||
     (typeof rcDocs === 'function' ? rcDocs('retail-product') : []).find(p=>String(p.name||'').toLowerCase()===String(tag.product||'').toLowerCase());
@@ -1043,25 +1059,40 @@ window.rbApplyTagData = function(row, tag) {
   const modeRaw = String(tag.wastageMode ?? product?.wastageMode ?? 'percent').toLowerCase();
   const wastageMode = ['g','gm','gram','grams','weight'].includes(modeRaw) ? 'grams' : 'percent';
   const makingRaw = String(tag.makingMode ?? product?.makingMode ?? 'piece').toLowerCase();
-  const makingMode = makingRaw === 'per gram' || makingRaw === '/g' ? 'gram' : makingRaw === 'per piece' || makingRaw === '/pc' ? 'piece' : ['piece','gram','fixed'].includes(makingRaw) ? makingRaw : 'piece';
+  const makingMode = makingRaw === 'per gram' || makingRaw === '/g' ? 'gram' : makingRaw === 'per piece' || makingRaw === '/pc' ? 'piece' : ['piece','gram','fixed','percent'].includes(makingRaw) ? makingRaw : 'piece';
   const metal = tag.metalType || product?.metalType || (String(tag.product||'').toLowerCase().includes('silver') ? 'Silver' : 'Gold');
-  const purity = n(tag.purity ?? product?.purity ?? (metal==='Silver'?92.5:22));
+  const isSilver = metal === 'Silver';
+  const resolvedGroup = tag.group || product?.group || (isSilver ? 'Silver' : metal === 'Platinum' ? 'Platinum' : 'Gold jewellery');
+  const purity = n(tag.purity ?? product?.purity ?? (isSilver ? 92.5 : 22));
   const liveRate = typeof rcRateForMetal === 'function' ? rcRateForMetal(metal,purity,product?.rateType,product?.manualRate) : v2RateForPurity(purity);
   row.dataset.metalType = metal;
   row.querySelectorAll('[data-item="tagCode"]').forEach(el=>el.value=tag.tagCode||'');
   row.querySelectorAll('[data-item="huid"]').forEach(el=>el.value=tag.huid??product?.huid??'');
   set('product',tag.product||product?.name||'');
+  set('productGroup', resolvedGroup);
   set('huid',tag.huid??product?.huid??'');
   set('pieces',n(tag.pieces)||1);
   set('grossWeight',n(tag.grossWeight));
   set('lessWeight',n(tag.lessWeight ?? tag.stoneWeight ?? 0));
   set('purity',purity);
+  const purEl = row.querySelector('[data-item="purity"]');
+  const purCell = row.querySelector('.rb-purity-cell') || purEl?.closest('td');
+  let naSpan = row.querySelector('.rb-purity-na');
+  if (isSilver) {
+    if (purEl) purEl.style.display = 'none';
+    if (!naSpan && purCell) purCell.insertAdjacentHTML('afterbegin', '<span class="rb-purity-na muted">—</span>');
+    else if (naSpan) naSpan.style.display = 'inline';
+  } else {
+    if (naSpan) naSpan.style.display = 'none';
+    if (purEl) purEl.style.display = '';
+  }
   set('wastageMode',wastageMode);
   set('wastage',n(tag.wastage ?? product?.wastage ?? 0));
   set('makingMode',makingMode);
   set('makingRate',n(tag.makingRate ?? product?.makingRate ?? 0));
   set('rate',liveRate);
-  for(const [key,value] of [['description',tag.printName||product?.printName||''],['hsn',tag.hsn||product?.hsn||''],['stonePieces',n(tag.stonePieces)],['stoneWeight',n(tag.stoneCarat)],['stoneAmount',n(tag.stoneCharge)]]) set(key,value);
+  const stoneChargeVal = n(tag.stoneCharge ?? tag.stoneAmount ?? 0);
+  for(const [key,value] of [['description',tag.printName||product?.printName||''],['hsn',tag.hsn||product?.hsn||''],['stonePieces',n(tag.stonePieces)],['stoneWeight',n(tag.stoneCarat)],['stoneAmount',stoneChargeVal],['certificateCharge',stoneChargeVal]]) set(key,value);
   rbMarkDirty(form);
   rbRecalc(form);
 };
@@ -1086,13 +1117,26 @@ window.rbQuickTagScan = function(code, triggerEl) {
   }
   const form = document.getElementById('customerSaleForm');
   if (!form) return;
-  if(tag.status==='Sold'&&tag.soldBySaleId!==form.elements.id.value){say('Tag '+tag.tagCode+' is already sold.');return;}
+  if (tag.supplierReturnId) { say('Tag ' + tag.tagCode + ' was returned to its supplier.'); return; }
+  if (/transit|issued|removed|reserved/i.test(String(tag.status || ''))) { say('Tag ' + tag.tagCode + ' is currently ' + tag.status + '.'); return; }
+  if (typeof window.rvRecomputeTagBalance === 'function' && window.rvTagAllowsPartial?.(tag)) window.rvRecomputeTagBalance(tag);
+  const curId = form.elements.id.value;
+  const rem = typeof window.rvTagRemaining === 'function' ? window.rvTagRemaining(tag, curId) : null;
+  if (rem && rem.isPartial) {
+    if (rem.remNet <= 0.0005 || rem.remPieces <= 0) { say('Tag ' + tag.tagCode + ' has 0 remaining stock (fully sold).'); return; }
+  } else if (tag.status === 'Sold' && tag.soldBySaleId !== curId) {
+    say('Tag ' + tag.tagCode + ' is already sold.');
+    return;
+  }
   const rows = [...form.querySelectorAll('.rb-item')];
+  if (rows.some(r => String(r.querySelector('[data-item="tagCode"]')?.value || '').trim().toLowerCase() === String(tag.tagCode || '').trim().toLowerCase())) {
+    say('Tag "' + tag.tagCode + '" is already added to this bill.');
+    return;
+  }
   let targetRow = rows.find(r => {
-    const p = r.querySelector('[data-item="product"]')?.value;
     const g = n(r.querySelector('[data-item="grossWeight"]')?.value);
     const tc = r.querySelector('[data-item="tagCode"]')?.value;
-    return (!tc && (!p || p === db.products[0]) && g === 0);
+    return (!tc && g === 0);
   });
   if (!targetRow) {
     rbAddItem();
@@ -1110,7 +1154,8 @@ window.rbQuickTagScan = function(code, triggerEl) {
       const pur = targetRow.querySelector('[data-item="purity"]'); if (pur && tag.purity) pur.value = tag.purity;
       rbMarkDirty(form); rbRecalc(form);
     }
-    say('Tag "' + (tag.tagCode || raw) + '" loaded into bill.');
+    const remNote = rem && rem.isPartial ? (' (Remaining: ' + rem.remPieces + ' pcs · ' + rem.remNet.toFixed(3) + ' g)') : '';
+    say('Tag "' + (tag.tagCode || raw) + '" loaded into bill' + remNote + '.');
     const qIn = document.getElementById('rbQuickTagInput');
     if (qIn) qIn.value = '';
   }
@@ -1124,7 +1169,19 @@ window.rbTagRowChanged = function(input) {
     return;
   }
   const row = input.closest('.rb-item');
-  const form=input.closest('form');if(tag.status==='Sold'&&tag.soldBySaleId!==form?.elements.id.value){say('Tag '+tag.tagCode+' is already sold.');input.value='';return;}
+  const form = input.closest('form');
+  if (tag.supplierReturnId) { say('Tag ' + tag.tagCode + ' was returned to its supplier.'); input.value = ''; return; }
+  if (/transit|issued|removed|reserved/i.test(String(tag.status || ''))) { say('Tag ' + tag.tagCode + ' is currently ' + tag.status + '.'); input.value = ''; return; }
+  if (typeof window.rvRecomputeTagBalance === 'function' && window.rvTagAllowsPartial?.(tag)) window.rvRecomputeTagBalance(tag);
+  const curId = form?.elements?.id?.value || '';
+  const rem = typeof window.rvTagRemaining === 'function' ? window.rvTagRemaining(tag, curId) : null;
+  if (rem && rem.isPartial) {
+    if (rem.remNet <= 0.0005 || rem.remPieces <= 0) { say('Tag ' + tag.tagCode + ' has 0 remaining stock (fully sold).'); input.value = ''; return; }
+  } else if (tag.status === 'Sold' && tag.soldBySaleId !== curId) {
+    say('Tag ' + tag.tagCode + ' is already sold.');
+    input.value = '';
+    return;
+  }
   if (row) {
     if (typeof window.rbApplyTagData === 'function') {
       window.rbApplyTagData(row, tag);
@@ -1135,7 +1192,8 @@ window.rbTagRowChanged = function(input) {
       const pur = row.querySelector('[data-item="purity"]'); if (pur && tag.purity) pur.value = tag.purity;
       rbMarkDirty(input.form); rbRecalc(input.form);
     }
-    say('Tag "' + (tag.tagCode || raw) + '" loaded.');
+    const remNote = rem && rem.isPartial ? (' (Remaining: ' + rem.remPieces + ' pcs · ' + rem.remNet.toFixed(3) + ' g)') : '';
+    say('Tag "' + (tag.tagCode || raw) + '" loaded' + remNote + '.');
   }
 };
 window.openQrScannerForQuickTag = function() {

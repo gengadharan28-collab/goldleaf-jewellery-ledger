@@ -42,8 +42,8 @@ function rvLotTotals(lot) {
     weight: rows.reduce((a, x) => a + rvLotNumber(x.weight), 0),
     amount: rows.reduce((a, x) => a + rvLotNumber(x.amount), 0),
     tags: tags.length,
-    tagQty: tags.reduce((a, x) => a + (rvLotNumber(x.pieces) || 1), 0),
-    tagWeight: tags.reduce((a, x) => a + rvLotNumber(x.grossWeight), 0)
+    tagQty: tags.reduce((a, x) => a + (rvLotNumber(x.origPieces ?? x.pieces) || 1), 0),
+    tagWeight: tags.reduce((a, x) => a + rvLotNumber(x.origGrossWeight ?? x.grossWeight), 0)
   };
 }
 
@@ -59,31 +59,62 @@ window.rvGenerateTagsFromLot = async function(lotId) {
   for (const it of (lot.items || [])) {
     const p = products.find(z => String(z.name || '').toLowerCase() === String(it.product || '').toLowerCase())
       || products.find(z => String(z.group || '').toLowerCase() === String(it.group || '').toLowerCase());
+    if (p && p.isNonTagItem) continue;
     const alreadyForLine = existingLotTags.filter(t => String(t.group || '').toLowerCase() === String(it.group || p?.group || '').toLowerCase() && (lot.entryType === 'By Product Group' || String(t.product || '').toLowerCase() === String(p?.name || it.product || '').toLowerCase()));
-    const taggedQtyLine = alreadyForLine.reduce((s, t) => s + (rvLotNumber(t.pieces) || 1), 0);
-    const taggedWtLine = alreadyForLine.reduce((s, t) => s + rvLotNumber(t.grossWeight), 0);
+    const taggedQtyLine = alreadyForLine.reduce((s, t) => s + (rvLotNumber(t.origPieces ?? t.pieces) || 1), 0);
+    const taggedWtLine = alreadyForLine.reduce((s, t) => s + rvLotNumber(t.origGrossWeight ?? t.grossWeight), 0);
     const remLineQty = remQty > 0 ? Math.max(0, rvLotNumber(it.qty) - taggedQtyLine) : Math.max(1, rvLotNumber(it.qty) || 1);
     if (remLineQty <= 0) continue;
-    const count = Math.max(1, Math.min(100, remLineQty));
     const remLineWt = Math.max(0, rvLotNumber(it.weight) - taggedWtLine);
     const baseWt = remQty > 0 && remLineWt > 0 ? remLineWt : rvLotNumber(it.weight);
-    const avgWt = count > 0 ? Number((baseWt / count).toFixed(3)) : baseWt;
+    const isBulkPartial = !!(p && (p.isAllowPartialSales || p.isPartialSaleProduct));
+    if (isBulkPartial) {
+      // JewelGrow parity: Partial-sale / bulk lot products get 1 single bulk barcode for the whole remaining lot!
+      tagItems.push({
+        productId: p?.id || '',
+        product: p?.name || it.product || '',
+        group: it.group || p?.group || '',
+        metalType: p?.metalType || (String(it.group || it.product || '').toLowerCase().includes('silver') ? 'Silver' : 'Gold'),
+        pieces: remLineQty,
+        grossWeight: Number(baseWt.toFixed(3)),
+        lessWeight: 0,
+        netWeight: Number(baseWt.toFixed(3)),
+        purity: rvLotNumber(it.touch) || p?.purity || 92,
+        ornamentPurity: rvLotNumber(it.touch) || p?.ornamentPurity || 0,
+        purchaseRate: rvLotNumber(it.rate) || 0,
+        rate: rvLotNumber(it.rate) || 0,
+        wastage: rvLotNumber(it.wastage) || p?.wastage || 0,
+        wastageMode: p?.wastageMode || 'percent',
+        makingRate: rvLotNumber(it.mc) || p?.makingRate || 0,
+        makingMode: p?.makingMode || 'fixed',
+        allowPartialSale: true,
+        status: 'In stock'
+      });
+      continue;
+    }
+    const count = Math.max(1, Math.min(100, remLineQty));
+    const perPieceWt = remLineQty > 0 ? (baseWt / remLineQty) : baseWt;
+    let allocatedWt = 0;
     for (let k = 0; k < count; k++) {
+      const wt = (count === remLineQty && k === count - 1)
+        ? Number(Math.max(0.001, baseWt - allocatedWt).toFixed(3))
+        : Number(perPieceWt.toFixed(3));
+      allocatedWt += wt;
       tagItems.push({
         productId: p?.id || '',
         product: p?.name || it.product || '',
         group: it.group || p?.group || '',
         metalType: p?.metalType || (String(it.group || it.product || '').toLowerCase().includes('silver') ? 'Silver' : 'Gold'),
         pieces: 1,
-        grossWeight: avgWt,
+        grossWeight: wt,
         lessWeight: 0,
-        netWeight: avgWt,
+        netWeight: wt,
         purity: rvLotNumber(it.touch) || p?.purity || 92,
         ornamentPurity: rvLotNumber(it.touch) || p?.ornamentPurity || 0,
         purchaseRate: rvLotNumber(it.rate) || 0,
         rate: rvLotNumber(it.rate) || 0,
         wastage: rvLotNumber(it.wastage) || p?.wastage || 0,
-        wastageMode: 'percent',
+        wastageMode: p?.wastageMode || 'percent',
         makingRate: rvLotNumber(it.mc) || p?.makingRate || 0,
         makingMode: p?.makingMode || 'fixed',
         status: 'In stock'
