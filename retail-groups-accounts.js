@@ -2105,22 +2105,86 @@
     const uid = String((typeof session !== 'undefined' && session?.user?.id) || 'local');
     return 'gl_bio_meta_' + rgaPinScopeId() + '_' + uid;
   }
+  window._glNativeBioPending = window._glNativeBioPending || {};
+  window.__glNativeBioCallback = function(cbId, ok, msg) {
+    const fn = window._glNativeBioPending && window._glNativeBioPending[cbId];
+    if (fn) {
+      delete window._glNativeBioPending[cbId];
+      fn({ ok: !!ok, message: String(msg || '') });
+    }
+  };
+  function rgaNativeBioPrompt(title, subtitle) {
+    return new Promise((resolve) => {
+      if (!window.GoldleafBiometric || typeof window.GoldleafBiometric.authenticate !== 'function') {
+        resolve({ ok: false, message: 'NO_NATIVE_BRIDGE' });
+        return;
+      }
+      const cbId = 'bio_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+      window._glNativeBioPending[cbId] = resolve;
+      try {
+        window.GoldleafBiometric.authenticate(String(title || 'Goldleaf Fingerprint'), String(subtitle || 'Touch your fingerprint sensor'), cbId);
+      } catch (e) {
+        delete window._glNativeBioPending[cbId];
+        resolve({ ok: false, message: String(e?.message || e || 'ERROR') });
+      }
+    });
+  }
   window.rgaBioStatus = function() {
-    const supported = !!(window.PublicKeyCredential && navigator.credentials && typeof navigator.credentials.create === 'function');
+    const ua = navigator.userAgent || '';
+    const isApk = /GoldleafAPK\/|; wv\)/i.test(ua);
+    const hasNative = !!(window.GoldleafBiometric && typeof window.GoldleafBiometric.authenticate === 'function');
+    let nativeStatus = '';
+    if (hasNative) {
+      try { nativeStatus = String(window.GoldleafBiometric.getStatus?.() || (window.GoldleafBiometric.isAvailable?.() ? 'AVAILABLE' : 'UNAVAILABLE')); } catch (_) { nativeStatus = 'AVAILABLE'; }
+    }
+    const webSupported = !!(window.PublicKeyCredential && navigator.credentials && typeof navigator.credentials.create === 'function');
+    const supported = hasNative ? (nativeStatus === 'AVAILABLE' || nativeStatus === 'NONE_ENROLLED') : webSupported;
+    const needsApkUpdate = !hasNative && isApk && !webSupported;
     let credId = '', meta = null;
     try { credId = String(localStorage.getItem(rgaBioCredKey()) || '').trim(); } catch (_) {}
     try { meta = JSON.parse(localStorage.getItem(rgaBioMetaKey()) || 'null'); } catch (_) {}
-    return { supported, enabled: supported && !!credId, credId, registeredAt: meta?.registeredAt || '', deviceLabel: meta?.deviceLabel || '' };
+    const enabled = hasNative ? (nativeStatus === 'AVAILABLE' && !!credId) : (webSupported && !!credId && credId !== 'NATIVE_ANDROID_BIO');
+    return { supported, enabled, credId, nativeAndroid: hasNative, nativeStatus, needsApkUpdate, registeredAt: meta?.registeredAt || '', deviceLabel: meta?.deviceLabel || '' };
   };
   window.rgaRegisterBiometricUnlock = async function(isChange = false) {
+    const st = window.rgaBioStatus();
+    if (st.nativeAndroid) {
+      if (st.nativeStatus === 'NONE_ENROLLED') {
+        say('Please add a Fingerprint in your Android Phone Settings -> Security first, then tap Register Fingerprint here.', { forceModal: true, tone: 'danger' });
+        return false;
+      }
+      const res = await rgaNativeBioPrompt(
+        isChange ? 'Change Goldleaf Fingerprint' : 'Register Goldleaf Fingerprint',
+        'Touch your phone fingerprint sensor to confirm'
+      );
+      if (!res.ok) {
+        if (!/cancel|negative|pin/i.test(res.message)) say('Fingerprint registration failed: ' + res.message);
+        else say('Fingerprint setup cancelled.');
+        return false;
+      }
+      localStorage.setItem(rgaBioCredKey(), 'NATIVE_ANDROID_BIO');
+      try {
+        localStorage.setItem(rgaBioMetaKey(), JSON.stringify({
+          registeredAt: new Date().toISOString(),
+          deviceLabel: 'Android System Fingerprint'
+        }));
+      } catch (_) {}
+      say(isChange ? '🔄 Android Fingerprint updated for this phone!' : '👆 Android Fingerprint registered! Touch sensor to unlock automatically.');
+      render();
+      return true;
+    }
     if (!window.PublicKeyCredential || !navigator.credentials) {
-      say('Fingerprint / Biometric unlock requires a modern browser over HTTPS (Chrome/Edge on Windows Hello, Android, or Safari Touch/Face ID).', { forceModal: true, tone: 'danger' });
+      if (st.needsApkUpdate && typeof window.glDownloadApkUpdate === 'function') {
+        say('Update Goldleaf Android App (v2.38.25) to enable direct Phone Fingerprint Unlock.', { forceModal: true });
+        return false;
+      }
+      say('Fingerprint / Biometric unlock requires Chrome/Edge/Safari over HTTPS or Goldleaf Android App v2.38.25+.', { forceModal: true, tone: 'danger' });
       return false;
     }
     try {
       const avail = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => true);
       if (!avail) {
-        say('No built-in Fingerprint / Windows Hello / Face sensor detected on this device.', { forceModal: true, tone: 'danger' });
+        say('No built-in Fingerprint / Windows Hello sensor detected on this device.', { forceModal: true, tone: 'danger' });
         return false;
       }
       const challenge = new Uint8Array(32);
@@ -2130,7 +2194,7 @@
       const cred = await navigator.credentials.create({
         publicKey: {
           challenge,
-          rp: { name: 'Goldleaf Jewellery ERP', id: rpId },
+          rp: { name: 'Goldleaf ERP', id: rpId },
           user: {
             id: uidBytes.slice(0, 64),
             name: String((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || 'Goldleaf User'),
@@ -2140,7 +2204,8 @@
           authenticatorSelection: {
             authenticatorAttachment: 'platform',
             userVerification: 'required',
-            residentKey: 'preferred'
+            residentKey: 'discouraged',
+            requireResidentKey: false
           },
           timeout: 60000,
           attestation: 'none'
@@ -2152,7 +2217,7 @@
       try {
         localStorage.setItem(rgaBioMetaKey(), JSON.stringify({
           registeredAt: new Date().toISOString(),
-          deviceLabel: isMob ? 'Mobile Biometric Sensor' : 'Laptop / Desktop Biometric'
+          deviceLabel: isMob ? 'Mobile Biometric Sensor' : 'Laptop Fingerprint / Windows Hello'
         }));
       } catch (_) {}
       say(isChange ? '🔄 Fingerprint / Biometric changed & updated for this device!' : '👆 Fingerprint / Biometric registered for this device!');
@@ -2168,6 +2233,12 @@
   window.rgaTestBiometricUnlock = async function() {
     const st = window.rgaBioStatus();
     if (!st.enabled) { say('Register your Fingerprint first.'); return false; }
+    if (st.nativeAndroid) {
+      const res = await rgaNativeBioPrompt('Test Fingerprint Unlock', 'Touch your phone fingerprint sensor');
+      if (res.ok) { say('✅ Android Fingerprint verified! Screen unlock works automatically.'); return true; }
+      say('Fingerprint test cancelled.');
+      return false;
+    }
     try {
       const challenge = new Uint8Array(32);
       crypto.getRandomValues(challenge);
@@ -2175,7 +2246,7 @@
         publicKey: {
           challenge,
           rpId: location.hostname || 'localhost',
-          allowCredentials: [{ id: rgaB64ToBuf(st.credId), type: 'public-key' }],
+          allowCredentials: [{ id: rgaB64ToBuf(st.credId), type: 'public-key', transports: ['internal'] }],
           userVerification: 'required',
           timeout: 60000
         }
@@ -2190,7 +2261,7 @@
   };
   window.rgaDisableBiometricUnlock = function() {
     try { localStorage.removeItem(rgaBioCredKey()); localStorage.removeItem(rgaBioMetaKey()); } catch (_) {}
-    say('Fingerprint / Biometric unlock disabled on this device.');
+    say('Fingerprint / Biometric unlock turned OFF on this device.');
     render();
   };
   window.rgaUnlockWithBiometric = async function(silentAuto = false) {
@@ -2200,14 +2271,29 @@
     window._glBioPromptBusy = true;
     const errEl = document.getElementById('glPinLockErr');
     try {
-      if (errEl) { errEl.style.color = '#0f4c32'; errEl.textContent = '👆 Touch your Fingerprint / Biometric sensor…'; }
+      if (errEl) { errEl.style.color = '#0f4c32'; errEl.textContent = '👆 Touch your Fingerprint sensor…'; }
+      if (st.nativeAndroid) {
+        const res = await rgaNativeBioPrompt('Unlock Goldleaf ERP', 'Touch your phone fingerprint sensor');
+        if (!res.ok) {
+          if (errEl) {
+            errEl.style.color = '#dc2626';
+            errEl.textContent = silentAuto ? '' : 'Fingerprint cancelled — tap Fingerprint again or enter PIN.';
+          }
+          return false;
+        }
+        try { localStorage.removeItem(rgaPinLockedKey()); } catch (_) {}
+        rgaMarkPinActivity(true);
+        document.getElementById('glPinLockOverlay')?.remove();
+        say('🔓 Unlocked automatically with Fingerprint.');
+        return true;
+      }
       const challenge = new Uint8Array(32);
       crypto.getRandomValues(challenge);
       const assertion = await navigator.credentials.get({
         publicKey: {
           challenge,
           rpId: location.hostname || 'localhost',
-          allowCredentials: [{ id: rgaB64ToBuf(st.credId), type: 'public-key' }],
+          allowCredentials: [{ id: rgaB64ToBuf(st.credId), type: 'public-key', transports: ['internal'] }],
           userVerification: 'required',
           timeout: 60000
         }
@@ -2443,7 +2529,9 @@
           ? (window.rgaBioStatus().enabled
             ? '<button type="button" onclick="rgaRegisterBiometricUnlock(true)" style="min-height:38px;border-color:#0f4c32;color:#0f4c32;font-weight:700">🔄 Change Fingerprint</button><button type="button" onclick="rgaDisableBiometricUnlock()" style="min-height:38px;color:#b91c1c;border-color:rgba(220,38,38,.35);font-weight:700">🔴 Turn Off Fingerprint</button>'
             : '<button type="button" onclick="rgaRegisterBiometricUnlock(false)" style="min-height:38px;font-weight:700">👆 Register Fingerprint</button>')
-          : '')
+          : (window.rgaBioStatus?.().needsApkUpdate
+            ? '<button type="button" class="primary" onclick="window.glDownloadApkUpdate&&glDownloadApkUpdate()" style="min-height:38px;font-weight:750">📲 Update Android App for Fingerprint</button>'
+            : ''))
         + '</div>'
         + '<label class="rco-field wide"><span>Default Estimation Bottom Margin Text</span><input name="estimateBottomText" value="' + esc(cfg.estimateBottomText || '') + '" placeholder="e.g. Valid for today only · Subject to metal rate change"></label>'
         + '<div class="rco-field wide" style="padding:10px 12px;border:1px solid var(--line,#e2dccf);border-radius:10px;background:var(--paper,#faf8f3)"><span style="font-weight:750;margin-bottom:6px;display:block">📊 Top Header Rate Display (Desktop &amp; Mobile)</span><div class="rco-check-row">'

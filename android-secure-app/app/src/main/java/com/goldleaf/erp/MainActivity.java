@@ -10,6 +10,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -19,12 +20,15 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.biometric.BiometricManager;
+import androidx.biometric.BiometricPrompt;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import java.util.concurrent.Executor;
 
 public class MainActivity extends AppCompatActivity {
     private static final String GOLDLEAF_URL = "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/index.html";
@@ -80,7 +84,8 @@ public class MainActivity extends AppCompatActivity {
         s.setAllowContentAccess(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " GoldleafAPK/2");
+        s.setUserAgentString(s.getUserAgentString() + " GoldleafAPK/3");
+        webView.addJavascriptInterface(new BiometricBridge(), "GoldleafBiometric");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -124,6 +129,81 @@ public class MainActivity extends AppCompatActivity {
                 ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, REQ_PERMS);
             }
         }
+    }
+
+    private class BiometricBridge {
+        private int allowedAuth() {
+            return BiometricManager.Authenticators.BIOMETRIC_STRONG
+                | BiometricManager.Authenticators.BIOMETRIC_WEAK;
+        }
+
+        @JavascriptInterface
+        public boolean isAvailable() {
+            BiometricManager bm = BiometricManager.from(MainActivity.this);
+            return bm.canAuthenticate(allowedAuth()) == BiometricManager.BIOMETRIC_SUCCESS;
+        }
+
+        @JavascriptInterface
+        public String getStatus() {
+            BiometricManager bm = BiometricManager.from(MainActivity.this);
+            int res = bm.canAuthenticate(allowedAuth());
+            if (res == BiometricManager.BIOMETRIC_SUCCESS) return "AVAILABLE";
+            if (res == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED) return "NONE_ENROLLED";
+            if (res == BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE) return "NO_HARDWARE";
+            if (res == BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE) return "HW_UNAVAILABLE";
+            return "UNAVAILABLE";
+        }
+
+        @JavascriptInterface
+        public void authenticate(final String title, final String subtitle, final String callbackId) {
+            runOnUiThread(() -> {
+                try {
+                    if (!isAvailable()) {
+                        dispatchBioResult(callbackId, false, getStatus());
+                        return;
+                    }
+                    Executor executor = ContextCompat.getMainExecutor(MainActivity.this);
+                    BiometricPrompt prompt = new BiometricPrompt(MainActivity.this, executor,
+                        new BiometricPrompt.AuthenticationCallback() {
+                            @Override
+                            public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
+                                super.onAuthenticationSucceeded(result);
+                                dispatchBioResult(callbackId, true, "OK");
+                            }
+
+                            @Override
+                            public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
+                                super.onAuthenticationError(errorCode, errString);
+                                dispatchBioResult(callbackId, false, errString != null ? errString.toString() : "CANCELLED");
+                            }
+
+                            @Override
+                            public void onAuthenticationFailed() {
+                                super.onAuthenticationFailed();
+                            }
+                        });
+                    String safeTitle = (title != null && !title.trim().isEmpty()) ? title.trim() : "Goldleaf Fingerprint Unlock";
+                    String safeSub = (subtitle != null && !subtitle.trim().isEmpty()) ? subtitle.trim() : "Touch your fingerprint sensor";
+                    BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
+                        .setTitle(safeTitle)
+                        .setSubtitle(safeSub)
+                        .setNegativeButtonText("Use PIN")
+                        .setAllowedAuthenticators(allowedAuth())
+                        .build();
+                    prompt.authenticate(info);
+                } catch (Exception ex) {
+                    dispatchBioResult(callbackId, false, ex.getMessage() != null ? ex.getMessage() : "ERROR");
+                }
+            });
+        }
+    }
+
+    private void dispatchBioResult(final String callbackId, final boolean ok, final String message) {
+        if (webView == null) return;
+        final String escId = (callbackId == null ? "" : callbackId).replace("\\", "\\\\").replace("'", "\\'");
+        final String escMsg = (message == null ? "" : message).replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ").replace("\r", " ");
+        final String js = "window.__glNativeBioCallback && window.__glNativeBioCallback('" + escId + "', " + (ok ? "true" : "false") + ", '" + escMsg + "');";
+        webView.post(() -> webView.evaluateJavascript(js, null));
     }
 
     @Override

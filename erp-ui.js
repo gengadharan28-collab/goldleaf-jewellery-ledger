@@ -908,11 +908,12 @@ render();
         +'<div class="gl-pf-status-pills">'
         +'<span class="gl-pf-pill '+(bio.enabled?'is-on':'')+'">'+(bio.enabled?'🟢 Fingerprint Active':'⚪ Not Registered')+'</span>'
         +'<span class="gl-pf-pill '+(hasPin?'is-on':'')+'">🔐 Fallback PIN: '+(hasPin?'Active':'Not Set')+'</span>'
+        +(bio.nativeAndroid?'<span class="gl-pf-pill is-on">📱 Native Android Sensor</span>':'')
         +'</div>'
         +'<div class="gl-pf-bio-card '+(bio.enabled?'is-on':'')+'">'
         +'<div style="min-width:0">'
-        +'<b style="font-size:13.5px;display:block">'+(bio.enabled?'Fingerprint Registered on This Device':'Register Device Fingerprint / Biometric')+'</b>'
-        +'<div class="muted" style="font-size:12px;margin-top:3px">'+(bio.supported?(bio.enabled?('Sensor: '+(bio.deviceLabel||'Device Biometric')+(regTime?(' · Updated '+regTime):'')):'Touch your Mobile Fingerprint or Laptop Windows Hello sensor to register 1-touch unlock.'):'Open Goldleaf in Chrome / Edge / Safari over HTTPS with device Fingerprint enabled.')+'</div>'
+        +'<b style="font-size:13.5px;display:block">'+(bio.enabled?'Fingerprint Registered on This Device':(bio.needsApkUpdate?'Android App Update Required for Phone Fingerprint':'Register Device Fingerprint / Biometric'))+'</b>'
+        +'<div class="muted" style="font-size:12px;margin-top:3px">'+(bio.supported?(bio.enabled?('Sensor: '+(bio.deviceLabel||(bio.nativeAndroid?'Android System Fingerprint':'Device Biometric'))+(regTime?(' · Updated '+regTime):'')):(bio.nativeAndroid?(bio.nativeStatus==='NONE_ENROLLED'?'Add a fingerprint in Android Settings -> Security first, then tap Register Fingerprint below.':'Uses your phone\'s built-in Android Fingerprint sensor directly (no extra popups).'):'Touch your Laptop Fingerprint / Windows Hello or Mobile sensor to register 1-touch unlock.')):(bio.needsApkUpdate?'Tap Update Android App below to install Goldleaf App v2.38.25 with native Android System Fingerprint support (updates in-place, keeps your login).':'Open Goldleaf in Chrome / Edge / Safari over HTTPS with device Fingerprint enabled.'))+'</div>'
         +'</div>'
         +(bio.supported
           ? (bio.enabled
@@ -922,7 +923,9 @@ render();
               +'<button type="button" onclick="rgaDisableBiometricUnlock();glOpenMyProfile(\'Fingerprint\')" style="color:#b91c1c;border-color:rgba(220,38,38,.35)">🔴 Turn Off Fingerprint</button>'
               +'</div>'
             : '<div class="gl-pf-bio-btns"><button type="button" class="primary" onclick="rgaRegisterBiometricUnlock(false).then(()=>glOpenMyProfile(\'Fingerprint\'))">👆 Register Fingerprint</button></div>')
-          : '')
+          : (bio.needsApkUpdate
+            ? '<div class="gl-pf-bio-btns"><button type="button" class="primary" onclick="window.glDownloadApkUpdate&&glDownloadApkUpdate()">📲 Update Android App (v2.38.25)</button></div>'
+            : ''))
         +'</div>'
         +(!hasPin
           ? '<div class="gl-pf-row" style="align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px"><div style="font-size:12px"><b>Note:</b> Set a Screen Lock PIN first to activate automatic &amp; manual screen locking.</div><button type="button" class="primary" style="min-height:34px;padding:6px 12px;font-size:12px;border-radius:8px" onclick="glOpenMyProfile(\'Change PIN\')">🔐 Set PIN</button></div>'
