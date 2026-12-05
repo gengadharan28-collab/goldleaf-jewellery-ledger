@@ -5,10 +5,16 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -TypeDefinition @"
 using System;
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Drawing.Printing;
 using System.Runtime.InteropServices;
+using System.Threading;
+
 public static class GoldleafRawPrinter {
   [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
   public class DOC_INFO_1 {
@@ -39,9 +45,6 @@ public static class GoldleafRawPrinter {
       try {
         if(!StartPagePrinter(h)) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
         try {
-          // USB receipt drivers can block indefinitely when a large raster is
-          // handed to WritePrinter in one call.  Feed the spooler in modest
-          // chunks so the CT-D150 can consume the job continuously.
           const int chunkSize = 16384;
           int offset = 0;
           while(offset < data.Length) {
@@ -57,11 +60,11 @@ public static class GoldleafRawPrinter {
     } finally { ClosePrinter(h); }
   }
 }
+
 public static class GoldleafDriverPrinter {
-  static Bitmap ToSharpMonochrome(Image source) {
+  public static Bitmap ToSharpMonochrome(Image source, int targetW = 544) {
     // Scale cleanly to native 203-DPI Citizen CT-D150 print head dot width (544 dots = 68mm @ 203 DPI)
     // BEFORE thresholding so thin Gross/Less/Net/Wastage/MC strokes stay thick, crisp & pitch-black.
-    const int targetW = 544;
     int targetH = Math.Max(1, (int)Math.Ceiling(source.Height * (targetW / (double)Math.Max(1, source.Width))));
     Bitmap bitmap=new Bitmap(targetW,targetH,PixelFormat.Format24bppRgb);
     bitmap.SetResolution(203f, 203f);
@@ -95,7 +98,7 @@ public static class GoldleafDriverPrinter {
   public static void PrintPng(string printer, byte[] png) {
     using(var ms=new MemoryStream(png))
     using(var source=Image.FromStream(ms))
-    using(var image=ToSharpMonochrome(source))
+    using(var image=ToSharpMonochrome(source, 544))
     using(var doc=new PrintDocument()) {
       doc.PrinterSettings.PrinterName=printer;
       if(!doc.PrinterSettings.IsValid) throw new InvalidOperationException("Printer not available: "+printer);
@@ -123,6 +126,180 @@ public static class GoldleafDriverPrinter {
       };
       doc.Print();
     }
+  }
+}
+
+public static class GoldleafLanPrinter {
+  public static bool TestPort(string host, int port = 9100, int timeoutMs = 900) {
+    if (string.IsNullOrWhiteSpace(host)) return false;
+    TcpClient tcp = null;
+    try {
+      tcp = new TcpClient();
+      IAsyncResult ar = tcp.BeginConnect(host.Trim(), port, null, null);
+      if (!ar.AsyncWaitHandle.WaitOne(timeoutMs, false)) return false;
+      tcp.EndConnect(ar);
+      return tcp.Connected;
+    } catch {
+      return false;
+    } finally {
+      if (tcp != null) { try { tcp.Close(); } catch {} }
+    }
+  }
+
+  public static string[] ScanSubnets(string[] prefixes, int port = 9100, int timeoutMs = 1000) {
+    var found = new List<string>();
+    if (prefixes == null || prefixes.Length == 0) return found.ToArray();
+    var pending = new List<Tuple<string, TcpClient, IAsyncResult>>();
+    try {
+      foreach (string prefix in prefixes) {
+        if (string.IsNullOrWhiteSpace(prefix)) continue;
+        string clean = prefix.Trim().TrimEnd('.');
+        for (int host = 1; host <= 254; host++) {
+          string ip = clean + "." + host;
+          try {
+            var tcp = new TcpClient();
+            IAsyncResult ar = tcp.BeginConnect(ip, port, null, null);
+            pending.Add(Tuple.Create(ip, tcp, ar));
+          } catch {}
+        }
+      }
+      int waited = 0;
+      const int step = 100;
+      while (waited < timeoutMs) {
+        Thread.Sleep(step);
+        waited += step;
+        bool anyOpen = false;
+        for (int i = 0; i < pending.Count; i++) {
+          if (!pending[i].Item3.IsCompleted) { anyOpen = true; break; }
+        }
+        if (!anyOpen) break;
+      }
+      foreach (var item in pending) {
+        try {
+          if (item.Item3.IsCompleted && item.Item2.Connected) {
+            item.Item2.EndConnect(item.Item3);
+            if (!found.Contains(item.Item1)) found.Add(item.Item1);
+          }
+        } catch {} finally {
+          try { item.Item2.Close(); } catch {}
+        }
+      }
+    } finally {
+      foreach (var item in pending) {
+        try { item.Item2.Close(); } catch {}
+      }
+    }
+    return found.ToArray();
+  }
+
+  public static void SendRaw(string host, int port, byte[] data) {
+    using (var tcp = new TcpClient()) {
+      tcp.NoDelay = true;
+      tcp.SendTimeout = 10000;
+      tcp.ReceiveTimeout = 5000;
+      IAsyncResult ar = tcp.BeginConnect(host.Trim(), port, null, null);
+      if (!ar.AsyncWaitHandle.WaitOne(4000, false)) {
+        throw new TimeoutException("LAN printer " + host + ":" + port + " did not respond within 4 seconds.");
+      }
+      tcp.EndConnect(ar);
+      using (NetworkStream ns = tcp.GetStream()) {
+        const int chunkSize = 8192;
+        int offset = 0;
+        while (offset < data.Length) {
+          int count = Math.Min(chunkSize, data.Length - offset);
+          ns.Write(data, offset, count);
+          offset += count;
+        }
+        ns.Flush();
+        Thread.Sleep(150);
+      }
+    }
+  }
+
+  public static byte[] BuildEscPosRaster(byte[] png, int widthMm = 80) {
+    int headDots = widthMm == 58 ? 384 : 576;   // 48mm or 72mm @ 203 DPI
+    int drawDots = widthMm == 58 ? 368 : 544;   // 46mm or 68mm crisp receipt width
+    int leftPad = (headDots - drawDots) / 2;    // 8 dots (58mm) or 16 dots (80mm) centered
+    int rowBytes = headDots / 8;
+
+    using (var ms = new MemoryStream(png))
+    using (var source = Image.FromStream(ms))
+    using (var mono = GoldleafDriverPrinter.ToSharpMonochrome(source, drawDots)) {
+      int totalH = mono.Height;
+      Rectangle rect = new Rectangle(0, 0, mono.Width, totalH);
+      BitmapData bdata = mono.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+      byte[] pixels;
+      int stride = Math.Abs(bdata.Stride);
+      try {
+        pixels = new byte[stride * totalH];
+        Marshal.Copy(bdata.Scan0, pixels, 0, pixels.Length);
+      } finally {
+        mono.UnlockBits(bdata);
+      }
+
+      var outBuf = new MemoryStream(rowBytes * totalH + 512);
+      // ESC @ (init), ESC a 0 (left align), GS L 0 0 (zero left margin)
+      byte[] init = new byte[] { 0x1B, 0x40, 0x1B, 0x61, 0x00, 0x1D, 0x4C, 0x00, 0x00 };
+      outBuf.Write(init, 0, init.Length);
+
+      // Stream in 256-row bands so LAN thermal buffers never overflow on long bills
+      const int maxBand = 256;
+      byte[] line = new byte[rowBytes];
+      for (int y0 = 0; y0 < totalH; y0 += maxBand) {
+        int bandH = Math.Min(maxBand, totalH - y0);
+        byte[] hdr = new byte[] {
+          0x1D, 0x76, 0x30, 0x00,
+          (byte)(rowBytes & 0xFF), (byte)((rowBytes >> 8) & 0xFF),
+          (byte)(bandH & 0xFF), (byte)((bandH >> 8) & 0xFF)
+        };
+        outBuf.Write(hdr, 0, hdr.Length);
+
+        for (int dy = 0; dy < bandH; dy++) {
+          int y = y0 + dy;
+          int rowOff = y * stride;
+          Array.Clear(line, 0, rowBytes);
+          for (int sx = 0; sx < drawDots; sx++) {
+            // Sharp monochrome bitmap already has 0 (black) or 255 (white) in B, G, R
+            if (pixels[rowOff + sx * 3] < 128) {
+              int dx = leftPad + sx;
+              line[dx >> 3] |= (byte)(0x80 >> (dx & 7));
+            }
+          }
+          outBuf.Write(line, 0, rowBytes);
+        }
+      }
+
+      // Feed 5 lines past cutter blade & perform Citizen partial cut (GS V B 0)
+      byte[] finish = new byte[] { 0x1B, 0x64, 0x05, 0x1D, 0x56, 0x42, 0x00 };
+      outBuf.Write(finish, 0, finish.Length);
+      return outBuf.ToArray();
+    }
+  }
+
+  public static void PrintPng(string host, int port, byte[] png, int widthMm = 80) {
+    byte[] raw = BuildEscPosRaster(png, widthMm);
+    SendRaw(host, port, raw);
+  }
+
+  public static void PrintTestSlip(string host, int port, string shopName, string label) {
+    var ms = new MemoryStream();
+    Action<byte[]> w = b => ms.Write(b, 0, b.Length);
+    Action<string> s = txt => { byte[] b = Encoding.ASCII.GetBytes(txt); ms.Write(b, 0, b.Length); };
+    string safeShop = string.IsNullOrWhiteSpace(shopName) ? "GOLDLEAF JEWELLERY ERP" : shopName.Trim();
+    string safeLabel = string.IsNullOrWhiteSpace(label) ? ("LAN Printer " + host + ":" + port) : label.Trim();
+    w(new byte[] { 0x1B, 0x40, 0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01 }); // init, center, bold ON
+    s(safeShop + "\n");
+    s("LAN PRINTER CONNECTED OK\n");
+    w(new byte[] { 0x1B, 0x45, 0x00 }); // bold OFF
+    s("----------------------------------------\n");
+    w(new byte[] { 0x1B, 0x61, 0x00 }); // left
+    s("Printer : " + safeLabel + "\n");
+    s("Network : " + host + ":" + port + " (TCP RAW)\n");
+    s("Time    : " + DateTime.Now.ToString("dd-MMM-yyyy hh:mm:ss tt") + "\n");
+    s("Status  : READY FOR DESKTOP + MOBILE\n");
+    s("----------------------------------------\n");
+    w(new byte[] { 0x1B, 0x64, 0x05, 0x1D, 0x56, 0x42, 0x00 }); // feed 5 & cut
+    SendRaw(host, port, ms.ToArray());
   }
 }
 "@ -ReferencedAssemblies 'System.Drawing.dll','System.Windows.Forms.dll'
@@ -187,6 +364,9 @@ public static class GoldleafExactReceiptPrinter {
   }
 }
 "@ -ReferencedAssemblies $xpsRefs
+
+$script:HelperVersion = '2.36.0'
+
 function Send-Response {
   param($Stream,[int]$Status=200,[string]$Body='{"ok":true}',[string]$Type='application/json')
   $reason=if($Status -eq 200){'OK'}else{'Error'};$bytes=[Text.Encoding]::UTF8.GetBytes($Body);$crlf=[string][char]13+[char]10
@@ -194,38 +374,7 @@ function Send-Response {
   $headBytes=[Text.Encoding]::ASCII.GetBytes($head);$Stream.Write($headBytes,0,$headBytes.Length);if($bytes.Length){$Stream.Write($bytes,0,$bytes.Length)};$Stream.Flush()
 }
 function Find-HeaderEnd([byte[]]$Data,[int]$Count){for($i=0;$i -le $Count-4;$i++){if($Data[$i]-eq 13-and$Data[$i+1]-eq 10-and$Data[$i+2]-eq 13-and$Data[$i+3]-eq 10){return $i}};return -1}
-function Print-WithCitizenDriver($Printer,$Image){
-  $doc=New-Object Drawing.Printing.PrintDocument
-  try{
-    $doc.PrinterSettings.PrinterName=$Printer
-    if(-not $doc.PrinterSettings.IsValid){throw "Printer not available: $Printer"}
-    $doc.PrintController=New-Object Drawing.Printing.StandardPrintController
-    # PaperSize uses 1/100 inch. Keep the 68 mm raster centred on 80 mm
-    # media and make the page only as tall as its actual receipt content.
-    # The CT-D150 exposes 72.07 mm as its maximum imageable/custom width,
-    # even though the physical roll is 80 mm.  283 hundredths inch is 72 mm.
-    $paperWidth=283
-    $imageWidth=268
-    $imageHeight=[Math]::Max(1,[int][Math]::Ceiling($Image.Height*($imageWidth/[double]$Image.Width)))
-    # This driver blocks on ad-hoc GDI paper forms despite advertising custom
-    # media. Use its own shortest 72 mm roll form, which is also what the
-    # successful Windows test page uses.
-    $paper=$doc.PrinterSettings.PaperSizes | Where-Object {$_.PaperName -eq '80(72) x 279mm'} | Select-Object -First 1
-    if(-not $paper){throw 'Citizen 80(72) x 279mm paper form is unavailable'}
-    $paperHeight=$paper.Height
-    $doc.DefaultPageSettings.PaperSize=$paper
-    $doc.DefaultPageSettings.Margins=New-Object Drawing.Printing.Margins(0,0,0,0)
-    $doc.OriginAtMargins=$false
-    $left=[int][Math]::Floor(($paperWidth-$imageWidth)/2)
-    $handler=[Drawing.Printing.PrintPageEventHandler]{param($sender,$e)
-      $e.Graphics.DrawImage($Image,$left,0,$imageWidth,$imageHeight)
-      $e.HasMorePages=$false
-    }.GetNewClosure()
-    $doc.add_PrintPage($handler)
-    try{$doc.Print()}finally{$doc.remove_PrintPage($handler)}
-    return @{ok=$true;printer=$Printer;width=$paperWidth;height=$paperHeight;mode='Citizen Windows driver'}
-  }finally{$doc.Dispose()}
-}
+
 function Test-CitizenForm([string]$Printer) {
   $doc=New-Object Drawing.Printing.PrintDocument
   try{
@@ -235,26 +384,123 @@ function Test-CitizenForm([string]$Printer) {
     return [bool]$paper
   }catch{return $false}finally{$doc.Dispose()}
 }
+
 function Get-ConnectionType([string]$PortName) {
   if ([string]::IsNullOrWhiteSpace($PortName)) { return 'Local' }
   if ($PortName -match '^USB') { return 'USB' }
-  if ($PortName -match '^(IP_|WSD|TCP|\\\\|HTTP|CNBJNP|LPR)') { return 'Wi-Fi / Network' }
+  if ($PortName -match '^\d{1,3}(\.\d{1,3}){3}(:\d+)?$') { return 'LAN / Ethernet' }
+  if ($PortName -match '^(IP_|WSD|TCP|\\\\|HTTP|CNBJNP|LPR)') { return 'Wi-Fi / LAN' }
   if ($PortName -match '^(BTH|COM|BLUETOOTH)') { return 'Bluetooth' }
   if ($PortName -match '^(PORTPROMPT|FILE|NUL|SHRFAX|PDF|AD_Port)') { return 'Virtual' }
   return 'Local'
 }
-function Test-UsbPrinterConnected([string]$PrinterName) {
+
+function Get-LocalLanPrefixes {
+  $prefixes = [Collections.Generic.List[string]]::new()
   try {
-    $devs = @(Get-CimInstance -ClassName Win32_PnPEntity -Filter "Status='OK'" -ErrorAction SilentlyContinue | Where-Object {
-      $_.PNPClass -in @('Printer','USB') -and (
-        $_.Name -match 'USB Printing Support' -or
-        ($PrinterName -and $_.Name -like "*$PrinterName*") -or
-        $_.Name -match 'CITIZEN|CT-D150|Thermal|POS|EPSON|TVS|Rugtek'
-      )
+    $ips = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object {
+      $_.IPAddress -and
+      $_.IPAddress -notlike '127.*' -and
+      $_.IPAddress -notlike '169.254.*' -and
+      $_.PrefixOrigin -ne 'WellKnown' -and
+      $_.InterfaceAlias -notmatch 'vEthernet|WSL|Loopback|VirtualBox|VMware|Tailscale|ZeroTier'
     })
-    return ($devs.Count -gt 0)
+    foreach ($addr in $ips) {
+      if ($addr.IPAddress -match '^(\d+\.\d+\.\d+)\.\d+$') {
+        $pref = $Matches[1]
+        if (-not $prefixes.Contains($pref)) { $prefixes.Add($pref) }
+      }
+    }
+  } catch {}
+  return @($prefixes)
+}
+
+function Get-LanPrinterIdentity([string]$Ip, [int]$Port = 9100) {
+  $mac = ''
+  try {
+    $nb = Get-NetNeighbor -AddressFamily IPv4 -IPAddress $Ip -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($nb -and $nb.LinkLayerAddress) { $mac = ([string]$nb.LinkLayerAddress).Replace('-', ':').ToUpper() }
+  } catch {}
+  $brand = ''
+  if ($mac -match '^00:0D:AC') { $brand = 'CITIZEN' }
+  elseif ($mac -match '^(00:00:48|00:26:AB|38:1A:52|64:EB:8C|A4:D7:3C|D8:49:2F)') { $brand = 'EPSON' }
+  elseif ($mac -match '^(00:11:62)') { $brand = 'STAR' }
+  if (-not $brand) {
+    try {
+      $req = [Net.HttpWebRequest]::Create("http://$Ip/")
+      $req.Timeout = 500
+      $req.ReadWriteTimeout = 500
+      $resp = $req.GetResponse()
+      $sr = New-Object IO.StreamReader($resp.GetResponseStream())
+      $html = $sr.ReadToEnd()
+      $sr.Close(); $resp.Close()
+      if ($html -match 'CITIZEN') { $brand = 'CITIZEN' }
+      elseif ($html -match 'EPSON') { $brand = 'EPSON' }
+      elseif ($html -match 'STAR\s+MICRONICS|StarPRNT') { $brand = 'STAR' }
+      elseif ($html -match 'TVS') { $brand = 'TVS' }
+      elseif ($html -match 'RUGTEK|POSIFLEX|RONGTA|XPRINTER') { $brand = $Matches[0].ToUpper() }
+    } catch {}
+  }
+  $labelPrefix = if ($brand) { "$brand LAN" } else { 'LAN Thermal' }
+  $suffix = if ($Port -ne 9100) { "${Ip}:${Port}" } else { $Ip }
+  return @{
+    name = "$labelPrefix ($suffix)"
+    brand = $(if ($brand) { $brand } else { 'Thermal' })
+    lanIp = $Ip
+    lanPort = $Port
+    mac = $mac
+    port = "${Ip}:${Port}"
+    connectionType = 'LAN / Ethernet'
+    online = $true
+    jobCount = 0
+    default = $false
+  }
+}
+
+$script:LanCache = @()
+$script:LanCacheAt = [DateTime]::MinValue
+function Discover-LanPrinters([switch]$Fresh) {
+  if (-not $Fresh -and (([DateTime]::UtcNow - $script:LanCacheAt).TotalSeconds -lt 25)) {
+    return @($script:LanCache)
+  }
+  $results = @()
+  try {
+    $prefixes = @(Get-LocalLanPrefixes)
+    if ($prefixes.Count -gt 0) {
+      $openIps = @([GoldleafLanPrinter]::ScanSubnets([string[]]$prefixes, 9100, 1000))
+      foreach ($ip in $openIps) {
+        $results += (Get-LanPrinterIdentity $ip 9100)
+      }
+    }
+  } catch {}
+  $script:LanCache = $results
+  $script:LanCacheAt = [DateTime]::UtcNow
+  return @($results)
+}
+
+function Parse-LanSpec([string]$PrinterName, $Payload = $null) {
+  if ($Payload -and $Payload.lanIp -and ([string]$Payload.lanIp).Trim() -match '^(\d{1,3}(?:\.\d{1,3}){3})$') {
+    $pPort = if ($Payload.lanPort -and [int]$Payload.lanPort -gt 0) { [int]$Payload.lanPort } else { 9100 }
+    return @{ isLan=$true; ip=$Matches[1]; port=$pPort }
+  }
+  if ($PrinterName -and $PrinterName -match '(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{2,5}))?') {
+    $ip = $Matches[1]
+    $pPort = if ($Matches[2]) { [int]$Matches[2] } else { 9100 }
+    return @{ isLan=$true; ip=$ip; port=$pPort }
+  }
+  return @{ isLan=$false; ip=''; port=9100 }
+}
+
+function Test-UsbPortPhysicallyPresent([string]$PortName) {
+  if ([string]::IsNullOrWhiteSpace($PortName) -or ($PortName -notmatch '^USB\d+')) { return $true }
+  try {
+    $usbDevs = @(Get-CimInstance -ClassName Win32_PnPEntity -ErrorAction SilentlyContinue | Where-Object {
+      $_.DeviceID -like "USBPRINT\*&$PortName" -and $_.Status -eq 'OK'
+    })
+    return ($usbDevs.Count -gt 0)
   } catch { return $true }
 }
+
 $script:HealthCache = @{}
 function Get-PrinterHealth([string]$Printer, [switch]$Fresh) {
   try {
@@ -263,47 +509,131 @@ function Get-PrinterHealth([string]$Printer, [switch]$Fresh) {
       $entry = $script:HealthCache[$cacheKey]
       if (([DateTime]::UtcNow - $entry.at).TotalSeconds -lt 5) { return $entry.val }
     }
-    $p = Get-CimInstance -ClassName Win32_Printer -Filter ("Name='" + ($Printer -replace "'","''") + "'") -ErrorAction SilentlyContinue
-    if (-not $p) {
-      $res = @{ found=$false; online=$false; offline=$true; status='NotInstalled'; port=''; connectionType='None'; jobCount=0; warning="Printer '$Printer' is not installed on this PC." }
+
+    # 1. Direct LAN IP target (e.g. "CITIZEN LAN (192.168.29.147)" or "192.168.29.147:9100")
+    $lan = Parse-LanSpec $Printer $null
+    if ($lan.isLan) {
+      $reachable = [GoldleafLanPrinter]::TestPort($lan.ip, $lan.port, 900)
+      $resolvedIp = $lan.ip
+      $resolvedPort = $lan.port
+      if (-not $reachable -and $Printer -match 'CITIZEN') {
+        # Auto-rediscover Citizen printer if router DHCP assigned a new LAN IP
+        $lanList = @(Discover-LanPrinters -Fresh:$Fresh)
+        $cit = $lanList | Where-Object { $_.brand -eq 'CITIZEN' } | Select-Object -First 1
+        if ($cit) {
+          $reachable = $true
+          $resolvedIp = $cit.lanIp
+          $resolvedPort = $cit.lanPort
+        }
+      }
+      $warn = if (-not $reachable) { "LAN printer '$Printer' ($($lan.ip):$($lan.port)) is unreachable on this network." } else { '' }
+      $res = @{
+        found=$true; isLan=$true; lanIp=$resolvedIp; lanPort=$resolvedPort;
+        online=$reachable; offline=(-not $reachable);
+        status=$(if($reachable){'Ready'}else{'Unreachable'});
+        port="${resolvedIp}:${resolvedPort}"; connectionType='LAN / Ethernet';
+        jobCount=0; warning=$warn
+      }
       $script:HealthCache[$cacheKey] = @{ at=[DateTime]::UtcNow; val=$res }
       return $res
     }
+
+    # 2. Windows Installed Printer (USB / Wi-Fi / TCP-IP Port / Bluetooth)
+    $p = Get-CimInstance -ClassName Win32_Printer -Filter ("Name='" + ($Printer -replace "'","''") + "'") -ErrorAction SilentlyContinue
+    if (-not $p) {
+      # If printer not installed in Windows (or USB removed), check if matching Citizen LAN printer is online!
+      if ($Printer -match 'CITIZEN|CT-D150|LAN') {
+        $lanList = @(Discover-LanPrinters -Fresh:$Fresh)
+        $cit = $lanList | Where-Object { $_.brand -eq 'CITIZEN' } | Select-Object -First 1
+        if ($cit) {
+          $res = @{
+            found=$true; isLan=$true; lanIp=$cit.lanIp; lanPort=$cit.lanPort;
+            online=$true; offline=$false; status='Ready';
+            port=$cit.port; connectionType='LAN / Ethernet (Auto)';
+            jobCount=0; warning=''
+          }
+          $script:HealthCache[$cacheKey] = @{ at=[DateTime]::UtcNow; val=$res }
+          return $res
+        }
+      }
+      $res = @{ found=$false; isLan=$false; online=$false; offline=$true; status='NotInstalled'; port=''; connectionType='None'; jobCount=0; warning="Printer '$Printer' is not installed on this PC." }
+      $script:HealthCache[$cacheKey] = @{ at=[DateTime]::UtcNow; val=$res }
+      return $res
+    }
+
     $port = [string]$p.PortName
     $connType = Get-ConnectionType $port
     $stateInt = [int]$p.PrinterState
     $isOff = [bool]$p.WorkOffline -or ($p.PrinterStatus -eq 7) -or (($stateInt -band 128) -ne 0) -or ($p.DetectedErrorState -in @(4,5,6,7,8,9,10,11))
+    if (-not $isOff -and $connType -eq 'USB') {
+      if (-not (Test-UsbPortPhysicallyPresent $port)) { $isOff = $true }
+    }
+
+    # If USB Citizen is offline/unplugged, transparently check if Citizen is connected on LAN!
+    if ($isOff -and $Printer -match 'CITIZEN|CT-D150') {
+      $lanList = @(Discover-LanPrinters -Fresh:$Fresh)
+      $cit = $lanList | Where-Object { $_.brand -eq 'CITIZEN' } | Select-Object -First 1
+      if ($cit) {
+        $res = @{
+          found=$true; isLan=$true; lanIp=$cit.lanIp; lanPort=$cit.lanPort;
+          online=$true; offline=$false; status='Ready';
+          port=$cit.port; connectionType='LAN / Ethernet (Auto)';
+          jobCount=0; warning=''
+        }
+        $script:HealthCache[$cacheKey] = @{ at=[DateTime]::UtcNow; val=$res }
+        return $res
+      }
+    }
+
     $jobs = 0
     try { $jobs = @(Get-PrintJob -PrinterName $Printer -ErrorAction SilentlyContinue).Count } catch {}
     $warn = ''
     if ($isOff) {
       $warn = "Printer '$Printer' ($connType · $port) is OFFLINE on this PC ($jobs job(s) queued)."
     }
-    $res = @{ found=$true; online=(-not $isOff); offline=$isOff; status=([string]$p.PrinterStatus); port=$port; connectionType=$connType; jobCount=$jobs; warning=$warn }
+    $res = @{ found=$true; isLan=$false; online=(-not $isOff); offline=$isOff; status=([string]$p.PrinterStatus); port=$port; connectionType=$connType; jobCount=$jobs; warning=$warn }
     $script:HealthCache[$cacheKey] = @{ at=[DateTime]::UtcNow; val=$res }
     return $res
   } catch {
-    return @{ found=$false; online=$false; offline=$true; status='Unknown'; port=''; connectionType='Unknown'; jobCount=0; warning='' }
+    return @{ found=$false; isLan=$false; online=$false; offline=$true; status='Unknown'; port=''; connectionType='Unknown'; jobCount=0; warning='' }
   }
 }
+
 $script:AllDetailsCache = $null
 $script:AllDetailsAt = [DateTime]::MinValue
-function Get-AllPrinterDetails([switch]$Fresh) {
+function Get-AllPrinterDetails([switch]$Fresh, [switch]$IncludeLan) {
   if (-not $Fresh -and $script:AllDetailsCache -ne $null -and (([DateTime]::UtcNow - $script:AllDetailsAt).TotalSeconds -lt 8)) {
-    return $script:AllDetailsCache
+    return @($script:AllDetailsCache)
   }
   $list = @()
   try {
     $all = @(Get-CimInstance -ClassName Win32_Printer -ErrorAction SilentlyContinue)
     foreach ($p in $all) {
-      $h = Get-PrinterHealth $p.Name -Fresh:$Fresh
-      $list += @{ name=[string]$p.Name; port=$h.port; connectionType=$h.connectionType; online=$h.online; jobCount=$h.jobCount; default=[bool]$p.Default }
+      $port = [string]$p.PortName
+      $connType = Get-ConnectionType $port
+      $stateInt = [int]$p.PrinterState
+      $isOff = [bool]$p.WorkOffline -or ($p.PrinterStatus -eq 7) -or (($stateInt -band 128) -ne 0) -or ($p.DetectedErrorState -in @(4,5,6,7,8,9,10,11))
+      if (-not $isOff -and $connType -eq 'USB' -and (-not (Test-UsbPortPhysicallyPresent $port))) { $isOff = $true }
+      $jobs = 0
+      try { $jobs = @(Get-PrintJob -PrinterName $p.Name -ErrorAction SilentlyContinue).Count } catch {}
+      $list += @{ name=[string]$p.Name; port=$port; connectionType=$connType; online=(-not $isOff); jobCount=$jobs; default=[bool]$p.Default; isLan=$false }
     }
   } catch {}
+  if ($IncludeLan) {
+    $lanList = @(Discover-LanPrinters -Fresh:$Fresh)
+    foreach ($lp in $lanList) {
+      $list += @{
+        name=$lp.name; port=$lp.port; connectionType=$lp.connectionType;
+        online=$true; jobCount=0; default=$false; isLan=$true;
+        lanIp=$lp.lanIp; lanPort=$lp.lanPort; mac=$lp.mac; brand=$lp.brand
+      }
+    }
+  }
   $script:AllDetailsCache = $list
   $script:AllDetailsAt = [DateTime]::UtcNow
-  return $list
+  return @($list)
 }
+
 $script:LastPrintHash = ''
 $script:LastPrintAt = [DateTime]::MinValue
 function Print-Receipt($Payload){
@@ -312,7 +642,12 @@ function Print-Receipt($Payload){
   $forceReprint=[bool]$Payload.forceReprint
   $requireOnline=[bool]$Payload.requireOnline
   $widthMm=if($Payload.widthMm -and ([int]$Payload.widthMm -eq 58)){58}else{80}
-  $preHealth = Get-PrinterHealth $printer -Fresh
+  $lanSpec = Parse-LanSpec $printer $Payload
+  $preHealth = if ($lanSpec.isLan) {
+    Get-PrinterHealth ($printer) -Fresh
+  } else {
+    Get-PrinterHealth $printer -Fresh
+  }
   if ($requireOnline -and (-not $preHealth.online)) {
     return @{ok=$false;offline=$true;printer=$printer;connectionType=$preHealth.connectionType;jobCount=$preHealth.jobCount;error=$preHealth.warning}
   }
@@ -326,12 +661,25 @@ function Print-Receipt($Payload){
   }
   $script:LastPrintHash = $hash
   $script:LastPrintAt = [DateTime]::UtcNow
+
+  # Route 1: Direct LAN TCP/9100 ESC/POS Printing (Zero Windows Spooler, Zero Admin Needed!)
+  if ($preHealth.isLan -and $preHealth.lanIp) {
+    $targetIp = [string]$preHealth.lanIp
+    $targetPort = if ($preHealth.lanPort) { [int]$preHealth.lanPort } else { 9100 }
+    [GoldleafLanPrinter]::PrintPng($targetIp, $targetPort, $raw, $widthMm)
+    return @{
+      ok=$true; printer=$printer; width="${widthMm}mm"; height='exact-lan';
+      mode="Direct LAN TCP/IP (${targetIp}:${targetPort})";
+      connectionType='LAN / Ethernet'; port="${targetIp}:${targetPort}";
+      offline=$false; jobCount=0; warning=''
+    }
+  }
+
+  # Route 2: Windows Installed Thermal Printer (Citizen Driver or Universal XPS)
   $ms=New-Object IO.MemoryStream(,$raw);$image=[Drawing.Image]::FromStream($ms)
   try{
     $useCitizenForm = ($widthMm -ne 58) -and ($driverProfile -ne 'universal-thermal') -and (Test-CitizenForm $printer)
     if($useCitizenForm){
-      # Run the print callback inside compiled code. A PowerShell event callback
-      # can deadlock the hidden helper runspace even when the driver is healthy.
       [GoldleafDriverPrinter]::PrintPng($printer,$raw)
       $health = Get-PrinterHealth $printer
       return @{ok=$true;printer=$printer;width='72mm';height='279mm driver form';mode='Citizen Windows driver';offline=$health.offline;jobCount=$health.jobCount;warning=$health.warning}
@@ -339,45 +687,10 @@ function Print-Receipt($Payload){
     [GoldleafExactReceiptPrinter]::PrintPng($printer,$raw,$widthMm)
     $health = Get-PrinterHealth $printer
     return @{ok=$true;printer=$printer;width="${widthMm}mm";height='exact';mode='Universal thermal driver';offline=$health.offline;jobCount=$health.jobCount;warning=$health.warning}
-    <# Legacy ESC/POS fallback retained for older installations.
-    $dotWidth=512
-    $dotHeight=[Math]::Max(1,[int][Math]::Ceiling($image.Height*($dotWidth/[double]$image.Width)))
-    $bmp=New-Object Drawing.Bitmap($dotWidth,$dotHeight,[Drawing.Imaging.PixelFormat]::Format24bppRgb)
-    try{
-      $g=[Drawing.Graphics]::FromImage($bmp)
-      try{
-        $g.Clear([Drawing.Color]::White)
-        $g.InterpolationMode=[Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-        $g.PixelOffsetMode=[Drawing.Drawing2D.PixelOffsetMode]::HighQuality
-        $g.DrawImage($image,0,0,$dotWidth,$dotHeight)
-      }finally{$g.Dispose()}
-      $rowBytes=[int][Math]::Ceiling($dotWidth/8.0)
-      $bytes=[Collections.Generic.List[byte]]::new()
-      $bytes.AddRange([byte[]]@(0x1B,0x40,0x1B,0x61,0x00,0x1D,0x4C,0x00,0x00))
-      $bytes.AddRange([byte[]]@(0x1D,0x76,0x30,0x00,($rowBytes-band 0xFF),(($rowBytes-shr 8)-band 0xFF),($dotHeight-band 0xFF),(($dotHeight-shr 8)-band 0xFF)))
-      for($y=0;$y-lt$dotHeight;$y++){
-        for($bx=0;$bx-lt$rowBytes;$bx++){
-          $value=0
-          for($bit=0;$bit-lt 8;$bit++){
-            $x=$bx*8+$bit
-            if($x-lt$dotWidth){
-              $p=$bmp.GetPixel($x,$y)
-              $luma=(299*[int]$p.R+587*[int]$p.G+114*[int]$p.B)/1000
-              if($luma-lt 190){$value=$value-bor(0x80-shr$bit)}
-            }
-          }
-          $bytes.Add([byte]$value)
-        }
-      }
-      $bytes.AddRange([byte[]]@(0x0A,0x1D,0x56,0x42,0x00))
-      [GoldleafRawPrinter]::Send($printer,$bytes.ToArray())
-    }finally{$bmp.Dispose()}
-    return @{ok=$true;printer=$printer;widthDots=$dotWidth;heightDots=$dotHeight;mode='ESC-POS raw'}
-    #>
   }finally{$image.Dispose();$ms.Dispose()}
 }
 
-$listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$Port);$listener.Start();Write-Host "Goldleaf Citizen print helper ready on 127.0.0.1:$Port"
+$listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$Port);$listener.Start();Write-Host "Goldleaf Citizen USB + LAN print helper v$($script:HelperVersion) ready on 127.0.0.1:$Port"
 try{while($true){
   $client=$listener.AcceptTcpClient()
   try{
@@ -388,21 +701,51 @@ try{while($true){
     while(($data.Length-$bodyStart)-lt$contentLength){$n=$stream.Read($buffer,0,$buffer.Length);if($n-le 0){break};$old=$data.Length;[Array]::Resize([ref]$data,$old+$n);[Array]::Copy($buffer,0,$data,$old,$n)}
     if($method-eq'OPTIONS'){Send-Response $stream;continue};
     if($method-eq'GET'-and$path-eq'/health'){
-      Send-Response $stream 200 '{"ok":true,"version":"2.34.0","service":"Goldleaf Citizen & Universal Print Bridge"}';continue
+      Send-Response $stream 200 (@{ok=$true;version=$script:HelperVersion;lanSupport=$true;service='Goldleaf Citizen & Universal Print Bridge (USB + LAN)'}|ConvertTo-Json -Compress);continue
+    }
+    if($method-eq'GET'-and$path-like'/lan-scan*'){
+      $lanPrinters = @(Discover-LanPrinters -Fresh)
+      $subnets = @(Get-LocalLanPrefixes)
+      Send-Response $stream 200 (@{ok=$true;version=$script:HelperVersion;subnets=$subnets;printers=$lanPrinters}|ConvertTo-Json -Compress -Depth 4);continue
     }
     if($method-eq'GET'-and$path-like'/status*'){
       $qPrinter='CITIZEN CT-D150'
       if($path -match '[?&]printer=([^&]+)'){$qPrinter=[Net.WebUtility]::UrlDecode($Matches[1])}
       $freshFlag = ($path -match '[?&]fresh=1')
       $h = Get-PrinterHealth $qPrinter -Fresh:$freshFlag
-      Send-Response $stream 200 (@{ok=$true;version='2.34.0';printer=$qPrinter;found=$h.found;online=$h.online;offline=$h.offline;port=$h.port;connectionType=$h.connectionType;jobCount=$h.jobCount;warning=$h.warning}|ConvertTo-Json -Compress);continue
+      Send-Response $stream 200 (@{ok=$true;version=$script:HelperVersion;lanSupport=$true;printer=$qPrinter;found=$h.found;isLan=[bool]$h.isLan;lanIp=$h.lanIp;lanPort=$h.lanPort;online=$h.online;offline=$h.offline;port=$h.port;connectionType=$h.connectionType;jobCount=$h.jobCount;warning=$h.warning}|ConvertTo-Json -Compress);continue
     }
-    if($method-eq'GET'-and$path-eq'/printers'){
-      $printers=@([System.Drawing.Printing.PrinterSettings]::InstalledPrinters)
-      $details=@(Get-AllPrinterDetails)
+    if($method-eq'GET'-and$path-like'/printers*'){
+      $freshFlag = ($path -match '[?&]fresh=1')
+      $scanLan = ($path -notmatch '[?&]scanLan=0')
+      $details=@(Get-AllPrinterDetails -Fresh:$freshFlag -IncludeLan:$scanLan)
+      $printers=@($details | ForEach-Object { $_.name })
       $defDoc=New-Object Drawing.Printing.PrintDocument
       $defName=try{$defDoc.PrinterSettings.PrinterName}catch{''}finally{$defDoc.Dispose()}
-      Send-Response $stream 200 (@{ok=$true;version='2.34.0';printers=$printers;details=$details;defaultPrinter=$defName}|ConvertTo-Json -Compress);continue
+      Send-Response $stream 200 (@{ok=$true;version=$script:HelperVersion;lanSupport=$true;printers=$printers;details=$details;defaultPrinter=$defName}|ConvertTo-Json -Compress -Depth 4);continue
+    }
+    if($method-eq'POST'-and$path-eq'/lan-test'){
+      $json=[Text.Encoding]::UTF8.GetString($data,$bodyStart,$contentLength)
+      $payload=$json|ConvertFrom-Json
+      $lanSpec = Parse-LanSpec ([string]$payload.printer) $payload
+      if (-not $lanSpec.isLan) { throw 'Enter a valid LAN IP address (e.g. 192.168.29.147)' }
+      if (-not [GoldleafLanPrinter]::TestPort($lanSpec.ip, $lanSpec.port, 1200)) {
+        throw "Printer $($lanSpec.ip):$($lanSpec.port) is unreachable on this LAN."
+      }
+      [GoldleafLanPrinter]::PrintTestSlip($lanSpec.ip, $lanSpec.port, [string]$payload.shopName, [string]$payload.printer)
+      Send-Response $stream 200 (@{ok=$true;ip=$lanSpec.ip;port=$lanSpec.port;message="LAN Test Slip printed on $($lanSpec.ip):$($lanSpec.port)"}|ConvertTo-Json -Compress);continue
+    }
+    if($method-eq'POST'-and$path-eq'/clear-spooler'){
+      $cleared = 0
+      try {
+        foreach ($p in @(Get-CimInstance Win32_Printer -ErrorAction SilentlyContinue)) {
+          foreach ($j in @(Get-PrintJob -PrinterName $p.Name -ErrorAction SilentlyContinue)) {
+            Remove-PrintJob -PrinterName $p.Name -ID $j.Id -ErrorAction SilentlyContinue
+            $cleared++
+          }
+        }
+      } catch {}
+      Send-Response $stream 200 (@{ok=$true;cleared=$cleared}|ConvertTo-Json -Compress);continue
     }
     if($method-eq'POST'-and$path-eq'/print-form'){
       $body=[Text.Encoding]::UTF8.GetString($data,$bodyStart,$contentLength);$fields=@{}

@@ -211,10 +211,10 @@ function pdfSettingsPanel(){
     +'<label class="gl-pr-sw-row"><span><b>💻 Allow THIS PC to Act as Print Station (Per-Device)</b><small>Turn OFF on laptops that do NOT have a printer attached (saved only on this device).</small></span><span class="gl-pr-sw"><input type="checkbox" id="glDeviceStationToggle" '+((window.goldleafDirectPrint?.getDeviceStationPref?.()!=='off')?'checked':'')+' onchange="window.goldleafDirectPrint?.setDeviceStationPref?.(this.checked?\'auto\':\'off\');say(this.checked?\'This PC can act as Print Station when printer is ONLINE.\':\'This PC set to Sender-Only mode (will forward prints to your Printer Laptop).\')"><span class="gl-pr-sw-track"></span></span></label>'
     +(/sri\s*renug?a|renuka/i.test(String(c.shopName||goldleafContext?.shop_name||''))
       ? '<div style="margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(15,76,50,.28);background:rgba(15,76,50,.06)">'
-        +'<div style="font-weight:800;font-size:13px;color:#0f4c32;margin-bottom:4px">🖨 Sri Renuga Jewellery · Dedicated Citizen CT-D150 Print Helper (v2.34.0)</div>'
-        +'<p class="hint" style="margin:0 0 8px">Run this 1-click installer <b>once</b> on the counter laptop where <b>CITIZEN CT-D150</b> is connected (USB / Wi-Fi / Bluetooth). After that, every phone &amp; laptop prints to it automatically with zero double-prints.</p>'
+        +'<div style="font-weight:800;font-size:13px;color:#0f4c32;margin-bottom:4px">🖨 Sri Renuga Jewellery · Dedicated Citizen CT-D150 USB + LAN Print Helper (v2.36.0)</div>'
+        +'<p class="hint" style="margin:0 0 8px">Run this 1-click installer <b>once</b> on any counter PC on the same Wi-Fi/LAN as <b>CITIZEN CT-D150</b> (Direct LAN Ethernet Port 9100, USB, Wi-Fi, or Bluetooth). Auto-detects LAN printers with zero Windows driver setup!</p>'
         +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
-        +'<a class="primary" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;text-decoration:none;font-size:12.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.34.0" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Citizen CT-D150 Helper (.cmd)</a>'
+        +'<a class="primary" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;text-decoration:none;font-size:12.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.36.0" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Citizen USB+LAN Helper (v2.36.0)</a>'
         +'<button type="button" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R 1-Line Setup</button>'
         +'<button type="button" onclick="window.glCheckLivePrinterStatus&&glCheckLivePrinterStatus()">🩺 Check This PC Printer Status</button>'
         +'<button type="button" onclick="window.goldleafDirectPrint?.connectBluetooth?.()">📶 Pair Bluetooth Printer</button>'
@@ -389,38 +389,66 @@ function glRenderOnlinePrintersRows(detectedDetails) {
   const cfg = pdfConfig('retail');
   const routes = Object.assign({}, cfg.printerRoutes || {});
   const byName = new Map();
-  // Seed from live detected printers on this PC (USB / Wi-Fi / LAN / Bluetooth; skip pure virtual PDF/Fax unless enabled)
+  // Seed from live detected printers on this PC & LAN (USB / LAN Port 9100 / Wi-Fi / Bluetooth; skip pure virtual PDF/Fax unless enabled)
   (Array.isArray(detectedDetails) ? detectedDetails : []).forEach(p => {
     if (!p || !p.name) return;
     if (p.connectionType === 'Virtual' && !routes[p.name]?.enabled) return;
-    byName.set(p.name, { name: p.name, port: p.port || '', connectionType: p.connectionType || 'Local', online: !!p.online, jobCount: Number(p.jobCount || 0), live: true });
+    byName.set(p.name, {
+      name: p.name, port: p.port || '', connectionType: p.connectionType || 'Local',
+      online: !!p.online, jobCount: Number(p.jobCount || 0), live: true,
+      isLan: !!p.isLan || /LAN/i.test(String(p.connectionType || '')) || /\d{1,3}(?:\.\d{1,3}){3}/.test(String(p.port || p.name)),
+      lanIp: p.lanIp || '', lanPort: Number(p.lanPort || 0) || 9100, mac: p.mac || ''
+    });
   });
   // Also include saved printer routes & shop's primary thermal printer (so Mobile / other laptops see & configure them too!)
   Object.keys(routes).forEach(name => {
-    if (!byName.has(name)) byName.set(name, { name, port: routes[name]?.port || '', connectionType: routes[name]?.connectionType || 'Saved Network / USB', online: false, jobCount: 0, live: false });
+    const r = routes[name] || {};
+    const mIp = String(r.port || name).match(/(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{2,5}))?/);
+    if (!byName.has(name)) {
+      byName.set(name, {
+        name, port: r.port || (mIp ? mIp[1] + ':' + (mIp[2] || '9100') : ''),
+        connectionType: r.connectionType || (mIp ? 'LAN / Ethernet' : 'Saved Network / USB'),
+        online: false, jobCount: 0, live: false,
+        isLan: !!mIp || /LAN/i.test(String(r.connectionType || '')),
+        lanIp: mIp ? mIp[1] : '', lanPort: mIp && mIp[2] ? Number(mIp[2]) : 9100, mac: ''
+      });
+    }
   });
   const defP = String(cfg.thermalPrinterName || '').trim();
   if (defP && !byName.has(defP)) {
-    byName.set(defP, { name: defP, port: '', connectionType: 'Shop Default Thermal', online: false, jobCount: 0, live: false });
+    const mIp = defP.match(/(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{2,5}))?/);
+    byName.set(defP, {
+      name: defP, port: mIp ? mIp[1] + ':' + (mIp[2] || '9100') : '',
+      connectionType: mIp ? 'LAN / Ethernet' : 'Shop Default Thermal',
+      online: false, jobCount: 0, live: false, isLan: !!mIp,
+      lanIp: mIp ? mIp[1] : '', lanPort: mIp && mIp[2] ? Number(mIp[2]) : 9100, mac: ''
+    });
   }
-  const list = [...byName.values()].sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0) || a.name.localeCompare(b.name));
+  const list = [...byName.values()].sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0) || (b.isLan ? 1 : 0) - (a.isLan ? 1 : 0) || a.name.localeCompare(b.name));
   if (!list.length) {
-    return '<p class="muted" style="margin:6px 0 0;font-size:12px">No physical USB / Wi-Fi / Bluetooth printers detected on this device yet. Click <b>↻ Scan Online Printers</b> on the laptop where your printer is connected.</p>';
+    return '<p class="muted" style="margin:6px 0 0;font-size:12px">No physical USB / LAN / Wi-Fi / Bluetooth printers detected yet. Click <b>↻ Scan USB &amp; LAN Printers</b> or enter your printer’s LAN IP below.</p>';
   }
   return list.map(p => {
     const rt = routes[p.name] || { enabled: p.name === defP, docs: ['estimate', 'sales'] };
     const isOn = !!rt.enabled;
     const docs = Array.isArray(rt.docs) ? rt.docs : ['estimate', 'sales'];
-    const connIco = p.connectionType.includes('Wi-Fi') ? '📶' : p.connectionType.includes('Bluetooth') ? '🔵' : '🔌';
+    const connIco = p.isLan ? '🌐' : p.connectionType.includes('Wi-Fi') ? '📶' : p.connectionType.includes('Bluetooth') ? '🔵' : '🔌';
     const badge = p.live
       ? (p.online ? '<span style="padding:2px 7px;border-radius:999px;background:#dcfce7;color:#166534;font-size:10.5px;font-weight:800">🟢 ONLINE</span>' : '<span style="padding:2px 7px;border-radius:999px;background:#fee2e2;color:#991b1b;font-size:10.5px;font-weight:800">🔴 OFFLINE</span>')
       : '<span style="padding:2px 7px;border-radius:999px;background:#e2e8f0;color:#334155;font-size:10.5px;font-weight:700">☁️ Cloud Configured</span>';
+    const safeName = esc(p.name).replace(/'/g, "\\'");
+    const testBtn = p.isLan
+      ? '<button type="button" style="padding:4px 9px;font-size:11px;font-weight:700;border-radius:7px" onclick="glTestLanPrinter(\'' + safeName + '\',\'' + esc(p.lanIp || '').replace(/'/g, "\\'") + '\',' + (Number(p.lanPort) || 9100) + ')">🖨 Test LAN</button>'
+      : '';
     return '<div style="padding:10px 11px;border-radius:10px;border:1px solid var(--line,#dcd5c5);background:var(--white,#fff);margin-top:8px">'
       + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">'
       + '<div style="min-width:0;flex:1">'
-      + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:13px">' + esc(p.name) + '</b>' + badge + '<span style="font-size:11px;color:var(--muted,#627068)">' + connIco + ' ' + esc(p.connectionType) + (p.port ? ' · ' + esc(p.port) : '') + '</span></div>'
+      + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:13px">' + esc(p.name) + '</b>' + badge + '<span style="font-size:11px;color:var(--muted,#627068)">' + connIco + ' ' + esc(p.connectionType) + (p.port ? ' · ' + esc(p.port) : '') + (p.mac ? ' · MAC ' + esc(p.mac) : '') + '</span></div>'
       + '</div>'
-      + '<label class="gl-pr-sw" title="Turn ON to assign documents to this printer"><input type="checkbox" ' + (isOn ? 'checked' : '') + ' onchange="glToggleOnlinePrinterRoute(\'' + esc(p.name).replace(/'/g, "\\'") + '\',this.checked,\'' + esc(p.connectionType).replace(/'/g, "\\'") + '\',\'' + esc(p.port).replace(/'/g, "\\'") + '\')"><span class="gl-pr-sw-track"></span></label>'
+      + '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0">'
+      + testBtn
+      + '<label class="gl-pr-sw" title="Turn ON to assign documents to this printer"><input type="checkbox" ' + (isOn ? 'checked' : '') + ' onchange="glToggleOnlinePrinterRoute(\'' + safeName + '\',this.checked,\'' + esc(p.connectionType).replace(/'/g, "\\'") + '\',\'' + esc(p.port).replace(/'/g, "\\'") + '\')"><span class="gl-pr-sw-track"></span></label>'
+      + '</div>'
       + '</div>'
       + (isOn
         ? '<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line,#dcd5c5);display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
@@ -428,7 +456,7 @@ function glRenderOnlinePrintersRows(detectedDetails) {
           + GL_PRINTER_DOC_OPTIONS.map(([dk, dlbl]) => {
               const chk = docs.includes(dk);
               return '<label style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;border:1px solid ' + (chk ? '#0f4c32' : 'var(--line,#d6cfc0)') + ';background:' + (chk ? 'rgba(15,76,50,.1)' : 'transparent') + ';font-size:11.5px;font-weight:700;cursor:pointer">'
-                + '<input type="checkbox" ' + (chk ? 'checked' : '') + ' onchange="glToggleOnlinePrinterDoc(\'' + esc(p.name).replace(/'/g, "\\'") + '\',\'' + dk + '\',this.checked)"> ' + esc(dlbl) + '</label>';
+                + '<input type="checkbox" ' + (chk ? 'checked' : '') + ' onchange="glToggleOnlinePrinterDoc(\'' + safeName + '\',\'' + dk + '\',this.checked)"> ' + esc(dlbl) + '</label>';
             }).join('')
           + '</div>'
         : '<div style="margin-top:4px;font-size:11px;color:var(--muted,#627068)">Toggle ON to select which documents (Estimation, Sales Bill, Chit, Tag, Order) print on this printer.</div>')
@@ -438,11 +466,17 @@ function glRenderOnlinePrintersRows(detectedDetails) {
 window._glLastDetectedPrinters = window._glLastDetectedPrinters || [];
 window.glOnlinePrintersCardHtml = function () {
   return '<fieldset class="pdf-thermal-settings" id="glOnlinePrintersCard">'
-    + '<legend>🖨 Live Connected Printers (USB · Wi-Fi / LAN · Bluetooth)</legend>'
-    + '<p class="hint">Shows printers connected on this PC or network. Turn ON the toggle switch for any online printer and pick which documents (Estimation, Sales Bill, Chit, Tag, Order) should print on it.</p>'
+    + '<legend>🖨 Live Connected Printers (LAN / Ethernet · USB · Wi-Fi · Bluetooth)</legend>'
+    + '<p class="hint">Auto-discovers printers on your <b>LAN / Wi-Fi network (Port 9100)</b> AND USB/Bluetooth printers — no USB cable or Windows driver port needed! Turn ON any online printer and choose which documents print on it.</p>'
     + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
-    + '<button type="button" class="primary" onclick="glRefreshOnlinePrintersPanel(true)">↻ Scan Online Printers</button>'
+    + '<button type="button" class="primary" onclick="glRefreshOnlinePrintersPanel(true)">↻ Scan USB &amp; LAN Printers</button>'
     + '<small id="glOnlinePrintersMeta" class="muted"></small>'
+    + '</div>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;padding:8px 10px;border-radius:9px;border:1px dashed var(--line,#d6cfc0);background:rgba(15,76,50,.04)">'
+    + '<b style="font-size:11.8px;color:var(--ink,#13251c)">🌐 Direct LAN Printer IP:</b>'
+    + '<input type="text" id="glLanIpInput" placeholder="e.g. 192.168.29.147" style="width:165px;min-height:32px;padding:4px 8px;border-radius:7px;border:1px solid var(--line,#d6cfc0);font-size:12px">'
+    + '<input type="number" id="glLanPortInput" value="9100" min="1" max="65535" placeholder="9100" style="width:76px;min-height:32px;padding:4px 8px;border-radius:7px;border:1px solid var(--line,#d6cfc0);font-size:12px" title="Raw TCP Print Port (usually 9100)">'
+    + '<button type="button" onclick="glAddManualLanPrinter()" style="min-height:32px;padding:4px 10px;font-size:12px;font-weight:700">＋ Connect LAN Printer</button>'
     + '</div>'
     + '<div id="glOnlinePrintersList">' + glRenderOnlinePrintersRows(window._glLastDetectedPrinters) + '</div>'
     + '</fieldset>';
@@ -450,16 +484,60 @@ window.glOnlinePrintersCardHtml = function () {
 window.glRefreshOnlinePrintersPanel = async function (manual = false) {
   const listEl = document.getElementById('glOnlinePrintersList');
   const metaEl = document.getElementById('glOnlinePrintersMeta');
-  if (metaEl) metaEl.textContent = 'Scanning USB / Wi-Fi / Bluetooth printers…';
-  const info = await window.goldleafDirectPrint?.listPrinters?.();
+  if (metaEl) metaEl.textContent = 'Scanning local LAN (Port 9100) + USB / Wi-Fi / Bluetooth printers…';
+  const info = await window.goldleafDirectPrint?.listPrinters?.(manual, true);
   if (info && Array.isArray(info.details)) {
     window._glLastDetectedPrinters = info.details;
-    const onlineCnt = info.details.filter(p => p.online && p.connectionType !== 'Virtual').length;
-    if (metaEl) metaEl.textContent = onlineCnt + ' online physical printer(s) detected on this PC.';
+    const lanCnt = info.details.filter(p => p.isLan && p.online).length;
+    const usbCnt = info.details.filter(p => !p.isLan && p.online && p.connectionType !== 'Virtual').length;
+    if (metaEl) {
+      metaEl.textContent = info.lanSupport
+        ? ('Found ' + lanCnt + ' online LAN printer(s) + ' + usbCnt + ' online USB/local printer(s).')
+        : ('Found ' + usbCnt + ' local printer(s). Update Print Helper to v2.36.0 for automatic LAN Port 9100 detection!');
+    }
   } else {
-    if (metaEl) metaEl.textContent = manual ? 'Local Print Helper not running on this device — showing cloud-saved printer routes.' : 'Showing saved shop printer routes (click Scan on the Printer PC to see live USB/Wi-Fi status).';
+    if (metaEl) metaEl.textContent = manual ? 'Local Print Helper not running on this device — showing cloud-saved printer routes.' : 'Showing saved shop printer routes (click Scan on a PC running the v2.36.0 Helper to auto-detect LAN & USB printers).';
   }
   if (listEl) listEl.innerHTML = glRenderOnlinePrintersRows(window._glLastDetectedPrinters);
+};
+window.glAddManualLanPrinter = async function () {
+  const ip = String(document.getElementById('glLanIpInput')?.value || '').trim();
+  const port = Number(document.getElementById('glLanPortInput')?.value || 9100) || 9100;
+  if (!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(ip)) return say('Enter a valid printer LAN IP address (e.g. 192.168.29.147).', { forceModal: true, tone: 'danger' });
+  const label = 'CITIZEN LAN (' + ip + (port !== 9100 ? ':' + port : '') + ')';
+  const metaEl = document.getElementById('glOnlinePrintersMeta');
+  if (metaEl) metaEl.textContent = 'Testing TCP connection to ' + ip + ':' + port + '…';
+  const st = await window.goldleafDirectPrint?.status?.(label, true);
+  const cur = pdfConfig('retail');
+  const routes = Object.assign({}, cur.printerRoutes || {});
+  routes[label] = { enabled: true, connectionType: 'LAN / Ethernet', port: ip + ':' + port, docs: ['estimate', 'sales'] };
+  const nextSettings = Object.assign({}, cur, { printerRoutes: routes, thermalPrinterName: label, updatedAt: new Date().toISOString() });
+  db.pdfSettings = Object.assign({}, db.pdfSettings, { retail: nextSettings });
+  save();
+  const existing = (window._glLastDetectedPrinters || []).filter(p => p.name !== label);
+  if (st && st.helperUp) {
+    existing.unshift({ name: label, port: ip + ':' + port, connectionType: 'LAN / Ethernet', online: !!st.online, jobCount: 0, isLan: true, lanIp: ip, lanPort: port });
+    window._glLastDetectedPrinters = existing;
+  }
+  const listEl = document.getElementById('glOnlinePrintersList');
+  if (listEl) listEl.innerHTML = glRenderOnlinePrintersRows(window._glLastDetectedPrinters);
+  if (st && st.helperUp && st.online) {
+    if (metaEl) metaEl.textContent = '🟢 Connected! ' + label + ' is ONLINE on Port ' + port + '.';
+    say('Connected to ' + label + ' (ONLINE)! Ready for Desktop & Mobile printing.');
+  } else if (st && st.helperUp && !st.lanSupport) {
+    if (metaEl) metaEl.textContent = 'Saved ' + label + ' — update PC Print Helper to v2.36.0 to enable Direct LAN Port 9100 printing.';
+    say('Saved ' + label + '. Please click "Download Citizen USB+LAN Helper (v2.36.0)" or "Copy Win+R 1-Line Setup" on this PC to activate Direct LAN printing.', { forceModal: true, title: 'Update Helper to v2.36.0' });
+  } else {
+    if (metaEl) metaEl.textContent = 'Saved ' + label + ' to shop settings (not reachable from this device right now).';
+    say('Saved ' + label + ' to shop printer settings.');
+  }
+};
+window.glTestLanPrinter = async function (printerName, lanIp, lanPort = 9100) {
+  const shopName = pdfConfig('retail').shopName || goldleafContext?.shop_name || 'Goldleaf ERP';
+  say('Sending LAN Test Slip to ' + (lanIp || printerName) + ':' + lanPort + '…');
+  const res = await window.goldleafDirectPrint?.testLan?.(printerName, lanIp, lanPort, shopName);
+  if (res && res.ok) return say('🟢 ' + (res.message || 'LAN Test Slip printed successfully!'));
+  return say(res?.error || 'Could not print LAN test slip. Ensure PC Print Helper v2.36.0 is running on the same LAN.', { forceModal: true, tone: 'danger', title: 'LAN Test Print' });
 };
 window.glToggleOnlinePrinterRoute = function (printerName, enabled, connectionType, port) {
   const cur = pdfConfig('retail');
@@ -509,9 +587,9 @@ window.glClearCloudPrintQueue=async function(){
   else say('Could not clear pending jobs: '+(r?.error||'unknown'),{forceModal:true,tone:'danger'});
 };
 window.glCopyCitizenInstallCmd=async function(){
-  const cmd='powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=Join-Path $env:LOCALAPPDATA Goldleaf;New-Item -ItemType Directory -Force $d|Out-Null;$f=Join-Path $d Goldleaf-Citizen-Print-Helper.ps1;Get-NetTCPConnection -LocalPort 17655 -State Listen -EA SilentlyContinue|%{Stop-Process -Id $_.OwningProcess -Force -EA SilentlyContinue};iwr -UseBasicParsing https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/tools/Goldleaf-Citizen-Print-Helper.ps1?v=2.34.0 -OutFile $f;Start-Process powershell -WindowStyle Hidden -Args \'-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File\',(\'\\"\'+$f+\'\\"\');Start-Sleep 3;irm \'http://127.0.0.1:17655/status?printer=CITIZEN%20CT-D150\';pause"';
-  try{await navigator.clipboard.writeText(cmd);say('Copied 1-line Citizen Print Helper command! On the Printer Desktop, press Win+R, paste (Ctrl+V), and press Enter.',{forceModal:true,tone:'ok',title:'Copied Setup Command'});}
-  catch(_){say(cmd,{forceModal:true,title:'Run on Printer Desktop (Win+R)'});}
+  const cmd='powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=Join-Path $env:LOCALAPPDATA Goldleaf;New-Item -ItemType Directory -Force $d|Out-Null;$f=Join-Path $d Goldleaf-Citizen-Print-Helper.ps1;Get-NetTCPConnection -LocalPort 17655 -State Listen -EA SilentlyContinue|%{Stop-Process -Id $_.OwningProcess -Force -EA SilentlyContinue};iwr -UseBasicParsing https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/tools/Goldleaf-Citizen-Print-Helper.ps1?v=2.36.0 -OutFile $f;Start-Process powershell -WindowStyle Hidden -Args \'-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File\',(\'\\"\'+$f+\'\\"\');Start-Sleep 3;irm \'http://127.0.0.1:17655/lan-scan\';pause"';
+  try{await navigator.clipboard.writeText(cmd);say('Copied 1-line USB + LAN Print Helper command (v2.36.0)! Press Win+R, paste (Ctrl+V), and press Enter.',{forceModal:true,tone:'ok',title:'Copied Setup Command'});}
+  catch(_){say(cmd,{forceModal:true,title:'Run on Printer PC (Win+R)'});}
 };
 window.savePdfSettings=function(event){
   event.preventDefault();const c=pdfReadSettingsForm(),mode=event.target.dataset.mode;

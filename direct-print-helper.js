@@ -1,5 +1,6 @@
-// Goldleaf Universal Thermal Print Router & Multi-Device Cloud Print Station (v2.33.1)
-// Proven Supabase queries (zero RLS .select() traps), zero-stealing Online check,
+// Goldleaf Universal Thermal Print Router & Multi-Device Cloud Print Station (v2.36.0)
+// Supports Direct LAN/Ethernet Port 9100 (auto-discovery + raw ESC/POS), USB, Wi-Fi, Bluetooth,
+// proven Supabase queries (zero RLS .select() traps), zero-stealing Online check,
 // non-blocking instant handoff, and cross-tab single-print deduplication.
 (function () {
   'use strict';
@@ -61,11 +62,11 @@
 
   async function helperPrinterStatus(printerName, fresh = false) {
     if (isMobileDevice()) {
-      return { helperUp: false, online: false, offline: true, connectionType: 'Mobile', port: '', jobCount: 0, warning: '', legacyHelper: false };
+      return { helperUp: false, online: false, offline: true, isLan: false, lanSupport: false, connectionType: 'Mobile', port: '', jobCount: 0, warning: '', legacyHelper: false };
     }
     const target = String(printerName || 'CITIZEN CT-D150').trim() || 'CITIZEN CT-D150';
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 1800);
+    const timer = setTimeout(() => ctl.abort(), fresh ? 4500 : 3200);
     try {
       const url = HELPER + '/status?printer=' + encodeURIComponent(target) + (fresh ? '&fresh=1' : '');
       const res = await fetch(url, { cache: 'no-store', signal: ctl.signal });
@@ -75,40 +76,94 @@
           return {
             helperUp: true,
             found: d.found !== false,
+            isLan: !!d.isLan,
+            lanIp: d.lanIp || '',
+            lanPort: Number(d.lanPort || 0) || 9100,
+            lanSupport: !!d.lanSupport,
             online: !!d.online,
             offline: !d.online,
             connectionType: d.connectionType || 'Local',
             port: d.port || '',
             jobCount: Number(d.jobCount || 0),
             warning: d.warning || '',
-            version: d.version || '2.33.0',
+            version: d.version || '2.36.0',
             legacyHelper: false
           };
         }
       }
       if (res.status === 404) {
-        // Older Citizen Print Helper running on this PC (no /status route) -> works immediately!
         const up = await helperReady();
-        return { helperUp: up, found: up, online: up, offline: !up, connectionType: 'Local (Citizen Helper)', port: '', jobCount: 0, warning: '', legacyHelper: true };
+        return { helperUp: up, found: up, isLan: false, lanSupport: false, online: up, offline: !up, connectionType: 'Local (Citizen Helper)', port: '', jobCount: 0, warning: '', legacyHelper: true };
       }
-      return { helperUp: false, online: false, offline: true, connectionType: 'None', port: '', jobCount: 0, warning: '', legacyHelper: false };
+      return { helperUp: false, online: false, offline: true, isLan: false, lanSupport: false, connectionType: 'None', port: '', jobCount: 0, warning: '', legacyHelper: false };
     } catch (_) {
-      return { helperUp: false, online: false, offline: true, connectionType: 'None', port: '', jobCount: 0, warning: '', legacyHelper: false };
+      return { helperUp: false, online: false, offline: true, isLan: false, lanSupport: false, connectionType: 'None', port: '', jobCount: 0, warning: '', legacyHelper: false };
     } finally {
       clearTimeout(timer);
     }
   }
 
-  async function listLocalPrinters() {
+  async function listLocalPrinters(fresh = false, scanLan = true) {
     if (isMobileDevice()) return null;
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 2000);
+    const timer = setTimeout(() => ctl.abort(), scanLan ? 5500 : 2500);
     try {
-      const res = await fetch(HELPER + '/printers', { cache: 'no-store', signal: ctl.signal });
+      const qs = '?scanLan=' + (scanLan ? '1' : '0') + (fresh ? '&fresh=1' : '');
+      const res = await fetch(HELPER + '/printers' + qs, { cache: 'no-store', signal: ctl.signal });
       if (!res.ok) return null;
       const data = await res.json().catch(() => null);
       return data && data.ok !== false ? data : null;
     } catch (_) { return null; } finally { clearTimeout(timer); }
+  }
+
+  async function scanLanPrinters() {
+    if (isMobileDevice()) return { ok: false, error: 'LAN scan runs on a Windows laptop/desktop running Goldleaf Print Helper.', printers: [] };
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 6500);
+    try {
+      const res = await fetch(HELPER + '/lan-scan', { cache: 'no-store', signal: ctl.signal });
+      if (res.status === 404) {
+        return { ok: false, needsUpdate: true, error: 'Installed Print Helper is older (< v2.36.0) and does not support LAN Port 9100 scan yet. Re-run the v2.36.0 Helper installer.', printers: [] };
+      }
+      if (!res.ok) return { ok: false, error: 'LAN scan failed (HTTP ' + res.status + ').', printers: [] };
+      const data = await res.json().catch(() => null);
+      return data && data.ok !== false ? data : { ok: false, error: 'Invalid LAN scan response', printers: [] };
+    } catch (e) {
+      return { ok: false, error: 'Local Print Helper not reachable on 127.0.0.1:17655.', printers: [] };
+    } finally { clearTimeout(timer); }
+  }
+
+  async function testLanPrinter(printer, lanIp, lanPort = 9100, shopName = '') {
+    if (isMobileDevice()) return { ok: false, error: 'Run LAN Test Print from a Windows PC on the shop LAN.' };
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 8000);
+    try {
+      const res = await fetch(HELPER + '/lan-test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        signal: ctl.signal,
+        body: JSON.stringify({ printer: printer || '', lanIp: lanIp || '', lanPort: Number(lanPort || 9100) || 9100, shopName: shopName || '' })
+      });
+      if (res.status === 404) return { ok: false, needsUpdate: true, error: 'Update your PC Print Helper to v2.36.0 for Direct LAN Port 9100 test printing.' };
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) return { ok: false, error: data.error || 'LAN test print failed' };
+      return data;
+    } catch (e) {
+      return { ok: false, error: String(e?.message || e) };
+    } finally { clearTimeout(timer); }
+  }
+
+  async function clearLocalSpooler() {
+    if (isMobileDevice()) return { ok: false, cleared: 0 };
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 3000);
+    try {
+      const res = await fetch(HELPER + '/clear-spooler', { method: 'POST', cache: 'no-store', signal: ctl.signal });
+      if (!res.ok) return { ok: false, cleared: 0 };
+      const data = await res.json().catch(() => ({}));
+      return { ok: !!data.ok, cleared: Number(data.cleared || 0) };
+    } catch (_) { return { ok: false, cleared: 0 }; } finally { clearTimeout(timer); }
   }
 
   function resolveDocCategory(model, template) {
@@ -430,14 +485,24 @@
 
     stationBusy = true;
     try {
-      const shopPrinter = cfgR.thermalPrinterName || cfgW.thermalPrinterName || 'CITIZEN CT-D150';
-      const st = await helperPrinterStatus(shopPrinter, !!manual);
-      if (!st.helperUp) {
+      const routesR = cfgR.printerRoutes && typeof cfgR.printerRoutes === 'object' ? cfgR.printerRoutes : {};
+      const enabledRoutePrinters = Object.entries(routesR).filter(([, r]) => r && r.enabled).map(([name]) => name);
+      const shopPrinter = enabledRoutePrinters[0] || cfgR.thermalPrinterName || cfgW.thermalPrinterName || 'CITIZEN CT-D150';
+      const candidates = [...new Set([...enabledRoutePrinters, cfgR.thermalPrinterName || '', cfgW.thermalPrinterName || '', 'CITIZEN CT-D150'].filter(Boolean))];
+      let st = null;
+      let onlinePrinter = shopPrinter;
+      for (const cand of candidates) {
+        const probe = await helperPrinterStatus(cand, !!manual);
+        if (!st) st = probe;
+        if (!probe.helperUp) { st = probe; break; }
+        if (probe.online) { st = probe; onlinePrinter = cand; break; }
+      }
+      if (!st || !st.helperUp) {
         if (manual) notify('Goldleaf Citizen Print Helper is not running on this PC (127.0.0.1:17655).', { forceModal: true, tone: 'danger' });
         return;
       }
       if (!st.online) {
-        if (manual) notify('Printer "' + shopPrinter + '" is OFFLINE on this PC (' + (st.connectionType || 'USB') + '). This PC will not steal jobs.', { forceModal: true, tone: 'danger' });
+        if (manual) notify('Printer "' + shopPrinter + '" is OFFLINE on this PC (' + (st.connectionType || 'USB / LAN') + '). This PC will not steal jobs.', { forceModal: true, tone: 'danger' });
         return;
       }
 
@@ -452,7 +517,7 @@
         return;
       }
       if (!Array.isArray(data) || !data.length) {
-        if (manual) notify('Print Station ONLINE (' + shopPrinter + ') — no pending jobs.');
+        if (manual) notify('Print Station ONLINE (' + onlinePrinter + ' · ' + (st.connectionType || 'Local') + (st.port ? ' ' + st.port : '') + ') — no pending jobs.');
         return;
       }
 
@@ -468,15 +533,19 @@
           continue;
         }
         markJobClaimedLocally(job.id);
-        const pName = job.printer || shopPrinter;
+        const pName = job.printer || onlinePrinter;
         try {
-          const res = await sendToLocalHelper(pName, job.image_data_url, job.width_mm || 80, driverProf, false, !st.legacyHelper);
+          let res = await sendToLocalHelper(pName, job.image_data_url, job.width_mm || 80, driverProf, false, !st.legacyHelper);
+          if (res && res.offline && pName !== onlinePrinter) {
+            // If sender targeted an older USB printer name while LAN printer is online here, route cleanly!
+            res = await sendToLocalHelper(onlinePrinter, job.image_data_url, job.width_mm || 80, driverProf, false, !st.legacyHelper);
+          }
           if (res && res.offline) {
             // Printer went offline -> leave status='pending' for online laptop!
             break;
           }
           await client.from('goldleaf_print_jobs').update({ status: 'printed', printed_at: new Date().toISOString() }).eq('id', job.id);
-          if (!res?.duplicateSkipped) notify('Printed remote job on ' + pName);
+          if (!res?.duplicateSkipped) notify('Printed remote job on ' + (res?.printer || pName));
         } catch (jobErr) {
           await client.from('goldleaf_print_jobs').update({ status: 'error', error_message: String(jobErr?.message || jobErr) }).eq('id', job.id);
           notify('Print Station error: ' + String(jobErr?.message || jobErr), { forceModal: true, tone: 'danger' });
@@ -510,14 +579,16 @@
 
   async function clearPendingCloudJobs() {
     const shopId = (typeof goldleafContext !== 'undefined' ? goldleafContext?.shop_id : window.goldleafContext?.shop_id) || (typeof session !== 'undefined' ? session?.user?.id : null);
-    if (typeof client === 'undefined' || !client || !shopId) return { ok: false, error: 'Not signed in' };
+    try { localStorage.removeItem(CLAIMED_JOBS_KEY); } catch (_) {}
+    const spoolRes = await clearLocalSpooler().catch(() => ({ ok: false, cleared: 0 }));
+    if (typeof client === 'undefined' || !client || !shopId) return { ok: spoolRes.ok, clearedSpooler: spoolRes.cleared || 0, error: spoolRes.ok ? null : 'Not signed in' };
     try {
       const { error } = await client.from('goldleaf_print_jobs')
         .update({ status: 'error', error_message: 'Cleared by Admin' })
         .eq('shop_id', shopId)
         .eq('status', 'pending');
       if (error) return { ok: false, error: error.message };
-      return { ok: true };
+      return { ok: true, clearedSpooler: spoolRes.cleared || 0 };
     } catch (e) {
       return { ok: false, error: String(e?.message || e) };
     }
@@ -527,6 +598,9 @@
     health: helperReady,
     status: helperPrinterStatus,
     listPrinters: listLocalPrinters,
+    scanLan: scanLanPrinters,
+    testLan: testLanPrinter,
+    clearLocalSpooler,
     listRecentCloudJobs,
     clearPendingCloudJobs,
     print: directPrint,
