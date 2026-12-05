@@ -75,9 +75,10 @@
     if(rarState.to && d && d > rarState.to) return false;
     return true;
   };
-  const rSales = () => (db.sales||[]).filter(s=>s.accountType==='customer' && inRange(s.when||s.createdAt));
-  const rReturns = () => (db.payments||[]).filter(p=>p.accountType==='customer' && p.retailKind==='return' && inRange(p.when||p.date||p.createdAt));
-  const rPays = () => (db.payments||[]).filter(p=>p.accountType==='customer' && (p.retailKind||'receipt')!=='return' && inRange(p.when||p.date||p.createdAt));
+  const brMatch = (r, k) => typeof window.glMatchesActiveBranch === 'function' ? window.glMatchesActiveBranch(r, k) : true;
+  const rSales = () => (db.sales||[]).filter(s=>s.accountType==='customer' && brMatch(s) && inRange(s.when||s.createdAt));
+  const rReturns = () => (db.payments||[]).filter(p=>p.accountType==='customer' && p.retailKind==='return' && brMatch(p) && inRange(p.when||p.date||p.createdAt));
+  const rPays = () => (db.payments||[]).filter(p=>p.accountType==='customer' && (p.retailKind||'receipt')!=='return' && brMatch(p) && inRange(p.when||p.date||p.createdAt));
   const rPurch = () => allPurchases().filter(p=>inRange(p.when||p.date||p.createdAt));
   const rOldPurch = () => docs('old-purchase').filter(p=>inRange(p.when||p.date||p.createdAt));
   const rPurchReturns = () => [...docs('purchase-return'), ...docs('old-return')].filter(p=>inRange(p.when||p.date||p.createdAt));
@@ -1772,20 +1773,35 @@
       content = rows.length ? rarTable([rarState.visitorGroup,'Logged Visitors','Converted','Sales Bills','Conversion %','Sold Net Wt g','Sales Revenue ₹'], rows) : '<p class="empty">No visitors or sales comparison data in range.</p>';
     }
     else if(name === 'Branch Wise Sales Summary Report'){
-      subToolbar = ['Counter','Place of Supply','Sales Type'].map(m=>'<button type="button" class="'+(rarState.branchGroup===m?'primary':'')+'" onclick="rarState.branchGroup=\''+m+'\';render()">By '+m+'</button>').join(' ');
+      const grpMode = rarState.branchGroup || 'Branch';
+      subToolbar = ['Branch','Counter','Place of Supply','Sales Type'].map(m=>'<button type="button" class="'+(grpMode===m?'primary':'')+'" onclick="rarState.branchGroup=\''+m+'\';render()">By '+m+'</button>').join(' ');
+      const allBranchSales = (db.sales||[]).filter(s=>s.accountType==='customer' && inRange(s.when||s.createdAt));
+      const brList = typeof window.glBranches === 'function' ? window.glBranches() : [];
       const groups = new Map();
-      sales.forEach(s => {
+      if (grpMode === 'Branch') {
+        brList.forEach(b => groups.set(b.id, { k: b.name + (b.code ? ' (' + b.code + ')' : '') + (b.isHeadOffice ? ' [HO]' : ''), bills:0, pcs:0, gross:0, net:0, disc:0, gst:0, og:0, amt:0, col:0 }));
+      }
+      allBranchSales.forEach(s => {
         const c = getCust(s.partyId);
-        const k = rarState.branchGroup==='Place of Supply' ? (s.placeOfSupply||c.city||c.state||'Main Branch') : rarState.branchGroup==='Sales Type' ? (s.salesType||'Counter sale') : (s.counter||'Main Showroom');
-        const g = groups.get(k) || { k, bills:0, pcs:0, gross:0, net:0, disc:0, gst:0, og:0, amt:0, col:0 };
+        let key, label;
+        if (grpMode === 'Branch') {
+          const bid = typeof window.glRecordBranchId === 'function' ? window.glRecordBranchId(s) : 'branch-main';
+          const bObj = brList.find(b => b.id === bid);
+          key = bid;
+          label = bObj ? (bObj.name + (bObj.code ? ' (' + bObj.code + ')' : '') + (bObj.isHeadOffice ? ' [HO]' : '')) : (s.branchName || 'Head Office');
+        } else {
+          label = grpMode==='Place of Supply' ? (s.placeOfSupply||c.city||c.state||'Main Branch') : grpMode==='Sales Type' ? (s.salesType||'Counter sale') : (s.counter||'Main Showroom');
+          key = label;
+        }
+        const g = groups.get(key) || { k: label, bills:0, pcs:0, gross:0, net:0, disc:0, gst:0, og:0, amt:0, col:0 };
         g.bills++; g.pcs+=n(s.pieces||1); g.gross+=n(s.grossWeight||s.weight); g.net+=n(s.weight); g.disc+=n(s.discount); g.gst+=n(s.gstAmount); g.og+=n(s.exchangeAmount); g.amt+=n(s.amount); g.col+=n(s.collectedAmount);
-        groups.set(k, g);
+        groups.set(key, g);
       });
       const list = [...groups.values()].sort((a,b)=>b.amt-a.amt);
       const rows = list.map(g=>['<b>'+esc(g.k)+'</b>',g.bills,g.pcs,fmt(g.gross)+' g',fmt(g.net)+' g',rateMoney(g.disc),rateMoney(g.gst),rateMoney(g.og),'<b>'+rateMoney(g.amt)+'</b>',rateMoney(g.col),rateMoney(Math.max(0,g.amt-g.og-g.col))]);
       const sumK = k => list.reduce((a,x)=>a+x[k],0);
       if(rows.length) rows.push(['<b>Total ('+list.length+')</b>',sumK('bills'),sumK('pcs'),fmt(sumK('gross'))+' g',fmt(sumK('net'))+' g',rateMoney(sumK('disc')),rateMoney(sumK('gst')),rateMoney(sumK('og')),'<b>'+rateMoney(sumK('amt'))+'</b>',rateMoney(sumK('col')),rateMoney(Math.max(0,sumK('amt')-sumK('og')-sumK('col')))]);
-      content = rows.length ? rarTable(['Branch / '+rarState.branchGroup,'Bills','Pcs','Gross Wt g','Net Wt g','Discount ₹','GST ₹','Old Gold ₹','Net Sales ₹','Collected ₹','Balance ₹'], rows) : '<p class="empty">No branch sales summary records in range.</p>';
+      content = rows.length ? rarTable([grpMode,'Bills','Pcs','Gross Wt g','Net Wt g','Discount ₹','GST ₹','Old Gold ₹','Net Sales ₹','Collected ₹','Balance ₹'], rows) : '<p class="empty">No branch sales summary records in range.</p>';
     }
     else if(name === 'Influence By Report'){
       const groups = new Map();
@@ -2242,15 +2258,24 @@
         ];
         content = rarTable(['Jewel Loan Metric','Count','Net Weight g','Amount ₹'], rows);
       } else if(name === 'Branches Dashboard'){
+        const brList = typeof window.glBranches === 'function' ? window.glBranches() : [];
+        const allBrSales = (db.sales||[]).filter(s=>s.accountType==='customer' && inRange(s.when||s.createdAt));
+        const allBrTags = (typeof window.rcAllDocs === 'function' ? window.rcAllDocs('retail-tagging') : docs('retail-tagging')).filter(t=>!isTagNonActive(t));
         const bMap = new Map();
-        sales.forEach(s => {
-          const k = s.counter || s.placeOfSupply || 'Main Showroom';
-          const g = bMap.get(k) || { k, bills:0, wt:0, amt:0, col:0 };
+        brList.forEach(b => bMap.set(b.id, { id: b.id, k: b.name + (b.code ? ' (' + b.code + ')' : '') + (b.isHeadOffice ? ' [HO]' : ''), bills:0, wt:0, amt:0, col:0, stockTags:0, stockWt:0 }));
+        allBrSales.forEach(s => {
+          const bid = typeof window.glRecordBranchId === 'function' ? window.glRecordBranchId(s) : 'branch-main';
+          const bObj = brList.find(b => b.id === bid);
+          const g = bMap.get(bid) || { id: bid, k: bObj?.name || s.branchName || 'Head Office', bills:0, wt:0, amt:0, col:0, stockTags:0, stockWt:0 };
           g.bills++; g.wt+=n(s.weight); g.amt+=n(s.amount); g.col+=n(s.collectedAmount);
-          bMap.set(k, g);
+          bMap.set(bid, g);
         });
-        if(!bMap.size) bMap.set('Main Showroom',{k:'Main Showroom',bills:0,wt:0,amt:0,col:0});
-        content = rarTable(['Branch / Counter','Sales Bills','Sold Weight g','Sales Revenue ₹','Collected ₹','Pending Balance ₹'], [...bMap.values()].map(g=>['<b>'+esc(g.k)+'</b>',g.bills,fmt(g.wt)+' g','<b>'+rateMoney(g.amt)+'</b>',rateMoney(g.col),rateMoney(Math.max(0,g.amt-g.col))]));
+        allBrTags.forEach(t => {
+          const bid = typeof window.glRecordBranchId === 'function' ? window.glRecordBranchId(t) : 'branch-main';
+          const g = bMap.get(bid);
+          if (g) { g.stockTags++; g.stockWt += n(t.netWeight ?? n(t.grossWeight) - n(t.lessWeight)); }
+        });
+        content = rarTable(['Branch (Code / HO)','Sales Bills','Sold Weight g','Sales Revenue ₹','Collected ₹','Pending Balance ₹','In-Stock Tags (Wt)','Open'], [...bMap.values()].map(g=>['<b>'+esc(g.k)+'</b>',g.bills,fmt(g.wt)+' g','<b>'+rateMoney(g.amt)+'</b>',rateMoney(g.col),rateMoney(Math.max(0,g.amt-g.col)),g.stockTags+' ('+fmt(g.stockWt)+' g)',typeof window.glSetActiveBranch==='function'&&window.glShopHasFeature?.('multi_branch')?'<button type="button" onclick="glSetActiveBranch(\''+esc(g.id)+'\')">Switch</button>':'—']));
       } else {
         const availTags = tags.filter(t=>!isTagNonActive(t));
         const rows = [

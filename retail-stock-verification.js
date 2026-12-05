@@ -1240,10 +1240,22 @@ window.rvUnifiedStockScreen = function() {
   const soldCount = rvSoldRows().length;
   const verCount = rvRows().length;
 
-  const activeSec = RV_ROOF_SECTIONS.find(s => s.items.some(([k]) => k === rvStockPage)) || RV_ROOF_SECTIONS[0];
+  const mbOn = typeof window.glShopHasFeature === 'function' ? window.glShopHasFeature('multi_branch') : false;
+  const mbTransferOn = mbOn && (typeof window.glShopMultiBranchConfig !== 'function' || window.glShopMultiBranchConfig().branchTransfer !== false);
+  const rfidOn = typeof window.glShopHasFeature !== 'function' || window.glShopHasFeature('rfid_verification');
+  const giftOn = typeof window.glShopHasFeature !== 'function' || window.glShopHasFeature('gift_items');
+  const visibleSections = RV_ROOF_SECTIONS.map(sec => {
+    if (sec.heading === 'Verification' && !rfidOn) return null;
+    if (sec.heading === 'Gift Items' && !giftOn) return null;
+    const items = sec.items.filter(([k]) => k !== 'branch-transfer' || mbTransferOn);
+    return items.length ? { heading: sec.heading, items } : null;
+  }).filter(Boolean);
+  const sectionsToShow = visibleSections.length ? visibleSections : RV_ROOF_SECTIONS;
+  if (!sectionsToShow.some(s => s.items.some(([k]) => k === rvStockPage))) rvStockPage = sectionsToShow[0].items[0][0];
+  const activeSec = sectionsToShow.find(s => s.items.some(([k]) => k === rvStockPage)) || sectionsToShow[0];
   const roofNav = '<div class="rga-compact-roof" role="navigation" aria-label="Stock and Tagging sections">'
     + '<div class="rga-roof-top"><div class="rga-roof-cats">'
-    + RV_ROOF_SECTIONS.map(sec => '<button type="button" class="rga-roof-cat-btn ' + (sec.heading === activeSec.heading ? 'active' : '') + '" onclick="rvStockOpen(\'' + esc(sec.items[0][0]) + '\')">' + esc(sec.heading) + '</button>').join('')
+    + sectionsToShow.map(sec => '<button type="button" class="rga-roof-cat-btn ' + (sec.heading === activeSec.heading ? 'active' : '') + '" onclick="rvStockOpen(\'' + esc(sec.items[0][0]) + '\')">' + esc(sec.heading) + '</button>').join('')
     + '</div><div class="rga-roof-inline-kpis">'
     + '<span class="rga-inline-kpi">In-Stock <b>' + inStock.length + ' (' + rvF(inStockWt) + ' g)</b></span>'
     + '<span class="rga-inline-kpi">Open Lots <b>' + allLots.filter(l => (l.status || 'Open') === 'Open').length + '/' + allLots.length + '</b></span>'

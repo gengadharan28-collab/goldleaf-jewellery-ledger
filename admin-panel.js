@@ -144,16 +144,36 @@ window.platformSetLoanAccess=async function(input){
   }
 };
 const PLATFORM_MODULE_LIST = [
-  ['products', 'Products & Costing'],
-  ['chit', 'Chit & Savings'],
-  ['stock_tagging', 'Stock & Tagging'],
-  ['purchases_suppliers', 'Purchase & Suppliers'],
-  ['accounts', 'Accounts & Books'],
-  ['reports_gst', 'Reports & GST (129)'],
-  ['crm_vouchers', 'CRM & Vouchers'],
-  ['orders_repairs', 'Orders & Repairs']
+  ['multi_branch', 'Multi-Branch Access', 'Branch switcher, separate branch data, HO overview & transfers', false],
+  ['sales_billing', 'Sales Billing & Returns', 'Retail bills, receipts & sales returns', true],
+  ['estimation', 'Estimation / Quotation', 'Quick slips, quotation history & conversion', true],
+  ['purchases_suppliers', 'Purchase & Suppliers', 'Retail purchase, old gold & supplier ledgers', true],
+  ['products', 'Products & Cost Structure', 'Product masters, groups & 22-col cost slabs', true],
+  ['stock_tagging', 'Stock, Lot Entry & Tagging', 'Lot entry, QR tagging & stock vouchers', true],
+  ['chit', 'Chit & Savings Plans', 'Chit groups, passbooks, receipts & maturity', true],
+  ['orders_repairs', 'Order Tracking & Repairs', 'Custom orders, job work & repair tickets', true],
+  ['crm_vouchers', 'CRM, Visitors & Vouchers', 'Visitors, leads, follow-ups & gift vouchers', true],
+  ['accounts', 'Accounts, Ledgers & Books', 'Ledgers, journal/contra/expenses & DayBook', true],
+  ['reports_gst', 'Reports & GST (129+)', 'Trade reports, DayBook & GSTR-1 / 3B', true],
+  ['rfid_verification', 'RFID & Stock Verification', 'Barcode/RFID stock audit & variance', true],
+  ['gift_items', 'Gift Items & Tagging', 'Promotional gifts purchase & tag stock', true],
+  ['announcements', 'Announcements Bell', 'Header broadcast notification bell', true],
+  ['backup_drive', 'Local & Google Drive Backup', 'JSON backup, restore & Drive export', true],
+  ['whatsapp_print', 'WhatsApp & Thermal Print', 'WhatsApp bill share & thermal receipts', true]
 ];
-const PLATFORM_ROLE_MODULES = ['Sales','Estimation','Purchase','Products','Stock & Tagging','Chit','Suppliers','Accounts','Reports','CRM','Orders & Repairs','Jewel Loan','Settings'];
+window.PLATFORM_MODULE_LIST = PLATFORM_MODULE_LIST;
+const PLATFORM_DEFAULT_MODULES = Object.fromEntries(PLATFORM_MODULE_LIST.map(([k, , , def]) => [k, def !== false]));
+const PLATFORM_DEFAULT_MB_CFG = {
+  branchLimit: 2,
+  usersPerBranch: 2,
+  isolationMode: 'strict',
+  hoDashboard: true,
+  hoSwitch: true,
+  branchTransfer: true,
+  separateNumbering: true,
+  branchUserLock: true
+};
+const PLATFORM_ROLE_MODULES = ['Sales','Estimation','Purchase','Products','Stock & Tagging','Branch Transfer','Chit','Suppliers','Accounts','Reports','Branch Dashboard','CRM','Orders & Repairs','Jewel Loan','Settings'];
 const PLATFORM_ROLE_ACTIONS = ['Create','Edit','Delete','Export CSV','Print','Back-Dated Entry','Edit Access For 5 Mins','Edit Access With OTP Approval','UnMask Customer/Supplier PII'];
 let platformShopSearch = '', platformShopFilter = 'All', platformRoleEditId = '', platformAuditSearch = '';
 
@@ -165,18 +185,99 @@ function platformCsvExport(filename, headers, rows) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function platformGetModulePrefs(shopId) {
+  const baseMods = Object.assign({}, PLATFORM_DEFAULT_MODULES);
+  const baseMb = Object.assign({}, PLATFORM_DEFAULT_MB_CFG);
   try {
     const all = JSON.parse(localStorage.getItem('goldleaf_admin_shop_modules') || '{}');
-    return all[shopId] || { branchLimit: 1, modules: Object.fromEntries(PLATFORM_MODULE_LIST.map(([k]) => [k, true])) };
-  } catch { return { branchLimit: 1, modules: Object.fromEntries(PLATFORM_MODULE_LIST.map(([k]) => [k, true])) }; }
+    const rec = all[shopId];
+    if (rec && typeof rec === 'object') {
+      const mergedMods = Object.assign({}, baseMods, rec.modules || {});
+      // Multi-branch is strictly opt-in: must be explicitly true
+      mergedMods.multi_branch = rec.modules?.multi_branch === true;
+      const mergedMb = Object.assign({}, baseMb, rec.multiBranch || {}, {
+        branchLimit: Math.max(1, Number(rec.branchLimit ?? rec.multiBranch?.branchLimit) || (mergedMods.multi_branch ? 2 : 1))
+      });
+      return { branchLimit: mergedMb.branchLimit, modules: mergedMods, multiBranch: mergedMb };
+    }
+  } catch {}
+  return { branchLimit: 1, modules: baseMods, multiBranch: Object.assign({}, baseMb, { branchLimit: 1 }) };
 }
-function platformSaveModulePrefs(shopId, branchLimit, modules) {
+window.platformGetModulePrefs = platformGetModulePrefs;
+function platformSaveModulePrefs(shopId, branchLimit, modules, multiBranch) {
   try {
     const all = JSON.parse(localStorage.getItem('goldleaf_admin_shop_modules') || '{}');
-    all[shopId] = { branchLimit: Math.max(1, Number(branchLimit) || 1), modules };
+    const mergedMods = Object.assign({}, PLATFORM_DEFAULT_MODULES, modules || {});
+    mergedMods.multi_branch = mergedMods.multi_branch === true;
+    const lim = Math.max(mergedMods.multi_branch ? 2 : 1, Number(branchLimit) || (mergedMods.multi_branch ? 2 : 1));
+    const mb = Object.assign({}, PLATFORM_DEFAULT_MB_CFG, multiBranch || {}, { branchLimit: lim });
+    all[shopId] = { branchLimit: lim, modules: mergedMods, multiBranch: mb, updatedAt: new Date().toISOString() };
     localStorage.setItem('goldleaf_admin_shop_modules', JSON.stringify(all));
+    if (typeof goldleafContext !== 'undefined' && goldleafContext && goldleafContext.shop_id === shopId) {
+      goldleafContext.shop_modules = mergedMods;
+      goldleafContext.multi_branch_enabled = mergedMods.multi_branch;
+      goldleafContext.branch_limit = lim;
+      goldleafContext.multi_branch_config = mb;
+    }
   } catch {}
 }
+window.platformSaveModulePrefs = platformSaveModulePrefs;
+window.glShopHasFeature = function(key) {
+  if (!key) return true;
+  const ctx = typeof goldleafContext !== 'undefined' ? goldleafContext : null;
+  if (key === 'multi_branch') {
+    if (ctx && typeof ctx.multi_branch_enabled === 'boolean') return ctx.multi_branch_enabled;
+    if (ctx?.shop_modules && typeof ctx.shop_modules.multi_branch === 'boolean') return ctx.shop_modules.multi_branch;
+    const sid = ctx?.shop_id;
+    if (sid) {
+      const prefs = platformGetModulePrefs(sid);
+      return prefs.modules.multi_branch === true;
+    }
+    return false;
+  }
+  if (ctx?.shop_modules && typeof ctx.shop_modules[key] === 'boolean') return ctx.shop_modules[key];
+  const sid = ctx?.shop_id;
+  if (sid) {
+    const prefs = platformGetModulePrefs(sid);
+    if (typeof prefs.modules[key] === 'boolean') return prefs.modules[key];
+  }
+  return PLATFORM_DEFAULT_MODULES[key] !== false;
+};
+window.glShopMultiBranchConfig = function() {
+  const enabled = window.glShopHasFeature('multi_branch');
+  const ctx = typeof goldleafContext !== 'undefined' ? goldleafContext : null;
+  const sid = ctx?.shop_id;
+  const prefs = sid ? platformGetModulePrefs(sid) : { branchLimit: 1, multiBranch: PLATFORM_DEFAULT_MB_CFG };
+  const mb = Object.assign({}, PLATFORM_DEFAULT_MB_CFG, prefs.multiBranch || {}, ctx?.multi_branch_config || {});
+  return Object.assign({}, mb, {
+    enabled,
+    branchLimit: Math.max(enabled ? 2 : 1, Number(ctx?.branch_limit || mb.branchLimit || prefs.branchLimit) || (enabled ? 2 : 1))
+  });
+};
+window.platformToggleMultiBranchCard = function(cb) {
+  const form = cb?.closest?.('form');
+  const box = form?.querySelector?.('.platform-mb-config');
+  if (box) box.hidden = !cb.checked;
+  const limIn = form?.querySelector?.('input[name="branch_limit"]');
+  if (limIn && cb.checked && Number(limIn.value) < 2) limIn.value = '2';
+  const sumEl = form?.querySelector?.('.platform-mod-summary');
+  if (sumEl && form) {
+    const cbs = [...form.querySelectorAll('input[name^="mod_"]')];
+    const onCount = cbs.filter(x => x.checked).length;
+    sumEl.textContent = onCount + '/' + cbs.length + ' modules enabled';
+  }
+};
+window.platformBulkModules = function(btn, mode) {
+  const form = btn?.closest?.('form');
+  if (!form) return;
+  PLATFORM_MODULE_LIST.forEach(([k, , , def]) => {
+    const el = form.querySelector('input[name="mod_' + k + '"]');
+    if (!el) return;
+    if (mode === 'all') el.checked = true;
+    else if (mode === 'defaults') el.checked = def !== false;
+  });
+  const mbCb = form.querySelector('input[name="mod_multi_branch"]');
+  if (mbCb) window.platformToggleMultiBranchCard(mbCb);
+};
 function platformLogAudit(action, target, details = '') {
   try {
     const logs = JSON.parse(localStorage.getItem('goldleaf_admin_audit_logs') || '[]');
@@ -381,14 +482,43 @@ window.platformExportShopsCsv = function() {
   platformCsvExport('goldleaf-shops.csv', ['Shop','Owner Email','Phone','GST','Plan','Status','Expires','Workspaces','Owner Seats','User Seats','Total Paid'], goldleafAdminShops.map(s => [s.shop_name, s.email, s.phone, s.gst_number, s.plan, s.subscription_status, s.expires_at, platformModules(s), s.owner_seats, s.user_seats, s.total_paid || 0]));
 };
 function platformAccessFields(shop = {}) {
-  const toggle=(name,label,checked,help)=>`<label class="platform-access-toggle"><input type="checkbox" name="${name}" ${checked?'checked':''}><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>${label}</b><small>${help}</small></span></label>`;
+  const toggle=(name,label,checked,help,extra='')=>`<label class="platform-access-toggle"><input type="checkbox" name="${name}" ${checked?'checked':''} ${extra}><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>${label}</b><small>${help}</small></span></label>`;
   const loanChecked=platformShopLoanEnabled(shop);
   const customerApp=shop.id===platformCustomerAppShop?`<label class="platform-access-toggle"><input type="checkbox" role="switch" name="customer_app" data-shop-id="${esc(shop.id)}" ${platformCustomerAppEnabled===true?'checked':''} ${platformCustomerAppEnabled===null||platformCustomerAppSaving?'disabled':''} onchange="platformSetCustomerAppAccess(this)"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Customer App</b><small>Allow staff setup and customer passbooks</small></span></label>`:'';
-  const modPrefs = shop.id ? platformGetModulePrefs(shop.id) : null;
-  const granularHtml = shop.id
-    ? `<details style="grid-column:1/-1;margin-top:8px;padding:8px 10px;border:1px solid var(--line,#ddd);border-radius:9px"><summary style="cursor:pointer;font-weight:700;font-size:12.5px">Granular ERP Module Entitlements (${PLATFORM_MODULE_LIST.filter(([k]) => modPrefs.modules[k] !== false).length}/${PLATFORM_MODULE_LIST.length} enabled · Branch Limit: ${modPrefs.branchLimit})</summary><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;margin-top:8px">${PLATFORM_MODULE_LIST.map(([k, lbl]) => `<label style="display:flex;align-items:center;gap:6px;font-size:12.5px"><input type="checkbox" name="mod_${k}" ${modPrefs.modules[k] !== false ? 'checked' : ''}> ${lbl}</label>`).join('')}</div><div style="margin-top:8px;max-width:200px"><label style="font-size:12px">Allowed branches<input type="number" name="branch_limit" min="1" max="50" value="${modPrefs.branchLimit}"></label></div></details>`
-    : '';
-  return `<div class="platform-checks">${toggle('retail','Retail',!!shop.retail_enabled,'Customer workspace')}${toggle('wholesale','Wholesale',!!shop.wholesale_enabled,'Party workspace')}${toggle('shared_rates','Live shared rate',shop.shared_rates_enabled!==false,'Auto-update from Super Admin')}${shop.id?`<label class="platform-access-toggle"><input type="checkbox" name="jewel_loan" data-shop-id="${esc(shop.id)}" ${loanChecked?'checked':''} onchange="platformSetLoanAccess(this)"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Jewel Loan &amp; Auction</b><small>Allow Jewel Loan &amp; Auction module</small></span></label>`:''}${customerApp}</div>${granularHtml}`;
+  const modPrefs = shop.id ? platformGetModulePrefs(shop.id) : { branchLimit: 1, modules: Object.assign({}, PLATFORM_DEFAULT_MODULES), multiBranch: Object.assign({}, PLATFORM_DEFAULT_MB_CFG, { branchLimit: 1 }) };
+  const mbOn = modPrefs.modules.multi_branch === true;
+  const mb = modPrefs.multiBranch || PLATFORM_DEFAULT_MB_CFG;
+  const enabledCount = PLATFORM_MODULE_LIST.filter(([k]) => k === 'multi_branch' ? modPrefs.modules[k] === true : modPrefs.modules[k] !== false).length;
+  const otherMods = PLATFORM_MODULE_LIST.filter(([k]) => k !== 'multi_branch');
+  const mbConfigBox = `<div class="platform-mb-config" ${mbOn ? '' : 'hidden'} style="grid-column:1/-1;margin-top:8px;padding:12px;border:1.5px solid #d4af37;border-radius:11px;background:rgba(212,175,55,0.06)">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px">
+      <b style="font-size:13px">🏢 Multi-Branch &amp; Head Office Access Controls</b>
+      <span class="pill">Cap: ${Math.max(2, Number(modPrefs.branchLimit) || 2)} branches · ${Number(mb.usersPerBranch || 2)} users/branch</span>
+    </div>
+    <div class="grid" style="gap:8px;margin-bottom:10px">
+      <div class="field"><label>Allowed Branches (incl. Head Office)<input type="number" name="branch_limit" min="2" max="50" value="${Math.max(2, Number(modPrefs.branchLimit) || 2)}"></label></div>
+      <div class="field"><label>Max Users / Screens per Branch<input type="number" name="users_per_branch" min="1" max="50" value="${Math.max(1, Number(mb.usersPerBranch) || 2)}"></label></div>
+      <div class="field"><label>Branch Data Isolation<select name="branch_isolation_mode"><option value="strict" ${mb.isolationMode !== 'shared_masters' ? 'selected' : ''}>Strict Separate Branch Data (Bills, Stock, Cash, Customers)</option><option value="shared_masters" ${mb.isolationMode === 'shared_masters' ? 'selected' : ''}>Separate Transactions · Shared Products &amp; Customers</option></select></label></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px">
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" name="mb_ho_dashboard" ${mb.hoDashboard !== false ? 'checked' : ''}> Head Office Consolidated Dashboard Overview</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" name="mb_ho_switch" ${mb.hoSwitch !== false ? 'checked' : ''}> HO Admin Can Switch Into Any Branch</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" name="mb_branch_transfer" ${mb.branchTransfer !== false ? 'checked' : ''}> Inter-Branch Stock Transfer (In-Transit → Receive)</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" name="mb_separate_numbering" ${mb.separateNumbering !== false ? 'checked' : ''}> Separate Invoice Prefix per Branch</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" name="mb_branch_user_lock" ${mb.branchUserLock !== false ? 'checked' : ''}> Lock Staff Users to Assigned Branch Only</label>
+    </div>
+  </div>`;
+  const granularHtml = `<details open style="grid-column:1/-1;margin-top:8px;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px">
+    <summary style="cursor:pointer;font-weight:750;font-size:12.5px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px">
+      <span>⚙ Granular ERP Module Switches (<span class="platform-mod-summary">${enabledCount}/${PLATFORM_MODULE_LIST.length} modules enabled</span>)</span>
+      <span style="display:inline-flex;gap:5px" onclick="event.preventDefault();event.stopPropagation()">
+        <button type="button" style="min-height:24px;padding:2px 8px;font-size:11px" onclick="platformBulkModules(this,'all')">Enable All</button>
+        <button type="button" style="min-height:24px;padding:2px 8px;font-size:11px" onclick="platformBulkModules(this,'defaults')">Reset Defaults</button>
+      </span>
+    </summary>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:7px;margin-top:10px">${otherMods.map(([k, lbl, help]) => `<label class="platform-access-toggle" style="padding:7px 9px"><input type="checkbox" name="mod_${k}" ${modPrefs.modules[k] !== false ? 'checked' : ''} onchange="platformToggleMultiBranchCard(this.form?.querySelector('input[name=mod_multi_branch]'))"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b style="font-size:12px">${lbl}</b><small style="font-size:10.5px">${help || ''}</small></span></label>`).join('')}</div>
+  </details>`;
+  return `<div class="platform-checks">${toggle('retail','Retail',!!shop.retail_enabled,'Customer workspace')}${toggle('wholesale','Wholesale',!!shop.wholesale_enabled,'Party workspace')}${toggle('shared_rates','Live shared rate',shop.shared_rates_enabled!==false,'Auto-update from Super Admin')}${toggle('mod_multi_branch','Multi-Branch Access',mbOn,'Off by default · Show Branch Switcher & HO Overview','onchange="platformToggleMultiBranchCard(this)"')}${shop.id?`<label class="platform-access-toggle"><input type="checkbox" name="jewel_loan" data-shop-id="${esc(shop.id)}" ${loanChecked?'checked':''} onchange="platformSetLoanAccess(this)"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Jewel Loan &amp; Auction</b><small>Allow Jewel Loan &amp; Auction module</small></span></label>`:''}${customerApp}</div>${mbConfigBox}${granularHtml}`;
 }
 function platformDashboard() {
   const shops = goldleafAdminShops, paid = shops.filter(s => s.payment_count > 0), active = shops.filter(s => ['active','trial'].includes(s.subscription_status) && Date.parse(s.expires_at) > Date.now());
@@ -521,16 +651,30 @@ window.platformSaveAccess = async function(event) {
   if (shopId) {
     const mods = {};
     PLATFORM_MODULE_LIST.forEach(([k]) => { mods[k] = f.has('mod_' + k); });
-    platformSaveModulePrefs(shopId, f.get('branch_limit') || 1, mods);
+    const mbCfg = {
+      branchLimit: Math.max(mods.multi_branch ? 2 : 1, Number(f.get('branch_limit')) || (mods.multi_branch ? 2 : 1)),
+      usersPerBranch: Math.max(1, Number(f.get('users_per_branch')) || 2),
+      isolationMode: f.get('branch_isolation_mode') === 'shared_masters' ? 'shared_masters' : 'strict',
+      hoDashboard: f.has('mb_ho_dashboard'),
+      hoSwitch: f.has('mb_ho_switch'),
+      branchTransfer: f.has('mb_branch_transfer'),
+      separateNumbering: f.has('mb_separate_numbering'),
+      branchUserLock: f.has('mb_branch_user_lock')
+    };
+    platformSaveModulePrefs(shopId, mbCfg.branchLimit, mods, mbCfg);
     const loanEnabled = f.has('jewel_loan');
     if (!platformIsDemo()) {
       const loanErr = await window.platformSaveLoanEntitlement(shopId, loanEnabled);
       if (loanErr) { say(loanErr.message || 'Could not save Jewel Loan access.'); return; }
     }
     platformLoanEntitlements.set(shopId, loanEnabled);
-    if (shop) shop.jewel_loan_enabled = loanEnabled;
+    if (shop) {
+      shop.jewel_loan_enabled = loanEnabled;
+      shop.multi_branch_enabled = mods.multi_branch;
+      shop.branch_limit = mbCfg.branchLimit;
+    }
   }
-  platformLogAudit('Shop Access Updated', shop?.shop_name || shopId, `Status=${status}, Retail=${f.has('retail')}, Wholesale=${f.has('wholesale')}, Seats=${f.get('user_seats')}/${f.get('owner_seats')}`);
+  platformLogAudit('Shop Access Updated', shop?.shop_name || shopId, `Status=${status}, Retail=${f.has('retail')}, Wholesale=${f.has('wholesale')}, MultiBranch=${f.has('mod_multi_branch')}, Seats=${f.get('user_seats')}/${f.get('owner_seats')}`);
   if (platformIsDemo()) {
     if (shop) { shop.retail_enabled = f.has('retail'); shop.wholesale_enabled = f.has('wholesale'); shop.shared_rates_enabled = f.has('shared_rates'); shop.subscription_status = status; shop.user_seats = n(f.get('user_seats')); shop.owner_seats = n(f.get('owner_seats')); }
     say('Demo shop access saved.'); render(); return;
@@ -767,6 +911,7 @@ window.glTryInstantHydrate=function(sess){
       if(local){
         db=Object.assign(init(),local);
         ensureExtendedData();
+        window.glIndexExistingRecordIds?.();
         platformLedgerShop=goldleafContext.shop_id;
       }
       try{
@@ -782,10 +927,127 @@ window.glTryInstantHydrate=function(sess){
     return true;
   }catch{return false;}
 };
+window.GL_BRANCH_SCOPED_KINDS = new Set([
+  'retail-tagging','retail-lot','retail-estimate','purchase','retail-purchase','bill-entry',
+  'old-purchase','purchase-return','old-return','payment','retail-chit-mapping','retail-chit-entry',
+  'retail-order','retail-repair','retail-visitor','retail-crm-lead','retail-gift-voucher',
+  'retail-issue-voucher','retail-receipt-voucher','retail-metal-voucher','retail-stock-journal',
+  'retail-expense','retail-journal','retail-contra','retail-bill-entry','retail-stock-verification',
+  'retail-gift-purchase','retail-gift-tag','retail-jewel-loan-draft','retail-jewel-loan-interest',
+  'retail-jewel-loan-redemption','retail-jewel-loan-notice','retail-jewel-loan-auction','retail-ledger'
+]);
+const _glKnownRecordIds = new Set();
+window.glIndexExistingRecordIds = function() {
+  if (typeof db !== 'object' || !db) return;
+  for (const key of ['sales', 'payments', 'customers', 'retailDocuments']) {
+    for (const row of db[key] || []) {
+      if (row && row.id) _glKnownRecordIds.add(String(row.id));
+    }
+  }
+};
+window.glHeadOfficeBranch = function() {
+  const brs = typeof window.glBranches === 'function' ? window.glBranches() : [];
+  return brs.find(b => b && b.isHeadOffice) || brs[0] || {
+    id: 'branch-main',
+    name: (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || 'Head Office',
+    code: 'HO-01',
+    isHeadOffice: true
+  };
+};
+window.glRecordBranchId = function(rec) {
+  if (!rec) return window.glHeadOfficeBranch().id;
+  if (rec.branchId) return rec.branchId;
+  return window.glHeadOfficeBranch().id;
+};
+window.glRecordBranchLabel = function(rec) {
+  if (rec?.branchCode || rec?.branchName) return rec.branchCode || rec.branchName;
+  const bid = window.glRecordBranchId(rec);
+  const brs = typeof window.glBranches === 'function' ? window.glBranches() : [];
+  const found = brs.find(b => b.id === bid);
+  return found ? (found.code || found.name) : 'HO';
+};
+window.glGetLockedStaffBranch = function() {
+  try {
+    if (!window.glShopHasFeature?.('multi_branch')) return null;
+    const cfg = window.glShopMultiBranchConfig?.() || {};
+    if (cfg.branchUserLock === false) return null;
+    const email = String(session?.user?.email || '').trim().toLowerCase();
+    if (!email || goldleafContext?.is_super_admin) return null;
+    const users = (db?.retailDocuments || []).filter(d => d && (d.kind === 'retail-master-item' || d.type === 'retail-master-item') && d.masterCat === 'Login Users');
+    const me = users.find(u => String(u.code || '').trim().toLowerCase() === email);
+    if (!me || !me.metalType || me.metalType === 'All Branches') return null;
+    const brs = typeof window.glBranches === 'function' ? window.glBranches() : [];
+    return brs.find(b => b.name === me.metalType || b.id === me.metalType) || null;
+  } catch { return null; }
+};
+window.glEffectiveActiveBranchId = function() {
+  if (!window.glShopHasFeature?.('multi_branch')) return '__ALL__';
+  const locked = window.glGetLockedStaffBranch();
+  if (locked) return locked.id;
+  return window.glActiveBranchId || '__ALL__';
+};
+window.glMatchesActiveBranch = function(rec, kindHint = '') {
+  if (!rec) return false;
+  if (!window.glShopHasFeature?.('multi_branch')) return true;
+  const activeId = window.glEffectiveActiveBranchId();
+  if (!activeId || activeId === '__ALL__') return true;
+  const k = kindHint || rec.kind || rec.type || '';
+  if (k && !window.GL_BRANCH_SCOPED_KINDS.has(k)) {
+    if (k === 'customer') {
+      const cfg = window.glShopMultiBranchConfig?.() || {};
+      if (cfg.isolationMode === 'shared_masters') return true;
+    } else {
+      return true;
+    }
+  }
+  const recBid = window.glRecordBranchId(rec);
+  return recBid === activeId;
+};
+window.glFilterByBranch = function(rows, kindHint = '') {
+  if (!Array.isArray(rows)) return [];
+  if (!window.glShopHasFeature?.('multi_branch')) return rows;
+  const activeId = window.glEffectiveActiveBranchId();
+  if (!activeId || activeId === '__ALL__') return rows;
+  return rows.filter(r => window.glMatchesActiveBranch(r, kindHint));
+};
+window.glStampNewBranchRecords = function() {
+  if (typeof db !== 'object' || !db) return;
+  const mbOn = !!window.glShopHasFeature?.('multi_branch');
+  const cfg = mbOn ? (window.glShopMultiBranchConfig?.() || {}) : {};
+  const activeId = mbOn ? window.glEffectiveActiveBranchId() : '__ALL__';
+  const brs = typeof window.glBranches === 'function' ? window.glBranches() : [];
+  const targetBr = (activeId && activeId !== '__ALL__') ? (brs.find(b => b.id === activeId) || window.glHeadOfficeBranch()) : window.glHeadOfficeBranch();
+  const stampRow = (row, allowPrefix = false) => {
+    if (!row || !row.id) return;
+    const rid = String(row.id);
+    if (!row.branchId && !_glKnownRecordIds.has(rid)) {
+      if (mbOn) {
+        row.branchId = targetBr.id;
+        row.branchName = targetBr.name;
+        row.branchCode = targetBr.code || '';
+        if (allowPrefix && cfg.separateNumbering !== false && !targetBr.isHeadOffice && targetBr.invoicePrefix && row.documentNo && !String(row.documentNo).startsWith(targetBr.invoicePrefix)) {
+          row.documentNo = targetBr.invoicePrefix + String(row.documentNo);
+        }
+      }
+    }
+    _glKnownRecordIds.add(rid);
+  };
+  for (const s of db.sales || []) stampRow(s, true);
+  for (const p of db.payments || []) stampRow(p, false);
+  if (mbOn && cfg.isolationMode !== 'shared_masters') {
+    for (const c of db.customers || []) stampRow(c, false);
+  }
+  for (const d of db.retailDocuments || []) {
+    const k = d && (d.kind || d.type);
+    if (k && window.GL_BRANCH_SCOPED_KINDS.has(k)) stampRow(d, k === 'retail-estimate');
+    else if (d && d.id) _glKnownRecordIds.add(String(d.id));
+  }
+};
 const platformPreviousSave=window.save;
 const platformPreviousAuthForm=window.authForm;
 window.authForm=function(){if(session){goldleafContext=null;platformLoadedUser='';platformLedgerShop='';localStorage.removeItem(GL_CTX_CACHE_KEY);}return platformPreviousAuthForm();};
 window.save = function () {
+  window.glStampNewBranchRecords();
   if (platformIsDemo()) {
     localStorage.setItem(platformStorageKey(), JSON.stringify(db));
     return;
@@ -876,7 +1138,7 @@ window.pullCloud=async function(){
       platformLedgerShop=shop;if(JSON.stringify(db)!==JSON.stringify(remote.payload||{}))localStorage.setItem(V2_CLOUD_PENDING_KEY,'1');
     }else if(previous?.retail_enabled!==goldleafContext.retail_enabled||previous?.wholesale_enabled!==goldleafContext.wholesale_enabled){db=Object.assign(init(),remote.payload||{});localStorage.removeItem(V2_CLOUD_PENDING_KEY);}
     else if(!unchangedHydrated){const pending=localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1';db=v2MergeCloudLedgers(remote.payload,db,pending);if(JSON.stringify(db.retailDocuments||[])!==JSON.stringify(remote.payload?.retailDocuments||[])||JSON.stringify(db.retailSuppliers||[])!==JSON.stringify(remote.payload?.retailSuppliers||[])||JSON.stringify(db.wholesaleLots||[])!==JSON.stringify(remote.payload?.wholesaleLots||[])||JSON.stringify(db.wholesalePacketSales||[])!==JSON.stringify(remote.payload?.wholesalePacketSales||[]))localStorage.setItem(V2_CLOUD_PENDING_KEY,'1');}
-    ensureExtendedData();db.sharedRates=shared.data||{};if(typeof glApplySharedOrShopRates==='function')glApplySharedOrShopRates(db.sharedRates);else db.rates=goldleafContext?.shared_rates_enabled!==false?Object.assign({},db.sharedRates):(db.shopRates?.enabled?Object.assign({},db.shopRates):db.rates);if(goldleafContext?.shared_rates_enabled===false && db.shopRates?.enabled && Number(db.shopRates.gold24)>0){try{localStorage.setItem('goldleaf-cached-public-rates',JSON.stringify(db.shopRates));}catch{}}v2LastCloudUpdatedAt=remote.updated_at||'';window.glLastContextSyncAt=Date.now();platformStoreLedger();platformWriteContextCache();platformError='';
+    ensureExtendedData();window.glIndexExistingRecordIds?.();db.sharedRates=shared.data||{};if(typeof glApplySharedOrShopRates==='function')glApplySharedOrShopRates(db.sharedRates);else db.rates=goldleafContext?.shared_rates_enabled!==false?Object.assign({},db.sharedRates):(db.shopRates?.enabled?Object.assign({},db.shopRates):db.rates);if(goldleafContext?.shared_rates_enabled===false && db.shopRates?.enabled && Number(db.shopRates.gold24)>0){try{localStorage.setItem('goldleaf-cached-public-rates',JSON.stringify(db.shopRates));}catch{}}v2LastCloudUpdatedAt=remote.updated_at||'';window.glLastContextSyncAt=Date.now();platformStoreLedger();platformWriteContextCache();platformError='';
     if (!goldleafContext.is_super_admin && typeof window.glClaimScreenSlot === 'function') await window.glClaimScreenSlot(false);
     if (typeof window.setupGoldleafRealtimeSync === 'function') window.setupGoldleafRealtimeSync();
     setCloudStatus(localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1'?'Entry saved here · waiting to sync':'Cloud · '+goldleafContext.shop_name);

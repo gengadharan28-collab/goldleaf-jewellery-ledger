@@ -95,8 +95,8 @@ function rbInvoiceItems(sale){
   if(!sale){const defProd=(typeof rcDocs==='function'&&rcDocs('retail-product')[0]?.name)||db.products[0]||'';return [rbItemCalc({product:defProd,purity:22,pieces:1,rate:v2RateForPurity(22)})];}
   return [rbItemCalc({id:'legacy-0',product:sale.product,grossWeight:sale.weight,pieces:sale.pieces,purity:sale.purity,wastage:sale.wastage,rate:n(sale.ratePerGram)||v2RateForPurity(sale.purity),makingRate:sale.makingPerPiece,photo:sale.photo})];
 }
-function rbCustomerSales(id){return db.sales.filter(x=>ownerType(x)==='customer'&&(!id||x.partyId===id));}
-function rbRecords(kind,id){return db.payments.filter(x=>ownerType(x)==='customer'&&(x.retailKind||'receipt')===kind&&(!id||x.partyId===id));}
+function rbCustomerSales(id){return db.sales.filter(x=>ownerType(x)==='customer'&&(!id||x.partyId===id)&&(!window.glMatchesActiveBranch||window.glMatchesActiveBranch(x)));}
+function rbRecords(kind,id){return db.payments.filter(x=>ownerType(x)==='customer'&&(x.retailKind||'receipt')===kind&&(!id||x.partyId===id)&&(!window.glMatchesActiveBranch||window.glMatchesActiveBranch(x)));}
 function rbCashUsed(paymentId,excludeInvoice=''){return rbCustomerSales().filter(x=>x.id!==excludeInvoice).reduce((sum,s)=>sum+(s.advanceAllocations||[]).filter(a=>a.paymentId===paymentId).reduce((v,a)=>v+n(a.amount),0),0);}
 function rbMetalUsed(paymentId,excludeInvoice=''){return rbCustomerSales().filter(x=>x.id!==excludeInvoice).reduce((sum,s)=>sum+(s.metalAllocations||[]).filter(a=>a.paymentId===paymentId).reduce((v,a)=>v+n(a.pureGrams),0),0);}
 window.rbReturnUsed=function(returnId,excludeInvoice=''){if(!returnId)return 0;return rbRound(rbCustomerSales().filter(x=>x.id!==excludeInvoice).reduce((sum,s)=>sum+(s.advanceAllocations||[]).filter(a=>a.paymentId===returnId).reduce((v,a)=>v+n(a.amount),0)+(s.salesReturnAllocations||[]).filter(a=>a.returnId===returnId).reduce((v,a)=>v+n(a.amount),0),0));};

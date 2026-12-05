@@ -89,34 +89,145 @@ function erpBuildShell(){
   nav.querySelectorAll(':scope>button:not(.more-button)').forEach(button=>{const label=button.getAttribute('aria-label')||button.textContent.trim().replace(/^[⌂♙＋↙▤◷◈⚙◇↪]\s*/,''),key=/rate/i.test(label)?'rates':/register|shop|account/i.test(label)?'people':/sale/i.test(label)?'sale':/payment/i.test(label)?'payment':/ledger|summary|history/i.test(label)?'ledger':/setting|access/i.test(label)?'settings':/plan/i.test(label)?'plans':/sign out/i.test(label)?'logout':'home';button.setAttribute('title',label);button.setAttribute('aria-label',label);const nextBtnHtml='<span class="nav-icon">'+erpIcon(key)+'</span><span class="erp-nav-label">'+esc(label)+'</span>';if(button.__glHtml!==nextBtnHtml){button.__glHtml=nextBtnHtml;button.innerHTML=nextBtnHtml;}});erpFilterNavigation(erpNavQuery);
   let backdrop=document.getElementById('erpMobileBackdrop');if(!backdrop){backdrop=document.createElement('div');backdrop.id='erpMobileBackdrop';backdrop.className='erp-mobile-backdrop';side.after(backdrop);}if(!backdrop.onclick)backdrop.onclick=()=>erpToggleSidebar(false);
   let bar=document.getElementById('erpWorkbar');if(!bar){bar=document.createElement('div');bar.id='erpWorkbar';bar.className='erp-workbar';main.before(bar);}
-  const admin=erpIsAdmin(),ready=!!(session&&goldleafContext?.has_access),title=admin?(platformPage==='Dashboard'?'Super Admin':platformPage):session?page:'Sign in',rateAction=admin?"platformOpen('Shared rates')":"go('Rate Book')",r=db.rates||{},g24=n(r.gold24),g22=n(r.gold22)||(g24>0?Math.round(g24*22/24):0);
+  const admin=erpIsAdmin(),ready=!!(session&&goldleafContext?.has_access),title=admin?(platformPage==='Dashboard'?'Super Admin':platformPage):session?page:'Sign in',rateAction=admin?"platformOpen('Shared rates')":"go('Rate Book')",r=db.rates||{},g24=n(r.gold24),g22=n(r.gold22)||(g24>0?Math.round(g24*22/24):0),slv=n(r.silverBoard)||n(r.silver),dia=n(r.diamond)||n(r.diamondRate);
+  const appCfg=(db.retailDocuments||[]).find(d=>d&&(d.kind==='retail-app-config'||d.type==='retail-app-config'))||{};
+  const isMob=window.matchMedia('(max-width:760px)').matches;
+  const want24=appCfg.headerRatesCustomized?!!appCfg.show24kHeader:!isMob;
+  const want22=appCfg.headerRatesCustomized?!!appCfg.show22kHeader:true;
+  const wantSlv=appCfg.headerRatesCustomized?!!appCfg.showSilverHeader:true;
+  const wantDia=!!appCfg.showDiamondRateHeader;
+  const rateSpans=[];
+  if(want24)rateSpans.push('<span><small>24K</small><b>'+(g24>0?g24.toLocaleString('en-IN'):'—')+'</b></span>');
+  if(want22)rateSpans.push('<span><small>22K</small><b>'+(g22>0?g22.toLocaleString('en-IN'):'—')+'</b></span>');
+  if(wantSlv)rateSpans.push('<span><small>SILVER</small><b>'+(slv>0?slv.toLocaleString('en-IN'):'—')+'</b></span>');
+  if(wantDia)rateSpans.push('<span><small>DIA</small><b>'+(dia>0?dia.toLocaleString('en-IN'):'—')+'</b></span>');
+  if(!rateSpans.length)rateSpans.push('<span><small>22K</small><b>'+(g22>0?g22.toLocaleString('en-IN'):'—')+'</b></span><span><small>SILVER</small><b>'+(slv>0?slv.toLocaleString('en-IN'):'—')+'</b></span>');
+  const rateChipHtml=ready?'<button type="button" class="erp-rate-chip" aria-label="Open '+(admin?'shared rates':'Rate Book')+'" onclick="'+rateAction+'">'+rateSpans.join('')+'<small>₹/g</small></button>':'';
   const shortcuts=ready?(admin?[["Shops & access",'people'],['Users & seats','plans'],['Payments','payment'],['Shared rates','rates'],['Platform reports','estimate']]:[['Register','people'],['Sales Entry','sale'],...(workspaceMode==='retail'?[['Estimation / Quotation','estimate'],['Products','plans'],['Stock & Tagging','tagging'],['Chit','chit'],['Accounts','ledger']]:[['Payments','payment'],['Ledger','ledger']]),['Settings','settings']]):[];
   const updatePending=typeof window.glIsUpdatePending==='function'?window.glIsUpdatePending():false;
   const updateBtnHtml='<button id="erpUpdatePill" type="button" class="erp-update-pill'+(updatePending?'':' hidden')+'" style="'+(updatePending?'display:inline-flex!important':'display:none!important')+'" onclick="glShowUpdatePrompt(\'manual\')" title="The Office Up to Speed Update · Click to view update" aria-label="Version Update">⚡ <span class="erp-update-pill-text">Update</span></button>';
-  const navExpanded=window.matchMedia('(max-width:760px)').matches?document.body.classList.contains('erp-mobile-nav-open'):!document.body.classList.contains('erp-sidebar-collapsed');
-  const nextBarHtml='<div class="erp-bar-left"><button id="erpSidebarToggle" type="button" class="erp-icon-button erp-sidebar-toggle" aria-label="Toggle menu" aria-expanded="'+navExpanded+'" onclick="erpToggleSidebar()">'+erpIcon('menu')+'<span class="erp-menu-label">Menu</span></button><button type="button" class="erp-page-tab" onclick="'+(admin?"platformOpen('Dashboard')":"go('Dashboard')")+'">'+erpIcon('home')+'<span>'+esc(title)+'</span></button><nav class="erp-shortcuts" aria-label="Quick navigation">'+shortcuts.map(([label,icon])=>'<button type="button" class="erp-icon-button" aria-label="'+esc(label)+'" title="'+esc(label)+'" onclick="'+(admin?'platformOpen(\''+label+'\')':(['Estimation / Quotation','Products','Stock & Tagging','Tagging','Chit'].includes(label)?'rcOpenStandalone(\''+label+'\')':'go(\''+label+'\')'))+'">'+erpIcon(icon)+'</button>').join('')+'</nav></div>'+erpWorkspaceSwitchHtml('erp-workbar-mode')+'<div class="erp-bar-right">'+(ready?'<button type="button" class="erp-rate-chip" aria-label="Open '+(admin?'shared rates':'Rate Book')+'" onclick="'+rateAction+'"><span><small>24K</small><b>'+ (g24>0?g24.toLocaleString('en-IN'):'—')+'</b></span><span><small>22K</small><b>'+ (g22>0?g22.toLocaleString('en-IN'):'—')+'</b></span><span><small>SILVER</small><b>'+ ((n(r.silverBoard)||n(r.silver))>0?(n(r.silverBoard)||n(r.silver)).toLocaleString('en-IN'):'—')+'</b></span><small>₹/g</small></button>':'')+updateBtnHtml+'<button id="erpToolbarTheme" type="button" class="erp-icon-button" onclick="toggleTheme()" title="Switch Dark / Night Mode"></button>'+(ready&&!(typeof isAppInstalled==='function'&&isAppInstalled())?'<button type="button" class="erp-icon-button erp-install-shortcut" onclick="installApp()" title="Install Desktop App" aria-label="Install Desktop App">'+erpIcon('install')+'</button>':'')+(session?'<span class="erp-user-badge" title="'+(admin?'Super Admin':goldleafContext?.shop_name||'Shop account')+'">'+(admin?'SA':'G')+'</span><button type="button" class="erp-icon-button erp-toolbar-signout" onclick="platformSignOut()" aria-label="Sign out" title="Sign out">'+erpIcon('logout')+'<span class="erp-signout-label">Sign out</span></button>':'')+'</div>';
+  const navExpanded=isMob?document.body.classList.contains('erp-mobile-nav-open'):!document.body.classList.contains('erp-sidebar-collapsed');
+  const nextBarHtml='<div class="erp-bar-left"><button id="erpSidebarToggle" type="button" class="erp-icon-button erp-sidebar-toggle" aria-label="Toggle menu" aria-expanded="'+navExpanded+'" onclick="erpToggleSidebar()">'+erpIcon('menu')+'<span class="erp-menu-label">Menu</span></button><button type="button" class="erp-page-tab" onclick="'+(admin?"platformOpen('Dashboard')":"go('Dashboard')")+'">'+erpIcon('home')+'<span>'+esc(title)+'</span></button><nav class="erp-shortcuts" aria-label="Quick navigation">'+shortcuts.map(([label,icon])=>'<button type="button" class="erp-icon-button" aria-label="'+esc(label)+'" title="'+esc(label)+'" onclick="'+(admin?'platformOpen(\''+label+'\')':(['Estimation / Quotation','Products','Stock & Tagging','Tagging','Chit'].includes(label)?'rcOpenStandalone(\''+label+'\')':'go(\''+label+'\')'))+'">'+erpIcon(icon)+'</button>').join('')+'</nav></div>'+erpWorkspaceSwitchHtml('erp-workbar-mode')+'<div class="erp-bar-right">'+rateChipHtml+updateBtnHtml+'<button id="erpToolbarTheme" type="button" class="erp-icon-button" onclick="toggleTheme()" title="Switch Dark / Night Mode"></button>'+(ready&&!(typeof isAppInstalled==='function'&&isAppInstalled())?'<button type="button" class="erp-icon-button erp-install-shortcut" onclick="installApp()" title="Install Desktop App" aria-label="Install Desktop App">'+erpIcon('install')+'</button>':'')+(session?'<span class="erp-user-badge" title="'+(admin?'Super Admin':goldleafContext?.shop_name||'Shop account')+'">'+(admin?'SA':'G')+'</span><button type="button" class="erp-icon-button erp-toolbar-signout" onclick="platformSignOut()" aria-label="Sign out" title="Sign out">'+erpIcon('logout')+'<span class="erp-signout-label">Sign out</span></button>':'')+'</div>';
   if(bar.__glHtml!==nextBarHtml){bar.__glHtml=nextBarHtml;bar.innerHTML=nextBarHtml;}
   erpSyncToolbarTheme();
   erpSyncUpdatePill();
   const metrics=main.querySelector('.platform-metrics');if(admin&&platformPage==='Dashboard'&&metrics&&!metrics.closest('.erp-admin-overview')){const section=document.createElement('section');section.className='panel erp-admin-overview';section.innerHTML='<div class="erp-panel-heading"><h2>Platform overview</h2><span class="erp-period-tag">All shops</span></div>';metrics.before(section);section.append(metrics);}
 }
 function erpMetric(label,value,target,tone=''){return '<button type="button" class="erp-metric '+tone+'" onclick="go(\''+target+'\')"><span>'+esc(label)+'</span><b>'+esc(value)+'</b>'+erpIcon('arrow')+'</button>';}
+window.erpApplyModuleEntitlements=function(){
+  if(erpIsAdmin()||typeof window.glShopHasFeature!=='function'||workspaceMode!=='retail')return;
+  const rules=[
+    [/^sales entry$/i,'sales_billing'],
+    [/^estimation|^quotation/i,'estimation'],
+    [/^purchase|^suppliers$/i,'purchases_suppliers'],
+    [/^products$|^cost structure$/i,'products'],
+    [/^stock\s*&\s*tagging$|^tagging$|^lot entry$/i,'stock_tagging'],
+    [/^chit$/i,'chit'],
+    [/^order tracking$|^crm\s*&\s*orders$|^repairs$/i,'orders_repairs'],
+    [/^crm$/i,'crm_vouchers'],
+    [/^accounts$|^parent group$/i,'accounts'],
+    [/^reports$|^summary$/i,'reports_gst']
+  ];
+  const checkBtn=(btn)=>{
+    const lbl=String(btn.getAttribute('aria-label')||btn.getAttribute('title')||btn.textContent||'').replace(/[▾▸]/g,'').trim();
+    const match=rules.find(([re])=>re.test(lbl));
+    if(!match)return;
+    const allow=window.glShopHasFeature(match[1]);
+    btn.hidden=!allow;
+    btn.style.display=allow?'':'none';
+  };
+  document.querySelectorAll('#nav > button:not(.more-button)').forEach(checkBtn);
+  document.querySelectorAll('#erpWorkbar .erp-shortcuts > button').forEach(checkBtn);
+};
+function erpMultiBranchDashboardHtml(){
+  if(workspaceMode!=='retail'||typeof window.glShopHasFeature!=='function'||!window.glShopHasFeature('multi_branch'))return '';
+  const mbCfg=typeof window.glShopMultiBranchConfig==='function'?window.glShopMultiBranchConfig():{hoDashboard:true,hoSwitch:true};
+  const activeId=typeof window.glEffectiveActiveBranchId==='function'?window.glEffectiveActiveBranchId():'__ALL__';
+  const activeBr=typeof window.glActiveBranchObj==='function'?window.glActiveBranchObj():null;
+  const brs=typeof window.glBranches==='function'?window.glBranches().filter(b=>(b.status||'Active')!=='Inactive'):[];
+  const locked=typeof window.glGetLockedStaffBranch==='function'?window.glGetLockedStaffBranch():null;
+  if(activeBr && !activeBr.isHeadOffice){
+    return '<section class="panel" style="border-left:4px solid #059669;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 14px">'
+      +'<div><b style="font-size:13.5px">📍 Active Branch: '+esc(activeBr.name)+(activeBr.code?' ('+esc(activeBr.code)+')':'')+'</b>'
+      +'<div class="muted" style="font-size:11.5px">Isolated branch data active · All new bills, tags, receipts, purchases &amp; chits save strictly under this branch.</div></div>'
+      +(!locked&&mbCfg.hoSwitch!==false?'<button type="button" class="primary" onclick="glSetActiveBranch(\'__ALL__\')">🏛️ Back to Head Office Overview</button>':'<span class="pill">🔒 Branch Locked</span>')
+      +'</section>';
+  }
+  if(mbCfg.hoDashboard===false)return '';
+  const today=new Date().toISOString().slice(0,10);
+  const allSales=(db.sales||[]).filter(s=>s&&s.accountType==='customer');
+  const allPays=(db.payments||[]).filter(p=>p&&p.accountType==='customer'&&!(['return','metal'].includes(p.retailKind)));
+  const allDocs=typeof window.rcAllDocs==='function'?window.rcAllDocs:(k=>(db.retailDocuments||[]).filter(d=>d&&(d.kind||d.type)===k));
+  const allTags=allDocs('retail-tagging').filter(t=>!/sold|issued|returned|removed|transit/i.test(String(t.status||'')));
+  const allChits=allDocs('retail-chit-mapping').filter(c=>(c.status||'Active')==='Active');
+  const allOrders=allDocs('retail-order').filter(o=>(o.status||'Open')!=='Delivered');
+  const allTransfers=allDocs('retail-branch-transfer');
+  const inTransit=allTransfers.filter(tr=>tr.status==='In-Transit');
+  const byBr=new Map();
+  brs.forEach(b=>byBr.set(b.id,{br:b,todayAmt:0,bills:0,netWt:0,salesAmt:0,collected:0,stockTags:0,stockWt:0,chits:0,orders:0}));
+  const slotOf=(rec)=>{
+    const bid=typeof window.glRecordBranchId==='function'?window.glRecordBranchId(rec):(brs[0]?.id||'branch-main');
+    if(!byBr.has(bid))byBr.set(bid,{br:{id:bid,name:rec.branchName||'Head Office',code:rec.branchCode||'HO'},todayAmt:0,bills:0,netWt:0,salesAmt:0,collected:0,stockTags:0,stockWt:0,chits:0,orders:0});
+    return byBr.get(bid);
+  };
+  allSales.forEach(s=>{const g=slotOf(s);g.bills++;g.netWt+=n(s.weight);g.salesAmt+=n(s.amount);g.collected+=saleCollectionValue(s);if(String(s.when||s.createdAt||'').slice(0,10)===today)g.todayAmt+=n(s.amount);});
+  allPays.forEach(p=>{const g=slotOf(p);g.collected+=accountPaymentValue(p);});
+  allTags.forEach(t=>{const g=slotOf(t);g.stockTags++;g.stockWt+=n(t.netWeight??(n(t.grossWeight)-n(t.lessWeight)));});
+  allChits.forEach(c=>{slotOf(c).chits++;});
+  allOrders.forEach(o=>{slotOf(o).orders++;});
+  const rows=[...byBr.values()];
+  const totToday=rows.reduce((a,x)=>a+x.todayAmt,0);
+  const totSales=rows.reduce((a,x)=>a+x.salesAmt,0);
+  const totCol=rows.reduce((a,x)=>a+x.collected,0);
+  const totStockWt=rows.reduce((a,x)=>a+x.stockWt,0);
+  const recentFeed=[
+    ...allSales.map(s=>({when:s.when||s.createdAt||'',br:typeof window.glRecordBranchLabel==='function'?window.glRecordBranchLabel(s):'HO',type:'Sale Bill',ref:s.documentNo||s.product||'Sale',amt:n(s.amount)})),
+    ...allPays.map(p=>({when:p.when||p.date||p.createdAt||'',br:typeof window.glRecordBranchLabel==='function'?window.glRecordBranchLabel(p):'HO',type:p.kind||'Receipt',ref:p.method||'Cash',amt:accountPaymentValue(p)})),
+    ...allTransfers.map(t=>({when:t.date||t.createdAt||'',br:t.fromBranchName+' → '+t.toBranchName,type:'Branch Transfer ('+t.status+')',ref:t.transferNo||'',amt:0,wt:t.totalWt}))
+  ].sort((a,b)=>String(b.when).localeCompare(String(a.when))).slice(0,8);
+  const lim=typeof window.glBranchLimit==='function'?window.glBranchLimit():brs.length;
+  return '<section class="panel" style="border-top:3px solid #b88728">'
+    +'<div class="erp-panel-heading" style="flex-wrap:wrap;gap:6px"><div><h2 style="margin:0">🏛️ Head Office · Multi-Branch Consolidated Overview</h2><small class="muted">Live branch-by-branch sales, collections, stock &amp; cross-branch transactions ('+brs.length+' of '+lim+' branches active)</small></div>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap">'
+    +(inTransit.length?'<button type="button" class="primary" onclick="if(window.rvStockOpen)rvStockOpen(\'branch-transfer\')">🚚 '+inTransit.length+' In-Transit Transfer'+(inTransit.length>1?'s':'')+'</button>':'')
+    +'<button type="button" onclick="if(window.rgaOpenSetting){go(\'Settings\');rgaOpenSetting(\'Branch\',\'Branch\')}">⚙ Manage Branches</button></div></div>'
+    +'<div class="rga-kpis" style="margin-top:10px">'
+    +'<div class="rga-kpi"><small>ACTIVE BRANCHES</small><b>'+brs.length+' / '+lim+'</b></div>'
+    +'<div class="rga-kpi"><small>TODAY ALL-BRANCH SALES</small><b>'+rateMoney(totToday)+'</b></div>'
+    +'<div class="rga-kpi"><small>CONSOLIDATED REVENUE</small><b>'+rateMoney(totSales)+'</b></div>'
+    +'<div class="rga-kpi"><small>ALL-BRANCH STOCK WT</small><b>'+fmt(totStockWt)+' g ('+allTags.length+' tags)</b></div>'
+    +'</div>'
+    +'<div class="table" style="margin-top:8px"><table><thead><tr><th>Branch</th><th>Today Sales</th><th>Bills</th><th>Sold Net Wt</th><th>Total Sales ₹</th><th>Collected ₹</th><th>Stock (Tags / Wt)</th><th>Chits / Orders</th><th>Action</th></tr></thead><tbody>'
+    +rows.map(g=>'<tr><td><b>'+esc(g.br.name)+'</b> '+(g.br.code?'<small class="muted">('+esc(g.br.code)+')</small>':'')+(g.br.isHeadOffice?' <span class="pill">HO</span>':'')+'</td><td>'+rateMoney(g.todayAmt)+'</td><td>'+g.bills+'</td><td>'+fmt(g.netWt)+' g</td><td><b>'+rateMoney(g.salesAmt)+'</b></td><td>'+rateMoney(g.collected)+'</td><td>'+g.stockTags+' ('+fmt(g.stockWt)+' g)</td><td>'+g.chits+' / '+g.orders+'</td><td>'+(mbCfg.hoSwitch!==false?'<button type="button" onclick="glSetActiveBranch(\''+esc(g.br.id)+'\')">Open →</button>':'—')+'</td></tr>').join('')
+    +'</tbody></table></div>'
+    +(recentFeed.length?'<div style="margin-top:10px"><div style="font-size:11.5px;font-weight:750;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Latest Cross-Branch Transactions</div><div class="table"><table><thead><tr><th>Date</th><th>Branch</th><th>Type</th><th>Reference</th><th>Value / Weight</th></tr></thead><tbody>'
+      +recentFeed.map(x=>'<tr><td>'+esc(String(x.when).slice(0,10)||'—')+'</td><td><span class="pill">'+esc(x.br)+'</span></td><td><b>'+esc(x.type)+'</b></td><td>'+esc(x.ref)+'</td><td>'+(x.amt?rateMoney(x.amt):(x.wt?fmt(x.wt)+' g':'—'))+'</td></tr>').join('')
+      +'</tbody></table></div></div>':'')
+    +'</section>';
+}
 function erpDashboardOverview(){
-  const retail=workspaceMode==='retail',type=retail?'customer':'party',accounts=retail?db.customers:db.parties,sales=db.sales.filter(x=>ownerType(x)===type),payments=db.payments.filter(x=>ownerType(x)===type),sum=(rows,fn)=>rows.reduce((total,row)=>total+n(fn(row)),0),grams=v=>fmt(v)+' g',money=rateMoney;
+  const retail=workspaceMode==='retail',type=retail?'customer':'party';
+  const brF=(arr,k)=>retail&&typeof window.glFilterByBranch==='function'?window.glFilterByBranch(arr,k):arr;
+  const accounts=brF(retail?db.customers:db.parties,'customer');
+  const sales=brF(db.sales.filter(x=>ownerType(x)===type));
+  const payments=brF(db.payments.filter(x=>ownerType(x)===type));
+  const sum=(rows,fn)=>rows.reduce((total,row)=>total+n(fn(row)),0),grams=v=>fmt(v)+' g',money=rateMoney;
   const receipts=payments.filter(x=>!retail||!(['return','metal'].includes(x.retailKind))),collected=sum(sales,saleCollectionValue)+sum(receipts,accountPaymentValue),goldBalance=sum(accounts,x=>bal(x.id,type)),hallmarkPaid=sum(payments,v2PartyAmountPayment),hallmark=sum(sales,v2HallmarkAmount),collectionFor=method=>sum(sales,x=>v2CollectionByMethod(x,method))+sum(receipts,x=>(x.method||x.kind||'Cash')===method?accountPaymentValue(x):0);
+  const activeBr=retail&&typeof window.glActiveBranchObj==='function'?window.glActiveBranchObj():null;
+  const scopeTag=activeBr?esc(activeBr.name)+(activeBr.code?' ('+esc(activeBr.code)+')':''):'All records';
   const financial=retail?[
     ['Purchase value',money(sum(sales,v2SalePurchase)),'Summary'],['Payments collected',money(collected),'Payments'],['Pending balance',money(goldBalance),'Summary','erp-metric-balance'],['Old gold credit',money(sum(sales,x=>x.exchangeAmount)),'Ledger'],['Opening balances',money(sum(accounts,x=>accountOpening(x,type))),'Ledger'],['Registered customers',accounts.length,'Register']
   ]:[['Pure gold payable',grams(sum(sales,accountSaleValue)),'Summary'],['Gold credited',grams(sum(payments,accountPaymentValue)),'Payments'],['Gold balance',grams(goldBalance),'Ledger','erp-metric-balance'],['Hallmark charged',money(hallmark),'Summary'],['Hallmark paid',money(hallmarkPaid),'Payments'],['Hallmark balance',money(sum(accounts,x=>v2PartyAmountCurrent(x.id))),'Ledger','erp-metric-balance']];
   const activity=retail?[
-    ['Sales invoices',sales.length,'Sales Entry'],['Gold sold',grams(sum(sales,x=>x.weight)),'Summary'],['Pieces sold',sum(sales,x=>x.pieces),'Summary'],['Old gold received',grams(sum(sales,v2OldGoldWeight)),'Ledger'],['Cash received',money(collectionFor('Cash')),'Payments'],['Cheque received',money(collectionFor('Cheque')),'Payments'],['GPay received',money(collectionFor('GPay')),'Payments'],['Receipt entries',receipts.length+sales.filter(x=>saleCollectionValue(x)>0).length,'Payments']
+    ['Sales invoices',sales.length,'Sales Entry'],['Gold sold',grams(sum(sales,x=>x.weight)),'Summary'],['Pieces sold',sum(sales,x=>x.pieces),'Summary'],['Old gold received',grams(sum(sales,x=>v2OldGoldWeight(x))),'Ledger'],['Cash received',money(collectionFor('Cash')),'Payments'],['Cheque received',money(collectionFor('Cheque')),'Payments'],['GPay received',money(collectionFor('GPay')),'Payments'],['Receipt entries',receipts.length+sales.filter(x=>saleCollectionValue(x)>0).length,'Payments']
   ]:[['Sales entries',sales.length,'Sales Entry'],['Gold taken',grams(sum(sales,x=>x.weight)),'Summary'],['Pieces sold',sum(sales,x=>x.pieces),'Summary'],['Payment entries',payments.length,'Payments'],['Metal received',grams(sum(payments,x=>x.kind!=='Cash'?x.weight:0)),'Payments'],['Cash for gold',money(sum(payments,x=>x.kind==='Cash'&&x.cashPurpose!=='hallmark'?x.amount:0)),'Payments'],['Hallmark received',money(hallmarkPaid),'Payments'],['Registered parties',accounts.length,'Register']];
   const actions=[[retail?'Customer register':'Party register','Contact and opening balance','Register','people'],['Sales entry',retail?'Create a customer invoice':'Record gold and hallmark','Sales Entry','sale'],[retail?'Customer payment':'Party payment','Record a receipt','Payments','payment'],['Ledger & reports','Complete transaction history','Ledger','ledger']];
-  return '<section class="panel erp-financial-panel"><div class="erp-panel-heading"><h2>'+(retail?'Business balances':'Gold & hallmark balances')+'</h2><span class="erp-period-tag">All records</span></div><div class="erp-financial-grid">'+financial.map(x=>erpMetric(...x)).join('')+'</div></section><div class="erp-dashboard-lower"><section class="panel erp-activity-panel"><div class="erp-panel-heading"><h2>Sales & receipts</h2><button type="button" class="erp-period-tag" onclick="go(\'Summary\')">View summary '+erpIcon('arrow')+'</button></div><div class="erp-activity-grid">'+activity.map(x=>erpMetric(...x)).join('')+'</div></section><section class="panel erp-workspace-hub"><div class="erp-panel-heading"><h2>Workspace actions</h2></div><div class="erp-hub-actions">'+actions.map(([label,detail,target,icon])=>'<button type="button" onclick="go(\''+target+'\')"><span class="erp-hub-icon">'+erpIcon(icon)+'</span><span><b>'+label+'</b><small>'+detail+'</small></span>'+erpIcon('arrow')+'</button>').join('')+'</div></section></div>';
+  return erpMultiBranchDashboardHtml()+'<section class="panel erp-financial-panel"><div class="erp-panel-heading"><h2>'+(retail?'Business balances':'Gold & hallmark balances')+'</h2><span class="erp-period-tag">'+scopeTag+'</span></div><div class="erp-financial-grid">'+financial.map(x=>erpMetric(...x)).join('')+'</div></section><div class="erp-dashboard-lower"><section class="panel erp-activity-panel"><div class="erp-panel-heading"><h2>Sales & receipts</h2><button type="button" class="erp-period-tag" onclick="go(\'Summary\')">View summary '+erpIcon('arrow')+'</button></div><div class="erp-activity-grid">'+activity.map(x=>erpMetric(...x)).join('')+'</div></section><section class="panel erp-workspace-hub"><div class="erp-panel-heading"><h2>Workspace actions</h2></div><div class="erp-hub-actions">'+actions.map(([label,detail,target,icon])=>'<button type="button" onclick="go(\''+target+'\')"><span class="erp-hub-icon">'+erpIcon(icon)+'</span><span><b>'+label+'</b><small>'+detail+'</small></span>'+erpIcon('arrow')+'</button>').join('')+'</div></section></div>';
 }
 const erpPreviousDashboard=window.dash;
 window.dash=function(){const source=erpPreviousDashboard(),start=source.indexOf('<div class="cards">'),recent=source.indexOf('<section class="panel"><h2>Recent ');if(start<0||recent<0)return source;let html=source.slice(0,start)+erpDashboardOverview()+source.slice(recent);return html.replace('<section class="panel hint"><b>Balance guide</b>', '<section class="panel hint erp-balance-guide"><b>Balance guide</b>');};
 function erpDecorate(){
-  if(!session){document.body.classList.add('gl-auth-active');document.getElementById('erpSideSearch')?.remove();document.getElementById('erpSideCaption')?.remove();document.getElementById('erpSideMode')?.remove();document.getElementById('erpWorkbar')?.remove();document.getElementById('nav')?.querySelectorAll(':scope>button:not(.active)')?.forEach(b=>b.remove());return;}document.body.classList.remove('gl-auth-active');document.body.dataset.erp='true';document.body.dataset.erpPage=page;document.body.dataset.erpMode=workspaceMode;const brand=document.querySelector('.brand');const crestSvg=window.glBrandLogoSvg||'<svg class="gl-brand-crest-svg" width="34" height="34" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="glRoyalGold" x1="15" y1="10" x2="105" y2="110" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FCE79C"/><stop offset="45%" stop-color="#D4AF37"/><stop offset="100%" stop-color="#9A711C"/></linearGradient></defs><circle cx="60" cy="60" r="54" stroke="url(#glRoyalGold)" stroke-width="2.2" stroke-dasharray="4 2" opacity="0.55"/><polygon points="60,8 96,23 111,60 96,97 60,112 24,97 9,60 24,23" stroke="url(#glRoyalGold)" stroke-width="2.5" fill="none"/><path d="M60 20L78 35L60 66L42 35L60 20Z" fill="url(#glRoyalGold)"/><path d="M42 35H78M60 20L51 35L60 66L69 35L60 20Z" stroke="#10231B" stroke-width="1.6"/><path d="M58 72C42 72 26 60 24 42C39 43 52 54 58 72Z" fill="url(#glRoyalGold)"/><path d="M62 72C78 72 94 60 96 42C81 43 68 54 62 72Z" fill="url(#glRoyalGold)"/><path d="M58 88C43 87 31 79 27 65C40 67 51 75 58 88Z" fill="url(#glRoyalGold)" opacity="0.88"/><path d="M62 88C77 87 89 79 93 65C80 67 69 75 62 88Z" fill="url(#glRoyalGold)" opacity="0.88"/><path d="M60 66V98" stroke="url(#glRoyalGold)" stroke-width="3" stroke-linecap="round"/><circle cx="60" cy="101" r="3" fill="#FCE79C"/></svg>';if(brand&&!brand.querySelector('.gl-brand-crest-svg'))brand.innerHTML='<span class="erp-brand-mark" aria-hidden="true">'+crestSvg+'</span><span class="erp-brand-name">Goldleaf<small>JEWELLERY ERP</small></span><button type="button" class="erp-drawer-close" onclick="erpToggleSidebar(false)" aria-label="Close menu">✕</button>';const name=brand?.querySelector('.erp-brand-mark')?.nextElementSibling;name?.classList.add('erp-brand-name');erpBuildShell();erpRefreshDialogState();erpSyncGSTButton();}
+  if(!session){document.body.classList.add('gl-auth-active');document.getElementById('erpSideSearch')?.remove();document.getElementById('erpSideCaption')?.remove();document.getElementById('erpSideMode')?.remove();document.getElementById('erpWorkbar')?.remove();document.getElementById('nav')?.querySelectorAll(':scope>button:not(.active)')?.forEach(b=>b.remove());return;}document.body.classList.remove('gl-auth-active');document.body.dataset.erp='true';document.body.dataset.erpPage=page;document.body.dataset.erpMode=workspaceMode;const brand=document.querySelector('.brand');const crestSvg=window.glBrandLogoSvg||'<svg class="gl-brand-crest-svg" width="34" height="34" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="glRoyalGold" x1="15" y1="10" x2="105" y2="110" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FCE79C"/><stop offset="45%" stop-color="#D4AF37"/><stop offset="100%" stop-color="#9A711C"/></linearGradient></defs><circle cx="60" cy="60" r="54" stroke="url(#glRoyalGold)" stroke-width="2.2" stroke-dasharray="4 2" opacity="0.55"/><polygon points="60,8 96,23 111,60 96,97 60,112 24,97 9,60 24,23" stroke="url(#glRoyalGold)" stroke-width="2.5" fill="none"/><path d="M60 20L78 35L60 66L42 35L60 20Z" fill="url(#glRoyalGold)"/><path d="M42 35H78M60 20L51 35L60 66L69 35L60 20Z" stroke="#10231B" stroke-width="1.6"/><path d="M58 72C42 72 26 60 24 42C39 43 52 54 58 72Z" fill="url(#glRoyalGold)"/><path d="M62 72C78 72 94 60 96 42C81 43 68 54 62 72Z" fill="url(#glRoyalGold)"/><path d="M58 88C43 87 31 79 27 65C40 67 51 75 58 88Z" fill="url(#glRoyalGold)" opacity="0.88"/><path d="M62 88C77 87 89 79 93 65C80 67 69 75 62 88Z" fill="url(#glRoyalGold)" opacity="0.88"/><path d="M60 66V98" stroke="url(#glRoyalGold)" stroke-width="3" stroke-linecap="round"/><circle cx="60" cy="101" r="3" fill="#FCE79C"/></svg>';if(brand&&!brand.querySelector('.gl-brand-crest-svg'))brand.innerHTML='<span class="erp-brand-mark" aria-hidden="true">'+crestSvg+'</span><span class="erp-brand-name">Goldleaf<small>JEWELLERY ERP</small></span><button type="button" class="erp-drawer-close" onclick="erpToggleSidebar(false)" aria-label="Close menu">✕</button>';const name=brand?.querySelector('.erp-brand-mark')?.nextElementSibling;name?.classList.add('erp-brand-name');erpBuildShell();erpApplyModuleEntitlements();erpRefreshDialogState();erpSyncGSTButton();}
 const erpPreviousRender=window.render;
 window.render=function(){const result=erpPreviousRender();erpDecorate();if(typeof window.glTranslateApp==='function')window.glTranslateApp();return result;};
 const erpApplyWorkspaceMode=window.setWorkspaceMode;

@@ -146,7 +146,8 @@
 
   const docs = (t) => {
     if (typeof rcEnsure === 'function') rcEnsure();
-    return (db.retailDocuments || []).filter(d => d && (d.kind === t || d.type === t));
+    const list = (db.retailDocuments || []).filter(d => d && (d.kind === t || d.type === t));
+    return typeof window.glFilterByBranch === 'function' ? window.glFilterByBranch(list, t) : list;
   };
   const saveDoc = (t, d) => {
     if (window.rcSaveDoc) return window.rcSaveDoc(t, d);
@@ -1582,6 +1583,9 @@
     return [{ id: 'branch-main', kind: 'retail-branch', name: (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || 'Main Branch', code: 'HO-01', isHeadOffice: true, status: 'Active', city: '', state: 'Tamil Nadu', stateCode: '33', _virtual: true }];
   };
   window.glBranchLimit = function() {
+    if (typeof window.glShopMultiBranchConfig === 'function') {
+      return window.glShopMultiBranchConfig().branchLimit || 1;
+    }
     const ctxLim = Number(typeof goldleafContext !== 'undefined' ? (goldleafContext?.branch_limit || goldleafContext?.shop_meta?.branch_limit) : 0);
     if (ctxLim > 0) return ctxLim;
     try {
@@ -1590,18 +1594,33 @@
       const lim = Number(map?.[sid]?.branchLimit || map?.[sid]?.branch_limit || 0);
       if (lim > 0) return lim;
     } catch (_) {}
-    return 5;
+    return 2;
   };
   window.glActiveBranchId = sessionStorage.getItem('goldleaf-active-branch') || '__ALL__';
   window.glActiveBranchObj = function() {
-    if (!window.glActiveBranchId || window.glActiveBranchId === '__ALL__') return null;
-    return window.glBranches().find(b => b.id === window.glActiveBranchId) || null;
+    const effId = typeof window.glEffectiveActiveBranchId === 'function' ? window.glEffectiveActiveBranchId() : window.glActiveBranchId;
+    if (!effId || effId === '__ALL__') return null;
+    return window.glBranches().find(b => b.id === effId) || null;
   };
   window.glSetActiveBranch = function(branchId) {
+    if (typeof window.glShopHasFeature === 'function' && !window.glShopHasFeature('multi_branch')) {
+      window.glActiveBranchId = '__ALL__';
+      sessionStorage.setItem('goldleaf-active-branch', '__ALL__');
+      return;
+    }
+    const locked = typeof window.glGetLockedStaffBranch === 'function' ? window.glGetLockedStaffBranch() : null;
+    if (locked && branchId !== locked.id) {
+      if (typeof say === 'function') say('Your login is restricted to branch: ' + locked.name + '.');
+      window.glActiveBranchId = locked.id;
+      sessionStorage.setItem('goldleaf-active-branch', locked.id);
+      render();
+      return;
+    }
+    window.glIndexExistingRecordIds?.();
     window.glActiveBranchId = branchId || '__ALL__';
     sessionStorage.setItem('goldleaf-active-branch', window.glActiveBranchId);
     const b = window.glActiveBranchObj();
-    if (typeof say === 'function') say(b ? 'Switched branch to ' + b.name + ' (' + (b.code || 'BR') + ')' : 'Viewing All Branches (Consolidated)');
+    if (typeof say === 'function') say(b ? 'Switched branch to ' + b.name + ' (' + (b.code || 'BR') + ') · Separate branch data active' : 'Switched to Head Office · All Branches Consolidated View');
     render();
   };
   window.glOpenAnnouncements = function() {
@@ -1635,7 +1654,10 @@
       if (f.elements.estimateBottomText) next.estimateBottomText = f.estimateBottomText.value.trim();
       if (f.elements.considerReceiptInClosing) next.considerReceiptInClosing = !!f.considerReceiptInClosing.checked;
       if (f.elements.considerReceiptInOpening) next.considerReceiptInOpening = !!f.considerReceiptInOpening.checked;
-      if (f.elements.showDiamondRateHeader) next.showDiamondRateHeader = !!f.showDiamondRateHeader.checked;
+      if (f.elements.show24kHeader) { next.show24kHeader = !!f.show24kHeader.checked; next.headerRatesCustomized = true; }
+      if (f.elements.show22kHeader) { next.show22kHeader = !!f.show22kHeader.checked; next.headerRatesCustomized = true; }
+      if (f.elements.showSilverHeader) { next.showSilverHeader = !!f.showSilverHeader.checked; next.headerRatesCustomized = true; }
+      if (f.elements.showDiamondRateHeader) { next.showDiamondRateHeader = !!f.showDiamondRateHeader.checked; next.headerRatesCustomized = true; }
       if (f.elements.allowFeedbackBillDownload) next.allowFeedbackBillDownload = !!f.allowFeedbackBillDownload.checked;
       if (f.elements.enableChitAutoPay) next.enableChitAutoPay = !!f.enableChitAutoPay.checked;
       if (f.elements.refMandatoryReceipt) next.refMandatoryReceipt = !!f.refMandatoryReceipt.checked;
@@ -1664,6 +1686,9 @@
     const old = editId ? existing.find(b => b.id === editId) : null;
     const hist = Array.isArray(old?.history) ? old.history.slice(0, 20) : [];
     hist.unshift({ at: new Date().toISOString(), by: session?.user?.email || 'owner', action: old ? 'Updated Branch' : 'Created Branch' });
+    const mbCfg = typeof window.glShopMultiBranchConfig === 'function' ? window.glShopMultiBranchConfig() : { usersPerBranch: 2 };
+    const maxUsersCap = Math.max(1, Number(mbCfg.usersPerBranch) || 2);
+    const branchMaxUsers = Math.min(maxUsersCap, Math.max(1, Number(v.maxUsers) || maxUsersCap));
     saveDoc('retail-branch', Object.assign({}, old || {}, {
       id: editId || undefined, name, code,
       gstin: String(v.gstin || '').trim().toUpperCase(),
@@ -1675,6 +1700,7 @@
       stateCode: String(v.stateCode || '33').trim(),
       pincode: String(v.pincode || '').trim(),
       invoicePrefix: String(v.invoicePrefix || code).trim().toUpperCase(),
+      maxUsers: branchMaxUsers,
       description: String(v.description || '').trim(),
       isHeadOffice: !!f.elements.isHeadOffice?.checked,
       status: v.status || 'Active',
@@ -1750,10 +1776,15 @@
         + '<label class="rco-field"><span>Global Lock Date</span><input name="lockDate" type="date" value="' + esc(cfg.lockDate || '') + '"></label>'
         + '<label class="rco-field"><span>Auto Lock Schedule Time</span><input name="autoLockTime" type="time" value="' + esc(cfg.autoLockTime || '') + '"></label>'
         + '<label class="rco-field wide"><span>Default Estimation Bottom Margin Text</span><input name="estimateBottomText" value="' + esc(cfg.estimateBottomText || '') + '" placeholder="e.g. Valid for today only · Subject to metal rate change"></label>'
+        + '<div class="rco-field wide" style="padding:10px 12px;border:1px solid var(--line,#e2dccf);border-radius:10px;background:var(--paper,#faf8f3)"><span style="font-weight:750;margin-bottom:6px;display:block">📊 Top Header Rate Display (Desktop &amp; Mobile)</span><div class="rco-check-row">'
+        + '<label><input name="show24kHeader" type="checkbox" ' + ((cfg.headerRatesCustomized ? cfg.show24kHeader : true) ? 'checked' : '') + '> Show 24K Gold Rate</label>'
+        + '<label><input name="show22kHeader" type="checkbox" ' + ((cfg.headerRatesCustomized ? cfg.show22kHeader : true) ? 'checked' : '') + '> Show 22K Gold Rate</label>'
+        + '<label><input name="showSilverHeader" type="checkbox" ' + ((cfg.headerRatesCustomized ? cfg.showSilverHeader : true) ? 'checked' : '') + '> Show Silver Rate</label>'
+        + '<label><input name="showDiamondRateHeader" type="checkbox" ' + (cfg.showDiamondRateHeader ? 'checked' : '') + '> Show Diamond Rate</label>'
+        + '</div><small class="muted">Exactly the rates checked here are displayed in the top bar on both desktop &amp; mobile.</small></div>'
         + '<div class="rco-field wide"><div class="rco-check-row">'
         + '<label><input name="considerReceiptInClosing" type="checkbox" ' + (cfg.considerReceiptInClosing ? 'checked' : '') + '> Consider Receipt Voucher in closing stock avg rate</label>'
         + '<label><input name="considerReceiptInOpening" type="checkbox" ' + (cfg.considerReceiptInOpening ? 'checked' : '') + '> Consider Receipt Voucher in opening stock avg rate</label>'
-        + '<label><input name="showDiamondRateHeader" type="checkbox" ' + (cfg.showDiamondRateHeader ? 'checked' : '') + '> Show Diamond Rate in Header</label>'
         + '<label><input name="allowFeedbackBillDownload" type="checkbox" ' + (cfg.allowFeedbackBillDownload ? 'checked' : '') + '> Allow customer bill download from feedback link</label>'
         + '<label><input name="enableChitAutoPay" type="checkbox" ' + (cfg.enableChitAutoPay ? 'checked' : '') + '> Enable Chit Auto Pay</label>'
         + '<label><input name="refMandatoryReceipt" type="checkbox" ' + (cfg.refMandatoryReceipt ? 'checked' : '') + '> Receipt Voucher: Reference mandatory</label>'
@@ -1905,101 +1936,127 @@
     if (more) more.querySelectorAll('[data-rga-nav]').forEach(b => b.remove());
     if (!session || !goldleafContext?.has_access || workspaceMode !== 'retail') return;
 
-    const anchor = nav.querySelector('[data-rco-sidebar="Suppliers"]') || nav.querySelector('[data-rc-sidebar="Products"]') || nav.firstElementChild;
-    const activeAccounts = isAccountsPage();
-    if (activeAccounts && !rgaState._visitedAccounts) { rgaState.sidebarOpen = true; rgaState._visitedAccounts = true; }
-    if (!activeAccounts) rgaState._visitedAccounts = false;
+    const accountsEnabled = typeof window.glShopHasFeature !== 'function' || window.glShopHasFeature('accounts');
+    if (accountsEnabled) {
+      const anchor = nav.querySelector('[data-rco-sidebar="Suppliers"]') || nav.querySelector('[data-rc-sidebar="Products"]') || nav.firstElementChild;
+      const activeAccounts = isAccountsPage();
+      if (activeAccounts && !rgaState._visitedAccounts) { rgaState.sidebarOpen = true; rgaState._visitedAccounts = true; }
+      if (!activeAccounts) rgaState._visitedAccounts = false;
 
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.dataset.rgaSidebar = 'Parent Group';
-    btn.setAttribute('aria-label', 'Accounts');
-    btn.setAttribute('aria-expanded', String(!!rgaState.sidebarOpen));
-    btn.title = 'Accounts';
-    btn.classList.toggle('active', activeAccounts);
-    if (activeAccounts) btn.setAttribute('aria-current', 'page');
-    btn.onclick = () => {
-      if (activeAccounts) {
-        rgaState.sidebarOpen = !rgaState.sidebarOpen;
-        rgaNavigation();
-      } else {
-        rgaState.sidebarOpen = true;
-        window.rgaOpen(rgaState.mainTab || 'Ledger');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.rgaSidebar = 'Parent Group';
+      btn.setAttribute('aria-label', 'Accounts');
+      btn.setAttribute('aria-expanded', String(!!rgaState.sidebarOpen));
+      btn.title = 'Accounts';
+      btn.classList.toggle('active', activeAccounts);
+      if (activeAccounts) btn.setAttribute('aria-current', 'page');
+      btn.onclick = () => {
+        if (activeAccounts) {
+          rgaState.sidebarOpen = !rgaState.sidebarOpen;
+          rgaNavigation();
+        } else {
+          rgaState.sidebarOpen = true;
+          window.rgaOpen(rgaState.mainTab || 'Ledger');
+        }
+      };
+      btn.innerHTML = '<span class="nav-icon">' + erpIcon('ledger') + '</span><span class="erp-nav-label" style="display:flex;align-items:center;justify-content:space-between;width:100%"><span>Accounts</span><small style="opacity:.75;font-size:10px">' + (rgaState.sidebarOpen ? '▾' : '▸') + '</small></span>';
+
+      const frag = document.createDocumentFragment();
+      frag.append(btn);
+
+      if (rgaState.sidebarOpen) {
+        const sub = document.createElement('div');
+        sub.className = 'rga-sidebar-sub';
+        sub.dataset.rgaSub = '1';
+        const cur = normalizeTab(rgaState.mainTab);
+        sub.innerHTML = RGA_NAV_SECTIONS.map(sec => '<div class="rga-sidebar-sub-head">' + esc(sec.heading) + '</div>'
+          + sec.items.map(([key, label]) => '<button type="button" class="' + (activeAccounts && cur === key ? 'active' : '') + '" onclick="rgaOpen(\'' + esc(key) + '\')"><span>' + esc(label) + '</span></button>').join('')
+        ).join('');
+        frag.append(sub);
       }
-    };
-    btn.innerHTML = '<span class="nav-icon">' + erpIcon('ledger') + '</span><span class="erp-nav-label" style="display:flex;align-items:center;justify-content:space-between;width:100%"><span>Accounts</span><small style="opacity:.75;font-size:10px">' + (rgaState.sidebarOpen ? '▾' : '▸') + '</small></span>';
 
-    const frag = document.createDocumentFragment();
-    frag.append(btn);
+      if (anchor) anchor.after(frag); else nav.append(frag);
 
-    if (rgaState.sidebarOpen) {
-      const sub = document.createElement('div');
-      sub.className = 'rga-sidebar-sub';
-      sub.dataset.rgaSub = '1';
-      const cur = normalizeTab(rgaState.mainTab);
-      sub.innerHTML = RGA_NAV_SECTIONS.map(sec => '<div class="rga-sidebar-sub-head">' + esc(sec.heading) + '</div>'
-        + sec.items.map(([key, label]) => '<button type="button" class="' + (activeAccounts && cur === key ? 'active' : '') + '" onclick="rgaOpen(\'' + esc(key) + '\')"><span>' + esc(label) + '</span></button>').join('')
-      ).join('');
-      frag.append(sub);
-    }
-
-    if (anchor) anchor.after(frag); else nav.append(frag);
-
-    if (more) {
-      const mb = document.createElement('button'); mb.type = 'button'; mb.dataset.rgaNav = 'Parent Group';
-      mb.textContent = 'Accounts';
-      mb.onclick = () => { more.classList.remove('open'); window.rgaOpen('Ledger'); };
-      more.append(mb);
+      if (more) {
+        const mb = document.createElement('button'); mb.type = 'button'; mb.dataset.rgaNav = 'Parent Group';
+        mb.textContent = 'Accounts';
+        mb.onclick = () => { more.classList.remove('open'); window.rgaOpen('Ledger'); };
+        more.append(mb);
+      }
     }
     const barRight = document.querySelector('#erpWorkbar .erp-bar-right');
     if (barRight) {
-      let brSel = document.getElementById('glBranchSwitcher');
-      const brs = window.glBranches().filter(b => (b.status || 'Active') !== 'Inactive');
-      const brHtml = '<option value="__ALL__">🏢 All Branches</option>' + brs.map(b => '<option value="' + esc(b.id) + '" ' + (window.glActiveBranchId === b.id ? 'selected' : '') + '>🏢 ' + esc(b.name) + (b.code ? ' (' + esc(b.code) + ')' : '') + '</option>').join('');
-      if (!brSel) {
-        brSel = document.createElement('select');
-        brSel.id = 'glBranchSwitcher';
-        brSel.title = 'Active Branch Switcher';
-        brSel.style.cssText = 'width:auto;height:30px;min-height:30px;max-width:132px;padding:2px 7px;border-radius:8px;border:1px solid var(--line,#ddd);background:var(--white,#fff);color:var(--ink,#222);font-size:11px;font-weight:650;flex:0 0 auto';
-        brSel.onchange = function() { window.glSetActiveBranch(this.value); };
-        barRight.prepend(brSel);
-      }
-      if (brSel.innerHTML !== brHtml) brSel.innerHTML = brHtml;
-      brSel.value = window.glActiveBranchId || '__ALL__';
-      // Mirror branch switcher inside mobile slide-out drawer for phones / Android APK
-      const sideEl = document.querySelector('aside.side');
-      if (sideEl) {
-        let sideBrWrap = document.getElementById('glSideBranchWrap');
-        if (!sideBrWrap) {
-          sideBrWrap = document.createElement('div');
-          sideBrWrap.id = 'glSideBranchWrap';
-          sideBrWrap.style.cssText = 'margin:0 2px 10px;display:none';
-          const sideAnchor = document.getElementById('erpSideMode') || document.getElementById('erpSideCaption') || sideEl.querySelector('.brand');
-          if (sideAnchor) sideAnchor.after(sideBrWrap);
-          else sideEl.prepend(sideBrWrap);
+      const mbEnabled = typeof window.glShopHasFeature === 'function' ? window.glShopHasFeature('multi_branch') : false;
+      const mbCfg = typeof window.glShopMultiBranchConfig === 'function' ? window.glShopMultiBranchConfig() : { hoSwitch: true };
+      const lockedBr = mbEnabled && typeof window.glGetLockedStaffBranch === 'function' ? window.glGetLockedStaffBranch() : null;
+      const effBrId = mbEnabled ? (lockedBr ? lockedBr.id : (window.glActiveBranchId || '__ALL__')) : '__ALL__';
+      if (!mbEnabled) {
+        window.glActiveBranchId = '__ALL__';
+        document.getElementById('glBranchSwitcher')?.remove();
+        document.getElementById('glSideBranchWrap')?.remove();
+      } else {
+        let brSel = document.getElementById('glBranchSwitcher');
+        const brs = window.glBranches().filter(b => (b.status || 'Active') !== 'Inactive');
+        const brHtml = lockedBr
+          ? '<option value="' + esc(lockedBr.id) + '" selected>🔒 ' + esc(lockedBr.name) + (lockedBr.code ? ' (' + esc(lockedBr.code) + ')' : '') + '</option>'
+          : '<option value="__ALL__">🏛️ Head Office · All Branches</option>' + (mbCfg.hoSwitch !== false ? brs.map(b => '<option value="' + esc(b.id) + '" ' + (effBrId === b.id ? 'selected' : '') + '>' + (b.isHeadOffice ? '🏛️ ' : '🏢 ') + esc(b.name) + (b.code ? ' (' + esc(b.code) + ')' : '') + '</option>').join('') : '');
+        if (!brSel) {
+          brSel = document.createElement('select');
+          brSel.id = 'glBranchSwitcher';
+          brSel.title = 'Active Branch Switcher';
+          brSel.style.cssText = 'width:auto;height:30px;min-height:30px;max-width:155px;padding:2px 7px;border-radius:8px;border:1px solid var(--line,#ddd);background:var(--white,#fff);color:var(--ink,#222);font-size:11px;font-weight:650;flex:0 0 auto';
+          brSel.onchange = function() { window.glSetActiveBranch(this.value); };
+          barRight.prepend(brSel);
         }
-        let sideBrSel = document.getElementById('glSideBranchSwitcher');
-        if (!sideBrSel) {
-          sideBrWrap.innerHTML = '<label style="display:grid;gap:3px;font-size:10px;font-weight:750;letter-spacing:.6px;color:var(--muted,#7a705e)">ACTIVE BRANCH<select id="glSideBranchSwitcher" style="width:100%;height:36px;min-height:36px;padding:4px 8px;border-radius:9px;border:1px solid var(--line,#dfd5c3);background:var(--white,#fff);color:var(--ink,#222);font-size:12.5px;font-weight:650"></select></label>';
-          sideBrSel = document.getElementById('glSideBranchSwitcher');
-          if (sideBrSel) sideBrSel.onchange = function() { window.glSetActiveBranch(this.value); };
+        brSel.disabled = !!lockedBr;
+        if (brSel.innerHTML !== brHtml) brSel.innerHTML = brHtml;
+        brSel.value = effBrId;
+        // Mirror branch switcher inside mobile slide-out drawer for phones / Android APK
+        const sideEl = document.querySelector('aside.side');
+        if (sideEl) {
+          let sideBrWrap = document.getElementById('glSideBranchWrap');
+          if (!sideBrWrap) {
+            sideBrWrap = document.createElement('div');
+            sideBrWrap.id = 'glSideBranchWrap';
+            sideBrWrap.style.cssText = 'margin:0 2px 10px;display:none';
+            const sideAnchor = document.getElementById('erpSideMode') || document.getElementById('erpSideCaption') || sideEl.querySelector('.brand');
+            if (sideAnchor) sideAnchor.after(sideBrWrap);
+            else sideEl.prepend(sideBrWrap);
+          }
+          let sideBrSel = document.getElementById('glSideBranchSwitcher');
+          if (!sideBrSel) {
+            sideBrWrap.innerHTML = '<label style="display:grid;gap:3px;font-size:10px;font-weight:750;letter-spacing:.6px;color:var(--muted,#7a705e)">ACTIVE BRANCH<select id="glSideBranchSwitcher" style="width:100%;height:36px;min-height:36px;padding:4px 8px;border-radius:9px;border:1px solid var(--line,#dfd5c3);background:var(--white,#fff);color:var(--ink,#222);font-size:12.5px;font-weight:650"></select></label>';
+            sideBrSel = document.getElementById('glSideBranchSwitcher');
+            if (sideBrSel) sideBrSel.onchange = function() { window.glSetActiveBranch(this.value); };
+          }
+          if (sideBrSel) {
+            sideBrSel.disabled = !!lockedBr;
+            if (sideBrSel.innerHTML !== brHtml) sideBrSel.innerHTML = brHtml;
+            sideBrSel.value = effBrId;
+          }
         }
-        if (sideBrSel && sideBrSel.innerHTML !== brHtml) sideBrSel.innerHTML = brHtml;
-        if (sideBrSel) sideBrSel.value = window.glActiveBranchId || '__ALL__';
       }
-      let bell = document.getElementById('glAnnBellBtn');
-      if (!bell) {
-        bell = document.createElement('button');
-        bell.id = 'glAnnBellBtn';
-        bell.type = 'button';
-        bell.className = 'erp-icon-button';
-        bell.title = 'Announcements';
-        bell.setAttribute('aria-label', 'Announcements');
-        bell.textContent = '🔔';
-        bell.onclick = () => window.glOpenAnnouncements?.();
-        brSel.after(bell);
+      const annEnabled = typeof window.glShopHasFeature !== 'function' || window.glShopHasFeature('announcements');
+      if (!annEnabled) {
+        document.getElementById('glAnnBellBtn')?.remove();
+      } else {
+        let bell = document.getElementById('glAnnBellBtn');
+        if (!bell) {
+          bell = document.createElement('button');
+          bell.id = 'glAnnBellBtn';
+          bell.type = 'button';
+          bell.className = 'erp-icon-button';
+          bell.title = 'Announcements';
+          bell.setAttribute('aria-label', 'Announcements');
+          bell.textContent = '🔔';
+          bell.onclick = () => window.glOpenAnnouncements?.();
+          const brEl = document.getElementById('glBranchSwitcher');
+          if (brEl) brEl.after(bell); else barRight.prepend(bell);
+        }
       }
     }
+    if (typeof window.erpApplyModuleEntitlements === 'function') window.erpApplyModuleEntitlements();
     if (typeof erpFilterNavigation === 'function') erpFilterNavigation(window.erpNavQuery || '');
   }
 
@@ -2250,11 +2307,16 @@
           + '<label class="rco-field wide"><span>Default Estimation Bottom Margin Text</span><input name="estimateBottomText" value="' + esc(cfg.estimateBottomText || '') + '" placeholder="Printed at the bottom of thermal estimates"></label>'
           + '</div><div class="right" style="margin-top:12px"><button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">Open PDF Bill Templates</button> <button type="submit" class="primary">Save Printer Settings</button></div></form></section>';
       } else if (active === 'Branch') {
+        const mbOn = typeof window.glShopHasFeature === 'function' ? window.glShopHasFeature('multi_branch') : false;
+        const mbCfg = typeof window.glShopMultiBranchConfig === 'function' ? window.glShopMultiBranchConfig() : { branchLimit: 1, usersPerBranch: 2, isolationMode: 'strict', hoDashboard: true, branchTransfer: true };
         const brs = docs('retail-branch');
         const lim = window.glBranchLimit();
         const atLimit = !rgaState.branchEditId && brs.length >= lim;
         const ed = rgaState.branchEditId ? brs.find(b => b.id === rgaState.branchEditId) : null;
-        body = '<section class="panel"><div class="rco-toolbar"><div><h3>🏢 Multi-Branch Management (' + brs.length + ' of ' + lim + ' branches used)</h3><p class="muted">Create &amp; manage showroom branches with separate GSTIN, address, invoice prefix, and branch switcher access.</p></div>'
+        const allUsers = docs('retail-master-item').filter(x => x.masterCat === 'Login Users');
+        body = !mbOn
+          ? '<section class="panel"><h3>🏢 Multi-Branch Access is Disabled</h3><p class="muted">Multi-Branch Access is currently turned OFF by Super Admin. Ask Super Admin to enable <b>Multi-Branch Access</b> under <i>Allowed workspaces &amp; modules</i> to configure branches, user caps, and Head Office overview.</p></section>'
+          : '<section class="panel"><div class="rco-toolbar"><div><h3>🏢 Multi-Branch Management (' + brs.length + ' of ' + lim + ' branches used)</h3><p class="muted">Separate data per branch · Max ' + (mbCfg.usersPerBranch || 2) + ' users/branch · Isolation: <b>' + (mbCfg.isolationMode === 'shared_masters' ? 'Shared Masters' : 'Strict Separate Data') + '</b> · HO Overview: <b>' + (mbCfg.hoDashboard !== false ? 'ON' : 'OFF') + '</b></p></div>'
           + '<span class="pill">' + brs.length + ' / ' + lim + ' Branches</span></div>'
           + (atLimit ? '<p class="hint" style="color:#b45309;font-weight:600">Branch limit reached (' + brs.length + ' of ' + lim + ' used). Contact Super Admin to add more branches.</p>' : '')
           + '<form onsubmit="rgaSaveBranch(event)" class="rco-section-card" style="margin:10px 0 14px"><input type="hidden" name="id" value="' + esc(ed?.id || '') + '"><h3>' + (ed ? 'Edit Branch · ' + esc(ed.name) : 'Create New Branch') + '</h3><div class="rco-grid">'
@@ -2263,6 +2325,7 @@
           + '<label class="rco-field"><span>Branch GSTIN</span><input name="gstin" maxlength="15" placeholder="33XXXXX0000X1Z5" value="' + esc(ed?.gstin || '') + '"></label>'
           + '<label class="rco-field"><span>Phone</span><input name="phone" value="' + esc(ed?.phone || '') + '"></label>'
           + '<label class="rco-field"><span>Invoice Prefix</span><input name="invoicePrefix" placeholder="e.g. MDU-" value="' + esc(ed?.invoicePrefix || '') + '"></label>'
+          + '<label class="rco-field"><span>Max Users Allowed (Cap: ' + (mbCfg.usersPerBranch || 2) + ')</span><input name="maxUsers" type="number" min="1" max="' + (mbCfg.usersPerBranch || 2) + '" value="' + esc(ed?.maxUsers || mbCfg.usersPerBranch || 2) + '"></label>'
           + '<label class="rco-field"><span>Address Line 1</span><input name="address1" value="' + esc(ed?.address1 || '') + '"></label>'
           + '<label class="rco-field"><span>Address Line 2</span><input name="address2" value="' + esc(ed?.address2 || '') + '"></label>'
           + '<label class="rco-field"><span>City</span><input name="city" value="' + esc(ed?.city || '') + '"></label>'
@@ -2270,15 +2333,18 @@
           + '<label class="rco-field"><span>State Code</span><input name="stateCode" value="' + esc(ed?.stateCode || '33') + '"></label>'
           + '<label class="rco-field"><span>Pincode</span><input name="pincode" value="' + esc(ed?.pincode || '') + '"></label>'
           + '<label class="rco-field"><span>Status</span><select name="status">' + opts(['Active','Inactive'], ed?.status || 'Active') + '</select></label>'
-          + '<label class="rco-check"><input name="isHeadOffice" type="checkbox" ' + (ed?.isHeadOffice ? 'checked' : '') + '> Head Office (HO)</label>'
+          + '<label class="rco-check"><input name="isHeadOffice" type="checkbox" ' + (ed?.isHeadOffice ? 'checked' : '') + '> Head Office (HO · Sees Consolidated Overview)</label>'
           + '<label class="rco-field wide"><span>Description / Notes</span><input name="description" value="' + esc(ed?.description || '') + '"></label>'
           + '</div><div class="right" style="margin-top:10px">' + (ed ? '<button type="button" onclick="rgaState.branchEditId=\'\';render()">Cancel</button> ' : '') + '<button type="submit" class="primary" ' + (atLimit ? 'disabled' : '') + '>' + (ed ? 'Update Branch' : '＋ Create Branch') + '</button></div></form>'
-          + (brs.length ? table(['Branch Code','Branch Name','City / State','GSTIN','Prefix','Type','Status','Actions'], brs.map(b => [
-            '<b>' + esc(b.code) + '</b>', '<b>' + esc(b.name) + '</b>', esc([b.city, b.state].filter(Boolean).join(', ') || '—'),
-            esc(b.gstin || '—'), esc(b.invoicePrefix || b.code), b.isHeadOffice ? '<span class="pill">HO</span>' : 'Branch',
-            '<span class="rco-badge rco-badge-open">' + esc(b.status || 'Active') + '</span>',
-            '<button type="button" onclick="glSetActiveBranch(\'' + esc(b.id) + '\')">Switch</button> <button type="button" onclick="rgaState.branchEditId=\'' + esc(b.id) + '\';render()">Edit</button> <button type="button" class="rb-delete-btn" onclick="if(confirm(\'Delete branch?\'))rgaDel(\'retail-branch\',\'' + esc(b.id) + '\')">×</button>'
-          ])) : '<p class="empty">No branches configured yet. Create your Head Office or first branch above.</p>')
+          + (brs.length ? table(['Branch Code','Branch Name','City / State','Prefix','Users','Type','Status','Actions'], brs.map(b => {
+            const uCnt = allUsers.filter(u => u.metalType === b.name).length;
+            return [
+              '<b>' + esc(b.code) + '</b>', '<b>' + esc(b.name) + '</b>', esc([b.city, b.state].filter(Boolean).join(', ') || '—'),
+              esc(b.invoicePrefix || b.code), uCnt + ' / ' + (b.maxUsers || mbCfg.usersPerBranch || 2), b.isHeadOffice ? '<span class="pill">🏛️ HO</span>' : '🏢 Branch',
+              '<span class="rco-badge rco-badge-open">' + esc(b.status || 'Active') + '</span>',
+              '<button type="button" onclick="glSetActiveBranch(\'' + esc(b.id) + '\')">Switch</button> <button type="button" onclick="rgaState.branchEditId=\'' + esc(b.id) + '\';render()">Edit</button> <button type="button" class="rb-delete-btn" onclick="if(confirm(\'Delete branch?\'))rgaDel(\'retail-branch\',\'' + esc(b.id) + '\')">×</button>'
+            ];
+          })) : '<p class="empty">No branches configured yet. Create your Head Office or first branch above.</p>')
           + '</section>';
       } else if (active === 'Roles') {
         let roles = [];
@@ -2333,17 +2399,29 @@
     }
 
     const q = (rgaState.settingsSearch || '').trim().toLowerCase();
-    const filteredCats = RGA_SETTINGS_HUB.map(([catName, items]) => [
+    const mbEnabled = typeof window.glShopHasFeature === 'function' ? window.glShopHasFeature('multi_branch') : false;
+    const backupEnabled = typeof window.glShopHasFeature !== 'function' || window.glShopHasFeature('backup_drive');
+    const loanEnabled = typeof goldleafContext === 'undefined' || !goldleafContext || goldleafContext.jewel_loan_enabled !== false;
+    const enabledHub = RGA_SETTINGS_HUB.map(([catName, items]) => {
+      if (catName === 'Jewel Loan Setup' && !loanEnabled) return null;
+      const allowed = items.filter(([, key]) => {
+        if (key === 'Branch' && !mbEnabled) return false;
+        if (key === 'Backup' && !backupEnabled) return false;
+        return true;
+      });
+      return allowed.length ? [catName, allowed] : null;
+    }).filter(Boolean);
+    const filteredCats = enabledHub.map(([catName, items]) => [
       catName,
       !q ? items : items.filter(([lbl, key, desc]) => (catName + ' ' + lbl + ' ' + key + ' ' + desc).toLowerCase().includes(q))
     ]).filter(([, items]) => items.length > 0);
-    const totalCount = RGA_SETTINGS_HUB.reduce((s, [, it]) => s + it.length, 0);
+    const totalCount = enabledHub.reduce((s, [, it]) => s + it.length, 0);
 
-    return header('Retail Settings Hub · 8 Categories · ' + totalCount + ' Modules', '')
+    return header('Retail Settings Hub · ' + enabledHub.length + ' Categories · ' + totalCount + ' Modules', '')
       + '<section class="panel" style="margin-bottom:12px"><div class="rco-toolbar" style="padding:0"><div class="rco-toolbar-left">'
-      + '<input type="search" class="rco-search" placeholder="Search all ' + totalCount + ' settings (App, OTP, Branch, Tax, Threshold, Lookup...)" value="' + esc(rgaState.settingsSearch || '') + '" oninput="rgaState.settingsSearch=this.value;render()" style="min-width:290px">'
+      + '<input type="search" class="rco-search" placeholder="Search all ' + totalCount + ' settings (App, OTP, Tax, Threshold, Lookup...)" value="' + esc(rgaState.settingsSearch || '') + '" oninput="rgaState.settingsSearch=this.value;render()" style="min-width:290px">'
       + (q ? '<button type="button" onclick="rgaState.settingsSearch=\'\';render()">Reset</button>' : '')
-      + '</div><div class="rco-toolbar-right"><button type="button" class="primary" onclick="rgaOpenSetting(\'Backup\',\'Backup & Restore (Drive / Local)\')">💾 Backup (Drive / Local)</button><button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">🏪 Shop Profile &amp; GST</button><button type="button" onclick="rgaOpenSetting(\'App & Rules\',\'App\')">⚙ App &amp; Cash Limits</button><button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP\')">🔐 OTP Controls</button></div></div></section>'
+      + '</div><div class="rco-toolbar-right">' + (backupEnabled ? '<button type="button" class="primary" onclick="rgaOpenSetting(\'Backup\',\'Backup & Restore (Drive / Local)\')">💾 Backup (Drive / Local)</button>' : '') + '<button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">🏪 Shop Profile &amp; GST</button><button type="button" onclick="rgaOpenSetting(\'App & Rules\',\'App\')">⚙ App &amp; Cash Limits</button><button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP\')">🔐 OTP Controls</button></div></div></section>'
       + filteredCats.map(([catName, items]) =>
         '<section class="rco-section-card" style="margin-bottom:12px"><h3>' + esc(catName) + ' <small class="muted">(' + items.length + ')</small></h3>'
         + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:8px">'
