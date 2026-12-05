@@ -731,19 +731,36 @@ function rbBuildChitPdfData(doc,items=[]){
 }
 window.rbBuildChitPdfData=rbBuildChitPdfData;
 function rbBillModel(sale){
-  const customer=account(sale.partyId,'customer')||{},items=(sale.invoiceItems?.length?sale.invoiceItems.map(x=>{const calc=rbItemCalc(x);return (n(sale.chitAmount)>0||n(sale.chitUsedWeight)>0||n(x.chitWeight)>0||n(x.wastageDiscountAmount)>0||n(x.makingDiscountAmount)>0)?Object.assign(calc,{goldAmount:n(x.goldAmount??calc.goldAmount),wastageGrams:n(x.wastageGrams??calc.wastageGrams),wastageAmount:n(x.wastageAmount??calc.wastageAmount),makingTotal:n(x.makingTotal??calc.makingTotal),subtotal:n(x.subtotal??calc.subtotal),chitWeight:n(x.chitWeight),chitCoveredWeight:n(x.chitCoveredWeight),nonChitWeight:x.nonChitWeight!==undefined?n(x.nonChitWeight):rbGrams(Math.max(0,calc.netWeight-n(x.chitWeight))),chitPaidAmount:n(x.chitPaidAmount),chitRateBenefit:n(x.chitRateBenefit),wastageDiscountGrams:n(x.wastageDiscountGrams),wastageDiscountAmount:n(x.wastageDiscountAmount),makingDiscountAmount:n(x.makingDiscountAmount)}):calc;}):rbInvoiceItems(sale)),balance=rbInvoiceBalance(sale),delivery=account(sale.deliveryId,'customer'),totals=[['Gold value',rateMoney(sale.goldAmount)],['Wastage',rateMoney(sale.wastageAmount)],['Making charges',rateMoney(sale.makingTotal)],['Stone / other item charges',rateMoney(n(sale.stoneAmount)+n(sale.otherAmount))],['Discount','− '+rateMoney(sale.discount)],['Taxable value',rateMoney(sale.taxableValue??(n(sale.saleAmount)-n(sale.gstAmount)))]];
+  const customer=account(sale.partyId,'customer')||{},items=(sale.invoiceItems?.length?sale.invoiceItems.map(x=>{const calc=rbItemCalc(x);return (n(sale.chitAmount)>0||n(sale.chitUsedWeight)>0||n(x.chitWeight)>0||n(x.wastageDiscountAmount)>0||n(x.makingDiscountAmount)>0)?Object.assign(calc,{goldAmount:n(x.goldAmount??calc.goldAmount),wastageGrams:n(x.wastageGrams??calc.wastageGrams),wastageAmount:n(x.wastageAmount??calc.wastageAmount),makingTotal:n(x.makingTotal??calc.makingTotal),subtotal:n(x.subtotal??calc.subtotal),chitWeight:n(x.chitWeight),chitCoveredWeight:n(x.chitCoveredWeight),nonChitWeight:x.nonChitWeight!==undefined?n(x.nonChitWeight):rbGrams(Math.max(0,calc.netWeight-n(x.chitWeight))),chitPaidAmount:n(x.chitPaidAmount),chitRateBenefit:n(x.chitRateBenefit),wastageDiscountGrams:n(x.wastageDiscountGrams),wastageDiscountAmount:n(x.wastageDiscountAmount),makingDiscountAmount:n(x.makingDiscountAmount)}):calc;}):rbInvoiceItems(sale)),balance=rbInvoiceBalance(sale),delivery=account(sale.deliveryId,'customer');
+  const ogItems=(Array.isArray(sale.oldGoldItems)?sale.oldGoldItems:[]).map(x=>Object.assign({},x,{type:x.type||'',remarks:x.remarks||'',grossWeight:n(x.grossWeight??x.gross??x.weight??0),lessWeight:n(x.lessWeight??x.lessGrams??0),netWeight:n(x.netWeight??x.net??x.weight??0),testingPurity:n(x.testingPurity??x.testing??x.purity??0)}));
+  const ogLbl=ogItems.map(x=>x.type||x.product||'').filter((v,i,a)=>v&&a.indexOf(v)===i).join(', ');
+  const itemsSub=n(sale.subtotal)||rbRound(n(sale.goldAmount)+n(sale.wastageAmount)+n(sale.makingTotal)+n(sale.stoneAmount)+n(sale.otherAmount));
+  const purchaseVal=n(sale.saleWithGST)||rbRound(itemsSub+n(sale.gstAmount));
+  const totals=[];
+  if(n(sale.exchangeAmount)>0)totals.push(['Old exchange'+(ogLbl?' ('+ogLbl+')':''),'− '+rateMoney(sale.exchangeAmount)]);
+  totals.push(['Items total',rateMoney(itemsSub)]);
   if(sale.gstEnabled){if(sale.gstMode==='igst')totals.push(['IGST '+n(sale.gstRate)+'%',rateMoney(sale.igst)]);else totals.push(['CGST '+n(sale.gstRate)/2+'%',rateMoney(sale.cgst)],['SGST '+n(sale.gstRate)/2+'%',rateMoney(sale.sgst)]);}
-  totals.push(['New jewellery sale',rateMoney(sale.saleBeforeRound??sale.saleAmount)],['Old gold exchange','− '+rateMoney(sale.exchangeAmount)]);
+  totals.push(['Purchase value',rateMoney(purchaseVal)]);
+  if(n(sale.discount)>0)totals.push(['Discount','− '+rateMoney(sale.discount)]);
   if(n(sale.salesReturnAmount)>0)totals.push(['Sales return credit'+((sale.salesReturnItems?.length)?' ('+sale.salesReturnItems.map(r=>r.product||'Return').join(', ')+')':''),'− '+rateMoney(sale.salesReturnAmount)]);
-  totals.push(['Metal advance applied','− '+rateMoney(sale.metalAdvanceAmount)]);
+  if(n(sale.metalAdvanceAmount)>0)totals.push(['Metal advance applied','− '+rateMoney(sale.metalAdvanceAmount)]);
   if(n(sale.chitAmount)>0||sale.chitMappingId||sale.chitNumber)totals.push(['Chit deduction'+(sale.chitNumber?' ('+sale.chitNumber+')':''),'− '+rateMoney(sale.chitAmount)]);
   if(n(sale.giftVoucherCredit)>0)totals.push(['Gift voucher '+String(sale.giftVoucherCode||''),'− '+rateMoney(sale.giftVoucherCredit)]);
-  totals.push(['Round off',rateMoney(sale.roundOff)],['Net bill payable',rateMoney(sale.amount)],['Amount advance applied',rateMoney(sale.cashAdvanceAmount)]);
-  const collections=sale.collections?.length?sale.collections:sale.collectedAmount?[{method:sale.collectedMethod||'Cash',amount:sale.collectedAmount,reference:sale.collectedReference}]:[];for(const x of collections)totals.push(['Collected · '+x.method+(x.reference?' · '+x.reference:''),rateMoney(x.amount)]);
-  for(const p of db.payments.filter(x=>x.invoiceId===sale.id&&['receipt','return'].includes(x.retailKind))){const creditVal=p.retailKind==='return'?window.rbReturnUnallocatedCredit(p):n(p.amount);if(creditVal>0)totals.push([p.retailKind==='return'?'Sales return credit':'Later receipt · '+(p.method||p.kind),rateMoney(creditVal)]);}
-  totals.push([balance<0?'Customer credit':'Balance to collect',rateMoney(Math.abs(balance)),true]);
+  if(n(sale.roundOff))totals.push(['Round off',rateMoney(sale.roundOff)]);
+  totals.push(['NET PAYABLE',rateMoney(sale.amount),true]);
+  if(n(sale.cashAdvanceAmount)>0)totals.push(['Amount advance applied','− '+rateMoney(sale.cashAdvanceAmount)]);
+  const collections=sale.collections?.length?sale.collections:sale.collectedAmount?[{method:sale.collectedMethod||'Cash',amount:sale.collectedAmount,reference:sale.collectedReference}]:[];
+  for(const x of collections)if(n(x.amount)>0)totals.push(['Collected · '+x.method+(x.reference?' ('+x.reference+')':''),'− '+rateMoney(x.amount)]);
+  for(const p of db.payments.filter(x=>x.invoiceId===sale.id&&['receipt','return'].includes(x.retailKind))){const creditVal=p.retailKind==='return'?window.rbReturnUnallocatedCredit(p):n(p.amount);if(creditVal>0)totals.push([p.retailKind==='return'?'Sales return credit':'Later receipt · '+(p.method||p.kind),'− '+rateMoney(creditVal)]);}
+  const exMode=sale.excessReturnMethod||'Cash';
+  if(balance<0&&exMode!=='Keep as Advance'){
+    totals.push(['Excess returned · '+exMode+(sale.excessReturnReference?' ('+sale.excessReturnReference+')':''),rateMoney(Math.abs(balance))]);
+    totals.push(['✓ Balance settled',rateMoney(0),true]);
+  }else{
+    totals.push([balance<0?'Customer credit':balance===0?'✓ Balance settled':'Balance to collect',rateMoney(Math.abs(balance)),true]);
+  }
   const chitPdf=rbBuildChitPdfData(sale,items);
-  return {kind:'bill',retail:true,title:'JEWELLERY SALES BILL',entityLabel:'Customer',entityName:customer.name||'Customer',entityDetails:[customer.address,customer.city,customer.phone,delivery?'Delivery: '+delivery.name:'',sale.placeOfSupply?'Place of supply: '+sale.placeOfSupply:'',sale.chitNumber?'Chit Passbook: '+sale.chitNumber:'',n(sale.chitUsedWeight)>0?'Chit Wt Adjusted: '+fmt(sale.chitUsedWeight)+' g':'',n(sale.chitTotalBenefit)>0?'Chit Benefits: '+rateMoney(sale.chitTotalBenefit):(n(sale.chitTotalBenefit)<0?'Chit Rate Diff: −'+rateMoney(Math.abs(sale.chitTotalBenefit)):'')].filter(Boolean).join(' · '),reference:sale.documentNo||sale.id?.slice(0,12)||'DRAFT',date:pdfDateText(sale.when),taxEnabled:!!sale.gstEnabled,invoiceItems:items,exchange:sale.oldGoldItems||[],chit:chitPdf,totals,notes:[sale.reference,sale.notes].filter(Boolean).join(' · ')};
+  return {kind:'bill',retail:true,title:'JEWELLERY SALES BILL',entityLabel:'Customer',entityName:customer.name||'Customer',entityDetails:[customer.address,customer.city,customer.phone,delivery?'Delivery: '+delivery.name:'',sale.placeOfSupply?'Place of supply: '+sale.placeOfSupply:'',sale.chitNumber?'Chit Passbook: '+sale.chitNumber:'',n(sale.chitUsedWeight)>0?'Chit Wt Adjusted: '+fmt(sale.chitUsedWeight)+' g':'',n(sale.chitTotalBenefit)>0?'Chit Benefits: '+rateMoney(sale.chitTotalBenefit):(n(sale.chitTotalBenefit)<0?'Chit Rate Diff: −'+rateMoney(Math.abs(sale.chitTotalBenefit)):'')].filter(Boolean).join(' · '),reference:sale.documentNo||sale.id?.slice(0,12)||'DRAFT',date:pdfDateText(sale.when),taxEnabled:!!sale.gstEnabled,invoiceItems:items,exchange:ogItems,chit:chitPdf,totals,notes:[sale.reference,sale.notes].filter(Boolean).join(' · ')};
 }
 const rbPreviousBillMarkup=window.pdfBillMarkup;
 window.pdfBillMarkup=function(model,c,template){

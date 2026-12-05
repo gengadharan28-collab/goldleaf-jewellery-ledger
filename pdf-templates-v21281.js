@@ -24,6 +24,9 @@ const PDF_ESTIMATE_LAYOUTS = {
 
 const PDF_GRID_FIELDS=[['product','Product'],['purity','Purity'],['huid','HUID'],['pieces','Pieces'],['gross','Gross'],['less','Less'],['net','Net'],['wastage','Wastage'],['rate','Rate'],['making','Making'],['hallmark','Hallmark'],['stone','Stone weight'],['stoneCharge','Stone charge'],['itemTotal','Item total']];
 const PDF_GRID_KEYS=PDF_GRID_FIELDS.map(([key])=>key);
+const PDF_EXCHANGE_FIELDS=[['gross','Weight / Gross (g)'],['less','Less Wt (g / %)'],['net','Net Wt (g)'],['touch','Touch %'],['rate','Rate (₹/g)'],['remarks','Remarks']];
+const PDF_EXCHANGE_KEYS=PDF_EXCHANGE_FIELDS.map(([key])=>key);
+const PDF_EXCHANGE_DEFAULTS=['gross','touch'];
 const PDF_REPAIR_FIELDS = [
   ['dueDate','Due date'], ['deliveryDate','Delivery date'], ['contact','Repair contact'],
   ['payments','Itemized payments'], ['paymentReferences','Payment references'],
@@ -43,6 +46,7 @@ function pdfConfig(mode=pdfMode()){
     template: 'classic',
     estimateTemplate: 'detailed-estimate',
     estimateGridFields: PDF_GRID_DEFAULTS,
+    exchangePrintFields: PDF_EXCHANGE_DEFAULTS,
     chitTemplate: 'compact-a5-p',
     thermalSize: '3inch',
     thermalFeed: 3,
@@ -90,6 +94,7 @@ function pdfConfig(mode=pdfMode()){
     estimateTemplate: PDF_ESTIMATE_LAYOUTS[saved.estimateTemplate] ? saved.estimateTemplate : 'detailed-estimate',
     repairReceiptFields: Array.isArray(saved.repairReceiptFields) ? saved.repairReceiptFields.filter(key=>PDF_REPAIR_KEYS.includes(key)) : PDF_REPAIR_KEYS,
     estimateGridFields: Array.isArray(saved.estimateGridFields)?saved.estimateGridFields.filter(key=>PDF_GRID_KEYS.includes(key)):PDF_GRID_DEFAULTS,
+    exchangePrintFields: Array.isArray(saved.exchangePrintFields)?saved.exchangePrintFields.filter(key=>PDF_EXCHANGE_KEYS.includes(key)):PDF_EXCHANGE_DEFAULTS,
     gst: Object.assign({ enabled: false, rate: 3, mode: 'cgst_sgst', hsn: '' }, saved.gst || {})
   });
 }
@@ -134,13 +139,15 @@ function pdfSettingsPanel(){
   const estimateCards = retail ? Object.entries(PDF_ESTIMATE_LAYOUTS).filter(([,item])=>item.size!=='80mm auto').map(estimateCard).join('') : '';
   const estimate80Cards = retail ? Object.entries(PDF_ESTIMATE_LAYOUTS).filter(([,item])=>item.size==='80mm auto').map(estimateCard).join('') : '';
   const gridFieldChoices=retail?'<fieldset class="pdf-toggles-fieldset"><legend>Compact Grid Estimate · displayed fields</legend><p class="hint">Select the columns to show on the 80mm Compact Grid estimate and quotation. Only checked fields appear in its preview and PDF.</p><div class="pdf-toggle-grid">'+PDF_GRID_FIELDS.map(([key,label])=>'<label class="pdf-checkbox"><input type="checkbox" name="estimateGridFields" value="'+key+'" '+(c.estimateGridFields.includes(key)?'checked':'')+'> '+label+'</label>').join('')+'</div></fieldset>':'';
+  const exchangeFieldChoices=retail?'<fieldset class="pdf-toggles-fieldset"><legend>Old Exchange · displayed fields</legend><p class="hint">Tick which Old Exchange details appear under the OLD EXCHANGE heading on Estimation, Quotation, Sales, Modal View &amp; PDF. Category (e.g. Old Gold / Old Silver) and credit amount always show.</p><div class="pdf-toggle-grid">'+PDF_EXCHANGE_FIELDS.map(([key,label])=>'<label class="pdf-checkbox"><input type="checkbox" name="exchangePrintFields" value="'+key+'" '+(c.exchangePrintFields.includes(key)?'checked':'')+'> '+label+'</label>').join('')+'</div></fieldset>':'';
 
   const estimateSection = retail ? 
     '<div class="pdf-settings-subhead"><h3>Estimation & Quotation Print Format</h3><p class="hint">Choose default layout for customer quotations and estimations across desktop and thermal printers.</p></div>'
     +'<div class="pdf-choices pdf-estimate-choices">'+estimateCards+'</div>'
     +'<div class="pdf-settings-subhead"><h3>80mm Thermal Estimate · choose one of two formats</h3></div>'
     +'<div class="pdf-choices pdf-estimate-choices">'+estimate80Cards+'</div>'
-    +gridFieldChoices : '';
+    +gridFieldChoices
+    +exchangeFieldChoices : '';
   const chitSection=retail?'<div class="pdf-settings-subhead"><h3>Chit Receipt Print Format</h3><p class="hint">Used for chit payment receipts.</p></div><div class="pdf-choices">'+Object.entries(PDF_LAYOUTS).map(([id,item])=>'<label class="pdf-choice '+(c.chitTemplate===id?'selected':'')+'"><input type="radio" name="chitTemplate" value="'+id+'" '+(c.chitTemplate===id?'checked':'')+'><b>'+item.name+'</b><small>'+esc(item.description)+'</small></label>').join('')+'</div>':'';
 
   // Field visibility toggles
@@ -159,7 +166,7 @@ function pdfSettingsPanel(){
     +'<label class="pdf-checkbox"><input type="checkbox" name="showMaking" '+(c.showMaking?'checked':'')+'> Making Charges / Labour</label>'
     +'<label class="pdf-checkbox"><input type="checkbox" name="showHuid" '+(c.showHuid?'checked':'')+'> HUID / Tag Barcode</label>'
     +'<label class="pdf-checkbox"><input type="checkbox" name="showStones" '+(c.showStones?'checked':'')+'> Stone & Diamond Breakup</label>'
-    +'<label class="pdf-checkbox"><input type="checkbox" name="showExchange" '+(c.showExchange?'checked':'')+'> Old Gold Exchange Details</label>'
+    +'<label class="pdf-checkbox"><input type="checkbox" name="showExchange" '+(c.showExchange?'checked':'')+'> Old Exchange Details</label>'
     +'<label class="pdf-checkbox"><input type="checkbox" name="showBankQR" '+(c.showBankQR?'checked':'')+'> Bank Details & UPI Payment QR</label>'
     +'<label class="pdf-checkbox"><input type="checkbox" name="showTerms" '+(c.showTerms?'checked':'')+'> Terms & Signature Blocks</label>'
     +'<label class="pdf-checkbox"><input type="checkbox" name="showExpiry" '+(c.showExpiry?'checked':'')+'> Estimation Expiry / Validity Date</label>'
@@ -301,6 +308,7 @@ function pdfReadSettingsForm(){
     template: f.get('template')||'classic',
     estimateTemplate: f.get('estimateTemplate')||'thermal-estimate-80',
     estimateGridFields: f.getAll('estimateGridFields').filter(key=>PDF_GRID_KEYS.includes(key)),
+    exchangePrintFields: mode==='retail' ? f.getAll('exchangePrintFields').filter(key=>PDF_EXCHANGE_KEYS.includes(key)) : c.exchangePrintFields,
     chitTemplate: f.get('chitTemplate')||c.chitTemplate||'compact-a5-p',
     repairReceiptFields: mode==='retail' ? f.getAll('repairReceiptFields').filter(key=>PDF_REPAIR_KEYS.includes(key)) : c.repairReceiptFields,
     thermalSize: f.get('thermalSize')||'3inch',
@@ -829,14 +837,51 @@ function pdfThermalMarkup(model,c,size='80mm'){
       +'</div>';
   }
 
-  // Old Gold Exchange
-  if(c.showExchange && model.exchange?.length){
-    html += '<div class="thermal-divider">'+divider+'</div>'
-      +'<div class="thermal-center thermal-bold">OLD GOLD EXCHANGE</div>';
+  // Old Exchange (displays selected category: Old Gold, Old Silver, etc. + ticked fields only)
+  const exFields = new Set(Array.isArray(c.exchangePrintFields) ? c.exchangePrintFields : PDF_EXCHANGE_DEFAULTS);
+  const shownExchangeBlock = !!(c.showExchange && model.exchange?.length);
+  if(shownExchangeBlock){
+    html += singleDivHtml
+      +'<div class="thermal-center thermal-bold">OLD EXCHANGE</div>';
     for(const og of model.exchange){
-      html += '<div class="thermal-item-entry">'
-        +'<div class="thermal-item-main"><span>'+esc(og.product||'Old Gold')+' ('+fmt(og.weight)+'g @ '+n(og.testingPurity||og.purity)+'%)</span><span class="thermal-right">− '+pdfMoney(og.amount)+'</span></div>'
-        +'</div>';
+      const rawProd = String(og.product || '').trim();
+      const splitIdx = !og.type && rawProd.includes(' - ') ? rawProd.indexOf(' - ') : -1;
+      const cat = String(og.type || (splitIdx >= 0 ? rawProd.slice(0, splitIdx) : rawProd) || 'Old Exchange').trim();
+      const rem = String(og.remarks || (splitIdx >= 0 ? rawProd.slice(splitIdx + 3) : '')).trim();
+      const title = cat + (exFields.has('remarks') && rem && rem.toLowerCase() !== cat.toLowerCase() ? ' · ' + rem : '');
+      const grossWt = n(og.grossWeight ?? og.gross ?? og.weight ?? 0);
+      const lessWt = n(og.lessWeight ?? og.lessGrams ?? 0);
+      const lessVal = n(og.less ?? lessWt);
+      const lessType = og.lessType === 'percent' ? 'percent' : 'grams';
+      const netWt = n(og.netWeight ?? og.net ?? og.weight ?? Math.max(0, grossWt - lessWt));
+      const touchVal = n(og.testingPurity ?? og.testing ?? og.purity ?? 0);
+      const rateVal = n(og.rate ?? 0);
+      const hasGross = exFields.has('gross') && grossWt > 0;
+      const hasLess = exFields.has('less');
+      const hasNet = exFields.has('net') && netWt > 0;
+      const hasTouch = exFields.has('touch') && touchVal > 0;
+      const hasRate = exFields.has('rate') && rateVal > 0;
+
+      if(!hasLess && !hasNet && !hasRate){
+        let inline = '';
+        if(hasGross && hasTouch) inline = ' ('+fmt(grossWt)+'g @ '+touchVal+'%)';
+        else if(hasGross) inline = ' ('+fmt(grossWt)+'g)';
+        else if(hasTouch) inline = ' ('+touchVal+'%)';
+        html += '<div class="thermal-item-entry">'
+          +'<div class="thermal-item-main"><span>'+esc(title + inline)+'</span><span class="thermal-right">− '+pdfMoney(og.amount)+'</span></div>'
+          +'</div>';
+      }else{
+        const parts = [];
+        if(hasGross) parts.push((hasLess || hasNet ? 'Gr:' : '') + fmt(grossWt) + 'g');
+        if(hasLess) parts.push('Less:' + (lessType === 'percent' && lessVal > 0 ? lessVal + '%' : fmt(lessWt) + 'g'));
+        if(hasNet) parts.push('Net:' + fmt(netWt) + 'g');
+        if(hasTouch) parts.push('Touch:' + touchVal + '%');
+        if(hasRate) parts.push(pdfMoney(rateVal).replace(/\.00$/, '') + '/g');
+        html += '<div class="thermal-item-entry">'
+          +'<div class="thermal-item-main"><span>'+esc(title)+'</span><span class="thermal-right">− '+pdfMoney(og.amount)+'</span></div>'
+          +(parts.length ? '<div class="thermal-item-meta">'+esc(parts.join(' | '))+'</div>' : '')
+          +'</div>';
+      }
     }
   }
 
@@ -863,9 +908,10 @@ function pdfThermalMarkup(model,c,size='80mm'){
     html += '<div class="thermal-row thermal-bold"><span>Chit Less (Post-Tax)</span><span class="thermal-right">− '+pdfMoney(ch.amount)+'</span></div>';
   }
 
-  // Totals
+  // Totals (skip duplicate Old exchange row when OLD EXCHANGE section above already displayed it)
   html += doubleDivHtml;
-  for(const [label, val, highlight] of (model.totals||[])){
+  const thermalTotals = (model.totals||[]).filter(([label]) => !(shownExchangeBlock && /^old\s+exchange\b/i.test(String(label||'').trim())));
+  for(const [label, val, highlight] of thermalTotals){
     html += '<div class="thermal-row '+(highlight?'thermal-bold thermal-total-highlight':'')+'">'
       +'<span>'+esc(label)+'</span><span class="thermal-right">'+esc(val)+'</span>'
       +'</div>';
@@ -1018,17 +1064,36 @@ function pdfEstimatePlainMarkup(model,c){
       + '</div>';
   }
 
-  if(c.showExchange && model.exchange?.length){
-    html += '<div class="est-plain-section"><div class="est-plain-sec-title">OLD GOLD EXCHANGE</div>';
+  const plainExFields = new Set(Array.isArray(c.exchangePrintFields) ? c.exchangePrintFields : PDF_EXCHANGE_DEFAULTS);
+  const shownPlainEx = !!(c.showExchange && model.exchange?.length);
+  if(shownPlainEx){
+    html += '<div class="est-plain-section"><div class="est-plain-sec-title">OLD EXCHANGE</div>';
     model.exchange.forEach(x => {
-      html += '<div class="est-plain-kv"><span>'+esc(x.product||'Old Gold')+' · Gross: '+fmt(x.grossWeight||x.weight)+' g · Purity: '+esc(x.testingPurity||x.purity)+'%'+(n(x.rate)>0?' · Rate: '+pdfMoney(x.rate)+'/g':'')+'</span><span>− '+esc(pdfMoney(x.amount))+'</span></div>';
+      const rawProd = String(x.product || '').trim();
+      const splitIdx = !x.type && rawProd.includes(' - ') ? rawProd.indexOf(' - ') : -1;
+      const cat = String(x.type || (splitIdx >= 0 ? rawProd.slice(0, splitIdx) : rawProd) || 'Old Exchange').trim();
+      const rem = String(x.remarks || (splitIdx >= 0 ? rawProd.slice(splitIdx + 3) : '')).trim();
+      const title = cat + (plainExFields.has('remarks') && rem && rem.toLowerCase() !== cat.toLowerCase() ? ' · ' + rem : '');
+      const grossWt = n(x.grossWeight ?? x.gross ?? x.weight ?? 0);
+      const lessWt = n(x.lessWeight ?? x.lessGrams ?? 0);
+      const netWt = n(x.netWeight ?? x.net ?? x.weight ?? Math.max(0, grossWt - lessWt));
+      const touchVal = n(x.testingPurity ?? x.testing ?? x.purity ?? 0);
+      const rateVal = n(x.rate ?? 0);
+      const parts = [];
+      if(plainExFields.has('gross') && grossWt > 0) parts.push('Gross: ' + fmt(grossWt) + ' g');
+      if(plainExFields.has('less')) parts.push('Less: ' + (x.lessType === 'percent' && n(x.less) > 0 ? n(x.less) + '%' : fmt(lessWt) + ' g'));
+      if(plainExFields.has('net') && netWt > 0) parts.push('Net: ' + fmt(netWt) + ' g');
+      if(plainExFields.has('touch') && touchVal > 0) parts.push('Touch: ' + touchVal + '%');
+      if(plainExFields.has('rate') && rateVal > 0) parts.push('Rate: ' + pdfMoney(rateVal) + '/g');
+      html += '<div class="est-plain-kv"><span>'+esc(title + (parts.length ? ' · ' + parts.join(' · ') : ''))+'</span><span>− '+esc(pdfMoney(x.amount))+'</span></div>';
     });
     html += '</div>';
   }
 
   if(model.totals?.length){
+    const plainTotals = model.totals.filter(([label]) => !(shownPlainEx && /^old\s+exchange\b/i.test(String(label||'').trim())));
     html += '<div class="est-plain-totals">';
-    model.totals.forEach(([label, val, highlight]) => {
+    plainTotals.forEach(([label, val, highlight]) => {
       html += '<div class="est-plain-kv '+(highlight?'est-plain-highlight':'')+'"><span>'+esc(label)+'</span><span>'+esc(val)+'</span></div>';
     });
     html += '</div>';
@@ -1056,13 +1121,40 @@ function pdfBillMarkup(model,c,template){
   let content = pdfTable(heads, rows);
   content += pdfChitMarkup(model);
 
-  if(c.showExchange && model.exchange?.length){
-    content += '<h3 class="pdf-section-title">Old Gold Exchange</h3>'
-      +pdfTable(['Product / Description','Gross g','Testing Purity %','Net Pure g','Rate / g ₹','Credit Amount ₹'],
-        model.exchange.map(x=>[x.product, fmt(x.grossWeight||x.weight), (x.testingPurity||x.purity)+'%', fmt(x.pureGrams||x.weight), pdfMoney(x.rate), pdfMoney(x.amount)]));
+  const billExFields = new Set(Array.isArray(c.exchangePrintFields) ? c.exchangePrintFields : PDF_EXCHANGE_DEFAULTS);
+  const shownBillEx = !!(c.showExchange && model.exchange?.length);
+  if(shownBillEx){
+    const exHeads = ['Category'];
+    if(billExFields.has('remarks')) exHeads.push('Remarks');
+    if(billExFields.has('gross')) exHeads.push('Gross g');
+    if(billExFields.has('less')) exHeads.push('Less');
+    if(billExFields.has('net')) exHeads.push('Net g');
+    if(billExFields.has('touch')) exHeads.push('Touch %');
+    if(billExFields.has('rate')) exHeads.push('Rate / g ₹');
+    exHeads.push('Credit Amount ₹');
+    content += '<h3 class="pdf-section-title">Old Exchange</h3>'
+      +pdfTable(exHeads, model.exchange.map(x=>{
+        const rawProd = String(x.product || '').trim();
+        const splitIdx = !x.type && rawProd.includes(' - ') ? rawProd.indexOf(' - ') : -1;
+        const cat = String(x.type || (splitIdx >= 0 ? rawProd.slice(0, splitIdx) : rawProd) || 'Old Exchange').trim();
+        const rem = String(x.remarks || (splitIdx >= 0 ? rawProd.slice(splitIdx + 3) : '')).trim();
+        const grossWt = n(x.grossWeight ?? x.gross ?? x.weight ?? 0);
+        const lessWt = n(x.lessWeight ?? x.lessGrams ?? 0);
+        const netWt = n(x.netWeight ?? x.net ?? x.weight ?? Math.max(0, grossWt - lessWt));
+        const r = [cat];
+        if(billExFields.has('remarks')) r.push(rem || '—');
+        if(billExFields.has('gross')) r.push(fmt(grossWt));
+        if(billExFields.has('less')) r.push(x.lessType === 'percent' && n(x.less) > 0 ? n(x.less) + '%' : fmt(lessWt) + 'g');
+        if(billExFields.has('net')) r.push(fmt(netWt));
+        if(billExFields.has('touch')) r.push(n(x.testingPurity ?? x.testing ?? x.purity ?? 0) + '%');
+        if(billExFields.has('rate')) r.push(pdfMoney(x.rate));
+        r.push(pdfMoney(x.amount));
+        return r;
+      }));
   }
 
-  content += pdfTotals(model.totals||[]);
+  const billTotals = (model.totals||[]).filter(([label]) => !(shownBillEx && /^old\s+exchange\b/i.test(String(label||'').trim())));
+  content += pdfTotals(billTotals);
   content += pdfBankAndQRMarkup(c);
   return content;
 }
@@ -1309,14 +1401,16 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
   }
 
   const sharpThermalCss = thermalWidth
-    ? ('.gl-pdf,.gl-pdf *{color:#000!important;-webkit-text-fill-color:#000!important;-webkit-text-stroke:0!important;text-shadow:none!important;text-rendering:geometricPrecision!important}'
-      +'.thermal-divider.is-single{border-top:1.25px dashed #000!important;height:0!important;margin:4px 0!important}'
+    ? ('.gl-pdf,.gl-pdf *{color:#000!important;-webkit-text-fill-color:#000!important;-webkit-text-stroke:0.16px #000!important;text-shadow:none!important;text-rendering:geometricPrecision!important}'
+      +'.thermal-row,.thermal-item-main{gap:4px!important;align-items:baseline!important}'
+      +'.thermal-row .thermal-right,.thermal-item-main .thermal-right,.thermal-item-amt-bottom .thermal-right{white-space:nowrap!important;flex-shrink:0!important}'
+      +'.thermal-divider.is-single{border-top:1.3px dashed #000!important;height:0!important;margin:4px 0!important}'
       +'.thermal-divider.is-double{border-top:3.5px double #000!important;height:0!important;margin:5px 0!important}'
-      +'.thermal-item-cols{border-top:1.25px dashed #000!important;border-bottom:1.25px dashed #000!important}'
-      +'.thermal-items-head{border-bottom:1.25px solid #000!important}'
-      +'.grid80-top,.grid80-product-total,.grid80-summary-row.grid80-highlight,.est-plain-head,.est-plain-highlight,.thermal-total-highlight{border-top-width:1.25px!important;border-bottom-width:1.25px!important;border-color:#000!important}'
-      +'.grid80-meta,.grid80-plain-item,.grid80-sec-label,.est-plain-item,.est-plain-section{border-color:#000!important;border-width:1.25px!important}'
-      +(isEstimate?'.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-lbl,.thermal-col-val,.thermal-col-sub,.thermal-item-amt-bottom,.thermal-row,.thermal-rate-row,.thermal-bold,.thermal-total-highlight,.thermal-footer-text{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:400!important;-webkit-text-stroke:0!important;text-shadow:none!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}':''))
+      +'.thermal-item-cols{border-top:1.3px dashed #000!important;border-bottom:1.3px dashed #000!important}'
+      +'.thermal-items-head{border-bottom:1.3px solid #000!important}'
+      +'.grid80-top,.grid80-product-total,.grid80-summary-row.grid80-highlight,.est-plain-head,.est-plain-highlight,.thermal-total-highlight{border-top-width:1.3px!important;border-bottom-width:1.3px!important;border-color:#000!important}'
+      +'.grid80-meta,.grid80-plain-item,.grid80-sec-label,.est-plain-item,.est-plain-section{border-color:#000!important;border-width:1.3px!important}'
+      +(isEstimate?'.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-lbl,.thermal-col-val,.thermal-col-sub,.thermal-item-amt-bottom,.thermal-row,.thermal-rate-row,.thermal-bold,.thermal-total-highlight,.thermal-footer-text{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:400!important;-webkit-text-stroke:0.16px #000!important;text-shadow:none!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}':''))
     : '';
   const printDocHtml = '<!doctype html><html><head><meta charset="utf-8">'
     + '<title>' + esc(model.reference || 'Estimate') + '</title>'
@@ -1511,8 +1605,8 @@ function pdfSampleModel(mode,kind,template){
     invoiceItems:[
       {product:'Gold Chain',metalType:'Gold',purityValue:22,purity:'22K/916',huid:'ABC123',pieces:1,grossWeight:4.2,lessWeight:.2,netWeight:4,stoneWeight:.2,stoneAmount:0,rate:7000,wastage:5,wastageAmount:1400,makingTotal:800,hallmarkCharge:45,subtotal:30245},
       {product:'Silver Anklet',metalType:'Silver',purityValue:92.5,purity:'925',pieces:2,grossWeight:10.5,lessWeight:.5,netWeight:10,stoneWeight:.5,stoneAmount:0,rate:80,wastage:0,wastageAmount:0,makingTotal:100,hallmarkCharge:45,subtotal:945}
-    ],exchange:[{product:'Old Gold',grossWeight:2,testingPurity:75,rate:2500,amount:5000}],
-    totals:[['Items subtotal','₹ 31,190.00'],['GST 3%','₹ 935.70'],['Less discount','− ₹ 125.70'],['Estimate after discount','₹ 32,000.00'],['Old gold credit','− ₹ 5,000.00'],['Collected amount','− ₹ 10,000.00'],['Balance to collect','₹ 17,000.00',true]]
+    ],exchange:[{type:'Old Gold',product:'Old Gold',remarks:'Bangle',grossWeight:2,lessWeight:0,netWeight:2,weight:2,testingPurity:75,rate:2500,amount:5000}],
+    totals:[['Old exchange (Old Gold)','− ₹ 5,000.00'],['Items total','₹ 31,190.00'],['GST 3%','₹ 935.70'],['Purchase value','₹ 32,125.70'],['Discount','− ₹ 125.70'],['NET ESTIMATE PAYABLE','₹ 27,000.00',true],['Collected · Cash','− ₹ 28,000.00'],['Excess returned · Cash','₹ 1,000.00'],['✓ Balance settled','₹ 0.00',true]]
   };
   if(kind==='ledger')return {
     sample:true,kind:'ledger',retail,title:retail?'CUSTOMER LEDGER':'PARTY LEDGER',entityLabel:retail?'Customer':'Party',entityName:retail?'Sample Customer':'Sample Party',reference:'Sample report',date:'All dates',
@@ -1526,16 +1620,18 @@ function pdfSampleModel(mode,kind,template){
   const item2 = retail?{product:'Diamond Stud Earrings',huid:'DM1042',weight:4.200,grossWeight:4.200,lessWeight:0.150,netWeight:4.050,purity:18,pieces:1,wastage:4,rate:6100,gold:24705,wastageAmount:988,makingRate:600,makingTotal:2430,subtotal:28123,hsn:'7113'}:null;
   const items = [item1, item2].filter(Boolean);
 
-  const exchange = retail?[{product:'Old Gold Chain (Tested 91.6%)',weight:5.400,grossWeight:5.400,lessWeight:0.200,testingPurity:91.6,rate:6900,amount:35880}]:[];
+  const exchange = retail?[{type:'Old Gold',product:'Old Gold',remarks:'Chain',weight:5.200,grossWeight:5.400,lessWeight:0.200,netWeight:5.200,testingPurity:91.6,rate:6900,amount:35880}]:[];
 
   const totals = retail ? [
+    ['Old exchange (Old Gold)', '− ₹ 35,880.00'],
     ['Items total', '₹ 1,59,910.00'],
-    ['Wastage value', '₹ 8,035.00'],
-    ['Making charges', '₹ 9,720.00'],
-    ['Special discount', '− ₹ 1,910.00'],
-    ['Taxable sales value', '₹ 1,58,000.00'],
-    ['Old gold exchange credit', '− ₹ 35,880.00'],
-    ['NET PAYABLE', '₹ 1,22,120.00', true]
+    ['GST 3%', '₹ 4,797.30'],
+    ['Purchase value', '₹ 1,64,707.30'],
+    ['Discount', '− ₹ 1,910.00'],
+    [isEstimate ? 'NET ESTIMATE PAYABLE' : 'NET PAYABLE', '₹ 1,26,917.30', true],
+    ['Collected · Cash', '− ₹ 1,27,000.00'],
+    ['Excess returned · Cash', '₹ 82.70'],
+    ['✓ Balance settled', '₹ 0.00', true]
   ] : [
     ['Gross gold', '100.000 g'],
     ['Payable pure gold', '97.500 g', true],
@@ -1688,14 +1784,14 @@ const PDF_DOCUMENT_CSS=`
 .thermal-col-val{font-size:13px!important;line-height:1.25;white-space:nowrap;font-weight:400!important;letter-spacing:-0.55px;color:#000!important}
 .thermal-col-sub{font-size:11.5px!important;line-height:1.15;white-space:nowrap;font-weight:400!important;letter-spacing:-0.55px;color:#000!important}
 .thermal-item-amt-bottom{display:flex;justify-content:space-between;align-items:baseline;width:100%;padding:3px 0;font-size:14px!important;font-weight:400!important;color:#000!important}
-.thermal-item-amt-bottom .thermal-right,.thermal-row .thermal-right{font-size:14.5px!important}
+.thermal-item-amt-bottom .thermal-right,.thermal-row .thermal-right,.thermal-item-main .thermal-right{font-size:14.5px!important;white-space:nowrap!important;flex-shrink:0!important}
 .thermal-rate-row,.thermal-rate-row span,.thermal-rate-row .thermal-right{font-size:12.5px!important;white-space:nowrap!important;gap:4px}
-.thermal-row{display:flex;justify-content:space-between;margin:2px 0;color:#000;font-weight:400}
-.thermal-items-head{display:flex;justify-content:space-between;font-weight:400;margin:4px 0 2px;border-bottom:1.25px solid #000;padding-bottom:2px;color:#000}
+.thermal-row{display:flex;justify-content:space-between;align-items:baseline;gap:4px;margin:2px 0;color:#000;font-weight:400}
+.thermal-items-head{display:flex;justify-content:space-between;font-weight:400;margin:4px 0 2px;border-bottom:1.3px solid #000;padding-bottom:2px;color:#000}
 .thermal-item-entry{margin:4px 0;color:#000}
-.thermal-item-main{display:flex;justify-content:space-between;font-weight:400;color:#000}
-.thermal-item-meta{font-size:9.5px;font-weight:400;color:#000;margin-top:1px}
-.thermal-total-highlight{font-size:13px;font-weight:400;border-top:1.25px solid #000;border-bottom:1.25px solid #000;padding:4px 0;margin:4px 0;color:#000}
+.thermal-item-main{display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-weight:400;color:#000}
+.thermal-item-meta{font-size:11.5px;font-weight:400;color:#000;margin-top:2px;line-height:1.25}
+.thermal-total-highlight{font-size:13px;font-weight:400;border-top:1.3px solid #000;border-bottom:1.3px solid #000;padding:4px 0;margin:4px 0;color:#000}
 .thermal-qr{margin:8px 0}
 .thermal-qr img{display:block;margin:0 auto 2px;background:#fff;padding:2px}
 .thermal-qr div{font-size:8.5px;font-weight:bold;color:#000}
@@ -1703,7 +1799,7 @@ const PDF_DOCUMENT_CSS=`
 .pdf-thermal-estimate-grid-80{width:72mm;max-width:72mm;box-sizing:border-box;border:0!important;box-shadow:none!important;padding:0;font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums;font-size:13.5px;line-height:1.34;margin:0;color:#000!important;font-weight:400!important;background:#fff!important;overflow:hidden;text-rendering:geometricPrecision}
 .pdf-thermal-estimate-80,.pdf-thermal-estimate-58{border:0!important;box-shadow:none!important;background:#fff!important}
 .pdf-thermal-estimate-80 .pdf-thermal-80{width:100%!important;max-width:100%!important;padding:0!important;margin:0!important;font-size:13.5px!important;line-height:1.32!important}
-.pdf-thermal-estimate-grid-80 *,.pdf-thermal-estimate-80,.pdf-thermal-estimate-80 *,.pdf-thermal-estimate-58,.pdf-thermal-estimate-58 *,.gl-pdf.pdf-estimate,.gl-pdf.pdf-estimate *{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:400!important;-webkit-text-stroke:0!important;text-shadow:none!important;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;background:transparent}
+.gl-pdf-thermal,.gl-pdf-thermal *,.pdf-thermal-estimate-grid-80 *,.pdf-thermal-estimate-80,.pdf-thermal-estimate-80 *,.pdf-thermal-estimate-58,.pdf-thermal-estimate-58 *,.gl-pdf.pdf-estimate,.gl-pdf.pdf-estimate *{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:400!important;-webkit-text-stroke:0.16px #000!important;text-shadow:none!important;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;background:transparent}
 .gl-pdf.pdf-estimate{background:#fff!important;font-size:12.5px!important;line-height:1.4!important;color:#000!important}
 .gl-pdf.pdf-estimate .pdf-brand{border:0!important;border-bottom:1px solid #000!important;background:#fff!important;padding:8px 0!important;margin-bottom:8px!important}
 .gl-pdf.pdf-estimate .pdf-brand h1{font-size:20px!important;color:#000!important}
@@ -1781,7 +1877,7 @@ const PDF_DOCUMENT_CSS=`
   .gl-pdf:not(.pdf-modern),.gl-pdf:not(.pdf-modern) *:not(.pdf-sample){color:#000!important;-webkit-text-fill-color:#000!important;print-color-adjust:exact!important;-webkit-print-color-adjust:exact!important}
   .gl-pdf th,.gl-pdf td,.gl-pdf .pdf-meta,.gl-pdf .pdf-section-title,.gl-pdf footer{border-color:#000!important}
   .gl-pdf:not(.pdf-estimate):not(.pdf-modern) *{text-shadow:none!important;-webkit-text-stroke:0.28px #000}
-  .gl-pdf.pdf-estimate,.gl-pdf.pdf-estimate *,.pdf-thermal-estimate-grid-80,.pdf-thermal-estimate-grid-80 *,.pdf-thermal-estimate-80,.pdf-thermal-estimate-80 *,.pdf-thermal-estimate-58,.pdf-thermal-estimate-58 *{-webkit-text-stroke:0!important;font-weight:400!important;border-color:#000!important}
+  .gl-pdf.pdf-estimate,.gl-pdf.pdf-estimate *,.pdf-thermal-estimate-grid-80,.pdf-thermal-estimate-grid-80 *,.pdf-thermal-estimate-80,.pdf-thermal-estimate-80 *,.pdf-thermal-estimate-58,.pdf-thermal-estimate-58 *{-webkit-text-stroke:0.16px #000!important;font-weight:400!important;border-color:#000!important}
   .pdf-estimate .pdf-meta{gap:5px!important;margin:4px 0 6px!important;padding:5px!important}
   .pdf-estimate .pdf-section-title{margin:7px 0 3px!important;padding-bottom:2px!important;font-size:9px!important}
   .pdf-estimate th,.pdf-estimate td{padding:3px 4px!important;font-size:7.5px!important;line-height:1.2!important}
@@ -1903,7 +1999,7 @@ function pdfSharePayloadDecode(value){
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 function pdfSharedEstimatePayload(model,mode,template,config){
-  const safeConfig={shopName:config.shopName,address:config.address,phone:config.phone,gstNumber:config.gstNumber,headerText:config.headerText,footerText:config.footerText,alignment:config.alignment,estimateBottomMargin:config.estimateBottomMargin,estimateGridFields:config.estimateGridFields,showExchange:config.showExchange,showTerms:config.showTerms,showExpiry:config.showExpiry};
+  const safeConfig={shopName:config.shopName,address:config.address,phone:config.phone,gstNumber:config.gstNumber,headerText:config.headerText,footerText:config.footerText,alignment:config.alignment,estimateBottomMargin:config.estimateBottomMargin,estimateGridFields:config.estimateGridFields,exchangePrintFields:config.exchangePrintFields,showExchange:config.showExchange,showTerms:config.showTerms,showExpiry:config.showExpiry};
   return {v:2,m:model,mode,template,c:safeConfig};
 }
 async function pdfCreateSecureEstimateLink(model,mode,template,config){

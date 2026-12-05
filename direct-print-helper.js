@@ -1,4 +1,4 @@
-// Goldleaf Universal Thermal Print Router & Multi-Device Cloud Print Station (v2.38.3)
+// Goldleaf Universal Thermal Print Router & Multi-Device Cloud Print Station (v2.38.5)
 // Supports Direct LAN/Ethernet Port 9100 (auto-discovery + raw ESC/POS), USB, Wi-Fi, Bluetooth,
 // proven Supabase queries (zero RLS .select() traps), zero-stealing Online check,
 // non-blocking instant handoff, and cross-tab single-print deduplication.
@@ -210,11 +210,11 @@
     const w = canvas.width, h = canvas.height;
     const image = context.getImageData(0, 0, w, h);
     const pixels = image.data;
-    // Balanced 1:1 native-DPI threshold (175) keeps crisp Consolas strokes & double dividers razor-sharp
-    // without ink bloating or merged lines, matching the Estimation Preview & USB Citizen CT-D150 output.
+    // Confirmed +1 minute darker native-DPI threshold (185) + 0.16px stroke keeps crisp Consolas strokes
+    // & double dividers razor-sharp across USB, LAN, and Mobile Cloud prints without ink bloating.
     for (let i = 0; i < pixels.length; i += 4) {
       const luminance = (299 * pixels[i] + 587 * pixels[i + 1] + 114 * pixels[i + 2]) / 1000;
-      const val = luminance < 175 ? 0 : 255;
+      const val = luminance < 185 ? 0 : 255;
       pixels[i] = pixels[i + 1] = pixels[i + 2] = val;
       pixels[i + 3] = 255;
     }
@@ -241,16 +241,18 @@
       + 'body{margin:0!important;padding:0!important;width:' + cssW + 'px!important;box-sizing:border-box!important;background:#fff!important;color:#000!important;overflow:hidden!important;-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;}'
       + PDF_DOCUMENT_CSS
       + '.gl-pdf-thermal,.pdf-thermal-ticket,.pdf-thermal-estimate-grid-80,.pdf-thermal-estimate-80,.pdf-thermal-estimate-58,.pdf-thermal-80,.pdf-thermal-58{display:block!important;position:relative!important;margin:0!important;width:' + cssW + 'px!important;max-width:' + cssW + 'px!important;height:auto!important;padding:0!important;border:' + (sharpEstimate ? '0' : '1.5px solid #000') + '!important;box-sizing:border-box!important;box-shadow:none!important;background:#fff!important;color:#000!important;overflow:hidden!important;}'
-      + '.gl-pdf,.gl-pdf *{color:#000!important;-webkit-text-fill-color:#000!important;-webkit-text-stroke:0!important;text-shadow:none!important;text-rendering:geometricPrecision!important}'
-      + '.thermal-divider.is-single{border-top:1.25px dashed #000!important;height:0!important;margin:4px 0!important}'
+      + '.gl-pdf,.gl-pdf *{color:#000!important;-webkit-text-fill-color:#000!important;-webkit-text-stroke:0.16px #000!important;text-shadow:none!important;text-rendering:geometricPrecision!important}'
+      + '.thermal-row,.thermal-item-main{gap:4px!important;align-items:baseline!important}'
+      + '.thermal-row .thermal-right,.thermal-item-main .thermal-right,.thermal-item-amt-bottom .thermal-right{white-space:nowrap!important;flex-shrink:0!important}'
+      + '.thermal-divider.is-single{border-top:1.3px dashed #000!important;height:0!important;margin:4px 0!important}'
       + '.thermal-divider.is-double{border-top:3.5px double #000!important;height:0!important;margin:5px 0!important}'
-      + '.thermal-item-cols{border-top:1.25px dashed #000!important;border-bottom:1.25px dashed #000!important}'
-      + '.thermal-items-head{border-bottom:1.25px solid #000!important}'
-      + '.thermal-total-highlight,.grid80-top,.grid80-product-total,.grid80-summary-row.grid80-highlight,.est-plain-head,.est-plain-highlight{border-top-width:1.25px!important;border-bottom-width:1.25px!important;border-color:#000!important}'
-      + '.grid80-meta,.grid80-plain-item,.grid80-sec-label,.est-plain-item,.est-plain-section{border-color:#000!important;border-width:1.25px!important}'
+      + '.thermal-item-cols{border-top:1.3px dashed #000!important;border-bottom:1.3px dashed #000!important}'
+      + '.thermal-items-head{border-bottom:1.3px solid #000!important}'
+      + '.thermal-total-highlight,.grid80-top,.grid80-product-total,.grid80-summary-row.grid80-highlight,.est-plain-head,.est-plain-highlight{border-top-width:1.3px!important;border-bottom-width:1.3px!important;border-color:#000!important}'
+      + '.grid80-meta,.grid80-plain-item,.grid80-sec-label,.est-plain-item,.est-plain-section{border-color:#000!important;border-width:1.3px!important}'
       + (sharpEstimate
-        ? '.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-lbl,.thermal-col-val,.thermal-col-sub,.thermal-item-amt-bottom,.thermal-row,.thermal-rate-row,.thermal-bold,.thermal-total-highlight,.thermal-footer-text{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:400!important;-webkit-text-stroke:0!important;text-shadow:none!important;text-rendering:geometricPrecision!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}'
-        : '.gl-pdf b,.gl-pdf strong,.thermal-title,.thermal-doc-title,.thermal-bold,.thermal-total-highlight{font-weight:700!important;-webkit-text-stroke:0!important}')
+        ? '.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-lbl,.thermal-col-val,.thermal-col-sub,.thermal-item-amt-bottom,.thermal-row,.thermal-rate-row,.thermal-bold,.thermal-total-highlight,.thermal-footer-text{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:400!important;-webkit-text-stroke:0.16px #000!important;text-shadow:none!important;text-rendering:geometricPrecision!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}'
+        : '.gl-pdf b,.gl-pdf strong,.thermal-title,.thermal-doc-title,.thermal-bold,.thermal-total-highlight{font-weight:700!important;-webkit-text-stroke:0.16px #000!important}')
       + '</style></head><body>' + pdfDocument(model, cfg, template) + '</body></html>');
     doc.close();
     try {

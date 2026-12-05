@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.4';
-  const CURRENT_BUILD = 'goldleaf-shell-v2552';
+  const CURRENT_VERSION = '2.38.5';
+  const CURRENT_BUILD = 'goldleaf-shell-v2553';
   const CURRENT_DATE = '05 Dec 2026';
   const APK_UPDATE_URL = 'https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk';
 
@@ -53,9 +53,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.4',
+      version: '2.38.5',
       date: '05 Dec 2026',
       tag: 'Current',
+      category: 'Sales & POS Print',
+      title: 'Unified OLD EXCHANGE Sequence, Zero Balance Settled Row & +1 Crisp 80mm Darkness (USB + LAN + Settings)',
+      notes: [
+        'Unified centered OLD EXCHANGE heading (showing selected Old Gold / Old Silver category) and exact totals sequence across Estimation, Quotation, Sales Bill & Print/PDF Settings Preview: Old exchange first -> Items total -> GST 3% -> Purchase value -> Discount -> Net Payable -> Collected -> Excess returned -> ✓ Balance settled (₹ 0.00).',
+        'Applied confirmed +1 minute darker 80mm 203-DPI (544-dot) crisp thermal print clarity across Direct LAN, USB, Mobile Cloud -> LAN, and Browser Print with zero line wrapping on rupee amounts.'
+      ]
+    },
+    {
+      version: '2.38.4',
+      date: '05 Dec 2026',
+      tag: 'Previous',
       category: 'Platform & Security',
       title: '1-Tap Working Update Button (Web & Android APK) + Crisp 1:1 Citizen LAN Printing',
       notes: [

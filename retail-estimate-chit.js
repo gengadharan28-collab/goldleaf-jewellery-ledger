@@ -1672,13 +1672,13 @@ function rcQuoteForm(){
     +'<input name="notes" class="rc-notes-input" type="text" placeholder="Quotation notes / terms..." value="'+esc(q?.notes||'')+'">'
     +'</div>'
 
-    // Unified Totals Grid (single clean container matching 2C+ preview!)
+    // Unified Totals Grid (exact confirmed sequence: Old Exchange -> Items Subtotal -> GST -> Purchase Value -> Discount -> Net Payable -> Collected -> Balance)
     +'<div class="rc-totals rc-v2c-totals">'
+    +'<div><span class="rc-tk">Old Exchange</span><b id="rcOldGold" class="rc-tv-amber">'+(oldGoldCredit>0?'− '+rateMoney(oldGoldCredit):'₹ 0.00')+'</b></div>'
     +'<div><span class="rc-tk">Items Subtotal</span><b id="rcSubtotal">'+rateMoney(quoteSubtotal)+'</b></div>'
-    +'<div><span class="rc-tk">Discount</span><b id="rcDiscount">'+rateMoney(quoteDiscount)+'</b></div>'
     +'<div><span class="rc-tk">GST ('+quoteGstRate+'%)</span><b id="rcGST">'+rateMoney(quoteGst)+'</b></div>'
     +'<div><span class="rc-tk">Purchase Value</span><b id="rcPurchaseVal">'+rateMoney(quotePurchaseValue)+'</b></div>'
-    +'<div><span class="rc-tk">Old Gold Credit</span><b id="rcOldGold" class="rc-tv-amber">'+(oldGoldCredit>0?'− '+rateMoney(oldGoldCredit):'₹ 0.00')+'</b></div>'
+    +'<div><span class="rc-tk">Discount</span><b id="rcDiscount">'+rateMoney(quoteDiscount)+'</b></div>'
     +'<div id="rcSalesReturnWrap" class="'+(quoteSalesReturnAmt>0?'':'hidden')+'"><span class="rc-tk">Sales Return</span><b id="rcSalesReturnVal" class="rc-tv-teal">'+(quoteSalesReturnAmt>0?'− '+rateMoney(quoteSalesReturnAmt):'₹ 0.00')+'</b></div>'
     +'<div id="rcChitCreditWrap" class="'+(initBill.chitAmount>0||initBill.chitUsedWeight>0||n(initBill.chitTotalBenefit)!==0?'':'hidden')+'"><span class="rc-tk">Chit Less</span><b id="rcChitCredit" class="rc-tv-em">'+(initBill.chitAmount>0?'− '+rateMoney(initBill.chitAmount):'₹ 0.00')+'</b><small id="rcChitSavingsSub" class="rc-tk-sub" style="color:'+(n(initBill.chitTotalBenefit)<0?'#b45309':'#166534')+'">'+rcChitSavingsShortText(initBill)+'</small></div>'
     +'<div><span class="rc-tk">Net Payable</span><b id="rcFinal" class="rc-tv-em">'+rateMoney(quoteFinalVal)+'</b></div>'
@@ -1705,6 +1705,7 @@ function rcQuoteForm(){
     +'</div>'
     +'<div class="rc-actions gl-icon-act-bar">'
     +'<button type="button" class="gl-icon-act" data-gl-ico="plus" title="New Customer Tab" aria-label="New Tab" onclick="rcQuoteAddTab()">＋</button>'
+    +'<button type="button" class="gl-icon-act" data-gl-ico="view" title="Modal View" aria-label="Modal View" onclick="rcViewCurrentEstimateSlip()">👁️</button>'
     +'<button type="button" class="gl-icon-act" data-gl-ico="pos" title="80mm Thermal / PDF" aria-label="Print" onclick="rcPrintEstimate()">🧾</button>'
     +'<button type="button" class="gl-icon-act wa" data-gl-ico="wa" title="WhatsApp Customer" aria-label="WhatsApp Customer" onclick="rcShareQuoteWhatsApp('+(q?.id?'\''+esc(q.id)+'\'':'')+')">💬</button>'
     +(q?.id ? '<button type="button" class="gl-icon-act convert" data-gl-ico="convert" title="Convert to Sales Bill" aria-label="Convert to Sales Bill" onclick="rcConvert(\''+esc(q.id)+'\')">⚡</button>' : '')
@@ -2044,12 +2045,18 @@ function rcQuoteModel(q){
   const hasSplitCol = Array.isArray(q.collections) && q.collections.length > 1;
   const colRows = Array.isArray(q.collections) && q.collections.length > 0 ? q.collections : (n(q.collectedAmount) > 0 ? [{ method: q.collectedMethod || 'Cash', amount: q.collectedAmount, reference: q.collectedReference || '' }] : []);
 
+  const ogShortLabel = ogItems.length > 0
+    ? ogItems.map(x => x.type || x.product || 'Old Exchange').filter((v, i, a) => a.indexOf(v) === i).join(', ')
+    : (q.exchangeType || q.exchangeProduct || '');
+  const excessMode = q.excessReturnMethod || 'Cash';
+  const isExcessReturned = bill.balance < 0 && excessMode !== 'Keep as Advance';
+
   const totals = [
+    ...(bill.exchangeAmount > 0 ? [['Old exchange' + (ogShortLabel ? ' (' + ogShortLabel + ')' : ''), '− ' + rateMoney(bill.exchangeAmount)]] : []),
     ['Items total', rateMoney(bill.subtotal)],
-    ...(bill.discount > 0 ? [['Discount', '− ' + rateMoney(bill.discount)]] : []),
     ...(bill.gstEnabled ? [['GST ' + (bill.gstRate) + '%', rateMoney(bill.gstAmount)]] : []),
     ['Purchase value', rateMoney(bill.saleWithGST)],
-    ...(bill.exchangeAmount > 0 ? [['Old gold exchange (' + ogLabel + ')', '− ' + rateMoney(bill.exchangeAmount)]] : []),
+    ...(bill.discount > 0 ? [['Discount', '− ' + rateMoney(bill.discount)]] : []),
     ...(bill.salesReturnAmount > 0 ? [['Sales return credit' + (srLabel ? ' (' + srLabel + ')' : ''), '− ' + rateMoney(bill.salesReturnAmount)]] : []),
     ...(bill.chitAmount > 0 ? [['Chit deduction' + (bill.chitNumber ? ' (' + bill.chitNumber + ')' : ''), '− ' + rateMoney(bill.chitAmount)]] : []),
     ...(bill.roundOff ? [['Round off', rateMoney(bill.roundOff)]] : []),
@@ -2060,26 +2067,38 @@ function rcQuoteModel(q){
           'Collected · ' + x.method + (x.reference ? ' (' + x.reference + ')' : ''),
           '− ' + rateMoney(x.amount)
         ]) : [
-          ['Collected amount · ' + (q.collectedMethod||'Cash') + (q.collectedReference ? ' (' + q.collectedReference + ')' : ''), '− ' + rateMoney(bill.collectedAmount)]
+          ['Collected · ' + (q.collectedMethod||'Cash') + (q.collectedReference ? ' (' + q.collectedReference + ')' : ''), '− ' + rateMoney(bill.collectedAmount)]
         ]
       ),
-      ...(hasSplitCol ? [['Total collected amount', '− ' + rateMoney(bill.collectedAmount)]] : []),
-      [bill.balance < 0 ? ((q.excessReturnMethod && q.excessReturnMethod !== 'Keep as Advance') ? 'Excess returned · ' + q.excessReturnMethod + (q.excessReturnReference ? ' (' + q.excessReturnReference + ')' : '') : 'Customer credit') : bill.balance === 0 ? '✓ Balance settled' : 'Balance to pay', rateMoney(Math.abs(bill.balance)), true]
+      ...(hasSplitCol ? [['Total collected', '− ' + rateMoney(bill.collectedAmount)]] : []),
+      ...(isExcessReturned
+        ? [
+            ['Excess returned · ' + excessMode + (q.excessReturnReference ? ' (' + q.excessReturnReference + ')' : ''), rateMoney(Math.abs(bill.balance))],
+            ['✓ Balance settled', rateMoney(0), true]
+          ]
+        : [
+            [bill.balance < 0 ? 'Customer credit' : bill.balance === 0 ? '✓ Balance settled' : 'Balance to pay', rateMoney(Math.abs(bill.balance)), true]
+          ])
     ] : [])
   ];
 
   const exchangeRowsPdf = ogItems.length > 0
     ? ogItems.map(x => ({
-        product: (x.type ? x.type + (x.remarks ? ' - ' + x.remarks : '') : (x.product || 'Old Gold')),
+        type: x.type || '',
+        remarks: x.remarks || '',
+        product: (x.type ? x.type + (x.remarks ? ' - ' + x.remarks : '') : (x.product || 'Old Exchange')),
         weight: n(x.netWeight ?? x.gross ?? 0),
         grossWeight: n(x.gross || 0),
+        lessType: x.lessType || 'grams',
+        less: n(x.less || 0),
         lessWeight: n(x.lessGrams || 0),
+        netWeight: n(x.netWeight ?? x.gross ?? 0),
         pureRate: n(x.pureRate || q.goldRate || 0),
         testingPurity: n(x.testing || 91.6),
         rate: n(x.rate || q.exchangeRate || q.goldRate || 0),
         amount: n(x.amount || 0)
       }))
-    : ((exchangeCredit > 0 || q.exchangeGross > 0) ? [{product: q.exchangeProduct||'Old Gold', weight: q.exchangeNet||q.exchangeGross||0, testingPurity: q.exchangeTesting||91.6, rate: q.exchangeRate||q.goldRate||0, amount: exchangeCredit}] : []);
+    : ((exchangeCredit > 0 || q.exchangeGross > 0) ? [{type: q.exchangeType || '', remarks: q.exchangeProduct || '', product: q.exchangeType || q.exchangeProduct || 'Old Exchange', weight: q.exchangeNet||q.exchangeGross||0, grossWeight: n(q.exchangeGross||0), lessType: q.exchangeLessType||'grams', less: n(q.exchangeLess||0), lessWeight: n(q.exchangeLess||0), netWeight: n(q.exchangeNet||q.exchangeGross||0), testingPurity: q.exchangeTesting||91.6, rate: q.exchangeRate||q.goldRate||0, amount: exchangeCredit}] : []);
 
   const chitPdfData = typeof window.rbBuildChitPdfData === 'function'
     ? window.rbBuildChitPdfData(Object.assign({}, q, bill, { chitNumber: bill.chitNumber || q.chitNumber }), bill.rows)
@@ -2130,14 +2149,9 @@ window.rcCloseQuickSlipModal = function(){
   }
 };
 
-window.rcViewSavedEstimate = function(id, forcedTemplate=null){
-  const q = rcDocs('retail-estimate').find(x=>x.id===id);
-  if(!q) return say('Quotation not found.');
+function rcOpenQuickSlipModalForQuote(q, isLiveDraft=false){
   const cfg = typeof pdfConfig === 'function' ? pdfConfig('retail') : {};
-  const chosenTpl = forcedTemplate || cfg.estimateTemplate || 'detailed-estimate';
-  if(forcedTemplate){
-    return pdfPrintModel(rcQuoteModel(q), 'retail', chosenTpl, { preview: true });
-  }
+  const chosenTpl = cfg.estimateTemplate || 'detailed-estimate';
   window.rcCloseQuickSlipModal();
   const m = rcQuoteModel(q);
   const slipHtml = (typeof pdfDocument === 'function')
@@ -2147,17 +2161,23 @@ window.rcViewSavedEstimate = function(id, forcedTemplate=null){
   const backdrop = document.createElement('div');
   backdrop.id = 'rcQuickSlipBackdrop';
   backdrop.addEventListener('click', e => { if(e.target === backdrop) window.rcCloseQuickSlipModal(); });
+  const footBtns = isLiveDraft
+    ? '<button type="button" class="gl-icon-act" data-gl-ico="print" title="Print / PDF" aria-label="Print or Save PDF" onclick="rcCloseQuickSlipModal();rcPrintEstimate()">🖨️</button>'
+      + '<button type="button" class="gl-icon-act wa" data-gl-ico="wa" title="WhatsApp Customer" aria-label="WhatsApp Customer" onclick="rcCloseQuickSlipModal();rcShareQuoteWhatsApp(' + (q?.id ? '\'' + esc(q.id) + '\'' : '') + ')">💬</button>'
+      + '<button type="button" class="gl-icon-act danger" data-gl-ico="close" title="Close" aria-label="Close" onclick="rcCloseQuickSlipModal()">✕</button>'
+    : '<button type="button" class="gl-icon-act" data-gl-ico="edit" title="Edit Quotation" aria-label="Edit Quotation" onclick="rcCloseQuickSlipModal();rcEditEstimate(\'' + esc(q.id) + '\')">✏️</button>'
+      + '<button type="button" class="gl-icon-act" data-gl-ico="print" title="Print / PDF" aria-label="Print or Save PDF" onclick="rcCloseQuickSlipModal();rcPrintSavedEstimate(\'' + esc(q.id) + '\')">🖨️</button>'
+      + '<button type="button" class="gl-icon-act wa" data-gl-ico="wa" title="WhatsApp Customer" aria-label="WhatsApp Customer" onclick="rcCloseQuickSlipModal();rcShareQuoteWhatsApp(\'' + esc(q.id) + '\')">💬</button>'
+      + '<button type="button" class="gl-icon-act danger" data-gl-ico="close" title="Close" aria-label="Close" onclick="rcCloseQuickSlipModal()">✕</button>';
+
   backdrop.innerHTML = '<div id="rcQuickSlipModal" role="dialog" aria-modal="true" aria-label="Quotation Slip ' + esc(m.reference || '') + '">'
     + '<div class="rc-quick-slip-scroll">'
     + slipHtml
     + '</div>'
     + '<div class="rc-quick-slip-foot">'
-    + '<span class="pill">' + esc(q.status || 'Draft') + ' · ' + esc(m.reference || '') + '</span>'
+    + '<span class="pill">' + esc(q.status || (isLiveDraft ? 'Live Preview' : 'Draft')) + ' · ' + esc(m.reference || '') + '</span>'
     + '<div class="gl-icon-act-bar" style="display:inline-flex;gap:6px;align-items:center">'
-    + '<button type="button" class="gl-icon-act" data-gl-ico="edit" title="Edit Quotation" aria-label="Edit Quotation" onclick="rcCloseQuickSlipModal();rcEditEstimate(\'' + esc(q.id) + '\')">✏️</button>'
-    + '<button type="button" class="gl-icon-act" data-gl-ico="print" title="Print / PDF" aria-label="Print or Save PDF" onclick="rcCloseQuickSlipModal();rcPrintSavedEstimate(\'' + esc(q.id) + '\')">🖨️</button>'
-    + '<button type="button" class="gl-icon-act wa" data-gl-ico="wa" title="WhatsApp Customer" aria-label="WhatsApp Customer" onclick="rcCloseQuickSlipModal();rcShareQuoteWhatsApp(\'' + esc(q.id) + '\')">💬</button>'
-    + '<button type="button" class="gl-icon-act danger" data-gl-ico="close" title="Close" aria-label="Close" onclick="rcCloseQuickSlipModal()">✕</button>'
+    + footBtns
     + '</div>'
     + '</div>'
     + '</div>';
@@ -2166,6 +2186,25 @@ window.rcViewSavedEstimate = function(id, forcedTemplate=null){
   window.__rcQuickSlipEsc = e => { if(e.key === 'Escape') window.rcCloseQuickSlipModal(); };
   document.addEventListener('keydown', window.__rcQuickSlipEsc);
   window.glIconifyTableActions?.();
+}
+
+window.rcViewCurrentEstimateSlip = function(){
+  const f = document.getElementById('rcEstimateForm');
+  if(!f) return say('Open a quotation first.');
+  const q = rcEstimateRead(f);
+  if(!q.items?.length || q.items.some(x=>!rcQuoteItemValid(x))){
+    return say('Add at least one valid jewellery item to open Modal View.');
+  }
+  rcOpenQuickSlipModalForQuote(q, true);
+};
+
+window.rcViewSavedEstimate = function(id, forcedTemplate=null){
+  const q = rcDocs('retail-estimate').find(x=>x.id===id);
+  if(!q) return say('Quotation not found.');
+  if(forcedTemplate){
+    return pdfPrintModel(rcQuoteModel(q), 'retail', forcedTemplate, { preview: true });
+  }
+  rcOpenQuickSlipModalForQuote(q, false);
 };
 
 window.rcPrintEstimate = function(forcedTemplate){
@@ -3178,7 +3217,9 @@ function rcRecalc(){
       const amtEl = document.getElementById('rcExcessReturnAmt');
       if(amtEl) amtEl.textContent = rateMoney(exAmt);
       const noteEl = document.getElementById('rcExcessReturnNote');
-      if(noteEl) noteEl.textContent = 'Returning ' + rateMoney(exAmt) + ' via ' + exMode + (exRef ? ' · Ref: ' + exRef : '');
+      if(noteEl) noteEl.textContent = exMode !== 'Keep as Advance'
+        ? ('Returning ' + rateMoney(exAmt) + ' via ' + exMode + (exRef ? ' · Ref: ' + exRef : '') + ' · ✓ Balance settled: ₹ 0.00')
+        : ('Keeping ' + rateMoney(exAmt) + ' as customer advance' + (exRef ? ' · Ref: ' + exRef : ''));
     } else {
       exBox.classList.add('hidden');
     }
