@@ -3363,14 +3363,15 @@ function rcTaggingView(){
         supplier=x?.supplier||'',tray=x?.tray||'',counter=x?.counter||'',
         batch=x?.batchId||crypto.randomUUID();
   rcTagMode=x?(x.entryMode==='item'?'item':'gram'):rcTagMode;
-  rcTagBatch=x?[x]:[{}];
+  rcTagBatch = window.__rcTagPreserveBatch ? window.__rcTagPreserveBatch : (x ? [x] : [{}]);
+  window.__rcTagPreserveBatch = null;
   const supList=[...new Set([...(db.retailSuppliers||[]).map(s=>s.name),...rows.map(r=>r.supplier)].filter(Boolean))].sort();
   const ctrList=[...new Set([...rcDocs('retail-master-item').filter(m=>m.masterCat==='Branches & Counters').map(m=>m.name),...rows.map(r=>r.counter)].filter(Boolean))].sort();
   const trayList=[...new Set(rows.map(r=>r.tray).filter(Boolean))].sort();
   return '<section class="panel"><div class="rc-section-title"><div><h2>'+(x?'Tagging :: Edit ('+esc(x.tagCode)+')':'Tagging :: Create')+'</h2><p class="muted">Build a tag batch (Shortcuts: Ctrl+Enter Add Row · Shift+Enter Same Group · Alt+Enter Same Product).</p></div><div style="display:flex;gap:8px;align-items:center"><span>'+rows.length+' tags</span>'+(window.rvToggleTagCreate?'<button type="button" onclick="rvToggleTagCreate(false)">← Tagging Lists</button>':'')+'</div></div><form id="rcTagBatchForm" onkeydown="if(event.key===\'Enter\'&&(event.ctrlKey||event.shiftKey||event.altKey)){event.preventDefault();rcAddTagRow(event.altKey?\'product\':event.shiftKey?\'group\':\'\');}" onsubmit="rcSaveTagBatch(event)"><input type="hidden" name="batchId" value="'+esc(batch)+'"><section class="rc-tag-batch-meta"><label>Tag date *<input name="tagDate" type="date" required value="'+esc(x?.tagDate||new Date().toISOString().slice(0,10))+'"></label><label>Lot entry<input name="lotEntry" list="rvLotEntries" value="'+esc(x?.lotEntry||'')+'" placeholder="Lot / batch reference"><datalist id="rvLotEntries">'+rcDocs('retail-lot').map(l=>'<option value="'+esc(l.entryNo)+'">').join('')+'</datalist></label><label>Supplier<input name="supplier" list="rcTagSuppliers" value="'+esc(supplier)+'" placeholder="Supplier name"><datalist id="rcTagSuppliers">'+supList.map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist></label><label>Tray<input name="tray" list="rcTagTrays" value="'+esc(tray)+'" placeholder="Tray number"><datalist id="rcTagTrays">'+trayList.map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist></label><label>Counter<input name="counter" list="rcTagCounters" value="'+esc(counter)+'" placeholder="Counter"><datalist id="rcTagCounters">'+ctrList.map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist></label><label>No. of rows<input name="rowCount" type="number" min="1" step="1" onchange="rcSetTagRowCount(this)" value="'+rcTagBatch.length+'"></label><label class="rc-tag-check"><input name="isEcommerce" type="checkbox" '+(x?.isEcommerce?'checked':'')+'> E-commerce</label></section><div class="rc-tag-modebar"><b>Products info</b><div role="group" aria-label="Tagging entry mode"><button type="button" class="'+(rcTagMode==='gram'?'active':'')+'" onclick="rcSetTagMode(\'gram\')">⚖ Gram based</button><button type="button" class="'+(rcTagMode==='item'?'active':'')+'" onclick="rcSetTagMode(\'item\')">▣ Item based</button></div></div><div id="rcTagRows">'+rcTagBatch.map(rcTagRow).join('')+'</div><div class="rc-tag-actions"><button type="button" onclick="rcAutoFillTagCodes()">⚡ Auto tag codes</button><button type="button" onclick="rcAddTagRow()">＋ Add new item</button><button type="button" onclick="rcAddTagRow(\'group\')">＋ Same product group</button><button type="button" onclick="rcAddTagRow(\'product\')">＋ Same product</button><button type="button" onclick="rcDisplayTagBatch()">Display / preview</button><button type="button" onclick="rcSaveTagBatch(event,true)">Save & print tags</button><button class="primary">'+(x?'Save changes':'Save tag batch')+'</button><button type="button" onclick="rcTagEdit=\'\';rcTagMode=\'gram\';render()">Clear / new</button></div></form></section>'+(window.rvRenderTagInventoryPanel ? window.rvRenderTagInventoryPanel(rows) : '<section class="panel"><div class="rc-section-title"><h2>Tagged items · '+rows.length+'</h2><span>Retail stock</span></div>'+(rows.length?table(['Tag / Barcode','Date','Lot','Product','Metal','Group','Pcs','Gross g','Net g','Rate ₹/g','Total ₹','Purity %','HUID','Status','Actions'],rows.map(t=>[esc(t.tagCode),esc(t.tagDate||''),esc(t.lotEntry||''),esc(t.product),esc(t.metalType||'Gold'),esc(t.group||'—'),n(t.pieces)||1,fmt(t.grossWeight),fmt(t.netWeight),rateMoney(t.rate),rateMoney(t.totalAmount),((t.metalType==='Silver'||String(t.product||'').toLowerCase().includes('silver'))?'—':(n(t.purity)+'%')),esc(t.huid||'—'),esc(t.status||'In stock'),'<button type="button" onclick="rcEditTag(\''+esc(t.id)+'\')">Edit</button> <button type="button" onclick="rcPrintOneTag(\''+esc(t.id)+'\')">Print</button> <button type="button" class="rb-delete-btn" onclick="rcDeleteTag(\''+esc(t.id)+'\')">Delete</button>'])):'<p class="muted">No tagged items yet.</p>')+'</section>');
 }
 
-window.rcSetTagMode=function(mode){rcTagMode=mode==='item'?'item':'gram';const f=document.getElementById('rcTagBatchForm');if(!f)return;const data=rcTagReadRows(),meta=new FormData(f);const keep={tagDate:meta.get('tagDate'),lotEntry:meta.get('lotEntry'),supplier:meta.get('supplier'),tray:meta.get('tray'),counter:meta.get('counter'),rowCount:data.length,isEcommerce:f.elements.isEcommerce.checked};rcTagBatch=data;render();Object.entries(keep).forEach(([k,v])=>{const el=f.elements[k];if(el)if(el.type==='checkbox')el.checked=!!v;else el.value=v})};
+window.rcSetTagMode=function(mode){rcTagMode=mode==='item'?'item':'gram';const f=document.getElementById('rcTagBatchForm');if(!f)return;const data=rcTagReadRows(),meta=new FormData(f);const keep={tagDate:meta.get('tagDate'),lotEntry:meta.get('lotEntry'),supplier:meta.get('supplier'),tray:meta.get('tray'),counter:meta.get('counter'),rowCount:data.length,isEcommerce:f.elements.isEcommerce.checked};window.__rcTagPreserveBatch=data.length?data:[{}];render();const nf=document.getElementById('rcTagBatchForm');if(nf)Object.entries(keep).forEach(([k,v])=>{const el=nf.elements[k];if(el){if(el.type==='checkbox')el.checked=!!v;else el.value=v;}});};
 
 window.rcTagCalcRow=function(row){
   if(!row)return;
@@ -3518,13 +3519,16 @@ window.rcSaveTagBatch=function(e,printAfter=false){
     if(linkedLot&&!linkedLot.items.some(x=>x.group===t.group&&(linkedLot.entryType==='By Product Group'||x.product===t.product)))return say('Tag '+t.tagCode+' does not match a product in lot '+linkedLot.entryNo+'.');
     if(net<0||gross>0&&net>gross)return say('Net weight must be between zero and gross weight.');
   }
-  if(linkedLot?.openingId){
+  if(linkedLot){
     const edited=new Set(items.map(item=>item.id).filter(Boolean));
     const assigned=rcDocs('retail-tagging').filter(tag=>!edited.has(tag.id)&&String(tag.lotEntry||'').trim().toLowerCase()===linkedLot.entryNo.toLowerCase());
     const total=(rows,field)=>rows.reduce((sum,item)=>sum+n(item[field]),0);
     const qty=total(assigned,'pieces')+total(items,'pieces');
     const grams=total(assigned,'grossWeight')+total(items,'grossWeight');
-    if(qty>total(linkedLot.items,'qty')||grams>total(linkedLot.items,'weight')+0.0001)return say('These tags exceed the remaining pieces or gross weight in the opening lot.');
+    const maxQty=total(linkedLot.items,'qty'), maxGrams=total(linkedLot.items,'weight');
+    if(linkedLot.openingId&&(qty>maxQty||grams>maxGrams+0.0001))return say('These tags exceed the remaining pieces or gross weight in the opening lot.');
+    if(!linkedLot.openingId&&maxQty>0&&qty>maxQty&&!confirm('Tag pieces ('+qty+') exceed lot '+linkedLot.entryNo+' qty ('+maxQty+'). Save anyway?'))return;
+    if(maxQty>0&&qty>=maxQty)linkedLot.status='Closed';
   }
   if(rcTagEdit&&!confirm('Save changes to this tag?'))return;
   const now=new Date().toISOString();
@@ -4256,17 +4260,18 @@ window.rcDuplicateTag=function(id){
   rcTagEdit='';
   rcTagMode=t.entryMode==='item'?'item':'gram';
   const copy=Object.assign({},t,{id:'',tagCode:'',huid:'',rfidUid:'',status:'In stock',soldBySaleId:'',soldBillNo:'',soldAt:''});
+  window.__rcTagPreserveBatch=[copy];
+  if(window.rvToggleTagCreate)window.rvToggleTagCreate(true,true);
   if(window.rvStockOpen)window.rvStockOpen('tagging');
   setTimeout(()=>{
     const container=document.getElementById('rcTagRows');
     if(container){
-      container.innerHTML=rcTagRow(copy,0);
       const rcInp=document.querySelector('#rcTagBatchForm [name="rowCount"]');
       if(rcInp)rcInp.value=1;
-      window.rcAutoFillTagCodes();
+      if(window.rcAutoFillTagCodes)window.rcAutoFillTagCodes();
       document.getElementById('rcTagBatchForm')?.scrollIntoView({behavior:'smooth',block:'start'});
     }
-  },30);
+  },40);
 };
 
 function rcIsStockRoofSection(section){

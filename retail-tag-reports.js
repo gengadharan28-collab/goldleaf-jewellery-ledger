@@ -11,7 +11,7 @@ function tagReportClose(){window.tagReportActive=false;go('Reports')}
 function tagReportSet(field,value){({search:()=>tagReportSearch=value,metal:()=>tagReportMetal=value,group:()=>tagReportGroup=value,asof:()=>tagReportAsOf=value,from:()=>tagReportFrom=value,to:()=>tagReportTo=value,supplier:()=>tagReportSupplier=value,status:()=>tagReportStatus=value,age:()=>tagReportAge=value})[field]?.();render()}
 function tagReportDate(t){return String(t.tagDate||t.createdAt||'').slice(0,10)}
 function tagReportMetalOf(t){if(t.metalType)return t.metalType;const p=rcDocs('retail-product').find(p=>p.id===t.productId);return p?.metalType||(/silver/i.test(t.product||'')?'Silver':'Gold')}
-function tagReportAvailable(t){return !['sold','issued','returned','removed'].includes(String(t.status||'').toLowerCase())}
+function tagReportAvailable(t){return !/sold|issued|returned|removed/i.test(String(t?.status||''))}
 function tagReportAll(){return rcDocs('retail-tagging').filter(t=>t&&t.tagCode)}
 function tagReportFiltered(){const term=tagReportSearch.trim().toLowerCase(),asof=tagReportAsOf;return tagReportAll().filter(t=>{
   const date=tagReportDate(t),metal=tagReportMetalOf(t);

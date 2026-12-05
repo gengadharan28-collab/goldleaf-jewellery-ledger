@@ -54,12 +54,20 @@ window.rvGenerateTagsFromLot = function(lotId) {
   const remQty = Math.max(0, totals.qty - totals.tagQty);
   if (remQty <= 0 && !confirm('All pieces in lot ' + lot.entryNo + ' are already tagged. Create additional tags for this lot anyway?')) return;
   const products = rcDocs('retail-product');
+  const existingLotTags = rcDocs('retail-tagging').filter(t => String(t.lotEntry || '').trim().toLowerCase() === String(lot.entryNo || '').trim().toLowerCase());
   const tagItems = [];
   for (const it of (lot.items || [])) {
     const p = products.find(z => String(z.name || '').toLowerCase() === String(it.product || '').toLowerCase())
       || products.find(z => String(z.group || '').toLowerCase() === String(it.group || '').toLowerCase());
-    const count = Math.max(1, Math.min(100, rvLotNumber(it.qty) || 1));
-    const avgWt = count > 0 ? Number((rvLotNumber(it.weight) / count).toFixed(3)) : rvLotNumber(it.weight);
+    const alreadyForLine = existingLotTags.filter(t => String(t.group || '').toLowerCase() === String(it.group || p?.group || '').toLowerCase() && (lot.entryType === 'By Product Group' || String(t.product || '').toLowerCase() === String(p?.name || it.product || '').toLowerCase()));
+    const taggedQtyLine = alreadyForLine.reduce((s, t) => s + (rvLotNumber(t.pieces) || 1), 0);
+    const taggedWtLine = alreadyForLine.reduce((s, t) => s + rvLotNumber(t.grossWeight), 0);
+    const remLineQty = remQty > 0 ? Math.max(0, rvLotNumber(it.qty) - taggedQtyLine) : Math.max(1, rvLotNumber(it.qty) || 1);
+    if (remLineQty <= 0) continue;
+    const count = Math.max(1, Math.min(100, remLineQty));
+    const remLineWt = Math.max(0, rvLotNumber(it.weight) - taggedWtLine);
+    const baseWt = remQty > 0 && remLineWt > 0 ? remLineWt : rvLotNumber(it.weight);
+    const avgWt = count > 0 ? Number((baseWt / count).toFixed(3)) : baseWt;
     for (let k = 0; k < count; k++) {
       tagItems.push({
         productId: p?.id || '',
@@ -261,7 +269,7 @@ function rvLotRow(x = {}, i = 0) {
 }
 function rvLotForm() {
   const x = rvLots().find(l => l.id === rvLotEdit) || {}, items = x.items?.length ? x.items : [{}];
-  const ledgers = [...new Set([...(db.retailSuppliers || []).map(s => s.name), ...rcDocs('retail-purchase').map(p => p.supplier || p.ledgerName), ...rvLots().map(l => l.ledgerName)].filter(Boolean))];
+  const ledgers = [...new Set([...(db.retailSuppliers || []).map(s => s.name), ...rcDocs('purchase').map(p => (typeof rpSupplier === 'function' ? rpSupplier(p.supplierId)?.name : '') || p.supplier || p.ledgerName), ...rcDocs('retail-purchase').map(p => p.supplier || p.ledgerName), ...rvLots().map(l => l.ledgerName)].filter(Boolean))];
   return '<section class="panel"><div class="rc-section-title"><div><h2>Lot Entry :: ' + (x.id ? 'Edit' : 'Create') + '</h2><p class="muted">Enter incoming stock by product or group, then save or generate item tags.</p></div><div style="display:flex;gap:6px"><button type="button" onclick="rvLotCalc()">Display</button><button type="button" onclick="rvLotOpen(\'list\')">← Back</button></div></div><form id="rvLotForm" onsubmit="rvLotSave(event)"><input name="id" type="hidden" value="' + esc(x.id || '') + '"><div class="rv-fields"><label>Entry no *<input name="entryNo" required value="' + esc(x.entryNo || 'LOT-' + Date.now().toString(36).toUpperCase()) + '"></label><label>Entry date *<input name="date" type="date" required value="' + esc(x.date || rvLotToday()) + '"></label><label>Ledger Name *<input name="ledgerName" list="rvLotLedgers" required value="' + esc(x.ledgerName || '') + '" placeholder="Supplier / ledger"><datalist id="rvLotLedgers">' + ledgers.map(v => '<option value="' + esc(v) + '">').join('') + '</datalist></label><label>Type<select name="entryType" onchange="rvLotType(this)"><option ' + (x.entryType !== 'By Product Group' ? 'selected' : '') + '>By Product</option><option ' + (x.entryType === 'By Product Group' ? 'selected' : '') + '>By Product Group</option></select></label><label>No of Rows<input name="rowCount" type="number" min="1" step="1" value="' + items.length + '" onchange="rvLotRowCount(this)"></label><label>Status<select name="status"><option ' + (x.status !== 'Closed' ? 'selected' : '') + '>Open</option><option ' + (x.status === 'Closed' ? 'selected' : '') + '>Closed</option></select></label><label class="rv-wide">Remarks<input name="remarks" value="' + esc(x.remarks || '') + '"></label></div><div id="rvLotRows">' + items.map(rvLotRow).join('') + '</div><div class="rv-actions"><button type="button" onclick="rvLotAdd()">＋ Add row</button><button type="submit" class="primary">' + (x.id ? 'Save changes' : 'Save') + '</button></div><div class="rv-lot-totals"><span>Items <b id="rvLotItems">' + items.length + '</b></span><span>Total Qty <b id="rvLotQty">0</b></span><span>Total Weight <b id="rvLotWeight">0.000 g</b></span><span>Total Amount <b id="rvLotAmount">₹ 0.00</b></span></div></form></section>';
 }
 window.rvLotView = function() {

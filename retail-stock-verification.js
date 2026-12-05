@@ -314,11 +314,11 @@ window.rvOpenCameraScan = function() {
 };
 
 function rvCreate(scope) {
-  const r = rvDraft || { scope, date: rvToday(), verifiedIds: [], invalidCodes: [], scans: [], status: 'In progress' }, available = rvScope(r), verified = rvMarked(r), s = rvSummary(r), group = rvProductGroups(), products = rvProducts(r.group), counters = rvCounters();
+  const r = rvDraft || { scope, date: rvToday(), verifiedIds: [], invalidCodes: [], scans: [], status: 'In progress' }, available = rvScope(r), verified = rvMarked(r), verSet = new Set(r.verifiedIds || []), missing = available.filter(t => !verSet.has(t.id)), s = rvSummary(r), group = rvProductGroups(), products = rvProducts(r.group), counters = rvCounters();
   const select = '<div class="rv-fields"><label>Verify date *<input id="rvDateInput" type="date" value="' + esc(rvDateText(r.date)) + '" onchange="rvField(\'date\',this.value)"></label>' + (scope !== 'rfid' && scope !== 'audit' ? '<label>Product group<select id="rvGroup" onchange="rvField(\'group\',this.value)">' + rvOptions(group, r.group, 'Select group') + '</select></label>' : '') + (scope === 'product' || scope === 'counter' ? '<label>Product<select onchange="rvField(\'product\',this.value)">' + rvOptions(products, r.product, 'Select product') + '</select></label>' : '') + (scope === 'counter' ? '<label>Counter *<select onchange="rvField(\'counter\',this.value)">' + rvOptions(counters, r.counter, 'Select counter') + '</select></label>' : '') + (scope === 'audit' ? '<label>Audit name *<input value="' + esc(r.name || '') + '" oninput="rvField(\'name\',this.value)" placeholder="e.g. Morning stock audit"></label>' : '') + '<label>Status<select onchange="rvField(\'status\',this.value)">' + ['In progress','Completed'].map(x => '<option ' + (r.status === x ? 'selected' : '') + '>' + x + '</option>').join('') + '</select></label></div>';
   const rows = (a, checked) => a.map(t => '<tr><td>' + esc(t.tagCode || '') + '</td><td>' + esc(t.product || '') + '</td><td>' + esc(t.huid || '—') + '</td><td>' + rvQty(t) + '</td><td>' + rvF(rvWeight(t)) + '</td><td>' + (checked ? '<button type="button" onclick="rvUnscan(\'' + esc(t.id) + '\')">Undo</button>' : '—') + '</td></tr>').join('');
   const tbl = (title, a, checked) => '<section class="rv-list"><div class="rc-section-title"><h3>' + title + '</h3><strong>' + a.length + ' tags · ' + rvStats(a).qty + ' pcs · ' + rvF(rvStats(a).weight) + ' g</strong></div>' + (a.length ? '<div class="rv-table-wrap"><table class="rv-table"><thead><tr><th>Tag No</th><th>Product Name</th><th>HUID</th><th>Qty</th><th>Weight g</th><th></th></tr></thead><tbody>' + rows(a, checked) + '</tbody></table></div>' : '<p class="rv-no-tags">No tags found in this selection.</p>') + '</section>';
-  return '<section class="panel rv-create"><div class="rc-section-title"><div><h2>Stock Verification :: ' + (scope === 'audit' ? 'RFID Audit' : scope === 'rfid' ? 'RFID Session' : 'Create') + '</h2><p class="muted">' + (scope === 'group' ? 'By product group' : scope === 'product' ? 'By product' : scope === 'counter' ? 'By counter' : scope === 'rfid' ? 'RFID reader / keyboard scan' : 'Audit all tagged stock') + ' · Scan tag code, HUID or RFID UID to verify.</p></div><button type="button" onclick="rvOpen(\'' + (scope === 'audit' ? 'rfid-audit' : scope === 'rfid' ? 'rfid-list' : scope + '-list') + '\')">← Back to Lists</button></div>' + select + '<div class="rv-scan" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><label style="flex:1;min-width:220px">Enter or scan tag code / HUID / RFID<input id="rvScan" autocomplete="off" placeholder="Scan or type a tag, then press Enter" onkeydown="if(event.key===\'Enter\'){event.preventDefault();rvScan()}"></label><button type="button" onclick="rvOpenCameraScan()">📷 Scan QR</button><button type="button" class="primary" onclick="rvScan()">Verify tag</button></div><div class="rv-summary">' + rvCard('Available', s.available) + rvCard('Verified', s.verified) + rvCard('Missing', s.missing) + '<div class="rv-stat"><small>Invalid scans</small><b>' + s.invalid + '</b><span>' + s.scanned + ' total scans</span></div></div>' + (r.invalidCodes?.length ? '<p class="rv-invalid">Invalid: ' + esc(r.invalidCodes.join(', ')) + '</p>' : '') + tbl('Available tags', available, false) + tbl('Verified tags', verified, true) + '<div class="rv-actions"><button type="button" onclick="rvSave(false)">Save progress</button><button type="button" class="primary" onclick="rvSave(true)">Complete verification</button><button type="button" onclick="window.print()">Print / PDF</button></div></section>';
+  return '<section class="panel rv-create"><div class="rc-section-title"><div><h2>Stock Verification :: ' + (scope === 'audit' ? 'RFID Audit' : scope === 'rfid' ? 'RFID Session' : 'Create') + '</h2><p class="muted">' + (scope === 'group' ? 'By product group' : scope === 'product' ? 'By product' : scope === 'counter' ? 'By counter' : scope === 'rfid' ? 'RFID reader / keyboard scan' : 'Audit all tagged stock') + ' · Scan tag code, HUID or RFID UID to verify.</p></div><button type="button" onclick="rvOpen(\'' + (scope === 'audit' ? 'rfid-audit' : scope === 'rfid' ? 'rfid-list' : scope + '-list') + '\')">← Back to Lists</button></div>' + select + '<div class="rv-scan" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><label style="flex:1;min-width:220px">Enter or scan tag code / HUID / RFID<input id="rvScan" autocomplete="off" placeholder="Scan or type a tag, then press Enter" onkeydown="if(event.key===\'Enter\'){event.preventDefault();rvScan()}"></label><button type="button" onclick="rvOpenCameraScan()">📷 Scan QR</button><button type="button" class="primary" onclick="rvScan()">Verify tag</button></div><div class="rv-summary">' + rvCard('Available', s.available) + rvCard('Verified', s.verified) + rvCard('Missing', s.missing) + '<div class="rv-stat"><small>Invalid scans</small><b>' + s.invalid + '</b><span>' + s.scanned + ' total scans</span></div></div>' + (r.invalidCodes?.length ? '<p class="rv-invalid">Invalid: ' + esc(r.invalidCodes.join(', ')) + '</p>' : '') + tbl('Missing / Unscanned tags', missing, false) + tbl('Verified tags', verified, true) + tbl('Available tags', available, false) + '<div class="rv-actions"><button type="button" onclick="rvSave(false)">Save progress</button><button type="button" class="primary" onclick="rvSave(true)">Complete verification</button><button type="button" onclick="window.print()">Print / PDF</button></div></section>';
 }
 
 function rvRfidList(audit) {
@@ -387,6 +387,16 @@ window.rvSave = function(complete) {
   const saved = { ...r, id: r.id || crypto.randomUUID(), kind: 'retail-stock-verification', accountType: 'customer', status: complete ? 'Completed' : r.status || 'In progress', createdAt: r.createdAt || now, updatedAt: now };
   const i = db.retailDocuments.findIndex(x => x.id === saved.id);
   if (i < 0) db.retailDocuments.push(saved); else db.retailDocuments[i] = saved;
+  const verifiedSet = new Set(saved.verifiedIds || []);
+  if (verifiedSet.size) {
+    (db.retailDocuments || []).forEach(doc => {
+      if (doc && (doc.kind === 'retail-tagging' || doc.type === 'retail-tagging') && verifiedSet.has(doc.id)) {
+        doc.lastVerifiedAt = now;
+        doc.scanCount = (Number(doc.scanCount) || 0) + 1;
+        doc.updatedAt = now;
+      }
+    });
+  }
   rvDraft = null;
   rvTab = saved.scope === 'audit' ? 'rfid-audit' : saved.scope === 'rfid' ? 'rfid-list' : saved.scope + '-list';
   const pending = save();
@@ -484,9 +494,10 @@ window.rvVoucherLookup = (field,code) => {
   const tag=rcDocs('retail-tagging').find(item=>[item.tagCode,item.huid].some(id=>String(id||'').trim().toLowerCase()===clean.toLowerCase()));
   if(!tag) return say('Tag not found. You can enter the item manually.');
   const row=field.closest('tr');
-  const values={tagCode:tag.tagCode,product:tag.product,metal:tag.metalType,pieces:rvQty(tag),grossWt:tag.grossWeight,stoneWt:tag.stoneWeight,lessWt:tag.lessWeight};
+  const values={tagCode:tag.tagCode,product:tag.product,metal:tag.metalType,pieces:rvQty(tag),grossWt:tag.grossWeight,stoneWt:tag.stoneWeight,lessWt:tag.lessWeight,touch:tag.purity,wastage:tag.wastage,rate:tag.rate,makingRate:tag.makingRate,diamondPcs:tag.stonePieces,diamondCt:tag.stoneCarat,stoneCharge:tag.stoneCharge};
   for(const [name,value] of Object.entries(values)){
-    if(value!==undefined && value!==null) row.querySelector('[name="'+name+'"]').value=value;
+    const el=row.querySelector('[name="'+name+'"]');
+    if(el && value!==undefined && value!==null) el.value=value;
   }
   rvVoucherRefreshTotals(field.form);
 };
@@ -600,12 +611,38 @@ window.rvSaveStockVoucher = function(e, kind, prefix, label) {
   } : {};
   rvVoucherState.showForm = false;
   rvVoucherState.editId = '';
+  const savedVoucherNo = String(v.voucherNo || '').trim() || old?.voucherNo || (prefix + '-' + Date.now().toString(36).toUpperCase().slice(-5));
+  const savedDate = v.date || rvToday();
+  const savedParty = String(v.party || '').trim() || 'Goldsmith / Counter';
+  if (detailed && items.length) {
+    const nowIso = new Date().toISOString();
+    const codes = new Set(items.map(it => String(it.tagCode || '').trim().toLowerCase()).filter(Boolean));
+    if (codes.size) {
+      (db.retailDocuments || []).forEach(doc => {
+        if (!doc || (doc.kind !== 'retail-tagging' && doc.type !== 'retail-tagging')) return;
+        const c = String(doc.tagCode || '').trim().toLowerCase();
+        if (!codes.has(c)) return;
+        if (kind === 'retail-issue-voucher') {
+          doc.status = 'Issued';
+          doc.issuedOn = savedDate;
+          doc.issuedVoucherNo = savedVoucherNo;
+          doc.issuedParty = savedParty;
+          doc.updatedAt = nowIso;
+        } else if (kind === 'retail-receipt-voucher') {
+          doc.status = 'In stock';
+          doc.receivedOn = savedDate;
+          doc.issuedVoucherNo = '';
+          doc.updatedAt = nowIso;
+        }
+      });
+    }
+  }
   rvSaveCustomDoc(kind, {
     id: old?.id || undefined,
     createdAt: old?.createdAt,
-    voucherNo: String(v.voucherNo || '').trim() || old?.voucherNo || (prefix + '-' + Date.now().toString(36).toUpperCase().slice(-5)),
-    date: v.date || rvToday(),
-    party: String(v.party || '').trim() || 'Goldsmith / Counter',
+    voucherNo: savedVoucherNo,
+    date: savedDate,
+    party: savedParty,
     team: String(v.team || '').trim(),
     counter: String(v.counter || '').trim(),
     tagCode: String(v.tagCode || '').trim(),
@@ -635,6 +672,17 @@ window.rvCancelStockVoucher = function(kind, id, label) {
   if (!r) return;
   const reason = prompt('Enter cancellation reason for ' + r.voucherNo + ':', r.cancelReason || 'Cancelled by user');
   if (reason === null) return;
+  if (kind === 'retail-issue-voucher') {
+    const nowIso = new Date().toISOString();
+    const codes = new Set((r.items || []).map(it => String(it.tagCode || '').trim().toLowerCase()).filter(Boolean));
+    (db.retailDocuments || []).forEach(doc => {
+      if (doc && (doc.kind === 'retail-tagging' || doc.type === 'retail-tagging') && codes.has(String(doc.tagCode || '').trim().toLowerCase()) && doc.status === 'Issued') {
+        doc.status = 'In stock';
+        doc.issuedVoucherNo = '';
+        doc.updatedAt = nowIso;
+      }
+    });
+  }
   rvSaveCustomDoc(kind, Object.assign({}, r, { cancelled: true, cancelReason: reason.trim() || 'Cancelled' }), label + ' cancelled');
 };
 
@@ -752,7 +800,10 @@ function rvVoucherView(kind, title, prefix) {
     return true;
   });
 
-  const heads = isMetal
+  const isDetail = !!rvVoucherState.detailMode;
+  const heads = isDetail
+    ? ['Voucher No','Date','Ledger','Tag Code','Product','Metal','Pcs','Gross Wt','Net Wt','Pure Wt','Amount','Remarks','Actions']
+    : isMetal
     ? ['No','Date','Ornament Type','Tag Code','Product','HUID','HSN','Qty','Gross Wt','Pure Wt','Reference','Updated On','Actions']
     : isJournal
     ? ['Stock Journal No','Stock Journal Date','Counter Name','Type','Product','Total Gross Weight','Target Output','Updated On','Remarks','Actions']
@@ -763,16 +814,23 @@ function rvVoucherView(kind, title, prefix) {
     + heads.map(h => '<label style="font-size:12px;display:flex;align-items:center;gap:6px"><input type="checkbox" ' + (!rvVoucherState.hiddenCols.has(h) ? 'checked' : '') + ' onchange="rvToggleVoucherCol(\'' + esc(h) + '\',this.checked)"> ' + esc(h) + '</label>').join('')
     + '</div></details>';
 
-  const rowsHtml = list.map(r => {
+  const rowsHtml = list.flatMap(r => {
     const acts = '<span style="white-space:nowrap"><button type="button" onclick="rvVoucherState.editId=\'' + esc(r.id) + '\';rvVoucherState.showForm=true;rvRefreshStockHub()">Edit</button> <button type="button" onclick="rvPrintStockVoucher(\'' + kind + '\',\'' + esc(r.id) + '\',\'' + esc(title) + '\')">Print</button> '
       + (!r.cancelled ? '<button type="button" onclick="rvCancelStockVoucher(\'' + kind + '\',\'' + esc(r.id) + '\',\'' + esc(title) + '\')">Cancel</button> ' : '')
       + '<button type="button" class="rb-delete-btn" onclick="rvDeleteCustomDoc(\'' + esc(r.id) + '\',\'' + esc(title) + '\')">Delete</button></span>';
+    if (isDetail) {
+      const lineItems = (Array.isArray(r.items) && r.items.length) ? r.items : [{ tagCode: r.tagCode, product: r.product, metal: r.metal, pieces: r.pieces, grossWt: r.grossWt, netWt: r.netWt, pureWt: r.pureWt, amount: r.charges, remarks: r.remarks }];
+      return lineItems.map(it => {
+        const cells = ['<b>' + esc(r.voucherNo) + '</b>', esc(r.date), esc(r.party || r.counter || '—'), esc(it.tagCode || '—'), esc(it.product || '—'), esc(it.metal || r.metal || 'Gold'), it.pieces || 1, rvF(it.grossWt) + ' g', rvF(it.netWt ?? it.grossWt) + ' g', '<b>' + rvF(it.pureWt) + ' g</b>', rateMoney(it.totalAmt ?? it.amount ?? 0), esc(it.remarks || r.remarks || '—'), acts];
+        return '<tr>' + keepIdx.map(i => '<td>' + cells[i] + '</td>').join('') + '</tr>';
+      });
+    }
     const cells = isMetal
       ? ['<b>' + esc(r.voucherNo) + '</b>', esc(r.date), esc(r.metal), esc(r.tagCode || '—'), esc(r.product), esc(r.huid || '—'), esc(r.hsn || '7113'), r.pieces || 1, rvF(r.grossWt) + ' g', rvF(r.pureWt) + ' g', esc(r.remarks || '—'), esc(String(r.updatedAt || '').slice(0, 10)), acts]
       : isJournal
       ? ['<b>' + esc(r.voucherNo) + '</b>', esc(r.date), esc(r.counter || r.party), esc(r.direction || 'Jobwork'), esc(r.product), '<b>' + rvF(r.grossWt) + ' g</b>', esc((r.targetProduct || '—') + ' (' + rvF(r.targetWt) + ' g)'), esc(String(r.updatedAt || '').slice(0, 10)), esc(r.remarks || '—'), acts]
       : ['<b>' + esc(r.voucherNo) + '</b>', esc(r.date), esc(r.party), esc(r.team || '—'), esc(r.counter || '—'), r.pieces || 1, rvF(r.grossWt) + ' g', '<b>' + rvF(r.pureWt) + ' g</b>', rateMoney(r.charges), esc(r.remarks || '—'), esc(r.cancelReason || '—'), esc(String(r.updatedAt || '').slice(0, 10)), acts];
-    return '<tr>' + keepIdx.map(i => '<td>' + cells[i] + '</td>').join('') + '</tr>';
+    return ['<tr>' + keepIdx.map(i => '<td>' + cells[i] + '</td>').join('') + '</tr>'];
   }).join('');
 
   return '<section class="panel"><div class="rc-section-title" style="flex-wrap:wrap;gap:8px"><div><h2>' + esc(title) + ' :: ' + (rvVoucherState.detailMode ? 'Detail Lists' : 'Lists') + ' (' + list.length + ')</h2><p class="muted">Manage ' + esc(title.toLowerCase()) + ' records with team/counter tracking, cancellation, print and CSV export.</p></div>'
@@ -1057,7 +1115,7 @@ function rvSoldRows() {
   const saleMap = rvSaleTagMap(), tags = rcDocs('retail-tagging'), known = new Set(), rows = [];
   tags.forEach(t => {
     const key = String(t.tagCode || '').toLowerCase(), match = saleMap.get(key);
-    if (t.status !== 'Sold' && !match) return;
+    if (t.status !== 'Sold' && (!match || t.returnedByReturnId)) return;
     known.add(key);
     rows.push({ tag: t, sale: match?.sale, item: match?.item });
   });

@@ -62,10 +62,11 @@
 
   const docs = (t) => (window.rcDocs ? window.rcDocs(t) : (db.retailDocuments||[]).filter(d=>(d.kind||d.type)===t));
   const allPurchases = () => {
-    const a = docs('purchase'), b = docs('retail-purchase');
-    const seen = new Set(a.map(x=>x.id));
-    return [...a, ...b.filter(x=>!seen.has(x.id))];
+    const a = docs('purchase'), b = docs('bill-entry'), c = docs('retail-purchase');
+    const seen = new Set();
+    return [...a, ...b, ...c].filter(x=>{ if(!x||seen.has(x.id)) return false; seen.add(x.id); return true; });
   };
+  const isTagNonActive = (t) => /sold|issued|returned|removed/i.test(String(t?.status||''));
   const opts = (arr, cur) => arr.map(v=>'<option value="'+esc(v)+'" '+(String(cur||'')===String(v)?'selected':'')+'>'+esc(v)+'</option>').join('');
   const dayOf = (dt) => String(dt||'').slice(0,10);
   const inRange = (dt) => {
@@ -550,28 +551,48 @@
       const retTaxable = returns.reduce((a,r)=>a+(r.taxableValue!==undefined?n(r.taxableValue):Math.max(0,n(r.amount)-(r.gstEnabled===false?0:rbRound(n(r.amount)-n(r.amount)/1.03)))),0);
       const netOutTaxable = Math.max(0, outTaxable - retTaxable);
       const netOutGst = Math.max(0, outGst - retTax);
-      const inTaxable = purch.reduce((a,p)=>a+Math.max(0,n(p.taxableValue||n(p.totalAmount||p.netAmount||p.amount)-n(p.gstAmount||p.taxAmount))),0);
-      const inGst = purch.reduce((a,p)=>a+n(p.gstAmount||p.taxAmount),0);
-      const netPayable = netOutGst - inGst;
+      const inEligible = purch.filter(p => p.itcEligible !== false);
+      const inRcm = purch.filter(p => p.reverseCharge === true);
+      const isInter = (d) => String(d?.taxRegion||'').toLowerCase()==='interstate';
+      const splitTax = (list, taxFn) => list.reduce((acc, d) => {
+        const t = taxFn(d);
+        if(isInter(d)) acc.igst += t; else { acc.cgst += t/2; acc.sgst += t/2; }
+        acc.total += t;
+        return acc;
+      }, {cgst:0, sgst:0, igst:0, total:0});
+      const outSplit = splitTax(sales, s => n(s.gstAmount));
+      const retSplit = splitTax(returns, r => (r.gstAmount!==undefined?n(r.gstAmount):(r.gstEnabled===false?0:rbRound(n(r.amount)-n(r.amount)/1.03))));
+      const rcmTaxable = inRcm.reduce((a,p)=>a+Math.max(0,n(p.taxableValue||n(p.totalAmount||p.netAmount||p.amount)-n(p.gstAmount||p.taxAmount))),0);
+      const rcmSplit = splitTax(inRcm, p => n(p.gstAmount||p.taxAmount));
+      const inTaxable = inEligible.reduce((a,p)=>a+Math.max(0,n(p.taxableValue||n(p.totalAmount||p.netAmount||p.amount)-n(p.gstAmount||p.taxAmount))),0);
+      const inSplit = splitTax(inEligible, p => n(p.gstAmount||p.taxAmount));
+      const inGst = inSplit.total;
+      const netOutCgst = Math.max(0, outSplit.cgst - retSplit.cgst) + rcmSplit.cgst;
+      const netOutSgst = Math.max(0, outSplit.sgst - retSplit.sgst) + rcmSplit.sgst;
+      const netOutIgst = Math.max(0, outSplit.igst - retSplit.igst) + rcmSplit.igst;
+      const netOutTotal = netOutCgst + netOutSgst + netOutIgst;
+      const netPayable = netOutTotal - inGst;
       subToolbar = '<button type="button" class="'+(rarState.gstr3bView==='Horizontal'?'primary':'')+'" onclick="rarState.gstr3bView=\'Horizontal\';render()">Horizontal</button> <button type="button" class="'+(rarState.gstr3bView==='Vertical'?'primary':'')+'" onclick="rarState.gstr3bView=\'Vertical\';render()">Vertical</button>';
       if(rarState.gstr3bView === 'Vertical'){
         content = rarTable(['GSTR-3B Section','Measure','Amount ₹'], [
           ['3.1(a) Outward Taxable Supplies (Gross Sales)','Taxable Value',rateMoney(outTaxable)],
-          ['3.1(a) Outward Taxable Supplies (Gross Sales)','CGST + SGST',rateMoney(outGst)],
+          ['3.1(a) Outward Taxable Supplies (Gross Sales)','CGST + SGST + IGST',rateMoney(outGst)],
+          ['3.1(d) Inward Supplies Liable to Reverse Charge (RCM)','Taxable / Tax',rateMoney(rcmTaxable)+' / '+rateMoney(rcmSplit.total)],
           ['Less: Credit Notes / Sales Returns','Taxable Value',rateMoney(retTaxable)],
           ['Less: Credit Notes / Sales Returns','Tax Reduction',rateMoney(retTax)],
-          ['3.1 Net Outward Taxable Supplies','Net Tax Liability','<b>'+rateMoney(netOutGst)+'</b>'],
-          ['4(A)(5) All Other Eligible ITC (Purchases)','Inward Taxable Value',rateMoney(inTaxable)],
-          ['4(C) Net Eligible ITC Available','CGST + SGST ITC','<b>'+rateMoney(inGst)+'</b>'],
+          ['3.1 Net Outward Taxable Supplies (incl. RCM)','Net Tax Liability','<b>'+rateMoney(netOutTotal)+'</b>'],
+          ['4(A)(5) Eligible ITC (Purchases)','Inward Taxable Value',rateMoney(inTaxable)],
+          ['4(C) Net Eligible ITC Available','CGST + SGST + IGST ITC','<b>'+rateMoney(inGst)+'</b>'],
           ['6.1 Net GST Payable in Cash (Outward − ITC)','Net Tax Payable','<b>'+rateMoney(netPayable)+'</b>']
         ]);
       } else {
         content = rarTable(['Particulars','Taxable Value ₹','CGST ₹','SGST ₹','IGST ₹','Total Tax ₹'], [
-          ['3.1(a) Outward Taxable Supplies (Sales)', rateMoney(outTaxable), rateMoney(outGst/2), rateMoney(outGst/2), rateMoney(0), '<b>'+rateMoney(outGst)+'</b>'],
-          ['Less: 9B Sales Returns (Credit Notes)', rateMoney(retTaxable), rateMoney(retTax/2), rateMoney(retTax/2), rateMoney(0), rateMoney(retTax)],
-          ['<b>Net Outward Supplies (3.1 Net)</b>', '<b>'+rateMoney(netOutTaxable)+'</b>', '<b>'+rateMoney(netOutGst/2)+'</b>', '<b>'+rateMoney(netOutGst/2)+'</b>', rateMoney(0), '<b>'+rateMoney(netOutGst)+'</b>'],
-          ['4(A) Eligible ITC (Inward GST Purchases)', rateMoney(inTaxable), rateMoney(inGst/2), rateMoney(inGst/2), rateMoney(0), '<b>'+rateMoney(inGst)+'</b>'],
-          ['<b>6.1 Net Tax Payable (Outward − ITC)</b>', '<b>'+rateMoney(netOutTaxable-inTaxable)+'</b>', '<b>'+rateMoney((netOutGst-inGst)/2)+'</b>', '<b>'+rateMoney((netOutGst-inGst)/2)+'</b>', rateMoney(0), '<b>'+rateMoney(netPayable)+'</b>']
+          ['3.1(a) Outward Taxable Supplies (Sales)', rateMoney(outTaxable), rateMoney(outSplit.cgst), rateMoney(outSplit.sgst), rateMoney(outSplit.igst), '<b>'+rateMoney(outSplit.total)+'</b>'],
+          ['3.1(d) Inward Supplies under Reverse Charge (RCM)', rateMoney(rcmTaxable), rateMoney(rcmSplit.cgst), rateMoney(rcmSplit.sgst), rateMoney(rcmSplit.igst), rateMoney(rcmSplit.total)],
+          ['Less: 9B Sales Returns (Credit Notes)', rateMoney(retTaxable), rateMoney(retSplit.cgst), rateMoney(retSplit.sgst), rateMoney(retSplit.igst), rateMoney(retSplit.total)],
+          ['<b>Net Outward Supplies (3.1 Net)</b>', '<b>'+rateMoney(netOutTaxable+rcmTaxable)+'</b>', '<b>'+rateMoney(netOutCgst)+'</b>', '<b>'+rateMoney(netOutSgst)+'</b>', '<b>'+rateMoney(netOutIgst)+'</b>', '<b>'+rateMoney(netOutTotal)+'</b>'],
+          ['4(A) Eligible ITC (Inward GST Purchases)', rateMoney(inTaxable), rateMoney(inSplit.cgst), rateMoney(inSplit.sgst), rateMoney(inSplit.igst), '<b>'+rateMoney(inGst)+'</b>'],
+          ['<b>6.1 Net Tax Payable (Outward − ITC)</b>', '<b>'+rateMoney(netOutTaxable+rcmTaxable-inTaxable)+'</b>', '<b>'+rateMoney(netOutCgst-inSplit.cgst)+'</b>', '<b>'+rateMoney(netOutSgst-inSplit.sgst)+'</b>', '<b>'+rateMoney(netOutIgst-inSplit.igst)+'</b>', '<b>'+rateMoney(netPayable)+'</b>']
         ]);
       }
     }
@@ -879,8 +900,18 @@
       });
       // 3. Supplier payments
       supPays.forEach(sp => {
-        const s = getSup(sp.supplierId);
-        pushEntry(sp.when||sp.date||sp.createdAt, sp.documentNo||sp.id.slice(0,8), 'Supplier Payment', s.name||'Supplier', s.parentGroup||'Sundry Creditors', sp.method||'Cash', 0, sp.amountCredit, n(sp.goldCredit)+n(sp.silverCredit));
+        const s = getSup(sp.supplierId), dt = sp.when||sp.date||sp.createdAt, no = sp.documentNo||sp.id.slice(0,8);
+        const wt = n(sp.goldCredit)+n(sp.silverCredit), isRef = sp.direction==='refund';
+        const cols = Array.isArray(sp.collections) && sp.collections.length ? sp.collections : null;
+        if(cols){
+          cols.forEach((col, idx) => {
+            const amt = n(col.amount);
+            pushEntry(dt, no, isRef?'Supplier Refund':'Supplier Payment', s.name||'Supplier', s.parentGroup||'Sundry Creditors', col.method||'Cash', isRef?amt:0, isRef?0:amt, idx===0?wt:0);
+          });
+        } else {
+          const amt = n(sp.paidAmount)||n(sp.amountCredit);
+          pushEntry(dt, no, isRef?'Supplier Refund':'Supplier Payment', s.name||'Supplier', s.parentGroup||'Sundry Creditors', sp.method||'Cash', isRef?amt:0, isRef?0:amt, wt);
+        }
       });
       // 4. Purchase-time payments
       [...purch, ...oldPurch].forEach(p => {
@@ -936,11 +967,23 @@
       const matchSup = id => !rarState.supplierId || id === rarState.supplierId;
       supPays.filter(sp=>matchSup(sp.supplierId)).forEach(sp => {
         const s = getSup(sp.supplierId), bal = typeof rpSupplierBalance==='function' ? rpSupplierBalance(sp.supplierId) : {amount:0};
-        const cash = n(sp.paidCash||(sp.method==='Cash'?sp.amountCredit:0));
-        const bank = n(sp.paidBank||(sp.method==='Bank transfer'||sp.method==='Cheque'?sp.amountCredit:0));
-        const card = n(sp.paidCard||(sp.method==='Card'?sp.amountCredit:0));
-        const upi = n(sp.paidUpi||(sp.method==='UPI'||sp.method==='GPay'?sp.amountCredit:0));
-        const tot = n(sp.amountCredit) || (cash+bank+card+upi);
+        let cash = 0, bank = 0, card = 0, upi = 0;
+        if(Array.isArray(sp.collections) && sp.collections.length){
+          sp.collections.forEach(col => {
+            const m = String(col.method||'Cash').toLowerCase(), a = n(col.amount);
+            if(m.includes('bank') || m.includes('cheque') || m.includes('neft') || m.includes('rtgs')) bank += a;
+            else if(m.includes('card')) card += a;
+            else if(m.includes('upi') || m.includes('gpay') || m.includes('phonepe')) upi += a;
+            else cash += a;
+          });
+        } else {
+          const fallbackAmt = n(sp.paidAmount)||n(sp.amountCredit);
+          cash = n(sp.paidCash||(sp.method==='Cash'?fallbackAmt:0));
+          bank = n(sp.paidBank||(sp.method==='Bank transfer'||sp.method==='Cheque'?fallbackAmt:0));
+          card = n(sp.paidCard||(sp.method==='Card'?fallbackAmt:0));
+          upi = n(sp.paidUpi||(sp.method==='UPI'||sp.method==='GPay'?fallbackAmt:0));
+        }
+        const tot = (cash+bank+card+upi) || n(sp.paidAmount) || n(sp.amountCredit);
         const g = n(sp.goldCredit), sil = n(sp.silverCredit);
         totCash+=cash; totBank+=bank; totCard+=card; totUpi+=upi; totPaid+=tot; totGold+=g; totSilver+=sil;
         rows.push([esc(dayOf(sp.when||sp.date||sp.createdAt)),'<b>'+esc(sp.documentNo||sp.id.slice(0,8))+'</b>','<b>'+esc(s.name||'Supplier')+'</b>',esc(sp.direction==='refund'?'Supplier Refund':'Supplier Payment'),rateMoney(cash),rateMoney(bank),rateMoney(card),rateMoney(upi),'<b>'+rateMoney(tot)+'</b>',fmt(g)+' g',fmt(sil)+' g',rateMoney(bal.amount),esc(sp.notes||sp.remarks||'—')]);
@@ -1658,7 +1701,7 @@
       const slot = k => { if(!groups.has(k)) groups.set(k,{k,soldPcs:0,soldGross:0,soldNet:0,soldAmt:0,availTags:0,availNet:0}); return groups.get(k); };
       tags.forEach(t => {
         const k = t[fieldKey] || t.counter || 'Main Showroom Tray';
-        const isSold = ['sold','issued','returned','removed'].includes(String(t.status||'').toLowerCase());
+        const isSold = isTagNonActive(t);
         if(!isSold){ const g = slot(k); g.availTags++; g.availNet+=n(t.netWeight??n(t.grossWeight)-n(t.lessWeight)); }
       });
       sales.forEach(s => {
@@ -1787,7 +1830,9 @@
         if(rarState.from && d && d < rarState.from){ g.opPcs+=pcs; g.opGross+=gross; g.opNet+=net; }
         else if(inRange(d)){ g.inPcs+=pcs; g.inGross+=gross; g.inNet+=net; }
       });
+      const taggedPurchIds = new Set(lots.filter(l => l.purchaseId && tags.some(t => t.lotId===l.id || t.lotEntry===(l.entryNo||l.lotNo))).map(l => l.purchaseId));
       purch.forEach(p => {
+        if(taggedPurchIds.has(p.id)) return;
         purchItemsOf(p).forEach(it => {
           const g = slot(keyFor(it.product, prodGroupOf(it.product), it.metal), it.metal||'Gold');
           g.inPcs += n(it.pieces||1); g.inGross += n(it.grossWeight); g.inNet += n(it.netWeight);
@@ -1820,7 +1865,7 @@
     }
     else if(name === 'Overall Stock'){
       const g22 = n(db.rates?.gold22)||n(db.rates?.gold24)*0.916||6800, g24 = n(db.rates?.gold24)||7400, silRate = n(db.rates?.silver)||95;
-      const availTags = tags.filter(t=>!['sold','issued','returned','removed'].includes(String(t.status||'').toLowerCase()));
+      const availTags = tags.filter(t=>!isTagNonActive(t));
       subToolbar = ['Tag vs Non-Tag','Valuation Summary'].map(m=>'<button type="button" class="'+(rarState.overallStockMode===m?'primary':'')+'" onclick="rarState.overallStockMode=\''+m+'\';render()">'+m+'</button>').join(' ')
         + ' ' + ['All','Gold','Silver','Diamond'].map(m=>'<button type="button" class="'+(rarState.metal===m?'primary':'')+'" onclick="rarState.metal=\''+m+'\';render()">'+m+'</button>').join(' ');
       if(rarState.overallStockMode === 'Tag vs Non-Tag'){
@@ -1857,7 +1902,7 @@
       }
     }
     else if(name === 'Stock Transactions'){
-      subToolbar = '<select onchange="rarState.txType=this.value;render()">'+opts(['All','Inward Only','Outward Only','Tagging','Lot Entry','Purchase','Old Gold','Sale Bill','Sales Return','Purchase Return','Conversion'], rarState.txType)+'</select> '
+      subToolbar = '<select onchange="rarState.txType=this.value;render()">'+opts(['All','Inward Only','Outward Only','Tagging','Lot Entry','Purchase','Old Gold','Sale Bill','Sales Return','Purchase Return','Issue Voucher','Receipt Voucher','Metal Voucher','Stock Journal','Conversion'], rarState.txType)+'</select> '
         + '<select onchange="rarState.metal=this.value;render()">'+opts(['All','Gold','Silver'], rarState.metal)+'</select>';
       const txs = [];
       const addTx = (dt, ref, type, party, product, metal, inPcs, inWt, outPcs, outWt) => {
@@ -1871,13 +1916,17 @@
         txs.push({ d, ref, type, party: party||'Showroom', product: product||'Jewellery', metal: m, inPcs: n(inPcs), inWt: n(inWt), outPcs: n(outPcs), outWt: n(outWt) });
       };
       tags.forEach(t => addTx(t.tagDate||t.createdAt, t.tagCode, 'Tagging', t.supplier||'Tag Lot', t.product, t.metalType, t.pieces||1, t.netWeight??n(t.grossWeight)-n(t.lessWeight), 0, 0));
-      lots.forEach(l => (l.items||[l]).forEach(it => addTx(l.date||l.createdAt, l.lotNo||l.id?.slice(0,8), 'Lot Entry', l.supplier||'Lot', it.product||l.product, it.metalType||l.metalType, it.pieces||1, it.netWeight||it.grossWeight, 0, 0)));
+      lots.forEach(l => (l.items||[l]).forEach(it => addTx(l.date||l.createdAt, l.entryNo||l.lotNo||l.id?.slice(0,8), 'Lot Entry', l.ledgerName||l.supplier||'Lot', it.product||l.product, it.metal||it.metalType||l.metalType, it.qty??it.pieces??1, it.weight??it.netWeight??it.grossWeight, 0, 0)));
       purch.forEach(p => purchItemsOf(p).forEach(it => addTx(p.when||p.date||p.createdAt, p.documentNo||p.id.slice(0,8), 'Purchase', getSup(p.supplierId).name, it.product, it.metal, it.pieces||1, it.netWeight, 0, 0)));
       oldPurch.forEach(p => purchItemsOf(p).forEach(it => addTx(p.when||p.date||p.createdAt, p.documentNo||p.id.slice(0,8), 'Old Gold', getSup(p.supplierId).name||'Customer', it.product||'Old Jewel', it.metal, it.pieces||1, it.netWeight, 0, 0)));
       sales.forEach(s => saleItemsOf(s).forEach(it => addTx(s.when||s.createdAt, s.documentNo||s.id.slice(0,8), 'Sale Bill', getCust(s.partyId).name, it.product, it.metalType, 0, 0, it.pieces||1, it.netWeight||it.weight)));
       returns.forEach(r => addTx(r.when||r.date||r.createdAt, r.documentNo||r.id.slice(0,8), 'Sales Return', getCust(r.partyId).name, r.product, r.metalType||prodMetalOf(r.product), n(r.returnPieces)||1, r.returnWeight||r.weight, 0, 0));
       purchRet.forEach(r => addTx(r.when||r.date||r.createdAt, r.documentNo||r.id.slice(0,8), 'Purchase Return', getSup(r.supplierId).name, r.product, r.metal||'Gold', 0, 0, r.returnQuantity||1, r.returnWeight||r.weight));
-      docs('conversion').forEach(c => addTx(c.when||c.date||c.createdAt, c.documentNo||c.id.slice(0,8), 'Conversion', getSup(c.supplierId).name||'Refinery', 'Kacha to Pure', c.metal||'Gold', 1, c.outputWeight, 1, c.weight));
+      docs('retail-issue-voucher').filter(v=>v.status!=='Cancelled').forEach(v => addTx(v.date||v.createdAt, v.voucherNo||v.id?.slice(0,8), 'Issue Voucher', v.ledgerName||v.partyName||'Karigar', (v.items&&v.items[0]?.product)||v.item||'Issued Stock', v.metal||'Gold', 0, 0, v.totalPcs||1, v.totalNet||v.totalGross||v.grossWt||v.weight));
+      docs('retail-receipt-voucher').filter(v=>v.status!=='Cancelled').forEach(v => addTx(v.date||v.createdAt, v.voucherNo||v.id?.slice(0,8), 'Receipt Voucher', v.ledgerName||v.partyName||'Karigar', (v.items&&v.items[0]?.product)||v.item||'Received Stock', v.metal||'Gold', v.totalPcs||1, v.totalNet||v.totalGross||v.grossWt||v.weight, 0, 0));
+      docs('retail-metal-voucher').filter(v=>v.status!=='Cancelled').forEach(v => addTx(v.date||v.createdAt, v.voucherNo||v.id?.slice(0,8), 'Metal Voucher', v.ledgerName||v.partyName||'Bullion', (v.items&&v.items[0]?.product)||v.voucherType||'Metal Voucher', v.metal||'Gold', v.totalPcs||1, v.inwardPure||v.totalNet||v.totalGross||0, 0, v.outwardPure||0));
+      docs('retail-stock-journal').filter(v=>v.status!=='Cancelled').forEach(v => addTx(v.date||v.createdAt, v.voucherNo||v.id?.slice(0,8), 'Stock Journal', v.ledgerName||v.partyName||'Journal', (v.items&&v.items[0]?.product)||'Stock Journal', v.metal||'Gold', v.totalPcs||1, v.totalNet||v.totalGross||v.inwardWt||0, 0, v.outwardWt||0));
+      docs('conversion').forEach(c => addTx(c.when||c.date||c.createdAt, c.documentNo||c.id.slice(0,8), 'Conversion', getSup(c.supplierId).name||'Refinery', 'Kacha to Pure', c.metal||'Gold', 1, c.pureReceived||c.outputWeight, 1, c.weight));
 
       txs.sort((a,b)=>a.d.localeCompare(b.d));
       let runWt=0, totInP=0, totInW=0, totOutP=0, totOutW=0;
@@ -1893,15 +1942,19 @@
       subToolbar = '<label>Min Reorder Wt g <input type="number" style="width:75px" value="'+n(rarState.minReorderWt)+'" onchange="rarState.minReorderWt=n(this.value);render()"></label> '
         + '<label>Min Pcs <input type="number" style="width:65px" value="'+n(rarState.minReorderPcs)+'" onchange="rarState.minReorderPcs=n(this.value);render()"></label>';
       const minW = n(rarState.minReorderWt)||10, minP = n(rarState.minReorderPcs)||2;
+      const defaultRules = docs('retail-reorder-rule').filter(r => !r.mode || r.mode === 'Entry By Default');
       const rows = products.map(p=>{
-        const availTags = tags.filter(t=>String(t.product||'').toLowerCase()===String(p.name||'').toLowerCase() && !['sold','issued','returned','removed'].includes(String(t.status||'').toLowerCase()));
+        const rule = defaultRules.find(r => (r.product && String(r.product).toLowerCase()===String(p.name||'').toLowerCase()) || (!r.product && r.productGroup===p.group));
+        const targetW = rule && n(rule.reorderWt)>0 ? n(rule.reorderWt) : minW;
+        const targetP = rule && n(rule.reorderQty)>0 ? n(rule.reorderQty) : minP;
+        const availTags = tags.filter(t=>String(t.product||'').toLowerCase()===String(p.name||'').toLowerCase() && !isTagNonActive(t));
         const soldItems = sales.flatMap(saleItemsOf).filter(it=>String(it.product||'').toLowerCase()===String(p.name||'').toLowerCase());
         const soldPcs = soldItems.reduce((a,it)=>a+n(it.pieces||1),0), soldWt = soldItems.reduce((a,it)=>a+n(it.netWeight||it.weight),0);
         const inPcs = Math.max(0, n(p.openingPieces) + availTags.reduce((a,t)=>a+n(t.pieces||1),0) - (availTags.length?0:soldPcs));
         const inWt = Math.max(0, n(p.openingNet) + availTags.reduce((a,t)=>a+n(t.netWeight??n(t.grossWeight)-n(t.lessWeight)),0) - (availTags.length?0:soldWt));
-        const shortWt = Math.max(0, rbGrams(minW - inWt));
-        const low = inWt < minW || inPcs < minP;
-        return ['<b>'+esc(p.name)+'</b>', esc(p.group||'—'), esc(p.metalType||'Gold'), esc(p.size||'Standard'), inPcs, fmt(inWt)+' g', soldPcs, fmt(soldWt)+' g', fmt(minW)+' g', '<b>'+fmt(shortWt)+' g</b>', low?'<span class="rco-badge rco-badge-cancel">Reorder Now</span>':'<span class="rco-badge rco-badge-open">Adequate</span>'];
+        const shortWt = Math.max(0, rbGrams(targetW - inWt));
+        const low = inWt < targetW || inPcs < targetP;
+        return ['<b>'+esc(p.name)+'</b>', esc(p.group||'—'), esc(p.metalType||'Gold'), esc(p.size||'Standard'), inPcs, fmt(inWt)+' g', soldPcs, fmt(soldWt)+' g', fmt(targetW)+' g', '<b>'+fmt(shortWt)+' g</b>', low?'<span class="rco-badge rco-badge-cancel">Reorder Now</span>':'<span class="rco-badge rco-badge-open">Adequate</span>'];
       });
       content = rows.length ? rarTable(['Product Name','Group','Metal','Default Size','In-Stock Pcs','In-Stock Net g','Sold Pcs','Sold Wt g','Min Level g','Reorder Shortfall g','Status'], rows) : '<p class="empty">No products found.</p>';
     }
@@ -1918,16 +1971,20 @@
           if(idx===0){ s.inPcs+=n(p.openingPieces); s.inWt+=n(p.openingNet); }
         });
       });
+      const sizeRules = docs('retail-reorder-rule').filter(r => r.mode === 'Entry By Size');
       tags.forEach(t => {
         const s = slot(t.group, t.product, t.size||'Standard');
         const wt = n(t.netWeight??n(t.grossWeight)-n(t.lessWeight)), pcs = n(t.pieces||1);
-        if(['sold','issued'].includes(String(t.status||'').toLowerCase())){ s.soldPcs+=pcs; s.soldWt+=wt; }
+        if(isTagNonActive(t)){ s.soldPcs+=pcs; s.soldWt+=wt; }
         else { s.inPcs+=pcs; s.inWt+=wt; }
       });
+      sizeRules.forEach(r => { if(r.product) slot(r.productGroup, r.product, r.size||'Standard'); });
       const list = [...sizeMap.values()].sort((a,b)=>a.prod.localeCompare(b.prod)||a.sz.localeCompare(b.sz));
       const rows = list.map(s=>{
-        const short = Math.max(0, rbGrams(minW - s.inWt));
-        return [esc(s.grp),'<b>'+esc(s.prod)+'</b>','<b>'+esc(s.sz)+'</b>',s.inPcs,fmt(s.inWt)+' g',s.soldPcs,fmt(s.soldWt)+' g',fmt(minW)+' g','<b>'+fmt(short)+' g</b>',short>0?'<span class="rco-badge rco-badge-cancel">Reorder Size</span>':'<span class="rco-badge rco-badge-open">OK</span>'];
+        const rule = sizeRules.find(r => String(r.product||'').toLowerCase()===s.prod.toLowerCase() && String(r.size||'Standard').toLowerCase()===s.sz.toLowerCase());
+        const targetW = rule && n(rule.reorderWt)>0 ? n(rule.reorderWt) : minW;
+        const short = Math.max(0, rbGrams(targetW - s.inWt));
+        return [esc(s.grp),'<b>'+esc(s.prod)+'</b>','<b>'+esc(s.sz)+'</b>',s.inPcs,fmt(s.inWt)+' g',s.soldPcs,fmt(s.soldWt)+' g',fmt(targetW)+' g','<b>'+fmt(short)+' g</b>',short>0?'<span class="rco-badge rco-badge-cancel">Reorder Size</span>':'<span class="rco-badge rco-badge-open">OK</span>'];
       });
       content = rows.length ? rarTable(['Product Group','Product','Size','Available Pcs','Available Net g','Sold Pcs','Sold Net g','Target Wt g','Shortfall Wt g','Status'], rows) : '<p class="empty">No size-wise product or tag records found.</p>';
     }
@@ -1935,7 +1992,11 @@
       subToolbar = '<label>Weight Slabs (g) <input value="'+esc(rarState.weightSlabs)+'" style="width:140px" onchange="rarState.weightSlabs=this.value;render()"></label>';
       const cuts = [...new Set(String(rarState.weightSlabs||'0,2,5,10,20,50').split(',').map(Number).filter(x=>Number.isFinite(x)&&x>=0))].sort((a,b)=>a-b);
       const bounds = (cuts.length?cuts:[0,2,5,10,20,50]).map((x,i)=>[x, cuts[i+1]??Infinity]);
+      const savedRanges = docs('retail-weight-range').filter(r => r.status !== 'Inactive');
+      const weightRules = docs('retail-reorder-rule').filter(r => r.mode === 'Entry By Weight');
       const slabOf = wt => {
+        const matchRange = savedRanges.find(r => wt >= n(r.fromWt) && wt < n(r.toWt));
+        if(matchRange) return matchRange.label || (n(matchRange.fromWt)+'–'+n(matchRange.toWt)+'g');
         for(const [lo,hi] of bounds) if(wt>=lo && wt<hi) return hi===Infinity ? lo+'g+' : lo+'–'+hi+'g';
         return '0–2g';
       };
@@ -1944,9 +2005,10 @@
       tags.forEach(t => {
         const wt = n(t.netWeight??n(t.grossWeight)-n(t.lessWeight)), pcs = n(t.pieces||1);
         const s = slot(t.group, t.product, slabOf(wt));
-        if(['sold','issued'].includes(String(t.status||'').toLowerCase())){ s.soldPcs+=pcs; s.soldWt+=wt; }
+        if(isTagNonActive(t)){ s.soldPcs+=pcs; s.soldWt+=wt; }
         else { s.inPcs+=pcs; s.inWt+=wt; }
       });
+      weightRules.forEach(r => { if(r.product) slot(r.productGroup, r.product, r.weightRange||slabOf(n(r.fromWt))); });
       sales.forEach(sale => saleItemsOf(sale).forEach(it => {
         if(it.tagCode) return;
         const wt = n(it.netWeight||it.weight);
@@ -1962,7 +2024,9 @@
       });
       const list = [...wMap.values()].sort((a,b)=>a.prod.localeCompare(b.prod));
       const rows = list.map(s=>{
-        const need = Math.max(0, s.soldPcs - s.inPcs);
+        const rule = weightRules.find(r => String(r.product||'').toLowerCase()===s.prod.toLowerCase() && (r.weightRange===s.slab || !r.weightRange));
+        const targetPcs = rule && n(rule.reorderQty)>0 ? n(rule.reorderQty) : s.soldPcs;
+        const need = Math.max(0, targetPcs - s.inPcs);
         return [esc(s.grp),'<b>'+esc(s.prod)+'</b>','<b>'+esc(s.slab)+'</b>',s.inPcs,fmt(s.inWt)+' g',s.soldPcs,fmt(s.soldWt)+' g','<b>'+need+' pcs</b>',s.inPcs===0||need>0?'<span class="rco-badge rco-badge-cancel">Reorder '+need+'</span>':'<span class="rco-badge rco-badge-open">In Stock</span>'];
       });
       content = rows.length ? rarTable(['Product Group','Product','Weight Range Slab','In-Stock Tags/Pcs','In-Stock Net g','Sold Tags/Pcs','Sold Net g','Reorder Needed','Status'], rows) : '<p class="empty">No weight-slab stock records found.</p>';
@@ -1980,6 +2044,18 @@
         const issued = sales.flatMap(saleItemsOf).filter(it=>it.product===p.name).reduce((a,it)=>a+n(it.pieces||1),0);
         const bal = Math.max(0, op + inTags - issued);
         return ['<b>'+esc(p.name)+'</b>',esc(p.group||'Gift Item'),op,inTags,issued,'<b>'+bal+'</b>',rateMoney(p.makingRate||p.manualRate||0)];
+      });
+      const giftEntries = docs('retail-gift-entry');
+      const giftMasters = giftEntries.filter(g => (g.entryType||'Gift Item Master') === 'Gift Item Master');
+      const giftPurchases = giftEntries.filter(g => g.entryType === 'Gift Purchase Item');
+      const giftTagDocs = giftEntries.filter(g => g.entryType === 'Gift Item Tagging');
+      giftMasters.forEach(gm => {
+        const gPurch = giftPurchases.filter(x => x.name === gm.name).reduce((a,x) => a + n(x.qty||1), 0);
+        const gTagList = giftTagDocs.filter(x => x.name === gm.name);
+        const gTagged = gTagList.reduce((a,x) => a + n(x.qty||1), 0);
+        const gIssued = gTagList.filter(x => String(x.status||'').toLowerCase()==='issued').reduce((a,x) => a + n(x.qty||1), 0);
+        const bal = Math.max(0, (gPurch || gTagged) - gIssued);
+        rows.push(['<b>'+esc(gm.name)+'</b>', 'Gift Item Master', gPurch, gTagged, gIssued, '<b>'+bal+'</b>', rateMoney(n(gm.rate)*bal)]);
       });
       const vActive = vouchers.filter(v=>!v.isRedeemed).length, vRed = vouchers.filter(v=>v.isRedeemed).length;
       rows.push(['<b>Gift Vouchers Pool</b>','CRM Gift Vouchers',vouchers.length,0,vRed,'<b>'+vActive+'</b>',rateMoney(vouchers.reduce((a,v)=>a+n(v.amount),0))]);
@@ -2005,6 +2081,11 @@
             rows.push([esc(dayOf(s.when||s.createdAt)),'<b>'+esc(it.tagCode||s.documentNo||s.id.slice(0,8))+'</b>',esc(it.product),'<b>'+esc(c.name||'Customer')+'</b>',esc(c.phone||c.mobile||'—'),esc(s.documentNo||s.id.slice(0,8)),n(it.pieces||1),'<b>'+rateMoney(val)+'</b>']);
           }
         });
+      });
+      docs('retail-gift-entry').filter(g => g.entryType==='Gift Item Tagging' && String(g.status||'').toLowerCase()==='issued' && inRange(g.issuedDate||g.date||g.createdAt)).forEach(g => {
+        const val = n(g.rate) * (n(g.qty)||1);
+        totVal += val;
+        rows.push([esc(dayOf(g.issuedDate||g.date||g.createdAt)), '<b>'+esc(g.code||'GIFT')+'</b>', esc(g.name||'Gift Item'), '<b>'+esc(g.issuedTo||'Customer')+'</b>', '—', 'Gift Tag Issued', n(g.qty||1), '<b>'+rateMoney(val)+'</b>']);
       });
       vouchers.filter(v=>inRange(v.validFrom||v.createdAt)).forEach(v => {
         totVal += n(v.amount);
@@ -2159,7 +2240,7 @@
         if(!bMap.size) bMap.set('Main Showroom',{k:'Main Showroom',bills:0,wt:0,amt:0,col:0});
         content = rarTable(['Branch / Counter','Sales Bills','Sold Weight g','Sales Revenue ₹','Collected ₹','Pending Balance ₹'], [...bMap.values()].map(g=>['<b>'+esc(g.k)+'</b>',g.bills,fmt(g.wt)+' g','<b>'+rateMoney(g.amt)+'</b>',rateMoney(g.col),rateMoney(Math.max(0,g.amt-g.col))]));
       } else {
-        const availTags = tags.filter(t=>!['sold','issued','returned','removed'].includes(String(t.status||'').toLowerCase()));
+        const availTags = tags.filter(t=>!isTagNonActive(t));
         const rows = [
           ['<b>Retail Sales Bills</b>', sales.length, fmt(sales.reduce((a,s)=>a+n(s.weight),0))+' g', '<b>'+rateMoney(sales.reduce((a,s)=>a+n(s.amount),0))+'</b>'],
           ['<b>Sales Returns (Credit Notes)</b>', returns.length, fmt(returns.reduce((a,r)=>a+n(r.returnWeight||r.weight),0))+' g', rateMoney(returns.reduce((a,r)=>a+n(r.amount),0))],
@@ -2351,9 +2432,10 @@
         const convs = [...docs('conversion'), ...docs('retail-stock-journal')].filter(c=>inRange(c.when||c.date||c.createdAt));
         let totIn=0, totOut=0;
         const rows = convs.map(c=>{
-          const inW = n(c.weight||c.grossWeight||c.inwardWt), outW = n(c.outputWeight||c.pureWeight||c.outwardWt);
+          const inW = n(c.weight||c.grossWeight||c.inwardWt), outW = n(c.pureReceived||c.outputWeight||c.pureWeight||c.outwardWt);
+          const purity = n(c.outputPurity||c.purity||91.6), charges = n(c.labourCharge||c.charges||c.paidAmount||0);
           totIn+=inW; totOut+=outW;
-          return [esc(dayOf(c.when||c.date||c.createdAt)),'<b>'+esc(c.documentNo||c.voucherNo||c.id?.slice(0,8))+'</b>',esc(getSup(c.supplierId).name||c.refinery||'Melting Unit'),esc(c.metal||'Gold'),fmt(inW)+' g',n(c.purity||91.6)+'%',fmt(outW)+' g',fmt(inW-outW)+' g',rateMoney(c.charges||c.paidAmount||0)];
+          return [esc(dayOf(c.when||c.date||c.createdAt)),'<b>'+esc(c.documentNo||c.voucherNo||c.id?.slice(0,8))+'</b>',esc(getSup(c.supplierId).name||c.refinery||'Melting Unit'),esc(c.metal||'Gold'),fmt(inW)+' g',purity+'%',fmt(outW)+' g',fmt(inW-outW)+' g',rateMoney(charges)];
         });
         rows.push(['<b>Total ('+convs.length+' Batches)</b>','','','',fmt(totIn)+' g','','<b>'+fmt(totOut)+' g</b>',fmt(totIn-totOut)+' g','']);
         content = rarTable(['Date','Voucher No','Refinery / Karigar','Metal','Input Gross g','Touch %','Output Pure g','Melting Loss g','Melting Charges ₹'], rows);
@@ -2378,8 +2460,10 @@
           return [esc(dayOf(v.date||v.createdAt)),'<b>'+esc(v.voucherNo||v.id?.slice(0,8))+'</b>','<b>'+esc(v.partyName||getSup(v.supplierId).name||'Karigar')+'</b>',esc(v.metal||'Gold'),esc(v.item||v.particulars||'Finished Ornaments'),fmt(v.grossWt||v.weight)+' g',fmt(v.netWt||v.grossWt||v.weight)+' g',rateMoney(v.makingCharges||0),esc(v.remarks||'Karigar Receipt')];
         });
         lots.filter(l=>inRange(l.date||l.createdAt)).forEach(l=>{
-          totGr+=n(l.grossWeight); totNet+=n(l.netWeight||l.grossWeight);
-          rows.push([esc(dayOf(l.date||l.createdAt)),'<b>'+esc(l.lotNo||l.id?.slice(0,8))+'</b>','<b>'+esc(l.supplier||'Lot Supplier')+'</b>',esc(l.metalType||'Gold'),esc(l.product||'Ornament Lot'),fmt(l.grossWeight)+' g',fmt(l.netWeight||l.grossWeight)+' g',rateMoney(0),'Lot Inward']);
+          const lGr = n(l.grossWeight||(l.items||[]).reduce((a,x)=>a+n(x.weight??x.grossWeight),0));
+          const lNet = n(l.netWeight||lGr);
+          totGr+=lGr; totNet+=lNet;
+          rows.push([esc(dayOf(l.date||l.createdAt)),'<b>'+esc(l.entryNo||l.lotNo||l.id?.slice(0,8))+'</b>','<b>'+esc(l.ledgerName||l.supplier||'Lot Supplier')+'</b>',esc(l.metalType||(l.items&&l.items[0]?.metal)||'Gold'),esc(l.product||(l.items&&l.items[0]?.product)||'Ornament Lot'),fmt(lGr)+' g',fmt(lNet)+' g',rateMoney(0),'Lot Inward']);
         });
         rows.push(['<b>Total ('+rows.length+' Receipts)</b>','','','','',fmt(totGr)+' g','<b>'+fmt(totNet)+' g</b>','','']);
         content = rarTable(['Date','Receipt / Lot No','Karigar / Supplier','Metal','Ornament / Lot','Gross Wt g','Net Wt g','Making ₹','Remarks'], rows);
@@ -2392,10 +2476,15 @@
         content = rarTable(['Date','Voucher No','Entry Type','Party / Account','Metal','Inward Pure g','Outward Pure g','Value ₹'], rows);
       } else {
         let totWt=0, totAmt=0;
+        const allSourceDocs = [...allPurchases(), ...docs('old-purchase')];
         const rows = purchRet.map(r=>{
-          const s = getSup(r.supplierId), wt = n(r.returnWeight||r.weight), amt = n(r.creditAmount||r.amount);
+          const s = getSup(r.supplierId), src = allSourceDocs.find(x => x.id === r.sourceId) || {};
+          const srcNo = r.sourceNo || src.documentNo || src.billNo || (r.sourceId ? r.sourceId.slice(0,8) : '—');
+          const metal = r.metal || (r.items&&r.items[0]?.metal) || (src.items&&src.items[0]?.metal) || 'Gold';
+          const prod = r.product || (r.items&&r.items[0]?.product) || (src.items&&src.items[0]?.product) || 'Jewellery';
+          const wt = n(r.returnWeight||r.weight), amt = n(r.creditAmount||r.amount);
           totWt+=wt; totAmt+=amt;
-          return [esc(dayOf(r.when||r.date||r.createdAt)),'<b>'+esc(r.documentNo||r.id?.slice(0,8))+'</b>',esc(r.sourceNo||r.sourceId||'—'),'<b>'+esc(s.name||'Supplier')+'</b>',esc(r.product||'Jewellery'),esc(r.metal||'Gold'),fmt(wt)+' g','<b>'+rateMoney(amt)+'</b>',esc(r.reason||r.remarks||'Debit Note')];
+          return [esc(dayOf(r.when||r.date||r.createdAt)),'<b>'+esc(r.documentNo||r.id?.slice(0,8))+'</b>',esc(srcNo),'<b>'+esc(s.name||'Supplier')+'</b>',esc(prod),esc(metal),fmt(wt)+' g','<b>'+rateMoney(amt)+'</b>',esc(r.reason||r.remarks||'Debit Note')];
         });
         rows.push(['<b>Total ('+purchRet.length+' Debit Notes)</b>','','','','','','<b>'+fmt(totWt)+' g</b>','<b>'+rateMoney(totAmt)+'</b>','']);
         content = rarTable(['Date','Debit Note No','Orig. Purchase Bill','Supplier','Product','Metal','Return Wt g','Debit Credit ₹','Reason'], rows);
@@ -2417,7 +2506,7 @@
         rows.push(['<b>Total ('+soldTags.length+' Sold Tags)</b>','','','','',fmt(totGr)+' g','<b>'+fmt(totNet)+' g</b>','','','']);
         content = rarTable(['Tag Code','HUID','Group','Product','Metal','Gross Wt g','Net Wt g','Bill No','Sold Date','Customer'], rows);
       } else if(name === 'Removed / Non-Active Tag Audit'){
-        const nonActive = tags.filter(t=>['sold','issued','returned','removed'].includes(String(t.status||'').toLowerCase()));
+        const nonActive = tags.filter(t=>isTagNonActive(t));
         const rows = nonActive.map(t=>['<b>'+esc(t.tagCode)+'</b>',esc(dayOf(t.updatedAt||t.tagDate)),esc(t.group||'—'),esc(t.product||'—'),fmt(t.grossWeight)+' g',fmt(t.netWeight??n(t.grossWeight)-n(t.lessWeight))+' g','<span class="rco-badge rco-badge-wait">'+esc(t.status)+'</span>',esc(t.remarks||'Tag Status Audit')]);
         rows.push(['<b>Total ('+nonActive.length+' Non-Active Tags)</b>','','','','','','','']);
         content = rarTable(['Tag Code','Updated Date','Group','Product','Gross Wt g','Net Wt g','Status','Audit Remarks'], rows);
@@ -2425,13 +2514,13 @@
         const fLots = lots.filter(l=>inRange(l.date||l.createdAt));
         let totPcs=0, totGr=0, totTagPcs=0;
         const rows = fLots.map(l=>{
-          const lNo = l.lotNo||l.id?.slice(0,8);
+          const lNo = l.entryNo||l.lotNo||l.id?.slice(0,8);
           const lTags = tags.filter(t=>t.lotEntry===lNo||t.lotId===l.id);
-          const pcs = n(l.pieces||(l.items||[]).reduce((a,x)=>a+n(x.pieces),0)||1);
-          const gr = n(l.grossWeight||(l.items||[]).reduce((a,x)=>a+n(x.grossWeight),0));
+          const pcs = n(l.pieces||(l.items||[]).reduce((a,x)=>a+n(x.qty??x.pieces),0)||1);
+          const gr = n(l.grossWeight||(l.items||[]).reduce((a,x)=>a+n(x.weight??x.grossWeight),0));
           const tPcs = lTags.reduce((a,t)=>a+n(t.pieces||1),0);
           totPcs+=pcs; totGr+=gr; totTagPcs+=tPcs;
-          return [esc(dayOf(l.date||l.createdAt)),'<b>'+esc(lNo)+'</b>',esc(l.supplier||getSup(l.supplierId).name||'Supplier'),esc(l.metalType||'Gold'),pcs,fmt(gr)+' g',tPcs,Math.max(0,pcs-tPcs)];
+          return [esc(dayOf(l.date||l.createdAt)),'<b>'+esc(lNo)+'</b>',esc(l.ledgerName||l.supplier||getSup(l.supplierId).name||'Supplier'),esc(l.metalType||(l.items&&l.items[0]?.metal)||'Gold'),pcs,fmt(gr)+' g',tPcs,Math.max(0,pcs-tPcs)];
         });
         rows.push(['<b>Total ('+fLots.length+' Lots)</b>','','','',totPcs,'<b>'+fmt(totGr)+' g</b>',totTagPcs,Math.max(0,totPcs-totTagPcs)]);
         content = rarTable(['Lot Date','Lot No','Supplier','Metal','Lot Pcs','Lot Gross g','Tagged Pcs','Untagged Pending Pcs'], rows);
@@ -2442,7 +2531,7 @@
           const g = slot(t.supplier||sups[0]?.name||'In-House / General');
           const wt = n(t.netWeight??n(t.grossWeight)-n(t.lessWeight));
           g.totTags++;
-          if(['sold','issued','returned','removed'].includes(String(t.status||'').toLowerCase())){ g.soldTags++; g.soldWt+=wt; }
+          if(isTagNonActive(t)){ g.soldTags++; g.soldWt+=wt; }
           else { g.availTags++; g.availWt+=wt; }
         });
         const list = [...vMap.values()].sort((a,b)=>b.totTags-a.totTags);
@@ -2450,7 +2539,7 @@
         rows.push(['<b>Total ('+list.length+' Vendors)</b>',tags.length,list.reduce((a,x)=>a+x.availTags,0),'<b>'+fmt(list.reduce((a,x)=>a+x.availWt,0))+' g</b>',list.reduce((a,x)=>a+x.soldTags,0),fmt(list.reduce((a,x)=>a+x.soldWt,0))+' g']);
         content = rarTable(['Vendor / Supplier','Total Tags Created','Available Tags','Available Net g','Sold / Issued Tags','Sold Net g'], rows);
       } else {
-        const availTags = tags.filter(t=>!['sold','issued','returned','removed'].includes(String(t.status||'').toLowerCase()));
+        const availTags = tags.filter(t=>!isTagNonActive(t));
         const gMap = new Map();
         availTags.forEach(t=>{
           const k = t.group||'General';

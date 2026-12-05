@@ -85,7 +85,7 @@ function rpItemCalc(x,kind='purchase'){
   const makingMode=x.makingMode==='gram'?'gram':x.makingMode==='fixed'?'fixed':'piece';
   const makingRate=n(x.makingRate);
   const makingTotal=kind==='old-purchase'?0:rbRound(makingRate*(makingMode==='gram'?netWeight:makingMode==='piece'?pieces:1));
-  const stoneAmount=n(x.stoneAmount||0),diamondAmount=n(x.diamondAmount||0),itemDiscount=n(x.itemDiscount||0);
+  const stoneAmount=n(x.stoneAmount||0),diamondCarats=n(x.diamondCarats||0),diamondRate=n(x.diamondRate||0),diamondAmount=n(x.diamondAmount)>0?n(x.diamondAmount):(diamondCarats>0&&diamondRate>0?rbRound(diamondCarats*diamondRate):0),itemDiscount=n(x.itemDiscount||0);
   const otherAmount=n(x.otherAmount||0);
   const metalAmount=rbRound(payablePure*rate);
   const subtotal=kind==='old-purchase'?rbRound(metalAmount-otherAmount):rbRound(metalAmount+makingTotal+stoneAmount+diamondAmount+otherAmount-itemDiscount);
@@ -1016,6 +1016,8 @@ function rpConversionView(doc={}){
     +rbInput('Output testing purity · % *','outputPurity',doc.outputPurity||'','number','required min="1" max="100" step="any"')
     +rbInput('Refining / labour charge · ₹','labourCharge',doc.labourCharge||0,'number','min="0" step=".01"')
     +rbInput('Refining charge paid · ₹','paidAmount',doc.paidAmount||0,'number','min="0" step=".01"')
+    +'<label class="rb-field"><span>Payment method</span><select name="paidMethod" onchange="this.form.elements.paidAccount.innerHTML=rpPaymentAccountOptions(this.value)">'+rbOptions(RB_METHODS,doc.paidMethod||'Cash')+'</select></label>'
+    +'<label class="rb-field"><span>Cash / Bank account</span><select name="paidAccount">'+rpPaymentAccountOptions(doc.paidMethod||'Cash',doc.paidAccount)+'</select></label>'
     +'</div><p class="hint">Selected source weight is reserved by this conversion. Melting loss and pure recovery variance are recorded separately.</p></section>';
 }
 
@@ -1055,7 +1057,7 @@ function rpFormView(){
     +rbInput('Counter','counter',x.counter||'Counter 1','text')
     +rbInput('Supplier document date','supplierDate',x.supplierDate||'','date')
     +(invoice?'<output id="rpSupplierBefore" class="hint rb-wide" aria-live="polite">Select a supplier to see the balance at the document date.</output><label class="rb-field"><span>Payment terms</span><select name="paymentTerms">'+rbOptions(['Immediate','7 Days','15 Days','30 Days','Custom'],x.paymentTerms||'Immediate')+'</select></label>'+rbInput('Due date','dueDate',x.dueDate||'','date'):'')
-    +(['purchase','bill-entry'].includes(kind)?rbInput('Expected item rows','expectedRows',x.expectedRows||'','number','min="1" step="1" placeholder="Optional"'+(kind==='bill-entry'?' max="250"':'')):'')
+    +(kind==='bill-entry'?rbInput('Expected item rows','expectedRows',x.expectedRows||'','number','min="1" max="250" step="1" placeholder="Optional"'):'')
     +(kind==='bill-entry'?'<button type="button" onclick="rpAddExpectedBillRows(this)">Add rows to count</button>':'')
     +(kind==='purchase'?rbInput('Common rate ₹','commonRate',x.commonRate||'','number','min="0" step=".01" placeholder="Optional"')
       +'<label class="rb-field"><span>Common rate unit</span><select name="commonUnit">'+rbOptions(['g','kg'],x.commonUnit||'g')+'</select></label>':'');
@@ -1248,7 +1250,7 @@ function rpReadDocument(form){
   }
 
   const available=rpStockSources(id),sources=[...form.querySelectorAll('[data-rp-source]')].map(e=>{const stock=available.find(x=>x.id===e.dataset.rpSource),weight=n(e.value);return {sourceId:e.dataset.rpSource,weight,expectedPure:stock?.weight>0?stock.pure*weight/stock.weight:0,amount:stock?.weight>0?stock.amount*weight/stock.weight:0,metal:stock?.metal||''};}).filter(x=>x.weight),t=rpConversionCalc(sources,{stoneWeight:f.stoneWeight.value,meltedWeight:f.meltedWeight.value,outputWeight:f.outputWeight.value,outputPurity:f.outputPurity.value});
-  return Object.assign(base,t,{sources,metal:sources[0]?.metal||'Gold',labourCharge:n(f.labourCharge.value),paidAmount:n(f.paidAmount.value)});
+  return Object.assign(base,t,{sources,metal:sources[0]?.metal||'Gold',labourCharge:n(f.labourCharge.value),paidAmount:n(f.paidAmount.value),paidMethod:f.paidMethod?.value||'Cash',paidAccount:f.paidAccount?.value||''});
 }
 
 function rpDependencies(id){
@@ -2260,6 +2262,7 @@ window.rpHistory=function(){
     +'<button type="button" class="gl-icon-act" title="Edit Entry" aria-label="Edit Entry" onclick="rbDialog(\'rpHistoryPanel\',false);rpEditDocument(\''+d.id+'\')">✏️</button>'
     +'<button type="button" class="gl-icon-act" title="View / Print PDF" aria-label="View or Print PDF" onclick="rpPrintDocument(\''+d.id+'\')">📄</button>'
     +'<button type="button" class="gl-icon-act" title="Print 80mm POS" aria-label="Print 80mm POS" onclick="rpPrintDocument(\''+d.id+'\',\'thermal-80\')">🧾</button>'
+    +(kind==='purchase'?'<button type="button" title="Create Lot from Purchase" aria-label="Create Lot" onclick="rbDialog(\'rpHistoryPanel\',false);if(typeof rvApplyPurchaseToLot===\'function\'){rvStockOpen(\'lot-entry\');rvApplyPurchaseToLot(\''+esc(d.id)+'\');}">＋ Lot</button>':'')
     +(billSection?'<button type="button" title="Start return" aria-label="Start return" onclick="rpStartReturn(\''+esc(d.id)+'\')">Start return</button>':'')
     +'<button type="button" class="gl-icon-act danger rb-delete-btn" title="Delete Entry" aria-label="Delete Entry" onclick="rpDeleteDocument(\''+d.id+'\')">🗑️</button>'
     +(paged||billSection?'<button type="button" title="Cancel voucher" onclick="rpCancelVoucher(\''+esc(d.id)+'\')">Cancel voucher</button>':'')
