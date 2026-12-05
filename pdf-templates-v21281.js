@@ -211,10 +211,10 @@ function pdfSettingsPanel(){
     +'<label class="gl-pr-sw-row"><span><b>💻 Allow THIS PC to Act as Print Station (Per-Device)</b><small>Turn OFF on laptops that do NOT have a printer attached (saved only on this device).</small></span><span class="gl-pr-sw"><input type="checkbox" id="glDeviceStationToggle" '+((window.goldleafDirectPrint?.getDeviceStationPref?.()!=='off')?'checked':'')+' onchange="window.goldleafDirectPrint?.setDeviceStationPref?.(this.checked?\'auto\':\'off\');say(this.checked?\'This PC can act as Print Station when printer is ONLINE.\':\'This PC set to Sender-Only mode (will forward prints to your Printer Laptop).\')"><span class="gl-pr-sw-track"></span></span></label>'
     +(/sri\s*renug?a|renuka/i.test(String(c.shopName||goldleafContext?.shop_name||''))
       ? '<div style="margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(15,76,50,.28);background:rgba(15,76,50,.06)">'
-        +'<div style="font-weight:800;font-size:13px;color:#0f4c32;margin-bottom:4px">🛡️ Sri Renuga Jewellery · Secured Citizen CT-D150 USB + LAN Print Helper (v2.38.1)</div>'
+        +'<div style="font-weight:800;font-size:13px;color:#0f4c32;margin-bottom:4px">🛡️ Sri Renuga Jewellery · Secured Citizen CT-D150 USB + LAN Print Helper (v2.38.3)</div>'
         +'<p class="hint" style="margin:0 0 8px">Run this 1-click installer <b>once</b> on any counter PC on the same Wi-Fi/LAN as <b>CITIZEN CT-D150</b> (Direct LAN Ethernet Port 9100, USB, Wi-Fi, or Bluetooth). Cyber-hardened: Goldleaf Origin Lock, RFC-1918 LAN-Only, Strict PNG Validation &amp; Loopback-Only.</p>'
         +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
-        +'<a class="primary" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;text-decoration:none;font-size:12.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.1" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Secured USB+LAN Helper (v2.38.1)</a>'
+        +'<a class="primary" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;text-decoration:none;font-size:12.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.3" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Secured USB+LAN Helper (v2.38.3)</a>'
         +'<button type="button" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R 1-Line Setup</button>'
         +'<button type="button" onclick="window.glCheckLivePrinterStatus&&glCheckLivePrinterStatus()">🩺 Check This PC Printer Status</button>'
         +'<button type="button" onclick="window.goldleafDirectPrint?.connectBluetooth?.()">📶 Pair Bluetooth Printer</button>'
@@ -497,11 +497,11 @@ window.glRefreshOnlinePrintersPanel = async function (manual = false) {
       if (bannerEl) bannerEl.innerHTML = '<div style="padding:8px 11px;border-radius:9px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-size:12px;font-weight:700">🛡️ Secured USB + LAN Print Helper v' + esc(info.version || '2.37.0') + ' Active — Origin-Locked, LAN-Only &amp; Detecting Printers Live.</div>';
       if (metaEl) metaEl.textContent = 'Found ' + lanCnt + ' online LAN printer(s) + ' + usbCnt + ' online USB/local printer(s).';
     } else {
-      if (bannerEl) bannerEl.innerHTML = '<div style="padding:9px 11px;border-radius:9px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;font-size:12px"><div style="font-weight:800;margin-bottom:5px">🟠 Older Print Helper detected (v' + esc(info.version || '2.34.0') + ') — Update to Secured v2.37.0 for LAN &amp; Cyber Protection!</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:7px;text-decoration:none;font-size:12px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.1" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Secured USB+LAN Helper (v2.38.1)</a><button type="button" style="padding:5px 10px;font-size:12px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R 1-Line Update</button></div></div>';
-      if (metaEl) metaEl.textContent = 'Found ' + usbCnt + ' local printer(s). Update Helper to v2.37.0 for automatic LAN detection.';
+      if (bannerEl) bannerEl.innerHTML = '<div style="padding:9px 11px;border-radius:9px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;font-size:12px"><div style="font-weight:800;margin-bottom:5px">🟠 Older Print Helper detected (v' + esc(info.version || '2.34.0') + ') — Update to Secured v2.38.3 for Crisp LAN &amp; Cyber Protection!</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:7px;text-decoration:none;font-size:12px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.3" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Secured USB+LAN Helper (v2.38.3)</a><button type="button" style="padding:5px 10px;font-size:12px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R 1-Line Update</button></div></div>';
+      if (metaEl) metaEl.textContent = 'Found ' + usbCnt + ' local printer(s). Update Helper to v2.38.3 for automatic LAN detection.';
     }
   } else {
-    if (bannerEl) bannerEl.innerHTML = '<div style="padding:9px 11px;border-radius:9px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;font-size:12px"><div style="font-weight:800;margin-bottom:5px">🔴 Secured USB + LAN Print Helper (v2.38.1) is NOT running on this laptop — install/start once to detect LAN printers as 🟢 ONLINE!</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:7px;text-decoration:none;font-size:12px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.1" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Secured USB+LAN Helper (v2.38.1)</a><button type="button" style="padding:5px 10px;font-size:12px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R 1-Line Setup</button></div></div>';
+    if (bannerEl) bannerEl.innerHTML = '<div style="padding:9px 11px;border-radius:9px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;font-size:12px"><div style="font-weight:800;margin-bottom:5px">🔴 Secured USB + LAN Print Helper (v2.38.3) is NOT running on this laptop — install/start once to detect LAN printers as 🟢 ONLINE!</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:7px;text-decoration:none;font-size:12px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.3" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Secured USB+LAN Helper (v2.38.3)</a><button type="button" style="padding:5px 10px;font-size:12px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R 1-Line Setup</button></div></div>';
     if (metaEl) metaEl.textContent = manual ? 'Helper not running on 127.0.0.1:17655 — install/start it above, then click Scan.' : 'Start the Secured v2.37.0 Helper above to see live LAN & USB Online/Offline status.';
   }
   if (listEl) listEl.innerHTML = glRenderOnlinePrintersRows(window._glLastDetectedPrinters);
@@ -598,8 +598,8 @@ window.glClearCloudPrintQueue=async function(){
   else say('Could not clear print queue: '+(r?.error||'unknown'),{forceModal:true,tone:'danger'});
 };
 window.glCopyCitizenInstallCmd=async function(){
-  const cmd='powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=Join-Path $env:LOCALAPPDATA Goldleaf;New-Item -ItemType Directory -Force $d|Out-Null;$f=Join-Path $d Goldleaf-Citizen-Print-Helper.ps1;Get-NetTCPConnection -LocalPort 17655 -State Listen -EA SilentlyContinue|%{Stop-Process -Id $_.OwningProcess -Force -EA SilentlyContinue};iwr -UseBasicParsing https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/tools/Goldleaf-Citizen-Print-Helper.ps1?v=2.38.1 -OutFile $f;Start-Process powershell -WindowStyle Hidden -Args \'-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File\',(\'\\"\'+$f+\'\\"\');Start-Sleep 3;irm \'http://127.0.0.1:17655/lan-scan\';pause"';
-  try{await navigator.clipboard.writeText(cmd);say('Copied 1-line Secured USB + LAN Print Helper command (v2.38.1)! Press Win+R, paste (Ctrl+V), and press Enter.',{forceModal:true,tone:'ok',title:'Copied Secured Setup Command'});}
+  const cmd='powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=Join-Path $env:LOCALAPPDATA Goldleaf;New-Item -ItemType Directory -Force $d|Out-Null;$f=Join-Path $d Goldleaf-Citizen-Print-Helper.ps1;Get-NetTCPConnection -LocalPort 17655 -State Listen -EA SilentlyContinue|%{Stop-Process -Id $_.OwningProcess -Force -EA SilentlyContinue};iwr -UseBasicParsing https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/tools/Goldleaf-Citizen-Print-Helper.ps1?v=2.38.3 -OutFile $f;Start-Process powershell -WindowStyle Hidden -Args \'-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File\',(\'\\"\'+$f+\'\\"\');Start-Sleep 3;irm \'http://127.0.0.1:17655/lan-scan\';pause"';
+  try{await navigator.clipboard.writeText(cmd);say('Copied 1-line Secured USB + LAN Print Helper command (v2.38.3)! Press Win+R, paste (Ctrl+V), and press Enter.',{forceModal:true,tone:'ok',title:'Copied Secured Setup Command'});}
   catch(_){say(cmd,{forceModal:true,title:'Run on Printer PC (Win+R)'});}
 };
 window.savePdfSettings=function(event){
@@ -1309,11 +1309,14 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
   }
 
   const sharpThermalCss = thermalWidth
-    ? ('.gl-pdf,.gl-pdf *{color:#000!important;-webkit-text-fill-color:#000!important;font-weight:700!important;-webkit-text-stroke:0.25px #000!important;text-rendering:geometricPrecision!important}'
-      +'.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.grid80-top strong,.grid80-plain-head,.grid80-plain-sub,.grid80-product-total,.grid80-summary-row.grid80-highlight,.est-plain-head,.est-plain-highlight,.thermal-total-highlight{font-weight:900!important;-webkit-text-stroke:0.45px #000!important}'
-      +'.grid80-top,.grid80-product-total,.grid80-summary-row.grid80-highlight,.est-plain-head,.est-plain-highlight,.thermal-items-head,.thermal-total-highlight{border-top-width:1.8px!important;border-bottom-width:1.8px!important;border-color:#000!important}'
-      +'.grid80-meta,.grid80-plain-item,.grid80-sec-label,.est-plain-item,.est-plain-section{border-color:#000!important;border-width:1.4px!important}'
-      +(isEstimate?'.gl-pdf,.gl-pdf *,.gl-pdf small,.gl-pdf span,.gl-pdf td{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:700!important;-webkit-text-stroke:0.28px #000!important;text-shadow:none!important;background-color:transparent!important}.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.grid80-top strong,.grid80-plain-head,.grid80-plain-sub,.grid80-product-total,.grid80-summary-row.grid80-highlight{font-weight:900!important;-webkit-text-stroke:0.48px #000!important}.gl-pdf{background-color:#fff!important}':''))
+    ? ('.gl-pdf,.gl-pdf *{color:#000!important;-webkit-text-fill-color:#000!important;-webkit-text-stroke:0!important;text-shadow:none!important;text-rendering:geometricPrecision!important}'
+      +'.thermal-divider.is-single{border-top:1.25px dashed #000!important;height:0!important;margin:4px 0!important}'
+      +'.thermal-divider.is-double{border-top:3.5px double #000!important;height:0!important;margin:5px 0!important}'
+      +'.thermal-item-cols{border-top:1.25px dashed #000!important;border-bottom:1.25px dashed #000!important}'
+      +'.thermal-items-head{border-bottom:1.25px solid #000!important}'
+      +'.grid80-top,.grid80-product-total,.grid80-summary-row.grid80-highlight,.est-plain-head,.est-plain-highlight,.thermal-total-highlight{border-top-width:1.25px!important;border-bottom-width:1.25px!important;border-color:#000!important}'
+      +'.grid80-meta,.grid80-plain-item,.grid80-sec-label,.est-plain-item,.est-plain-section{border-color:#000!important;border-width:1.25px!important}'
+      +(isEstimate?'.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-lbl,.thermal-col-val,.thermal-col-sub,.thermal-item-amt-bottom,.thermal-row,.thermal-rate-row,.thermal-bold,.thermal-total-highlight,.thermal-footer-text{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:400!important;-webkit-text-stroke:0!important;text-shadow:none!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}':''))
     : '';
   const printDocHtml = '<!doctype html><html><head><meta charset="utf-8">'
     + '<title>' + esc(model.reference || 'Estimate') + '</title>'
@@ -1675,33 +1678,32 @@ const PDF_DOCUMENT_CSS=`
 .thermal-bold{font-weight:800;color:#000}
 .thermal-title{font-size:15px;font-weight:800;letter-spacing:.3px;margin-bottom:2px;color:#000}
 .thermal-addr{font-size:9.5px;font-weight:600;margin-bottom:3px;color:#000}
-.thermal-doc-title{font-size:13.5px;margin:0 0 4px 0;font-weight:800!important;letter-spacing:.8px;color:#000}
-.thermal-divider{overflow:hidden;white-space:nowrap;margin:4px 0;font-family:Consolas,ui-monospace,monospace;letter-spacing:-1px;color:#000;font-weight:700}
-.thermal-divider.is-single{width:100%;height:0;font-size:0;line-height:0;border-top:1.5px dashed #000;margin:4px 0}
+.thermal-doc-title{font-size:13.5px;margin:0 0 4px 0;font-weight:400!important;letter-spacing:.8px;color:#000}
+.thermal-divider{overflow:hidden;white-space:nowrap;margin:4px 0;font-family:Consolas,ui-monospace,monospace;letter-spacing:-1px;color:#000;font-weight:400}
+.thermal-divider.is-single{width:100%;height:0;font-size:0;line-height:0;border-top:1.25px dashed #000;margin:4px 0}
 .thermal-divider.is-double{width:100%;height:0;font-size:0;line-height:0;border-top:3.5px double #000;margin:5px 0}
-.thermal-item-cols{display:grid;grid-template-columns:1.05fr 0.90fr 1.05fr 1.00fr 1.05fr 0.95fr;gap:2px;width:100%;box-sizing:border-box;margin-top:4px;padding:4px 0;border-top:1.5px dashed #000;border-bottom:1.5px dashed #000}
+.thermal-item-cols{display:grid;grid-template-columns:1.05fr 0.90fr 1.05fr 1.00fr 1.05fr 0.95fr;gap:2px;width:100%;box-sizing:border-box;margin-top:4px;padding:4px 0;border-top:1.25px dashed #000;border-bottom:1.25px dashed #000}
 .thermal-col{display:flex;flex-direction:column;align-items:flex-start;min-width:0;overflow:visible}
-.thermal-col-lbl{font-size:11px!important;text-transform:uppercase;line-height:1.2;font-weight:700!important;letter-spacing:-0.45px;white-space:nowrap;color:#000!important}
-.thermal-col-val{font-size:13px!important;line-height:1.25;white-space:nowrap;font-weight:800!important;letter-spacing:-0.55px;color:#000!important}
-.thermal-col-sub{font-size:11.5px!important;line-height:1.15;white-space:nowrap;font-weight:700!important;letter-spacing:-0.55px;color:#000!important}
-.thermal-item-amt-bottom{display:flex;justify-content:space-between;align-items:baseline;width:100%;padding:3px 0;font-size:14px!important;font-weight:800!important;color:#000!important}
+.thermal-col-lbl{font-size:13px!important;text-transform:uppercase;line-height:1.25;font-weight:400!important;letter-spacing:-0.55px;white-space:nowrap;color:#000!important}
+.thermal-col-val{font-size:13px!important;line-height:1.25;white-space:nowrap;font-weight:400!important;letter-spacing:-0.55px;color:#000!important}
+.thermal-col-sub{font-size:11.5px!important;line-height:1.15;white-space:nowrap;font-weight:400!important;letter-spacing:-0.55px;color:#000!important}
+.thermal-item-amt-bottom{display:flex;justify-content:space-between;align-items:baseline;width:100%;padding:3px 0;font-size:14px!important;font-weight:400!important;color:#000!important}
 .thermal-item-amt-bottom .thermal-right,.thermal-row .thermal-right{font-size:14.5px!important}
 .thermal-rate-row,.thermal-rate-row span,.thermal-rate-row .thermal-right{font-size:12.5px!important;white-space:nowrap!important;gap:4px}
-.thermal-row{display:flex;justify-content:space-between;margin:2px 0;color:#000;font-weight:600}
-.thermal-items-head{display:flex;justify-content:space-between;font-weight:800;margin:4px 0 2px;border-bottom:1.5px solid #000;padding-bottom:2px;color:#000}
+.thermal-row{display:flex;justify-content:space-between;margin:2px 0;color:#000;font-weight:400}
+.thermal-items-head{display:flex;justify-content:space-between;font-weight:400;margin:4px 0 2px;border-bottom:1.25px solid #000;padding-bottom:2px;color:#000}
 .thermal-item-entry{margin:4px 0;color:#000}
-.thermal-item-main{display:flex;justify-content:space-between;font-weight:700;color:#000}
-.thermal-item-meta{font-size:9.5px;font-weight:600;color:#000;margin-top:1px}
-.thermal-total-highlight{font-size:13px;font-weight:800;border-top:1.5px solid #000;border-bottom:1.5px solid #000;padding:4px 0;margin:4px 0;color:#000}
+.thermal-item-main{display:flex;justify-content:space-between;font-weight:400;color:#000}
+.thermal-item-meta{font-size:9.5px;font-weight:400;color:#000;margin-top:1px}
+.thermal-total-highlight{font-size:13px;font-weight:400;border-top:1.25px solid #000;border-bottom:1.25px solid #000;padding:4px 0;margin:4px 0;color:#000}
 .thermal-qr{margin:8px 0}
 .thermal-qr img{display:block;margin:0 auto 2px;background:#fff;padding:2px}
 .thermal-qr div{font-size:8.5px;font-weight:bold;color:#000}
-.thermal-footer-text{font-size:9.5px;font-weight:600;margin-top:6px;line-height:1.3;color:#000}
-.pdf-thermal-estimate-grid-80{width:72mm;max-width:72mm;box-sizing:border-box;border:0!important;box-shadow:none!important;padding:0;font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums;font-size:13.5px;line-height:1.34;margin:0;color:#000!important;font-weight:700!important;background:#fff!important;overflow:hidden;text-rendering:geometricPrecision}
+.thermal-footer-text{font-size:9.5px;font-weight:400;margin-top:6px;line-height:1.3;color:#000}
+.pdf-thermal-estimate-grid-80{width:72mm;max-width:72mm;box-sizing:border-box;border:0!important;box-shadow:none!important;padding:0;font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums;font-size:13.5px;line-height:1.34;margin:0;color:#000!important;font-weight:400!important;background:#fff!important;overflow:hidden;text-rendering:geometricPrecision}
 .pdf-thermal-estimate-80,.pdf-thermal-estimate-58{border:0!important;box-shadow:none!important;background:#fff!important}
 .pdf-thermal-estimate-80 .pdf-thermal-80{width:100%!important;max-width:100%!important;padding:0!important;margin:0!important;font-size:13.5px!important;line-height:1.32!important}
-.pdf-thermal-estimate-grid-80 *,.pdf-thermal-estimate-80,.pdf-thermal-estimate-80 *,.pdf-thermal-estimate-58,.pdf-thermal-estimate-58 *,.gl-pdf.pdf-estimate,.gl-pdf.pdf-estimate *{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:700!important;text-shadow:none!important;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;background:transparent}
-.pdf-thermal-estimate-grid-80 b,.pdf-thermal-estimate-grid-80 strong,.pdf-thermal-estimate-grid-80 th,.pdf-thermal-estimate-grid-80 h1,.pdf-thermal-estimate-grid-80 h2,.pdf-thermal-estimate-grid-80 h3,.grid80-top strong,.grid80-plain-head,.grid80-plain-sub,.grid80-product-total,.grid80-summary-row.grid80-highlight,.pdf-thermal-estimate-80 b,.pdf-thermal-estimate-80 strong,.gl-pdf.pdf-estimate b,.gl-pdf.pdf-estimate strong{font-weight:900!important;color:#000!important;-webkit-text-fill-color:#000!important}
+.pdf-thermal-estimate-grid-80 *,.pdf-thermal-estimate-80,.pdf-thermal-estimate-80 *,.pdf-thermal-estimate-58,.pdf-thermal-estimate-58 *,.gl-pdf.pdf-estimate,.gl-pdf.pdf-estimate *{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:400!important;-webkit-text-stroke:0!important;text-shadow:none!important;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;background:transparent}
 .gl-pdf.pdf-estimate{background:#fff!important;font-size:12.5px!important;line-height:1.4!important;color:#000!important}
 .gl-pdf.pdf-estimate .pdf-brand{border:0!important;border-bottom:1px solid #000!important;background:#fff!important;padding:8px 0!important;margin-bottom:8px!important}
 .gl-pdf.pdf-estimate .pdf-brand h1{font-size:20px!important;color:#000!important}
@@ -1779,7 +1781,7 @@ const PDF_DOCUMENT_CSS=`
   .gl-pdf:not(.pdf-modern),.gl-pdf:not(.pdf-modern) *:not(.pdf-sample){color:#000!important;-webkit-text-fill-color:#000!important;print-color-adjust:exact!important;-webkit-print-color-adjust:exact!important}
   .gl-pdf th,.gl-pdf td,.gl-pdf .pdf-meta,.gl-pdf .pdf-section-title,.gl-pdf footer{border-color:#000!important}
   .gl-pdf:not(.pdf-estimate):not(.pdf-modern) *{text-shadow:none!important;-webkit-text-stroke:0.28px #000}
-  .gl-pdf.pdf-estimate,.gl-pdf.pdf-estimate *,.pdf-thermal-estimate-grid-80,.pdf-thermal-estimate-grid-80 *,.pdf-thermal-estimate-80,.pdf-thermal-estimate-80 *,.pdf-thermal-estimate-58,.pdf-thermal-estimate-58 *{-webkit-text-stroke:0.55px #000!important;border-color:#000!important}
+  .gl-pdf.pdf-estimate,.gl-pdf.pdf-estimate *,.pdf-thermal-estimate-grid-80,.pdf-thermal-estimate-grid-80 *,.pdf-thermal-estimate-80,.pdf-thermal-estimate-80 *,.pdf-thermal-estimate-58,.pdf-thermal-estimate-58 *{-webkit-text-stroke:0!important;font-weight:400!important;border-color:#000!important}
   .pdf-estimate .pdf-meta{gap:5px!important;margin:4px 0 6px!important;padding:5px!important}
   .pdf-estimate .pdf-section-title{margin:7px 0 3px!important;padding-bottom:2px!important;font-size:9px!important}
   .pdf-estimate th,.pdf-estimate td{padding:3px 4px!important;font-size:7.5px!important;line-height:1.2!important}

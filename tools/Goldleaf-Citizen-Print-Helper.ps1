@@ -241,16 +241,22 @@ public static class GoldleafRawPrinter {
 
 public static class GoldleafDriverPrinter {
   public static Bitmap ToSharpMonochrome(Image source, int targetW = 544) {
-    // Scale cleanly to native 203-DPI Citizen CT-D150 print head dot width (544 dots = 68mm @ 203 DPI)
-    // BEFORE thresholding so thin Gross/Less/Net/Wastage/MC strokes stay thick, crisp & pitch-black.
-    int targetH = Math.Max(1, (int)Math.Ceiling(source.Height * (targetW / (double)Math.Max(1, source.Width))));
+    // 1:1 native 203-DPI Citizen CT-D150 print head mapping (544 dots = 68mm @ 203 DPI; 368 dots for 58mm).
+    // When source is already exact targetW, copy 1:1 with NearestNeighbor (zero resampling blur).
+    // Balanced threshold (170) keeps every letter & double-line divider razor-sharp without ink bloating.
+    bool sameW = (source.Width == targetW);
+    int targetH = sameW ? source.Height : Math.Max(1, (int)Math.Ceiling(source.Height * (targetW / (double)Math.Max(1, source.Width))));
     Bitmap bitmap=new Bitmap(targetW,targetH,PixelFormat.Format24bppRgb);
     bitmap.SetResolution(203f, 203f);
     using(Graphics graphics=Graphics.FromImage(bitmap)) {
       graphics.Clear(Color.White);
-      graphics.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+      graphics.InterpolationMode=sameW
+        ? System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor
+        : System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
       graphics.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
-      graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.HighQuality;
+      graphics.SmoothingMode=sameW
+        ? System.Drawing.Drawing2D.SmoothingMode.None
+        : System.Drawing.Drawing2D.SmoothingMode.HighQuality;
       graphics.DrawImage(source,0,0,targetW,targetH);
     }
     Rectangle rect=new Rectangle(0,0,bitmap.Width,bitmap.Height);
@@ -265,7 +271,7 @@ public static class GoldleafDriverPrinter {
         for(int x=0;x<bitmap.Width;x++) {
           int i=row+x*3;
           int luma=(pixels[i]*114+pixels[i+1]*587+pixels[i+2]*299)/1000;
-          byte value=(byte)(luma<232?0:255);
+          byte value=(byte)(luma<170?0:255);
           pixels[i]=pixels[i+1]=pixels[i+2]=value;
         }
       }
@@ -598,7 +604,7 @@ public static class GoldleafExactReceiptPrinter {
 }
 "@ -ReferencedAssemblies $xpsRefs
 
-$script:HelperVersion = '2.38.1'
+$script:HelperVersion = '2.38.3'
 $script:CurrentOrigin = ''
 $script:PrintTimestamps = [Collections.Generic.List[DateTime]]::new()
 
@@ -915,6 +921,8 @@ function Print-Receipt($Payload){
     $targetPort = if ($preHealth.lanPort) { [int]$preHealth.lanPort } else { 9100 }
     $lanMode = "Direct LAN ESC*33 (${targetIp}:${targetPort})"
     $usedCitizenDriver = $false
+    $driverErr = ''
+    $sentLen = 0
     if (($widthMm -ne 58) -and ($driverProfile -ne 'universal-thermal')) {
       $citDrv = @([System.Drawing.Printing.PrinterSettings]::InstalledPrinters) | Where-Object { $_ -match 'CITIZEN|CT-D150' } | Select-Object -First 1
       if ($citDrv -and (Test-CitizenForm $citDrv)) {
@@ -923,14 +931,28 @@ function Print-Receipt($Payload){
           if ($prnBytes -and $prnBytes.Length -gt 64) {
             [GoldleafLanPrinter]::SendRaw($targetIp, $targetPort, $prnBytes)
             $usedCitizenDriver = $true
+            $sentLen = $prnBytes.Length
             $lanMode = "Citizen Driver PRN -> Direct LAN (${targetIp}:${targetPort})"
           }
-        } catch {}
+        } catch {
+          $driverErr = $_.Exception.Message
+        }
       }
     }
     if (-not $usedCitizenDriver) {
-      [GoldleafLanPrinter]::PrintPng($targetIp, $targetPort, $raw, $widthMm)
+      $escBytes = [GoldleafLanPrinter]::BuildEscPosRaster($raw, $widthMm)
+      [GoldleafLanPrinter]::SendRaw($targetIp, $targetPort, $escBytes)
+      $sentLen = $escBytes.Length
     }
+    try {
+      $logDir = Join-Path $env:LOCALAPPDATA 'Goldleaf'
+      if (Test-Path $logDir) {
+        $srcDim = ''
+        try { $msD = New-Object IO.MemoryStream(,$raw); $imD = [Drawing.Image]::FromStream($msD); $srcDim = "$($imD.Width)x$($imD.Height)"; $imD.Dispose(); $msD.Dispose() } catch {}
+        $entry = "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') | v$($script:HelperVersion) | printer=$printer | target=${targetIp}:${targetPort} | mode=$lanMode | png=$($raw.Length)B ($srcDim) | sent=${sentLen}B | driverErr=$driverErr"
+        Set-Content -Path (Join-Path $logDir 'last-print.log') -Value $entry -Encoding UTF8 -ErrorAction SilentlyContinue
+      }
+    } catch {}
     return @{
       ok=$true; printer=$printer; width="${widthMm}mm"; height='exact-lan';
       mode=$lanMode;

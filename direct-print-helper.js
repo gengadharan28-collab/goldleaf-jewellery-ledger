@@ -1,4 +1,4 @@
-// Goldleaf Universal Thermal Print Router & Multi-Device Cloud Print Station (v2.36.0)
+// Goldleaf Universal Thermal Print Router & Multi-Device Cloud Print Station (v2.38.3)
 // Supports Direct LAN/Ethernet Port 9100 (auto-discovery + raw ESC/POS), USB, Wi-Fi, Bluetooth,
 // proven Supabase queries (zero RLS .select() traps), zero-stealing Online check,
 // non-blocking instant handoff, and cross-tab single-print deduplication.
@@ -210,11 +210,11 @@
     const w = canvas.width, h = canvas.height;
     const image = context.getImageData(0, 0, w, h);
     const pixels = image.data;
-    // High thermal darkness threshold (222) converts every anti-aliased edge of Gross/Less/Net/Wastage/MC
-    // into solid pitch-black #000000 dots matching the Estimation Quick Slip View thickness.
+    // Balanced 1:1 native-DPI threshold (175) keeps crisp Consolas strokes & double dividers razor-sharp
+    // without ink bloating or merged lines, matching the Estimation Preview & USB Citizen CT-D150 output.
     for (let i = 0; i < pixels.length; i += 4) {
       const luminance = (299 * pixels[i] + 587 * pixels[i + 1] + 114 * pixels[i + 2]) / 1000;
-      const val = luminance < 222 ? 0 : 255;
+      const val = luminance < 175 ? 0 : 255;
       pixels[i] = pixels[i + 1] = pixels[i + 2] = val;
       pixels[i + 3] = 255;
     }
@@ -226,23 +226,31 @@
   async function renderReceiptCanvas(model, mode, template, widthMm = 80) {
     if (!(await ensureRasterizer())) throw new Error('Receipt renderer unavailable');
     const cfg = pdfConfig(mode);
-    const boxW = widthMm === 58 ? 50 : 72;
+    // Exact native Citizen 203-DPI print-head pixel width at scale:2 (272px*2 = 544 dots for 80mm, 184px*2 = 368 dots for 58mm)
+    // Eliminates fractional resampling blur across Desktop Chrome, Mobile Chrome & Android APK!
+    const cssW = widthMm === 58 ? 184 : 272;
     const sharpEstimate = mode === 'retail' && (model.kind === 'estimate' || template.startsWith('thermal-estimate-'));
     const frame = document.createElement('iframe');
     frame.setAttribute('aria-hidden', 'true');
-    frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + boxW + 'mm;height:10px;border:0;visibility:hidden;pointer-events:none;';
+    frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + cssW + 'px;height:10px;border:0;visibility:hidden;pointer-events:none;';
     document.body.appendChild(frame);
     const doc = frame.contentDocument;
     doc.open();
     doc.write('<!doctype html><html><head><meta charset="utf-8"><style>'
-      + 'html{margin:0!important;padding:0!important;width:' + boxW + 'mm!important;background:#fff!important;}body{margin:0!important;padding:0!important;width:' + boxW + 'mm!important;box-sizing:border-box!important;background:#fff!important;color:#000!important;overflow:hidden!important;}'
+      + 'html{margin:0!important;padding:0!important;width:' + cssW + 'px!important;background:#fff!important;-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;}'
+      + 'body{margin:0!important;padding:0!important;width:' + cssW + 'px!important;box-sizing:border-box!important;background:#fff!important;color:#000!important;overflow:hidden!important;-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;}'
       + PDF_DOCUMENT_CSS
-      + '.gl-pdf-thermal,.pdf-thermal-ticket,.pdf-thermal-estimate-grid-80{display:block!important;position:relative!important;margin:0!important;width:' + boxW + 'mm!important;max-width:' + boxW + 'mm!important;height:auto!important;padding:0!important;border:' + (sharpEstimate ? '0' : '2px solid #000') + '!important;box-sizing:border-box!important;box-shadow:none!important;background:#fff!important;color:#000!important;overflow:hidden!important;}'
-      + '.gl-pdf,.gl-pdf *,.thermal-col-lbl,.thermal-col-sub,.thermal-row,.thermal-rate-row{color:#000!important;-webkit-text-fill-color:#000!important;font-weight:700!important;-webkit-text-stroke:0.25px #000!important;text-rendering:geometricPrecision!important}'
-      + '.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-val,.thermal-item-amt-bottom,.thermal-bold,.thermal-total-highlight,.grid80-top strong,.grid80-plain-head,.grid80-plain-sub,.grid80-product-total,.grid80-summary-row.grid80-highlight,.est-plain-head,.est-plain-highlight{font-weight:900!important;-webkit-text-stroke:0.42px #000!important}'
-      + '.grid80-top,.grid80-product-total,.grid80-summary-row.grid80-highlight,.est-plain-head,.est-plain-highlight,.thermal-items-head,.thermal-total-highlight{border-top-width:1.8px!important;border-bottom-width:1.8px!important;border-color:#000!important}'
-      + '.grid80-meta,.grid80-plain-item,.grid80-sec-label,.est-plain-item,.est-plain-section,.thermal-item-cols,.thermal-divider.is-single{border-color:#000!important;border-width:1.5px!important}'
-      + (sharpEstimate ? '.gl-pdf,.gl-pdf *,.gl-pdf small,.gl-pdf span,.gl-pdf td,.thermal-col-lbl,.thermal-col-sub{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:700!important;-webkit-text-stroke:0.28px #000!important;text-shadow:none!important;text-rendering:geometricPrecision!important;background-color:transparent!important}.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-val,.thermal-item-amt-bottom,.thermal-bold,.thermal-total-highlight,.grid80-top strong,.grid80-plain-head,.grid80-plain-sub,.grid80-product-total,.grid80-summary-row.grid80-highlight{font-weight:900!important;-webkit-text-stroke:0.45px #000!important}.gl-pdf{background-color:#fff!important}' : '')
+      + '.gl-pdf-thermal,.pdf-thermal-ticket,.pdf-thermal-estimate-grid-80,.pdf-thermal-estimate-80,.pdf-thermal-estimate-58,.pdf-thermal-80,.pdf-thermal-58{display:block!important;position:relative!important;margin:0!important;width:' + cssW + 'px!important;max-width:' + cssW + 'px!important;height:auto!important;padding:0!important;border:' + (sharpEstimate ? '0' : '1.5px solid #000') + '!important;box-sizing:border-box!important;box-shadow:none!important;background:#fff!important;color:#000!important;overflow:hidden!important;}'
+      + '.gl-pdf,.gl-pdf *{color:#000!important;-webkit-text-fill-color:#000!important;-webkit-text-stroke:0!important;text-shadow:none!important;text-rendering:geometricPrecision!important}'
+      + '.thermal-divider.is-single{border-top:1.25px dashed #000!important;height:0!important;margin:4px 0!important}'
+      + '.thermal-divider.is-double{border-top:3.5px double #000!important;height:0!important;margin:5px 0!important}'
+      + '.thermal-item-cols{border-top:1.25px dashed #000!important;border-bottom:1.25px dashed #000!important}'
+      + '.thermal-items-head{border-bottom:1.25px solid #000!important}'
+      + '.thermal-total-highlight,.grid80-top,.grid80-product-total,.grid80-summary-row.grid80-highlight,.est-plain-head,.est-plain-highlight{border-top-width:1.25px!important;border-bottom-width:1.25px!important;border-color:#000!important}'
+      + '.grid80-meta,.grid80-plain-item,.grid80-sec-label,.est-plain-item,.est-plain-section{border-color:#000!important;border-width:1.25px!important}'
+      + (sharpEstimate
+        ? '.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-lbl,.thermal-col-val,.thermal-col-sub,.thermal-item-amt-bottom,.thermal-row,.thermal-rate-row,.thermal-bold,.thermal-total-highlight,.thermal-footer-text{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:400!important;-webkit-text-stroke:0!important;text-shadow:none!important;text-rendering:geometricPrecision!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}'
+        : '.gl-pdf b,.gl-pdf strong,.thermal-title,.thermal-doc-title,.thermal-bold,.thermal-total-highlight{font-weight:700!important;-webkit-text-stroke:0!important}')
       + '</style></head><body>' + pdfDocument(model, cfg, template) + '</body></html>');
     doc.close();
     try {
@@ -254,7 +262,7 @@
       const receipt = doc.querySelector('.pdf-thermal-estimate-grid-80,.pdf-thermal-ticket,.gl-pdf-thermal,.gl-pdf') || doc.body;
       const receiptHeight = Math.max(receipt.getBoundingClientRect().height, receipt.scrollHeight);
       frame.style.height = Math.ceil(receiptHeight + 2) + 'px';
-      const canvas = await window.html2canvas(doc.body, { scale: 3, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, logging: false, width: Math.ceil(boxW * 96 / 25.4), height: Math.ceil(receiptHeight + 2) });
+      const canvas = await window.html2canvas(doc.body, { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, logging: false, width: cssW, height: Math.ceil(receiptHeight + 2) });
       sharpenThermalEstimate(canvas);
       return canvas;
     } finally {
