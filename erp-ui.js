@@ -905,7 +905,16 @@ render();
     }else if(window._glProfileTab==='Change PIN'){
       const hasPin=!!String(cfg.appLockPin||'').trim();
       const mins=Number(cfg.autoLockIdleMins||0);
-      body='<h3 style="margin:0 0 6px">Change PIN &amp; Auto-Lock Timeout</h3><p class="muted" style="margin:0 0 10px;font-size:12px">Status: <b>'+(hasPin?'PIN Active':'Not Set')+'</b> · Auto-Lock Timeout: <b>'+(mins>0?(mins+' Minute(s)'):'Off (Manual Lock Only)')+'</b></p>'
+      const bio=typeof window.rgaBioStatus==='function'?window.rgaBioStatus():{supported:false,enabled:false};
+      body='<h3 style="margin:0 0 6px">Change PIN, Fingerprint &amp; Auto-Lock</h3><p class="muted" style="margin:0 0 10px;font-size:12px">PIN: <b>'+(hasPin?'Active':'Not Set')+'</b> · Timeout: <b>'+(mins>0?(mins+' Minute(s)'):'Off (Manual Lock Only)')+'</b> · Biometric: <b>'+(bio.enabled?'🟢 Fingerprint ON':'Off')+'</b></p>'
+        +(bio.supported
+          ? '<div style="padding:10px 12px;border-radius:11px;border:1.5px solid '+(bio.enabled?'#0f4c32':'var(--line,#d6cfc0)')+';background:'+(bio.enabled?'#f0fdf4':'var(--paper,#faf8f3)')+';margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">'
+            +'<div><b style="font-size:12.8px">👆 Fingerprint / Biometric Screen Unlock (This Device)</b><div class="muted" style="font-size:11.3px">Unlock immediately with your Laptop Fingerprint / Windows Hello or Mobile Fingerprint sensor.</div></div>'
+            +(bio.enabled
+              ? '<button type="button" onclick="rgaDisableBiometricUnlock();glOpenMyProfile(\'Change PIN\')" style="min-height:34px;font-weight:700">Disable Fingerprint</button>'
+              : '<button type="button" class="primary" onclick="rgaRegisterBiometricUnlock().then(()=>glOpenMyProfile(\'Change PIN\'))" style="min-height:34px;font-weight:750">👆 Enable Fingerprint</button>')
+            +'</div>'
+          : '')
         +'<form id="glChangePinProfileForm" onsubmit="glSubmitProfilePin(event)" style="display:grid;gap:10px;max-width:400px">'
         +(hasPin?'<label class="field">Old PIN<input name="oldPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" required></label>':'')
         +'<label class="field">New PIN (4–6 digits)<input name="newPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" required></label>'

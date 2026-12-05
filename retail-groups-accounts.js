@@ -2084,12 +2084,124 @@
   }
   function rgaPinLastKey() { return 'gl_pin_last_activity_' + rgaPinScopeId(); }
   function rgaPinLockedKey() { return 'gl_pin_locked_' + rgaPinScopeId(); }
+  function rgaBioCredKey() {
+    const uid = String((typeof session !== 'undefined' && session?.user?.id) || 'local');
+    return 'gl_bio_cred_' + rgaPinScopeId() + '_' + uid;
+  }
+  function rgaB64ToBuf(b64) {
+    const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+    const bin = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function rgaBufToB64(buf) {
+    const arr = new Uint8Array(buf);
+    let bin = '';
+    for (let i = 0; i < arr.length; i++) bin += String.fromCharCode(arr[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  window.rgaBioStatus = function() {
+    const supported = !!(window.PublicKeyCredential && navigator.credentials && typeof navigator.credentials.create === 'function');
+    let credId = '';
+    try { credId = String(localStorage.getItem(rgaBioCredKey()) || '').trim(); } catch (_) {}
+    return { supported, enabled: supported && !!credId, credId };
+  };
+  window.rgaRegisterBiometricUnlock = async function() {
+    if (!window.PublicKeyCredential || !navigator.credentials) {
+      say('Fingerprint / Biometric unlock requires a modern browser over HTTPS (Chrome/Edge on Windows Hello, Android, or Safari Touch/Face ID).', { forceModal: true, tone: 'danger' });
+      return false;
+    }
+    try {
+      const avail = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => true);
+      if (!avail) {
+        say('No built-in Fingerprint / Windows Hello / Face sensor detected on this device.', { forceModal: true, tone: 'danger' });
+        return false;
+      }
+      const challenge = new Uint8Array(32);
+      crypto.getRandomValues(challenge);
+      const uidBytes = new TextEncoder().encode(rgaPinScopeId() + ':' + String((typeof session !== 'undefined' && session?.user?.id) || 'user'));
+      const rpId = location.hostname || 'localhost';
+      const cred = await navigator.credentials.create({
+        publicKey: {
+          challenge,
+          rp: { name: 'Goldleaf Jewellery ERP', id: rpId },
+          user: {
+            id: uidBytes.slice(0, 64),
+            name: String((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || 'Goldleaf User'),
+            displayName: String((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || 'Goldleaf User')
+          },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+          authenticatorSelection: {
+            authenticatorAttachment: 'platform',
+            userVerification: 'required',
+            residentKey: 'preferred'
+          },
+          timeout: 60000,
+          attestation: 'none'
+        }
+      });
+      if (!cred || !cred.rawId) throw new Error('Biometric registration cancelled.');
+      localStorage.setItem(rgaBioCredKey(), rgaBufToB64(cred.rawId));
+      say('👆 Fingerprint / Biometric unlock enabled for this device!');
+      render();
+      return true;
+    } catch (err) {
+      const msg = String(err?.message || err || '');
+      if (/cancel|abort|notallowed/i.test(msg)) say('Fingerprint setup cancelled.');
+      else say('Could not enable Fingerprint unlock: ' + msg, { forceModal: true, tone: 'danger' });
+      return false;
+    }
+  };
+  window.rgaDisableBiometricUnlock = function() {
+    try { localStorage.removeItem(rgaBioCredKey()); } catch (_) {}
+    say('Fingerprint / Biometric unlock disabled on this device.');
+    render();
+  };
+  window.rgaUnlockWithBiometric = async function(silentAuto = false) {
+    const st = window.rgaBioStatus();
+    if (!st.enabled) return false;
+    if (window._glBioPromptBusy) return false;
+    window._glBioPromptBusy = true;
+    const errEl = document.getElementById('glPinLockErr');
+    try {
+      if (errEl) { errEl.style.color = '#0f4c32'; errEl.textContent = '👆 Touch your Fingerprint / Biometric sensor…'; }
+      const challenge = new Uint8Array(32);
+      crypto.getRandomValues(challenge);
+      const assertion = await navigator.credentials.get({
+        publicKey: {
+          challenge,
+          rpId: location.hostname || 'localhost',
+          allowCredentials: [{ id: rgaB64ToBuf(st.credId), type: 'public-key', transports: ['internal'] }],
+          userVerification: 'required',
+          timeout: 60000
+        }
+      });
+      if (!assertion) return false;
+      try { localStorage.removeItem(rgaPinLockedKey()); } catch (_) {}
+      rgaMarkPinActivity(true);
+      document.getElementById('glPinLockOverlay')?.remove();
+      say('🔓 Unlocked with Fingerprint / Biometric.');
+      return true;
+    } catch (err) {
+      if (errEl) {
+        errEl.style.color = '#dc2626';
+        errEl.textContent = silentAuto ? '' : 'Fingerprint cancelled — tap Fingerprint again or enter PIN.';
+      }
+      return false;
+    } finally {
+      window._glBioPromptBusy = false;
+    }
+  };
 
   function rgaShowPinLockOverlay(pin) {
     if (!pin) return;
     try { localStorage.setItem(rgaPinLockedKey(), '1'); } catch (_) {}
     if (document.getElementById('glPinLockOverlay')) return;
     const shopTitle = (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || db?.shopName || 'Goldleaf ERP';
+    const bioSt = window.rgaBioStatus();
+    const isMob = /Android|iPhone|iPad|Mobile|GoldleafAPK/i.test(navigator.userAgent || '');
+    const bioBtnLabel = isMob ? '👆 Unlock with Fingerprint' : '👆 Unlock with Fingerprint / Windows Hello';
     const ov = document.createElement('div');
     ov.id = 'glPinLockOverlay';
     ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(11,26,19,0.94);backdrop-filter:blur(10px);display:grid;place-items:center;padding:16px';
@@ -2097,7 +2209,10 @@
       + '<div style="width:52px;height:52px;margin:0 auto 10px;border-radius:50%;background:linear-gradient(135deg,#0f3d28,#196846);color:#f4cf72;display:grid;place-items:center;font-size:24px;box-shadow:0 6px 18px rgba(15,61,40,.35)">🔒</div>'
       + '<h2 style="margin:0 0 3px;font-size:18px;font-weight:800">Screen Locked</h2>'
       + '<div style="font-size:12.5px;font-weight:700;color:#0f4c32;margin-bottom:12px">' + esc(shopTitle) + '</div>'
-      + '<p class="muted" style="margin:0 0 12px;font-size:12.5px">Enter your PIN to unlock automatically</p>'
+      + (bioSt.enabled
+        ? '<button type="button" id="glBioUnlockBtn" onclick="rgaUnlockWithBiometric(false)" style="width:100%;min-height:44px;margin-bottom:12px;border-radius:11px;font-size:13px;font-weight:800;background:linear-gradient(135deg,#0f4c32,#196846);color:#fff;border:1.5px solid #d4af37;box-shadow:0 6px 16px rgba(15,76,50,.28);cursor:pointer">' + bioBtnLabel + '</button>'
+          + '<div class="muted" style="font-size:11px;margin-bottom:8px">— or enter your PIN —</div>'
+        : '<p class="muted" style="margin:0 0 12px;font-size:12.5px">Enter your PIN to unlock automatically</p>')
       + '<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required placeholder="••••" style="width:100%;box-sizing:border-box;text-align:center;font-size:24px;letter-spacing:10px;padding:11px;border:1.5px solid #d4af37;border-radius:11px;margin-bottom:8px">'
       + '<div id="glPinLockErr" style="color:#dc2626;font-size:12px;font-weight:650;min-height:17px;margin-bottom:8px"></div>'
       + '<button type="submit" class="primary" style="width:100%;min-height:42px;border-radius:10px;font-weight:800;background:linear-gradient(135deg,#0f4c32,#196846);color:#fff;border:0">🔓 Unlock Screen</button>'
@@ -2117,13 +2232,17 @@
         return true;
       }
       if (!fromInput || entered.length >= pin.length) {
+        errEl.style.color = '#dc2626';
         errEl.textContent = 'Incorrect PIN. Please try again.';
         pinInput.value = '';
         pinInput.focus();
       }
       return false;
     };
-    setTimeout(() => pinInput?.focus(), 40);
+    setTimeout(() => {
+      pinInput?.focus();
+      if (bioSt.enabled) window.rgaUnlockWithBiometric(true);
+    }, 260);
     pinInput.addEventListener('input', () => {
       errEl.textContent = '';
       const entered = String(pinInput.value || '').trim();
@@ -2278,7 +2397,13 @@
         + '<label class="rco-field"><span>Global Lock Date</span><input name="lockDate" type="date" value="' + esc(cfg.lockDate || '') + '"></label>'
         + '<label class="rco-field"><span>Auto Lock Schedule Time</span><input name="autoLockTime" type="time" value="' + esc(cfg.autoLockTime || '') + '"></label>'
         + '<label class="rco-field"><span>Screen Lock PIN Timeout (Idle)</span><select name="autoLockIdleMins">' + [[0,'Off (Manual Lock Only)'],[1,'1 Minute'],[2,'2 Minutes'],[5,'5 Minutes'],[10,'10 Minutes'],[15,'15 Minutes'],[30,'30 Minutes'],[60,'60 Minutes']].map(([v,lbl]) => '<option value="' + v + '" ' + (Number(cfg.autoLockIdleMins || 0) === v ? 'selected' : '') + '>' + lbl + '</option>').join('') + '</select></label>'
-        + '<div class="rco-field" style="justify-content:flex-end"><button type="button" onclick="rgaChangeAppPin()" style="min-height:38px">🔐 ' + (cfg.appLockPin ? 'Change / Clear Lock PIN' : 'Set Screen Lock PIN') + '</button></div>'
+        + '<div class="rco-field" style="justify-content:flex-end;gap:6px"><button type="button" onclick="rgaChangeAppPin()" style="min-height:38px">🔐 ' + (cfg.appLockPin ? 'Change / Clear Lock PIN' : 'Set Screen Lock PIN') + '</button>'
+        + (window.rgaBioStatus?.().supported
+          ? (window.rgaBioStatus().enabled
+            ? '<button type="button" onclick="rgaDisableBiometricUnlock()" style="min-height:38px;border-color:#0f4c32;color:#0f4c32;font-weight:700">🟢 Fingerprint Unlock ON (Tap to Disable)</button>'
+            : '<button type="button" onclick="rgaRegisterBiometricUnlock()" style="min-height:38px;font-weight:700">👆 Enable Fingerprint / Biometric Unlock</button>')
+          : '')
+        + '</div>'
         + '<label class="rco-field wide"><span>Default Estimation Bottom Margin Text</span><input name="estimateBottomText" value="' + esc(cfg.estimateBottomText || '') + '" placeholder="e.g. Valid for today only · Subject to metal rate change"></label>'
         + '<div class="rco-field wide" style="padding:10px 12px;border:1px solid var(--line,#e2dccf);border-radius:10px;background:var(--paper,#faf8f3)"><span style="font-weight:750;margin-bottom:6px;display:block">📊 Top Header Rate Display (Desktop &amp; Mobile)</span><div class="rco-check-row">'
         + '<label><input name="show24kHeader" type="checkbox" ' + ((cfg.headerRatesCustomized ? cfg.show24kHeader : true) ? 'checked' : '') + '> Show 24K Gold Rate</label>'
