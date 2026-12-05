@@ -297,7 +297,64 @@
     try { localStorage.setItem(dismissedAnnKey(), JSON.stringify([...set].slice(-200))); } catch (_) {}
   }
 
-  window.glPushNotification = function ({ title = '', message = '', category = 'activity', tone = 'info', icon = '🔔', sourceId = '', route = '', undo = null } = {}) {
+  // ======================== BUBBLE SOUND ENGINE (Web Audio API — zero external assets) ========================
+  let _glAudioCtx = null;
+  function glGetAudioCtx() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!_glAudioCtx) _glAudioCtx = new AC();
+      if (_glAudioCtx.state === 'suspended') _glAudioCtx.resume().catch(() => {});
+      return _glAudioCtx;
+    } catch (_) { return null; }
+  }
+  if (!window.__glAudioUnlockBound) {
+    window.__glAudioUnlockBound = true;
+    const unlock = () => { try { glGetAudioCtx(); } catch (_) {} };
+    document.addEventListener('pointerdown', unlock, { passive: true });
+    document.addEventListener('keydown', unlock, { passive: true });
+  }
+  window.glIsNotifSoundEnabled = function () {
+    try { return localStorage.getItem('goldleaf_notif_sound') !== 'off'; } catch (_) { return true; }
+  };
+  window.glToggleNotifSound = function () {
+    const next = !window.glIsNotifSoundEnabled();
+    try { localStorage.setItem('goldleaf_notif_sound', next ? 'on' : 'off'); } catch (_) {}
+    if (next) window.glPlayBubbleSound('normal');
+    if (document.getElementById('glAnnModal')) window.glOpenNotificationsPanel(window._glAnnActiveTab || 'All', true);
+    return next;
+  };
+  window.glPlayBubbleSound = function (variant = 'normal') {
+    if (!window.glIsNotifSoundEnabled()) return;
+    const ctx = glGetAudioCtx();
+    if (!ctx) return;
+    try {
+      const playPop = (startAt, fStart, fEnd, dur, peak) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(fStart, startAt);
+        osc.frequency.exponentialRampToValueAtTime(fEnd, startAt + dur);
+        gain.gain.setValueAtTime(0.001, startAt);
+        gain.gain.exponentialRampToValueAtTime(peak, startAt + dur * 0.25);
+        gain.gain.exponentialRampToValueAtTime(0.0008, startAt + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(startAt);
+        osc.stop(startAt + dur + 0.02);
+      };
+      const t = ctx.currentTime + 0.005;
+      if (variant === 'urgent' || variant === 'otp') {
+        playPop(t, 440, 960, 0.09, 0.18);
+        playPop(t + 0.11, 560, 1280, 0.1, 0.16);
+      } else {
+        playPop(t, 380, 860, 0.085, 0.16);
+        playPop(t + 0.055, 760, 1180, 0.065, 0.08);
+      }
+    } catch (_) {}
+  };
+
+  window.glPushNotification = function ({ title = '', message = '', category = 'activity', tone = 'info', icon = '🔔', sourceId = '', route = '', undo = null, silent = false } = {}) {
     const cleanMsg = String(message || '').trim();
     if (!cleanMsg) return null;
     const list = readNotifFeed();
@@ -336,6 +393,7 @@
     list.unshift(item);
     writeNotifFeed(list);
     window.glSyncBellBadge();
+    if (!silent) window.glPlayBubbleSound(category === 'otp' || category === 'announcement' || tone === 'danger' ? 'urgent' : 'normal');
     if (document.getElementById('glAnnModal')) window.glOpenNotificationsPanel(window._glAnnActiveTab || 'All', true);
     return item;
   };
@@ -551,6 +609,7 @@
       + '<div class="gl-ann-head">'
       + '<div style="display:flex;align-items:center;gap:8px;min-width:0"><span style="font-size:18px">🔔</span><b style="font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Announcements &amp; Notifications</b></div>'
       + '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0">'
+      + '<button type="button" style="min-height:28px;padding:2px 8px;font-size:12px;font-weight:700" title="' + (window.glIsNotifSoundEnabled() ? 'Bubble Sound ON (Click to Mute)' : 'Bubble Sound Muted (Click to Enable)') + '" onclick="glToggleNotifSound()">' + (window.glIsNotifSoundEnabled() ? '🔊' : '🔇') + '</button>'
       + (all.length ? '<button type="button" style="min-height:28px;padding:2px 9px;font-size:11.5px;font-weight:700" onclick="glClearAllNotifications()">Clear All</button>' : '')
       + '<button type="button" class="gl-u-close" onclick="document.getElementById(\'glAnnModal\')?.remove()" aria-label="Close">×</button>'
       + '</div></div>'

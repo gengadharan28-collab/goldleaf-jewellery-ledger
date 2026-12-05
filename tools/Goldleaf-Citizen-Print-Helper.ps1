@@ -1,4 +1,4 @@
-param([int]$Port = 17655)
+﻿param([int]$Port = 17655)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
@@ -226,21 +226,77 @@ function Test-CitizenForm([string]$Printer) {
     return [bool]$paper
   }catch{return $false}finally{$doc.Dispose()}
 }
-function Get-PrinterHealth([string]$Printer) {
+function Get-ConnectionType([string]$PortName) {
+  if ([string]::IsNullOrWhiteSpace($PortName)) { return 'Local' }
+  if ($PortName -match '^USB') { return 'USB' }
+  if ($PortName -match '^(IP_|WSD|TCP|\\\\|HTTP|CNBJNP|LPR)') { return 'Wi-Fi / Network' }
+  if ($PortName -match '^(BTH|COM|BLUETOOTH)') { return 'Bluetooth' }
+  if ($PortName -match '^(PORTPROMPT|FILE|NUL|SHRFAX|PDF|AD_Port)') { return 'Virtual' }
+  return 'Local'
+}
+function Test-UsbPrinterConnected([string]$PrinterName) {
   try {
+    $devs = @(Get-CimInstance -ClassName Win32_PnPEntity -Filter "Status='OK'" -ErrorAction SilentlyContinue | Where-Object {
+      $_.PNPClass -in @('Printer','USB') -and (
+        $_.Name -match 'USB Printing Support' -or
+        ($PrinterName -and $_.Name -like "*$PrinterName*") -or
+        $_.Name -match 'CITIZEN|CT-D150|Thermal|POS|EPSON|TVS|Rugtek'
+      )
+    })
+    return ($devs.Count -gt 0)
+  } catch { return $true }
+}
+$script:HealthCache = @{}
+function Get-PrinterHealth([string]$Printer, [switch]$Fresh) {
+  try {
+    $cacheKey = [string]$Printer
+    if (-not $Fresh -and $script:HealthCache.ContainsKey($cacheKey)) {
+      $entry = $script:HealthCache[$cacheKey]
+      if (([DateTime]::UtcNow - $entry.at).TotalSeconds -lt 5) { return $entry.val }
+    }
     $p = Get-CimInstance -ClassName Win32_Printer -Filter ("Name='" + ($Printer -replace "'","''") + "'") -ErrorAction SilentlyContinue
-    if (-not $p) { return @{ offline=$false; status='Unknown'; jobCount=0; warning='' } }
-    $isOff = [bool]$p.WorkOffline -or ($p.PrinterStatus -eq 7) -or ($p.DetectedErrorState -in @(4,5,6,7,8,9,10,11))
+    if (-not $p) {
+      $res = @{ found=$false; online=$false; offline=$true; status='NotInstalled'; port=''; connectionType='None'; jobCount=0; warning="Printer '$Printer' is not installed on this PC." }
+      $script:HealthCache[$cacheKey] = @{ at=[DateTime]::UtcNow; val=$res }
+      return $res
+    }
+    $port = [string]$p.PortName
+    $connType = Get-ConnectionType $port
+    $stateInt = [int]$p.PrinterState
+    $isOff = [bool]$p.WorkOffline -or ($p.PrinterStatus -eq 7) -or (($stateInt -band 128) -ne 0) -or ($p.DetectedErrorState -in @(4,5,6,7,8,9,10,11))
+    if (-not $isOff -and $connType -eq 'USB') {
+      if (-not (Test-UsbPrinterConnected $Printer)) { $isOff = $true }
+    }
     $jobs = 0
     try { $jobs = @(Get-PrintJob -PrinterName $Printer -ErrorAction SilentlyContinue).Count } catch {}
     $warn = ''
     if ($isOff) {
-      $warn = "Printer '$Printer' is OFFLINE in Windows ($jobs job(s) queued). Check USB cable & power!"
+      $warn = "Printer '$Printer' ($connType · $port) is OFFLINE on this PC ($jobs job(s) queued)."
     }
-    return @{ offline=$isOff; status=([string]$p.PrinterStatus); jobCount=$jobs; warning=$warn }
+    $res = @{ found=$true; online=(-not $isOff); offline=$isOff; status=([string]$p.PrinterStatus); port=$port; connectionType=$connType; jobCount=$jobs; warning=$warn }
+    $script:HealthCache[$cacheKey] = @{ at=[DateTime]::UtcNow; val=$res }
+    return $res
   } catch {
-    return @{ offline=$false; status='Unknown'; jobCount=0; warning='' }
+    return @{ found=$false; online=$false; offline=$true; status='Unknown'; port=''; connectionType='Unknown'; jobCount=0; warning='' }
   }
+}
+$script:AllDetailsCache = $null
+$script:AllDetailsAt = [DateTime]::MinValue
+function Get-AllPrinterDetails([switch]$Fresh) {
+  if (-not $Fresh -and $script:AllDetailsCache -ne $null -and (([DateTime]::UtcNow - $script:AllDetailsAt).TotalSeconds -lt 8)) {
+    return $script:AllDetailsCache
+  }
+  $list = @()
+  try {
+    $all = @(Get-CimInstance -ClassName Win32_Printer -ErrorAction SilentlyContinue)
+    foreach ($p in $all) {
+      $h = Get-PrinterHealth $p.Name -Fresh:$Fresh
+      $list += @{ name=[string]$p.Name; port=$h.port; connectionType=$h.connectionType; online=$h.online; jobCount=$h.jobCount; default=[bool]$p.Default }
+    }
+  } catch {}
+  $script:AllDetailsCache = $list
+  $script:AllDetailsAt = [DateTime]::UtcNow
+  return $list
 }
 $script:LastPrintHash = ''
 $script:LastPrintAt = [DateTime]::MinValue
@@ -248,7 +304,12 @@ function Print-Receipt($Payload){
   $printer=[string]$Payload.printer;if([string]::IsNullOrWhiteSpace($printer)){$printer='CITIZEN CT-D150'}
   $driverProfile=[string]$Payload.driverProfile
   $forceReprint=[bool]$Payload.forceReprint
+  $requireOnline=[bool]$Payload.requireOnline
   $widthMm=if($Payload.widthMm -and ([int]$Payload.widthMm -eq 58)){58}else{80}
+  $preHealth = Get-PrinterHealth $printer -Fresh
+  if ($requireOnline -and (-not $preHealth.online)) {
+    return @{ok=$false;offline=$true;printer=$printer;connectionType=$preHealth.connectionType;jobCount=$preHealth.jobCount;error=$preHealth.warning}
+  }
   $encoded=[string]$Payload.imageDataUrl;if($encoded -notmatch '^data:image/png;base64,'){throw 'Invalid receipt image'}
   $raw=[Convert]::FromBase64String(($encoded-replace'^data:image/png;base64,',''))
   $sha=[System.Security.Cryptography.SHA256]::Create()
@@ -319,12 +380,23 @@ try{while($true){
     if($headerEnd-lt 0){continue};$header=[Text.Encoding]::ASCII.GetString($data,0,$headerEnd);$first=($header-split'\r\n')[0];$parts=$first-split' ';$method=$parts[0];$path=$parts[1];$contentLength=0
     if($header-match'(?im)^Content-Length:\s*(\d+)'){$contentLength=[int]$Matches[1]};$bodyStart=$headerEnd+4
     while(($data.Length-$bodyStart)-lt$contentLength){$n=$stream.Read($buffer,0,$buffer.Length);if($n-le 0){break};$old=$data.Length;[Array]::Resize([ref]$data,$old+$n);[Array]::Copy($buffer,0,$data,$old,$n)}
-    if($method-eq'OPTIONS'){Send-Response $stream;continue};if($method-eq'GET'-and$path-eq'/health'){Send-Response $stream 200 '{"ok":true,"service":"Goldleaf Universal Print Bridge"}';continue}
+    if($method-eq'OPTIONS'){Send-Response $stream;continue};
+    if($method-eq'GET'-and$path-eq'/health'){
+      Send-Response $stream 200 '{"ok":true,"version":"2.33.0","service":"Goldleaf Citizen & Universal Print Bridge"}';continue
+    }
+    if($method-eq'GET'-and$path-like'/status*'){
+      $qPrinter='CITIZEN CT-D150'
+      if($path -match '[?&]printer=([^&]+)'){$qPrinter=[Net.WebUtility]::UrlDecode($Matches[1])}
+      $freshFlag = ($path -match '[?&]fresh=1')
+      $h = Get-PrinterHealth $qPrinter -Fresh:$freshFlag
+      Send-Response $stream 200 (@{ok=$true;version='2.33.0';printer=$qPrinter;found=$h.found;online=$h.online;offline=$h.offline;port=$h.port;connectionType=$h.connectionType;jobCount=$h.jobCount;warning=$h.warning}|ConvertTo-Json -Compress);continue
+    }
     if($method-eq'GET'-and$path-eq'/printers'){
       $printers=@([System.Drawing.Printing.PrinterSettings]::InstalledPrinters)
+      $details=@(Get-AllPrinterDetails)
       $defDoc=New-Object Drawing.Printing.PrintDocument
       $defName=try{$defDoc.PrinterSettings.PrinterName}catch{''}finally{$defDoc.Dispose()}
-      Send-Response $stream 200 (@{ok=$true;printers=$printers;defaultPrinter=$defName}|ConvertTo-Json -Compress);continue
+      Send-Response $stream 200 (@{ok=$true;version='2.33.0';printers=$printers;details=$details;defaultPrinter=$defName}|ConvertTo-Json -Compress);continue
     }
     if($method-eq'POST'-and$path-eq'/print-form'){
       $body=[Text.Encoding]::UTF8.GetString($data,$bodyStart,$contentLength);$fields=@{}

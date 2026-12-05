@@ -69,11 +69,11 @@ function pdfConfig(mode=pdfMode()){
     showBankQR: true,
     showTerms: true,
     showExpiry: true,
-    remotePrintStation: false,
-    remotePrintFromMobile: false,
-    thermalPrintMode: /sri\s*renuga/i.test(String(goldleafContext?.shop_name||profile.shop_name||'')) ? 'helper' : 'auto',
-    thermalPrinterName: /sri\s*renuga/i.test(String(goldleafContext?.shop_name||profile.shop_name||'')) ? 'CITIZEN CT-D150' : '',
-    thermalDriverProfile: /sri\s*renuga/i.test(String(goldleafContext?.shop_name||profile.shop_name||'')) ? 'citizen-ctd150' : 'auto',
+    remotePrintStation: true,
+    remotePrintFromMobile: true,
+    thermalPrintMode: /sri\s*renug?a|renuka/i.test(String(goldleafContext?.shop_name||profile.shop_name||'')) ? 'helper' : 'auto',
+    thermalPrinterName: /sri\s*renug?a|renuka/i.test(String(goldleafContext?.shop_name||profile.shop_name||'')) ? 'CITIZEN CT-D150' : '',
+    thermalDriverProfile: /sri\s*renug?a|renuka/i.test(String(goldleafContext?.shop_name||profile.shop_name||'')) ? 'citizen-ctd150' : 'auto',
     a4PrinterName: '',
     oldGoldRateSource: 'both',
     // Bank & Payment QR details
@@ -201,13 +201,27 @@ function pdfSettingsPanel(){
     +'<p class="hint" id="glPrinterDetectStatus" style="margin-top:4px"></p>'
     +'</fieldset>'
     +'<fieldset class="pdf-thermal-settings">'
-    +'<legend>Mobile to Laptop Thermal Print Bridge</legend>'
-    +'<p class="hint">Print from your phone to this shop’s Windows thermal printer connected to your billing PC (both signed into this same shop account).</p>'
-    +'<div class="pdf-toggle-grid">'
-    +'<label class="pdf-checkbox"><input type="checkbox" name="remotePrintStation" '+(c.remotePrintStation?'checked':'')+'> Laptop Print Station (Receive &amp; auto-print mobile jobs on this laptop)</label>'
-    +'<label class="pdf-checkbox"><input type="checkbox" name="remotePrintFromMobile" '+(c.remotePrintFromMobile?'checked':'')+'> Send Mobile Prints to Laptop Printer (Use when local USB printer is not attached)</label>'
-    +'</div>'
-    +'<div style="margin-top:8px"><button type="button" onclick="window.goldleafDirectPrint?.pollRemote?.(true)">↻ Check Mobile Print Queue Now</button></div>'
+    +'<legend>Multi-Laptop &amp; Mobile Thermal Print Bridge (USB · Wi-Fi · Bluetooth)</legend>'
+    +'<p class="hint">Print from ANY mobile phone or ANY laptop signed into this shop — jobs automatically route to whichever laptop has your thermal printer ONLINE (USB, Wi-Fi, or Bluetooth). Offline laptops never steal jobs.</p>'
+    +'<style>.gl-pr-sw-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 11px;border-radius:10px;border:1px solid var(--line,#dcd5c5);background:var(--white,#fff);margin-bottom:7px;cursor:pointer}.gl-pr-sw-row b{display:block;font-size:12.8px;color:var(--ink,#13251c)}.gl-pr-sw-row small{display:block;font-size:11.3px;color:var(--muted,#627068);margin-top:1px}.gl-pr-sw{position:relative;display:inline-flex;align-items:center;flex-shrink:0;width:44px;height:24px}.gl-pr-sw input{opacity:0;width:0;height:0;position:absolute}.gl-pr-sw-track{position:absolute;inset:0;border-radius:999px;background:#cbd5e1;transition:background .18s ease}.gl-pr-sw-track:after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .18s ease}.gl-pr-sw input:checked+.gl-pr-sw-track{background:#0f4c32}.gl-pr-sw input:checked+.gl-pr-sw-track:after{transform:translateX(20px)}html[data-theme="dark"] .gl-pr-sw-row{background:#14231c;border-color:rgba(255,255,255,.12)}html[data-theme="dark"] .gl-pr-sw-row b{color:#eef5f0}html[data-theme="dark"] .gl-pr-sw-row small{color:#9cb4a6}</style>'
+    +'<label class="gl-pr-sw-row"><span><b>🖥 Laptop Print Station (Auto-Receive &amp; Print)</b><small>Automatically prints mobile &amp; other-laptop jobs ONLY on the PC where the printer is ONLINE.</small></span><span class="gl-pr-sw"><input type="checkbox" name="remotePrintStation" '+(c.remotePrintStation!==false?'checked':'')+'><span class="gl-pr-sw-track"></span></span></label>'
+    +'<label class="gl-pr-sw-row"><span><b>📱 Send Mobile &amp; Other-Laptop Prints to Print Station</b><small>Any phone or secondary laptop logged into this shop sends 80mm slips straight to the connected printer PC.</small></span><span class="gl-pr-sw"><input type="checkbox" name="remotePrintFromMobile" '+(c.remotePrintFromMobile!==false?'checked':'')+'><span class="gl-pr-sw-track"></span></span></label>'
+    +'<label class="gl-pr-sw-row"><span><b>💻 Allow THIS PC to Act as Print Station (Per-Device)</b><small>Turn OFF on laptops that do NOT have a printer attached (saved only on this device).</small></span><span class="gl-pr-sw"><input type="checkbox" id="glDeviceStationToggle" '+((window.goldleafDirectPrint?.getDeviceStationPref?.()!=='off')?'checked':'')+' onchange="window.goldleafDirectPrint?.setDeviceStationPref?.(this.checked?\'auto\':\'off\');say(this.checked?\'This PC can act as Print Station when printer is ONLINE.\':\'This PC set to Sender-Only mode (will forward prints to your Printer Laptop).\')"><span class="gl-pr-sw-track"></span></span></label>'
+    +(/sri\s*renug?a|renuka/i.test(String(c.shopName||goldleafContext?.shop_name||''))
+      ? '<div style="margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(15,76,50,.28);background:rgba(15,76,50,.06)">'
+        +'<div style="font-weight:800;font-size:13px;color:#0f4c32;margin-bottom:4px">🖨 Sri Renuga Jewellery · Dedicated Citizen CT-D150 Print Helper (v2.33.0)</div>'
+        +'<p class="hint" style="margin:0 0 8px">Run this 1-click installer <b>once</b> on the counter laptop where <b>CITIZEN CT-D150</b> is connected (USB / Wi-Fi / Bluetooth). After that, every phone &amp; laptop prints to it automatically with zero double-prints.</p>'
+        +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+        +'<a class="primary" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;text-decoration:none;font-size:12.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.33.0" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Citizen CT-D150 Helper (.cmd)</a>'
+        +'<button type="button" onclick="window.glCheckLivePrinterStatus&&glCheckLivePrinterStatus()">🩺 Check This PC Printer Status</button>'
+        +'<button type="button" onclick="window.goldleafDirectPrint?.connectBluetooth?.()">📶 Pair Bluetooth Printer</button>'
+        +'<button type="button" onclick="window.goldleafDirectPrint?.pollRemote?.(true)">↻ Check Cloud Print Queue</button>'
+        +'</div><p class="hint" id="glLiveBridgeStatus" style="margin:6px 0 0;font-weight:600"></p></div>'
+      : '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">'
+        +'<button type="button" onclick="window.glCheckLivePrinterStatus&&glCheckLivePrinterStatus()">🩺 Check This PC Printer Status</button>'
+        +'<button type="button" onclick="window.goldleafDirectPrint?.connectBluetooth?.()">📶 Pair Bluetooth Printer</button>'
+        +'<button type="button" onclick="window.goldleafDirectPrint?.pollRemote?.(true)">↻ Check Cloud Print Queue</button>'
+        +'</div><p class="hint" id="glLiveBridgeStatus" style="margin:6px 0 0;font-weight:600"></p>')
     +'</fieldset>'
     +(retail?'<fieldset class="pdf-thermal-settings">'
       +'<legend>Old Gold Pure Rate Source</legend>'
@@ -337,6 +351,26 @@ window.glDetectShopPrinters=async function(){
     if(preferred)inp.value=preferred;
   }
   if(status)status.textContent='Detected '+info.printers.length+' Windows printer(s): '+info.printers.join(', ');
+};
+window.glCheckLivePrinterStatus=async function(){
+  const el=document.getElementById('glLiveBridgeStatus');
+  const inp=document.getElementById('glThermalPrinterInput');
+  const printer=(inp?.value||pdfConfig('retail').thermalPrinterName||'CITIZEN CT-D150').trim();
+  if(el)el.textContent='Checking Print Helper & '+printer+' status on this PC…';
+  const st=await window.goldleafDirectPrint?.status?.(printer,true);
+  if(!st||!st.helperUp){
+    const msg='🔴 Citizen Print Helper is NOT running on this PC — prints from here will forward to your connected Print Station laptop (or download & run the Helper on the PC with '+printer+').';
+    if(el)el.textContent=msg;
+    return say(msg,{forceModal:true,tone:'danger',title:'Print Helper Not Running Here'});
+  }
+  if(st.online){
+    const msg='🟢 ONLINE · '+printer+' ('+(st.connectionType||'Local')+(st.port?' · '+st.port:'')+') — This PC is READY as the live Print Station for all laptops & phones!';
+    if(el)el.textContent=msg;
+    return say(msg);
+  }
+  const msg='🟠 Helper Running, but '+printer+' is OFFLINE on this PC ('+(st.connectionType||'USB')+(st.port?' · '+st.port:'')+', '+st.jobCount+' queued). This PC will NOT steal jobs — prints will automatically forward to the laptop where '+printer+' IS online.';
+  if(el)el.textContent=msg;
+  return say(msg,{forceModal:true,tone:'danger',title:'Printer Offline on This PC'});
 };
 window.savePdfSettings=function(event){
   event.preventDefault();const c=pdfReadSettingsForm(),mode=event.target.dataset.mode;
