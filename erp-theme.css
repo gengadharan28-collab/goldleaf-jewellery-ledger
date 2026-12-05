@@ -1537,3 +1537,44 @@ body[data-erp] #app .rco-order-lines {
     display: none !important;
   }
 }
+/* v2.35.0: Pin Brand & Search at top of Desktop sidebar and scroll #nav cleanly without clipping footer */
+@media screen and (min-width: 761px) {
+  body[data-erp] .side {
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    padding: 16px 13px 12px !important;
+  }
+  body[data-erp] .side .brand {
+    flex-shrink: 0 !important;
+    margin-bottom: 12px !important;
+  }
+  body[data-erp] .side .erp-side-search,
+  body[data-erp] .side .erp-side-caption,
+  body[data-erp] .side .erp-side-mode,
+  body[data-erp] .side .erp-side-install-wrap,
+  body[data-erp] .side .foot {
+    flex-shrink: 0 !important;
+  }
+  body[data-erp] .side .erp-side-search {
+    margin-bottom: 10px !important;
+    height: 36px !important;
+  }
+  body[data-erp] .side #nav.nav {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    scrollbar-width: thin !important;
+    padding-right: 2px !important;
+  }
+  body[data-erp] .side #nav.nav > button {
+    flex-shrink: 0 !important;
+    min-height: 38px !important;
+    padding: 8px 10px !important;
+  }
+  body[data-erp] .side .foot {
+    margin-top: 8px !important;
+    padding-top: 8px !important;
+  }
+}

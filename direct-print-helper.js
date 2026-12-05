@@ -111,11 +111,26 @@
     } catch (_) { return null; } finally { clearTimeout(timer); }
   }
 
-  function resolveThermalSettings(cfg, mode, template) {
+  function resolveDocCategory(model, template) {
+    const k = String(model?.kind || '').toLowerCase();
+    const title = String(model?.title || '').toUpperCase();
+    if (k === 'estimate' || title.includes('ESTIMAT') || title.includes('QUOTATION') || String(template || '').includes('estimate')) return 'estimate';
+    if (title.includes('CHIT')) return 'chit';
+    if (k === 'order' || k === 'repair' || title.includes('ORDER') || title.includes('REPAIR')) return 'order';
+    return 'sales';
+  }
+  function resolveThermalSettings(cfg, mode, template, model) {
     const isRenuga = isSriRenugaShop(cfg);
     const widthMm = (template === 'thermal-58' || template === 'thermal-estimate-58' || cfg?.thermalSize === '2inch') ? 58 : 80;
     const defaultPrinter = isRenuga ? 'CITIZEN CT-D150' : '';
-    const printerName = String(cfg?.thermalPrinterName || defaultPrinter || '').trim() || (isRenuga ? 'CITIZEN CT-D150' : '');
+    let printerName = String(cfg?.thermalPrinterName || defaultPrinter || '').trim() || (isRenuga ? 'CITIZEN CT-D150' : '');
+    // Respect Admin's per-printer Online Toggle & Document Assignment (printerRoutes)
+    const routes = cfg?.printerRoutes;
+    if (routes && typeof routes === 'object') {
+      const docCat = resolveDocCategory(model, template);
+      const assigned = Object.entries(routes).find(([, r]) => r && r.enabled && Array.isArray(r.docs) && r.docs.includes(docCat));
+      if (assigned && assigned[0]) printerName = assigned[0];
+    }
     const driverProfile = cfg?.thermalDriverProfile || (isRenuga ? 'citizen-ctd150' : 'auto');
     const printMode = cfg?.thermalPrintMode || (isRenuga ? 'helper' : 'auto');
     return { widthMm, printerName, driverProfile, printMode, isLegacySriRenuka: isRenuga };
@@ -322,7 +337,7 @@
   async function directPrint(model, mode, template, printOpts = {}) {
     if (!THERMAL.has(template)) return false;
     const cfg = typeof pdfConfig === 'function' ? pdfConfig(mode) : {};
-    const opts = resolveThermalSettings(cfg, mode, template);
+    const opts = resolveThermalSettings(cfg, mode, template, model);
     if (opts.printMode === 'browser') return false;
     const forceReprint = !!printOpts?.forceReprint;
     const now = Date.now();

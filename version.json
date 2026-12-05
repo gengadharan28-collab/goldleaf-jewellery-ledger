@@ -1,13 +1,15 @@
 {
-  "version": "2.34.1",
-  "build": "goldleaf-shell-v2542",
+  "version": "2.35.0",
+  "build": "goldleaf-shell-v2543",
   "releasedAt": "2026-12-05",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Dark Bold 203-DPI Thermal Print Matching Estimation Quick Slip View + Citizen Helper v2.34.0",
+  "title": "Persistent Settings Side Navigation Rail + Live Online Printers Toggle & Per-Document Routing",
   "highlights": [
+    "Added a persistent, searchable left Settings Side Navigation Rail across ALL 31 Retail Settings sub-pages (Printer, Print & PDF Templates, Shop Profile, Backup, OTP & Security, OTP Approvals, Roles, Login Users, Thresholds, Lookups, Tax Groups, etc.) and fixed the non-functional inner master tabs & main sidebar flex scroll.",
+    "Added Live Connected Printers (USB · Wi-Fi / LAN · Bluetooth) card inside Settings -> Printer and Print & PDF Templates: detects online printers automatically with an ON/OFF toggle switch per printer and document assignment pills (Estimation, Sales Bill, Chit, Tag, Order/Repair) enforced live in direct-print-helper.js.",
     "Upgraded 80mm Estimation / Quotation & Citizen CT-D150 thermal print thickness to match the crisp bold Estimation Quick Slip View 1:1 (Consolas Bold 700 for Gross/Less/Net/Wastage/MC rows, 900 for headers/totals, native 203-DPI 544-dot Citizen rasterization, and high-density 222/232 monochrome threshold for pitch-black output).",
     "Fixed Multi-Laptop & Mobile Cloud Print Relay: offline laptops NEVER steal cloud print jobs anymore; atomic Supabase claim ('pending' -> 'printed') guarantees strictly 1 copy with zero double-prints across unlimited laptops and phones.",
     "Published dedicated 1-click Sri Renuga Jewellery Citizen CT-D150 Print Helper installer (USB, Wi-Fi/Network & Bluetooth support + live Online/Offline detector + 10s duplicate guard) directly inside Settings -> Print & PDF alongside animated ON/OFF Print Bridge toggle switches and direct Web Bluetooth ESC/POS pairing.",

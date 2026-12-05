@@ -1974,7 +1974,8 @@
   };
   function rgaMastersView() {
     const cat = rgaState.masterCat || 'Ornament Purity';
-    const tabsHtml = '<div class="rco-tabs" style="margin-bottom:12px;flex-wrap:wrap">' + RGA_MASTER_TABS.map(t => '<button type="button" class="' + (cat === t ? 'active' : '') + '" onclick="rgaState.masterCat=\'' + t + '\';rgaState.masterEditId=\'\';render()">' + esc(t) + '</button>').join('') + '</div>';
+    const inSettingsRail = (typeof page !== 'undefined' && page === 'Settings' && !!rgaState.settingsActive);
+    const tabsHtml = inSettingsRail ? '' : ('<div class="rco-tabs" style="margin-bottom:12px;flex-wrap:wrap">' + RGA_MASTER_TABS.map(t => '<button type="button" class="' + (cat === t ? 'active' : '') + '" onclick="if(typeof page!==\'undefined\'&&page===\'Settings\'&&window.rgaOpenSetting){rgaOpenSetting(\'' + t + '\',\'' + t + '\');}else{rgaState.masterCat=\'' + t + '\';rgaState.masterEditId=\'\';render();}">' + esc(t) + '</button>').join('') + '</div>');
 
     if (cat === 'App & Rules') {
       const cfg = docs('retail-app-config')[0] || {};
@@ -2329,7 +2330,8 @@
   const RGA_SETTINGS_HUB = [
     ['Shop & App', [
       ['App', 'App & Rules', 'Cash limits, e-way limit, silver deduction, printing & auto-lock'],
-      ['Printer', 'Printer', 'Default printer, thermal size & invoice templates'],
+      ['Printer', 'Printer', 'Live online printers (USB / Wi-Fi / Bluetooth), toggle & roll size'],
+      ['Print & PDF Templates', 'PDF Templates', 'Bill & 80mm thermal formats, Citizen Helper, Mobile Bridge & online printers'],
       ['Lock Dates', 'Lock Dates', 'Lock accounting & voucher dates'],
       ['Account / Shop Profile', 'Account', 'Company profile, GST, UPI, purities, sync & backup'],
       ['Backup & Restore (Drive / Local)', 'Backup', 'Download local JSON backup, restore file, or backup to Google Drive'],
@@ -2552,15 +2554,105 @@
       + '</section>';
   }
 
+  window.rgaFilterSettingsRail = function(val) {
+    rgaState.settingsRailSearch = String(val || '');
+    const q = rgaState.settingsRailSearch.trim().toLowerCase();
+    document.querySelectorAll('#glSetRailList .gl-set-rail-cat').forEach(catEl => {
+      let visible = 0;
+      catEl.querySelectorAll('button.gl-set-rail-btn').forEach(btn => {
+        const hay = (btn.dataset.hay || btn.textContent || '').toLowerCase();
+        const show = !q || hay.includes(q);
+        btn.style.display = show ? '' : 'none';
+        if (show) visible++;
+      });
+      catEl.style.display = visible > 0 ? '' : 'none';
+    });
+  };
+  window.rgaToggleMobileSetRail = function() {
+    const rail = document.getElementById('glSetRail');
+    if (rail) rail.classList.toggle('is-open');
+  };
+
+  function rgaEnabledSettingsHub() {
+    const mbEnabled = typeof window.glShopHasFeature === 'function' ? window.glShopHasFeature('multi_branch') : false;
+    const backupEnabled = typeof window.glShopHasFeature !== 'function' || window.glShopHasFeature('backup_drive');
+    const loanEnabled = typeof goldleafContext === 'undefined' || !goldleafContext || goldleafContext.jewel_loan_enabled !== false;
+    return RGA_SETTINGS_HUB.map(([catName, items]) => {
+      if (catName === 'Jewel Loan Setup' && !loanEnabled) return null;
+      const allowed = items.filter(([, key]) => {
+        if (key === 'Branch' && !mbEnabled) return false;
+        if (key === 'Backup' && !backupEnabled) return false;
+        return true;
+      });
+      return allowed.length ? [catName, allowed] : null;
+    }).filter(Boolean);
+  }
+
+  function rgaSettingsSideRailHtml(enabledHub, active, activeLabel) {
+    const totalCount = enabledHub.reduce((s, [, it]) => s + it.length, 0);
+    const rq = rgaState.settingsRailSearch || '';
+    const rqLow = rq.trim().toLowerCase();
+    return '<style id="glSetRailStyle">'
+      + '.gl-set-shell{display:flex;align-items:flex-start;gap:14px;min-width:0;width:100%}'
+      + '.gl-set-rail{width:236px;flex:0 0 236px;position:sticky;top:58px;max-height:calc(100dvh - 76px);display:flex;flex-direction:column;background:var(--white,#fff);border:1px solid var(--line,#dcd5c5);border-radius:12px;overflow:hidden;box-shadow:0 4px 16px rgba(15,46,32,.06)}'
+      + 'html[data-theme="dark"] .gl-set-rail{background:#14231c;border-color:rgba(255,255,255,.12)}'
+      + '.gl-set-rail-head{padding:10px;border-bottom:1px solid var(--line,#e6dfd0);display:flex;flex-direction:column;gap:7px;flex-shrink:0}'
+      + 'html[data-theme="dark"] .gl-set-rail-head{border-color:rgba(255,255,255,.09)}'
+      + '.gl-set-rail-back{width:100%;text-align:left;padding:6px 9px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer}'
+      + '.gl-set-rail-search{width:100%;box-sizing:border-box;min-height:32px;height:32px;padding:4px 9px;border-radius:7px;font-size:12px}'
+      + '.gl-set-rail-list{overflow-y:auto;padding:8px;flex:1 1 auto;overscroll-behavior:contain}'
+      + '.gl-set-rail-cat{margin-bottom:9px}'
+      + '.gl-set-rail-cat:last-child{margin-bottom:0}'
+      + '.gl-set-rail-cat-lbl{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#627068);padding:3px 7px 4px}'
+      + '.gl-set-rail-btn{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;padding:6px 9px;margin:1px 0;border:0;border-radius:7px;background:transparent;color:var(--ink,#13251c);font-size:12.3px;font-weight:600;cursor:pointer;line-height:1.25}'
+      + '.gl-set-rail-btn:hover{background:var(--erp-soft,#f2ede3)}'
+      + '.gl-set-rail-btn.active{background:#0f4c32;color:#ffffff!important;font-weight:750;box-shadow:0 2px 6px rgba(15,76,50,.22)}'
+      + 'html[data-theme="dark"] .gl-set-rail-btn{color:#dde8e1}'
+      + 'html[data-theme="dark"] .gl-set-rail-btn:hover{background:rgba(255,255,255,.08)}'
+      + 'html[data-theme="dark"] .gl-set-rail-btn.active{background:#10b981;color:#052e16!important}'
+      + '.gl-set-content{flex:1 1 auto;min-width:0;width:100%}'
+      + '.gl-set-mob-bar{display:none;margin-bottom:10px;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}'
+      + '@media(max-width:860px){.gl-set-shell{flex-direction:column}.gl-set-mob-bar{display:flex}.gl-set-rail{display:none;position:static;width:100%;flex:none;max-height:360px}.gl-set-rail.is-open{display:flex}}'
+      + '</style>'
+      + '<div class="gl-set-mob-bar">'
+      + '<button type="button" class="primary" onclick="rgaToggleMobileSetRail()">☰ Settings Menu (' + totalCount + ')</button>'
+      + '<button type="button" onclick="rgaState.settingsActive=\'\';render()">← All Settings</button>'
+      + '</div>'
+      + '<aside id="glSetRail" class="gl-set-rail" aria-label="Settings Navigation">'
+      + '<div class="gl-set-rail-head">'
+      + '<button type="button" class="primary gl-set-rail-back" onclick="rgaState.settingsActive=\'\';render()">← All Settings (' + enabledHub.length + ' · ' + totalCount + ')</button>'
+      + '<input type="search" class="gl-set-rail-search" placeholder="Filter settings…" value="' + esc(rq) + '" oninput="rgaFilterSettingsRail(this.value)">'
+      + '</div>'
+      + '<div id="glSetRailList" class="gl-set-rail-list">'
+      + enabledHub.map(([catName, items]) => {
+          let visInCat = 0;
+          const btns = items.map(([lbl, key, desc]) => {
+            const isAct = (active === key) && (!activeLabel || activeLabel === lbl || activeLabel === key || items.filter(x => x[1] === key).length === 1);
+            const hay = (catName + ' ' + lbl + ' ' + key + ' ' + desc).toLowerCase();
+            const show = !rqLow || hay.includes(rqLow);
+            if (show) visInCat++;
+            return '<button type="button" class="gl-set-rail-btn' + (isAct ? ' active' : '') + '" data-hay="' + esc(hay) + '" style="' + (show ? '' : 'display:none') + '" onclick="rgaOpenSetting(\'' + esc(key) + '\',\'' + esc(lbl) + '\')"><span>' + esc(lbl) + '</span></button>';
+          }).join('');
+          return '<div class="gl-set-rail-cat" style="' + (visInCat ? '' : 'display:none') + '"><div class="gl-set-rail-cat-lbl">' + esc(catName) + '</div>' + btns + '</div>';
+        }).join('')
+      + '</div></aside>';
+  }
+
   const rgaPrevSettingsView = window.settingsView;
   window.settingsView = function() {
     if (typeof workspaceMode === 'undefined' || workspaceMode !== 'retail') {
       return typeof rgaPrevSettingsView === 'function' ? rgaPrevSettingsView() : '';
     }
+    const enabledHub = rgaEnabledSettingsHub();
+    const totalCount = enabledHub.reduce((s, [, it]) => s + it.length, 0);
     const active = rgaState.settingsActive || '';
     if (active) {
       let body = '';
-      if (active === 'Account') {
+      if (active === 'PDF Templates') {
+        body = typeof window.pdfSettingsPanel === 'function'
+          ? window.pdfSettingsPanel()
+          : (typeof rgaPrevSettingsView === 'function' ? rgaPrevSettingsView().replace(/^[\s\S]*?<\/header>/, '') : '');
+      } else if (active === 'Account') {
         body = typeof rgaPrevSettingsView === 'function' ? rgaPrevSettingsView().replace(/^[\s\S]*?<\/header>/, '') : '';
       } else if (active === 'Backup') {
         body = rgaBackupView();
@@ -2600,10 +2692,11 @@
         body = '<section class="panel">' + rgaAccountingGroupsView() + '</section>';
       } else if (active === 'Printer') {
         const cfg = docs('retail-app-config')[0] || {};
-        body = '<section class="panel"><form onsubmit="rgaSaveRetailConfig(event,\'app\')" class="rco-section-card"><h3>General :: Printer Settings</h3><div class="rco-grid">'
+        body = (typeof window.glOnlinePrintersCardHtml === 'function' ? window.glOnlinePrintersCardHtml() : '')
+          + '<section class="panel"><form onsubmit="rgaSaveRetailConfig(event,\'app\')" class="rco-section-card"><h3>General :: Printer Settings</h3><div class="rco-grid">'
           + '<label class="rco-field"><span>Default Thermal Printer Size</span><select name="thermalPrinterSize">' + opts(['2 Inch','3 Inch','4 Inch','Custom'], cfg.thermalPrinterSize || '3 Inch') + '</select></label>'
           + '<label class="rco-field wide"><span>Default Estimation Bottom Margin Text</span><input name="estimateBottomText" value="' + esc(cfg.estimateBottomText || '') + '" placeholder="Printed at the bottom of thermal estimates"></label>'
-          + '</div><div class="right" style="margin-top:12px"><button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">Open PDF Bill Templates</button> <button type="submit" class="primary">Save Printer Settings</button></div></form></section>';
+          + '</div><div class="right" style="margin-top:12px"><button type="button" onclick="rgaOpenSetting(\'PDF Templates\',\'Print & PDF Templates\')">Open Print &amp; PDF Templates</button> <button type="submit" class="primary">Save Printer Settings</button></div></form></section>';
       } else if (active === 'Branch') {
         const mbOn = typeof window.glShopHasFeature === 'function' ? window.glShopHasFeature('multi_branch') : false;
         const mbCfg = typeof window.glShopMultiBranchConfig === 'function' ? window.glShopMultiBranchConfig() : { branchLimit: 1, usersPerBranch: 2, isolationMode: 'strict', hoDashboard: true, branchTransfer: true };
@@ -2691,35 +2784,28 @@
         rgaState.masterCat = active;
         body = '<section class="panel">' + rgaMastersView() + '</section>';
       }
+      if (['Printer', 'PDF Templates', 'Account'].includes(active) && typeof window.glRefreshOnlinePrintersPanel === 'function') {
+        setTimeout(() => window.glRefreshOnlinePrintersPanel(false), 60);
+      }
       return header('Settings · ' + (rgaState.settingsLabel || active), '')
-        + '<div class="rco-toolbar" style="margin-bottom:10px"><div class="rco-toolbar-left"><button type="button" class="primary" onclick="rgaState.settingsActive=\'\';render()">← All Settings (8 Categories · 29 Modules)</button></div><div class="rco-toolbar-right"><button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">Shop Profile &amp; Backup</button></div></div>'
-        + body;
+        + '<div class="gl-set-shell">'
+        + rgaSettingsSideRailHtml(enabledHub, active, rgaState.settingsLabel || active)
+        + '<div class="gl-set-content">' + body + '</div>'
+        + '</div>';
     }
 
     const q = (rgaState.settingsSearch || '').trim().toLowerCase();
-    const mbEnabled = typeof window.glShopHasFeature === 'function' ? window.glShopHasFeature('multi_branch') : false;
     const backupEnabled = typeof window.glShopHasFeature !== 'function' || window.glShopHasFeature('backup_drive');
-    const loanEnabled = typeof goldleafContext === 'undefined' || !goldleafContext || goldleafContext.jewel_loan_enabled !== false;
-    const enabledHub = RGA_SETTINGS_HUB.map(([catName, items]) => {
-      if (catName === 'Jewel Loan Setup' && !loanEnabled) return null;
-      const allowed = items.filter(([, key]) => {
-        if (key === 'Branch' && !mbEnabled) return false;
-        if (key === 'Backup' && !backupEnabled) return false;
-        return true;
-      });
-      return allowed.length ? [catName, allowed] : null;
-    }).filter(Boolean);
     const filteredCats = enabledHub.map(([catName, items]) => [
       catName,
       !q ? items : items.filter(([lbl, key, desc]) => (catName + ' ' + lbl + ' ' + key + ' ' + desc).toLowerCase().includes(q))
     ]).filter(([, items]) => items.length > 0);
-    const totalCount = enabledHub.reduce((s, [, it]) => s + it.length, 0);
 
     return header('Retail Settings Hub · ' + enabledHub.length + ' Categories · ' + totalCount + ' Modules', '')
-      + '<section class="panel" style="margin-bottom:12px"><div class="rco-toolbar" style="padding:0"><div class="rco-toolbar-left">'
-      + '<input type="search" class="rco-search" placeholder="Search all ' + totalCount + ' settings (App, OTP, Tax, Threshold, Lookup...)" value="' + esc(rgaState.settingsSearch || '') + '" oninput="rgaState.settingsSearch=this.value;render()" style="min-width:290px">'
+      + '<section class="panel" style="margin-bottom:12px"><div class="rco-toolbar" style="padding:0"><div class="rco-toolbar-left" style="flex:1 1 260px">'
+      + '<input type="search" class="rco-search" placeholder="Search all ' + totalCount + ' settings…" value="' + esc(rgaState.settingsSearch || '') + '" oninput="rgaState.settingsSearch=this.value;render()" style="width:100%;max-width:420px;min-width:220px">'
       + (q ? '<button type="button" onclick="rgaState.settingsSearch=\'\';render()">Reset</button>' : '')
-      + '</div><div class="rco-toolbar-right"><button type="button" onclick="rgaLockAppWithPin()">🔒 Lock Screen (PIN)</button><button type="button" onclick="rgaOpenSetting(\'Login Users\',\'Login Users\')">👥 Login Users &amp; Actions</button>' + (backupEnabled ? '<button type="button" class="primary" onclick="rgaOpenSetting(\'Backup\',\'Backup & Restore (Drive / Local)\')">💾 Backup (Drive / Local)</button>' : '') + '<button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">🏪 Shop Profile &amp; GST</button><button type="button" onclick="rgaOpenSetting(\'App & Rules\',\'App\')">⚙ App &amp; Cash Limits</button><button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP\')">🔐 OTP Controls</button></div></div></section>'
+      + '</div><div class="rco-toolbar-right"><button type="button" onclick="rgaLockAppWithPin()">🔒 Lock Screen (PIN)</button><button type="button" onclick="rgaOpenSetting(\'PDF Templates\',\'Print & PDF Templates\')">🖨 Print &amp; PDF</button><button type="button" onclick="rgaOpenSetting(\'Login Users\',\'Login Users\')">👥 Login Users</button>' + (backupEnabled ? '<button type="button" class="primary" onclick="rgaOpenSetting(\'Backup\',\'Backup & Restore (Drive / Local)\')">💾 Backup</button>' : '') + '<button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">🏪 Shop Profile</button><button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP & Security\')">🔐 OTP Controls</button></div></div></section>'
       + filteredCats.map(([catName, items]) =>
         '<section class="rco-section-card" style="margin-bottom:12px"><h3>' + esc(catName) + ' <small class="muted">(' + items.length + ')</small></h3>'
         + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:8px">'

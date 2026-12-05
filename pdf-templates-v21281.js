@@ -74,6 +74,7 @@ function pdfConfig(mode=pdfMode()){
     thermalPrintMode: /sri\s*renug?a|renuka/i.test(String(goldleafContext?.shop_name||profile.shop_name||'')) ? 'helper' : 'auto',
     thermalPrinterName: /sri\s*renug?a|renuka/i.test(String(goldleafContext?.shop_name||profile.shop_name||'')) ? 'CITIZEN CT-D150' : '',
     thermalDriverProfile: /sri\s*renug?a|renuka/i.test(String(goldleafContext?.shop_name||profile.shop_name||'')) ? 'citizen-ctd150' : 'auto',
+    printerRoutes: {},
     a4PrinterName: '',
     oldGoldRateSource: 'both',
     // Bank & Payment QR details
@@ -200,6 +201,7 @@ function pdfSettingsPanel(){
     +'</div>'
     +'<p class="hint" id="glPrinterDetectStatus" style="margin-top:4px"></p>'
     +'</fieldset>'
+    +glOnlinePrintersCardHtml()
     +'<fieldset class="pdf-thermal-settings">'
     +'<legend>Multi-Laptop &amp; Mobile Thermal Print Bridge (USB · Wi-Fi · Bluetooth)</legend>'
     +'<p class="hint">Print from ANY mobile phone or ANY laptop signed into this shop — jobs automatically route to whichever laptop has your thermal printer ONLINE (USB, Wi-Fi, or Bluetooth). Offline laptops never steal jobs.</p>'
@@ -376,6 +378,118 @@ window.glCheckLivePrinterStatus=async function(){
   if(el)el.textContent=msg;
   return say(msg,{forceModal:true,tone:'danger',title:'Printer Offline on This PC'});
 };
+const GL_PRINTER_DOC_OPTIONS = [
+  ['estimate', 'Estimation / Quotation'],
+  ['sales', 'Sales Bill'],
+  ['chit', 'Chit Receipt'],
+  ['tag', 'Tag / Barcode'],
+  ['order', 'Order / Repair']
+];
+function glRenderOnlinePrintersRows(detectedDetails) {
+  const cfg = pdfConfig('retail');
+  const routes = Object.assign({}, cfg.printerRoutes || {});
+  const byName = new Map();
+  // Seed from live detected printers on this PC (USB / Wi-Fi / LAN / Bluetooth; skip pure virtual PDF/Fax unless enabled)
+  (Array.isArray(detectedDetails) ? detectedDetails : []).forEach(p => {
+    if (!p || !p.name) return;
+    if (p.connectionType === 'Virtual' && !routes[p.name]?.enabled) return;
+    byName.set(p.name, { name: p.name, port: p.port || '', connectionType: p.connectionType || 'Local', online: !!p.online, jobCount: Number(p.jobCount || 0), live: true });
+  });
+  // Also include saved printer routes & shop's primary thermal printer (so Mobile / other laptops see & configure them too!)
+  Object.keys(routes).forEach(name => {
+    if (!byName.has(name)) byName.set(name, { name, port: routes[name]?.port || '', connectionType: routes[name]?.connectionType || 'Saved Network / USB', online: false, jobCount: 0, live: false });
+  });
+  const defP = String(cfg.thermalPrinterName || '').trim();
+  if (defP && !byName.has(defP)) {
+    byName.set(defP, { name: defP, port: '', connectionType: 'Shop Default Thermal', online: false, jobCount: 0, live: false });
+  }
+  const list = [...byName.values()].sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0) || a.name.localeCompare(b.name));
+  if (!list.length) {
+    return '<p class="muted" style="margin:6px 0 0;font-size:12px">No physical USB / Wi-Fi / Bluetooth printers detected on this device yet. Click <b>↻ Scan Online Printers</b> on the laptop where your printer is connected.</p>';
+  }
+  return list.map(p => {
+    const rt = routes[p.name] || { enabled: p.name === defP, docs: ['estimate', 'sales'] };
+    const isOn = !!rt.enabled;
+    const docs = Array.isArray(rt.docs) ? rt.docs : ['estimate', 'sales'];
+    const connIco = p.connectionType.includes('Wi-Fi') ? '📶' : p.connectionType.includes('Bluetooth') ? '🔵' : '🔌';
+    const badge = p.live
+      ? (p.online ? '<span style="padding:2px 7px;border-radius:999px;background:#dcfce7;color:#166534;font-size:10.5px;font-weight:800">🟢 ONLINE</span>' : '<span style="padding:2px 7px;border-radius:999px;background:#fee2e2;color:#991b1b;font-size:10.5px;font-weight:800">🔴 OFFLINE</span>')
+      : '<span style="padding:2px 7px;border-radius:999px;background:#e2e8f0;color:#334155;font-size:10.5px;font-weight:700">☁️ Cloud Configured</span>';
+    return '<div style="padding:10px 11px;border-radius:10px;border:1px solid var(--line,#dcd5c5);background:var(--white,#fff);margin-top:8px">'
+      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">'
+      + '<div style="min-width:0;flex:1">'
+      + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:13px">' + esc(p.name) + '</b>' + badge + '<span style="font-size:11px;color:var(--muted,#627068)">' + connIco + ' ' + esc(p.connectionType) + (p.port ? ' · ' + esc(p.port) : '') + '</span></div>'
+      + '</div>'
+      + '<label class="gl-pr-sw" title="Turn ON to assign documents to this printer"><input type="checkbox" ' + (isOn ? 'checked' : '') + ' onchange="glToggleOnlinePrinterRoute(\'' + esc(p.name).replace(/'/g, "\\'") + '\',this.checked,\'' + esc(p.connectionType).replace(/'/g, "\\'") + '\',\'' + esc(p.port).replace(/'/g, "\\'") + '\')"><span class="gl-pr-sw-track"></span></label>'
+      + '</div>'
+      + (isOn
+        ? '<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line,#dcd5c5);display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
+          + '<small style="font-weight:700;color:var(--muted,#5c6c63);font-size:11.5px">Print these on ' + esc(p.name) + ':</small>'
+          + GL_PRINTER_DOC_OPTIONS.map(([dk, dlbl]) => {
+              const chk = docs.includes(dk);
+              return '<label style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;border:1px solid ' + (chk ? '#0f4c32' : 'var(--line,#d6cfc0)') + ';background:' + (chk ? 'rgba(15,76,50,.1)' : 'transparent') + ';font-size:11.5px;font-weight:700;cursor:pointer">'
+                + '<input type="checkbox" ' + (chk ? 'checked' : '') + ' onchange="glToggleOnlinePrinterDoc(\'' + esc(p.name).replace(/'/g, "\\'") + '\',\'' + dk + '\',this.checked)"> ' + esc(dlbl) + '</label>';
+            }).join('')
+          + '</div>'
+        : '<div style="margin-top:4px;font-size:11px;color:var(--muted,#627068)">Toggle ON to select which documents (Estimation, Sales Bill, Chit, Tag, Order) print on this printer.</div>')
+      + '</div>';
+  }).join('');
+}
+window._glLastDetectedPrinters = window._glLastDetectedPrinters || [];
+window.glOnlinePrintersCardHtml = function () {
+  return '<fieldset class="pdf-thermal-settings" id="glOnlinePrintersCard">'
+    + '<legend>🖨 Live Connected Printers (USB · Wi-Fi / LAN · Bluetooth)</legend>'
+    + '<p class="hint">Shows printers connected on this PC or network. Turn ON the toggle switch for any online printer and pick which documents (Estimation, Sales Bill, Chit, Tag, Order) should print on it.</p>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+    + '<button type="button" class="primary" onclick="glRefreshOnlinePrintersPanel(true)">↻ Scan Online Printers</button>'
+    + '<small id="glOnlinePrintersMeta" class="muted"></small>'
+    + '</div>'
+    + '<div id="glOnlinePrintersList">' + glRenderOnlinePrintersRows(window._glLastDetectedPrinters) + '</div>'
+    + '</fieldset>';
+};
+window.glRefreshOnlinePrintersPanel = async function (manual = false) {
+  const listEl = document.getElementById('glOnlinePrintersList');
+  const metaEl = document.getElementById('glOnlinePrintersMeta');
+  if (metaEl) metaEl.textContent = 'Scanning USB / Wi-Fi / Bluetooth printers…';
+  const info = await window.goldleafDirectPrint?.listPrinters?.();
+  if (info && Array.isArray(info.details)) {
+    window._glLastDetectedPrinters = info.details;
+    const onlineCnt = info.details.filter(p => p.online && p.connectionType !== 'Virtual').length;
+    if (metaEl) metaEl.textContent = onlineCnt + ' online physical printer(s) detected on this PC.';
+  } else {
+    if (metaEl) metaEl.textContent = manual ? 'Local Print Helper not running on this device — showing cloud-saved printer routes.' : 'Showing saved shop printer routes (click Scan on the Printer PC to see live USB/Wi-Fi status).';
+  }
+  if (listEl) listEl.innerHTML = glRenderOnlinePrintersRows(window._glLastDetectedPrinters);
+};
+window.glToggleOnlinePrinterRoute = function (printerName, enabled, connectionType, port) {
+  const cur = pdfConfig('retail');
+  const routes = Object.assign({}, cur.printerRoutes || {});
+  const prev = routes[printerName] || { docs: ['estimate', 'sales'] };
+  routes[printerName] = Object.assign({}, prev, { enabled: !!enabled, connectionType: connectionType || prev.connectionType || '', port: port || prev.port || '', docs: Array.isArray(prev.docs) && prev.docs.length ? prev.docs : ['estimate'] });
+  const nextSettings = Object.assign({}, cur, { printerRoutes: routes, updatedAt: new Date().toISOString() });
+  if (enabled && routes[printerName].docs.includes('estimate')) nextSettings.thermalPrinterName = printerName;
+  db.pdfSettings = Object.assign({}, db.pdfSettings, { retail: nextSettings });
+  save();
+  const listEl = document.getElementById('glOnlinePrintersList');
+  if (listEl) listEl.innerHTML = glRenderOnlinePrintersRows(window._glLastDetectedPrinters);
+  say(printerName + (enabled ? ' enabled — pick document types below.' : ' turned OFF for document routing.'));
+};
+window.glToggleOnlinePrinterDoc = function (printerName, docKey, checked) {
+  const cur = pdfConfig('retail');
+  const routes = Object.assign({}, cur.printerRoutes || {});
+  const prev = routes[printerName] || { enabled: true, docs: ['estimate'] };
+  const set = new Set(Array.isArray(prev.docs) ? prev.docs : []);
+  if (checked) set.add(docKey); else set.delete(docKey);
+  routes[printerName] = Object.assign({}, prev, { enabled: true, docs: [...set] });
+  const nextSettings = Object.assign({}, cur, { printerRoutes: routes, updatedAt: new Date().toISOString() });
+  if (docKey === 'estimate' && checked) nextSettings.thermalPrinterName = printerName;
+  db.pdfSettings = Object.assign({}, db.pdfSettings, { retail: nextSettings });
+  save();
+  const listEl = document.getElementById('glOnlinePrintersList');
+  if (listEl) listEl.innerHTML = glRenderOnlinePrintersRows(window._glLastDetectedPrinters);
+  say('Updated ' + printerName + ' document assignment.');
+};
+window.pdfSettingsPanel = pdfSettingsPanel;
 window.glLoadCloudPrintQueue=async function(){
   const box=document.getElementById('glCloudQueueBox');
   if(!box)return;
