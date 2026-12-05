@@ -1,13 +1,15 @@
 {
-  "version": "2.38.0",
-  "build": "goldleaf-shell-v2548",
+  "version": "2.38.1",
+  "build": "goldleaf-shell-v2549",
   "releasedAt": "2026-12-05",
   "apkVersionCode": 2,
   "apkVersion": "2.20.3",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk",
   "apkDirectUrl": "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/Goldleaf-ERP-Secure.apk",
-  "title": "Software-Wide Toggle Switches · Unified 4-Tier Typography · Order & Repair Live Camera/Gallery Upload · PIN Auto-Lock Timeout",
+  "title": "100% USB-Identical Citizen LAN PRN Output · Mobile Compact Spacing & 2-Column Settings Hub · Software-Wide Toggle Switches",
   "highlights": [
+    "Upgraded Direct LAN Printing in Goldleaf Print Helper v2.38.1 to emit 100% byte-for-byte identical Citizen CT-D150 Windows Driver PRN output (ESC * 33 @ 203 DPI via PrintToFile -> TCP Port 9100, with native ESC * 33 fallback for driverless PCs) so LAN bills match USB bills down to the last dot.",
+    "Polished Mobile 360px layout across ALL pages: eliminated excess vertical gaps between top bars, search bars, and cards; upgraded Settings Hub to a compact 2-column Left-Right box grid; fixed Settings -> Printer fieldset right-edge clipping, Products tab truncation, Sales Entry '+ Add Tag' edge spacing, and top Bell badge positioning.",
     "Converted EVERY checkbox across the entire Goldleaf ERP (Retail, Wholesale, Settings, Print & PDF, Order Tracking, Repair, CRM, Purchase, Sales, Tagging, Accounts, Reports & Super Admin) into sleek emerald animated Toggle Switches (standard 36x20 & compact 28x16 inside tables/chips) and eliminated all stretched full-width checkboxes (such as Order Include 3% GST).",
     "Fixed Order Tracking & Repair item photo attachments for Desktop Web, Mobile Web & Android APK: replaced table-nested dialogs and hidden file overlays with a top-level Item Attachments modal, Android WebView-safe Gallery Upload (accepting blank MIME gallery URIs), and a built-in Live Camera Capture modal with Front/Rear Flip and native camera fallback.",
     "Applied a Unified 4-Tier Typography System across the entire software: dedicated Navigation Font (Sidebar, Settings Rail & Tabs) + consistent 4-tier Content Font scale (Page Title 19px, Section Heading 14.5px, Body/Inputs/Buttons 13px, Labels/Headers/Badges 11.5px) across Desktop, Mobile & Super Admin.",

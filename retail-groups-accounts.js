@@ -2837,14 +2837,14 @@
     ]).filter(([, items]) => items.length > 0);
 
     return header('Retail Settings Hub · ' + enabledHub.length + ' Categories · ' + totalCount + ' Modules', '')
-      + '<section class="panel" style="margin-bottom:12px"><div class="rco-toolbar" style="padding:0"><div class="rco-toolbar-left" style="flex:1 1 260px">'
-      + '<input type="search" class="rco-search" placeholder="Search all ' + totalCount + ' settings…" value="' + esc(rgaState.settingsSearch || '') + '" oninput="rgaState.settingsSearch=this.value;render()" style="width:100%;max-width:420px;min-width:220px">'
+      + '<section class="panel gl-set-hub-bar"><div class="rco-toolbar" style="padding:0;margin:0"><div class="rco-toolbar-left" style="flex:1 1 220px">'
+      + '<input type="search" class="rco-search" placeholder="Search all ' + totalCount + ' settings…" value="' + esc(rgaState.settingsSearch || '') + '" oninput="rgaState.settingsSearch=this.value;render()" style="width:100%;max-width:420px;min-width:0">'
       + (q ? '<button type="button" onclick="rgaState.settingsSearch=\'\';render()">Reset</button>' : '')
-      + '</div><div class="rco-toolbar-right"><button type="button" onclick="rgaLockAppWithPin()">🔒 Lock Screen (PIN)</button><button type="button" onclick="rgaOpenSetting(\'PDF Templates\',\'Print & PDF Templates\')">🖨 Print &amp; PDF</button><button type="button" onclick="rgaOpenSetting(\'Login Users\',\'Login Users\')">👥 Login Users</button>' + (backupEnabled ? '<button type="button" class="primary" onclick="rgaOpenSetting(\'Backup\',\'Backup & Restore (Drive / Local)\')">💾 Backup</button>' : '') + '<button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">🏪 Shop Profile</button><button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP & Security\')">🔐 OTP Controls</button></div></div></section>'
+      + '</div><div class="rco-toolbar-right gl-set-quick-pills"><button type="button" onclick="rgaLockAppWithPin()">🔒 Lock PIN</button><button type="button" onclick="rgaOpenSetting(\'PDF Templates\',\'Print & PDF Templates\')">🖨 Print &amp; PDF</button><button type="button" onclick="rgaOpenSetting(\'Login Users\',\'Login Users\')">👥 Users</button>' + (backupEnabled ? '<button type="button" class="primary" onclick="rgaOpenSetting(\'Backup\',\'Backup & Restore (Drive / Local)\')">💾 Backup</button>' : '') + '<button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">🏪 Shop</button><button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP & Security\')">🔐 OTP</button></div></div></section>'
       + filteredCats.map(([catName, items]) =>
-        '<section class="rco-section-card" style="margin-bottom:12px"><h3>' + esc(catName) + ' <small class="muted">(' + items.length + ')</small></h3>'
-        + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:8px">'
-        + items.map(([lbl, key, desc]) => '<button type="button" onclick="rgaOpenSetting(\'' + esc(key) + '\',\'' + esc(lbl) + '\')" style="display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:3px;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px;background:var(--white,#fff);cursor:pointer"><b style="font-size:13px">' + esc(lbl) + '</b><small class="muted" style="font-size:11.5px;line-height:1.3">' + esc(desc) + '</small></button>').join('')
+        '<section class="rco-section-card gl-set-hub-cat"><h3>' + esc(catName) + ' <small class="muted">(' + items.length + ')</small></h3>'
+        + '<div class="gl-set-hub-grid">'
+        + items.map(([lbl, key, desc]) => '<button type="button" class="gl-set-hub-tile" onclick="rgaOpenSetting(\'' + esc(key) + '\',\'' + esc(lbl) + '\')"><b>' + esc(lbl) + '</b><small class="muted">' + esc(desc) + '</small></button>').join('')
         + '</div></section>'
       ).join('')
       + (!filteredCats.length ? '<section class="panel"><p class="empty">No settings match "' + esc(q) + '".</p></section>' : '');

@@ -83,7 +83,7 @@ html[data-theme="dark"] .rco-field input:not([type="checkbox"]):not([type="radio
 #rcoOrderForm .rco-section-card>h3{flex-wrap:nowrap;gap:6px}
 #rcoOrderForm .rco-order-row>td{padding:3px 4px}
 #rcoOrderForm .rco-product-line{gap:4px}
-#rcoOrderForm .rco-product-line select,#rcoOrderForm .rco-product-line input{width:108px}
+#rcoOrderForm .rco-product-line select,#rcoOrderForm .rco-product-line input{width:128px}
 #rcoOrderForm .rco-order-row>td input:not([type=file]),#rcoOrderForm .rco-order-row>td select{min-height:30px;height:30px;padding-block:2px}
 #rcoOrderForm .rco-photo-action,#rcoOrderForm .rco-row-actions button,
 .rco-repair-panel .rco-photo-action,.rco-repair-panel .rco-item-photo button,

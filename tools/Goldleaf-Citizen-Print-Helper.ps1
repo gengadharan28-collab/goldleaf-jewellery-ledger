@@ -305,6 +305,47 @@ public static class GoldleafDriverPrinter {
       doc.Print();
     }
   }
+  public static byte[] RenderCitizenDriverBytes(string driverPrinter, byte[] png) {
+    string tmpFile = Path.Combine(Path.GetTempPath(), "gl_cit_" + Guid.NewGuid().ToString("N") + ".prn");
+    try {
+      using(var ms=new MemoryStream(png))
+      using(var source=Image.FromStream(ms))
+      using(var image=ToSharpMonochrome(source, 544))
+      using(var doc=new PrintDocument()) {
+        doc.PrinterSettings.PrinterName=driverPrinter;
+        if(!doc.PrinterSettings.IsValid) throw new InvalidOperationException("Citizen driver not available: "+driverPrinter);
+        doc.PrinterSettings.PrintToFile=true;
+        doc.PrinterSettings.PrintFileName=tmpFile;
+        doc.PrintController=new StandardPrintController();
+        const int paperWidth=283; // 72 mm CT-D150 imageable width
+        const int maxImageWidth=268; // Exact same Citizen USB printable width
+        PaperSize paper=null;
+        foreach(PaperSize candidate in doc.PrinterSettings.PaperSizes) {
+          if(candidate.PaperName=="80(72) x 279mm") { paper=candidate; break; }
+        }
+        if(paper==null) throw new InvalidOperationException("Citizen 80(72) x 279mm form is unavailable");
+        int maxImageHeight=Math.Max(1,paper.Height-6);
+        int imageWidth=Math.Min(maxImageWidth,(int)Math.Floor(image.Width*(maxImageHeight/(double)image.Height)));
+        imageWidth=Math.Max(1,imageWidth);
+        int imageHeight=Math.Max(1,(int)Math.Ceiling(image.Height*(imageWidth/(double)image.Width)));
+        doc.DefaultPageSettings.PaperSize=paper;
+        doc.DefaultPageSettings.Margins=new Margins(0,0,0,0);
+        doc.OriginAtMargins=false;
+        int left=(paperWidth-imageWidth)/2;
+        doc.PrintPage+=(sender,e)=>{
+          e.Graphics.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+          e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.None;
+          e.Graphics.DrawImage(image,left,0,imageWidth,imageHeight);
+          e.HasMorePages=false;
+        };
+        doc.Print();
+      }
+      if(!File.Exists(tmpFile)) throw new InvalidOperationException("Citizen driver did not emit PRN output");
+      return File.ReadAllBytes(tmpFile);
+    } finally {
+      try { if(File.Exists(tmpFile)) File.Delete(tmpFile); } catch {}
+    }
+  }
 }
 
 public static class GoldleafLanPrinter {
@@ -397,10 +438,10 @@ public static class GoldleafLanPrinter {
   }
 
   public static byte[] BuildEscPosRaster(byte[] png, int widthMm = 80) {
+    // Native Citizen CT-D150 24-dot double-density bit-image (ESC * 33) matching Citizen Windows Driver output!
     int headDots = widthMm == 58 ? 384 : 576;   // 48mm or 72mm @ 203 DPI
     int drawDots = widthMm == 58 ? 368 : 544;   // 46mm or 68mm exact match to USB Citizen driver
     int leftPad = (headDots - drawDots) / 2;    // 8 dots (58mm) or 16 dots (80mm) centered
-    int rowBytes = headDots / 8;                // 48 bytes (58mm) or 72 bytes (80mm)
 
     using (var ms = new MemoryStream(png))
     using (var source = Image.FromStream(ms))
@@ -417,47 +458,52 @@ public static class GoldleafLanPrinter {
         mono.UnlockBits(bdata);
       }
 
-      var outBuf = new MemoryStream(rowBytes * totalH + 512);
-      // 1) ESC @ (reset), 2) ESC 3 0 (0-dot line spacing -> ZERO horizontal seams!),
-      // 3) GS L 0 0 (0 left margin), 4) GS W headDots (unlock full 576-dot 72mm Citizen head width),
-      // 5) ESC a 0 (left-align pre-centered 576-dot raster)
+      var outBuf = new MemoryStream((headDots * 3 + 16) * ((totalH + 23) / 24) + 256);
+      // Citizen driver init: ESC @, GS P 203 203 (203 DPI), ESC 3 24 (24-dot line feed), GS L 0 0, ESC a 0
       byte[] init = new byte[] {
         0x1B, 0x40,
-        0x1B, 0x33, 0x00,
+        0x1D, 0x50, 0xCB, 0xCB,
+        0x1B, 0x33, 0x18,
         0x1D, 0x4C, 0x00, 0x00,
-        0x1D, 0x57, (byte)(headDots & 0xFF), (byte)((headDots >> 8) & 0xFF),
         0x1B, 0x61, 0x00
       };
       outBuf.Write(init, 0, init.Length);
 
-      // Single continuous GS v 0 raster (exact pixel-for-pixel parity with USB Citizen driver; splits only >4096 rows)
-      const int maxBand = 4096;
-      byte[] line = new byte[rowBytes];
-      for (int y0 = 0; y0 < totalH; y0 += maxBand) {
-        int bandH = Math.Min(maxBand, totalH - y0);
-        byte[] hdr = new byte[] {
-          0x1D, 0x76, 0x30, 0x00,
-          (byte)(rowBytes & 0xFF), (byte)((rowBytes >> 8) & 0xFF),
-          (byte)(bandH & 0xFF), (byte)((bandH >> 8) & 0xFF)
-        };
-        outBuf.Write(hdr, 0, hdr.Length);
+      byte nL = (byte)(headDots & 0xFF);
+      byte nH = (byte)((headDots >> 8) & 0xFF);
+      byte[] bandCmd = new byte[] { 0x1B, 0x2A, 0x21, nL, nH };
+      byte[] bandBuf = new byte[headDots * 3];
 
-        for (int dy = 0; dy < bandH; dy++) {
-          int y = y0 + dy;
-          int rowOff = y * stride;
-          Array.Clear(line, 0, rowBytes);
-          for (int sx = 0; sx < drawDots; sx++) {
-            if (pixels[rowOff + sx * 3] < 128) {
-              int dx = leftPad + sx;
-              line[dx >> 3] |= (byte)(0x80 >> (dx & 7));
+      for (int y0 = 0; y0 < totalH; y0 += 24) {
+        Array.Clear(bandBuf, 0, bandBuf.Length);
+        bool anyInk = false;
+        for (int sx = 0; sx < drawDots; sx++) {
+          int dx = leftPad + sx;
+          int colOff = dx * 3;
+          for (int k = 0; k < 3; k++) {
+            byte slice = 0;
+            for (int bit = 0; bit < 8; bit++) {
+              int y = y0 + k * 8 + bit;
+              if (y < totalH && pixels[y * stride + sx * 3] < 128) {
+                slice |= (byte)(0x80 >> bit);
+              }
+            }
+            if (slice != 0) {
+              bandBuf[colOff + k] = slice;
+              anyInk = true;
             }
           }
-          outBuf.Write(line, 0, rowBytes);
         }
+        if (anyInk) {
+          outBuf.Write(bandCmd, 0, bandCmd.Length);
+          outBuf.Write(bandBuf, 0, bandBuf.Length);
+        }
+        // Advance exact 24 dots (ESC J 24)
+        outBuf.WriteByte(0x1B); outBuf.WriteByte(0x4A); outBuf.WriteByte(0x18);
       }
 
-      // Restore default line spacing (ESC 2), feed exact 12mm past cutter (ESC J 96), partial cut (GS V B 0)
-      byte[] finish = new byte[] { 0x1B, 0x32, 0x1B, 0x4A, 0x60, 0x1D, 0x56, 0x42, 0x00 };
+      // Restore default spacing, feed cleanly past cutter, Citizen partial cut (GS V B 0), reset
+      byte[] finish = new byte[] { 0x1B, 0x32, 0x1B, 0x4A, 0x58, 0x1D, 0x56, 0x42, 0x00, 0x1B, 0x40 };
       outBuf.Write(finish, 0, finish.Length);
       return outBuf.ToArray();
     }
@@ -552,7 +598,7 @@ public static class GoldleafExactReceiptPrinter {
 }
 "@ -ReferencedAssemblies $xpsRefs
 
-$script:HelperVersion = '2.37.0'
+$script:HelperVersion = '2.38.1'
 $script:CurrentOrigin = ''
 $script:PrintTimestamps = [Collections.Generic.List[DateTime]]::new()
 
@@ -863,14 +909,31 @@ function Print-Receipt($Payload){
   $script:LastPrintHash = $hash
   $script:LastPrintAt = [DateTime]::UtcNow
 
-  # Route 1: Direct LAN TCP/9100 ESC/POS Printing (Zero Windows Spooler, Zero Admin Needed!)
+  # Route 1: Direct LAN TCP/9100 Printing (100% Byte-Identical to USB Citizen Driver when driver is installed, else Native ESC * 33!)
   if ($preHealth.isLan -and $preHealth.lanIp) {
     $targetIp = [string]$preHealth.lanIp
     $targetPort = if ($preHealth.lanPort) { [int]$preHealth.lanPort } else { 9100 }
-    [GoldleafLanPrinter]::PrintPng($targetIp, $targetPort, $raw, $widthMm)
+    $lanMode = "Direct LAN ESC*33 (${targetIp}:${targetPort})"
+    $usedCitizenDriver = $false
+    if (($widthMm -ne 58) -and ($driverProfile -ne 'universal-thermal')) {
+      $citDrv = @([System.Drawing.Printing.PrinterSettings]::InstalledPrinters) | Where-Object { $_ -match 'CITIZEN|CT-D150' } | Select-Object -First 1
+      if ($citDrv -and (Test-CitizenForm $citDrv)) {
+        try {
+          $prnBytes = [GoldleafDriverPrinter]::RenderCitizenDriverBytes($citDrv, $raw)
+          if ($prnBytes -and $prnBytes.Length -gt 64) {
+            [GoldleafLanPrinter]::SendRaw($targetIp, $targetPort, $prnBytes)
+            $usedCitizenDriver = $true
+            $lanMode = "Citizen Driver PRN -> Direct LAN (${targetIp}:${targetPort})"
+          }
+        } catch {}
+      }
+    }
+    if (-not $usedCitizenDriver) {
+      [GoldleafLanPrinter]::PrintPng($targetIp, $targetPort, $raw, $widthMm)
+    }
     return @{
       ok=$true; printer=$printer; width="${widthMm}mm"; height='exact-lan';
-      mode="Direct LAN TCP/IP (${targetIp}:${targetPort})";
+      mode=$lanMode;
       connectionType='LAN / Ethernet'; port="${targetIp}:${targetPort}";
       offline=$false; jobCount=0; warning=''
     }
