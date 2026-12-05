@@ -604,147 +604,214 @@ public static class GoldleafExactReceiptPrinter {
 }
 "@ -ReferencedAssemblies $xpsRefs
 
-$script:HelperVersion = '2.38.5'
+$script:HelperVersion = '2.38.6'
 
-# Native Windows Fingerprint / Biometric (STA Window-Anchored UserConsentVerifierInterop)
-# Anchoring to an active TopMost STA owner Form ensures Windows Security comes to the foreground
-# and accepts the first Synaptics fingerprint touch immediately (zero Google Password Manager popups!).
-$script:WinBioReady = $false
-try {
-  Add-Type -AssemblyName System.Runtime.WindowsRuntime -ErrorAction Stop
-  $null = [Windows.Security.Credentials.UI.UserConsentVerifier, Windows.Security.Credentials.UI, ContentType = WindowsRuntime]
-  $script:WinBioAsTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
-    $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
-  })[0]
-  if (-not ('GoldleafWinBio' -as [type])) {
-    Add-Type -TypeDefinition @"
+# Direct Hardware Windows Fingerprint Sensor Bridge (winbio.dll — WinBioVerify)
+# Zero Google Password Manager, zero Chrome Passkey, zero Windows Security popups!
+# Pure C# thread handles WinBioOpenSession + WinBioVerify + WinBioCancel cleanly without ever blocking HTTP or crashing PowerShell.
+if (-not ('GoldleafWinBio' -as [type])) {
+  Add-Type -TypeDefinition @"
 using System;
+using System.IO;
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
-using System.Runtime.InteropServices.WindowsRuntime;
+using System.Security.Principal;
+using System.Threading;
+
+[StructLayout(LayoutKind.Sequential, Pack = 4)]
+public struct GL_WINBIO_IDENTITY {
+  public uint Type;
+  public uint SidSize;
+  [MarshalAs(UnmanagedType.ByValArray, SizeConst = 68)]
+  public byte[] SidData;
+}
 
 public static class GoldleafWinBio {
-  [DllImport("user32.dll")]
-  public static extern bool SetForegroundWindow(IntPtr hWnd);
+  const uint WINBIO_TYPE_FINGERPRINT = 0x00000008;
+  const uint WINBIO_POOL_SYSTEM = 0x00000001;
+  const uint WINBIO_FLAG_DEFAULT = 0x00000000;
+  const uint WINBIO_ID_TYPE_SID = 3;
+  const byte WINBIO_SUBTYPE_ANY = 0xFF;
+  const int WINBIO_E_CANCELED = unchecked((int)0x80098002);
+  const int WINBIO_E_BAD_CAPTURE = unchecked((int)0x80098008);
+  const int WINBIO_E_NO_MATCH = unchecked((int)0x80098005);
 
-  [ComImport, Guid("39E050C3-4E74-441A-8DC0-B81104DF949C"), InterfaceType(ComInterfaceType.InterfaceIsIInspectable)]
-  private interface IUserConsentVerifierInterop {
-    [PreserveSig]
-    int RequestVerificationForWindowAsync(IntPtr appWindow, [MarshalAs(UnmanagedType.HString)] string message, ref Guid riid, out IntPtr asyncOperation);
+  [DllImport("winbio.dll")]
+  static extern int WinBioOpenSession(uint Factor, uint PoolType, uint Flags, IntPtr UnitArray, UIntPtr UnitCount, IntPtr DatabaseId, out uint SessionHandle);
+
+  [DllImport("winbio.dll")]
+  static extern int WinBioCloseSession(uint SessionHandle);
+
+  [DllImport("winbio.dll")]
+  static extern int WinBioCancel(uint SessionHandle);
+
+  [DllImport("winbio.dll")]
+  static extern int WinBioEnumBiometricUnits(uint Factor, out IntPtr UnitSchemaArray, out UIntPtr UnitCount);
+
+  [DllImport("winbio.dll")]
+  static extern int WinBioEnumEnrollments(uint SessionHandle, uint UnitId, ref GL_WINBIO_IDENTITY Identity, out IntPtr SubFactorArray, out UIntPtr SubFactorCount);
+
+  [DllImport("winbio.dll")]
+  static extern int WinBioVerify(uint SessionHandle, ref GL_WINBIO_IDENTITY Identity, byte SubFactor, out uint UnitId, [MarshalAs(UnmanagedType.Bool)] out bool Match, out uint RejectDetail);
+
+  [DllImport("winbio.dll")]
+  static extern int WinBioFree(IntPtr Address);
+
+  private static readonly object _sync = new object();
+  private static uint _activeSession = 0;
+  private static volatile bool _cancelRequested = false;
+
+  private static GL_WINBIO_IDENTITY GetCurrentUserIdentity() {
+    byte[] rawSid = new byte[68];
+    var userSid = WindowsIdentity.GetCurrent().User;
+    userSid.GetBinaryForm(rawSid, 0);
+    return new GL_WINBIO_IDENTITY { Type = WINBIO_ID_TYPE_SID, SidSize = (uint)userSid.BinaryLength, SidData = rawSid };
   }
 
-  public static object RequestForWindow(Type verifierType, IntPtr hwnd, string message) {
-    object factory = WindowsRuntimeMarshal.GetActivationFactory(verifierType);
-    var interop = (IUserConsentVerifierInterop)factory;
-    Guid riid = new Guid("FA65231F-4178-4961-885A-5C5F845694B9");
-    IntPtr opPtr;
-    int hr = interop.RequestVerificationForWindowAsync(hwnd, message ?? "Touch Fingerprint", ref riid, out opPtr);
-    if (hr != 0) Marshal.ThrowExceptionForHR(hr);
+  public static int GetEnrolledFingerCount() {
     try {
-      return Marshal.GetObjectForIUnknown(opPtr);
-    } finally {
-      if (opPtr != IntPtr.Zero) Marshal.Release(opPtr);
-    }
-  }
-}
-"@ -ReferencedAssemblies @('System.Runtime.WindowsRuntime')
-  }
-  if ($script:WinBioAsTask) { $script:WinBioReady = $true }
-} catch {}
-
-function Get-WindowsBiometricStatus {
-  if (-not $script:WinBioReady) {
-    return @{ ok=$true; available=$false; status='NotSupported'; method='windows-native-fingerprint' }
-  }
-  try {
-    $op = [Windows.Security.Credentials.UI.UserConsentVerifier]::CheckAvailabilityAsync()
-    $t = $script:WinBioAsTask.MakeGenericMethod([Windows.Security.Credentials.UI.UserConsentVerifierAvailability]).Invoke($null, @($op))
-    $t.Wait(4000) | Out-Null
-    $st = [string]$t.Result
-    return @{ ok=$true; available=($st -eq 'Available'); status=$st; method='windows-native-fingerprint' }
-  } catch {
-    return @{ ok=$true; available=$false; status='Error'; error=$_.Exception.Message; method='windows-native-fingerprint' }
-  }
-}
-
-$script:WinBioBusy = $false
-function Start-WindowsBiometricAsync($ClientObj, $StreamObj, [string]$OriginStr, [string]$Message) {
-  if (-not $script:WinBioReady) {
-    try { [GoldleafHttpServer]::WriteResponse($StreamObj, 200, '{"ok":false,"verified":false,"result":"NotSupported"}', 'application/json', $OriginStr) } catch {}
-    try { $ClientObj.Close() } catch {}
-    return
-  }
-  if ($script:WinBioBusy) {
-    try { [GoldleafHttpServer]::WriteResponse($StreamObj, 200, '{"ok":false,"verified":false,"result":"Busy"}', 'application/json', $OriginStr) } catch {}
-    try { $ClientObj.Close() } catch {}
-    return
-  }
-  $script:WinBioBusy = $true
-  $rs = [RunspaceFactory]::CreateRunspace()
-  $rs.ApartmentState = [System.Threading.ApartmentState]::STA
-  $rs.ThreadOptions = [System.Management.Automation.Runspaces.PSThreadOptions]::ReuseThread
-  $rs.Open()
-  $ps = [PowerShell]::Create()
-  $ps.Runspace = $rs
-  $null = $ps.AddScript({
-    param($ClientObj, $StreamObj, $OriginStr, $MsgText, $LogDir)
-    $resObj = @{ ok=$false; verified=$false; result='Error'; method='windows-native-fingerprint' }
-    $form = $null
-    try {
-      Add-Type -AssemblyName System.Windows.Forms
-      Add-Type -AssemblyName System.Runtime.WindowsRuntime
-      $vt = [Windows.Security.Credentials.UI.UserConsentVerifier, Windows.Security.Credentials.UI, ContentType = WindowsRuntime]
-      $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
-        $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
-      })[0]
-      $msg = if ([string]::IsNullOrWhiteSpace($MsgText)) { 'Touch your Fingerprint sensor to unlock Goldleaf ERP' } else { $MsgText.Trim() }
-      $form = New-Object System.Windows.Forms.Form
-      $form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::None
-      $form.ShowInTaskbar = $false
-      $form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
-      $form.Width = 2
-      $form.Height = 2
-      $form.Opacity = 0.01
-      $form.TopMost = $true
-      $form.Show()
-      $form.Activate()
-      [GoldleafWinBio]::SetForegroundWindow($form.Handle) | Out-Null
-      [System.Windows.Forms.Application]::DoEvents()
-      $op = [GoldleafWinBio]::RequestForWindow($vt, $form.Handle, $msg)
-      $task = $asTask.MakeGenericMethod([Windows.Security.Credentials.UI.UserConsentVerificationResult]).Invoke($null, @($op))
-      $deadline = [DateTime]::UtcNow.AddSeconds(45)
-      while (-not $task.IsCompleted -and [DateTime]::UtcNow -lt $deadline) {
-        [System.Windows.Forms.Application]::DoEvents()
-        Start-Sleep -Milliseconds 35
+      IntPtr unitArr; UIntPtr unitCnt;
+      if (WinBioEnumBiometricUnits(WINBIO_TYPE_FINGERPRINT, out unitArr, out unitCnt) != 0 || unitCnt.ToUInt64() == 0 || unitArr == IntPtr.Zero) {
+        if (unitArr != IntPtr.Zero) WinBioFree(unitArr);
+        return 0;
       }
-      if ($task.IsCompleted -and -not $task.IsFaulted -and -not $task.IsCanceled) {
-        $r = [string]$task.Result
-        $resObj = @{ ok=$true; verified=($r -eq 'Verified'); result=$r; method='windows-native-fingerprint' }
-      } else {
-        $resObj = @{ ok=$true; verified=$false; result='Timeout'; method='windows-native-fingerprint' }
+      uint unitId = (uint)Marshal.ReadInt32(unitArr, 0);
+      WinBioFree(unitArr);
+      uint sess = 0;
+      if (WinBioOpenSession(WINBIO_TYPE_FINGERPRINT, WINBIO_POOL_SYSTEM, WINBIO_FLAG_DEFAULT, IntPtr.Zero, UIntPtr.Zero, IntPtr.Zero, out sess) != 0 || sess == 0) {
+        return 0;
+      }
+      try {
+        var id = GetCurrentUserIdentity();
+        IntPtr subArr; UIntPtr subCnt;
+        if (WinBioEnumEnrollments(sess, unitId, ref id, out subArr, out subCnt) == 0) {
+          int c = (int)subCnt.ToUInt64();
+          if (subArr != IntPtr.Zero) WinBioFree(subArr);
+          return c;
+        }
+        return 0;
+      } finally {
+        WinBioCloseSession(sess);
       }
     } catch {
-      $resObj = @{ ok=$false; verified=$false; result='Error'; error=$_.Exception.Message; method='windows-native-fingerprint' }
-    } finally {
-      if ($form) { try { $form.Close(); $form.Dispose() } catch {} }
-      try {
-        if ($LogDir -and (Test-Path $LogDir)) {
-          $line = "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') | result=$($resObj.result) | verified=$($resObj.verified) | err=$($resObj.error)"
-          Set-Content -Path (Join-Path $LogDir 'last-bio.log') -Value $line -Encoding UTF8 -ErrorAction SilentlyContinue
-        }
-      } catch {}
-      try { [GoldleafHttpServer]::WriteResponse($StreamObj, 200, ($resObj | ConvertTo-Json -Compress), 'application/json', $OriginStr) } catch {}
-      try { $ClientObj.Close() } catch {}
+      return 0;
     }
-  }).AddArgument($ClientObj).AddArgument($StreamObj).AddArgument($OriginStr).AddArgument($Message).AddArgument((Join-Path $env:LOCALAPPDATA 'Goldleaf'))
-  $iar = $ps.BeginInvoke()
-  # Background cleanup watcher so $script:WinBioBusy resets as soon as the STA prompt finishes
-  [System.Threading.ThreadPool]::QueueUserWorkItem([System.Threading.WaitCallback]{
-    param($st)
-    try { $st.PS.EndInvoke($st.Iar) | Out-Null } catch {}
-    try { $st.PS.Dispose() } catch {}
-    try { $st.RS.Close(); $st.RS.Dispose() } catch {}
-    $st.Reset.Invoke()
-  }, @{ PS=$ps; Iar=$iar; RS=$rs; Reset=[Action]{ $script:WinBioBusy = $false } }) | Out-Null
+  }
+
+  public static void CancelActive() {
+    _cancelRequested = true;
+    uint s;
+    lock (_sync) { s = _activeSession; }
+    if (s != 0) {
+      try { WinBioCancel(s); } catch {}
+    }
+  }
+
+  public static void StartVerifyAsync(TcpClient client, NetworkStream stream, string origin, string logDir) {
+    // Cancel any previous pending verify cleanly so new lock/test immediately takes sensor control
+    CancelActive();
+    var th = new Thread(() => {
+      bool verified = false;
+      string result = "Canceled";
+      string err = "";
+      uint sess = 0;
+      Timer timeoutTimer = null;
+      try {
+        Thread.Sleep(60);
+        _cancelRequested = false;
+        int hrOpen = WinBioOpenSession(WINBIO_TYPE_FINGERPRINT, WINBIO_POOL_SYSTEM, WINBIO_FLAG_DEFAULT, IntPtr.Zero, UIntPtr.Zero, IntPtr.Zero, out sess);
+        if (hrOpen != 0 || sess == 0) {
+          result = "SensorUnavailable";
+          err = string.Format("WinBioOpenSession failed 0x{0:X8}", hrOpen);
+        } else {
+          lock (_sync) { _activeSession = sess; }
+          uint capturedSess = sess;
+          timeoutTimer = new Timer(_ => {
+            try { WinBioCancel(capturedSess); } catch {}
+          }, null, 60000, Timeout.Infinite);
+
+          var id = GetCurrentUserIdentity();
+          for (int attempt = 0; attempt < 5 && !_cancelRequested; attempt++) {
+            uint unitId = 0;
+            bool match = false;
+            uint rejectDetail = 0;
+            int hr = WinBioVerify(sess, ref id, WINBIO_SUBTYPE_ANY, out unitId, out match, out rejectDetail);
+            if (hr == 0 && match) {
+              verified = true;
+              result = "Verified";
+              err = "";
+              break;
+            }
+            if (_cancelRequested || hr == WINBIO_E_CANCELED) {
+              result = "Canceled";
+              break;
+            }
+            if (hr == WINBIO_E_BAD_CAPTURE || hr == WINBIO_E_NO_MATCH || !match) {
+              result = "NoMatch";
+              err = string.Format("hr=0x{0:X8} reject={1}", hr, rejectDetail);
+              continue;
+            }
+            result = "Error";
+            err = string.Format("WinBioVerify hr=0x{0:X8} reject={1}", hr, rejectDetail);
+            break;
+          }
+        }
+      } catch (Exception ex) {
+        result = "Error";
+        err = ex.Message ?? "Exception";
+      } finally {
+        if (timeoutTimer != null) { try { timeoutTimer.Dispose(); } catch {} }
+        lock (_sync) { if (_activeSession == sess) _activeSession = 0; }
+        if (sess != 0) { try { WinBioCloseSession(sess); } catch {} }
+        try {
+          if (!string.IsNullOrEmpty(logDir) && Directory.Exists(logDir)) {
+            string line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " | method=winbio-direct-sensor | result=" + result + " | verified=" + verified + " | err=" + err;
+            File.WriteAllText(Path.Combine(logDir, "last-bio.log"), line);
+          }
+        } catch {}
+        string safeErr = (err ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", " ").Replace("\n", " ");
+        string json = "{\"ok\":" + (verified || result == "Canceled" || result == "NoMatch" ? "true" : "false")
+          + ",\"verified\":" + (verified ? "true" : "false")
+          + ",\"result\":\"" + result + "\""
+          + ",\"method\":\"winbio-direct-sensor\""
+          + (safeErr.Length > 0 ? ",\"error\":\"" + safeErr + "\"" : "") + "}";
+        try {
+          byte[] bodyBytes = System.Text.Encoding.UTF8.GetBytes(json);
+          string allowOrigin = string.IsNullOrWhiteSpace(origin) ? "https://gengadharan28-collab.github.io" : origin.Trim();
+          string head = "HTTP/1.1 200 OK\r\n"
+            + "Content-Type: application/json; charset=utf-8\r\n"
+            + "Content-Length: " + bodyBytes.Length + "\r\n"
+            + "Access-Control-Allow-Origin: " + allowOrigin + "\r\n"
+            + "Vary: Origin\r\n"
+            + "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+            + "Access-Control-Allow-Headers: Content-Type, Access-Control-Request-Private-Network\r\n"
+            + "Access-Control-Allow-Private-Network: true\r\n"
+            + "Cache-Control: no-store\r\n"
+            + "Connection: close\r\n\r\n";
+          byte[] headBytes = System.Text.Encoding.ASCII.GetBytes(head);
+          stream.Write(headBytes, 0, headBytes.Length);
+          stream.Write(bodyBytes, 0, bodyBytes.Length);
+          stream.Flush();
+        } catch {}
+        try { client.Close(); } catch {}
+      }
+    });
+    th.IsBackground = true;
+    th.Start();
+  }
+}
+"@ -ReferencedAssemblies @()
+}
+
+$script:WinBioReady = ([GoldleafWinBio]::GetEnrolledFingerCount() -gt 0)
+function Get-WindowsBiometricStatus {
+  try {
+    $cnt = [GoldleafWinBio]::GetEnrolledFingerCount()
+    $script:WinBioReady = ($cnt -gt 0)
+    return @{ ok=$true; available=($cnt -gt 0); enrolledFingers=$cnt; status=$(if($cnt -gt 0){'Available'}else{'NotEnrolled'}); method='winbio-direct-sensor' }
+  } catch {
+    return @{ ok=$true; available=$false; enrolledFingers=0; status='Error'; error=$_.Exception.Message; method='winbio-direct-sensor' }
+  }
 }
 $script:CurrentOrigin = ''
 $script:PrintTimestamps = [Collections.Generic.List[DateTime]]::new()
@@ -1137,11 +1204,13 @@ try {
         $bst = Get-WindowsBiometricStatus
         Send-Response $stream 200 ($bst|ConvertTo-Json -Compress); continue
       }
+      if ($method -eq 'POST' -and $path -eq '/biometric/cancel') {
+        [GoldleafWinBio]::CancelActive()
+        Send-Response $stream 200 '{"ok":true,"canceled":true}'; continue
+      }
       if ($method -eq 'POST' -and $path -eq '/biometric/verify') {
-        $bioMsg = 'Touch your Fingerprint sensor to unlock Goldleaf ERP'
-        try { if (-not [string]::IsNullOrWhiteSpace($body)) { $bp = $body | ConvertFrom-Json; if ($bp.message) { $bioMsg = [string]$bp.message } } } catch {}
         $handedOffAsync = $true
-        Start-WindowsBiometricAsync $client $stream $script:CurrentOrigin $bioMsg
+        [GoldleafWinBio]::StartVerifyAsync($client, $stream, $script:CurrentOrigin, (Join-Path $env:LOCALAPPDATA 'Goldleaf'))
         continue
       }
       if ($method -eq 'GET' -and $path -like '/lan-scan*') {

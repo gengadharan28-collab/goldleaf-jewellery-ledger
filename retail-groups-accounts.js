@@ -2151,6 +2151,11 @@
     return window._glWinBioCache;
   };
   setTimeout(() => { window.rgaProbeWindowsNativeBio?.(false); }, 600);
+  function rgaCancelWinNativeBio() {
+    if (window._glWinBioCache?.available) {
+      fetch('http://127.0.0.1:17655/biometric/cancel', { method: 'POST', keepalive: true }).catch(() => {});
+    }
+  }
   async function rgaWinNativeBioPrompt(message) {
     try {
       const res = await fetch('http://127.0.0.1:17655/biometric/verify', {
@@ -2217,19 +2222,20 @@
       return true;
     }
     if (st.nativeWindows) {
-      const res = await rgaWinNativeBioPrompt(String(shopTitle).toUpperCase() + ' — Touch your Fingerprint sensor to ' + (isChange ? 'update' : 'register') + ' direct unlock');
+      say('👆 Touch your laptop Fingerprint sensor now…');
+      const res = await rgaWinNativeBioPrompt(String(shopTitle).toUpperCase() + ' — Touch your Fingerprint sensor');
       if (!res?.verified) {
-        say(res?.result === 'Canceled' ? 'Fingerprint setup cancelled.' : ('Fingerprint not verified (' + (res?.result || 'cancelled') + ').'));
+        say(res?.result === 'Canceled' ? 'Fingerprint setup cancelled.' : ('Fingerprint not matched (' + (res?.result || 'try again') + ').'));
         return false;
       }
       localStorage.setItem(rgaBioCredKey(), 'NATIVE_WIN_BIO');
       try {
         localStorage.setItem(rgaBioMetaKey(), JSON.stringify({
           registeredAt: new Date().toISOString(),
-          deviceLabel: 'Direct Windows Fingerprint (No Google Password Manager)'
+          deviceLabel: 'Direct Windows Sensor (Zero Popups)'
         }));
       } catch (_) {}
-      say(isChange ? '🔄 Direct Windows Fingerprint updated!' : '👆 Direct Windows Fingerprint registered (zero Google Password Manager popups)!');
+      say(isChange ? '🔄 Direct Fingerprint updated!' : '👆 Direct Fingerprint registered — zero popups!');
       render();
       return true;
     }
@@ -2305,10 +2311,11 @@
       return false;
     }
     if (st.nativeWindows) {
+      say('👆 Touch your laptop Fingerprint sensor now…');
       const shopTitle = (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || db?.shopName || 'Goldleaf ERP';
       const res = await rgaWinNativeBioPrompt(String(shopTitle).toUpperCase() + ' — Touch your Fingerprint sensor to verify');
-      if (res?.verified) { say('✅ Direct Windows Fingerprint verified (zero Google Password Manager)!'); return true; }
-      say('Fingerprint verification cancelled.');
+      if (res?.verified) { say('✅ Direct Fingerprint verified — zero popups!'); return true; }
+      say('Fingerprint not matched or cancelled.');
       return false;
     }
     try {
@@ -2437,6 +2444,7 @@
     const tryUnlock = (fromInput) => {
       const entered = String(pinInput.value || '').replace(/\D+/g, '').trim();
       if (entered === expectedPin) {
+        rgaCancelWinNativeBio();
         try { localStorage.removeItem(rgaPinLockedKey()); } catch (_) {}
         rgaMarkPinActivity(true);
         ov.remove();

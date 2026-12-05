@@ -1,13 +1,14 @@
 {
-  "version": "2.38.29",
-  "build": "goldleaf-shell-v2577",
+  "version": "2.38.30",
+  "build": "goldleaf-shell-v2578",
   "releasedAt": "2026-12-05",
   "apkVersionCode": 3,
   "apkVersion": "2.38.25",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.26",
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.26",
-  "title": "Fixed Foreground Windows Fingerprint Unlock (Helper v2.38.5), Louder Chime, Profile Theme Toggle & Compact Fixed Customer Add",
+  "title": "Direct Hardware Windows Fingerprint Sensor (winbio.dll — Zero Popups!) via Helper v2.38.6",
   "highlights": [
+    "Replaced Windows popup dialog with direct hardware winbio.dll (WinBioVerify) in Goldleaf Helper v2.38.6 — zero Google Password Manager, zero Windows Security popups! Sensor LED lights up automatically on Lock Screen and unlocks immediately on first finger touch (with /biometric/cancel when unlocking by PIN).",
     "Fixed Windows Direct Fingerprint unlock in Goldleaf Helper v2.38.5 using STA window-anchored UserConsentVerifierInterop (async non-blocking thread + TopMost focus owner) so first finger touch unlocks immediately without hanging.",
     "Boosted showroom notification sound volume & clarity (3.5x louder warm harmonic chime).",
     "Removed Dark/Light theme button from top header and placed it as the 4th icon inside the compact icon-only Profile menu (My Profile · Sessions · Lock · Theme · Sign Out).",
