@@ -1790,11 +1790,12 @@ window.rcDeleteEstimate = async function(id){
   if(!(await glModalConfirm('Delete quotation '+(q.documentNo||'')+'? This action cannot be undone.'))) return;
   const qCust = (typeof account === 'function' ? account(q.customerId, 'customer')?.name : '') || q.customerName || 'Walk-in';
   const qAmt = n(q.amount || q.subtotal);
+  const prevQ = JSON.parse(JSON.stringify(q));
   db.retailDocuments=(db.retailDocuments||[]).filter(x=>x.id!==id);
   db.deletedRetailDocumentIds=[...new Set([...(db.deletedRetailDocumentIds||[]),String(id)])];
   if(rcEstimateEdit===id){ rcEstimateEdit=''; rcQuoteItemsCache=[]; }
   const pending=save();
-  window.glPushRecordChange?.({ module: 'Quotation', action: 'Deleted', docNo: q.documentNo || id.slice(0,8), partyName: qCust, newAmt: qAmt });
+  window.glPushRecordChange?.({ module: 'Quotation', action: 'Deleted', docNo: q.documentNo || id.slice(0,8), partyName: qCust, newAmt: qAmt, route: 'Estimation / Quotation', undo: { collection: 'retailDocuments', id, actionType: 'restore', prevRecord: prevQ } });
   render();
   await rcSaveStatus(pending,'Quotation deleted');
 };
@@ -1973,7 +1974,7 @@ window.rcSaveEstimate = async function(e){
   const isEstEdit = !!f.elements.id.value;
   if(isEstEdit && !(await glModalConfirm('Save changes to this quotation?'))) return;
   const i = db.retailDocuments.findIndex(x=>x.id===d.id);
-  const oldQ = i >= 0 ? db.retailDocuments[i] : null;
+  const oldQ = i >= 0 ? JSON.parse(JSON.stringify(db.retailDocuments[i])) : null;
   if(i < 0) db.retailDocuments.push(d);
   else db.retailDocuments[i] = d;
   const estCust = (typeof account === 'function' ? account(d.customerId, 'customer')?.name : '') || d.customerName || 'Walk-in';
@@ -1988,7 +1989,9 @@ window.rcSaveEstimate = async function(e){
     newAmt: n(d.amount || d.subtotal),
     oldWt: oldEstWt,
     newWt: estWt,
-    extra: (d.items?.length || 1) + ' item(s)'
+    extra: (d.items?.length || 1) + ' item(s)',
+    route: 'Estimation / Quotation',
+    undo: { collection: 'retailDocuments', id: d.id, actionType: oldQ ? 'restore' : 'remove', prevRecord: oldQ }
   });
   rcEstimateEdit = '';
   rcQuoteItemsCache = [];
@@ -4224,11 +4227,13 @@ window.rcDeleteTag=async function(id){
   if(t.status==='Sold')return say('Tag '+t.tagCode+' is marked Sold. Delete or edit its sales bill first.');
   if(!(await glModalConfirm('Delete tag '+t.tagCode+' ('+(t.product||'item')+')?')))return;
   if(typeof window.glRequireOtp==='function'&&!(await window.glRequireOtp('otpTagEdit','Tag Delete','Delete tag '+t.tagCode)))return;
+  const prevTag=JSON.parse(JSON.stringify(t));
   if(!Array.isArray(db.deletedRetailDocumentIds))db.deletedRetailDocumentIds=[];
   if(!db.deletedRetailDocumentIds.includes(String(id)))db.deletedRetailDocumentIds.push(String(id));
   db.retailDocuments=(db.retailDocuments||[]).filter(z=>z&&z.id!==id);
   if(rcTagEdit===id)rcTagEdit='';
   save();
+  window.glPushRecordChange?.({module:'Stock Tag',action:'Deleted',docNo:t.tagCode,partyName:t.product||'Item',partyLabel:'Product',newWt:n(t.grossWeight),extra:(t.huid?'HUID '+t.huid:''),route:'Stock & Tagging',undo:{collection:'retailDocuments',id,actionType:'restore',prevRecord:prevTag}});
   if(window.rvRefreshStockHub&&(page==='Stock & Tagging'||page==='Tagging'))window.rvRefreshStockHub();
   else render();
   say('Tag '+t.tagCode+' deleted.');

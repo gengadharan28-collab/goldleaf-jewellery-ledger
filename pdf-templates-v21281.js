@@ -932,9 +932,8 @@ let pdfActiveDocPreview = null;
 
 async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=false){
   const c=pdfConfig(mode);
-  if(!allowMissingGst&&model.retail&&model.taxEnabled&&!/^[A-Za-z0-9]{15}$/.test(c.gstNumber))return say('Set the shop GSTIN in Retail PDF Settings before printing a GST bill.');
-
   const isEstimate = model.kind==='estimate' || String(model.title||'').includes('ESTIMATION') || String(model.title||'').includes('QUOTATION');
+  if(!allowMissingGst&&!isEstimate&&model.retail&&model.taxEnabled&&!/^[A-Za-z0-9]{15}$/.test(c.gstNumber))return say('Set the shop GSTIN in Retail PDF Settings before printing a GST bill.',{forceModal:true,tone:'danger'});
   const template = forcedTemplate || (isEstimate ? (c.estimateTemplate || 'detailed-estimate') : (c.template || 'classic'));
 
   const isThermal80 = template === 'thermal-80' || template === 'thermal-estimate-80' || template === 'thermal-estimate-grid-80';
@@ -955,11 +954,11 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
         console.warn('Thermal direct print unavailable.',err);
         if(wantHelper){
           const helperError=String(err&&err.message||err||'Unknown print error');
-          return say('Print bridge error: '+helperError);
+          return say('Print bridge error: '+helperError,{forceModal:true,tone:'danger'});
         }
       }
     }
-    if(wantHelper) return say('Local print bridge did not respond. Start helper or switch Thermal Mode to Auto / Browser.');
+    if(wantHelper) return say('Local print bridge did not respond. Start helper or switch Thermal Mode to Auto / Browser.',{forceModal:true,tone:'danger'});
   }
 
   let pageSize = 'A4 portrait';
@@ -1081,7 +1080,7 @@ function pdfRenderDocumentModal(){
   const layouts = isEstimate ? PDF_ESTIMATE_LAYOUTS : PDF_LAYOUTS;
   const chosen = layouts[template] ? template : (isEstimate ? 'detailed-estimate' : 'classic');
   state.template = chosen;
-  const missingGstin = !!(model.retail && model.taxEnabled && !/^[A-Za-z0-9]{15}$/.test(config.gstNumber));
+  const missingGstin = !!(model.retail && !isEstimate && model.taxEnabled && !/^[A-Za-z0-9]{15}$/.test(config.gstNumber));
 
   document.getElementById('pdfTemplatePreview')?.remove();
   document.getElementById('pdfDocumentPreview')?.remove();

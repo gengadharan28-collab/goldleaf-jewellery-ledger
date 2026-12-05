@@ -119,11 +119,14 @@ window.rvLotDeleteRow = async function(id) {
   const linked = rvLotTags(lot);
   if (linked.length) return say('Lot ' + lot.entryNo + ' has ' + linked.length + ' linked tag(s). Delete or unlink those tags first.');
   if (!(await glModalConfirm('Delete lot entry ' + lot.entryNo + '?'))) return;
+  const prevLot = JSON.parse(JSON.stringify(lot));
   if (!Array.isArray(db.deletedRetailDocumentIds)) db.deletedRetailDocumentIds = [];
   if (!db.deletedRetailDocumentIds.includes(String(id))) db.deletedRetailDocumentIds.push(String(id));
   db.retailDocuments = (db.retailDocuments || []).filter(x => x && x.id !== id);
   if (rvLotEdit === id) { rvLotEdit = ''; rvLotTab = 'list'; }
   save();
+  const lt = rvLotTotals(prevLot);
+  window.glPushRecordChange?.({ module: 'Lot Entry', action: 'Deleted', docNo: lot.entryNo, partyName: lot.ledgerName || '', partyLabel: 'Ledger', newWt: lt.weight, newAmt: lt.amount, route: 'Lot Entry', undo: { collection: 'retailDocuments', id, actionType: 'restore', prevRecord: prevLot } });
   rvLotRefresh();
   say('Lot ' + lot.entryNo + ' deleted.');
 };
@@ -316,10 +319,12 @@ window.rvLotSave = async function(event) {
   if (rvLots().some(l => l.id !== d.id && String(l.entryNo).toLowerCase() === d.entryNo.trim().toLowerCase())) return say('That lot entry number already exists.');
   if (items.some(x => !x.group || d.entryType === 'By Product' && !x.product || x.qty < 1 || x.weight <= 0 || x.touch > 100 || x.wastage > 100)) return say('Complete the group, product, quantity, weight and valid percentages for each row.');
   if (d.id && !(await glModalConfirm('Save changes to this lot entry?'))) return;
-  const old = rvLots().find(l => l.id === d.id), now = new Date().toISOString();
+  const old = rvLots().find(l => l.id === d.id), prevLot = old ? JSON.parse(JSON.stringify(old)) : null, now = new Date().toISOString();
   const lot = { ...(old || {}), id: d.id || crypto.randomUUID(), kind: 'retail-lot', accountType: 'customer', entryNo: d.entryNo.trim(), date: d.date, ledgerName: d.ledgerName.trim(), entryType: d.entryType, rowCount: items.length, remarks: d.remarks || '', status: d.status || 'Open', items, createdAt: old?.createdAt || now, updatedAt: now };
   const i = db.retailDocuments.findIndex(x => x.id === lot.id);
   if (i < 0) db.retailDocuments.push(lot); else db.retailDocuments[i] = lot;
+  const ltNew = rvLotTotals(lot), ltOld = prevLot ? rvLotTotals(prevLot) : null;
+  window.glPushRecordChange?.({ module: 'Lot Entry', action: prevLot ? 'Edited' : 'Created', docNo: lot.entryNo, partyName: lot.ledgerName, partyLabel: 'Ledger', oldWt: ltOld ? ltOld.weight : null, newWt: ltNew.weight, oldAmt: ltOld ? ltOld.amount : null, newAmt: ltNew.amount, extra: items.length + ' row(s)', route: 'Lot Entry', undo: { collection: 'retailDocuments', id: lot.id, actionType: prevLot ? 'restore' : 'remove', prevRecord: prevLot } });
   rvLotTab = 'list'; rvLotEdit = '';
   const pending = save();
   rvLotRefresh();

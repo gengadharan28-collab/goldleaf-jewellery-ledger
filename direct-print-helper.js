@@ -110,7 +110,7 @@
     let result={};
     try{result=JSON.parse(body||'{}');}catch(_){}
     if(result.ok===false) throw new Error(result.error||'Thermal print failed');
-    return true;
+    return result;
   }
   async function queueRemotePrint(imageDataUrl,printerName,widthMm){
     const shopId=(typeof goldleafContext!=='undefined'?goldleafContext?.shop_id:window.goldleafContext?.shop_id)||(typeof session!=='undefined'?session?.user?.id:null);
@@ -141,8 +141,12 @@
         const pLabel=opts.printerName||'Default Windows Thermal Printer';
         notify('Sending receipt to '+pLabel+'…');
         const imageDataUrl=await renderReceipt(model,mode,template,opts.widthMm);
-        await sendToLocalHelper(opts.printerName,imageDataUrl,opts.widthMm,opts.driverProfile);
-        notify('Printed on '+pLabel);
+        const res=await sendToLocalHelper(opts.printerName,imageDataUrl,opts.widthMm,opts.driverProfile);
+        if(res && res.warning){
+          notify(res.warning,{forceModal:true,tone:'danger',title:'Printer Offline / Attention'});
+        }else{
+          notify('Printed on '+pLabel);
+        }
         return true;
       }
       if(cfg.remotePrintFromMobile){

@@ -115,7 +115,21 @@ function rvSaveCustomDoc(kind, row, msg) {
   if (typeof RC_SQL_KINDS !== 'undefined' && RC_SQL_KINDS.has(kind)) saved.kind = kind;
   else delete saved.kind;
   const i = db.retailDocuments.findIndex(x => x && x.id === saved.id);
+  const prevDoc = i >= 0 ? JSON.parse(JSON.stringify(db.retailDocuments[i])) : null;
   if (i < 0) db.retailDocuments.unshift(saved); else db.retailDocuments[i] = saved;
+  window.glPushRecordChange?.({
+    module: msg || 'Stock Record',
+    action: prevDoc ? 'Edited' : 'Created',
+    docNo: saved.voucherNo || saved.documentNo || saved.name || saved.product || saved.id.slice(0, 8),
+    partyName: saved.party || saved.supplier || saved.counter || saved.group || '',
+    partyLabel: 'Details',
+    oldWt: prevDoc ? rvNum(prevDoc.weight || prevDoc.grossWeight || prevDoc.netWeight) : null,
+    newWt: rvNum(saved.weight || saved.grossWeight || saved.netWeight),
+    oldAmt: prevDoc ? rvNum(prevDoc.amount || prevDoc.totalAmount) : null,
+    newAmt: rvNum(saved.amount || saved.totalAmount),
+    route: 'Stock & Tagging',
+    undo: { collection: 'retailDocuments', id: saved.id, actionType: prevDoc ? 'restore' : 'remove', prevRecord: prevDoc }
+  });
   const p = save();
   rvRefreshStockHub();
   if (typeof rcSaveStatus === 'function') rcSaveStatus(p, msg); else say(msg + ' saved.');
@@ -123,10 +137,25 @@ function rvSaveCustomDoc(kind, row, msg) {
 }
 window.rvDeleteCustomDoc = async function(id, label = 'Record') {
   if (!(await glModalConfirm('Delete this ' + label.toLowerCase() + '?'))) return;
+  const prevDoc = (db.retailDocuments || []).find(x => x && x.id === id);
+  const prevSnap = prevDoc ? JSON.parse(JSON.stringify(prevDoc)) : null;
   if (!Array.isArray(db.deletedRetailDocumentIds)) db.deletedRetailDocumentIds = [];
   if (id && !db.deletedRetailDocumentIds.includes(String(id))) db.deletedRetailDocumentIds.push(String(id));
   db.retailDocuments = (db.retailDocuments || []).filter(x => x && x.id !== id);
   save();
+  if (prevSnap) {
+    window.glPushRecordChange?.({
+      module: label || 'Stock Record',
+      action: 'Deleted',
+      docNo: prevSnap.voucherNo || prevSnap.documentNo || prevSnap.name || prevSnap.product || String(id).slice(0, 8),
+      partyName: prevSnap.party || prevSnap.supplier || prevSnap.counter || '',
+      partyLabel: 'Details',
+      newWt: rvNum(prevSnap.weight || prevSnap.grossWeight),
+      newAmt: rvNum(prevSnap.amount || prevSnap.totalAmount),
+      route: 'Stock & Tagging',
+      undo: { collection: 'retailDocuments', id, actionType: 'restore', prevRecord: prevSnap }
+    });
+  }
   rvRefreshStockHub();
   say(label + ' deleted.');
 };
@@ -1343,6 +1372,16 @@ window.rvSaveBranchTransfer = async function(e) {
   });
   db.retailDocuments.push(doc);
   save();
+  window.glPushRecordChange?.({
+    module: 'Branch Transfer',
+    action: 'Dispatched',
+    docNo: doc.transferNo,
+    partyName: doc.fromBranchName + ' → ' + doc.toBranchName,
+    partyLabel: 'Route',
+    newWt: doc.totalWt,
+    extra: doc.tagCodes?.length ? (doc.tagCodes.length + ' tag(s)') : (doc.totalPcs + ' pcs'),
+    route: 'Stock & Tagging'
+  });
   rvRefreshStockHub();
   say('Branch Transfer ' + doc.transferNo + ' dispatched (' + doc.fromBranchName + ' → ' + doc.toBranchName + ').');
 };

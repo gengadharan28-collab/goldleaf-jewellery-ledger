@@ -1610,10 +1610,20 @@ window.rpSaveDocument=async function(event){
   if(error)return say(error);
   if(form.elements.id.value&&!(await glModalConfirm('Save changes to this '+rpSection+' entry?')))return;
   const index=db.retailDocuments.findIndex(x=>x.id===d.id);
+  const prevDoc=index>=0?JSON.parse(JSON.stringify(db.retailDocuments[index])):null;
   if(index<0)db.retailDocuments.push(d);
   else db.retailDocuments[index]=d;
   rpSyncReturnTags(d);
-  rpEdit='';save();render();say(rpSection+' saved to the shop ledger.');
+  rpEdit='';save();render();
+  if(typeof window.glPushRecordChange==='function'){
+    const supName=rpSupplier(d.supplierId)?.name||d.supplierName||'';
+    const docWt=n(d.grossWeight||d.netWeight||d.totalWeight||(d.items||[]).reduce((s,i)=>s+n(i.grossWeight||i.weight),0));
+    const oldWt=prevDoc?n(prevDoc.grossWeight||prevDoc.netWeight||prevDoc.totalWeight||(prevDoc.items||[]).reduce((s,i)=>s+n(i.grossWeight||i.weight),0)):null;
+    const docAmt=n(d.totalAmount??d.amount??d.grandTotal??d.creditAmount);
+    const oldAmt=prevDoc?n(prevDoc.totalAmount??prevDoc.amount??prevDoc.grandTotal??prevDoc.creditAmount):null;
+    window.glPushRecordChange({module:'Purchase ('+(d.kind||rpSection)+')',action:prevDoc?'Edited':'Created',docNo:d.documentNo||d.reference||'',partyName:supName,partyLabel:'Supplier',oldAmt,newAmt:docAmt,oldWt,newWt:docWt,extra:(d.items?.length?(d.items.length+' item(s)'):''),route:'Purchase',undo:{collection:'retailDocuments',id:d.id,actionType:prevDoc?'restore':'remove',prevRecord:prevDoc}});
+  }
+  say(rpSection+' saved to the shop ledger.');
 };
 
 window.rpSuppliers=function(id=''){
@@ -2000,8 +2010,10 @@ window.rpCancelVoucher=async function(id){
   const now=new Date().toISOString();
   const archive={id:crypto.randomUUID(),kind:'cancelled-purchase-voucher',supplierId:doc.supplierId,
     documentNo:doc.documentNo,originalVoucher:doc,cancelledAt:now,createdAt:now,updatedAt:now};
+  const prevSnap=JSON.parse(JSON.stringify(doc));
   rpRemoveActiveVoucher(doc);
   db.retailDocuments.push(archive);
+  window.glPushRecordChange?.({module:'Purchase Voucher',action:'Cancelled',docNo:doc.documentNo||'',partyName:rpSupplier(doc.supplierId)?.name||'',partyLabel:'Supplier',newAmt:n(doc.totalAmount??doc.amount??doc.grandTotal),route:'Purchase',undo:{collection:'retailDocuments',id:doc.id,actionType:'restore',prevRecord:prevSnap}});
   rpFinishVoucherChange('Cancelled '+doc.documentNo+'.');
 };
 window.rpDeleteDocument=async function(id){
@@ -2010,7 +2022,9 @@ window.rpDeleteDocument=async function(id){
   const error=rpVoucherDependencyError(doc);
   if(error)return say(error);
   if(!(await glModalConfirm('Delete '+doc.documentNo+'? This action cannot be undone.')))return;
+  const prevSnap=JSON.parse(JSON.stringify(doc));
   rpRemoveActiveVoucher(doc);
+  window.glPushRecordChange?.({module:'Purchase ('+(doc.kind||'Entry')+')',action:'Deleted',docNo:doc.documentNo||'',partyName:rpSupplier(doc.supplierId)?.name||'',partyLabel:'Supplier',newAmt:n(doc.totalAmount??doc.amount??doc.grandTotal),route:'Purchase',undo:{collection:'retailDocuments',id:doc.id,actionType:'restore',prevRecord:prevSnap}});
   rpFinishVoucherChange('Deleted '+doc.documentNo+'.');
 };
 function rpExcelWorkbook(headers,rows){

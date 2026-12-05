@@ -59,14 +59,35 @@
       });
     }
     const idx = db.retailDocuments.findIndex(x=>x&&x.id===row.id);
+    const prevRec = idx >= 0 ? JSON.parse(JSON.stringify(db.retailDocuments[idx])) : null;
     if(idx<0) db.retailDocuments.unshift(row); else db.retailDocuments[idx] = row;
     if(typeof rcEnsure === 'function') rcEnsure();
-    save(); return row;
+    save();
+    if(typeof window.glPushRecordChange === 'function'){
+      const modMap = { 'retail-order':'Order', 'retail-repair':'Repair', 'crm-lead':'CRM Lead', 'crm-visit':'Customer Visit', 'crm-call':'Call Log', 'crm-voucher':'Gift Voucher', 'crm-followup':'Follow-up' };
+      const routeMap = { 'retail-order':'Order Tracking', 'retail-repair':'Repair', 'crm-lead':'CRM', 'crm-visit':'CRM', 'crm-call':'CRM', 'crm-voucher':'CRM', 'crm-followup':'CRM' };
+      const cName = row.customerName || (row.customerId && typeof accountName==='function' ? accountName(row.customerId,'customer') : '') || row.name || '';
+      window.glPushRecordChange({
+        module: modMap[type] || type,
+        action: prevRec ? 'Edited' : 'Created',
+        docNo: row.orderNo || row.repairNo || row.code || row.documentNo || row.id.slice(0,8),
+        partyName: cName,
+        oldAmt: prevRec ? n(prevRec.netAmount ?? prevRec.totalCharge ?? prevRec.amount) : null,
+        newAmt: n(row.netAmount ?? row.totalCharge ?? row.amount),
+        oldWt: prevRec ? n(prevRec.grossWt ?? prevRec.weight) : null,
+        newWt: n(row.grossWt ?? row.weight),
+        extra: row.status ? ('Status: ' + row.status) : '',
+        route: routeMap[type] || 'Order Tracking',
+        undo: { collection: 'retailDocuments', id: row.id, actionType: prevRec ? 'restore' : 'remove', prevRecord: prevRec }
+      });
+    }
+    return row;
   };
   const delDoc = (type, id) => {
     if(type==='crm-voucher'&&rbCustomerSales().some(sale=>sale.giftVoucherId===id))return say('This voucher is linked to a saved sales bill.');
     if(window.rcDeleteDoc) return window.rcDeleteDoc(type, id);
     const target = (db.retailDocuments||[]).find(x=>x&&x.id===id);
+    const prevTarget = target ? JSON.parse(JSON.stringify(target)) : null;
     const matchOrderNo = type==='retail-order' && target?.orderNo ? target.orderNo : '';
     if(!Array.isArray(db.deletedRetailDocumentIds)) db.deletedRetailDocumentIds = [];
     (db.retailDocuments||[]).forEach(x => {
@@ -76,6 +97,19 @@
     });
     db.retailDocuments = (db.retailDocuments||[]).filter(x=>x&&x.id!==id&&!(matchOrderNo&&x.orderNo===matchOrderNo));
     save();
+    if(prevTarget && typeof window.glPushRecordChange === 'function'){
+      const modMap = { 'retail-order':'Order', 'retail-repair':'Repair', 'crm-lead':'CRM Lead', 'crm-visit':'Customer Visit', 'crm-call':'Call Log', 'crm-voucher':'Gift Voucher', 'crm-followup':'Follow-up' };
+      const cName = prevTarget.customerName || (prevTarget.customerId && typeof accountName==='function' ? accountName(prevTarget.customerId,'customer') : '') || prevTarget.name || '';
+      window.glPushRecordChange({
+        module: modMap[type] || type,
+        action: 'Deleted',
+        docNo: prevTarget.orderNo || prevTarget.repairNo || prevTarget.code || id.slice(0,8),
+        partyName: cName,
+        newAmt: n(prevTarget.netAmount ?? prevTarget.totalCharge ?? prevTarget.amount),
+        route: type==='retail-repair' ? 'Repair' : type.startsWith('crm-') ? 'CRM' : 'Order Tracking',
+        undo: { collection: 'retailDocuments', id, actionType: 'restore', prevRecord: prevTarget }
+      });
+    }
   };
   const opts = (arr, cur, emptyLabel) => (emptyLabel!==undefined?'<option value="">'+esc(emptyLabel)+'</option>':'') + arr.map(v=>'<option value="'+esc(v)+'" '+(String(cur||'')===String(v)?'selected':'')+'>'+esc(v)+'</option>').join('');
   const custOpts = (cur, empty='-- Select Customer --') => '<option value="">'+esc(empty)+'</option>' + (db.customers||[]).map(c=>'<option value="'+esc(c.id)+'" '+(c.id===cur?'selected':'')+'>'+esc(c.name)+(c.phone?' · '+esc(c.phone):'')+'</option>').join('');

@@ -913,7 +913,19 @@
     const row = docs(postingKind).find(r => r.id === id);
     if (!row) return;
     if (!(await glModalConfirm('Delete ' + row.voucherType + ' ' + (row.billNumber || row.number || '') + '?'))) return;
+    const prevRow = JSON.parse(JSON.stringify(row));
     delDoc(postingKind, id);
+    window.glPushRecordChange?.({
+      module: row.voucherType || 'Accounts Voucher',
+      action: 'Deleted',
+      docNo: row.billNumber || row.number || id.slice(0, 8),
+      partyName: row.description || row.detail || '',
+      partyLabel: 'Notes',
+      newAmt: row.measure === 'Amount' ? n(row.total || row.amount) : null,
+      newWt: row.measure !== 'Amount' ? n(row.total) : null,
+      route: 'Accounts',
+      undo: { collection: 'retailDocuments', id, actionType: 'restore', prevRecord: prevRow }
+    });
     if (rgaState.postingEditId === id) { rgaState.postingEditId = ''; rgaState.postingShowForm = false; }
     render();
     say(row.voucherType + ' deleted.');
@@ -1125,8 +1137,22 @@
       billNumber: v.billNumber?.trim() || '', billStatus: v.billStatus || '', billWeight: n(v.billWeight),
       lines: lines.map(row => ({ ...row, debit: row.debit / scale, credit: row.credit / scale })), createdAt: old?.createdAt || now, updatedAt: now
     };
+    const prevPost = old ? JSON.parse(JSON.stringify(old)) : null;
     if (old) db.retailDocuments[db.retailDocuments.indexOf(old)] = saved;
     else db.retailDocuments.push(saved);
+    window.glPushRecordChange?.({
+      module: voucherType,
+      action: prevPost ? 'Edited' : 'Created',
+      docNo: saved.billNumber || saved.number,
+      partyName: saved.description || saved.detail || '',
+      partyLabel: 'Notes',
+      oldAmt: prevPost && prevPost.measure === 'Amount' ? n(prevPost.total || prevPost.amount) : null,
+      newAmt: saved.measure === 'Amount' ? n(saved.total || saved.amount) : null,
+      oldWt: prevPost && prevPost.measure !== 'Amount' ? n(prevPost.total) : null,
+      newWt: saved.measure !== 'Amount' ? n(saved.total) : null,
+      route: 'Accounts',
+      undo: { collection: 'retailDocuments', id: saved.id, actionType: prevPost ? 'restore' : 'remove', prevRecord: prevPost }
+    });
     rgaState.postingEditId = '';
     rgaState.postingShowForm = false;
     let saving;

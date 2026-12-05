@@ -226,6 +226,22 @@ function Test-CitizenForm([string]$Printer) {
     return [bool]$paper
   }catch{return $false}finally{$doc.Dispose()}
 }
+function Get-PrinterHealth([string]$Printer) {
+  try {
+    $p = Get-CimInstance -ClassName Win32_Printer -Filter ("Name='" + ($Printer -replace "'","''") + "'") -ErrorAction SilentlyContinue
+    if (-not $p) { return @{ offline=$false; status='Unknown'; jobCount=0; warning='' } }
+    $isOff = [bool]$p.WorkOffline -or ($p.PrinterStatus -eq 7) -or ($p.DetectedErrorState -in @(4,5,6,7,8,9,10,11))
+    $jobs = 0
+    try { $jobs = @(Get-PrintJob -PrinterName $Printer -ErrorAction SilentlyContinue).Count } catch {}
+    $warn = ''
+    if ($isOff) {
+      $warn = "Printer '$Printer' is OFFLINE in Windows ($jobs job(s) queued). Check USB cable & power!"
+    }
+    return @{ offline=$isOff; status=([string]$p.PrinterStatus); jobCount=$jobs; warning=$warn }
+  } catch {
+    return @{ offline=$false; status='Unknown'; jobCount=0; warning='' }
+  }
+}
 function Print-Receipt($Payload){
   $printer=[string]$Payload.printer;if([string]::IsNullOrWhiteSpace($printer)){$printer='CITIZEN CT-D150'}
   $driverProfile=[string]$Payload.driverProfile
@@ -238,10 +254,12 @@ function Print-Receipt($Payload){
       # Run the print callback inside compiled code. A PowerShell event callback
       # can deadlock the hidden helper runspace even when the driver is healthy.
       [GoldleafDriverPrinter]::PrintPng($printer,$raw)
-      return @{ok=$true;printer=$printer;width='72mm';height='279mm driver form';mode='Citizen Windows driver'}
+      $health = Get-PrinterHealth $printer
+      return @{ok=$true;printer=$printer;width='72mm';height='279mm driver form';mode='Citizen Windows driver';offline=$health.offline;jobCount=$health.jobCount;warning=$health.warning}
     }
     [GoldleafExactReceiptPrinter]::PrintPng($printer,$raw,$widthMm)
-    return @{ok=$true;printer=$printer;width="${widthMm}mm";height='exact';mode='Universal thermal driver'}
+    $health = Get-PrinterHealth $printer
+    return @{ok=$true;printer=$printer;width="${widthMm}mm";height='exact';mode='Universal thermal driver';offline=$health.offline;jobCount=$health.jobCount;warning=$health.warning}
     <# Legacy ESC/POS fallback retained for older installations.
     $dotWidth=512
     $dotHeight=[Math]::Max(1,[int][Math]::Ceiling($image.Height*($dotWidth/[double]$image.Width)))

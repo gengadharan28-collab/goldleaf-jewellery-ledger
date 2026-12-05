@@ -297,7 +297,7 @@
     try { localStorage.setItem(dismissedAnnKey(), JSON.stringify([...set].slice(-200))); } catch (_) {}
   }
 
-  window.glPushNotification = function ({ title = '', message = '', category = 'activity', tone = 'info', icon = '🔔', sourceId = '' } = {}) {
+  window.glPushNotification = function ({ title = '', message = '', category = 'activity', tone = 'info', icon = '🔔', sourceId = '', route = '', undo = null } = {}) {
     const cleanMsg = String(message || '').trim();
     if (!cleanMsg) return null;
     const list = readNotifFeed();
@@ -306,6 +306,17 @@
     if (list[0] && list[0].message === cleanMsg && (now - Date.parse(list[0].createdAt || 0)) < 3000) {
       window.glSyncBellBadge();
       return list[0];
+    }
+    let safeUndo = null;
+    if (undo && undo.collection && undo.id) {
+      try {
+        safeUndo = {
+          collection: String(undo.collection),
+          id: String(undo.id),
+          actionType: String(undo.actionType || (undo.prevRecord ? 'restore' : 'remove')),
+          prevRecord: undo.prevRecord ? JSON.parse(JSON.stringify(undo.prevRecord)) : null
+        };
+      } catch (_) { safeUndo = null; }
     }
     const item = {
       id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : ('ntf-' + now + '-' + Math.random().toString(36).slice(2, 6)),
@@ -316,6 +327,9 @@
       icon,
       title: String(title || (tone === 'ok' ? 'Updated' : tone === 'danger' ? 'Alert' : 'Notification')).trim(),
       message: cleanMsg,
+      route: String(route || ''),
+      undo: safeUndo,
+      reverted: false,
       read: false,
       createdAt: new Date(now).toISOString()
     };
@@ -324,6 +338,78 @@
     window.glSyncBellBadge();
     if (document.getElementById('glAnnModal')) window.glOpenNotificationsPanel(window._glAnnActiveTab || 'All', true);
     return item;
+  };
+
+  window.glOpenNotificationRoute = function (route) {
+    document.getElementById('glAnnModal')?.remove();
+    if (!route) return;
+    try {
+      if (typeof window.erpOpenPage === 'function') window.erpOpenPage(route);
+      else if (typeof window.setPage === 'function') window.setPage(route);
+      else if (typeof page !== 'undefined') { page = route; if (typeof render === 'function') render(); }
+    } catch (_) {}
+  };
+
+  window.glUndoNotification = async function (notifId) {
+    const list = readNotifFeed();
+    const item = list.find(x => x && x.id === notifId);
+    if (!item || !item.undo || item.reverted) return false;
+    const u = item.undo;
+    const label = u.actionType === 'remove'
+      ? ('Undo creation of ' + (item.title || 'this entry') + ' and remove it?')
+      : (u.prevRecord
+        ? ('Revert / restore ' + (item.title || 'this entry') + ' back to its previous state?')
+        : 'Undo this change?');
+    const ok = await window.glModalConfirm(label, {
+      title: 'Undo / Revert Change',
+      confirmText: u.actionType === 'remove' ? 'Undo & Remove' : 'Revert / Restore',
+      cancelText: 'Cancel',
+      danger: u.actionType === 'remove'
+    });
+    if (!ok) return false;
+    if (typeof db === 'undefined' || !db) return false;
+
+    const col = u.collection;
+    if (!Array.isArray(db[col])) db[col] = [];
+    const delKey = col === 'retailDocuments' ? 'deletedRetailDocumentIds'
+      : col === 'sales' ? 'deletedSaleIds'
+      : col === 'payments' ? 'deletedPaymentIds'
+      : '';
+
+    if (u.actionType === 'remove') {
+      db[col] = db[col].filter(r => r && r.id !== u.id);
+      if (delKey) {
+        if (!Array.isArray(db[delKey])) db[delKey] = [];
+        if (!db[delKey].includes(u.id)) db[delKey].push(u.id);
+      }
+    } else if (u.prevRecord) {
+      const restored = JSON.parse(JSON.stringify(u.prevRecord));
+      restored.updatedAt = new Date().toISOString();
+      const idx = db[col].findIndex(r => r && r.id === u.id);
+      if (idx >= 0) db[col][idx] = restored;
+      else db[col].push(restored);
+      if (delKey && Array.isArray(db[delKey])) {
+        db[delKey] = db[delKey].filter(x => x !== u.id);
+      }
+    } else {
+      return false;
+    }
+
+    item.reverted = true;
+    item.revertedAt = new Date().toISOString();
+    writeNotifFeed(list);
+    try { if (typeof save === 'function') save(); } catch (_) {}
+    try { if (typeof render === 'function') render(); } catch (_) {}
+    window.glPushNotification({
+      title: 'Reverted · ' + item.title,
+      message: (u.actionType === 'remove' ? 'Undid newly created entry.' : 'Restored previous record snapshot.') + ' ' + (item.message || ''),
+      category: 'activity',
+      tone: 'info',
+      icon: '↩',
+      route: item.route || ''
+    });
+    if (document.getElementById('glAnnModal')) window.glOpenNotificationsPanel(window._glAnnActiveTab || 'All', true);
+    return true;
   };
 
   window.glGetUnifiedNotifications = function () {
@@ -438,8 +524,15 @@
           + '<div class="gl-ann-item-title"><span>' + glEsc(it.title) + '</span></div>'
           + '<div class="gl-ann-item-msg">' + glEsc(it.message) + '</div>'
           + (it.source === 'otp'
-            ? '<div style="display:flex;gap:6px;margin-top:6px"><button type="button" class="primary" style="min-height:28px;padding:2px 10px;font-size:11.5px" onclick="glDecideOtpRequest(\'' + glEsc(it.id) + '\',true,false);glOpenNotificationsPanel(window._glAnnActiveTab,true)">✓ Allow</button><button type="button" class="rb-delete-btn" style="min-height:28px;padding:2px 10px;font-size:11.5px" onclick="glDecideOtpRequest(\'' + glEsc(it.id) + '\',false,false);glOpenNotificationsPanel(window._glAnnActiveTab,true)">✕ Deny</button></div>'
-            : '')
+            ? '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button type="button" class="primary" style="min-height:28px;padding:2px 10px;font-size:11.5px" onclick="glDecideOtpRequest(\'' + glEsc(it.id) + '\',true,false);glOpenNotificationsPanel(window._glAnnActiveTab,true)">✓ Allow</button><button type="button" class="rb-delete-btn" style="min-height:28px;padding:2px 10px;font-size:11.5px" onclick="glDecideOtpRequest(\'' + glEsc(it.id) + '\',false,false);glOpenNotificationsPanel(window._glAnnActiveTab,true)">✕ Deny</button></div>'
+            : (it.undo || it.route || it.reverted
+              ? '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center">'
+                + (it.reverted
+                  ? '<span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.14);color:#0f5132;font-size:11px;font-weight:700">✓ Reverted</span>'
+                  : (it.undo ? '<button type="button" style="min-height:27px;padding:2px 9px;font-size:11.2px;font-weight:700;border-radius:7px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);cursor:pointer" onclick="glUndoNotification(\'' + glEsc(it.id) + '\')">↩ ' + (it.undo.actionType === 'remove' ? 'Undo' : 'Revert / Restore') + '</button>' : ''))
+                + (it.route ? '<button type="button" style="min-height:27px;padding:2px 9px;font-size:11.2px;font-weight:700;border-radius:7px;border:1px solid rgba(15,76,50,0.22);background:rgba(15,76,50,0.08);color:#0f4c32;cursor:pointer" onclick="glOpenNotificationRoute(\'' + glEsc(it.route) + '\')">👁 Open</button>' : '')
+                + '</div>'
+              : ''))
           + '<div class="gl-ann-item-time">' + glEsc(fmtWhen(it.createdAt)) + '</div>'
           + '</div>'
           + '<button type="button" class="gl-ann-dismiss" title="Dismiss" aria-label="Dismiss notification" onclick="glDismissNotification(\'' + glEsc(it.id) + '\',\'' + glEsc(it.source) + '\')">×</button>'
@@ -482,7 +575,7 @@
 
   // Rich audit notification helper for Quotation, Sales Bill, Purchase, Tag, Chit, Lot & Orders
   window._glLastRichNotifAt = 0;
-  window.glPushRecordChange = function ({ module = 'Record', action = 'Saved', docNo = '', partyName = '', partyLabel = 'Customer', oldAmt = null, newAmt = null, oldWt = null, newWt = null, extra = '', tone = '' } = {}) {
+  window.glPushRecordChange = function ({ module = 'Record', action = 'Saved', docNo = '', partyName = '', partyLabel = 'Customer', oldAmt = null, newAmt = null, oldWt = null, newWt = null, extra = '', tone = '', route = '', undo = null } = {}) {
     const fmtM = v => '₹' + Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
     const fmtW = v => Number(v || 0).toFixed(3) + ' g';
     const act = String(action || 'Saved');
@@ -514,7 +607,9 @@
       message: parts.join(' · ') || (module + ' ' + act.toLowerCase()),
       category: 'activity',
       tone: resolvedTone,
-      icon
+      icon,
+      route,
+      undo
     });
   };
 
