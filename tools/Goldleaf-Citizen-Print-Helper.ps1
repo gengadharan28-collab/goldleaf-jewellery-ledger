@@ -242,12 +242,24 @@ function Get-PrinterHealth([string]$Printer) {
     return @{ offline=$false; status='Unknown'; jobCount=0; warning='' }
   }
 }
+$script:LastPrintHash = ''
+$script:LastPrintAt = [DateTime]::MinValue
 function Print-Receipt($Payload){
   $printer=[string]$Payload.printer;if([string]::IsNullOrWhiteSpace($printer)){$printer='CITIZEN CT-D150'}
   $driverProfile=[string]$Payload.driverProfile
+  $forceReprint=[bool]$Payload.forceReprint
   $widthMm=if($Payload.widthMm -and ([int]$Payload.widthMm -eq 58)){58}else{80}
   $encoded=[string]$Payload.imageDataUrl;if($encoded -notmatch '^data:image/png;base64,'){throw 'Invalid receipt image'}
-  $raw=[Convert]::FromBase64String(($encoded-replace'^data:image/png;base64,',''));$ms=New-Object IO.MemoryStream(,$raw);$image=[Drawing.Image]::FromStream($ms)
+  $raw=[Convert]::FromBase64String(($encoded-replace'^data:image/png;base64,',''))
+  $sha=[System.Security.Cryptography.SHA256]::Create()
+  $hash=[BitConverter]::ToString($sha.ComputeHash($raw))
+  $sha.Dispose()
+  if(-not $forceReprint -and $hash -eq $script:LastPrintHash -and (([DateTime]::UtcNow - $script:LastPrintAt).TotalSeconds -lt 10)){
+    return @{ok=$true;printer=$printer;duplicateSkipped=$true;mode='Duplicate guard'}
+  }
+  $script:LastPrintHash = $hash
+  $script:LastPrintAt = [DateTime]::UtcNow
+  $ms=New-Object IO.MemoryStream(,$raw);$image=[Drawing.Image]::FromStream($ms)
   try{
     $useCitizenForm = ($widthMm -ne 58) -and ($driverProfile -ne 'universal-thermal') -and (Test-CitizenForm $printer)
     if($useCitizenForm){

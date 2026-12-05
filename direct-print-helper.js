@@ -98,12 +98,12 @@
       frame.remove();
     }
   }
-  async function sendToLocalHelper(printer,imageDataUrl,widthMm,driverProfile){
+  async function sendToLocalHelper(printer,imageDataUrl,widthMm,driverProfile,forceReprint=false){
     const res=await fetch(HELPER+'/print',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
       cache:'no-store',
-      body:JSON.stringify({printer:printer||'',driverProfile:driverProfile||'auto',imageDataUrl,widthMm:widthMm||80,cut:true})
+      body:JSON.stringify({printer:printer||'',driverProfile:driverProfile||'auto',imageDataUrl,widthMm:widthMm||80,cut:true,forceReprint:!!forceReprint})
     });
     const body=await res.text();
     if(!res.ok) throw new Error(body||'Thermal print helper rejected the print job');
@@ -127,13 +127,14 @@
     if(error) throw new Error(error.message||'Could not queue remote print job.');
     return true;
   }
-  async function directPrint(model,mode,template){
+  async function directPrint(model,mode,template,printOpts={}){
     if(!THERMAL.has(template)) return false;
     const cfg=typeof pdfConfig==='function'?pdfConfig(mode):{};
     const opts=resolveThermalSettings(cfg,mode,template);
     if(opts.printMode==='browser') return false;
+    const forceReprint=!!printOpts?.forceReprint;
     const now=Date.now();
-    if(now-lastPrintAt<4000) return true;
+    if(!forceReprint && now-lastPrintAt<2500) return true;
     lastPrintAt=now;
     try{
       const localUp=await helperReady();
@@ -141,8 +142,10 @@
         const pLabel=opts.printerName||'Default Windows Thermal Printer';
         notify('Sending receipt to '+pLabel+'…');
         const imageDataUrl=await renderReceipt(model,mode,template,opts.widthMm);
-        const res=await sendToLocalHelper(opts.printerName,imageDataUrl,opts.widthMm,opts.driverProfile);
-        if(res && res.warning){
+        const res=await sendToLocalHelper(opts.printerName,imageDataUrl,opts.widthMm,opts.driverProfile,forceReprint);
+        if(res && res.duplicateSkipped){
+          notify('Duplicate print prevented automatically.');
+        }else if(res && res.warning){
           notify(res.warning,{forceModal:true,tone:'danger',title:'Printer Offline / Attention'});
         }else{
           notify('Printed on '+pLabel);
@@ -167,6 +170,17 @@
     }
   }
   let stationBusy=false;
+  const TAB_ID='tab-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);
+  function acquireStationLease(){
+    try{
+      const raw=localStorage.getItem('gl_print_station_lease');
+      const cur=raw?JSON.parse(raw):null;
+      const now=Date.now();
+      if(cur && cur.tab!==TAB_ID && (now-(cur.ts||0))<8000) return false;
+      localStorage.setItem('gl_print_station_lease',JSON.stringify({tab:TAB_ID,ts:now}));
+      return true;
+    }catch(_){return true;}
+  }
   async function pollRemotePrintJobs(manual){
     if(stationBusy) return;
     if(!manual && /Android|iPhone|iPad|iPod|Mobile|GoldleafAPK/i.test(navigator.userAgent||'')) return;
@@ -174,6 +188,7 @@
     const cfgW=typeof pdfConfig==='function'?pdfConfig('wholesale'):{};
     const enabled=!!(cfgR.remotePrintStation||cfgW.remotePrintStation);
     if(!enabled&&!manual) return;
+    if(!manual && !acquireStationLease()) return;
     const shopId=(typeof goldleafContext!=='undefined'?goldleafContext?.shop_id:window.goldleafContext?.shop_id)||(typeof session!=='undefined'?session?.user?.id:null);
     if(typeof client==='undefined'||!client||typeof session==='undefined'||!session||!shopId){
       if(manual) notify('Sign in to check mobile print queue.');
@@ -192,7 +207,7 @@
         .order('created_at',{ascending:true})
         .limit(5);
       if(error){
-        if(manual) notify('Print queue error: '+error.message,'error');
+        if(manual) notify('Print queue error: '+error.message,{forceModal:true,tone:'danger'});
         return;
       }
       if(!Array.isArray(data)||!data.length){
@@ -202,14 +217,25 @@
       const shopPrinter=cfgR.thermalPrinterName||cfgW.thermalPrinterName||'CITIZEN CT-D150';
       const driverProf=cfgR.thermalDriverProfile||cfgW.thermalDriverProfile||'auto';
       for(const job of data){
+        // Atomic conditional claim prevents 2 open laptop tabs from ever double-printing the same mobile job
+        const {data:claimed,error:claimErr}=await client.from('goldleaf_print_jobs')
+          .update({status:'printing'})
+          .eq('id',job.id)
+          .eq('status','pending')
+          .select('id');
+        if(claimErr || !Array.isArray(claimed) || !claimed.length) continue;
         const pName=job.printer||shopPrinter;
         try{
-          await sendToLocalHelper(pName,job.image_data_url,job.width_mm||80,driverProf);
+          const res=await sendToLocalHelper(pName,job.image_data_url,job.width_mm||80,driverProf,false);
           await client.from('goldleaf_print_jobs').update({status:'printed',printed_at:new Date().toISOString()}).eq('id',job.id);
-          notify('Printed mobile job on '+pName);
+          if(res && res.warning){
+            notify(res.warning,{forceModal:true,tone:'danger',title:'Printer Offline / Attention'});
+          }else{
+            notify('Printed mobile job on '+pName);
+          }
         }catch(jobErr){
           await client.from('goldleaf_print_jobs').update({status:'error',error_message:String(jobErr?.message||jobErr)}).eq('id',job.id);
-          notify('Laptop print error: '+String(jobErr?.message||jobErr),'error');
+          notify('Laptop print error: '+String(jobErr?.message||jobErr),{forceModal:true,tone:'danger'});
         }
       }
     }catch(_){}

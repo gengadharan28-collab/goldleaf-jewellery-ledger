@@ -2175,11 +2175,12 @@ window.rcPrintEstimate = function(forcedTemplate){
   const q = rcEstimateRead(f);
   if(!q.customerId || !q.items?.length || q.items.some(x=>!rcQuoteItemValid(x))){
     f.reportValidity?.();
-    return say('Complete the customer and jewellery items before viewing PDF.');
+    return say('Complete the customer and jewellery items before printing.');
   }
   const cfg = pdfConfig('retail');
   const chosen = forcedTemplate || cfg.estimateTemplate || 'detailed-estimate';
-  pdfPrintModel(rcQuoteModel(q), 'retail', chosen, { preview: true });
+  const isThermal = /^thermal-/.test(chosen);
+  pdfPrintModel(rcQuoteModel(q), 'retail', chosen, { preview: !isThermal });
 };
 
 window.rcPrintSavedEstimate = function(id, forcedTemplate){
@@ -2187,7 +2188,8 @@ window.rcPrintSavedEstimate = function(id, forcedTemplate){
   if(!q) return say('Quotation not found.');
   const cfg = pdfConfig('retail');
   const chosen = forcedTemplate || cfg.estimateTemplate || 'detailed-estimate';
-  pdfPrintModel(rcQuoteModel(q), 'retail', chosen, { preview: true });
+  const isThermal = /^thermal-/.test(chosen);
+  pdfPrintModel(rcQuoteModel(q), 'retail', chosen, { preview: !isThermal });
 };
 
 function rcQuoteWhatsAppText(q,c){

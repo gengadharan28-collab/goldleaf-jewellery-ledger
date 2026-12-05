@@ -929,12 +929,62 @@ function pdfLedgerModel(type,template){
 }
 
 let pdfActiveDocPreview = null;
+let _glPrintInFlight = false;
 
-async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=false){
+function glPrintedHistoryMap() {
+  try { return JSON.parse(sessionStorage.getItem('gl_printed_docs_v1') || '{}') || {}; }
+  catch (_) { return {}; }
+}
+function glSavePrintedHistoryMap(map) {
+  try { sessionStorage.setItem('gl_printed_docs_v1', JSON.stringify(map)); } catch (_) {}
+}
+function glBuildPrintDocKey(model, template) {
+  const ref = String(model?.reference || model?.documentNo || '').trim();
+  const cust = String(model?.entityName || '').trim();
+  const totals = Array.isArray(model?.totals) ? model.totals : [];
+  const lastTot = totals.length ? String(totals[totals.length - 1]?.[1] || '') : '';
+  const itemsLen = Array.isArray(model?.invoiceItems) ? model.invoiceItems.length : 0;
+  return [model?.kind || 'doc', ref || 'draft', cust, itemsLen, lastTot, template || ''].join('|');
+}
+window.glConfirmReprintIfNeeded = async function (model, template, options = {}) {
+  if (options?.skipReprintCheck) return { allowed: true, forceReprint: !!options.forceReprint };
+  const key = glBuildPrintDocKey(model, template);
+  const map = glPrintedHistoryMap();
+  const prev = map[key];
+  if (!prev) return { allowed: true, forceReprint: false, key };
+  const label = [model?.reference || (model?.kind === 'estimate' ? 'This Quotation' : 'This Bill'), model?.entityName || ''].filter(Boolean).join(' · ');
+  const whenStr = prev.at ? new Date(prev.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'just now';
+  const count = Number(prev.count || 1);
+  const msg = label + ' was already printed (' + count + ' ' + (count === 1 ? 'time' : 'times') + ', last at ' + whenStr + ').\n\nDo you definitely want to print another copy?';
+  const ok = typeof window.glModalConfirm === 'function'
+    ? await window.glModalConfirm(msg, { title: 'Already Printed — Confirm Reprint', confirmText: '🖨 Yes, Print Again', cancelText: 'Cancel' })
+    : true;
+  if (!ok) return { allowed: false, forceReprint: false, key };
+  return { allowed: true, forceReprint: true, key };
+};
+function glMarkDocumentPrinted(key) {
+  if (!key) return;
+  const map = glPrintedHistoryMap();
+  const prev = map[key];
+  map[key] = { at: Date.now(), count: Number(prev?.count || 0) + 1 };
+  // Keep latest 80 keys
+  const entries = Object.entries(map).sort((a, b) => (b[1]?.at || 0) - (a[1]?.at || 0)).slice(0, 80);
+  glSavePrintedHistoryMap(Object.fromEntries(entries));
+}
+
+async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=false,options={}){
+  if(_glPrintInFlight){
+    return say('A print job is already being sent. Please wait a moment…');
+  }
   const c=pdfConfig(mode);
   const isEstimate = model.kind==='estimate' || String(model.title||'').includes('ESTIMATION') || String(model.title||'').includes('QUOTATION');
   if(!allowMissingGst&&!isEstimate&&model.retail&&model.taxEnabled&&!/^[A-Za-z0-9]{15}$/.test(c.gstNumber))return say('Set the shop GSTIN in Retail PDF Settings before printing a GST bill.',{forceModal:true,tone:'danger'});
   const template = forcedTemplate || (isEstimate ? (c.estimateTemplate || 'detailed-estimate') : (c.template || 'classic'));
+
+  const reprintCheck = await window.glConfirmReprintIfNeeded(model, template, options);
+  if (!reprintCheck.allowed) return;
+  const forceReprint = !!reprintCheck.forceReprint;
+  const docPrintKey = reprintCheck.key || glBuildPrintDocKey(model, template);
 
   const isThermal80 = template === 'thermal-80' || template === 'thermal-estimate-80' || template === 'thermal-estimate-grid-80';
   const isThermal58 = template === 'thermal-58' || template === 'thermal-estimate-58';
@@ -944,12 +994,17 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
   // Route 80mm / 58mm thermal receipts per shop Admin configuration:
   // Option B (helper / bridge) handles CT-D150 or any Windows thermal printer directly;
   // Option A (browser) falls back cleanly to exact end-to-end 80mm / 58mm monochrome iframe print.
+  _glPrintInFlight = true;
+  try {
   if(thermalWidth){
     const wantHelper=c.thermalPrintMode==='helper';
     const wantBrowser=c.thermalPrintMode==='browser';
     if(!wantBrowser && window.goldleafDirectPrint && typeof window.goldleafDirectPrint.print==='function'){
       try{
-        if(await window.goldleafDirectPrint.print(model,mode,template)) return;
+        if(await window.goldleafDirectPrint.print(model,mode,template,{ forceReprint, docKey: docPrintKey })){
+          glMarkDocumentPrinted(docPrintKey);
+          return;
+        }
       }catch(err){
         console.warn('Thermal direct print unavailable.',err);
         if(wantHelper){
@@ -1037,6 +1092,7 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
       }
     }
 
+    glMarkDocumentPrinted(docPrintKey);
     setTimeout(()=>{
       try {
         printFrame.contentWindow.focus();
@@ -1046,7 +1102,11 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
       }
     }, 120);
   } catch(err) {
+    glMarkDocumentPrinted(docPrintKey);
     window.print();
+  }
+  } finally {
+    _glPrintInFlight = false;
   }
 }
 
@@ -1147,8 +1207,8 @@ async function pdfPrintModel(model,mode,forcedTemplate=null,options={}){
   const template = forcedTemplate || (isChit?(c.chitTemplate||'compact-a5-p'):(isEstimate?(c.estimateTemplate||'detailed-estimate'):(c.template||'classic')));
   // Actual document buttons print immediately. Settings previews continue to use previewPdfTemplate().
   if(options?.preview!==true){
-    pdfLoadProfile();
-    return pdfTriggerPrint(model, mode, template, false);
+    await pdfLoadProfile();
+    return pdfTriggerPrint(model, mode, template, false, options);
   }
   await pdfLoadProfile();
   pdfActiveDocPreview = { model, mode, template, config: pdfConfig(mode) };
