@@ -480,6 +480,44 @@
   };
   window.glOpenAnnouncements = () => window.glOpenNotificationsPanel('All');
 
+  // Rich audit notification helper for Quotation, Sales Bill, Purchase, Tag, Chit, Lot & Orders
+  window._glLastRichNotifAt = 0;
+  window.glPushRecordChange = function ({ module = 'Record', action = 'Saved', docNo = '', partyName = '', partyLabel = 'Customer', oldAmt = null, newAmt = null, oldWt = null, newWt = null, extra = '', tone = '' } = {}) {
+    const fmtM = v => '₹' + Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    const fmtW = v => Number(v || 0).toFixed(3) + ' g';
+    const act = String(action || 'Saved');
+    const isDel = /delete|cancel|remove/i.test(act);
+    const isEdit = /edit|update/i.test(act);
+    const resolvedTone = tone || (isDel ? 'danger' : isEdit ? 'warn' : 'ok');
+    const icon = isDel ? '🗑️' : isEdit ? '✎' : '✓';
+    const title = module + ' ' + act + (docNo ? ' · ' + docNo : '');
+    const parts = [];
+    if (partyName) parts.push(partyLabel + ': ' + partyName);
+    if (newWt != null && Number(newWt) > 0) parts.push('Wt: ' + fmtW(newWt));
+    if (newAmt != null && Number(newAmt) > 0) parts.push('Total: ' + fmtM(newAmt));
+    if (isEdit) {
+      const diffs = [];
+      if (oldAmt != null && newAmt != null && Math.abs(Number(oldAmt) - Number(newAmt)) >= 0.01) {
+        diffs.push('Amt ' + fmtM(oldAmt) + ' → ' + fmtM(newAmt));
+      }
+      if (oldWt != null && newWt != null && Math.abs(Number(oldWt) - Number(newWt)) >= 0.001) {
+        diffs.push('Wt ' + fmtW(oldWt) + ' → ' + fmtW(newWt));
+      }
+      if (diffs.length) parts.push('Changed: ' + diffs.join(' | '));
+    }
+    if (extra) parts.push(extra);
+    const actor = (typeof session !== 'undefined' && session?.user?.email) || '';
+    if (actor) parts.push('By: ' + actor);
+    window._glLastRichNotifAt = Date.now();
+    return window.glPushNotification({
+      title,
+      message: parts.join(' · ') || (module + ' ' + act.toLowerCase()),
+      category: 'activity',
+      tone: resolvedTone,
+      icon
+    });
+  };
+
   // Universal say(): logs EVERY notification into the live Announcements Panel (with badge + individual × dismiss).
   // Errors/warnings ALSO open a centered OK modal so critical feedback is never missed.
   window.glModalSay = function (msg, opts = {}) {
@@ -488,13 +526,17 @@
     const toast = document.getElementById('toast');
     if (toast) toast.textContent = '';
     const cfg = classifyNotice(clean, opts);
-    window.glPushNotification({
-      title: cfg.title,
-      message: clean,
-      category: cfg.tone === 'danger' ? 'alert' : 'activity',
-      tone: cfg.tone,
-      icon: cfg.icon
-    });
+    // Avoid duplicating generic "saved to cloud" right after a detailed glPushRecordChange
+    const justLoggedRich = (Date.now() - (window._glLastRichNotifAt || 0)) < 1600 && cfg.tone === 'ok';
+    if (!justLoggedRich) {
+      window.glPushNotification({
+        title: cfg.title,
+        message: clean,
+        category: cfg.tone === 'danger' ? 'alert' : 'activity',
+        tone: cfg.tone,
+        icon: cfg.icon
+      });
+    }
     if (cfg.tone === 'danger' || opts?.forceModal) {
       return window.glModalAlert(clean, opts);
     }

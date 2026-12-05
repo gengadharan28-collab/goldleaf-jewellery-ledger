@@ -1788,10 +1788,13 @@ window.rcDeleteEstimate = async function(id){
   if(!q) return say('Quotation not found.');
   if(!rcAllowed()) return say('Only a signed-in Retail user with workspace access can delete quotations.');
   if(!(await glModalConfirm('Delete quotation '+(q.documentNo||'')+'? This action cannot be undone.'))) return;
+  const qCust = (typeof account === 'function' ? account(q.customerId, 'customer')?.name : '') || q.customerName || 'Walk-in';
+  const qAmt = n(q.amount || q.subtotal);
   db.retailDocuments=(db.retailDocuments||[]).filter(x=>x.id!==id);
   db.deletedRetailDocumentIds=[...new Set([...(db.deletedRetailDocumentIds||[]),String(id)])];
   if(rcEstimateEdit===id){ rcEstimateEdit=''; rcQuoteItemsCache=[]; }
   const pending=save();
+  window.glPushRecordChange?.({ module: 'Quotation', action: 'Deleted', docNo: q.documentNo || id.slice(0,8), partyName: qCust, newAmt: qAmt });
   render();
   await rcSaveStatus(pending,'Quotation deleted');
 };
@@ -1967,10 +1970,26 @@ window.rcSaveEstimate = async function(e){
   if(d.discount < 0 || d.discount > d.discountBase + .001){
     return say('Discount cannot exceed net payable before discount.');
   }
-  if(f.elements.id.value && !(await glModalConfirm('Save changes to this quotation?'))) return;
+  const isEstEdit = !!f.elements.id.value;
+  if(isEstEdit && !(await glModalConfirm('Save changes to this quotation?'))) return;
   const i = db.retailDocuments.findIndex(x=>x.id===d.id);
+  const oldQ = i >= 0 ? db.retailDocuments[i] : null;
   if(i < 0) db.retailDocuments.push(d);
   else db.retailDocuments[i] = d;
+  const estCust = (typeof account === 'function' ? account(d.customerId, 'customer')?.name : '') || d.customerName || 'Walk-in';
+  const estWt = (d.items || []).reduce((s, it) => s + n(it.netWeight || it.grossWeight), 0);
+  const oldEstWt = oldQ ? (oldQ.items || []).reduce((s, it) => s + n(it.netWeight || it.grossWeight), 0) : null;
+  window.glPushRecordChange?.({
+    module: 'Quotation',
+    action: isEstEdit ? 'Edited' : 'Created',
+    docNo: d.documentNo || d.id.slice(0,8),
+    partyName: estCust,
+    oldAmt: oldQ ? n(oldQ.amount || oldQ.subtotal) : null,
+    newAmt: n(d.amount || d.subtotal),
+    oldWt: oldEstWt,
+    newWt: estWt,
+    extra: (d.items?.length || 1) + ' item(s)'
+  });
   rcEstimateEdit = '';
   rcQuoteItemsCache = [];
   rcOldGoldItems = [];
