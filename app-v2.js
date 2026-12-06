@@ -725,7 +725,29 @@ window.saveRateBook=async function(event){
   db.sharedRates=Object.assign({},rates);db.rates=rates;db.rateHistory.unshift({id:crypto.randomUUID(),date:rates.entryDate,time:istDateTime(new Date()).time,slot:rates.entrySlot,createdAt:rates.updatedAt,rates:Object.assign({},rates)});db.rateHistory=db.rateHistory.slice(0,100);localStorage.setItem(dbkey,JSON.stringify(db));try{localStorage.setItem('goldleaf-cached-public-rates',JSON.stringify(rates));}catch{}await pushCloud();render();say('Shared rates (including Cash Rate) updated for all enabled shops.');
 };
 const glPrevFocusedEdit=window.v2HasFocusedEdit;
-window.v2HasFocusedEdit=function(){return (typeof glPrevFocusedEdit==='function'&&glPrevFocusedEdit())||!!document.getElementById('rateBookForm')?.dataset?.dirty;};
+window.v2HasFocusedEdit=function(){
+  if(typeof glPrevFocusedEdit==='function'&&glPrevFocusedEdit())return true;
+  if(document.getElementById('glQrScannerModal'))return true;
+  if(document.getElementById('glTagDesignerCanvas'))return true;
+  if(document.getElementById('rateBookForm')?.dataset?.dirty)return true;
+  if(document.querySelector('#app form[data-entry-dirty="1"],#app form[data-dirty="1"]'))return true;
+  const tagForm=document.getElementById('rcTagBatchForm');
+  if(tagForm&&Array.from(tagForm.querySelectorAll('[data-tag="tagCode"],[data-tag="productId"],[data-tag="grossWeight"]')).some(el=>String(el.value||'').trim()!==''&&String(el.value||'').trim()!=='0'))return true;
+  const estForm=document.getElementById('rcEstimateForm');
+  if(estForm&&Array.from(estForm.querySelectorAll('[data-q="tagCode"],[data-q="product"]')).some(el=>String(el.value||'').trim()!==''))return true;
+  const saleForm=document.getElementById('customerSaleForm');
+  if(saleForm&&Array.from(saleForm.querySelectorAll('[data-item="tagCode"],[data-item="product"]')).some(el=>String(el.value||'').trim()!==''))return true;
+  return false;
+};
+if(!window.__glGlobalDirtyBound){
+  window.__glGlobalDirtyBound=true;
+  for(const evName of ['input','change']){
+    document.addEventListener(evName,ev=>{
+      const f=ev.target?.closest?.('#rcTagBatchForm,#rcEstimateForm,#customerSaleForm,#rpDocumentForm,#jlForm,#rcChitForm,#rcoForm');
+      if(f)f.dataset.entryDirty='1';
+    },true);
+  }
+}
 window.pullCloud=async function(){
   if(!session||!client)return;
   if(v2CloudBusy)return;

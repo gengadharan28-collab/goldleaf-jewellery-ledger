@@ -1,13 +1,15 @@
 {
-  "version": "2.38.59",
-  "build": "goldleaf-shell-v2610",
+  "version": "2.38.60",
+  "build": "goldleaf-shell-v2611",
   "releasedAt": "2026-12-06",
   "apkVersionCode": 8,
   "apkVersion": "2.38.44",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
-  "title": "Exact Font Size (pt) Inspector & Uniform Apply-All + 50x25 & 12.5x25 True-Scale + Zero-Re-Pair Bluetooth + App-Wide Clean Tap/Focus + Single-Line Mobile Tag Toast",
+  "title": "Hardware Offset Y & Gap Calibration + Clean Tag Preview (No Yellow Line) + Full 4-Angle 90° Rotation + Unified Mobile Single-Line Histories & Reports + QR Scan Auto-Erasure Fix",
   "highlights": [
+    "Hardware Offset Y / Shift & Exact Gap Calibration + Clean Tag Preview + Full 4-Angle 90° Rotation (0°/90°/180°/270°): Negative Offset Y pulls prints UP at hardware level (TSPL SHIFT, ZPL ^LT, ESC/POS reverse-feed + trailing white row trim, DeTong trim) without chopping top content; removed distracting yellow dashed 48mm line from Live Tag Preview; added 1-click 4-angle Rotate (0°->90°->180°->270°) working cleanly inside 2-Up/3-Up physical slots and single tags with accurate 4-angle drag/tap hit-testing.",
+    "Unified Mobile Single-Line Row Layout across ALL Histories, Stock & Tag, and Reports + QR Scanner Auto-Erasure Fix: Standardized every mobile history/stock/tag/report table to crisp single-line horizontal rows matching Estimation/Quotation History (stopping <=560px vertical column stacking); and protected active Tagging/Estimation/Sales forms & open QR scanner from background 10-second cloud sync re-renders so scanned Tag #1 never erases after 5-10 seconds.",
     "Exact Font Size (pt) Inspection, Manual Input & 1-Click Uniform Apply-All in BOTH Label Format Designer and A4 / A5 / POS Bill Designer: Clicking ANY text in the preview immediately shows its exact point size (pt) + px; type any exact pt value or tap −/+ to resize cleanly, and tap '→ All' in Label Designer to apply the same font & exact pt size uniformly across every text field on the label.",
     "True 1:1 Physical Label Preview & Exact 50×25 / 25×50 / 25×12.5 / 12.5×25 mm Scaling + Gap Alignment Fix: Eliminated oversized 50×25 preview box and huge top/bottom white gaps; added 25×12.5 & 12.5×25 mm jewellery tag presets (1-Up & 2-Up) down to 10mm minimum width; upgraded Fit 100% (1mm) to fill 100% of portrait & landscape stickers edge-to-edge; kept gap/black-mark print height strictly locked to sticker height + sent TSPL OFFSET 0 / SHIFT 0 + added 1-click Gap Calibrate & Center-on-Roll toggle so labels never straddle between top & bottom stickers.",
     "Seamless Zero-Re-Pair Bluetooth Printer Auto-Reconnect: Auto-reconnects silently across Windows System Paired BT COM (via Print Helper v2.38.54 with auto wake-retry), Android Native Classic BT SPP, and Chrome Web Bluetooth navigator.bluetooth.getDevices() — eliminating repeated Chrome Pair prompts after reload or sleep.",

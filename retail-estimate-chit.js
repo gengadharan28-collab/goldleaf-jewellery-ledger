@@ -1145,7 +1145,7 @@ window.rcQuoteRowTagChanged = function(input){
   const code = String(input.value || '').trim().toUpperCase();
   if(!code) return;
   input.value = code;
-  const tag = rcDocs('retail-tagging').find(t => String(t.tagCode||'').toUpperCase() === code && (typeof window.rvIsTagSellable === 'function' ? window.rvIsTagSellable(t) : (t.status||'In stock') === 'In stock'));
+  const tag = rcDocs('retail-tagging').find(t => (String(t.tagCode||'').toUpperCase() === code || String(t.huid||'').toUpperCase() === code) && (typeof window.rvIsTagSellable === 'function' ? window.rvIsTagSellable(t) : (t.status||'In stock') === 'In stock'));
   if(!tag){
     say('Tag "' + code + '" not found in stock.');
     return;
@@ -1184,7 +1184,10 @@ window.rcQuoteRowTagChanged = function(input){
   setVal('pieces', n(tag.pieces || 1));
   const rate = rcRateForMetal(metal, purity, p?.rateType || tag.rateType, p?.manualRate || tag.manualRate);
   setVal('rate', (rate > 0 ? rate : n(tag.rate || 0)).toFixed(2));
+  const estForm = row.closest('form');
+  if (estForm) estForm.dataset.entryDirty = '1';
   rcQuoteRowCalc(input);
+  rcQuoteItemsCache = rcQuoteReadRows();
   say('Loaded tag ' + code + ' · ' + (tag.product || p?.name || 'Item'));
 };
 
@@ -1227,6 +1230,8 @@ window.rcQuoteLoadTag = function(){
     rcQuoteAddRow(tag);
   }
   rcQuoteItemsCache = rcQuoteReadRows();
+  const estForm = document.getElementById('rcEstimateForm');
+  if (estForm) estForm.dataset.entryDirty = '1';
   input.value = '';
   input.focus();
   say('Added tag ' + tag.tagCode + ' (' + tag.product + ') to quotation.');
@@ -1813,6 +1818,8 @@ window.rcResetEstimate = function(){
   window.glVueInvalidateEstTab?.();
   rcEstimateEdit = '';
   rcQuoteItemsCache = [];
+  const estFormReset = document.getElementById('rcEstimateForm');
+  if (estFormReset) delete estFormReset.dataset.entryDirty;
   rcOldGoldItems = [];
   rcOldGoldEditId = '';
   rcOldGoldFormLocked = false;
@@ -2003,6 +2010,8 @@ window.rcSaveEstimate = async function(e){
   });
   rcEstimateEdit = '';
   rcQuoteItemsCache = [];
+  const estFormReset = document.getElementById('rcEstimateForm');
+  if (estFormReset) delete estFormReset.dataset.entryDirty;
   rcOldGoldItems = [];
   rcOldGoldEditId = '';
   rcOldGoldFormLocked = false;
@@ -3657,6 +3666,7 @@ window.rcSaveTagBatch=async function(e,printAfter=false){
     if(i<0)db.retailDocuments.push(tag);else db.retailDocuments[i]=tag;
   }
   const printed=items.map(t=>Object.assign({},t,rcDocs('retail-tagging').find(z=>z.tagCode===t.tagCode)||{}));
+  if(f) delete f.dataset.entryDirty;
   rcTagEdit='';const pending=save();render();rcSaveStatus(pending,items.length>1?(items.length+' Tags'):'Tag');
   if(printAfter)rcPrintTagBatch(printed);
 };

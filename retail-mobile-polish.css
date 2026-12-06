@@ -491,6 +491,156 @@ html body[data-erp] #rpDocumentForm .rp-detail-field > span {
     font-size: 11.5px !important;
     white-space: normal !important;
   }
+
+  /* v2.38.60: Unified Single-Line Row Layout on Mobile across ALL Histories, Stock & Tag, and Reports (matching Quotation History 1:1, overriding <=560px stacked-column card explosion!) */
+  html body[data-erp] #app .table,
+  html body[data-erp] #app .rv-table-wrap,
+  html body[data-erp] #app .gl-dt-wrap,
+  html body[data-erp] #app .gl-drill-box,
+  html body[data-erp] .retail-history-modal .table {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    overflow-y: visible !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior-x: contain !important;
+    border: 1px solid var(--line, #e4ded0) !important;
+    border-radius: 10px !important;
+  }
+
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table),
+  html body[data-erp] .retail-history-modal table {
+    display: table !important;
+    width: max-content !important;
+    min-width: 100% !important;
+    border-collapse: collapse !important;
+    border-spacing: 0 !important;
+    margin: 0 !important;
+  }
+
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) thead,
+  html body[data-erp] .retail-history-modal table thead {
+    display: table-header-group !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    clip: auto !important;
+    overflow: visible !important;
+    white-space: nowrap !important;
+  }
+
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) tbody,
+  html body[data-erp] .retail-history-modal table tbody {
+    display: table-row-group !important;
+    gap: 0 !important;
+  }
+
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) tfoot,
+  html body[data-erp] .retail-history-modal table tfoot {
+    display: table-footer-group !important;
+  }
+
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) tr,
+  html body[data-erp] .retail-history-modal table tr {
+    display: table-row !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) th,
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td,
+  html body[data-erp] .retail-history-modal table th,
+  html body[data-erp] .retail-history-modal table td {
+    display: table-cell !important;
+    white-space: nowrap !important;
+    padding: 6px 8px !important;
+    font-size: 11.5px !important;
+    line-height: 1.25 !important;
+    text-align: left !important;
+    vertical-align: middle !important;
+    border: 0 !important;
+    border-bottom: 1px solid var(--line, #e9e2d4) !important;
+    overflow-wrap: normal !important;
+  }
+
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) th,
+  html body[data-erp] .retail-history-modal table th {
+    font-size: 10px !important;
+    font-weight: 750 !important;
+    letter-spacing: 0.35px !important;
+    text-transform: uppercase !important;
+    background: var(--erp-soft, #f7f4ed) !important;
+  }
+
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td:before,
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td::before,
+  html body[data-erp] .retail-history-modal table td:before,
+  html body[data-erp] .retail-history-modal table td::before {
+    display: none !important;
+    content: none !important;
+  }
+
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td small {
+    display: inline !important;
+    margin: 0 0 0 5px !important;
+    font-size: 10.5px !important;
+    white-space: nowrap !important;
+  }
+
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td .pill,
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td .rv-status {
+    display: inline-flex !important;
+    align-items: center !important;
+    padding: 2px 7px !important;
+    margin: 0 !important;
+    font-size: 10.5px !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+  }
+
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td .gl-icon-act-bar,
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td .rc-history-actions {
+    display: inline-flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 4px !important;
+    white-space: nowrap !important;
+  }
+
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td button:not(.gl-icon-act),
+  html body[data-erp] .retail-history-modal table td button:not(.gl-icon-act) {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: auto !important;
+    min-width: 0 !important;
+    min-height: 27px !important;
+    height: 27px !important;
+    padding: 2px 8px !important;
+    margin: 0 2px 0 0 !important;
+    font-size: 11px !important;
+    border-radius: 7px !important;
+    white-space: nowrap !important;
+    vertical-align: middle !important;
+  }
+
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) input[type="checkbox"] {
+    width: 16px !important;
+    height: 16px !important;
+    min-height: 16px !important;
+    margin: 0 !important;
+    vertical-align: middle !important;
+  }
+
+  html[data-theme="dark"] body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) th {
+    background: #2c322f !important;
+    color: #e2dcd0 !important;
+  }
 }
 
 

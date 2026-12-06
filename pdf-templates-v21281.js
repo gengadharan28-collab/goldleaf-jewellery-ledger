@@ -899,7 +899,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">'
     + '<div class="gl-td-nudge" style="width:104px"><button type="button" onclick="glTagDesignerNudgeRowW(-1)">−</button><input id="glTdTotalRowW" type="number" min="20" max="110" step="0.5" value="' + esc(displayRowW) + '" oninput="glTagDesignerSetRowWidth(this.value)"><button type="button" onclick="glTagDesignerNudgeRowW(1)">+</button></div>'
     + '<span id="glTdSplitHint" style="font-size:10.1px;font-weight:750;color:#0f4c32;white-space:nowrap">÷ ' + cols + ' = ' + esc(slotW) + 'mm</span>'
-    + '<button type="button" id="glTdRotSlotBtn" class="gl-td-pill ' + (rotSlot ? 'is-on' : '') + '" onclick="glTagDesignerToggleSlotRotate(this)" title="Rotate each 50×25 tag 90° sideways into 25×50 slots so 2 tags fit cleanly inside a 58mm roll">↻ 90° Fit</button>'
+    + '<button type="button" id="glTdRotSlotBtn" class="gl-td-pill ' + (rotSlot ? 'is-on' : '') + '" onclick="glTagDesignerToggleSlotRotate(this)" title="Fit wide 50×25 tags sideways into 25×50 slots on a 58mm roll">⤢ Sideways Fit</button>'
     + '</div>'
     + '</div>'
     + '<div id="glTdRollNote" style="display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;font-size:10.4px;font-weight:750;margin:-2px 0 6px;padding:4px 7px;border-radius:7px;background:rgba(15,76,50,.08);color:#0f4c32">'
@@ -936,12 +936,15 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<input id="glTdDark" type="number" min="1" max="15" value="' + esc(d.darkness ?? 10) + '" style="width:36px;min-height:24px;height:24px;padding:1px 3px;text-align:center;font-size:10.5px" oninput="glTagDesignerUpdate(\'darkness\',this.value)">'
     + '<b id="glTdDarkLbl" style="font-size:10px;color:#0f4c32;white-space:nowrap">' + esc(glDarknessLabel(d.darkness ?? 10)) + '</b>'
     + '</div>'
-    + '<div class="gl-td-row-3" style="margin-bottom:5px">'
-    + '<label class="gl-td-f"><span>Rotation</span><select id="glTdRot" onchange="glTagDesignerUpdate(\'rotation\',this.value)">'
-    + [0, 90, 180, 270].map(v => '<option value="' + v + '" ' + (Number(d.rotation) === v ? 'selected' : '') + '>' + v + '°</option>').join('')
-    + '</select></label>'
-    + '<label class="gl-td-f"><span>Offset X (mm)</span><input id="glTdOx" type="number" min="-10" max="10" step="0.5" value="' + esc(d.offsetXMm) + '" oninput="glTagDesignerUpdate(\'offsetXMm\',this.value)"></label>'
-    + '<label class="gl-td-f"><span>Offset Y (mm)</span><input id="glTdOy" type="number" min="-10" max="10" step="0.5" value="' + esc(d.offsetYMm) + '" oninput="glTagDesignerUpdate(\'offsetYMm\',this.value)"></label>'
+    + '<div class="gl-td-inline-bar" style="margin-bottom:5px">'
+    + '<span style="font-size:10.4px;font-weight:800;color:#0f4c32;white-space:nowrap">↻ Rotate (4 Angles)</span>'
+    + '<div class="gl-td-pills" data-pill-group="rotation">'
+    + [0, 90, 180, 270].map(v => '<button type="button" class="gl-td-pill ' + ((Number(d.rotation) || 0) === v ? 'is-on' : '') + '" data-rot="' + v + '" onclick="glTagDesignerSetRotation(' + v + ')">' + v + '°</button>').join('')
+    + '</div>'
+    + '</div>'
+    + '<div class="gl-td-row" style="margin-bottom:5px">'
+    + '<label class="gl-td-f"><span>Offset X (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'offsetXMm\',-0.5)">−</button><input id="glTdOx" type="number" min="-12" max="12" step="0.5" value="' + esc(d.offsetXMm) + '" oninput="glTagDesignerUpdate(\'offsetXMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'offsetXMm\',0.5)">+</button></div></label>'
+    + '<label class="gl-td-f"><span>⬆⬇ Offset Y (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'offsetYMm\',-0.5)" title="Pull print UP (fixes blank top gap / spilling onto next label)">−</button><input id="glTdOy" type="number" min="-12" max="12" step="0.5" value="' + esc(d.offsetYMm) + '" oninput="glTagDesignerUpdate(\'offsetYMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'offsetYMm\',0.5)" title="Push print DOWN">+</button></div></label>'
     + '</div>'
     + '<div class="gl-td-inline-bar" style="margin-bottom:0">'
     + '<span style="font-size:10px;font-weight:800;color:#0f4c32">Roll Position (Narrow Labels)</span>'
@@ -1114,6 +1117,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<button type="button" id="glTdFreeToggleBtn" class="gl-td-pill ' + (dragUnlocked ? 'is-on' : '') + '" onclick="glTagDesignerToggleFreeMode(this)" title="Drag fields freely (keeps layout when locked!)">' + (dragUnlocked ? '✋ Drag ON' : (d.freeLayout ? '🔒 Locked' : '✋ Free Drag')) + '</button>'
     + '<button type="button" id="glTdBorderPillBtn" class="gl-td-pill ' + ((d.borderStyle && d.borderStyle !== 'none') ? 'is-on' : '') + '" onclick="glTagDesignerCycleBorder()" title="Outer Body Border Line: None -> Thin -> Thick -> Rounded">⬜ ' + ({ none: 'Border', thin: 'Thin Box', thick: 'Thick Box', rounded: 'Round Box' }[d.borderStyle || 'none'] || 'Border') + '</button>'
     + '<button type="button" id="glTdHeaderLineBtn" class="gl-td-pill ' + (headerLineOn ? 'is-on' : '') + '" onclick="glTagDesignerToggleHeaderLine(this)" title="Show or erase horizontal line under Tag Code">— Line</button>'
+    + '<button type="button" id="glTdRotCycleBtn" class="gl-td-pill ' + ((Number(d.rotation) || 0) !== 0 ? 'is-on' : '') + '" onclick="glTagDesignerCycleRotation()" title="Rotate label 90° step-by-step through all 4 angles: 0° -> 90° -> 180° -> 270°">↻ ' + (Number(d.rotation) || 0) + '°</button>'
     + '<button type="button" id="glTdViewZoomBtn" class="gl-td-pill" onclick="glTagDesignerCycleViewZoom()" title="Zoom preview display only (does not change print size)">🔍 ' + (window._glTagPreviewZoom || 1) + '×</button>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerUndo()" title="Undo (Ctrl+Z)">↩</button>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerRedo()" title="Redo (Ctrl+Y)">↪</button>'
@@ -1610,6 +1614,26 @@ window.glTagDesignerSyncDimInputs = function (d, skipId) {
   if (rb) rb.classList.toggle('is-on', rotSlot);
   document.querySelectorAll('[data-pill-group="rollWidthMm"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', Number(b.dataset.rw) === Math.round(Number(d.rollWidthMm || 58))));
 };
+window.glTagDesignerSetRotation = function (deg) {
+  const d = window._glTagDesignerDraft || {};
+  const next = [0, 90, 180, 270].includes(Number(deg)) ? Number(deg) : 0;
+  window.glTagDesignerPushHistory();
+  d.rotation = next;
+  window._glTagDesignerDraft = d;
+  document.querySelectorAll('[data-pill-group="rotation"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', Number(b.dataset.rot) === next));
+  const cBtn = document.getElementById('glTdRotCycleBtn');
+  if (cBtn) {
+    cBtn.textContent = '↻ ' + next + '°';
+    cBtn.classList.toggle('is-on', next !== 0);
+  }
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerCycleRotation = function () {
+  const d = window._glTagDesignerDraft || {};
+  const cur = [0, 90, 180, 270].includes(Number(d.rotation)) ? Number(d.rotation) : 0;
+  const next = (cur + 90) % 360;
+  window.glTagDesignerSetRotation(next);
+};
 window.glTagDesignerToggleSlotRotate = function (btnEl) {
   const d = window._glTagDesignerDraft || {};
   if ((Number(d.columns) || 1) <= 1) return;
@@ -1860,8 +1884,8 @@ window.glTagDesignerPillToggle = function (key, btnEl) {
 window.glTagDesignerNudge = function (key, delta, markCustom) {
   const d = window._glTagDesignerDraft || {};
   const prevPortrait = Number(d.heightMm || 25) > Number(d.widthMm || 50) * 1.15;
-  const defMap = { contentScale: 100, widthMm: 50, heightMm: 25, rollWidthMm: 58, marginLeftMm: 0, marginRightMm: 0, marginTopMm: 0, marginBottomMm: 0, columnGapMm: 2, copiesPerTag: 1, darkness: 10 };
-  const limMap = { contentScale: [60, 150], widthMm: [10, 100], heightMm: [10, 100], rollWidthMm: [20, 110], marginLeftMm: [0, 20], marginRightMm: [0, 20], marginTopMm: [0, 15], marginBottomMm: [0, 15], columnGapMm: [0, 15], copiesPerTag: [1, 10], darkness: [1, 15] };
+  const defMap = { contentScale: 100, widthMm: 50, heightMm: 25, rollWidthMm: 58, marginLeftMm: 0, marginRightMm: 0, marginTopMm: 0, marginBottomMm: 0, columnGapMm: 2, copiesPerTag: 1, darkness: 10, offsetXMm: 0, offsetYMm: 0 };
+  const limMap = { contentScale: [60, 150], widthMm: [10, 100], heightMm: [10, 100], rollWidthMm: [20, 110], marginLeftMm: [0, 20], marginRightMm: [0, 20], marginTopMm: [0, 15], marginBottomMm: [0, 15], columnGapMm: [0, 15], copiesPerTag: [1, 10], darkness: [1, 15], offsetXMm: [-12, 12], offsetYMm: [-12, 12] };
   const cur = Number(d[key] ?? defMap[key] ?? 0);
   const [minV, maxV] = limMap[key] || [0, 100];
   const next = Number(Math.max(minV, Math.min(maxV, cur + delta)).toFixed(1));
@@ -1880,7 +1904,7 @@ window.glTagDesignerNudge = function (key, delta, markCustom) {
     const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = 'custom';
   }
   window._glTagDesignerDraft = d;
-  const idMap = { widthMm: 'glTdW', heightMm: 'glTdH', rollWidthMm: 'glTdRollW', marginLeftMm: 'glTdML', marginRightMm: 'glTdMR', marginTopMm: 'glTdMT', marginBottomMm: 'glTdMB', columnGapMm: 'glTdColGap', copiesPerTag: 'glTdCopies', darkness: 'glTdDark' };
+  const idMap = { widthMm: 'glTdW', heightMm: 'glTdH', rollWidthMm: 'glTdRollW', marginLeftMm: 'glTdML', marginRightMm: 'glTdMR', marginTopMm: 'glTdMT', marginBottomMm: 'glTdMB', columnGapMm: 'glTdColGap', copiesPerTag: 'glTdCopies', darkness: 'glTdDark', offsetXMm: 'glTdOx', offsetYMm: 'glTdOy' };
   if (key === 'contentScale') {
     const sl = document.getElementById('glTdZoomSlider'); if (sl) sl.value = next;
     const vl = document.getElementById('glTdZoomVal'); if (vl) vl.textContent = next + '%';
@@ -2535,15 +2559,32 @@ window.glBindTagCanvasDrag = function (canvasEl) {
     };
   };
   const toLocalStickerXY = (pt, meta) => {
+    const unrotatePt = (px, py, outW, outH, srcW, srcH, deg) => {
+      if (!deg) return { x: px, y: py };
+      const dx = px - outW / 2;
+      const dy = py - outH / 2;
+      if (deg === 90) return { x: dy + srcW / 2, y: -dx + srcH / 2 };
+      if (deg === 180) return { x: -dx + srcW / 2, y: -dy + srcH / 2 };
+      if (deg === 270) return { x: -dy + srcW / 2, y: dx + srcH / 2 };
+      return { x: px, y: py };
+    };
+    const rowRot = Number(meta.rowRot) || 0;
+    const rowW = Math.max(1, Number(meta.rowW) || canvasEl.width);
+    const rowH = Math.max(1, Number(meta.rowH) || canvasEl.height);
+    const basePt = unrotatePt(pt.x, pt.y, canvasEl.width, canvasEl.height, rowW, rowH, rowRot);
     const leftPx = Number(meta.leftPx) || 0;
-    const singleW = Math.max(1, Number(meta.singleW) || canvasEl.width);
+    const singleW = Math.max(1, Number(meta.singleW) || rowW);
+    const drawH = Math.max(1, Number(meta.drawH) || Number(meta.singleH) || rowH);
     const step = singleW + (Number(meta.gapPx) || 0);
-    const shifted = Math.max(0, pt.x - leftPx);
+    const shifted = Math.max(0, basePt.x - leftPx);
     const slotX = Math.min(singleW, shifted % Math.max(1, step));
-    const slotY = Math.max(0, pt.y - (Number(meta.topPx) || 0));
-    if (meta.rotateEachTag90) {
-      const dotH = Math.max(1, Number(meta.dotH) || singleW);
-      return { x: slotY, y: Math.max(0, dotH - slotX) };
+    const slotY = Math.max(0, Math.min(drawH, basePt.y - (Number(meta.topPx) || 0)));
+    const slotRot = Number(meta.slotRot) || (meta.rotateEachTag90 ? 90 : 0);
+    if (slotRot) {
+      const dotW = Math.max(1, Number(meta.dotW) || ((slotRot === 90 || slotRot === 270) ? drawH : singleW));
+      const dotH = Math.max(1, Number(meta.dotH) || ((slotRot === 90 || slotRot === 270) ? singleW : drawH));
+      const p = unrotatePt(slotX, slotY, singleW, drawH, dotW, dotH, slotRot);
+      return { x: Math.max(0, Math.min(dotW, p.x)), y: Math.max(0, Math.min(dotH, p.y)) };
     }
     return { x: slotX, y: slotY };
   };
@@ -2681,10 +2722,17 @@ window.glTagDesignerRenderPreview = function () {
     bBtn.classList.toggle('is-on', bVal !== 'none');
     bBtn.textContent = '⬜ ' + (bLbls[bVal] || 'Border');
   }
+  const rBtn = document.getElementById('glTdRotCycleBtn');
+  const curRotDeg = [0, 90, 180, 270].includes(Number(draft.rotation)) ? Number(draft.rotation) : 0;
+  if (rBtn) {
+    rBtn.textContent = '↻ ' + curRotDeg + '°';
+    rBtn.classList.toggle('is-on', curRotDeg !== 0);
+  }
+  document.querySelectorAll('[data-pill-group="rotation"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', Number(b.dataset.rot) === curRotDeg));
   const meta = document.getElementById('glTagDesignerMeta');
   if (meta) {
     meta.textContent = (cols > 1 ? (cols + ' Side-by-Side · Row ') : 'Single · ')
-      + res.totalWMm + ' × ' + res.totalHMm + ' mm · ' + String(draft.protocol || 'auto').toUpperCase()
+      + res.totalWMm + ' × ' + res.totalHMm + ' mm' + (curRotDeg ? (' · ↻ ' + curRotDeg + '°') : '') + ' · ' + String(draft.protocol || 'auto').toUpperCase()
       + ' · ' + String(draft.codeType || 'qr').toUpperCase() + ' · ' + (draft.contentScale || 100) + '%';
   }
   const rollNote = document.getElementById('glTdRollNote');

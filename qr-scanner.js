@@ -1171,7 +1171,10 @@
       title: 'Scan Tag QR / Barcode',
       onScan: function(code){
         if (window.glAcClose) window.glAcClose();
-        if (input) input.value = code;
+        const form = document.getElementById('customerSaleForm');
+        if (form) form.dataset.entryDirty = '1';
+        const liveIn = document.getElementById('rbQuickTagInput') || input;
+        if (liveIn) liveIn.value = code;
         if (window.rbQuickTagScan) window.rbQuickTagScan(code);
       }
     });
@@ -1183,36 +1186,52 @@
       title: 'Scan Tag QR / Barcode',
       onScan: function(code){
         if (window.glAcClose) window.glAcClose();
-        if (input) input.value = code;
+        const form = document.getElementById('rcEstimateForm');
+        if (form) form.dataset.entryDirty = '1';
+        const liveIn = document.getElementById('rcQuoteTagInput') || input;
+        if (liveIn) liveIn.value = code;
         if (window.rcQuoteLoadTag) window.rcQuoteLoadTag();
       }
     });
   };
 
   window.openQrScannerForQuoteRow = function(btn){
-    const row = btn?.closest('tr.rc-quote-row');
-    const tagIn = row?.querySelector('[data-q="tagCode"]');
+    const origRow = btn?.closest('tr.rc-quote-row');
+    const allRows = Array.from(document.querySelectorAll('#rcQuoteTable tbody tr.rc-quote-row'));
+    const rowIdx = origRow ? allRows.indexOf(origRow) : 0;
+    const origTagIn = origRow?.querySelector('[data-q="tagCode"]');
     window.openQrScanner({
       title: 'Scan Tag QR / Barcode',
       onScan: function(code){
+        const form = document.getElementById('rcEstimateForm');
+        if (form) form.dataset.entryDirty = '1';
+        const liveRow = (origRow && origRow.isConnected)
+          ? origRow
+          : (document.querySelectorAll('#rcQuoteTable tbody tr.rc-quote-row')[Math.max(0, rowIdx)] || null);
+        const tagIn = (origTagIn && origTagIn.isConnected) ? origTagIn : liveRow?.querySelector('[data-q="tagCode"]');
         if (tagIn) {
           tagIn.value = code;
-          const matched = (typeof rcDocs === 'function')
-            ? rcDocs('retail-tagging').find(t => String(t.tagCode).toLowerCase() === String(code).trim().toLowerCase())
-            : null;
-          if (matched && row) {
-            const setQ = (k, v) => { const el = row.querySelector('[data-q="'+k+'"]'); if (el && v !== undefined) el.value = v; };
-            setQ('product', matched.product || '');
-            setQ('metalType', matched.metalType || 'Gold');
-            setQ('purity', matched.purity || 92);
-            setQ('grossWeight', matched.grossWeight || 0);
-            setQ('stoneWeight', matched.stoneWeight || matched.lessWeight || 0);
-            setQ('netWeight', matched.netWeight || Math.max(0, (Number(matched.grossWeight)||0) - (Number(matched.lessWeight)||0)));
-            setQ('wastageMode', matched.wastageMode || 'percent');
-            setQ('wastage', matched.wastage || 0);
-            setQ('makingMode', matched.makingMode || 'piece');
-            setQ('makingRate', matched.makingRate || 0);
-            if (window.rcQuoteRowCalc) window.rcQuoteRowCalc(tagIn);
+          if (typeof window.rcQuoteRowTagChanged === 'function') {
+            window.rcQuoteRowTagChanged(tagIn);
+          } else {
+            const clean = String(code).trim().toLowerCase();
+            const matched = (typeof rcDocs === 'function')
+              ? rcDocs('retail-tagging').find(t => String(t.tagCode || '').toLowerCase() === clean || String(t.huid || '').toLowerCase() === clean)
+              : null;
+            if (matched && liveRow) {
+              const setQ = (k, v) => { const el = liveRow.querySelector('[data-q="'+k+'"]'); if (el && v !== undefined) el.value = v; };
+              setQ('product', matched.product || '');
+              setQ('metalType', matched.metalType || 'Gold');
+              setQ('purity', matched.purity || 92);
+              setQ('grossWeight', matched.grossWeight || 0);
+              setQ('stoneWeight', matched.stoneWeight || matched.lessWeight || 0);
+              setQ('netWeight', matched.netWeight || Math.max(0, (Number(matched.grossWeight)||0) - (Number(matched.lessWeight)||0)));
+              setQ('wastageMode', matched.wastageMode || 'percent');
+              setQ('wastage', matched.wastage || 0);
+              setQ('makingMode', matched.makingMode || 'piece');
+              setQ('makingRate', matched.makingRate || 0);
+              if (window.rcQuoteRowCalc) window.rcQuoteRowCalc(tagIn);
+            }
           }
         }
       }
@@ -1223,10 +1242,16 @@
     if (!btn) return;
     const rbRow = btn.closest('.rb-item');
     if (rbRow) {
-      const tagIn = rbRow.querySelector('[data-item="tagCode"]');
+      const rbRows = Array.from(document.querySelectorAll('#customerSaleForm .rb-item'));
+      const rbIdx = rbRows.indexOf(rbRow);
+      const origIn = rbRow.querySelector('[data-item="tagCode"]');
       window.openQrScanner({
         title: 'Scan Tag QR / Barcode',
         onScan: function(code){
+          const form = document.getElementById('customerSaleForm');
+          if (form) form.dataset.entryDirty = '1';
+          const liveRow = (rbRow && rbRow.isConnected) ? rbRow : document.querySelectorAll('#customerSaleForm .rb-item')[Math.max(0, rbIdx)];
+          const tagIn = (origIn && origIn.isConnected) ? origIn : liveRow?.querySelector('[data-item="tagCode"]');
           if (tagIn) {
             tagIn.value = code;
             if (typeof window.rbTagRowChanged === 'function') window.rbTagRowChanged(tagIn);
@@ -1237,11 +1262,22 @@
       return;
     }
 
-    const field = btn.closest('.rc-scan-wrap')?.querySelector('input');
-    if (!field) return;
+    const tagRow = btn.closest('.rc-tag-row');
+    const tagRowIdx = tagRow ? Array.from(document.querySelectorAll('#rcTagRows .rc-tag-row')).indexOf(tagRow) : -1;
+    const origField = btn.closest('.rc-scan-wrap')?.querySelector('input');
+    if (!origField) return;
     window.openQrScanner({
       title: 'Scan Tag QR / Barcode',
       onScan: function(code){
+        const liveRow = (tagRow && tagRow.isConnected)
+          ? tagRow
+          : (tagRowIdx >= 0 ? document.querySelectorAll('#rcTagRows .rc-tag-row')[tagRowIdx] : null);
+        const field = (origField && origField.isConnected)
+          ? origField
+          : (liveRow?.querySelector('[data-tag="tagCode"]') || origField);
+        if (!field) return;
+        const hostForm = field.closest('form');
+        if (hostForm) hostForm.dataset.entryDirty = '1';
         field.value = code;
         field.dispatchEvent(new Event('input', { bubbles: true }));
         field.dispatchEvent(new Event('change', { bubbles: true }));

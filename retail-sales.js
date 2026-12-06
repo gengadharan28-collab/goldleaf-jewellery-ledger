@@ -558,7 +558,7 @@ function rbRecordView(returnPanel=false,returnId=''){
   if(returnPanel)return recordForm;
   const rows=rbRecords(kind).sort(whenCmp).map(p=>{
     const settleBadge=ret?(p.appliedToBillNo?'Adjusted in '+esc(p.appliedToBillNo):(n(p.refundAmount)>0?'Refunded '+rateMoney(p.refundAmount)+' ('+esc(p.refundMethod||'Cash')+')':'Credit · '+rateMoney(window.rbReturnUnallocatedCredit(p))+' avail')):esc(p.method||p.kind);
-    return [p.documentNo||p.id.slice(0,8),whenShow(p),esc(accountName(p.partyId,'customer')),ret?esc((p.product||'Return')+(p.tagCode?' ['+p.tagCode+']':'')+' · '+fmt(p.returnWeight)+' g'):metal?fmt(p.pureGrams)+' pure g':settleBadge,metal?fmt(Math.max(0,n(p.pureGrams)-rbMetalUsed(p.id)))+' g available':(ret?rateMoney(p.amount)+'<br><small class="muted">'+settleBadge+'</small>':rateMoney(p.amount)),'<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act" title="Edit" aria-label="Edit" onclick="rbEdit(\''+p.id+'\',\''+title+'\')">✏️</button><button type="button" class="gl-icon-act" title="View / Print PDF" aria-label="View or Print PDF" onclick="rbPrintRecord(\''+p.id+'\')">📄</button><button type="button" class="gl-icon-act danger" title="Delete" aria-label="Delete" onclick="rbDeleteRecord(\''+esc(p.id)+'\')">🗑️</button></div>'];
+    return [p.documentNo||p.id.slice(0,8),whenShow(p),esc(accountName(p.partyId,'customer')),ret?esc((p.product||'Return')+(p.tagCode?' ['+p.tagCode+']':'')+' · '+fmt(p.returnWeight)+' g'):metal?fmt(p.pureGrams)+' pure g':settleBadge,metal?fmt(Math.max(0,n(p.pureGrams)-rbMetalUsed(p.id)))+' g available':(ret?rateMoney(p.amount)+' <small class="muted">· '+settleBadge+'</small>':rateMoney(p.amount)),'<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act" title="Edit" aria-label="Edit" onclick="rbEdit(\''+p.id+'\',\''+title+'\')">✏️</button><button type="button" class="gl-icon-act" title="View / Print PDF" aria-label="View or Print PDF" onclick="rbPrintRecord(\''+p.id+'\')">📄</button><button type="button" class="gl-icon-act danger" title="Delete" aria-label="Delete" onclick="rbDeleteRecord(\''+esc(p.id)+'\')">🗑️</button></div>'];
   });
   const records=rbRecords(kind),totalValue=metal?records.reduce((s,p)=>s+Math.max(0,n(p.pureGrams)-rbMetalUsed(p.id)),0):records.reduce((s,p)=>s+n(p.amount),0);
   const totalRow=['TOTAL · '+records.length,'','',metal?fmt(records.reduce((s,p)=>s+n(p.pureGrams),0))+' pure g':'',metal?fmt(totalValue)+' g available':rateMoney(totalValue),''];
@@ -1186,6 +1186,7 @@ window.rbTagRowChanged = function(input) {
   if (row) {
     if (typeof window.rbApplyTagData === 'function') {
       window.rbApplyTagData(row, tag);
+      rbMarkDirty(form || input.form);
     } else {
       const prod = row.querySelector('[data-item="product"]'); if (prod && tag.product) prod.value = tag.product;
       const gw = row.querySelector('[data-item="grossWeight"]'); if (gw) gw.value = tag.grossWeight || 0;

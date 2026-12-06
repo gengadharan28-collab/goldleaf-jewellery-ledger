@@ -606,8 +606,8 @@
       gapMm: Math.max(0, Math.min(10, Number(src.gapMm ?? 2) || 0)),
       darkness: Math.max(1, Math.min(15, Math.round(Number(src.darkness ?? 10) || 10))),
       rotation: [0, 90, 180, 270].includes(Number(src.rotation)) ? Number(src.rotation) : 0,
-      offsetXMm: Math.max(-10, Math.min(10, Number(src.offsetXMm ?? 0) || 0)),
-      offsetYMm: Math.max(-10, Math.min(10, Number(src.offsetYMm ?? 0) || 0)),
+      offsetXMm: Math.max(-12, Math.min(12, Number(src.offsetXMm ?? 0) || 0)),
+      offsetYMm: Math.max(-12, Math.min(12, Number(src.offsetYMm ?? 0) || 0)),
       codeType: ['qr', 'barcode', 'both', 'none'].includes(src.codeType) ? src.codeType : 'qr',
       codePos: ['left', 'right'].includes(src.codePos) ? src.codePos : 'left',
       codeScale: Math.max(50, Math.min(180, Math.round(Number(src.codeScale ?? 100) || 100))),
@@ -820,20 +820,41 @@
     return { srcCanvas: centered, outDotW: headDots };
   }
   function buildEscPosLabelBytes(canvas, wMm, hMm, opts = {}) {
-    const { dotW, forcedDotH, headDots } = resolveLabelMonoDims(wMm, hMm, opts, 'escpos-label');
+    const { dotW, forcedDotH, dpm, headDots } = resolveLabelMonoDims(wMm, hMm, opts, 'escpos-label');
     const { srcCanvas, outDotW } = applyRollCenterCanvas(canvas, dotW, forcedDotH, opts, headDots);
     const { dotH, rowBytes, data } = canvasToMonoRows(srcCanvas, outDotW, false, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
     const media = String(opts.mediaType || 'gap');
-    const header = new Uint8Array([0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, rowBytes & 0xFF, (rowBytes >> 8) & 0xFF, dotH & 0xFF, (dotH >> 8) & 0xFF]);
+    const shiftDots = Math.round((Number(opts.offsetYMm) || 0) * dpm);
+    // Trim trailing completely-blank white rows on gap stickers so print NEVER overshoots past the bottom onto the next label!
+    let effStartRow = 0;
+    let effEndRow = dotH;
+    const isBlankRow = (ry) => {
+      const b = ry * rowBytes;
+      for (let i = 0; i < rowBytes; i++) if (data[b + i] !== 0) return false;
+      return true;
+    };
+    if (media !== 'continuous') {
+      while (effEndRow > 8 && isBlankRow(effEndRow - 1)) effEndRow--;
+      if (shiftDots < 0) {
+        while (effStartRow < effEndRow - 8 && isBlankRow(effStartRow)) effStartRow++;
+      }
+    }
+    const trimH = Math.max(1, effEndRow - effStartRow);
+    const trimData = (effStartRow === 0 && effEndRow === dotH) ? data : data.subarray(effStartRow * rowBytes, effEndRow * rowBytes);
+    // Hardware vertical start shift: negative Offset Y uses ESC K (reverse feed up); positive uses ESC J (feed down)
+    const feedPre = shiftDots < 0
+      ? [0x1B, 0x4B, Math.min(96, Math.abs(shiftDots))]
+      : (shiftDots > 0 ? [0x1B, 0x4A, Math.min(96, shiftDots)] : []);
+    const header = new Uint8Array([0x1B, 0x40, ...feedPre, 0x1D, 0x76, 0x30, 0x00, rowBytes & 0xFF, (rowBytes >> 8) & 0xFF, trimH & 0xFF, (trimH >> 8) & 0xFF]);
     // Gap/blackmark label mode uses GS FF (0x1D 0x0C) to stop cleanly at the next label gap; Auto-Cut adds GS V B 0!
     const cutTail = opts.postPrintMode === 'cut' ? [0x1D, 0x56, 0x42, 0x00] : [];
     const footer = media === 'continuous'
       ? new Uint8Array([0x1B, 0x4A, 28, ...cutTail])
       : new Uint8Array([0x1D, 0x0C, ...cutTail]);
-    const out = new Uint8Array(header.length + data.length + footer.length);
+    const out = new Uint8Array(header.length + trimData.length + footer.length);
     out.set(header, 0);
-    out.set(data, header.length);
-    out.set(footer, header.length + data.length);
+    out.set(trimData, header.length);
+    out.set(footer, header.length + trimData.length);
     return out;
   }
   function dtEncodeShort(v) {
@@ -855,6 +876,21 @@
     const paperType = media === 'continuous' ? 0 : (media === 'blackmark' ? 2 : 1);
     const density = Math.max(1, Math.min(15, Math.round(Number(opts.darkness ?? 10) || 10)));
     const gapMm = Math.max(0, Math.min(10, Math.round(Number(opts.gapMm ?? 2) || 2)));
+    const offY = Number(opts.offsetYMm || 0);
+    // Trim dead blank rows on gap stickers (and leading white rows when pulling UP with negative Offset Y) so print NEVER spills onto next label!
+    let startY = 0;
+    let endY = dotH;
+    const isBlankRowDt = (ry) => {
+      const b = ry * rowBytes;
+      for (let i = 0; i < rowBytes; i++) if (data[b + i] !== 0) return false;
+      return true;
+    };
+    if (paperType !== 0) {
+      while (endY > 8 && isBlankRowDt(endY - 1)) endY--;
+      if (offY <= 0) {
+        while (startY < endY - 8 && isBlankRowDt(startY)) startY++;
+      }
+    }
     const cmds = [];
     // Configure media type, darkness & gap spacing per DothanTech / Seznik LD0801 LPAPI protocol
     cmds.push(...dtBuildCmd(0x42, [paperType]));
@@ -872,7 +908,7 @@
       const safeOff = trimmed.length === 0 ? 0 : offset;
       cmds.push(...dtBuildCmd(0x21, [...dtEncodeShort(repeat - 1), ...dtEncodeShort(safeOff), ...trimmed]));
     };
-    for (let y = 0; y < dotH; y++) {
+    for (let y = startY; y < endY; y++) {
       const row = [];
       const base = y * rowBytes;
       for (let bx = 0; bx < rowBytes; bx++) row.push(data[base + bx]);
@@ -891,13 +927,16 @@
     return new Uint8Array(cmds);
   }
   function buildTsplBytes(canvas, wMm, hMm, opts = {}) {
-    const { dotW, forcedDotH, actualWMm } = resolveLabelMonoDims(wMm, hMm, opts, 'tspl');
+    const { dotW, forcedDotH, actualWMm, dpm } = resolveLabelMonoDims(wMm, hMm, opts, 'tspl');
     const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, true, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
     const media = String(opts.mediaType || 'gap');
     const gapMm = Math.max(0, Math.min(10, Number(opts.gapMm ?? 2) || 2));
     const density = Math.max(1, Math.min(15, Math.round(Number(opts.darkness ?? 10) || 10)));
     const speed = Math.max(1, Math.min(6, Math.round(Number(opts.printSpeed ?? 3) || 3)));
     const dir = Number(opts.feedDirection) === 0 ? 0 : 1;
+    // Hardware vertical & horizontal offset: pulls print UP cleanly into blank top gap with ZERO image chopping!
+    const shiftDots = Math.round((Number(opts.offsetYMm) || 0) * dpm);
+    const refXDots = Math.max(0, Math.round((Number(opts.offsetXMm) || 0) * dpm));
     const postModeCmd = opts.postPrintMode === 'peel'
       ? 'SET PEEL ON\r\nSET TEAR OFF\r\nSET CUTTER OFF\r\n'
       : (opts.postPrintMode === 'cut' ? 'SET CUTTER 1\r\nSET PEEL OFF\r\nSET TEAR OFF\r\n' : 'SET TEAR ON\r\nSET PEEL OFF\r\nSET CUTTER OFF\r\n');
@@ -909,11 +948,11 @@
       'SIZE ' + actualWMm + ' mm,' + hMm + ' mm\r\n'
       + gapCmd
       + 'OFFSET 0 mm\r\n'
-      + 'SHIFT 0\r\n'
+      + 'SHIFT ' + shiftDots + '\r\n'
       + 'SPEED ' + speed + '\r\n'
       + 'DENSITY ' + density + '\r\n'
       + 'DIRECTION ' + dir + ',0\r\n'
-      + 'REFERENCE 0,0\r\n'
+      + 'REFERENCE ' + refXDots + ',0\r\n'
       + postModeCmd
       + 'CLS\r\n'
       + 'BITMAP 0,0,' + rowBytes + ',' + dotH + ',0,'
@@ -938,7 +977,7 @@
     return new TextEncoder().encode(cmd);
   }
   function buildZplBytes(canvas, wMm, hMm, opts = {}) {
-    const { dotW, forcedDotH } = resolveLabelMonoDims(wMm, hMm, opts, 'zpl');
+    const { dotW, forcedDotH, dpm } = resolveLabelMonoDims(wMm, hMm, opts, 'zpl');
     const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
     let hex = '';
     for (let i = 0; i < data.length; i++) hex += data[i].toString(16).padStart(2, '0').toUpperCase();
@@ -947,7 +986,9 @@
     const speed = Math.max(1, Math.min(6, Math.round(Number(opts.printSpeed ?? 3) || 3)));
     const dirCmd = Number(opts.feedDirection) === 0 ? '^POI' : '^PON';
     const modeCmd = opts.postPrintMode === 'peel' ? '^MMP' : (opts.postPrintMode === 'cut' ? '^MMC' : '^MMT');
-    const cmd = '^XA^PW' + dotW + '^LL' + dotH + '^PR' + speed + '^SD' + zplDark + dirCmd + modeCmd + '^FO0,0^GFA,' + total + ',' + total + ',' + rowBytes + ',' + hex + '^FS^PQ1^XZ\r\n';
+    const ltDots = Math.max(-120, Math.min(120, Math.round((Number(opts.offsetYMm) || 0) * dpm)));
+    const lsDots = Math.max(-120, Math.min(120, Math.round((Number(opts.offsetXMm) || 0) * dpm)));
+    const cmd = '^XA^PW' + dotW + '^LL' + dotH + '^LT' + ltDots + '^LS' + lsDots + '^PR' + speed + '^SD' + zplDark + dirCmd + modeCmd + '^FO0,0^GFA,' + total + ',' + total + ',' + rowBytes + ',' + hex + '^FS^PQ1^XZ\r\n';
     return new TextEncoder().encode(cmd);
   }
   async function calibrateLabelPrinter(explicitName = '', explicitPort = '', cfgOverride = null) {
@@ -959,7 +1000,15 @@
     const enc = new TextEncoder();
     let bytes;
     if (proto === 'tspl') {
-      bytes = enc.encode(cfg.mediaType === 'blackmark' ? 'BLINEDETECT\r\n' : 'GAPDETECT\r\n');
+      const cols = Math.max(1, Math.min(3, Number(cfg.columns) || 1));
+      const rotSlot = cols > 1 && !!cfg.rotateEachTag90;
+      const slotW = rotSlot ? cfg.heightMm : cfg.widthMm;
+      const slotH = rotSlot ? cfg.widthMm : cfg.heightMm;
+      const rowWMm = Number((slotW * cols + (cols > 1 ? Number(cfg.columnGapMm ?? 2) : 0) * (cols - 1)).toFixed(1));
+      const { actualWMm } = resolveLabelMonoDims(rowWMm, slotH, cfg, 'tspl');
+      const gapMm = Math.max(0, Math.min(10, Number(cfg.gapMm ?? 2) || 2));
+      const detCmd = cfg.mediaType === 'blackmark' ? ('BLINE ' + gapMm + ' mm,0 mm\r\nBLINEDETECT\r\n') : ('GAP ' + gapMm + ' mm,0 mm\r\nGAPDETECT\r\n');
+      bytes = enc.encode('SIZE ' + actualWMm + ' mm,' + slotH + ' mm\r\nOFFSET 0 mm\r\nSHIFT 0\r\n' + detCmd);
     } else if (proto === 'zpl') {
       bytes = enc.encode('~JC\r\n');
     } else if (proto === 'cpcl') {
@@ -2653,19 +2702,31 @@
       }
     }
 
+    const rawRot = Number(cfg.rotation) || 0;
+    const normRot = [0, 90, 180, 270].includes(rawRot) ? rawRot : (((Math.round(rawRot / 90) * 90) % 360) + 360) % 360;
+    const slotRot = cols > 1 ? (((rotSlot ? 90 : 0) + normRot) % 360) : 0;
+    const needSwapSticker = cols > 1 && (slotRot === 90 || slotRot === 270);
+    const stickerWMm = cols > 1 ? (needSwapSticker ? slotHMm : slotWMm) : wMm;
+    const stickerHMm = cols > 1 ? (needSwapSticker ? slotWMm : slotHMm) : hMm;
+    const stickerCfg = (stickerWMm === wMm && stickerHMm === hMm)
+      ? cfg
+      : Object.assign({}, cfg, { widthMm: stickerWMm, heightMm: stickerHMm });
+
     const list = Array.isArray(rowItems) ? rowItems : [rowItems];
     for (let c = 0; c < cols; c++) {
       const x = leftPx + c * (singleW + gapPx);
       const item = list[c];
       if (item) {
-        const sticker = renderTagCanvas(item, cfg, true, c === 0 ? interactiveMeta : null);
-        if (rotSlot) {
-          // Rotate each individual horizontal tag 90° CW into its vertical slot (e.g. 50×25mm -> 25w×50h inside 58mm roll!)
+        const sticker = renderTagCanvas(item, stickerCfg, true, c === 0 ? interactiveMeta : null);
+        if (cols > 1 && slotRot) {
+          // Rotate each individual tag cleanly through ALL 4 angles (0° / 90° / 180° / 270°) inside its physical slot without collapsing 2-Up rows!
+          const dw = needSwapSticker ? drawH : singleW;
+          const dh = needSwapSticker ? singleW : drawH;
           ctx.save();
-          ctx.imageSmoothingEnabled = !(sticker.width === drawH && sticker.height === singleW);
+          ctx.imageSmoothingEnabled = !(sticker.width === dw && sticker.height === dh);
           ctx.translate(x + singleW / 2, topPx + drawH / 2);
-          ctx.rotate(Math.PI / 2);
-          ctx.drawImage(sticker, -drawH / 2, -singleW / 2, drawH, singleW);
+          ctx.rotate((slotRot * Math.PI) / 180);
+          ctx.drawImage(sticker, -dw / 2, -dh / 2, dw, dh);
           ctx.restore();
         } else {
           ctx.save();
@@ -2683,22 +2744,8 @@
         ctx.restore();
       }
     }
-    // In Preview, show physical thermal print-head edge guide if row exceeds head width (e.g. >48mm on 58mm roll) so user sees exact 1:1 head boundary!
-    if (showPreviewGuides) {
-      const rw = Number(cfg.rollWidthMm || 58);
-      const maxHeadPx = rw <= 60 ? 384 : (rw <= 82 ? 576 : 832);
-      if (rowW > maxHeadPx + 2) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(217, 119, 6, 0.85)';
-        ctx.setLineDash([4, 2]);
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(maxHeadPx - 0.5, 0);
-        ctx.lineTo(maxHeadPx - 0.5, rowH);
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
+    const rowRot = cols > 1 ? 0 : normRot;
+    const swap = rowRot === 90 || rowRot === 270;
     if (interactiveMeta) {
       interactiveMeta.leftPx = leftPx;
       interactiveMeta.rightPx = rightPx;
@@ -2707,20 +2754,25 @@
       interactiveMeta.gapPx = gapPx;
       interactiveMeta.singleW = singleW;
       interactiveMeta.singleH = singleH;
+      interactiveMeta.drawH = drawH;
       interactiveMeta.rowW = rowW;
       interactiveMeta.rowH = rowH;
       interactiveMeta.rotateEachTag90 = rotSlot;
+      interactiveMeta.slotRot = slotRot;
+      interactiveMeta.rowRot = rowRot;
+      interactiveMeta.outW = swap ? rowH : rowW;
+      interactiveMeta.outH = swap ? rowW : rowH;
     }
 
-    const ox = Math.round((cfg.offsetXMm || 0) * 8);
-    const oy = Math.round((cfg.offsetYMm || 0) * 8);
-    const rot = Number(cfg.rotation) || 0;
+    // Hardware protocols (TSPL, ZPL, ESC/POS Label) handle Offset X/Y at hardware level (SHIFT / ^LT / ESC K) so negative Offset Y pulls print UP cleanly with ZERO image chopping!
+    const hwOffsetMode = !showPreviewGuides && !!cfg._useHardwareOffset;
+    const ox = hwOffsetMode ? 0 : Math.round((cfg.offsetXMm || 0) * 8);
+    const oy = hwOffsetMode ? 0 : Math.round((cfg.offsetYMm || 0) * 8);
     const mir = !!cfg.mirrorPrint;
-    if (ox === 0 && oy === 0 && rot === 0 && !mir) {
-      return { canvas: base, totalWMm, totalHMm, columns: cols, colGapMm, marginLeftMm, marginRightMm, marginTopMm, marginBottomMm, rotateEachTag90: rotSlot, slotWMm, slotHMm };
+    if (ox === 0 && oy === 0 && rowRot === 0 && !mir) {
+      return { canvas: base, totalWMm, totalHMm, columns: cols, colGapMm, marginLeftMm, marginRightMm, marginTopMm, marginBottomMm, rotateEachTag90: rotSlot, rotation: normRot, slotWMm, slotHMm };
     }
     const out = document.createElement('canvas');
-    const swap = rot === 90 || rot === 270;
     out.width = swap ? rowH : rowW;
     out.height = swap ? rowW : rowH;
     const octx = out.getContext('2d');
@@ -2729,10 +2781,10 @@
     octx.save();
     octx.translate(out.width / 2 + ox, out.height / 2 + oy);
     if (mir) octx.scale(-1, 1);
-    octx.rotate((rot * Math.PI) / 180);
+    if (rowRot) octx.rotate((rowRot * Math.PI) / 180);
     octx.drawImage(base, -rowW / 2, -rowH / 2);
     octx.restore();
-    return { canvas: out, totalWMm: swap ? totalHMm : totalWMm, totalHMm: swap ? totalWMm : totalHMm, columns: cols, colGapMm, marginLeftMm, marginRightMm, marginTopMm, marginBottomMm, rotateEachTag90: rotSlot, slotWMm, slotHMm };
+    return { canvas: out, totalWMm: swap ? totalHMm : totalWMm, totalHMm: swap ? totalWMm : totalHMm, columns: cols, colGapMm, marginLeftMm, marginRightMm, marginTopMm, marginBottomMm, rotateEachTag90: rotSlot, rotation: normRot, slotWMm, slotHMm };
   }
 
   function groupItemsIntoLabelRows(items, cfg) {
@@ -2767,8 +2819,10 @@
     const modeLbl = cfg.columns > 1 ? (cfg.columns + '-Up Side-by-Side') : 'Single';
     try {
       notify('Printing ' + items.length + ' tag(s) (' + cfg.widthMm + '×' + cfg.heightMm + 'mm · ' + proto.toUpperCase() + ')…');
+      const useHwOff = proto === 'tspl' || proto === 'zpl' || proto === 'escpos-label' || proto === 'detong';
+      const renderCfg = useHwOff ? Object.assign({}, cfg, { _useHardwareOffset: true }) : cfg;
       for (let i = 0; i < rows.length; i++) {
-        const rendered = renderTagRowCanvas(rows[i], cfg, false);
+        const rendered = renderTagRowCanvas(rows[i], renderCfg, false);
         const bytes = buildTagProtocolBytes(proto, rendered.canvas, rendered.totalWMm, rendered.totalHMm, cfg, i === rows.length - 1);
         const res = await sendBytesToBluetoothTarget(bytes, tgt.name, tgt.port);
         if (!res?.ok) return { ok: false, error: res?.error || 'Bluetooth tag print failed.' };
@@ -2840,7 +2894,8 @@
       }
       const testedProduct = String(rowSamples[0]?.printName || rowSamples[0]?.product || 'Sample Tag').trim();
       const testedCode = String(rowSamples[0]?.tagCode || '').trim();
-      const rendered = renderTagRowCanvas(rowSamples, Object.assign({}, cfg, { shopShortName: cfg.shopShortName || shopName || 'GOLDLEAF' }), false);
+      const useHwOff = proto === 'tspl' || proto === 'zpl' || proto === 'escpos-label' || proto === 'detong';
+      const rendered = renderTagRowCanvas(rowSamples, Object.assign({}, cfg, { shopShortName: cfg.shopShortName || shopName || 'GOLDLEAF', _useHardwareOffset: useHwOff }), false);
       const bytes = buildTagProtocolBytes(proto, rendered.canvas, rendered.totalWMm, rendered.totalHMm, cfg, true);
       const res = await sendBytesToBluetoothTarget(bytes, tgt.name, tgt.port);
       const rowDesc = cols > 1
