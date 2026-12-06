@@ -3857,7 +3857,7 @@ function pdfBillColumns(item,template,retail,c={}){
 }
 
 function pdfThermalMarkup(model,c,size='80mm'){
-  const is58 = size==='58mm' || c.thermalSize==='2inch';
+  const is58 = size === '58mm';
   const isEstThermal = model.kind==='estimate' || String(model.title||'').toUpperCase().includes('ESTIMATE') || String(model.title||'').toUpperCase().includes('QUOTATION');
   const divider = is58 ? '--------------------------------' : '--------------------------------------------';
   const doubleDivider = is58 ? '================================' : '============================================';
