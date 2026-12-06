@@ -3132,6 +3132,7 @@
   // ======================== 10. UNIFIED RETAIL SETTINGS HUB (8 CATEGORIES · 29 MODULES) ========================
   const RGA_SETTINGS_HUB = [
     ['Shop & App', [
+      ['Fonts, Sizes & Colours', 'Appearance', 'Customize font family, text sizes, boldness, background colour & entire software colours'],
       ['App', 'App & Rules', 'Top Rate Board (24K/22K/Silver/Diamond), limits, printing & auto-lock'],
       ['Printer', 'Printer', 'Live online printers (USB / Wi-Fi / Bluetooth), toggle & roll size'],
       ['Barcode & QR Scanner (USB / BT)', 'Barcode Scanner', 'Connect Bluetooth & USB Barcode / QR Scanners, Phone Camera Lens & Live Test'],
@@ -3458,7 +3459,11 @@
     const active = rgaState.settingsActive || '';
     if (active) {
       let body = '';
-      if (active === 'Format Designer') {
+      if (active === 'Appearance') {
+        body = typeof window.glBuildAppearanceStudioHtml === 'function'
+          ? window.glBuildAppearanceStudioHtml()
+          : '<section class="panel"><p class="muted">Loading Fonts, Sizes &amp; Colours Studio…</p></section>';
+      } else if (active === 'Format Designer') {
         body = typeof window.glBuildPrintFormatDesignerPageHtml === 'function'
           ? window.glBuildPrintFormatDesignerPageHtml()
           : '<section class="panel"><p class="muted">Loading Print &amp; Label Format Designer…</p></section>';
@@ -3664,7 +3669,7 @@
       + '<section class="panel gl-set-hub-bar"><div class="rco-toolbar" style="padding:0;margin:0"><div class="rco-toolbar-left" style="flex:1 1 220px">'
       + '<input type="search" class="rco-search" placeholder="Search all ' + totalCount + ' settings…" value="' + esc(rgaState.settingsSearch || '') + '" oninput="rgaState.settingsSearch=this.value;render()" style="width:100%;max-width:420px;min-width:0">'
       + (q ? '<button type="button" onclick="rgaState.settingsSearch=\'\';render()">Reset</button>' : '')
-      + '</div><div class="rco-toolbar-right gl-set-quick-pills"><button type="button" onclick="rgaLockAppWithPin()">🔒 Lock PIN</button><button type="button" onclick="window.glOpenPrintFormatDesigner&&glOpenPrintFormatDesigner(\'tag\')" style="border-color:#b88728;font-weight:750">🎨 Format Designer</button><button type="button" onclick="rgaOpenSetting(\'PDF Templates\',\'Print & PDF Templates\')">🖨 Print &amp; PDF</button><button type="button" onclick="rgaOpenSetting(\'Login Users\',\'Login Users\')">👥 Users</button>' + (backupEnabled ? '<button type="button" class="primary" onclick="rgaOpenSetting(\'Backup\',\'Backup & Restore (Drive / Local)\')">💾 Backup</button>' : '') + '<button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">🏪 Shop</button><button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP & Security\')">🔐 OTP</button></div></div></section>'
+      + '</div><div class="rco-toolbar-right gl-set-quick-pills"><button type="button" onclick="rgaLockAppWithPin()">🔒 Lock PIN</button><button type="button" onclick="rgaOpenSetting(\'Appearance\',\'Fonts, Sizes & Colours\')" style="border-color:#7b5f24;font-weight:700">🎨 Fonts &amp; Colours</button><button type="button" onclick="window.glOpenPrintFormatDesigner&&glOpenPrintFormatDesigner(\'tag\')" style="border-color:#b88728;font-weight:750">🏷 Format Designer</button><button type="button" onclick="rgaOpenSetting(\'PDF Templates\',\'Print & PDF Templates\')">🖨 Print &amp; PDF</button><button type="button" onclick="rgaOpenSetting(\'Login Users\',\'Login Users\')">👥 Users</button>' + (backupEnabled ? '<button type="button" class="primary" onclick="rgaOpenSetting(\'Backup\',\'Backup & Restore (Drive / Local)\')">💾 Backup</button>' : '') + '<button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">🏪 Shop</button><button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP & Security\')">🔐 OTP</button></div></div></section>'
       + filteredCats.map(([catName, items]) =>
         '<section class="rco-section-card gl-set-hub-cat"><h3>' + esc(catName) + ' <small class="muted">(' + items.length + ')</small></h3>'
         + '<div class="gl-set-hub-grid">'
@@ -3691,6 +3696,7 @@
       }
     }
     rgaNavigation();
+    if (typeof window.glApplySavedAppearance === 'function') window.glApplySavedAppearance();
     return res;
   };
   render();

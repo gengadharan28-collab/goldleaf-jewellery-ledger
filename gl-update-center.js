@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.76';
-  const CURRENT_BUILD = 'goldleaf-shell-v2627';
+  const CURRENT_VERSION = '2.38.77';
+  const CURRENT_BUILD = 'goldleaf-shell-v2628';
   const CURRENT_DATE = '06 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.76',
+      version: '2.38.77',
       date: '06 Dec 2026',
       tag: 'Current',
+      category: 'End-to-End Rate Board Estimation + GST Card Switch + Software Fonts & Colours Studio',
+      title: 'Complete Rate Board Estimation UI, Embedded GST Card Switch & Software-Wide Font / Colour Studio',
+      notes: [
+        'Restyled the entire Estimation / Quotation screen end-to-end in crisp Light-mode Rate Board hierarchy (gold-brown 600 headings + dark-green 700 tabular values across Page Header, Customer Tabs, Step 1/2/3 drawers, Tag/Manual/Multi items, Totals Grid, Balance Due bar & Quotation History).',
+        'Moved the GST ON/OFF toggle switch directly inside the GST (3%) card with a live ON/OFF state badge, eliminating the floating switch above Quotation Notes.',
+        'Added Settings -> Shop & App -> Fonts, Sizes & Colours studio with 1-click showroom presets, 10 font families, screen zoom, label/input/value font sizes & boldness controls, and 9 custom software-wide background/surface/text/accent colour pickers (screen-only so printed Bills, PDFs & Tags stay clean black-on-white).'
+      ]
+    },
+    {
+      version: '2.38.76',
+      date: '06 Dec 2026',
+      tag: 'Previous',
       category: 'Estimation Rate Board Typography',
       title: 'Clear Rate Board-Style Fonts Across Estimation / Quotation',
       notes: [

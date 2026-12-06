@@ -1615,7 +1615,6 @@ function rcQuoteForm(){
     +'<button type="button" class="gl-icon-act danger" data-gl-ico="close" onclick="rcTogglePosDrawer(\'discount\')" title="Save &amp; Close Discount" aria-label="Close Discount">✕</button>'
     +'</div>'
     +'</div>'
-    +'<input name="gstEnabled" type="checkbox" hidden '+(quoteGstOn?'checked':'')+'>'
     +'<input name="gstRate" type="hidden" value="'+quoteGstRate+'">'
 
     // Chit Drawer (inline right inside Section 3!)
@@ -1691,7 +1690,7 @@ function rcQuoteForm(){
     +'<div class="rc-totals rc-v2c-totals">'
     +'<div><span class="rc-tk">Old Exchange</span><b id="rcOldGold" class="rc-tv-amber">'+(oldGoldCredit>0?'− '+rateMoney(oldGoldCredit):'₹ 0.00')+'</b></div>'
     +'<div><span class="rc-tk">Items Subtotal</span><b id="rcSubtotal">'+rateMoney(quoteSubtotal)+'</b></div>'
-    +'<div><span class="rc-tk">GST ('+quoteGstRate+'%)</span><b id="rcGST">'+rateMoney(quoteGst)+'</b></div>'
+    +'<div id="rcGstTotalCard" class="rc-gst-total-card'+(quoteGstOn?' is-gst-on':'')+'"><div class="rc-gst-card-top"><span class="rc-tk">GST ('+quoteGstRate+'%)</span><label class="rc-gst-card-sw-wrap" onclick="event.stopPropagation()" title="Toggle GST ON / OFF"><input name="gstEnabled" class="rc-gst-card-sw" type="checkbox" role="switch" aria-label="Toggle GST ON or OFF" '+(quoteGstOn?'checked':'')+' onchange="rcRecalc()"><small id="rcGstCardState" class="rc-gst-card-state">'+(quoteGstOn?'ON':'OFF')+'</small></label></div><b id="rcGST" class="'+(quoteGstOn?'rc-tv-em':'')+'">'+rateMoney(quoteGst)+'</b></div>'
     +'<div><span class="rc-tk">Purchase Value</span><b id="rcPurchaseVal">'+rateMoney(quotePurchaseValue)+'</b></div>'
     +'<div><span class="rc-tk">Discount</span><b id="rcDiscount">'+rateMoney(quoteDiscount)+'</b></div>'
     +'<div id="rcSalesReturnWrap" class="'+(quoteSalesReturnAmt>0?'':'hidden')+'"><span class="rc-tk">Sales Return</span><b id="rcSalesReturnVal" class="rc-tv-teal">'+(quoteSalesReturnAmt>0?'− '+rateMoney(quoteSalesReturnAmt):'₹ 0.00')+'</b></div>'
@@ -1786,7 +1785,7 @@ function rcEstimateHistory(){
     +'<button type="button" class="gl-icon-act danger rc-history-delete" data-gl-ico="del" title="Delete Quotation" aria-label="Delete Quotation" onclick="rcDeleteEstimate(\''+esc(q.id)+'\')">🗑️</button>'
     +'</div>'
   ]);
-  if(rows.length)rows.push(['TOTAL · '+all.length,'','',all.reduce((s,q)=>s+(q.items?.length||0),0)+' pcs',rateMoney(all.reduce((s,q)=>s+n(q.amount),0)),'','']);
+  if(rows.length)rows.push(['<span class="rc-hist-tot-lbl">TOTAL · '+all.length+'</span>','','','<b>'+all.reduce((s,q)=>s+(q.items?.length||0),0)+' pcs</b>','<b class="rc-hist-tot-amt">'+rateMoney(all.reduce((s,q)=>s+n(q.amount),0))+'</b>','','']);
   return rows.length?'<div class="rb-total-history">'+table(['Quote #','Date','Customer','Items','Amount','Status','Actions'],rows)+'</div>':'<p class="muted">Saved estimations and quotations will appear here.</p>';
 }
 
@@ -3232,7 +3231,14 @@ function rcRecalc(){
   const elAdjDisc = document.getElementById('rcAdjDiscountVal');
   if(elAdjDisc) elAdjDisc.textContent = rateMoney(bill.discount);
   const elGST = document.getElementById('rcGST');
-  if(elGST) elGST.textContent = rateMoney(bill.gstAmount);
+  if(elGST){
+    elGST.textContent = rateMoney(bill.gstAmount);
+    elGST.classList.toggle('rc-tv-em', gstOn && bill.gstAmount > 0);
+  }
+  const elGstCard = document.getElementById('rcGstTotalCard');
+  if(elGstCard) elGstCard.classList.toggle('is-gst-on', gstOn);
+  const elGstState = document.getElementById('rcGstCardState');
+  if(elGstState) elGstState.textContent = gstOn ? 'ON' : 'OFF';
   const elPurchValSummary = document.getElementById('rcPurchaseVal');
   if(elPurchValSummary) elPurchValSummary.textContent = rateMoney(bill.saleWithGST);
   const elGold = document.getElementById('rcOldGold');
