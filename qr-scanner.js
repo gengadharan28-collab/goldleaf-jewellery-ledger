@@ -266,7 +266,7 @@
       };
       try {
         window.GoldleafScanner.scan('__glNativeScanCb');
-        return;
+        return Promise.resolve(true);
       } catch (_) {}
     }
 
@@ -362,6 +362,7 @@
 
     bindControls(handleSuccess);
     startBestRearCamera(myToken, handleSuccess);
+    return Promise.resolve(true);
   };
 
   function updateStatus(text, locked){

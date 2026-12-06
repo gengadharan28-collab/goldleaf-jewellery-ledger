@@ -1,13 +1,14 @@
 {
-  "version": "2.38.40",
-  "build": "goldleaf-shell-v2590",
+  "version": "2.38.41",
+  "build": "goldleaf-shell-v2591",
   "releasedAt": "2026-12-06",
   "apkVersionCode": 6,
   "apkVersion": "2.38.33",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33",
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33",
-  "title": "Compact Side-by-Side Tag Studio, Pixel-Exact Free Drag, Named Presets, Goldleaf QR Scanner + USB/BT Hardware Scanner & Zero-Scroll Update Modal",
+  "title": "1-Click Direct Update + Compact Side-by-Side Tag Studio, Named Presets & Goldleaf QR / USB+BT Scanner",
   "highlights": [
+    "1-Click Direct Update: Clicking the top-bar Update pill now installs the latest Goldleaf ERP build immediately without an extra confirmation modal.",
     "Redesigned Tag / Barcode Label Designer into an ultra-compact single-screen side-by-side studio (4 tidy tabs right beside the Live Preview) with zero horizontal overflow on Remove, Reset & Font controls, proportional 25x50mm vertical tag scaling, smart Single->Double auto-split, 1-click Header Line toggle, and Named Cloud Presets inside the Label & Jewellery Presets dropdown.",
     "Fixed Bidirectional Free Drag <-> Grid Lock so switching Auto -> Free Drag and Free Drag -> Locked keeps 100% pixel-identical layout with zero shift or double font scaling.",
     "Upgraded QR / Barcode Scanner UI to Goldleaf Royal Gold & Emerald theme (removed Google 4-color corners and video play/pause overlay), suppressed the 'Available Stock Tags' dropdown on scan inputs, and added full USB + Bluetooth Hardware Barcode/QR Scanner setup & live tester in Settings -> Barcode & QR Scanner.",

@@ -835,8 +835,9 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     : (d.preset || '50x25');
   const dragUnlocked = !!(d.freeLayout && window._glTagInteractiveMeta?.dragUnlocked !== false);
   const headerLineOn = (d.headerStyle || 'line') !== 'none';
-  const widthLabel = cols > 1 ? ('1 Tag W (mm) ×' + cols) : 'Tag Width (mm)';
-  const heightLabel = cols > 1 ? '1 Tag H (mm)' : 'Tag Height (mm)';
+  const widthLabel = cols > 1 ? ('Row W (mm) ÷' + cols) : 'Tag Width (mm)';
+  const heightLabel = 'Row Height (mm)';
+  const displayRowW = cols > 1 ? Number((Number(d.widthMm || 24) * cols + cGap * (cols - 1)).toFixed(1)) : Number(d.widthMm || 50);
 
   const tagBodyHtml = '<div class="gl-td-grid">'
     + '<div class="gl-td-left-col">'
@@ -880,7 +881,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<label class="gl-td-f"><span>Tag Shape / Tail</span><select id="glTdLayout" onchange="glTagDesignerUpdate(\'layout\',this.value)"><option value="auto" ' + (d.layout === 'auto' ? 'selected' : '') + '>Auto Detect</option><option value="standard" ' + (d.layout === 'standard' ? 'selected' : '') + '>Standard Sticker</option><option value="dumbbell" ' + (d.layout === 'dumbbell' ? 'selected' : '') + '>💍 Rat-Tail / Fold</option></select></label>'
     + '</div>'
     + '<div class="gl-td-row-3">'
-    + '<label class="gl-td-f"><span id="glTdWLbl">' + widthLabel + '</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'widthMm\',-1,true)">−</button><input id="glTdW" type="number" min="15" max="100" step="0.5" value="' + esc(d.widthMm) + '" oninput="glTagDesignerUpdate(\'widthMm\',this.value,true)"><button type="button" onclick="glTagDesignerNudge(\'widthMm\',1,true)">+</button></div></label>'
+    + '<label class="gl-td-f"><span id="glTdWLbl">' + widthLabel + '</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudgeRowW(-1)">−</button><input id="glTdW" type="number" min="15" max="110" step="0.5" value="' + esc(displayRowW) + '" oninput="glTagDesignerSetRowWidth(this.value)"><button type="button" onclick="glTagDesignerNudgeRowW(1)">+</button></div></label>'
     + '<label class="gl-td-f"><span id="glTdHLbl">' + heightLabel + '</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'heightMm\',-1,true)">−</button><input id="glTdH" type="number" min="10" max="100" step="0.5" value="' + esc(d.heightMm) + '" oninput="glTagDesignerUpdate(\'heightMm\',this.value,true)"><button type="button" onclick="glTagDesignerNudge(\'heightMm\',1,true)">+</button></div></label>'
     + '<label class="gl-td-f"><span>Roll Width (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'rollWidthMm\',-1)">−</button><input id="glTdRollW" type="number" min="20" max="110" step="1" value="' + esc(rollW) + '" oninput="glTagDesignerUpdate(\'rollWidthMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'rollWidthMm\',1)">+</button></div></label>'
     + '</div>'
@@ -1342,9 +1343,9 @@ window.glBuildPrintFormatDesignerPageHtml = function () {
     + '.gl-td-flex-row > select{flex:1 1 0!important;min-width:0!important;width:0!important;max-width:100%!important;min-height:26px!important;height:26px!important;padding:1px 6px!important;border-radius:6px!important;border:1px solid #d6cfc0!important;font-size:10.6px!important;overflow:hidden;text-overflow:ellipsis}'
     + '.gl-td-mini-danger{min-height:26px;height:26px;padding:0 7px;font-size:10.2px;border-radius:6px;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;font-weight:800;cursor:pointer;white-space:nowrap;flex:0 0 auto}'
     + '.gl-td-mini-brand{min-height:26px;height:26px;padding:0 7px;font-size:10.2px;border-radius:6px;border:1px solid #0f4c32;background:#ecfdf5;color:#0f4c32;font-weight:800;cursor:pointer;white-space:nowrap;flex:0 0 auto}'
-    + '.gl-td-xy-row{display:flex;align-items:center;gap:3.5px;margin-bottom:4px;min-width:0;max-width:100%;flex-wrap:nowrap}'
-    + '.gl-td-xy-row > label{display:inline-flex;align-items:center;gap:2px;font-size:9.8px;font-weight:800;color:var(--muted,#5c6962);flex:0 0 auto;margin:0}'
-    + '.gl-td-xy-row > label > input{width:42px!important;min-height:24px!important;height:24px!important;padding:1px 3px!important;border-radius:5px!important;border:1px solid #d6cfc0!important;font-size:10.2px!important;text-align:center}'
+    + '.gl-td-xy-row{display:flex;align-items:center;gap:3px;margin-bottom:4px;min-width:0;max-width:100%;flex-wrap:wrap}'
+    + '.gl-td-xy-row > label{display:inline-flex;align-items:center;gap:2px;font-size:9.6px;font-weight:800;color:var(--muted,#5c6962);flex:0 0 auto;margin:0}'
+    + '.gl-td-xy-row > label > input{width:36px!important;min-height:23px!important;height:23px!important;padding:1px 2px!important;border-radius:5px!important;border:1px solid #d6cfc0!important;font-size:10px!important;text-align:center}'
     + '.gl-td-zoom-row{display:flex;align-items:center;gap:4px;margin-top:5px;padding:4px 6px;border-radius:7px;background:var(--white,#fff);border:1px solid var(--line,#ddd4c3);min-width:0;max-width:100%}'
     + 'html[data-theme="dark"] .gl-td-zoom-row{background:#0f1814;border-color:#2d3d35}'
     + '.gl-td-chk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:4px}'
@@ -1489,6 +1490,32 @@ window.glTagDesignerScanBluetooth = async function () {
   const wrap = document.getElementById('glTdPrinterBarWrap');
   if (wrap) wrap.innerHTML = window.glBuildTagDesignerPrinterBarHtml();
 };
+window.glTagDesignerGetDisplayRowW = function (d) {
+  const cols = [1, 2, 3].includes(Number(d?.columns)) ? Number(d.columns) : 1;
+  const gap = cols > 1 ? Number(d?.columnGapMm ?? 2) : 0;
+  return cols > 1 ? Number((Number(d?.widthMm || 24) * cols + gap * (cols - 1)).toFixed(1)) : Number(d?.widthMm || 50);
+};
+window.glTagDesignerSetRowWidth = function (rowVal) {
+  const d = window._glTagDesignerDraft || {};
+  const cols = [1, 2, 3].includes(Number(d.columns)) ? Number(d.columns) : 1;
+  const gap = cols > 1 ? Number(d.columnGapMm ?? 2) : 0;
+  const totalW = Math.max(15, Math.min(110, Number(rowVal) || 50));
+  d.widthMm = cols > 1
+    ? Math.max(12, Math.min(100, Math.round(((totalW - gap * (cols - 1)) / cols) * 10) / 10))
+    : Math.max(12, Math.min(100, totalW));
+  d.preset = 'custom';
+  d.savedProfileName = '';
+  window._glTagDesignerDraft = d;
+  const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = 'custom';
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerNudgeRowW = function (delta) {
+  const d = window._glTagDesignerDraft || {};
+  const curRow = window.glTagDesignerGetDisplayRowW(d);
+  const nextRow = Math.max(15, Math.min(110, Number((curRow + delta).toFixed(1))));
+  const wEl = document.getElementById('glTdW'); if (wEl) wEl.value = nextRow;
+  window.glTagDesignerSetRowWidth(nextRow);
+};
 window.glTagDesignerSetCols = function (n, btnEl) {
   const d = window._glTagDesignerDraft || {};
   const prevCols = [1, 2, 3].includes(Number(d.columns)) ? Number(d.columns) : 1;
@@ -1500,45 +1527,31 @@ window.glTagDesignerSetCols = function (n, btnEl) {
   const prevH = Number(d.heightMm) || 25;
   const prevGap = prevCols > 1 ? Number(d.columnGapMm ?? 2) : 0;
   const nextGap = nextCols > 1 ? Number(d.columnGapMm ?? 2) : 0;
-  const maxAvail = Math.max(15, rollW - ml - mr - nextGap * (nextCols - 1));
+  const maxAvail = Math.max(15, rollW - ml - mr);
 
   if (prevCols !== nextCols) {
-    if (prevCols === 1 && nextCols > 1) {
-      // Smart Auto-Split: if user set 50x25 OR 25x50 on Single and taps Double/Triple, split cleanly into equal side-by-side tags!
-      let rowSpan = prevW;
-      let targetH = prevH;
-      if (prevH >= prevW * 1.6 && prevH >= 32 && prevW <= 35) {
-        // User entered tall dimensions like 25 x 50 mm -> split the 50mm span across columns & use 25mm as tag height!
-        rowSpan = prevH;
-        targetH = prevW;
-      }
-      const splitW = Math.floor(((rowSpan - nextGap * (nextCols - 1)) / nextCols) * 2) / 2;
-      const fitRollW = Math.floor((maxAvail / nextCols) * 2) / 2;
-      d.widthMm = Math.max(15, Math.min(fitRollW, splitW >= 15 ? splitW : fitRollW));
-      d.heightMm = Math.max(10, Math.min(100, targetH));
-      d.preset = (nextCols === 2 && d.widthMm === 25 && d.heightMm === 15) ? '25x15_2up' : 'custom';
-    } else if (prevCols > 1 && nextCols === 1) {
-      // Combine back cleanly to full row width when returning to Single (1/Row)
-      const combined = Math.min(100, Math.round((prevW * prevCols + prevGap * (prevCols - 1)) * 2) / 2);
-      d.widthMm = Math.max(15, combined);
-      d.preset = (d.widthMm === 50 && d.heightMm === 25) ? '50x25' : 'custom';
-    } else {
-      // 2-Up <-> 3-Up split across current row span
-      const rowSpan = prevW * prevCols + prevGap * (prevCols - 1);
-      const splitW = Math.floor(((rowSpan - nextGap * (nextCols - 1)) / nextCols) * 2) / 2;
-      const fitRollW = Math.floor((maxAvail / nextCols) * 2) / 2;
-      d.widthMm = Math.max(15, Math.min(fitRollW, splitW >= 15 ? splitW : fitRollW));
-      d.preset = 'custom';
+    // Keep the user's Total Row Width intact and divide evenly across 1, 2, or 3 tags!
+    let rowSpan = prevCols > 1 ? (prevW * prevCols + prevGap * (prevCols - 1)) : prevW;
+    let targetH = prevH;
+    if (prevCols === 1 && nextCols > 1 && prevH >= prevW * 1.6 && prevH >= 32 && prevW <= 35) {
+      rowSpan = prevH;
+      targetH = prevW;
     }
+    const clampedRow = Math.min(maxAvail, Math.max(15, rowSpan));
+    d.widthMm = nextCols > 1
+      ? Math.max(12, Math.round(((clampedRow - nextGap * (nextCols - 1)) / nextCols) * 10) / 10)
+      : Math.max(12, Math.min(100, Math.round(clampedRow * 10) / 10));
+    d.heightMm = Math.max(10, Math.min(100, targetH));
+    d.preset = (nextCols === 2 && Math.abs(d.widthMm - 25) < 0.2 && d.heightMm === 15) ? '25x15_2up' : 'custom';
   }
   d.columns = nextCols;
   if (d.columns > 1 && d.codeType === 'none') d.codeType = 'qr';
   window._glTagDesignerDraft = d;
   document.querySelectorAll('[data-pill-group="columns"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', Number(b.dataset.cols) === d.columns));
-  const wEl = document.getElementById('glTdW'); if (wEl) wEl.value = d.widthMm;
+  const wEl = document.getElementById('glTdW'); if (wEl) wEl.value = window.glTagDesignerGetDisplayRowW(d);
   const hEl = document.getElementById('glTdH'); if (hEl) hEl.value = d.heightMm;
-  const wl = document.getElementById('glTdWLbl'); if (wl) wl.textContent = d.columns > 1 ? ('1 Tag W (mm) ×' + d.columns) : 'Tag Width (mm)';
-  const hl = document.getElementById('glTdHLbl'); if (hl) hl.textContent = d.columns > 1 ? '1 Tag H (mm)' : 'Tag Height (mm)';
+  const wl = document.getElementById('glTdWLbl'); if (wl) wl.textContent = d.columns > 1 ? ('Row W (mm) ÷' + d.columns) : 'Tag Width (mm)';
+  const hl = document.getElementById('glTdHLbl'); if (hl) hl.textContent = 'Row Height (mm)';
   const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = d.preset || 'custom';
   const sfWrap = document.getElementById('glTdSingleFillWrap'); if (sfWrap) sfWrap.style.display = d.columns > 1 ? 'block' : 'none';
   const sfLbl = document.getElementById('glTdSingleFillLbl'); if (sfLbl) sfLbl.textContent = 'Single tag fills ' + d.columns + ' copies side-by-side';
@@ -1563,7 +1576,7 @@ window.glTagDesignerAutoFitRoll = function () {
   d.widthMm = fitSingle;
   d.preset = 'custom';
   window._glTagDesignerDraft = d;
-  const wEl = document.getElementById('glTdW'); if (wEl) wEl.value = fitSingle;
+  const wEl = document.getElementById('glTdW'); if (wEl) wEl.value = window.glTagDesignerGetDisplayRowW(d);
   const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = 'custom';
   window.glTagDesignerRenderPreview();
 };
@@ -2373,10 +2386,10 @@ window.glTagDesignerPresetChanged = function (preset) {
   }
   window._glTagDesignerDraft = d;
   document.querySelectorAll('[data-pill-group="columns"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', Number(b.dataset.cols) === (d.columns || 1)));
-  const wEl = document.getElementById('glTdW'); if (wEl) wEl.value = d.widthMm;
+  const wEl = document.getElementById('glTdW'); if (wEl) wEl.value = window.glTagDesignerGetDisplayRowW(d);
   const hEl = document.getElementById('glTdH'); if (hEl) hEl.value = d.heightMm;
-  const wl = document.getElementById('glTdWLbl'); if (wl) wl.textContent = (d.columns || 1) > 1 ? ('1 Tag W (mm) ×' + d.columns) : 'Tag Width (mm)';
-  const hl = document.getElementById('glTdHLbl'); if (hl) hl.textContent = (d.columns || 1) > 1 ? '1 Tag H (mm)' : 'Tag Height (mm)';
+  const wl = document.getElementById('glTdWLbl'); if (wl) wl.textContent = (d.columns || 1) > 1 ? ('Row W (mm) ÷' + d.columns) : 'Tag Width (mm)';
+  const hl = document.getElementById('glTdHLbl'); if (hl) hl.textContent = 'Row Height (mm)';
   const gEl = document.getElementById('glTdColGap'); if (gEl) gEl.value = d.columnGapMm ?? 2;
   const lEl = document.getElementById('glTdLayout'); if (lEl) lEl.value = d.layout || 'auto';
   const sfWrap = document.getElementById('glTdSingleFillWrap'); if (sfWrap) sfWrap.style.display = (d.columns || 1) > 1 ? 'block' : 'none';

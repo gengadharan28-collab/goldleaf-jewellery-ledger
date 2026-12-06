@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.40';
-  const CURRENT_BUILD = 'goldleaf-shell-v2590';
+  const CURRENT_VERSION = '2.38.41';
+  const CURRENT_BUILD = 'goldleaf-shell-v2591';
   const CURRENT_DATE = '06 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33';
 
@@ -59,9 +59,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.40',
+      version: '2.38.41',
       date: '06 Dec 2026',
       tag: 'Current',
+      category: '1-Click Direct Update & Tag Studio Polish',
+      title: '1-Click Direct Header Update + Zero-Overflow Tag Studio Inspector + Zero Console Errors on Scanner',
+      notes: [
+        'Clicking the top-bar "⚡ Update" button now applies the latest Goldleaf ERP build directly in 1 click (no extra confirmation popup step needed).',
+        'Fixed the Bold (B) button wrap inside Tag Designer Field Inspector so every single control stays 100% inside the card on all screen widths.',
+        'Hardened QR Scanner promise return so opening the scanner without a webcam produces zero console errors.'
+      ]
+    },
+    {
+      version: '2.38.40',
+      date: '06 Dec 2026',
+      tag: 'Released',
       category: 'Compact Tag Studio & UI Polish',
       title: 'Compact Side-by-Side Tag Studio, Pixel-Exact Free Drag, Zero-Scroll Update Modal & Header Profile Fix',
       notes: [

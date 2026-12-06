@@ -475,7 +475,7 @@
     const dev = (fallbackDev && typeof fallbackDev === 'object') ? fallbackDev : {};
     const preset = String(src.preset || dev.tagSizePreset || base.preset);
     const pObj = TAG_LABEL_PRESETS.find(x => x.id === preset);
-    const wMm = Math.max(15, Math.min(100, Number(src.widthMm ?? (pObj ? pObj.w : dev.tagWidthMm)) || base.widthMm));
+    const wMm = Math.max(12, Math.min(100, Number(src.widthMm ?? (pObj ? pObj.w : dev.tagWidthMm)) || base.widthMm));
     const hMm = Math.max(10, Math.min(100, Number(src.heightMm ?? (pObj ? pObj.h : dev.tagHeightMm)) || base.heightMm));
     const validProtos = ['auto', 'detong', 'tspl', 'escpos-label', 'cpcl', 'zpl', 'escpos'];
     const rawProto = String(src.protocol || dev.btProtocol || 'auto').toLowerCase();
