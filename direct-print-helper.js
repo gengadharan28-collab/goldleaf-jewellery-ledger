@@ -413,6 +413,7 @@
     }
   }
   const TAG_LABEL_PRESETS = [
+    { id: '25x15_2up_qr_jewel', label: '⭐ 25×15 mm · 2/Row (58mm · Left QR + Tag/GW/NW/HUID)', w: 25, h: 15, layout: 'standard', columns: 2, colGap: 2, rollW: 58, rotateEachTag90: false, fit100: true, codeType: 'qr', codePos: 'left', tagCodePos: 'above-product', headerStyle: 'none', boldAll: true, fontFamily: 'Arial, Helvetica, sans-serif', fields: { shopName: false, tagCode: true, product: false, metalPurity: false, grossWeight: true, netWeight: true, lessWeight: false, wastage: false, makingCharge: false, size: false, pieces: false, huid: true, rate: false, totalAmount: false, tagDate: false, location: false, model: false } },
     { id: '50x25', label: '50 × 25 mm · Single (1/row · 58mm roll)', w: 50, h: 25, layout: 'standard', columns: 1, colGap: 2, rollW: 58, rotateEachTag90: false },
     { id: '50x25_2up_58', label: '50×25 mm · 2 Tags ↻90° (2/row · 58mm)', w: 50, h: 25, layout: 'standard', columns: 2, colGap: 2, rollW: 58, rotateEachTag90: true },
     { id: '25x50_2up', label: '25×50 mm · 2 Tags Vertical (2/row · 58mm)', w: 25, h: 50, layout: 'standard', columns: 2, colGap: 2, rollW: 58, rotateEachTag90: false },
@@ -536,14 +537,14 @@
     };
   }
   const TAG_FONT_FAMILIES = [
-    { id: 'Arial, Helvetica, sans-serif', label: 'Thermal Sans (Universal Zebra / TSC Tag)' },
-    { id: '"Arial Narrow", "Bahnschrift Condensed", Arial, sans-serif', label: 'Barcode Condensed (Compact Jewellery Tag)' },
-    { id: 'Tahoma, "Segoe UI", sans-serif', label: 'Compact Tag Sans (203-DPI Small Label)' },
-    { id: 'Consolas, "Lucida Console", monospace', label: 'Thermal Mono Font A (POS / Tabular Weights)' },
-    { id: '"Lucida Console", Consolas, monospace', label: 'Thermal Mono Font B (Compact Barcode Mono)' },
-    { id: '"Segoe UI", Arial, sans-serif', label: 'Clean Modern Thermal (WePrint / Seznik)' },
-    { id: '"Bahnschrift", "Calibri", Arial, sans-serif', label: 'DIN Barcode Sans (Crisp Uniform Stroke)' },
-    { id: 'Verdana, Geneva, sans-serif', label: 'Wide Clear Thermal (High-Legibility Weights)' }
+    { id: 'Arial, Helvetica, sans-serif', label: 'Arial (Thermal Sans · Universal Tag)' },
+    { id: '"Arial Narrow", "Bahnschrift Condensed", Arial, sans-serif', label: 'Arial Narrow (Barcode Condensed)' },
+    { id: 'Tahoma, "Segoe UI", sans-serif', label: 'Tahoma (Compact Tag Sans · 203-DPI)' },
+    { id: 'Consolas, "Lucida Console", monospace', label: 'Consolas (Thermal Mono A · Weights)' },
+    { id: '"Lucida Console", Consolas, monospace', label: 'Lucida Console (Thermal Mono B)' },
+    { id: '"Segoe UI", Arial, sans-serif', label: 'Segoe UI (Clean Modern · Seznik)' },
+    { id: '"Bahnschrift", "Calibri", Arial, sans-serif', label: 'Bahnschrift (DIN Barcode Sans)' },
+    { id: 'Verdana, Geneva, sans-serif', label: 'Verdana (Wide Clear · High-Legibility)' }
   ];
   function sanitizeTagLabelConfig(raw, fallbackDev) {
     const base = defaultTagLabelConfig();

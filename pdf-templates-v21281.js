@@ -873,6 +873,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + [[58, '58mm'], [80, '80mm'], [104, '104mm']].map(([rw, lbl]) =>
         '<button type="button" data-rw="' + rw + '" class="gl-td-pill ' + (Math.round(rollW) === rw ? 'is-on' : '') + '" onclick="glTagDesignerSetRollWidth(' + rw + ',this)">' + lbl + '</button>'
       ).join('')
+    + '<button type="button" class="gl-td-pill ' + (d.preset === '25x15_2up_qr_jewel' ? 'is-on' : '') + '" style="border-color:#d4af37;font-weight:800" onclick="glTagDesignerPresetChanged(\'25x15_2up_qr_jewel\')" title="Apply 58mm 2-Up 25×15mm Left QR + Tag Code / GW / NW / HUID">⭐ 25×15 2-Up</button>'
     + '</div>'
     + '</div>'
     + '<div class="gl-td-row">'
@@ -1118,37 +1119,19 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<canvas id="glTagDesignerCanvas" style="touch-action:none;cursor:' + (dragUnlocked ? 'grab' : 'pointer') + '"></canvas>'
     + '<div id="glTagDesignerMeta" class="muted" style="font-size:10px;font-weight:750;line-height:1.2"></div>'
     + '</div>'
-    // Single-line 1-Click Fit 100% (1mm) + Gap Calibrate + Auto-Align + Multi-Select Quick Bar
-    + '<div class="gl-td-pills" style="margin-top:5px;gap:3px">'
-    + '<button type="button" id="glTdFit100Btn" class="gl-td-pill ' + (d.fit100 ? 'is-on' : '') + '" onclick="glTagDesignerFit100()" title="Fill entire tag end-to-end with 1mm margin & 1:1 exact print head fit" style="border-color:#0f4c32;font-weight:800">⚡ Fit 100% (1mm)</button>'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerCalibrate()" title="Calibrate physical gap sensor so print never straddles between top & bottom labels">📐 Gap Cal</button>'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoAlignNeat(\'left\')" title="Auto-Align All Left">✨ L</button>'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoAlignNeat(\'center\')" title="Auto-Align All Center">✨ C</button>'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoAlignNeat(\'right\')" title="Auto-Align All Right">✨ R</button>'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerSnapAboveProduct()" title="Place Tag Code directly above Product">📎 Tag↑</button>'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerSelectAll()" title="Select All Fields">☑ All</button>'
-    + '<button type="button" id="glTdWrapQuickBtn" class="gl-td-pill ' + (d.wrapText ? 'is-on' : '') + '" onclick="glTagDesignerPillToggle(\'wrapText\',this)" title="Toggle Wrap Long Text vs Single Line">' + (d.wrapText ? '↩ Wrap' : '━ 1-Line') + '</button>'
+    // Always-visible Full Live Selected Field + Real Font Name + Exact Size (pt) Readout Bar (NEVER truncated or hidden below fold!)
+    + '<div id="glTdSelectedLiveBar" style="margin-top:5px;padding:4px 7px;border-radius:7px;background:#ecfdf5;border:1.5px solid #0f4c32;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:10.6px;font-weight:800;color:#0f4c32">'
+    + '<span id="glTdLiveFieldName" style="color:#92400e">👆 Tap any text</span>'
+    + '<span style="opacity:.45">·</span>'
+    + '<span id="glTdLiveFontName" style="color:#0f4c32">🔤 Font: Arial</span>'
+    + '<span style="opacity:.45">·</span>'
+    + '<span id="glTdLiveFontSize" style="color:#0f4c32">📏 6.0 pt</span>'
     + '</div>'
-    // Direct 1-Click QR Code Size Bar (always visible right below Live Preview!)
-    + '<div class="gl-td-zoom-row" style="margin-top:4px;background:rgba(15,76,50,.06);border-color:rgba(15,76,50,.28)">'
-    + '<span style="font-size:10.2px;font-weight:800;color:#0f4c32;white-space:nowrap">▣ QR Size</span>'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerNudgeQrSize(-10)" title="Decrease ONLY QR code size">−</button>'
-    + '<input id="glTdCodeSzRange" data-gl-qr-attached="1" type="range" min="50" max="180" step="5" value="' + esc(d.codeScale || 100) + '" style="flex:1 1 60px;min-width:50px" oninput="glTagDesignerSetQrSize(this.value)">'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerNudgeQrSize(10)" title="Increase ONLY QR code size">+</button>'
-    + '<button type="button" class="gl-td-pill" id="glTdCodeSzVal" onclick="glTagDesignerSetQrSize(100)" title="Reset QR Size to 100%">' + esc(d.codeScale || 100) + '%</button>'
-    + '</div>'
-    // Strictly Zero-Overflow Compact Field Inspector
+    // Strictly Zero-Overflow Compact Field Inspector (Font Name + Exact pt Input AT THE VERY TOP right under Preview!)
     + '<div id="glTdFreeInspector" class="gl-td-inspector">'
-    + '<div class="gl-td-inline-bar" style="margin-bottom:4px">'
-    + '<span id="glTdSelDimBadge" style="font-size:9.8px;font-weight:800;padding:1px 5px;border-radius:5px;background:#fef3c7;color:#92400e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:56%">Tap any field</span>'
-    + '<span id="glTdActiveFontBadge" style="font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:5px;background:#ecfdf5;color:#0f4c32;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:42%">Thermal Sans</span>'
-    + '</div>'
-    + '<div id="glTdMultiChips" class="gl-td-pills" style="margin-bottom:4px;gap:3px"></div>'
-    // Strictly Contained Element Row (Select + Remove + Reset — NEVER overflows!)
-    + '<div class="gl-td-flex-row">'
-    + '<select id="glTdFreeElSel" onchange="glTagDesignerSelectEl(this.value)"></select>'
-    + '<button type="button" onclick="glTagDesignerRemoveSelected()" class="gl-td-mini-danger" title="Remove selected field(s)">🗑 Del</button>'
-    + '<button type="button" onclick="glTagDesignerResetFreePos()" class="gl-td-pill" title="Reset to clean Auto layout">↺ Auto</button>'
+    + '<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:4px">'
+    + '<span id="glTdSelDimBadge" style="font-size:10px;font-weight:800;padding:1.5px 6px;border-radius:5px;background:#fef3c7;color:#92400e;white-space:nowrap">Tap any field</span>'
+    + '<span id="glTdActiveFontBadge" style="font-size:10px;font-weight:800;padding:1.5px 6px;border-radius:5px;background:#ecfdf5;color:#0f4c32;white-space:nowrap">🔤 Font: Arial</span>'
     + '</div>'
     // Strictly Contained Font Row (Select + Apply to All — NEVER overflows!)
     + '<div class="gl-td-flex-row">'
@@ -1167,13 +1150,20 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<button type="button" class="gl-td-mini-brand" id="glTdPtAllBtn" onclick="glTagDesignerApplyPtToAll()" title="Apply this exact font size (pt) uniformly to ALL text fields on the label" style="min-height:23px;height:23px;padding:0 6px;font-size:9.8px">→ All</button>'
     + '<span id="glTdElPtReadout" style="font-size:9.6px;font-weight:800;color:#0f4c32;margin-left:auto;white-space:nowrap">5.0 pt</span>'
     + '</div>'
+    + '<div id="glTdMultiChips" class="gl-td-pills" style="margin-bottom:4px;gap:3px"></div>'
+    // Strictly Contained Element Row (Select + Remove + Reset — NEVER overflows!)
+    + '<div class="gl-td-flex-row">'
+    + '<select id="glTdFreeElSel" onchange="glTagDesignerSelectEl(this.value)"></select>'
+    + '<button type="button" onclick="glTagDesignerRemoveSelected()" class="gl-td-mini-danger" title="Remove selected field(s)">🗑 Del</button>'
+    + '<button type="button" onclick="glTagDesignerResetFreePos()" class="gl-td-pill" title="Reset to clean Auto layout">↺ Auto</button>'
+    + '</div>'
     // Single-line Compact X / Y / Size + A- / Slider / A+ / Bold
     + '<div class="gl-td-xy-row">'
     + '<label><span>X</span><input id="glTdElXmm" data-gl-qr-attached="1" type="number" step="0.5" min="0" max="100" value="1.5" oninput="glTagDesignerSetElXY(\'x\',this.value)"></label>'
     + '<label><span>Y</span><input id="glTdElYmm" data-gl-qr-attached="1" type="number" step="0.5" min="0" max="100" value="1.0" oninput="glTagDesignerSetElXY(\'y\',this.value)"></label>'
     + '<label><span>%</span><input id="glTdElSizeNum" data-gl-qr-attached="1" type="number" step="5" min="50" max="220" value="100" oninput="glTagDesignerSetElSize(this.value)"></label>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerScaleEl(-10)">A−</button>'
-    + '<input id="glTdElSizeSlider" data-gl-qr-attached="1" type="range" min="50" max="220" step="5" value="100" style="flex:1 1 36px;min-width:34px" oninput="glTagDesignerSetElSize(this.value)">'
+    + '<input id="glTdElSizeSlider" data-gl-qr-attached="1" type="range" min="50" max="220" step="5" value="100" style="flex:1 1 28px;min-width:24px" oninput="glTagDesignerSetElSize(this.value)">'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerScaleEl(10)">A+</button>'
     + '<span id="glTdElSizeVal" style="display:none">100%</span>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerToggleElBold()" title="Bold"><b>B</b></button>'
@@ -1193,6 +1183,25 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerDistribute(\'v\')" title="Space Evenly Vertically">⇕V</button>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerDistribute(\'h\')" title="Space Evenly Horizontally">⇔H</button>'
     + '</div>'
+    + '</div>'
+    // Single-line 1-Click Fit 100% (1mm) + Gap Calibrate + Auto-Align + Wrap Quick Bar
+    + '<div class="gl-td-pills" style="margin-top:5px;gap:3px">'
+    + '<button type="button" id="glTdFit100Btn" class="gl-td-pill ' + (d.fit100 ? 'is-on' : '') + '" onclick="glTagDesignerFit100()" title="Fill entire tag end-to-end with 1mm margin & 1:1 exact print head fit" style="border-color:#0f4c32;font-weight:800">⚡ Fit 100% (1mm)</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerCalibrate()" title="Calibrate physical gap sensor so print never straddles between top & bottom labels">📐 Gap Cal</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoAlignNeat(\'left\')" title="Auto-Align All Left">✨ L</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoAlignNeat(\'center\')" title="Auto-Align All Center">✨ C</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoAlignNeat(\'right\')" title="Auto-Align All Right">✨ R</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerSnapAboveProduct()" title="Place Tag Code directly above Product">📎 Tag↑</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerSelectAll()" title="Select All Fields">☑ All</button>'
+    + '<button type="button" id="glTdWrapQuickBtn" class="gl-td-pill ' + (d.wrapText ? 'is-on' : '') + '" onclick="glTagDesignerPillToggle(\'wrapText\',this)" title="Toggle Wrap Long Text vs Single Line">' + (d.wrapText ? '↩ Wrap' : '━ 1-Line') + '</button>'
+    + '</div>'
+    // Direct 1-Click QR Code Size Bar (zero horizontal overflow!)
+    + '<div class="gl-td-zoom-row" style="margin-top:4px;background:rgba(15,76,50,.06);border-color:rgba(15,76,50,.28)">'
+    + '<span style="font-size:10px;font-weight:800;color:#0f4c32;white-space:nowrap">▣ QR</span>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerNudgeQrSize(-10)" title="Decrease ONLY QR code size">−</button>'
+    + '<input id="glTdCodeSzRange" data-gl-qr-attached="1" type="range" min="50" max="180" step="5" value="' + esc(d.codeScale || 100) + '" style="flex:1 1 28px;min-width:24px" oninput="glTagDesignerSetQrSize(this.value)">'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerNudgeQrSize(10)" title="Increase ONLY QR code size">+</button>'
+    + '<button type="button" class="gl-td-pill" id="glTdCodeSzVal" onclick="glTagDesignerSetQrSize(100)" title="Reset QR Size to 100%">' + esc(d.codeScale || 100) + '%</button>'
     + '</div>'
     // Single-line Overall Zoom + Sample Tag Switcher
     + '<div class="gl-td-zoom-row">'
@@ -1218,13 +1227,13 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
 
   // TAB 2: A4 / A5 / 80mm / 58mm Print Format Designer (Universal Clean Thermal & Invoice Fonts Only)
   const billFonts = [
-    ['Arial, Helvetica, sans-serif', 'Universal Invoice Sans (A4 / A5 Standard)'],
-    ['Consolas, "Lucida Console", monospace', 'POS Thermal Mono Font A (80mm / 58mm Standard)'],
-    ['"Lucida Console", Consolas, monospace', 'POS Thermal Mono Font B (Compact Thermal)'],
-    ['"Segoe UI", Arial, sans-serif', 'Modern Clean Sans (A4 / A5)'],
-    ['Tahoma, "Segoe UI", sans-serif', 'Compact Tabular Sans (A5 / Small POS)'],
-    ['"Arial Narrow", Arial, sans-serif', 'Condensed Thermal / Narrow Bill'],
-    ['Verdana, Geneva, sans-serif', 'Wide Clear Invoice Sans']
+    ['Arial, Helvetica, sans-serif', 'Arial (Universal Invoice Sans · A4/A5)'],
+    ['Consolas, "Lucida Console", monospace', 'Consolas (POS Thermal Mono A · 80mm/58mm)'],
+    ['"Lucida Console", Consolas, monospace', 'Lucida Console (POS Thermal Mono B)'],
+    ['"Segoe UI", Arial, sans-serif', 'Segoe UI (Modern Clean Sans · A4/A5)'],
+    ['Tahoma, "Segoe UI", sans-serif', 'Tahoma (Compact Tabular Sans · A5/POS)'],
+    ['"Arial Narrow", Arial, sans-serif', 'Arial Narrow (Condensed Thermal / Narrow)'],
+    ['Verdana, Geneva, sans-serif', 'Verdana (Wide Clear Invoice Sans)']
   ];
   const billColors = [['#0f4c32', 'Emerald'], ['#92400e', 'Royal Gold'], ['#1e3a8a', 'Navy'], ['#7f1d1d', 'Burgundy'], ['#111111', 'Pure Black']];
   const billFormats = [
@@ -2488,8 +2497,10 @@ window.glBindTagCanvasDrag = function (canvasEl) {
     return { x: slotX, y: slotY };
   };
   const pickTightHit = (boxes, lx, ly) => {
-    const pad = 2;
-    const matches = (boxes || []).filter(b => lx >= b.x - pad && lx <= b.x + b.w + pad && ly >= b.y - pad && ly <= b.y + b.h + pad);
+    const matches = (boxes || []).filter(b => {
+      const pad = b.kind === 'text' ? 5 : 2;
+      return lx >= b.x - pad && lx <= b.x + b.w + pad && ly >= b.y - pad && ly <= b.y + b.h + pad;
+    });
     if (!matches.length) return null;
     matches.sort((a, b) => (a.w * a.h) - (b.w * b.h));
     return matches[0];
@@ -2685,22 +2696,31 @@ window.glTagDesignerRenderPreview = function () {
     const activeFontBadge = document.getElementById('glTdActiveFontBadge');
     const fontsUsed = [...new Set(selIds.map(id => draft.elementLayout?.[id]?.fontFamily || draft.fontFamily || 'Arial, Helvetica, sans-serif'))];
     const fontDefs = dp.TAG_FONT_FAMILIES || [];
+    const extractRealFontName = (famStr) => {
+      const first = String(famStr || 'Arial').split(',')[0].replace(/['"]/g, '').trim();
+      return first || 'Arial';
+    };
+    const realFontSummary = fontsUsed.length === 1
+      ? extractRealFontName(fontsUsed[0])
+      : ('Mixed (' + fontsUsed.map(extractRealFontName).slice(0, 2).join(', ') + ')');
     if (elFontSel && document.activeElement !== elFontSel) {
       elFontSel.value = fontsUsed.length === 1 ? fontsUsed[0] : '__MIXED__';
     }
     if (activeFontBadge) {
       if (fontsUsed.length === 1) {
-        const fMeta = fontDefs.find(fn => fn.id === fontsUsed[0]);
-        activeFontBadge.textContent = 'Active: ' + (fMeta ? fMeta.label.replace(/\s*\(.*\)/, '') : 'Thermal Sans');
+        activeFontBadge.textContent = '🔤 Font: ' + realFontSummary;
         activeFontBadge.style.background = '#ecfdf5';
         activeFontBadge.style.color = '#0f4c32';
       } else {
-        activeFontBadge.textContent = 'Active: Mixed (' + fontsUsed.length + ' fonts)';
+        activeFontBadge.textContent = '🔤 ' + realFontSummary;
         activeFontBadge.style.background = '#fef3c7';
         activeFontBadge.style.color = '#92400e';
       }
     }
     const dimBadge = document.getElementById('glTdSelDimBadge');
+    const liveFieldEl = document.getElementById('glTdLiveFieldName');
+    const liveFontEl = document.getElementById('glTdLiveFontName');
+    const liveSizeEl = document.getElementById('glTdLiveFontSize');
     const ptIn = document.getElementById('glTdElFontPt');
     const ptRd = document.getElementById('glTdElPtReadout');
     const ptLbl = document.getElementById('glTdFontPtLbl');
@@ -2721,13 +2741,19 @@ window.glTagDesignerRenderPreview = function () {
           const wMmEl = selBox.w > 0 ? ((selBox.w / Math.max(1, metaObj.dotW)) * Number(draft.widthMm || 50)).toFixed(1) : '—';
           const hMmEl = selBox.h > 0 ? ((selBox.h / Math.max(1, metaObj.dotH)) * Number(draft.heightMm || 25)).toFixed(1) : '—';
           ptRd.textContent = wMmEl + '×' + hMmEl + ' mm (' + szPct + '%)';
+          if (liveFieldEl) liveFieldEl.textContent = '✏️ ' + selBox.label;
+          if (liveFontEl) liveFontEl.textContent = selBox.id === 'qr' ? '▣ QR Matrix' : '║║ 1D Barcode';
+          if (liveSizeEl) liveSizeEl.textContent = '📏 ' + wMmEl + '×' + hMmEl + ' mm';
         } else {
           if (ptLbl) ptLbl.textContent = '🔤 Font (pt)';
           ptIn.disabled = false;
           if (ptMinus) ptMinus.disabled = false;
           if (ptPlus) ptPlus.disabled = false;
           if (document.activeElement !== ptIn) ptIn.value = livePt;
-          ptRd.textContent = livePt.toFixed(1) + ' pt · ' + Math.round(curPx) + 'px';
+          ptRd.textContent = realFontSummary + ' · ' + livePt.toFixed(1) + ' pt';
+          if (liveFieldEl) liveFieldEl.textContent = '✏️ ' + selBox.label;
+          if (liveFontEl) liveFontEl.textContent = '🔤 Font: ' + realFontSummary;
+          if (liveSizeEl) liveSizeEl.textContent = '📏 ' + livePt.toFixed(1) + ' pt (' + Math.round(curPx) + 'px)';
         }
       }
       const xMm = draft.freeLayout && selBox.w > 0 ? ((selBox.x / Math.max(1, metaObj.dotW)) * Number(draft.widthMm || 50)).toFixed(1) : ((Number(draft.elementLayout?.[metaObj.selectedId]?.x || 4) / 100) * Number(draft.widthMm || 50)).toFixed(1);
@@ -2770,6 +2796,27 @@ window.glTagDesignerPresetChanged = function (preset) {
     d.rotateEachTag90 = !!pObj.rotateEachTag90;
     if (pObj.rollW) d.rollWidthMm = pObj.rollW;
     d.layout = pObj.layout === 'dumbbell' ? 'dumbbell' : 'auto';
+    if (pObj.fit100 !== undefined) d.fit100 = !!pObj.fit100;
+    if (pObj.codeType) d.codeType = pObj.codeType;
+    if (pObj.codePos) d.codePos = pObj.codePos;
+    if (pObj.tagCodePos) d.tagCodePos = pObj.tagCodePos;
+    if (pObj.headerStyle) d.headerStyle = pObj.headerStyle;
+    if (pObj.boldAll !== undefined) d.boldAll = !!pObj.boldAll;
+    if (pObj.fontFamily) d.fontFamily = pObj.fontFamily;
+    if (pObj.fields && typeof pObj.fields === 'object') {
+      d.fields = Object.assign({}, d.fields || {}, pObj.fields);
+      d.marginLeftMm = 0; d.marginRightMm = 0; d.marginTopMm = 0; d.marginBottomMm = 0;
+      d.offsetXMm = 0; d.offsetYMm = 0; d.contentScale = 100; d.codeScale = 100; d.lineSpacing = 1.04;
+      d.freeLayout = false;
+      d.elementLayout = {};
+      document.querySelectorAll('#glTdFieldGrid input[type="checkbox"]').forEach(cb => {
+        const key = cb.id.replace(/^glTdChk_/, '');
+        if (key in d.fields) cb.checked = !!d.fields[key];
+      });
+      const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = preset;
+      const gF = document.getElementById('glTdFontFam'); if (gF) gF.value = d.fontFamily;
+      const hs = document.getElementById('glTdHeaderStyleSel'); if (hs) hs.value = d.headerStyle;
+    }
   }
   const nextPortrait = Number(d.heightMm || 25) > Number(d.widthMm || 50) * 1.15;
   if (d.freeLayout && prevPortrait !== nextPortrait) {
