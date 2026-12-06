@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.65';
-  const CURRENT_BUILD = 'goldleaf-shell-v2616';
+  const CURRENT_VERSION = '2.38.66';
+  const CURRENT_BUILD = 'goldleaf-shell-v2617';
   const CURRENT_DATE = '06 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -58,6 +58,17 @@
   try { localStorage.setItem('gl_last_promoted_version', CURRENT_VERSION); } catch (_) {}
 
   const GL_RELEASES = [
+    {
+      version: '2.38.66',
+      date: '06 Dec 2026',
+      tag: 'Current',
+      category: 'Per-Element 90° Rotation & Inspector Polish',
+      title: 'Per-Element 90° Rotation (↻ 0°/90°/180°/270°), Auto-Mode Exact Inspector Dimensions & X/Y Undo/Redo',
+      notes: [
+        'Added a dedicated Per-Element Rotate button (↻ 0° -> 90° -> 180° -> 270°) in the Tag Designer Field Inspector so ANY selected field (Product, Weights, Tag Code, QR Code, 1D Barcode, Shop Name, HUID) rotates independently with live preview & 1:1 thermal output.',
+        'Populated real W×H mm & X/Y mm coordinates inside Auto/Preset Inspector mode (fixing —×— mm on QR/Barcode) and added X/Y & Size Undo/Redo history tracking.'
+      ]
+    },
     {
       version: '2.38.65',
       date: '06 Dec 2026',

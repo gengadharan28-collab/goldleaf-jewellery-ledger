@@ -1,13 +1,15 @@
 {
-  "version": "2.38.65",
-  "build": "goldleaf-shell-v2616",
+  "version": "2.38.66",
+  "build": "goldleaf-shell-v2617",
   "releasedAt": "2026-12-06",
   "apkVersionCode": 8,
   "apkVersion": "2.38.44",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
-  "title": "Exact Physical Seznik Alignment, Full Untruncated Multi-Line Text, Distinct 4-Style Dual-Tag QR & Full A-to-Z Tag Designer Polish",
+  "title": "Per-Element 90° Rotation (↻ 0°/90°/180°/270°), Auto-Mode Exact Inspector Dimensions & Undo/Redo Polish",
   "highlights": [
+    "Per-Element 90° Rotation ('↻ 0°/90°/180°/270°') in Tag Designer Inspector: Select ANY individual field (Product, GW, NW, Tag Code, QR Code, 1D Barcode, Shop Name, HUID, etc.) and rotate ONLY that selected element independently through 0° -> 90° -> 180° -> 270°, persisted cleanly via Cloud Save & printed 1:1 on every thermal protocol.",
+    "Inspector X/Y Undo Support & Live Auto-Mode Dimensions: Fixed manual X/Y mm & Size % Undo/Redo history tracking and populated real W×H mm & X/Y mm coordinates in Auto/Preset mode (eliminating '—×— mm' on QR/Barcode boxes).",
     "Exact Physical Seznik / DeTong Centering & Full Untruncated Text: Fixed Metti Sample / GW:80.000g mid-word truncation inside compact 2-Up boxes by allowing clean auto-scale down to 6.5px; added -6 dot (-0.75mm) gap-sensor vertical pull-up and -3 dot head centering in 2-Up mode so printed top/bottom & left/right margins match Live Preview cleanly.",
     "Unmistakably Distinct 4-Style QR Rendering Across BOTH 2-Up Tags: Differentiated Classic (sharp square), Curved (all-corner bubble finders + organic curved modules), Dots (circle eyes + standalone circular dots), and Soft Eye (signature diagonal-leaf finders + faceted leaf modules) down to compact 1.15px modules so BOTH left and right tags update visibly.",
     "Complete A-to-Z Tag Designer UI Polish: Widened number inputs (no more clipped 25/15/58 digits), compact non-truncating subtabs, zero-scrollbar centered Live 1:1 preview, and full preset pill synchronization across code types & QR styles.",

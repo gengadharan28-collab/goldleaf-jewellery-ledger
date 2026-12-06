@@ -1177,6 +1177,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerScaleEl(10)">A+</button>'
     + '<span id="glTdElSizeVal" style="display:none">100%</span>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerToggleElBold()" title="Bold"><b>B</b></button>'
+    + '<button type="button" id="glTdElRotBtn" class="gl-td-pill" onclick="glTagDesignerRotateEl()" title="Rotate ONLY selected field(s) by 90° (0° → 90° → 180° → 270°)">↻ 0°</button>'
     + '</div>'
     // Single-line Compact Nudge + Align + Distribute Bar
     + '<div class="gl-td-pills" style="gap:2.5px">'
@@ -2339,6 +2340,8 @@ window.glTagDesignerRemoveSelected = function () {
 window.glTagDesignerSetElXY = function (axis, mmVal) {
   const d = window._glTagDesignerDraft || {};
   const ids = window.glTagDesignerGetSelectedIds();
+  if (!window._glTdXYPushAt || Date.now() - window._glTdXYPushAt > 400) window.glTagDesignerPushHistory();
+  window._glTdXYPushAt = Date.now();
   const dim = axis === 'x' ? Math.max(10, Number(d.widthMm) || 50) : Math.max(8, Number(d.heightMm) || 25);
   const pct = Number(Math.max(0, Math.min(95, (Number(mmVal) / dim) * 100)).toFixed(1));
   ids.forEach(id => {
@@ -2380,6 +2383,8 @@ window.glTagDesignerNudgeElPt = function (deltaPt) {
 };
 window.glTagDesignerSetElSize = function (val) {
   const ids = window.glTagDesignerGetSelectedIds();
+  if (!window._glTdSzPushAt || Date.now() - window._glTdSzPushAt > 400) window.glTagDesignerPushHistory();
+  window._glTdSzPushAt = Date.now();
   const sz = Math.max(50, Math.min(220, Math.round(Number(val) || 100)));
   ids.forEach(id => {
     const entry = window.glTagDesignerEnsureElEntry(id);
@@ -2574,6 +2579,23 @@ window.glTagDesignerToggleElBold = function () {
     const entry = window.glTagDesignerEnsureElEntry(id);
     entry.bold = !entry.bold;
   });
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerRotateEl = function () {
+  const ids = window.glTagDesignerGetSelectedIds();
+  if (!ids.length) return;
+  window.glTagDesignerPushHistory();
+  const primary = window.glTagDesignerEnsureElEntry(ids[0]);
+  const nextRot = ((Number(primary.rot) || 0) + 90) % 360;
+  ids.forEach(id => {
+    const entry = window.glTagDesignerEnsureElEntry(id);
+    entry.rot = nextRot;
+  });
+  const btn = document.getElementById('glTdElRotBtn');
+  if (btn) {
+    btn.textContent = '↻ ' + nextRot + '°';
+    btn.classList.toggle('is-on', nextRot !== 0);
+  }
   window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerSnapAboveProduct = function () {
@@ -2826,7 +2848,22 @@ window.glTagDesignerRenderPreview = function () {
   const elSel = document.getElementById('glTdFreeElSel');
   const activeBoxes = (draft.freeLayout && Array.isArray(metaObj.boxes) && metaObj.boxes.length)
     ? metaObj.boxes
-    : (dp.buildFreeElementList ? dp.buildFreeElementList(s1, draft).map(e => ({ id: e.id, label: e.label, size: (draft.elementLayout?.[e.id]?.size ?? e.def?.size ?? 100), x: 0, y: 0, w: 0, h: 0 })) : []);
+    : (dp.buildFreeElementList ? dp.buildFreeElementList(s1, draft).map(e => {
+        const sn = metaObj.autoSnapshot?.[e.id];
+        const dw = Math.max(1, metaObj.dotW || 400);
+        const dh = Math.max(1, metaObj.dotH || 200);
+        return {
+          id: e.id,
+          label: e.label,
+          kind: e.kind,
+          size: (draft.elementLayout?.[e.id]?.size ?? sn?.size ?? e.def?.size ?? 100),
+          rot: Number(draft.elementLayout?.[e.id]?.rot ?? 0),
+          x: sn ? (sn.x / 100) * dw : 0,
+          y: sn ? (sn.y / 100) * dh : 0,
+          w: sn ? (sn.w / 100) * dw : 0,
+          h: sn ? (sn.h / 100) * dh : 0
+        };
+      }) : []);
   if (elSel && activeBoxes.length) {
     const curIds = activeBoxes.map(b => b.id).join(',');
     if (elSel.dataset.ids !== curIds) {
@@ -2889,6 +2926,13 @@ window.glTagDesignerRenderPreview = function () {
     const ptMinus = document.getElementById('glTdPtMinusBtn');
     const ptPlus = document.getElementById('glTdPtPlusBtn');
     if (selBox) {
+      const elRot = [0, 90, 180, 270].includes(Number(draft.elementLayout?.[selBox.id]?.rot ?? selBox.rot)) ? Number(draft.elementLayout?.[selBox.id]?.rot ?? selBox.rot) : 0;
+      const rotBtnEl = document.getElementById('glTdElRotBtn');
+      if (rotBtnEl) {
+        rotBtnEl.textContent = '↻ ' + elRot + '°';
+        rotBtnEl.classList.toggle('is-on', elRot !== 0);
+      }
+      const rotTag = elRot ? (' · ↻ ' + elRot + '°') : '';
       const isCodeEl = selBox.id === 'qr' || selBox.id === 'barcode' || selBox.kind === 'qr' || selBox.kind === 'barcode';
       const snapInfo = metaObj.autoSnapshot?.[selBox.id] || null;
       const curPx = Number(selBox.fSz || snapInfo?.basePx || draft.elementLayout?.[selBox.id]?.basePx || 14);
@@ -2902,24 +2946,24 @@ window.glTagDesignerRenderPreview = function () {
           if (ptPlus) ptPlus.disabled = true;
           const wMmEl = selBox.w > 0 ? ((selBox.w / Math.max(1, metaObj.dotW)) * Number(draft.widthMm || 50)).toFixed(1) : '—';
           const hMmEl = selBox.h > 0 ? ((selBox.h / Math.max(1, metaObj.dotH)) * Number(draft.heightMm || 25)).toFixed(1) : '—';
-          ptRd.textContent = wMmEl + '×' + hMmEl + ' mm (' + szPct + '%)';
+          ptRd.textContent = wMmEl + '×' + hMmEl + ' mm (' + szPct + '%)' + rotTag;
           if (liveFieldEl) liveFieldEl.textContent = '✏️ ' + selBox.label;
           if (liveFontEl) liveFontEl.textContent = selBox.id === 'qr' ? '▣ QR Matrix' : '║║ 1D Barcode';
-          if (liveSizeEl) liveSizeEl.textContent = '📏 ' + wMmEl + '×' + hMmEl + ' mm';
+          if (liveSizeEl) liveSizeEl.textContent = '📏 ' + wMmEl + '×' + hMmEl + ' mm' + rotTag;
         } else {
           if (ptLbl) ptLbl.textContent = '🔤 Font (pt)';
           ptIn.disabled = false;
           if (ptMinus) ptMinus.disabled = false;
           if (ptPlus) ptPlus.disabled = false;
           if (document.activeElement !== ptIn) ptIn.value = livePt;
-          ptRd.textContent = realFontSummary + ' · ' + livePt.toFixed(1) + ' pt';
+          ptRd.textContent = realFontSummary + ' · ' + livePt.toFixed(1) + ' pt' + rotTag;
           if (liveFieldEl) liveFieldEl.textContent = '✏️ ' + selBox.label;
           if (liveFontEl) liveFontEl.textContent = '🔤 Font: ' + realFontSummary;
-          if (liveSizeEl) liveSizeEl.textContent = '📏 ' + livePt.toFixed(1) + ' pt (' + Math.round(curPx) + 'px)';
+          if (liveSizeEl) liveSizeEl.textContent = '📏 ' + livePt.toFixed(1) + ' pt (' + Math.round(curPx) + 'px)' + rotTag;
         }
       }
-      const xMm = draft.freeLayout && selBox.w > 0 ? ((selBox.x / Math.max(1, metaObj.dotW)) * Number(draft.widthMm || 50)).toFixed(1) : ((Number(draft.elementLayout?.[metaObj.selectedId]?.x || 4) / 100) * Number(draft.widthMm || 50)).toFixed(1);
-      const yMm = draft.freeLayout && selBox.w > 0 ? ((selBox.y / Math.max(1, metaObj.dotH)) * Number(draft.heightMm || 25)).toFixed(1) : ((Number(draft.elementLayout?.[metaObj.selectedId]?.y || 4) / 100) * Number(draft.heightMm || 25)).toFixed(1);
+      const xMm = selBox.w > 0 ? ((selBox.x / Math.max(1, metaObj.dotW)) * Number(draft.widthMm || 50)).toFixed(1) : ((Number(draft.elementLayout?.[metaObj.selectedId]?.x || 4) / 100) * Number(draft.widthMm || 50)).toFixed(1);
+      const yMm = selBox.w > 0 ? ((selBox.y / Math.max(1, metaObj.dotH)) * Number(draft.heightMm || 25)).toFixed(1) : ((Number(draft.elementLayout?.[metaObj.selectedId]?.y || 4) / 100) * Number(draft.heightMm || 25)).toFixed(1);
       const xIn = document.getElementById('glTdElXmm'); if (xIn && document.activeElement !== xIn) xIn.value = xMm;
       const yIn = document.getElementById('glTdElYmm'); if (yIn && document.activeElement !== yIn) yIn.value = yMm;
       if (dimBadge) {
@@ -2927,9 +2971,9 @@ window.glTagDesignerRenderPreview = function () {
         if (isCodeEl) {
           const wMmEl = selBox.w > 0 ? ((selBox.w / Math.max(1, metaObj.dotW)) * Number(draft.widthMm || 50)).toFixed(1) : '—';
           const hMmEl = selBox.h > 0 ? ((selBox.h / Math.max(1, metaObj.dotH)) * Number(draft.heightMm || 25)).toFixed(1) : '—';
-          dimBadge.textContent = selBox.label + multiTag + ' · ' + szPct + '% (' + wMmEl + '×' + hMmEl + 'mm)';
+          dimBadge.textContent = selBox.label + multiTag + ' · ' + szPct + '% (' + wMmEl + '×' + hMmEl + 'mm)' + rotTag;
         } else {
-          dimBadge.textContent = selBox.label + multiTag + ' · ' + livePt.toFixed(1) + ' pt (' + szPct + '%)';
+          dimBadge.textContent = selBox.label + multiTag + ' · ' + livePt.toFixed(1) + ' pt (' + szPct + '%)' + rotTag;
         }
       }
     }

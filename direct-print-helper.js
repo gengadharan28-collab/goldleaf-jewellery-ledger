@@ -1642,6 +1642,7 @@
         size: v.size !== undefined ? Math.max(50, Math.min(220, Math.round(Number(v.size) || 100))) : 100,
         fontPt: v.fontPt !== undefined && Number(v.fontPt) > 0 ? Math.max(3, Math.min(28, Math.round(Number(v.fontPt) * 2) / 2)) : undefined,
         bold: v.bold !== undefined ? !!v.bold : undefined,
+        rot: [0, 90, 180, 270].includes(Number(v.rot)) ? Number(v.rot) : 0,
         fontFamily: v.fontFamily ? String(v.fontFamily).slice(0, 80) : undefined,
         align: ['left', 'center', 'right'].includes(v.align) ? v.align : 'left'
       };
@@ -2264,6 +2265,8 @@
       const fPadY = Math.max(bInsetY, safePadY);
       els.forEach(el => {
         const pos = Object.assign({}, el.def, savedMap[el.id] || {});
+        const elRot = [0, 90, 180, 270].includes(Number(pos.rot)) ? Number(pos.rot) : 0;
+        const elSwap = elRot === 90 || elRot === 270;
         const px = Math.round((pos.x / 100) * dotW);
         const py = Math.round((pos.y / 100) * dotH);
         const hasBase = pos.basePx !== undefined && pos.basePx !== null && Number(pos.basePx) > 0;
@@ -2279,20 +2282,39 @@
           const sz = Math.max(18, Math.min(maxQr, Math.round(scaledBaseQr * ((pos.size || 100) / 100))));
           const clampedX = Math.max(fPadX, Math.min(dotW - sz - fPadX, px));
           const clampedY = Math.max(fPadY, Math.min(dotH - sz - fPadY, py));
-          const qrRect = drawQrDirectOnCanvas(ctx, el.text, clampedX, clampedY, sz, cfg.qrEcc, cfg.qrThickness, cfg.qrStyle);
-          const bx = qrRect ? qrRect.x : clampedX;
-          const by = qrRect ? qrRect.y : clampedY;
+          let qrRect = null;
+          if (elRot) {
+            ctx.save();
+            ctx.translate(clampedX + sz / 2, clampedY + sz / 2);
+            ctx.rotate((elRot * Math.PI) / 180);
+            qrRect = drawQrDirectOnCanvas(ctx, el.text, -sz / 2, -sz / 2, sz, cfg.qrEcc, cfg.qrThickness, cfg.qrStyle);
+            ctx.restore();
+          } else {
+            qrRect = drawQrDirectOnCanvas(ctx, el.text, clampedX, clampedY, sz, cfg.qrEcc, cfg.qrThickness, cfg.qrStyle);
+          }
           const bw = qrRect ? qrRect.w : sz;
           const bh = qrRect ? qrRect.h : sz;
-          boxes.push({ id: el.id, label: el.label, kind: 'qr', x: bx, y: by, w: bw, h: bh, size: pos.size || 100, basePx: scaledBaseQr, refW: dotW, refH: dotH });
+          const bx = (!elRot && qrRect) ? qrRect.x : clampedX;
+          const by = (!elRot && qrRect) ? qrRect.y : clampedY;
+          boxes.push({ id: el.id, label: el.label, kind: 'qr', x: bx, y: by, w: bw, h: bh, rot: elRot, size: pos.size || 100, basePx: scaledBaseQr, refW: dotW, refH: dotH });
         } else if (el.kind === 'barcode') {
-          const bw = Math.max(44, Math.min(dotW - fPadX * 2, Math.round(((pos.w || 88) / 100) * dotW)));
+          const rawBw = Math.max(44, Math.min((elSwap ? (dotH - fPadY * 2) : (dotW - fPadX * 2)), Math.round(((pos.w || 88) / 100) * dotW)));
           const scaledBaseBh = hasBase ? Math.round(pos.basePx * scaleRatio) : Math.round(((pos.h || 24) / 100) * dotH);
-          const bh = Math.max(14, Math.min(Math.max(16, dotH - fPadY * 2), Math.round(scaledBaseBh * Math.min(1.8, (pos.size || 100) / 100))));
-          const bx = Math.max(fPadX, Math.min(dotW - bw - fPadX, px));
-          const by = Math.max(fPadY, Math.min(dotH - bh - fPadY, py));
-          draw1dBarcodeOnCanvas(ctx, el.text, bx, by, bw, bh, pos.align || cfg.barcodeAlign || 'center', cfg.barcodeType);
-          boxes.push({ id: el.id, label: el.label, kind: 'barcode', x: bx, y: by, w: bw, h: bh, size: pos.size || 100, basePx: scaledBaseBh, refW: dotW, refH: dotH });
+          const rawBh = Math.max(14, Math.min(Math.max(16, (elSwap ? (dotW - fPadX * 2) : (dotH - fPadY * 2))), Math.round(scaledBaseBh * Math.min(1.8, (pos.size || 100) / 100))));
+          const outW = elSwap ? rawBh : rawBw;
+          const outH = elSwap ? rawBw : rawBh;
+          const bx = Math.max(fPadX, Math.min(dotW - outW - fPadX, px));
+          const by = Math.max(fPadY, Math.min(dotH - outH - fPadY, py));
+          if (elRot) {
+            ctx.save();
+            ctx.translate(bx + outW / 2, by + outH / 2);
+            ctx.rotate((elRot * Math.PI) / 180);
+            draw1dBarcodeOnCanvas(ctx, el.text, -rawBw / 2, -rawBh / 2, rawBw, rawBh, pos.align || cfg.barcodeAlign || 'center', cfg.barcodeType);
+            ctx.restore();
+          } else {
+            draw1dBarcodeOnCanvas(ctx, el.text, bx, by, rawBw, rawBh, pos.align || cfg.barcodeAlign || 'center', cfg.barcodeType);
+          }
+          boxes.push({ id: el.id, label: el.label, kind: 'barcode', x: bx, y: by, w: outW, h: outH, rot: elRot, size: pos.size || 100, basePx: scaledBaseBh, refW: dotW, refH: dotH });
         } else {
           const scaledBaseF = hasBase ? (pos.basePx * scaleRatio) : Math.max(8, Math.min(22, Math.round(minDim * 0.125)));
           const reqSizePct = Number(pos.size) || 100;
@@ -2306,17 +2328,19 @@
           ctx.font = mkFont(wantSz, isBold, activeFam);
           const naturalW = Math.ceil(ctx.measureText(el.text).width);
           let cx = Math.max(fPadX, Math.min(dotW - fPadX - 10, px));
-          // Right-aligned fields (like Tag Code on the top-right!) expand leftward smoothly when enlarged so they are NEVER trapped at the right edge!
-          if (pos.align === 'right' && isExplicitLarger) {
-            const origRight = Math.min(dotW - fPadX, px + Math.max(16, Math.round(((pos.w || 36) / 100) * dotW)));
-            cx = Math.max(fPadX, Math.min(cx, origRight - naturalW));
-          } else if (pos.align === 'center' && isExplicitLarger) {
-            const origCenter = px + Math.round(((pos.w || 40) / 100) * dotW * 0.5);
-            cx = Math.max(fPadX, Math.min(dotW - fPadX - 12, Math.round(origCenter - naturalW / 2)));
+          if (!elSwap) {
+            // Right-aligned fields (like Tag Code on the top-right!) expand leftward smoothly when enlarged so they are NEVER trapped at the right edge!
+            if (pos.align === 'right' && isExplicitLarger) {
+              const origRight = Math.min(dotW - fPadX, px + Math.max(16, Math.round(((pos.w || 36) / 100) * dotW)));
+              cx = Math.max(fPadX, Math.min(cx, origRight - naturalW));
+            } else if (pos.align === 'center' && isExplicitLarger) {
+              const origCenter = px + Math.round(((pos.w || 40) / 100) * dotW * 0.5);
+              cx = Math.max(fPadX, Math.min(dotW - fPadX - 12, Math.round(origCenter - naturalW / 2)));
+            }
           }
-          let availW = Math.max(16, dotW - cx - fPadX);
-          // Prevent Shop Name from colliding with Tag Code when both sit on the top header row!
-          if (el.id === 'shopName' && f.tagCode) {
+          let availW = elSwap ? Math.max(18, dotH - fPadY * 2) : Math.max(16, dotW - cx - fPadX);
+          // Prevent Shop Name from colliding with Tag Code when both sit horizontally on the top header row!
+          if (!elSwap && el.id === 'shopName' && f.tagCode) {
             const tcDef = els.find(e2 => e2.id === 'tagCode');
             const tcPosObj = tcDef ? Object.assign({}, tcDef.def, savedMap.tagCode || {}) : null;
             if (tcPosObj && Math.abs((Number(tcPosObj.y) || 0) - (Number(pos.y) || 0)) < 12) {
@@ -2352,17 +2376,37 @@
           }
           const lineStepPx = Math.round(fSz * Math.min(1.15, lineSp));
           const totalBoxH = wrappedLines && wrappedLines.length > 1 ? Math.round(lineStepPx * (wrappedLines.length - 1) + fSz * 1.06) : Math.max(9, Math.round(fSz * 1.06));
-          const cy = Math.max(fPadY, Math.min(dotH - fPadY - Math.ceil(fSz), py));
+          const rawW = Math.max(12, Math.min(availW, drawW));
+          const rawH = totalBoxH;
+          const outW = elSwap ? rawH : rawW;
+          const outH = elSwap ? rawW : rawH;
+          cx = Math.max(fPadX, Math.min(dotW - fPadX - outW, cx));
+          const cy = Math.max(fPadY, Math.min(dotH - fPadY - outH, py));
           ctx.fillStyle = '#000000';
           ctx.textAlign = 'left';
-          if (wrappedLines && wrappedLines.length > 1) {
-            wrappedLines.forEach((wl, wi) => {
-              const wy = cy + wi * lineStepPx;
-              if (wy + Math.floor(fSz * 0.6) <= dotH - fPadY) ctx.fillText(wl, cx, wy);
-            });
-          } else if (useMaxW !== undefined) ctx.fillText(drawTxt, cx, cy, useMaxW);
-          else ctx.fillText(drawTxt, cx, cy);
-          boxes.push({ id: el.id, label: el.label, kind: 'text', x: cx, y: cy, w: Math.max(12, Math.min(availW, drawW)), h: totalBoxH, size: reqSizePct, fontPt: explicitPt || undefined, fSz, basePx: scaledBaseF, refW: dotW, refH: dotH, fontFamily: pos.fontFamily || '' });
+          if (elRot) {
+            ctx.save();
+            ctx.translate(cx + outW / 2, cy + outH / 2);
+            ctx.rotate((elRot * Math.PI) / 180);
+            const lx = -rawW / 2;
+            const ly = -rawH / 2;
+            if (wrappedLines && wrappedLines.length > 1) {
+              wrappedLines.forEach((wl, wi) => {
+                ctx.fillText(wl, lx, ly + wi * lineStepPx);
+              });
+            } else if (useMaxW !== undefined) ctx.fillText(drawTxt, lx, ly, useMaxW);
+            else ctx.fillText(drawTxt, lx, ly);
+            ctx.restore();
+          } else {
+            if (wrappedLines && wrappedLines.length > 1) {
+              wrappedLines.forEach((wl, wi) => {
+                const wy = cy + wi * lineStepPx;
+                if (wy + Math.floor(fSz * 0.6) <= dotH - fPadY) ctx.fillText(wl, cx, wy);
+              });
+            } else if (useMaxW !== undefined) ctx.fillText(drawTxt, cx, cy, useMaxW);
+            else ctx.fillText(drawTxt, cx, cy);
+          }
+          boxes.push({ id: el.id, label: el.label, kind: 'text', x: cx, y: cy, w: outW, h: outH, rot: elRot, size: reqSizePct, fontPt: explicitPt || undefined, fSz, basePx: scaledBaseF, refW: dotW, refH: dotH, fontFamily: pos.fontFamily || '' });
         }
       });
       // Draw header divider line in Free Mode ONLY when Header Line Style is 'line' or 'dashed' (never when 'none'!)
