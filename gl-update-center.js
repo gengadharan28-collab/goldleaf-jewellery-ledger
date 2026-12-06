@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.68';
-  const CURRENT_BUILD = 'goldleaf-shell-v2619';
+  const CURRENT_VERSION = '2.38.69';
+  const CURRENT_BUILD = 'goldleaf-shell-v2620';
   const CURRENT_DATE = '06 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.68',
+      version: '2.38.69',
       date: '06 Dec 2026',
       tag: 'Current',
+      category: 'Tag Designer Group Move + Free Edge Drag + 4-Side Live Gap',
+      title: 'Shift+Click Group Multi-Select, Free Edge Drag Unlock, Non-Overlapping Font Resize & Live 4-Side Gap Readout',
+      notes: [
+        'Added true Group Multi-Select (Shift+Click / Ctrl+Click across 0°/90°/180°/270° and 1/2/3-Up slots) with soft amber highlight tint (no green square box) so grouped elements drag and arrow-nudge together while plain single tap switches to moving 1 element.',
+        'Unlocked Free Drag edge limits to 0.25mm (removing the 3mm clamp wall), fixed screen-aligned Up/Down/Left/Right nudging + keyboard arrow keys, prevented font resize overlaps via downstream push, guarded Custom Width/Height typing, and added live 4-side Top/Bottom/Left/Right mm edge gap readouts & Balance below Preview.'
+      ]
+    },
+    {
+      version: '2.38.68',
+      date: '06 Dec 2026',
+      tag: 'Previous',
       category: 'Seznik BLE Print + Stock Tag Entry Sync',
       title: 'Seznik BLE Non-Squashing Paced Printing, Full Gap Align & Stock/Tag Display Preview Sync',
       notes: [

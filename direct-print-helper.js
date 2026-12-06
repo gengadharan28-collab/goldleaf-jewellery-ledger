@@ -2343,8 +2343,9 @@
       const els = buildFreeElementList(t, cfg);
       const savedMap = cfg.elementLayout || {};
       const boxes = [];
-      const fPadX = Math.max(bInsetX, safePadX);
-      const fPadY = Math.max(bInsetY, safePadY);
+      // In Free Drag mode, allow positioning across ALL usable sticker space (only 2 dots anti-clipping guard when border='none', instead of locking 3mm left/right!)
+      const fPadX = Math.max(2, bInsetX);
+      const fPadY = Math.max(2, bInsetY);
       els.forEach(el => {
         const pos = Object.assign({}, el.def, savedMap[el.id] || {});
         const elRot = [0, 90, 180, 270].includes(Number(pos.rot)) ? Number(pos.rot) : 0;
@@ -2421,6 +2422,18 @@
             }
           }
           let availW = elSwap ? Math.max(18, dotH - fPadY * 2) : Math.max(16, dotW - cx - fPadX);
+          if (!elSwap && isExplicitLarger && naturalW > availW && pos.align !== 'right' && pos.align !== 'center') {
+            let minAllowedX = fPadX;
+            const qrB = boxes.find(b => b.id === 'qr');
+            if (qrB && py + wantSz > qrB.y && py < qrB.y + qrB.h && cx >= qrB.x + qrB.w) {
+              minAllowedX = Math.max(fPadX, qrB.x + qrB.w + 3);
+            }
+            const maxAvailWithShift = Math.max(availW, dotW - fPadX - minAllowedX);
+            if (maxAvailWithShift > availW) {
+              cx = Math.max(minAllowedX, Math.min(cx, dotW - fPadX - Math.min(naturalW, maxAvailWithShift)));
+              availW = Math.max(16, dotW - cx - fPadX);
+            }
+          }
           // Prevent Shop Name from colliding with Tag Code when both sit horizontally on the top header row!
           if (!elSwap && el.id === 'shopName' && f.tagCode) {
             const tcDef = els.find(e2 => e2.id === 'tagCode');
@@ -2531,31 +2544,21 @@
         });
         ctx.restore();
       }
-      // Draw TIGHT selection frame hugging ONLY the exact drawn element (no loose outer square gap!)
+      // Soft, non-intrusive translucent golden highlighter wash for selected elements (no heavy green box or corner squares obscuring small tag typography!)
       if (interactiveMeta) {
         const selIds = Array.isArray(interactiveMeta.selectedIds) && interactiveMeta.selectedIds.length
           ? interactiveMeta.selectedIds
           : (interactiveMeta.selectedId ? [interactiveMeta.selectedId] : []);
-        selIds.forEach((sid, sIdx) => {
+        selIds.forEach((sid) => {
           const sel = boxes.find(b => b.id === sid);
           if (!sel) return;
           ctx.save();
-          const isPrimary = sIdx === 0;
-          ctx.strokeStyle = isPrimary ? '#0f766e' : '#d97706';
-          ctx.lineWidth = isPrimary ? 1.5 : 1.2;
-          ctx.setLineDash(isPrimary ? [] : [3, 2]);
-          const rx = Math.max(0.5, sel.x);
-          const ry = Math.max(0.5, sel.y);
-          const rw = Math.min(dotW - rx - 0.5, Math.max(4, sel.w));
-          const rh = Math.min(dotH - ry - 0.5, Math.max(4, sel.h));
-          ctx.strokeRect(rx, ry, rw, rh);
-          if (isPrimary) {
-            ctx.fillStyle = '#0f766e';
-            ctx.fillRect(rx - 1.5, ry - 1.5, 3, 3);
-            ctx.fillRect(rx + rw - 1.5, ry - 1.5, 3, 3);
-            ctx.fillRect(rx - 1.5, ry + rh - 1.5, 3, 3);
-            ctx.fillRect(rx + rw - 1.5, ry + rh - 1.5, 3, 3);
-          }
+          const rx = Math.max(0, sel.x - 1);
+          const ry = Math.max(0, sel.y - 1);
+          const rw = Math.min(dotW - rx, Math.max(4, sel.w + 2));
+          const rh = Math.min(dotH - ry, Math.max(4, sel.h + 2));
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.24)';
+          ctx.fillRect(rx, ry, rw, rh);
           ctx.restore();
         });
       }
@@ -3119,57 +3122,127 @@
           ctx.restore();
         }
       }
-      if (showPreviewGuides && (cols > 1 || leftPx > 0 || rightPx > 0 || topPx > 0 || bottomPx > 0)) {
-        ctx.save();
-        ctx.strokeStyle = '#64748b';
-        ctx.setLineDash([4, 3]);
-        ctx.lineWidth = 1;
-        ctx.strokeRect(slotX + 0.5, 0.5, singleW - 1, singleH - 1);
-        ctx.restore();
-      }
     }
     const rowRot = cols > 1 ? 0 : normRot;
     const swap = rowRot === 90 || rowRot === 270;
+    const hwOffX = !showPreviewGuides && !!cfgOverride?._useHardwareOffsetX;
+    const hwOffY = !showPreviewGuides && !!(cfgOverride?._useHardwareOffsetY || cfgOverride?._useHardwareOffset);
+    const ox = hwOffX ? 0 : Math.round((cfg.offsetXMm || 0) * 8);
+    const oy = hwOffY ? 0 : Math.round((cfg.offsetYMm || 0) * 8);
+    const mir = !!cfg.mirrorPrint;
+
+    let finalCanvas = base;
+    if (ox !== 0 || oy !== 0 || rowRot !== 0 || mir) {
+      const out = document.createElement('canvas');
+      out.width = swap ? rowH : rowW;
+      out.height = swap ? rowW : rowH;
+      const octx = out.getContext('2d');
+      octx.fillStyle = '#ffffff';
+      octx.fillRect(0, 0, out.width, out.height);
+      octx.save();
+      octx.translate(out.width / 2 + ox, out.height / 2 + oy);
+      if (mir) octx.scale(-1, 1);
+      if (rowRot) octx.rotate((rowRot * Math.PI) / 180);
+      octx.drawImage(base, -rowW / 2, -rowH / 2);
+      octx.restore();
+      finalCanvas = out;
+    }
+
     if (interactiveMeta) {
       interactiveMeta.leftPx = leftPx;
+      interactiveMeta.sheetLeftPx = sheetLeftPx;
+      interactiveMeta.innerLeftPx = innerLeftPx;
       interactiveMeta.rightPx = rightPx;
       interactiveMeta.topPx = topPx;
       interactiveMeta.bottomPx = bottomPx;
       interactiveMeta.gapPx = gapPx;
       interactiveMeta.singleW = singleW;
       interactiveMeta.singleH = singleH;
+      interactiveMeta.drawW = drawW;
       interactiveMeta.drawH = drawH;
       interactiveMeta.rowW = rowW;
       interactiveMeta.rowH = rowH;
       interactiveMeta.rotateEachTag90 = rotSlot;
       interactiveMeta.slotRot = slotRot;
       interactiveMeta.rowRot = rowRot;
-      interactiveMeta.outW = swap ? rowH : rowW;
-      interactiveMeta.outH = swap ? rowW : rowH;
+      interactiveMeta.ox = ox;
+      interactiveMeta.oy = oy;
+      interactiveMeta.mir = mir;
+      interactiveMeta.contentScale = Number(cfg.contentScale) || 100;
+      interactiveMeta.outW = finalCanvas.width;
+      interactiveMeta.outH = finalCanvas.height;
+
+      // Pixel-exact 4-side edge whitespace scan on Sticker 0 BEFORE dashed border overlay
+      const scanW = cols > 1 ? singleW : finalCanvas.width;
+      const scanH = cols > 1 ? singleH : finalCanvas.height;
+      const scanX0 = cols > 1 ? sheetLeftPx : 0;
+      let minIx = scanW, maxIx = -1, minIy = scanH, maxIy = -1;
+      try {
+        const fctx = finalCanvas.getContext('2d');
+        const idata = fctx.getImageData(scanX0, 0, Math.min(scanW, finalCanvas.width - scanX0), Math.min(scanH, finalCanvas.height)).data;
+        const rw = Math.min(scanW, finalCanvas.width - scanX0);
+        const rh = Math.min(scanH, finalCanvas.height);
+        for (let yy = 0; yy < rh; yy++) {
+          const rowOff = yy * rw * 4;
+          for (let xx = 0; xx < rw; xx++) {
+            const p = rowOff + xx * 4;
+            if (idata[p] < 105 && idata[p + 1] < 105 && idata[p + 2] < 110) {
+              if (xx < minIx) minIx = xx;
+              if (xx > maxIx) maxIx = xx;
+              if (yy < minIy) minIy = yy;
+              if (yy > maxIy) maxIy = yy;
+            }
+          }
+        }
+      } catch (_) {}
+      if (maxIx >= minIx && maxIy >= minIy) {
+        interactiveMeta.inkSpace = {
+          leftMm: Number((minIx / 8).toFixed(2)),
+          rightMm: Number(((scanW - 1 - maxIx) / 8).toFixed(2)),
+          topMm: Number((minIy / 8).toFixed(2)),
+          bottomMm: Number(((scanH - 1 - maxIy) / 8).toFixed(2)),
+          usedWMm: Number(((maxIx - minIx + 1) / 8).toFixed(2)),
+          usedHMm: Number(((maxIy - minIy + 1) / 8).toFixed(2)),
+          slotWMm: Number((scanW / 8).toFixed(1)),
+          slotHMm: Number((scanH / 8).toFixed(1))
+        };
+      } else {
+        interactiveMeta.inkSpace = { leftMm: Number((scanW / 16).toFixed(1)), rightMm: Number((scanW / 16).toFixed(1)), topMm: Number((scanH / 16).toFixed(1)), bottomMm: Number((scanH / 16).toFixed(1)), usedWMm: 0, usedHMm: 0, slotWMm: Number((scanW / 8).toFixed(1)), slotHMm: Number((scanH / 8).toFixed(1)) };
+      }
     }
 
-    // Hardware protocols handle Offset Y (and TSPL/ZPL handle Offset X too!) at hardware level so negative Offset Y pulls print UP cleanly with ZERO image chopping!
-    const hwOffX = !showPreviewGuides && !!cfgOverride?._useHardwareOffsetX;
-    const hwOffY = !showPreviewGuides && !!(cfgOverride?._useHardwareOffsetY || cfgOverride?._useHardwareOffset);
-    const ox = hwOffX ? 0 : Math.round((cfg.offsetXMm || 0) * 8);
-    const oy = hwOffY ? 0 : Math.round((cfg.offsetYMm || 0) * 8);
-    const mir = !!cfg.mirrorPrint;
-    if (ox === 0 && oy === 0 && rowRot === 0 && !mir) {
-      return { canvas: base, totalWMm, totalHMm, columns: cols, colGapMm, marginLeftMm, marginRightMm, marginTopMm, marginBottomMm, rotateEachTag90: rotSlot, rotation: normRot, slotWMm, slotHMm };
+    if (showPreviewGuides && (cols > 1 || leftPx > 0 || rightPx > 0 || topPx > 0 || bottomPx > 0)) {
+      const gctx = finalCanvas.getContext('2d');
+      gctx.save();
+      gctx.strokeStyle = '#64748b';
+      gctx.setLineDash([4, 3]);
+      gctx.lineWidth = 1;
+      for (let c = 0; c < cols; c++) {
+        const slotX = sheetLeftPx + c * (singleW + gapPx);
+        if (cols === 1 && rowRot !== 0) {
+          gctx.strokeRect(0.5, 0.5, finalCanvas.width - 1, finalCanvas.height - 1);
+        } else {
+          gctx.strokeRect(slotX + 0.5, 0.5, singleW - 1, singleH - 1);
+        }
+      }
+      gctx.restore();
     }
-    const out = document.createElement('canvas');
-    out.width = swap ? rowH : rowW;
-    out.height = swap ? rowW : rowH;
-    const octx = out.getContext('2d');
-    octx.fillStyle = '#ffffff';
-    octx.fillRect(0, 0, out.width, out.height);
-    octx.save();
-    octx.translate(out.width / 2 + ox, out.height / 2 + oy);
-    if (mir) octx.scale(-1, 1);
-    if (rowRot) octx.rotate((rowRot * Math.PI) / 180);
-    octx.drawImage(base, -rowW / 2, -rowH / 2);
-    octx.restore();
-    return { canvas: out, totalWMm: swap ? totalHMm : totalWMm, totalHMm: swap ? totalWMm : totalHMm, columns: cols, colGapMm, marginLeftMm, marginRightMm, marginTopMm, marginBottomMm, rotateEachTag90: rotSlot, rotation: normRot, slotWMm, slotHMm };
+
+    return {
+      canvas: finalCanvas,
+      totalWMm: swap ? totalHMm : totalWMm,
+      totalHMm: swap ? totalWMm : totalHMm,
+      columns: cols,
+      colGapMm,
+      marginLeftMm,
+      marginRightMm,
+      marginTopMm,
+      marginBottomMm,
+      rotateEachTag90: rotSlot,
+      rotation: normRot,
+      slotWMm,
+      slotHMm
+    };
   }
 
   function groupItemsIntoLabelRows(items, cfg) {

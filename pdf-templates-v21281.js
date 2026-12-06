@@ -908,13 +908,13 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<button type="button" class="gl-td-pill ' + (d.fit100 ? 'is-on' : '') + '" onclick="glTagDesignerFit100()" title="Fill entire tag end-to-end leaving 1mm margin & fit 1:1 to print head">⚡ Fit 100% (1mm)</button>'
     + '</div>'
     + '<div class="gl-td-row-3">'
-    + '<label class="gl-td-f"><span>⬅ Left (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'marginLeftMm\',-0.5)">−</button><input id="glTdML" type="number" min="0" max="20" step="0.5" value="' + esc(mLeft) + '" oninput="glTagDesignerUpdate(\'marginLeftMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'marginLeftMm\',0.5)">+</button></div></label>'
+    + '<label class="gl-td-f"><span>⬅ Left (mm) <b id="glTdLiveML" style="color:#0f4c32"></b></span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'marginLeftMm\',-0.5)">−</button><input id="glTdML" type="number" min="0" max="20" step="0.5" value="' + esc(mLeft) + '" oninput="glTagDesignerUpdate(\'marginLeftMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'marginLeftMm\',0.5)">+</button></div></label>'
     + '<label class="gl-td-f"><span>⬌ Mid Gap</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'columnGapMm\',-0.5)">−</button><input id="glTdColGap" type="number" min="0" max="15" step="0.5" value="' + esc(d.columnGapMm ?? 2) + '" oninput="glTagDesignerUpdate(\'columnGapMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'columnGapMm\',0.5)">+</button></div></label>'
-    + '<label class="gl-td-f"><span>➡ Right (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'marginRightMm\',-0.5)">−</button><input id="glTdMR" type="number" min="0" max="20" step="0.5" value="' + esc(mRight) + '" oninput="glTagDesignerUpdate(\'marginRightMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'marginRightMm\',0.5)">+</button></div></label>'
+    + '<label class="gl-td-f"><span>➡ Right (mm) <b id="glTdLiveMR" style="color:#0f4c32"></b></span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'marginRightMm\',-0.5)">−</button><input id="glTdMR" type="number" min="0" max="20" step="0.5" value="' + esc(mRight) + '" oninput="glTagDesignerUpdate(\'marginRightMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'marginRightMm\',0.5)">+</button></div></label>'
     + '</div>'
     + '<div class="gl-td-row-3">'
-    + '<label class="gl-td-f"><span>⬆ Top (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'marginTopMm\',-0.5)">−</button><input id="glTdMT" type="number" min="0" max="15" step="0.5" value="' + esc(d.marginTopMm ?? 0) + '" oninput="glTagDesignerUpdate(\'marginTopMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'marginTopMm\',0.5)">+</button></div></label>'
-    + '<label class="gl-td-f"><span>⬇ Bot (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'marginBottomMm\',-0.5)">−</button><input id="glTdMB" type="number" min="0" max="15" step="0.5" value="' + esc(d.marginBottomMm ?? 0) + '" oninput="glTagDesignerUpdate(\'marginBottomMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'marginBottomMm\',0.5)">+</button></div></label>'
+    + '<label class="gl-td-f"><span>⬆ Top (mm) <b id="glTdLiveMT" style="color:#0f4c32"></b></span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'marginTopMm\',-0.5)">−</button><input id="glTdMT" type="number" min="0" max="15" step="0.5" value="' + esc(d.marginTopMm ?? 0) + '" oninput="glTagDesignerUpdate(\'marginTopMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'marginTopMm\',0.5)">+</button></div></label>'
+    + '<label class="gl-td-f"><span>⬇ Bot (mm) <b id="glTdLiveMB" style="color:#0f4c32"></b></span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'marginBottomMm\',-0.5)">−</button><input id="glTdMB" type="number" min="0" max="15" step="0.5" value="' + esc(d.marginBottomMm ?? 0) + '" oninput="glTagDesignerUpdate(\'marginBottomMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'marginBottomMm\',0.5)">+</button></div></label>'
     + '<label class="gl-td-f"><span>Row Gap (mm)</span><input id="glTdGap" type="number" min="0" max="10" step="0.5" value="' + esc(d.gapMm) + '" oninput="glTagDesignerUpdate(\'gapMm\',this.value)"></label>'
     + '</div>'
     + '<div class="gl-td-row-3">'
@@ -1126,8 +1126,17 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '</div>'
     // Compact Proportional Canvas Box
     + '<div class="gl-td-preview-box">'
-    + '<canvas id="glTagDesignerCanvas" style="touch-action:none;cursor:' + (dragUnlocked ? 'grab' : 'pointer') + '"></canvas>'
+    + '<canvas id="glTagDesignerCanvas" style="touch-action:none;user-select:none;-webkit-user-select:none;cursor:' + (dragUnlocked ? 'grab' : 'pointer') + '"></canvas>'
     + '<div id="glTagDesignerMeta" class="muted" style="font-size:10px;font-weight:750;line-height:1.2"></div>'
+    + '</div>'
+    // Live 4-Side Sticker Edge Space Readout + Auto-Shift Bar (measures exact mm free space at Top/Bot/Left/Right!)
+    + '<div id="glTdEdgeSpaceBar">'
+    + '<span style="white-space:nowrap;font-weight:800;color:#475569">📏 Gap mm:</span>'
+    + '<label class="gl-td-edge-in" title="Top edge space (mm) inside sticker"><span>⬆</span><input id="glTdEdgeTop" data-gl-qr-attached="1" type="number" step="0.5" min="0" max="30" value="0.0" onkeydown="if(event.key===\'Enter\')this.blur()" onchange="glTagDesignerSetEdgeSpace(\'top\',this.value)"></label>'
+    + '<label class="gl-td-edge-in" title="Bottom edge space (mm) inside sticker"><span>⬇</span><input id="glTdEdgeBot" data-gl-qr-attached="1" type="number" step="0.5" min="0" max="30" value="0.0" onkeydown="if(event.key===\'Enter\')this.blur()" onchange="glTagDesignerSetEdgeSpace(\'bottom\',this.value)"></label>'
+    + '<label class="gl-td-edge-in" title="Left edge space (mm) inside sticker"><span>⬅</span><input id="glTdEdgeLeft" data-gl-qr-attached="1" type="number" step="0.5" min="0" max="30" value="0.0" onkeydown="if(event.key===\'Enter\')this.blur()" onchange="glTagDesignerSetEdgeSpace(\'left\',this.value)"></label>'
+    + '<label class="gl-td-edge-in" title="Right edge space (mm) inside sticker"><span>➡</span><input id="glTdEdgeRight" data-gl-qr-attached="1" type="number" step="0.5" min="0" max="30" value="0.0" onkeydown="if(event.key===\'Enter\')this.blur()" onchange="glTagDesignerSetEdgeSpace(\'right\',this.value)"></label>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerCenterTagContent()" title="Balance Top/Bot & Left/Right edge gaps equally" style="min-height:22px;padding:0 6px;font-size:9.8px;margin-left:auto">⌖ Balance</button>'
     + '</div>'
     // Always-visible Full Live Selected Field + Real Font Name + Exact Size (pt) Readout Bar (NEVER truncated or hidden below fold!)
     + '<div id="glTdSelectedLiveBar" style="margin-top:5px;padding:4px 7px;border-radius:7px;background:#ecfdf5;border:1.5px solid #0f4c32;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:10.6px;font-weight:800;color:#0f4c32">'
@@ -1454,7 +1463,13 @@ window.glBuildPrintFormatDesignerPageHtml = function () {
     + 'html[data-theme="dark"] .gl-td-chk{background:#0f1814;border-color:#2d3d35;color:#e6f0ea}'
     + '.gl-td-preview-box{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px;border-radius:9px;border:1.5px dashed #b88728;background:#f5f2ea;min-height:76px;max-height:280px;text-align:center;overflow:auto}'
     + 'html[data-theme="dark"] .gl-td-preview-box{background:#101915;border-color:#d4af37}'
-    + '#glTagDesignerCanvas{max-width:none;height:auto;background:#fff;border:1.5px solid #1e293b;border-radius:4px;box-shadow:0 3px 10px rgba(0,0,0,.12);image-rendering:auto}'
+    + '#glTagDesignerCanvas{max-width:none;height:auto;background:#fff;border:1.5px solid #1e293b;border-radius:4px;box-shadow:0 3px 10px rgba(0,0,0,.12);image-rendering:auto;user-select:none;-webkit-user-select:none}'
+    + '#glTdEdgeSpaceBar{margin-top:4px;padding:3.5px 6px;border-radius:7px;background:#f8fafc;border:1px solid #cbd5e1;display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:10px;font-weight:800;color:#0f4c32}'
+    + 'html[data-theme="dark"] #glTdEdgeSpaceBar{background:#0f1814;border-color:#2d3d35;color:#e6f0ea}'
+    + '.gl-td-edge-in{display:inline-flex;align-items:center;gap:2px;background:#fff;border:1px solid #cbd5e1;border-radius:5px;padding:1px 4px;margin:0;cursor:text}'
+    + 'html[data-theme="dark"] .gl-td-edge-in{background:#16221c;border-color:#2d3d35}'
+    + '.gl-td-edge-in input{width:38px!important;min-height:19px!important;height:19px!important;border:0!important;background:transparent!important;padding:0 1px!important;font-size:10.4px!important;font-weight:800!important;text-align:center;color:#0f4c32!important}'
+    + 'html[data-theme="dark"] .gl-td-edge-in input{color:#a7f3d0!important}'
     + '#glBillDesignerPreview{max-height:none!important;overflow:visible!important;justify-content:flex-start!important;text-align:left!important}'
     + '#glBillDesignerPreview .gl-est-optA-paper .gl-pdf,#glBillDesignerPreview .gl-est-optA-paper .gl-pdf-thermal,#glBillDesignerPreview .gl-est-optA-paper .pdf-thermal-ticket{width:100%!important;max-width:100%!important;margin:0 auto!important;padding:0!important;border:0!important;box-shadow:none!important;background:#fff!important}'
     + '#glBillDesignerPreview .gl-est-optA-paper .thermal-col-lbl,#glBillDesignerPreview .gl-est-optA-paper .thermal-col-val{font-size:10.5px!important;letter-spacing:-0.45px!important}'
@@ -1500,6 +1515,15 @@ window.glInitPrintFormatDesignerPage = function () {
       else if ((ev.ctrlKey || ev.metaKey) && (ev.key.toLowerCase() === 'y' || (ev.key.toLowerCase() === 'z' && ev.shiftKey))) { ev.preventDefault(); window.glTagDesignerRedo?.(); }
       else if (ev.key === 'Delete' || ev.key === 'Backspace') {
         if (window._glTagDesignerDraft?.freeLayout) { ev.preventDefault(); window.glTagDesignerRemoveSelected?.(); }
+      } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(ev.key)) {
+        if (document.getElementById('glTagDesignerCanvas') && typeof window.glTagDesignerMoveEl === 'function') {
+          ev.preventDefault();
+          const step = ev.shiftKey ? 1.0 : 0.5;
+          if (ev.key === 'ArrowLeft') window.glTagDesignerMoveEl(-step, 0);
+          else if (ev.key === 'ArrowRight') window.glTagDesignerMoveEl(step, 0);
+          else if (ev.key === 'ArrowUp') window.glTagDesignerMoveEl(0, -step);
+          else window.glTagDesignerMoveEl(0, step);
+        }
       }
     });
   }
@@ -2284,26 +2308,21 @@ window.glTagDesignerToggleMultiChip = function (id, ev) {
   const meta = window._glTagInteractiveMeta || {};
   if (!d.freeLayout) window.glTagDesignerToggleFreeMode(document.getElementById('glTdFreeToggleBtn'));
   const cur = window.glTagDesignerGetSelectedIds();
-  // On the very first chip click (when only default placeholder 'shopName' was pre-selected automatically), start clean with ONLY the clicked chip!
-  if (!meta._userSelectedAny && cur.length === 1 && cur[0] !== id) {
+  const isMod = !!(ev && (ev.shiftKey || ev.ctrlKey || ev.metaKey));
+  // On very first plain chip click (when only default placeholder was pre-selected automatically), start clean unless Shift/Ctrl is held!
+  if (!isMod && !meta._userSelectedAny && cur.length === 1 && cur[0] !== id) {
     meta._userSelectedAny = true;
     window.glTagDesignerSetSelectedIds([id]);
     window.glTagDesignerRenderPreview();
     return;
   }
   meta._userSelectedAny = true;
-  if (ev && (ev.shiftKey || ev.ctrlKey || ev.metaKey)) {
-    const next = cur.includes(id) ? (cur.length > 1 ? cur.filter(x => x !== id) : cur) : [...cur, id];
-    window.glTagDesignerSetSelectedIds(next);
+  if (cur.includes(id) && cur.length > 1) {
+    window.glTagDesignerSetSelectedIds(cur.filter(x => x !== id));
+  } else if (!cur.includes(id)) {
+    window.glTagDesignerSetSelectedIds([...cur, id]);
   } else {
-    // Clicking a chip toggles multi-select cleanly so touch/mouse users don't even need Shift key!
-    if (cur.includes(id) && cur.length > 1) {
-      window.glTagDesignerSetSelectedIds(cur.filter(x => x !== id));
-    } else if (!cur.includes(id)) {
-      window.glTagDesignerSetSelectedIds([...cur, id]);
-    } else {
-      window.glTagDesignerSetSelectedIds([id]);
-    }
+    window.glTagDesignerSetSelectedIds([id]);
   }
   window.glTagDesignerRenderPreview();
 };
@@ -2337,13 +2356,110 @@ window.glTagDesignerRemoveSelected = function () {
   window.glTagDesignerSetSelectedIds([]);
   window.glTagDesignerRenderPreview();
 };
+window.glTagDesignerSnapshotBoxes = function () {
+  const map = {};
+  (window._glTagInteractiveMeta?.boxes || []).forEach(b => {
+    map[b.id] = { x: b.x, y: b.y, w: b.w, h: b.h, rot: Number(b.rot) || 0 };
+  });
+  return map;
+};
+window.glTagDesignerPushNonOverlap = function (grownIds, prevRects) {
+  const meta = window._glTagInteractiveMeta || {};
+  const boxes = (meta.boxes || []).map(b => Object.assign({}, b));
+  const dotW = Math.max(1, meta.dotW || 200);
+  const dotH = Math.max(1, meta.dotH || 120);
+  const grownSet = new Set(grownIds || []);
+  let movedAny = false;
+  const sortOrderY = boxes.slice().sort((a, b) => a.y - b.y || a.x - b.x);
+  for (let pass = 0; pass < 3; pass++) {
+    sortOrderY.forEach(a => {
+      if (a.id === 'qr' || a.id === 'barcode') return;
+      const pA = prevRects && prevRects[a.id];
+      const aGrew = grownSet.has(a.id) && (!pA || a.w > pA.w + 0.5 || a.h > pA.h + 0.5);
+      if (!aGrew && pass === 0) return;
+      sortOrderY.forEach(b => {
+        if (b.id === a.id || b.id === 'qr' || b.id === 'barcode') return;
+        const pB = prevRects && prevRects[b.id];
+        const interW = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+        const interH = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+        if (interW <= 0 || interH <= 0) return;
+        const rotSwap = (Number(a.rot) === 90 || Number(a.rot) === 270);
+        // Decide push axis cleanly: vertical text stacks side-by-side along X; horizontal text stacks top-to-bottom along Y!
+        const pushHoriz = rotSwap ? (b.x >= a.x - 2) : (interH >= Math.min(a.h, b.h) * 0.55 && b.x > a.x);
+        if (pushHoriz && (pB ? b.x >= pA.x - 1 : b.x >= a.x)) {
+          const targetX = Math.min(dotW - 2 - b.w, a.x + a.w + 2);
+          if (targetX > b.x + 0.5) {
+            b.x = targetX;
+            const entry = window.glTagDesignerEnsureElEntry(b.id);
+            entry.x = Number(Math.max(0, Math.min(98.5, (targetX / dotW) * 100)).toFixed(1));
+            movedAny = true;
+          }
+        } else if (!pushHoriz && (pB ? b.y >= pA.y - 1 : b.y >= a.y)) {
+          const targetY = Math.min(dotH - 2 - b.h, a.y + a.h + 2);
+          if (targetY > b.y + 0.5) {
+            b.y = targetY;
+            const entry = window.glTagDesignerEnsureElEntry(b.id);
+            entry.y = Number(Math.max(0, Math.min(98.5, (targetY / dotH) * 100)).toFixed(1));
+            movedAny = true;
+          }
+        }
+      });
+    });
+  }
+  return movedAny;
+};
+window.glTagDesignerSetEdgeSpace = function (side, rawMm) {
+  const targetMm = Number(rawMm);
+  if (!Number.isFinite(targetMm) || targetMm < 0) return;
+  const d = window._glTagDesignerDraft || {};
+  const meta = window._glTagInteractiveMeta || {};
+  window.glTagDesignerPushHistory();
+  if (!d.freeLayout) {
+    window.glTagDesignerRenderPreview();
+    window.glTagDesignerCaptureExactAutoToFree(d);
+    d.freeLayout = true;
+    window.glTagDesignerSyncFieldCheckboxes();
+  }
+  const ink = meta.inkSpace || { leftMm: 0, rightMm: 0, topMm: 0, bottomMm: 0 };
+  const clampedTarget = Math.max(0, Math.min(30, Number(targetMm.toFixed(1))));
+  let dispDxMm = 0, dispDyMm = 0;
+  if (side === 'left') dispDxMm = clampedTarget - Number(ink.leftMm || 0);
+  else if (side === 'right') dispDxMm = Number(ink.rightMm || 0) - clampedTarget;
+  else if (side === 'top') dispDyMm = clampedTarget - Number(ink.topMm || 0);
+  else if (side === 'bottom') dispDyMm = Number(ink.bottomMm || 0) - clampedTarget;
+  if (Math.abs(dispDxMm) < 0.05 && Math.abs(dispDyMm) < 0.05) return;
+
+  // Convert physical sticker displacement through slotRot / rowRot into Free Mode (dotW x dotH) axes!
+  const activeRot = Number(meta.cols > 1 ? meta.slotRot : (meta.slotRot || meta.rowRot)) || 0;
+  const dwPx = dispDxMm * 8;
+  const dhPx = dispDyMm * 8;
+  let localDxPx = dwPx, localDyPx = dhPx;
+  if (activeRot === 90) { localDxPx = dhPx; localDyPx = -dwPx; }
+  else if (activeRot === 180) { localDxPx = -dwPx; localDyPx = -dhPx; }
+  else if (activeRot === 270) { localDxPx = -dhPx; localDyPx = dwPx; }
+
+  const dotW = Math.max(1, meta.dotW || 200);
+  const dotH = Math.max(1, meta.dotH || 120);
+  const dxPct = (localDxPx / dotW) * 100;
+  const dyPct = (localDyPx / dotH) * 100;
+  const boxes = meta.boxes || [];
+  boxes.forEach(b => {
+    const entry = window.glTagDesignerEnsureElEntry(b.id);
+    entry.x = Number(Math.max(0.2, Math.min(98.5, (Number(entry.x) || 0) + dxPct)).toFixed(1));
+    entry.y = Number(Math.max(0.2, Math.min(98.5, (Number(entry.y) || 0) + dyPct)).toFixed(1));
+  });
+  window.glTagDesignerRenderPreview();
+};
 window.glTagDesignerSetElXY = function (axis, mmVal) {
   const d = window._glTagDesignerDraft || {};
+  const meta = window._glTagInteractiveMeta || {};
   const ids = window.glTagDesignerGetSelectedIds();
   if (!window._glTdXYPushAt || Date.now() - window._glTdXYPushAt > 400) window.glTagDesignerPushHistory();
   window._glTdXYPushAt = Date.now();
-  const dim = axis === 'x' ? Math.max(10, Number(d.widthMm) || 50) : Math.max(8, Number(d.heightMm) || 25);
-  const pct = Number(Math.max(0, Math.min(95, (Number(mmVal) / dim) * 100)).toFixed(1));
+  const dim = axis === 'x'
+    ? Math.max(10, meta.dotW ? meta.dotW / 8 : (Number(d.widthMm) || 50))
+    : Math.max(8, meta.dotH ? meta.dotH / 8 : (Number(d.heightMm) || 25));
+  const pct = Number(Math.max(0, Math.min(98.5, (Number(mmVal) / dim) * 100)).toFixed(1));
   ids.forEach(id => {
     const entry = window.glTagDesignerEnsureElEntry(id);
     entry[axis] = pct;
@@ -2362,16 +2478,21 @@ window.glTagDesignerSetElPt = function (ptRaw) {
   const ptVal = Math.max(3, Math.min(28, Math.round(num * 2) / 2));
   const ids = window.glTagDesignerGetSelectedIds().filter(id => id !== 'qr' && id !== 'barcode');
   if (!ids.length) return;
+  const prevRects = window.glTagDesignerSnapshotBoxes();
+  const prevMaxPt = Math.max(0, ...ids.map(id => Number(window._glTagDesignerDraft?.elementLayout?.[id]?.fontPt || 0)));
   const targetDots = window.glTagPtToDots(ptVal);
   ids.forEach(id => {
     const entry = window.glTagDesignerEnsureElEntry(id);
     entry.fontPt = ptVal;
     const basePx = Number(entry.basePx) || 14;
-    entry.size = Math.max(50, Math.min(220, Math.round((targetDots / Math.max(4, basePx)) * 100)));
+    entry.size = Math.max(50, Math.min(260, Math.round((targetDots / Math.max(4, basePx)) * 100)));
   });
   const ptIn = document.getElementById('glTdElFontPt'); if (ptIn && document.activeElement !== ptIn) ptIn.value = ptVal;
   const ptRd = document.getElementById('glTdElPtReadout'); if (ptRd) ptRd.textContent = ptVal.toFixed(1) + ' pt · ' + Math.round(targetDots) + 'px';
   window.glTagDesignerRenderPreview();
+  if (ptVal > prevMaxPt && window.glTagDesignerPushNonOverlap(ids, prevRects)) {
+    window.glTagDesignerRenderPreview();
+  }
 };
 window.glTagDesignerNudgeElPt = function (deltaPt) {
   const ptIn = document.getElementById('glTdElFontPt');
@@ -2385,7 +2506,9 @@ window.glTagDesignerSetElSize = function (val) {
   const ids = window.glTagDesignerGetSelectedIds();
   if (!window._glTdSzPushAt || Date.now() - window._glTdSzPushAt > 400) window.glTagDesignerPushHistory();
   window._glTdSzPushAt = Date.now();
-  const sz = Math.max(50, Math.min(220, Math.round(Number(val) || 100)));
+  const sz = Math.max(50, Math.min(260, Math.round(Number(val) || 100)));
+  const prevRects = window.glTagDesignerSnapshotBoxes();
+  const prevMaxSz = Math.max(0, ...ids.map(id => Number(window._glTagDesignerDraft?.elementLayout?.[id]?.size || 100)));
   ids.forEach(id => {
     const entry = window.glTagDesignerEnsureElEntry(id);
     entry.size = sz;
@@ -2397,19 +2520,43 @@ window.glTagDesignerSetElSize = function (val) {
   }
   const vl = document.getElementById('glTdElSizeVal'); if (vl) vl.textContent = sz + '%';
   const nm = document.getElementById('glTdElSizeNum'); if (nm && document.activeElement !== nm) nm.value = sz;
-  const sl = document.getElementById('glTdElSizeSlider'); if (sl && document.activeElement !== sl) sl.value = sz;
+  const sl = document.getElementById('glTdElSizeSlider'); if (sl && document.activeElement !== sl) sl.value = Math.min(220, sz);
   window.glTagDesignerRenderPreview();
+  if (sz > prevMaxSz && window.glTagDesignerPushNonOverlap(ids, prevRects)) {
+    window.glTagDesignerRenderPreview();
+  }
 };
 window.glTagDesignerMoveEl = function (dxMm, dyMm) {
   const d = window._glTagDesignerDraft || {};
+  const meta = window._glTagInteractiveMeta || {};
   const ids = window.glTagDesignerGetSelectedIds();
+  if (!ids.length) return;
   window.glTagDesignerPushHistory();
-  const stepX = (dxMm / Math.max(10, Number(d.widthMm) || 50)) * 100;
-  const stepY = (dyMm / Math.max(10, Number(d.heightMm) || 25)) * 100;
+  if (!d.freeLayout) {
+    window.glTagDesignerRenderPreview();
+    window.glTagDesignerCaptureExactAutoToFree(d);
+    d.freeLayout = true;
+    window.glTagDesignerSyncFieldCheckboxes();
+  }
+  const activeRot = Number(meta.cols > 1 ? meta.slotRot : (meta.slotRot || meta.rowRot)) || 0;
+  const dwPx = Number(dxMm) * 8;
+  const dhPx = Number(dyMm) * 8;
+  let localDxPx = dwPx, localDyPx = dhPx;
+  if (activeRot === 90) { localDxPx = dhPx; localDyPx = -dwPx; }
+  else if (activeRot === 180) { localDxPx = -dwPx; localDyPx = -dhPx; }
+  else if (activeRot === 270) { localDxPx = -dhPx; localDyPx = dwPx; }
+
+  const dotW = Math.max(1, meta.dotW || 200);
+  const dotH = Math.max(1, meta.dotH || 120);
+  const stepX = (localDxPx / dotW) * 100;
+  const stepY = (localDyPx / dotH) * 100;
   ids.forEach(id => {
     const entry = window.glTagDesignerEnsureElEntry(id);
-    entry.x = Number(Math.max(0, Math.min(95, (Number(entry.x) || 0) + stepX)).toFixed(1));
-    entry.y = Number(Math.max(0, Math.min(95, (Number(entry.y) || 0) + stepY)).toFixed(1));
+    const box = (meta.boxes || []).find(b => b.id === id);
+    const baseX = box ? (box.x / dotW) * 100 : (Number(entry.x) || 0);
+    const baseY = box ? (box.y / dotH) * 100 : (Number(entry.y) || 0);
+    entry.x = Number(Math.max(0, Math.min(98.5, baseX + stepX)).toFixed(1));
+    entry.y = Number(Math.max(0, Math.min(98.5, baseY + stepY)).toFixed(1));
   });
   window.glTagDesignerRenderPreview();
 };
@@ -2517,9 +2664,13 @@ window.glTagDesignerCenterTagContent = function () {
     const dyPct = (shiftY / meta.dotH) * 100;
     boxes.forEach(b => {
       const entry = window.glTagDesignerEnsureElEntry(b.id);
-      entry.x = Number(Math.max(1, Math.min(96, (Number(entry.x) || 0) + dxPct)).toFixed(1));
-      entry.y = Number(Math.max(1, Math.min(96, (Number(entry.y) || 0) + dyPct)).toFixed(1));
+      entry.x = Number(Math.max(0.2, Math.min(98.5, (b.x / meta.dotW) * 100 + dxPct)).toFixed(1));
+      entry.y = Number(Math.max(0.2, Math.min(98.5, (b.y / meta.dotH) * 100 + dyPct)).toFixed(1));
     });
+    d.offsetXMm = 0;
+    d.offsetYMm = 0;
+    const oxEl = document.getElementById('glTdOx'); if (oxEl) oxEl.value = 0;
+    const oyEl = document.getElementById('glTdOy'); if (oyEl) oyEl.value = 0;
     window.glTagDesignerRenderPreview();
     if (typeof say === 'function') say('⌖ Centered entire label design dead-center inside sticker!');
     return;
@@ -2559,9 +2710,10 @@ window.glTagDesignerScaleEl = function (delta) {
   const ids = window.glTagDesignerGetSelectedIds();
   if (!ids.length) return;
   window.glTagDesignerPushHistory();
+  const prevRects = window.glTagDesignerSnapshotBoxes();
   // Unified multi-select scaling: compute next target % from primary selected element so ALL selected fields move & scale TOGETHER cleanly!
   const primary = window.glTagDesignerEnsureElEntry(ids[0]);
-  const nextPct = Math.max(50, Math.min(220, (Number(primary.size) || 100) + delta));
+  const nextPct = Math.max(50, Math.min(260, (Number(primary.size) || 100) + delta));
   ids.forEach(id => {
     const entry = window.glTagDesignerEnsureElEntry(id);
     entry.size = nextPct;
@@ -2569,8 +2721,11 @@ window.glTagDesignerScaleEl = function (delta) {
   });
   const vl = document.getElementById('glTdElSizeVal'); if (vl) vl.textContent = nextPct + '%';
   const nm = document.getElementById('glTdElSizeNum'); if (nm && document.activeElement !== nm) nm.value = nextPct;
-  const sl = document.getElementById('glTdElSizeSlider'); if (sl && document.activeElement !== sl) sl.value = nextPct;
+  const sl = document.getElementById('glTdElSizeSlider'); if (sl && document.activeElement !== sl) sl.value = Math.min(220, nextPct);
   window.glTagDesignerRenderPreview();
+  if (delta > 0 && window.glTagDesignerPushNonOverlap(ids, prevRects)) {
+    window.glTagDesignerRenderPreview();
+  }
 };
 window.glTagDesignerToggleElBold = function () {
   const ids = window.glTagDesignerGetSelectedIds();
@@ -2635,59 +2790,85 @@ window.glBindTagCanvasDrag = function (canvasEl) {
     };
   };
   const toLocalStickerXY = (pt, meta) => {
-    const unrotatePt = (px, py, outW, outH, srcW, srcH, deg) => {
-      if (!deg) return { x: px, y: py };
-      const dx = px - outW / 2;
-      const dy = py - outH / 2;
-      if (deg === 90) return { x: dy + srcW / 2, y: -dx + srcH / 2 };
-      if (deg === 180) return { x: -dx + srcW / 2, y: -dy + srcH / 2 };
-      if (deg === 270) return { x: -dy + srcW / 2, y: dx + srcH / 2 };
-      return { x: px, y: py };
-    };
+    const outW = Math.max(1, Number(meta.outW) || canvasEl.width);
+    const outH = Math.max(1, Number(meta.outH) || canvasEl.height);
+    const rowW = Math.max(1, Number(meta.rowW) || outW);
+    const rowH = Math.max(1, Number(meta.rowH) || outH);
     const rowRot = Number(meta.rowRot) || 0;
-    const rowW = Math.max(1, Number(meta.rowW) || canvasEl.width);
-    const rowH = Math.max(1, Number(meta.rowH) || canvasEl.height);
-    const basePt = unrotatePt(pt.x, pt.y, canvasEl.width, canvasEl.height, rowW, rowH, rowRot);
-    const leftPx = Number(meta.leftPx) || 0;
+    let rx = pt.x - (outW / 2 + (Number(meta.ox) || 0));
+    let ry = pt.y - (outH / 2 + (Number(meta.oy) || 0));
+    if (meta.mir) rx = -rx;
+    let bx = rx + rowW / 2, by = ry + rowH / 2;
+    if (rowRot === 90) { bx = ry + rowW / 2; by = -rx + rowH / 2; }
+    else if (rowRot === 180) { bx = -rx + rowW / 2; by = -ry + rowH / 2; }
+    else if (rowRot === 270) { bx = -ry + rowW / 2; by = rx + rowH / 2; }
+
+    const d = window._glTagDesignerDraft || {};
+    const cols = Math.max(1, Math.min(3, Number(d.columns) || 1));
+    const sheetLeftPx = meta.sheetLeftPx !== undefined ? Number(meta.sheetLeftPx) : (cols === 1 ? (Number(meta.leftPx) || 0) : 0);
+    const innerLeftPx = meta.innerLeftPx !== undefined ? Number(meta.innerLeftPx) : (cols > 1 ? (Number(meta.leftPx) || 0) : 0);
     const singleW = Math.max(1, Number(meta.singleW) || rowW);
+    const drawW = Math.max(1, Number(meta.drawW) || singleW);
     const drawH = Math.max(1, Number(meta.drawH) || Number(meta.singleH) || rowH);
-    const step = singleW + (Number(meta.gapPx) || 0);
-    const shifted = Math.max(0, basePt.x - leftPx);
-    const slotX = Math.min(singleW, shifted % Math.max(1, step));
-    const slotY = Math.max(0, Math.min(drawH, basePt.y - (Number(meta.topPx) || 0)));
+    const topPx = Number(meta.topPx) || 0;
+    const gapPx = Number(meta.gapPx) || 0;
+    const step = singleW + gapPx;
+    const colIdx = Math.max(0, Math.min(cols - 1, Math.floor((bx - sheetLeftPx + gapPx * 0.5) / Math.max(1, step))));
+    const sx = bx - (sheetLeftPx + colIdx * step + innerLeftPx + drawW / 2);
+    const sy = by - (topPx + drawH / 2);
+
     const slotRot = Number(meta.slotRot) || (meta.rotateEachTag90 ? 90 : 0);
-    if (slotRot) {
-      const dotW = Math.max(1, Number(meta.dotW) || ((slotRot === 90 || slotRot === 270) ? drawH : singleW));
-      const dotH = Math.max(1, Number(meta.dotH) || ((slotRot === 90 || slotRot === 270) ? singleW : drawH));
-      const p = unrotatePt(slotX, slotY, singleW, drawH, dotW, dotH, slotRot);
-      return { x: Math.max(0, Math.min(dotW, p.x)), y: Math.max(0, Math.min(dotH, p.y)) };
+    let ux = sx, uy = sy;
+    if (slotRot === 90) { ux = sy; uy = -sx; }
+    else if (slotRot === 180) { ux = -sx; uy = -sy; }
+    else if (slotRot === 270) { ux = -sy; uy = sx; }
+
+    const needSwap = !!(cols > 1 && (slotRot === 90 || slotRot === 270));
+    const dw = needSwap ? drawH : drawW;
+    const dh = needSwap ? drawW : drawH;
+    const dotW = Math.max(1, Number(meta.dotW) || dw);
+    const dotH = Math.max(1, Number(meta.dotH) || dh);
+    let lx = (ux / Math.max(1, dw) + 0.5) * dotW;
+    let ly = (uy / Math.max(1, dh) + 0.5) * dotH;
+    const z = (Number(meta.contentScale) || 100) / 100;
+    if (Math.abs(z - 1) > 0.005) {
+      lx = (lx - dotW / 2) / z + dotW / 2;
+      ly = (ly - dotH / 2) / z + dotH / 2;
     }
-    return { x: slotX, y: slotY };
+    return { x: Math.max(-6, Math.min(dotW + 6, lx)), y: Math.max(-6, Math.min(dotH + 6, ly)) };
   };
   const pickTightHit = (boxes, lx, ly) => {
     const matches = (boxes || []).filter(b => {
-      const pad = b.kind === 'text' ? 5 : 2;
+      const pad = b.kind === 'text' ? 7 : 3;
       return lx >= b.x - pad && lx <= b.x + b.w + pad && ly >= b.y - pad && ly <= b.y + b.h + pad;
     });
-    if (!matches.length) return null;
-    matches.sort((a, b) => (a.w * a.h) - (b.w * b.h));
-    return matches[0];
+    if (matches.length) {
+      matches.sort((a, b) => {
+        const da = Math.hypot(lx - (a.x + a.w / 2), ly - (a.y + a.h / 2));
+        const db = Math.hypot(lx - (b.x + b.w / 2), ly - (b.y + b.h / 2));
+        const areaDiff = (a.w * a.h) - (b.w * b.h);
+        return Math.abs(areaDiff) < 120 ? (da - db) : areaDiff;
+      });
+      return matches[0];
+    }
+    // Near-edge fallback (up to 10 dots) so thin vertical/horizontal lines still respond cleanly to Shift+Click!
+    let best = null, bestDist = 10.5;
+    (boxes || []).forEach(b => {
+      const dx = Math.max(b.x - lx, 0, lx - (b.x + b.w));
+      const dy = Math.max(b.y - ly, 0, ly - (b.y + b.h));
+      const d = Math.hypot(dx, dy);
+      if (d <= bestDist) { bestDist = d; best = b; }
+    });
+    return best;
   };
   canvasEl.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== undefined && ev.button !== 0) return;
+    if (ev.shiftKey || ev.ctrlKey || ev.metaKey) ev.preventDefault();
     const d = window._glTagDesignerDraft || {};
     const meta = window._glTagInteractiveMeta;
+    const isMultiMod = !!(ev.shiftKey || ev.ctrlKey || ev.metaKey);
     if (!d.freeLayout) {
       window.glTagDesignerToggleFreeMode(document.getElementById('glTdFreeToggleBtn'));
-    } else if (meta.dragUnlocked === false) {
-      // Layout is locked: clicking selects element cleanly without accidentally moving it!
-      const ptL = toCanvasCoords(ev);
-      const locL = toLocalStickerXY(ptL, meta);
-      const hitL = pickTightHit(meta.boxes, locL.x, locL.y);
-      if (hitL) {
-        window.glTagDesignerSetSelectedIds([hitL.id]);
-        window.glTagDesignerRenderPreview();
-      }
-      return;
     }
     const pt = toCanvasCoords(ev);
     const loc = toLocalStickerXY(pt, meta);
@@ -2695,27 +2876,37 @@ window.glBindTagCanvasDrag = function (canvasEl) {
     const localY = loc.y;
     const hit = pickTightHit(meta.boxes, localX, localY);
     if (!hit) return;
+    meta._userSelectedAny = true;
     let curIds = window.glTagDesignerGetSelectedIds();
-    if (ev.shiftKey || ev.ctrlKey || ev.metaKey) {
+    const wasAlreadyInGroup = curIds.length > 1 && curIds.includes(hit.id);
+    if (isMultiMod) {
       curIds = curIds.includes(hit.id) ? (curIds.length > 1 ? curIds.filter(x => x !== hit.id) : curIds) : [...curIds, hit.id];
       window.glTagDesignerSetSelectedIds(curIds);
     } else if (!curIds.includes(hit.id)) {
       curIds = [hit.id];
       window.glTagDesignerSetSelectedIds(curIds);
     }
-    window.glTagDesignerPushHistory();
+    if (meta.dragUnlocked === false) {
+      window.glTagDesignerRenderPreview();
+      return;
+    }
     const origMap = {};
     curIds.forEach(id => {
       const e = window.glTagDesignerEnsureElEntry(id);
       origMap[id] = { x: Number(e.x) || 0, y: Number(e.y) || 0 };
     });
-    dragging = { primaryId: hit.id, ids: curIds, startX: localX, startY: localY, origMap };
+    dragging = { primaryId: hit.id, ids: curIds, startX: localX, startY: localY, downClientX: ev.clientX, downClientY: ev.clientY, moved: false, collapseSingleOnTap: (!isMultiMod && wasAlreadyInGroup) ? hit.id : '', origMap };
     canvasEl.setPointerCapture?.(ev.pointerId);
     canvasEl.style.cursor = 'grabbing';
     window.glTagDesignerRenderPreview();
   });
   canvasEl.addEventListener('pointermove', (ev) => {
     if (!dragging) return;
+    if (!dragging.moved) {
+      if (Math.hypot(ev.clientX - dragging.downClientX, ev.clientY - dragging.downClientY) < 3) return;
+      dragging.moved = true;
+      window.glTagDesignerPushHistory();
+    }
     const meta = window._glTagInteractiveMeta;
     const dotW = Math.max(1, meta.dotW || 400);
     const dotH = Math.max(1, meta.dotH || 200);
@@ -2751,13 +2942,16 @@ window.glBindTagCanvasDrag = function (canvasEl) {
     dragging.ids.forEach(id => {
       const entry = window.glTagDesignerEnsureElEntry(id);
       const o = dragging.origMap[id] || { x: 0, y: 0 };
-      entry.x = Number(Math.max(0, Math.min(95, o.x + dxPct)).toFixed(1));
-      entry.y = Number(Math.max(0, Math.min(95, o.y + dyPct)).toFixed(1));
+      entry.x = Number(Math.max(0, Math.min(98.5, o.x + dxPct)).toFixed(1));
+      entry.y = Number(Math.max(0, Math.min(98.5, o.y + dyPct)).toFixed(1));
     });
     window.glTagDesignerRenderPreview();
   });
   const endDrag = () => {
     if (!dragging) return;
+    if (!dragging.moved && dragging.collapseSingleOnTap) {
+      window.glTagDesignerSetSelectedIds([dragging.collapseSingleOnTap]);
+    }
     dragging = null;
     window._glTagInteractiveMeta.guides = [];
     canvasEl.style.cursor = 'grab';
@@ -2954,15 +3148,24 @@ window.glTagDesignerRenderPreview = function () {
       const explicitPt = Number(draft.elementLayout?.[selBox.id]?.fontPt || selBox.fontPt || 0);
       const livePt = explicitPt > 0 ? explicitPt : (window.glTagDotsToPt ? window.glTagDotsToPt(curPx) : Number((curPx * 0.354).toFixed(1)));
       if (ptIn && ptRd) {
+        if (liveFieldEl) {
+          if (selIds.length > 1) {
+            const names = selIds.map(id => (activeBoxes.find(b => b.id === id)?.label || id).replace(/ \(.*\)/, '')).slice(0, 4);
+            liveFieldEl.textContent = '🔗 Group (' + selIds.length + '): ' + names.join(' + ');
+          } else {
+            liveFieldEl.textContent = '✏️ ' + selBox.label;
+          }
+        }
+        const slotDimX = metaObj.dotW ? (metaObj.dotW / 8) : Number(draft.widthMm || 50);
+        const slotDimY = metaObj.dotH ? (metaObj.dotH / 8) : Number(draft.heightMm || 25);
+        const wMmEl = selBox.w > 0 ? (selBox.w / 8).toFixed(1) : '—';
+        const hMmEl = selBox.h > 0 ? (selBox.h / 8).toFixed(1) : '—';
         if (isCodeEl) {
           if (ptLbl) ptLbl.textContent = selBox.id === 'qr' ? '▣ QR Box' : '║║ Barcode';
           ptIn.disabled = true;
           if (ptMinus) ptMinus.disabled = true;
           if (ptPlus) ptPlus.disabled = true;
-          const wMmEl = selBox.w > 0 ? ((selBox.w / Math.max(1, metaObj.dotW)) * Number(draft.widthMm || 50)).toFixed(1) : '—';
-          const hMmEl = selBox.h > 0 ? ((selBox.h / Math.max(1, metaObj.dotH)) * Number(draft.heightMm || 25)).toFixed(1) : '—';
           ptRd.textContent = wMmEl + '×' + hMmEl + ' mm (' + szPct + '%)' + rotTag;
-          if (liveFieldEl) liveFieldEl.textContent = '✏️ ' + selBox.label;
           if (liveFontEl) liveFontEl.textContent = selBox.id === 'qr' ? '▣ QR Matrix' : '║║ 1D Barcode';
           if (liveSizeEl) liveSizeEl.textContent = '📏 ' + wMmEl + '×' + hMmEl + ' mm' + rotTag;
         } else {
@@ -2972,25 +3175,36 @@ window.glTagDesignerRenderPreview = function () {
           if (ptPlus) ptPlus.disabled = false;
           if (document.activeElement !== ptIn) ptIn.value = livePt;
           ptRd.textContent = realFontSummary + ' · ' + livePt.toFixed(1) + ' pt' + rotTag;
-          if (liveFieldEl) liveFieldEl.textContent = '✏️ ' + selBox.label;
           if (liveFontEl) liveFontEl.textContent = '🔤 Font: ' + realFontSummary;
           if (liveSizeEl) liveSizeEl.textContent = '📏 ' + livePt.toFixed(1) + ' pt (' + Math.round(curPx) + 'px)' + rotTag;
         }
-      }
-      const xMm = selBox.w > 0 ? ((selBox.x / Math.max(1, metaObj.dotW)) * Number(draft.widthMm || 50)).toFixed(1) : ((Number(draft.elementLayout?.[metaObj.selectedId]?.x || 4) / 100) * Number(draft.widthMm || 50)).toFixed(1);
-      const yMm = selBox.w > 0 ? ((selBox.y / Math.max(1, metaObj.dotH)) * Number(draft.heightMm || 25)).toFixed(1) : ((Number(draft.elementLayout?.[metaObj.selectedId]?.y || 4) / 100) * Number(draft.heightMm || 25)).toFixed(1);
-      const xIn = document.getElementById('glTdElXmm'); if (xIn && document.activeElement !== xIn) xIn.value = xMm;
-      const yIn = document.getElementById('glTdElYmm'); if (yIn && document.activeElement !== yIn) yIn.value = yMm;
-      if (dimBadge) {
-        const multiTag = selIds.length > 1 ? (' (' + selIds.length + ' selected)') : '';
-        if (isCodeEl) {
-          const wMmEl = selBox.w > 0 ? ((selBox.w / Math.max(1, metaObj.dotW)) * Number(draft.widthMm || 50)).toFixed(1) : '—';
-          const hMmEl = selBox.h > 0 ? ((selBox.h / Math.max(1, metaObj.dotH)) * Number(draft.heightMm || 25)).toFixed(1) : '—';
-          dimBadge.textContent = selBox.label + multiTag + ' · ' + szPct + '% (' + wMmEl + '×' + hMmEl + 'mm)' + rotTag;
-        } else {
-          dimBadge.textContent = selBox.label + multiTag + ' · ' + livePt.toFixed(1) + ' pt (' + szPct + '%)' + rotTag;
+        const xMm = selBox.w > 0 ? ((selBox.x / Math.max(1, metaObj.dotW)) * slotDimX).toFixed(1) : ((Number(draft.elementLayout?.[metaObj.selectedId]?.x || 4) / 100) * slotDimX).toFixed(1);
+        const yMm = selBox.w > 0 ? ((selBox.y / Math.max(1, metaObj.dotH)) * slotDimY).toFixed(1) : ((Number(draft.elementLayout?.[metaObj.selectedId]?.y || 4) / 100) * slotDimY).toFixed(1);
+        const xIn = document.getElementById('glTdElXmm'); if (xIn && document.activeElement !== xIn) xIn.value = xMm;
+        const yIn = document.getElementById('glTdElYmm'); if (yIn && document.activeElement !== yIn) yIn.value = yMm;
+        if (dimBadge) {
+          const multiTag = selIds.length > 1 ? (' (' + selIds.length + ' selected)') : '';
+          dimBadge.textContent = isCodeEl
+            ? (selBox.label + multiTag + ' · ' + szPct + '% (' + wMmEl + '×' + hMmEl + 'mm)' + rotTag)
+            : (selBox.label + multiTag + ' · ' + livePt.toFixed(1) + ' pt (' + szPct + '%)' + rotTag);
         }
       }
+    }
+    // Live 4-side sticker edge whitespace auto-sync (#glTdEdgeSpaceBar + Size & Margins labels)
+    metaObj.cols = cols;
+    const ink = metaObj.inkSpace;
+    if (ink) {
+      const syncEdge = (id, mmVal, badgeId) => {
+        const el = document.getElementById(id);
+        const vStr = Number(mmVal || 0).toFixed(1);
+        if (el && document.activeElement !== el) el.value = vStr;
+        const bEl = document.getElementById(badgeId);
+        if (bEl) bEl.textContent = '(' + vStr + ')';
+      };
+      syncEdge('glTdEdgeTop', ink.topMm, 'glTdLiveMT');
+      syncEdge('glTdEdgeBot', ink.bottomMm, 'glTdLiveMB');
+      syncEdge('glTdEdgeLeft', ink.leftMm, 'glTdLiveML');
+      syncEdge('glTdEdgeRight', ink.rightMm, 'glTdLiveMR');
     }
     document.querySelectorAll('#glTdFieldGrid [data-field-chip]').forEach(el => {
       el.classList.toggle('is-editing', draft.freeLayout && selIds.includes(el.dataset.fieldChip));
@@ -3066,7 +3280,11 @@ window.glTagDesignerPresetChanged = function (preset) {
 window.glTagDesignerUpdate = function (key, val, markCustom) {
   const d = window._glTagDesignerDraft || {};
   const prevPortrait = Number(d.heightMm || 25) > Number(d.widthMm || 50) * 1.15;
-  if (['widthMm', 'heightMm', 'rollWidthMm', 'headWidthMm', 'qrThickness', 'marginLeftMm', 'marginRightMm', 'marginTopMm', 'marginBottomMm', 'columns', 'columnGapMm', 'copiesPerTag', 'startColOffset', 'gapMm', 'darkness', 'dpi', 'printSpeed', 'feedDirection', 'rotation', 'offsetXMm', 'offsetYMm', 'fontScale', 'headerFontScale', 'totalFontScale', 'contentScale', 'codeScale', 'lineSpacing'].includes(key)) {
+  if (key === 'widthMm' || key === 'heightMm' || key === 'rollWidthMm') {
+    const numVal = Number(val);
+    if (val === '' || !Number.isFinite(numVal) || numVal < 10) return;
+    d[key] = Math.max(10, Math.min(110, numVal));
+  } else if (['marginLeftMm', 'marginRightMm', 'marginTopMm', 'marginBottomMm', 'columns', 'columnGapMm', 'copiesPerTag', 'startColOffset', 'gapMm', 'headWidthMm', 'qrThickness', 'darkness', 'dpi', 'printSpeed', 'feedDirection', 'rotation', 'offsetXMm', 'offsetYMm', 'fontScale', 'headerFontScale', 'totalFontScale', 'contentScale', 'codeScale', 'lineSpacing'].includes(key)) {
     d[key] = Number(val) || 0;
   } else if (['boldAll', 'italic', 'uppercase', 'topLine', 'bottomLine', 'showCodeDivider', 'rowDividers', 'singleTagFillRow', 'lockToPrinter', 'mirrorPrint'].includes(key)) {
     d[key] = !!val;
