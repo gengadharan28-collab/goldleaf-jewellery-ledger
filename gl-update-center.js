@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.66';
-  const CURRENT_BUILD = 'goldleaf-shell-v2617';
+  const CURRENT_VERSION = '2.38.67';
+  const CURRENT_BUILD = 'goldleaf-shell-v2618';
   const CURRENT_DATE = '06 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.66',
+      version: '2.38.67',
       date: '06 Dec 2026',
       tag: 'Current',
+      category: 'Header Rate UI + Seznik Print Alignment',
+      title: 'Compact Header Gold/Silver Rate Pill (Web & Mobile) & Seznik 25×15 Left/Right, Offset X & Top-Cutoff Fix',
+      notes: [
+        'Compact Header Rate Pill: Removed extra horizontal gap between 24K / 22K / SILVER in the top header bar and enlarged rate number typography cleanly on both Desktop (17px bold) and Mobile/APK (13px bold stacked micro-label).',
+        'Fixed 25×15 mm 2-Up Seznik Alignment: Made Left/Right margins adjust each sticker independently without breaking 27.0mm pitch, enabled true horizontal Offset X window shifting on Seznik/DeTong, added safe top margin (-3 dot gap bias + 9-dot safe pad), sent Speed 0x44, and switched Web Bluetooth BLE writes to 20-byte MTU-safe chunks to eliminate dropped/smeared top lines.'
+      ]
+    },
+    {
+      version: '2.38.66',
+      date: '06 Dec 2026',
+      tag: 'Previous',
       category: 'Per-Element 90° Rotation & Inspector Polish',
       title: 'Per-Element 90° Rotation (↻ 0°/90°/180°/270°), Auto-Mode Exact Inspector Dimensions & X/Y Undo/Redo',
       notes: [
