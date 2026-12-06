@@ -655,12 +655,9 @@ window.glOpenTagLabelDesigner = function (sampleTagArg) {
   window.glOpenPrintFormatDesigner('tag', sampleTagArg);
 };
 
-window.glOpenPrintFormatDesigner = function (initialTab = 'tag', sampleTagArg = null) {
+window.glEnsurePrintFormatDesignerDraft = function (sampleTagArg = null, forceReset = false) {
   const dp = window.goldleafDirectPrint;
-  if (!dp || typeof dp.getTagLabelConfig !== 'function') {
-    if (typeof say === 'function') say('Format designer engine is loading — please refresh once.');
-    return;
-  }
+  if (!dp || typeof dp.getTagLabelConfig !== 'function') return false;
   const stockTags = typeof rcDocs === 'function' ? rcDocs('retail-tagging').slice(0, 30) : [];
   const defaultSample = {
     tagCode: 'GL-1024', product: 'Gold Ring 916', printName: 'Gold Ring 916',
@@ -669,41 +666,68 @@ window.glOpenPrintFormatDesigner = function (initialTab = 'tag', sampleTagArg = 
     huid: 'AB12CD', rate: 7850, totalAmount: 36800, tagDate: new Date().toISOString().slice(0, 10),
     counter: 'Counter 1', model: 'R-916'
   };
-  window._glTagDesignerSample = sampleTagArg || stockTags[0] || defaultSample;
+  if (sampleTagArg || !window._glTagDesignerSample) {
+    window._glTagDesignerSample = sampleTagArg || stockTags[0] || defaultSample;
+  }
   window._glTagDesignerStock = stockTags;
-  window._glTagDesignerDraft = JSON.parse(JSON.stringify(dp.getTagLabelConfig()));
-  const curPdf = pdfConfig('retail');
-  window._glBillDesignerDraft = Object.assign({
-    paperFormat: curPdf.template || 'classic',
-    fontFamily: 'Segoe UI, Arial, sans-serif',
-    fontScale: 100,
-    totalScale: 115,
-    accentColor: '#0f4c32',
-    headerAlign: 'left',
-    tableStyle: 'grid',
-    boldHeaders: true,
-    topLine: true,
-    bottomLine: true,
-    showSignature: true
-  }, curPdf.billDesign || {}, {
-    shopName: curPdf.shopName || goldleafContext?.shop_name || 'GOLDLEAF JEWELLERY',
-    headerText: curPdf.headerText || '',
-    footerText: curPdf.footerText || '',
-    showGrossLess: curPdf.showGrossLess !== false,
-    showNetWeight: curPdf.showNetWeight !== false,
-    showWastage: curPdf.showWastage !== false,
-    showWastageAmount: curPdf.showWastageAmount !== false,
-    showMaking: curPdf.showMaking !== false,
-    showRate: curPdf.showRate !== false,
-    showHuid: curPdf.showHuid !== false,
-    showStones: curPdf.showStones !== false,
-    showExchange: curPdf.showExchange !== false,
-    showBankQR: curPdf.showBankQR !== false,
-    showTerms: curPdf.showTerms !== false,
-    showEstCustomerName: curPdf.showEstCustomerName !== false,
-    showEstCustomerPhone: curPdf.showEstCustomerPhone !== false
-  });
+  if (forceReset || !window._glTagDesignerDraft) {
+    window._glTagDesignerDraft = JSON.parse(JSON.stringify(dp.getTagLabelConfig()));
+  }
+  if (forceReset || !window._glBillDesignerDraft) {
+    const curPdf = pdfConfig('retail');
+    window._glBillDesignerDraft = Object.assign({
+      paperFormat: curPdf.template || 'classic',
+      fontFamily: 'Arial, Helvetica, sans-serif',
+      fontScale: 100,
+      totalScale: 115,
+      pageMarginMm: 6,
+      accentColor: '#0f4c32',
+      headerAlign: 'left',
+      tableStyle: 'grid',
+      boldHeaders: true,
+      topLine: true,
+      bottomLine: true,
+      showSignature: true
+    }, curPdf.billDesign || {}, {
+      shopName: curPdf.shopName || goldleafContext?.shop_name || 'GOLDLEAF JEWELLERY',
+      headerText: curPdf.headerText || '',
+      footerText: curPdf.footerText || '',
+      showGrossLess: curPdf.showGrossLess !== false,
+      showNetWeight: curPdf.showNetWeight !== false,
+      showWastage: curPdf.showWastage !== false,
+      showWastageAmount: curPdf.showWastageAmount !== false,
+      showMaking: curPdf.showMaking !== false,
+      showRate: curPdf.showRate !== false,
+      showHuid: curPdf.showHuid !== false,
+      showStones: curPdf.showStones !== false,
+      showExchange: curPdf.showExchange !== false,
+      showBankQR: curPdf.showBankQR !== false,
+      showTerms: curPdf.showTerms !== false,
+      showEstCustomerName: curPdf.showEstCustomerName !== false,
+      showEstCustomerPhone: curPdf.showEstCustomerPhone !== false
+    });
+  }
+  if (!window._glFormatDesignerTab) window._glFormatDesignerTab = 'tag';
+  return true;
+};
+
+window.glOpenPrintFormatDesigner = function (initialTab = 'tag', sampleTagArg = null) {
+  if (!window.glEnsurePrintFormatDesignerDraft(sampleTagArg, true)) {
+    if (typeof say === 'function') say('Format designer engine is loading — please refresh once.');
+    return;
+  }
   window._glFormatDesignerTab = initialTab === 'bill' ? 'bill' : 'tag';
+  document.getElementById('glTagDesignerModal')?.remove();
+  // Open as a FULL NORMAL SETTINGS PAGE (no modal popup!)
+  if (typeof window.rgaOpenSetting === 'function') {
+    if (typeof page !== 'undefined' && page !== 'Settings') {
+      if (typeof window.erpOpenPage === 'function') window.erpOpenPage('Settings');
+      else if (typeof window.setPage === 'function') window.setPage('Settings');
+      else if (typeof go === 'function') go('Settings');
+    }
+    window.rgaOpenSetting('Format Designer', 'Print & Label Format Designer');
+    return;
+  }
   window.glRenderPrintFormatDesignerModal();
 };
 
@@ -747,7 +771,8 @@ window.glBuildTagDesignerPrinterBarHtml = function () {
     + '</div>';
 };
 
-window.glRenderPrintFormatDesignerModal = function () {
+window.glBuildPrintFormatDesignerInnerParts = function () {
+  window.glEnsurePrintFormatDesignerDraft(null, false);
   const dp = window.goldleafDirectPrint;
   const tab = window._glFormatDesignerTab || 'tag';
   const d = window._glTagDesignerDraft || dp.getTagLabelConfig();
@@ -765,8 +790,6 @@ window.glRenderPrintFormatDesignerModal = function () {
   const mRight = Number(d.marginRightMm ?? 0);
   const cGap = cols > 1 ? Number(d.columnGapMm ?? 2) : 0;
   const totalRollW = Number((mLeft + Number(d.widthMm || 50) * cols + cGap * (cols - 1) + mRight).toFixed(1));
-
-  const existingModal = document.getElementById('glTagDesignerModal');
 
   const tagBodyHtml = '<div class="gl-td-grid">'
     + '<div>'
@@ -851,7 +874,7 @@ window.glRenderPrintFormatDesignerModal = function () {
     // Card 2: Universal Thermal Fonts, Barcode Alignment, Lines & Borders
     + '<div class="gl-td-card"><h4>2. Universal Thermal Fonts, Barcode Align, Tag Placement &amp; Lines</h4>'
     + '<div class="gl-td-row">'
-    + '<label class="gl-td-f"><span>Simple Universal Thermal Font</span><select id="glTdFontFam" onchange="glTagDesignerUpdate(\'fontFamily\',this.value)">'
+    + '<label class="gl-td-f"><span>Universal Thermal Font (Apply to ALL Fields)</span><select id="glTdFontFam" onchange="glTagDesignerApplyGlobalFont(this.value)">'
     + fonts.map(fn => '<option value="' + esc(fn.id) + '" ' + (d.fontFamily === fn.id ? 'selected' : '') + '>' + esc(fn.label) + '</option>').join('')
     + '</select></label>'
     + '<label class="gl-td-f"><span>Text Alignment</span><div class="gl-td-pills" data-pill-group="textAlign">'
@@ -940,26 +963,60 @@ window.glRenderPrintFormatDesignerModal = function () {
     + '</div>'
     + '</div>'
 
-    // Right Column: Sticky Interactive Live Preview + Drag-and-Drop Alignment + Post-Print Zoom + Saved Profiles
+    // Right Column: Sticky Interactive Live Preview + Pro Multi-Select, 1-Click Neat Align, Typography, Remove & Save
     + '<div class="gl-td-sticky">'
     + '<div class="gl-td-card">'
-    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:7px">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin-bottom:7px">'
     + '<h4 style="margin:0">Live 1:1 Interactive Preview</h4>'
-    + '<button type="button" id="glTdFreeToggleBtn" class="gl-td-pill ' + (d.freeLayout ? 'is-on' : '') + '" onclick="glTagDesignerToggleFreeMode(this)" style="min-height:26px;padding:2px 9px;font-size:11px">' + (d.freeLayout ? '✋ Drag Mode ON' : '✋ Enable Free Drag') + '</button>'
+    + '<div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">'
+    + '<button type="button" id="glTdGridBtn" class="gl-td-pill ' + (window._glTagInteractiveMeta?.showGrid ? 'is-on' : '') + '" onclick="glTagDesignerToggleGrid(this)" style="min-height:25px;padding:2px 7px;font-size:10.6px" title="Toggle 1mm Snap Grid"># Grid</button>'
+    + '<button type="button" id="glTdFreeToggleBtn" class="gl-td-pill ' + (d.freeLayout ? 'is-on' : '') + '" onclick="glTagDesignerToggleFreeMode(this)" style="min-height:25px;padding:2px 9px;font-size:10.8px">' + (d.freeLayout ? '✋ Drag Mode ON' : '✋ Enable Free Drag') + '</button>'
+    + '</div>'
     + '</div>'
     + '<div class="gl-td-preview-box">'
     + '<canvas id="glTagDesignerCanvas" style="touch-action:none;cursor:' + (d.freeLayout ? 'grab' : 'pointer') + '"></canvas>'
-    + '<div id="glTagDesignerMeta" class="muted" style="font-size:11.3px;font-weight:750"></div>'
+    + '<div id="glTagDesignerMeta" class="muted" style="font-size:11.2px;font-weight:750"></div>'
     + '</div>'
+    // 1-Click Neat Auto-Align Bar (Zero Overwriting, Instant Clean Alignment!)
+    + '<div style="margin-top:8px;padding:7px 8px;border-radius:9px;background:rgba(15,76,50,.06);border:1px solid rgba(15,76,50,.22)">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin-bottom:5px">'
+    + '<b style="font-size:11px;color:#0f4c32">✨ 1-Click Auto-Align All Fields Neatly:</b>'
+    + '<div style="display:flex;gap:4px">'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerUndo()" style="min-height:23px;padding:1px 7px;font-size:10.5px" title="Undo (Ctrl+Z)">↩ Undo</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerRedo()" style="min-height:23px;padding:1px 7px;font-size:10.5px" title="Redo (Ctrl+Y)">↪ Redo</button>'
+    + '</div>'
+    + '</div>'
+    + '<div class="gl-td-pills">'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoAlignNeat(\'left\')" style="min-height:26px;padding:2px 8px;font-size:10.8px">✨ Neat Left</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoAlignNeat(\'center\')" style="min-height:26px;padding:2px 8px;font-size:10.8px">✨ Neat Center</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoAlignNeat(\'right\')" style="min-height:26px;padding:2px 8px;font-size:10.8px">✨ Neat Right</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerSnapAboveProduct()" style="min-height:26px;padding:2px 8px;font-size:10.8px" title="Attach Tag Code directly above Product name">📎 Tag Above Product</button>'
+    + '</div>'
+    + '</div>'
+    // Pro Element Inspector: Multi-Select Chips + Per-Field Typography + Exact X/Y/Size + Align/Distribute + Remove
     + '<div id="glTdFreeInspector" style="display:block;margin-top:8px;padding:8px 9px;border-radius:9px;background:#fffdf4;border:1.5px solid #d4af37">'
     + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;flex-wrap:wrap">'
-    + '<b style="font-size:11.3px;color:#0f4c32">🎯 Tap/Drag on Preview or Enter X/Y/Size:</b>'
-    + '<span id="glTdSelDimBadge" style="font-size:10.5px;font-weight:800;padding:2px 6px;border-radius:6px;background:#fef3c7;color:#92400e">Tap any field or ✎</span>'
+    + '<b style="font-size:11.2px;color:#0f4c32">🎯 Multi-Select (Shift+Click / Chips) &amp; Align:</b>'
+    + '<span id="glTdSelDimBadge" style="font-size:10.4px;font-weight:800;padding:2px 6px;border-radius:6px;background:#fef3c7;color:#92400e">Tap any field</span>'
     + '</div>'
+    + '<div id="glTdMultiChips" class="gl-td-pills" style="margin-bottom:6px"></div>'
     + '<div style="display:flex;gap:5px;margin-bottom:6px;align-items:center">'
-    + '<select id="glTdFreeElSel" onchange="glTagDesignerSelectEl(this.value)" style="flex:1;min-height:30px;height:30px;padding:2px 7px;border-radius:7px;border:1px solid #d6cfc0;font-size:11.8px"></select>'
-    + '<button type="button" onclick="glTagDesignerResetFreePos()" style="min-height:30px;padding:2px 8px;font-size:11px;border-radius:7px" title="Reset all positions">↺ Reset</button>'
+    + '<select id="glTdFreeElSel" onchange="glTagDesignerSelectEl(this.value)" style="flex:1;min-height:30px;height:30px;padding:2px 7px;border-radius:7px;border:1px solid #d6cfc0;font-size:11.6px"></select>'
+    + '<button type="button" onclick="glTagDesignerRemoveSelected()" style="min-height:30px;padding:2px 8px;font-size:11px;border-radius:7px;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;font-weight:750;cursor:pointer" title="Remove selected field(s) from label">🗑 Remove</button>'
+    + '<button type="button" onclick="glTagDesignerResetFreePos()" style="min-height:30px;padding:2px 8px;font-size:11px;border-radius:7px" title="Reset positions to clean Auto layout">↺ Reset</button>'
     + '</div>'
+    + '<div style="margin-bottom:6px">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:3px">'
+    + '<span style="font-size:11px;font-weight:700;color:var(--muted,#5c6962)">Selected Field Font</span>'
+    + '<span id="glTdActiveFontBadge" style="font-size:10.4px;font-weight:800;padding:1px 6px;border-radius:6px;background:#ecfdf5;color:#0f4c32">Active: Thermal Sans</span>'
+    + '</div>'
+    + '<div style="display:flex;gap:5px;align-items:center">'
+    + '<select id="glTdElFontSel" onchange="glTagDesignerSetElFont(this.value)" style="flex:1;min-height:31px;height:31px;padding:2px 7px;border-radius:7px;border:1px solid #d6cfc0;font-size:11.6px">'
+    + '<option value="__MIXED__" disabled hidden>— Mixed Fonts (Pick 1 to Unify All) —</option>'
+    + fonts.map(fn => '<option value="' + esc(fn.id) + '">' + esc(fn.label) + '</option>').join('')
+    + '</select>'
+    + '<button type="button" onclick="glTagDesignerUnifyAllToActiveFont()" title="Apply this font to ALL fields across Single, Double & Triple tags" style="min-height:31px;padding:2px 8px;font-size:10.8px;font-weight:800;border-radius:7px;border:1px solid #0f4c32;background:#ecfdf5;color:#0f4c32;cursor:pointer;white-space:nowrap">🔤 All Fields</button>'
+    + '</div></div>'
     + '<div class="gl-td-row-3" style="margin-bottom:6px">'
     + '<label class="gl-td-f"><span>X Pos (mm)</span><input id="glTdElXmm" type="number" step="0.5" min="0" max="100" value="1.5" oninput="glTagDesignerSetElXY(\'x\',this.value)"></label>'
     + '<label class="gl-td-f"><span>Y Pos (mm)</span><input id="glTdElYmm" type="number" step="0.5" min="0" max="100" value="1.0" oninput="glTagDesignerSetElXY(\'y\',this.value)"></label>'
@@ -970,21 +1027,24 @@ window.glRenderPrintFormatDesignerModal = function () {
     + '<input id="glTdElSizeSlider" type="range" min="55" max="180" step="5" value="100" style="flex:1;min-width:60px" oninput="glTagDesignerSetElSize(this.value)">'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerScaleEl(10)" style="min-height:24px;padding:1px 7px;font-size:11px">A+</button>'
     + '<b id="glTdElSizeVal" style="font-size:10.8px;min-width:34px;text-align:right;color:#0f4c32">100%</b>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerToggleElBold()" style="min-height:24px;padding:1px 7px;font-size:11px"><b>B</b></button>'
     + '</div>'
     + '<div class="gl-td-pills" style="margin-bottom:5px">'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerMoveEl(-0.5,0)" style="min-height:26px;padding:2px 8px">←</button>'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerMoveEl(0,-0.5)" style="min-height:26px;padding:2px 8px">↑</button>'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerMoveEl(0,0.5)" style="min-height:26px;padding:2px 8px">↓</button>'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerMoveEl(0.5,0)" style="min-height:26px;padding:2px 8px">→</button>'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAlignEl(\'left\')" style="min-height:26px;padding:2px 7px;font-size:10.8px">⬅ L</button>'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAlignEl(\'center\')" style="min-height:26px;padding:2px 7px;font-size:10.8px">⬌ C</button>'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAlignEl(\'right\')" style="min-height:26px;padding:2px 7px;font-size:10.8px">➡ R</button>'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAlignEl(\'top\')" style="min-height:26px;padding:2px 7px;font-size:10.8px">⬆ Top</button>'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAlignEl(\'bottom\')" style="min-height:26px;padding:2px 7px;font-size:10.8px">⬇ Bot</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerMoveEl(-0.5,0)" style="min-height:25px;padding:2px 7px">←</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerMoveEl(0,-0.5)" style="min-height:25px;padding:2px 7px">↑</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerMoveEl(0,0.5)" style="min-height:25px;padding:2px 7px">↓</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerMoveEl(0.5,0)" style="min-height:25px;padding:2px 7px">→</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAlignEl(\'left\')" style="min-height:25px;padding:2px 7px;font-size:10.6px" title="Align Left">⬅ L</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAlignEl(\'center\')" style="min-height:25px;padding:2px 7px;font-size:10.6px" title="Align Center Horizontal">⬌ C</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAlignEl(\'right\')" style="min-height:25px;padding:2px 7px;font-size:10.6px" title="Align Right">➡ R</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAlignEl(\'top\')" style="min-height:25px;padding:2px 7px;font-size:10.6px" title="Align Top">⬆ T</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAlignEl(\'middle\')" style="min-height:25px;padding:2px 7px;font-size:10.6px" title="Align Middle Vertical">⬍ M</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAlignEl(\'bottom\')" style="min-height:25px;padding:2px 7px;font-size:10.6px" title="Align Bottom">⬇ B</button>'
     + '</div>'
     + '<div class="gl-td-pills">'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerToggleElBold()" style="min-height:26px;padding:2px 8px;font-size:11px"><b>B</b> Bold</button>'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerSnapAboveProduct()" style="min-height:26px;padding:2px 8px;font-size:10.8px" title="Attach Tag Code directly above Product name">📎 Tag Above Product</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerDistribute(\'v\')" style="min-height:25px;padding:2px 8px;font-size:10.6px" title="Evenly space selected fields vertically (no overlap)">⇕ Space Evenly V</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerDistribute(\'h\')" style="min-height:25px;padding:2px 8px;font-size:10.6px" title="Evenly space selected fields horizontally">⇔ Space Evenly H</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerSelectAll()" style="min-height:25px;padding:2px 8px;font-size:10.6px">☑ Select All</button>'
     + '</div>'
     + '</div>'
     + '<div style="margin-top:9px;padding:8px 9px;border-radius:9px;background:var(--white,#fff);border:1px solid var(--line,#ddd4c3)">'
@@ -1125,47 +1185,32 @@ window.glRenderPrintFormatDesignerModal = function () {
     + '<button type="button" class="primary" onclick="glBillDesignerSaveCloud()">☁️ Save A4 / A5 / Thermal Format to Cloud</button>'
     + '</div>';
 
-  // ZERO-FLICKER IN-PLACE UPDATE: If modal is already open, swap ONLY the scroll pane body & preserve scrollTop (never remove modal backdrop!)
-  if (existingModal) {
-    const scrollEl = existingModal.querySelector('#glTdScrollBody');
-    const prevTab = existingModal.dataset.activeTab || 'tag';
-    const prevScroll = (scrollEl && prevTab === tab) ? scrollEl.scrollTop : 0;
-    existingModal.dataset.activeTab = tab;
-    existingModal.querySelectorAll('#glTdTabBar .gl-td-tab').forEach(btn => {
-      btn.classList.toggle('is-on', btn.dataset.tab === tab);
-    });
-    if (scrollEl) {
-      scrollEl.innerHTML = tab === 'bill' ? billBodyHtml : tagBodyHtml;
-    }
-    if (tab === 'bill') window.glBillDesignerRenderPreview();
-    else window.glTagDesignerRenderPreview();
-    if (scrollEl) {
-      scrollEl.scrollTop = prevScroll;
-      requestAnimationFrame(() => { scrollEl.scrollTop = prevScroll; });
-    }
-    return;
-  }
+  return { tab, tagBodyHtml, billBodyHtml };
+};
 
-  const html = '<div id="glTagDesignerModal" data-active-tab="' + tab + '" class="retail-modal-backdrop" role="dialog" aria-modal="true" aria-label="Print &amp; Label Format Designer" onclick="if(event.target===this)this.remove()" style="z-index:17000;padding:8px">'
+window.glBuildPrintFormatDesignerPageHtml = function () {
+  const { tab, tagBodyHtml, billBodyHtml } = window.glBuildPrintFormatDesignerInnerParts();
+  return '<div id="glFormatDesignerPageRoot" data-active-tab="' + tab + '" class="panel" style="padding:0;overflow:visible">'
     + '<style>'
-    + '#glTagDesignerModal > .retail-modal{width:min(1060px,calc(100vw - 16px));max-height:calc(100dvh - 16px)}'
-    + '#glTdScrollBody{scroll-behavior:smooth;overflow-anchor:none}'
-    + '.gl-td-tabs{display:flex;gap:6px;flex-wrap:wrap;padding:8px 14px;background:var(--paper,#f6f2e8);border-bottom:1px solid var(--line,#ddd4c3)}'
-    + 'html[data-theme="dark"] .gl-td-tabs{background:#121c17;border-color:#2b3b33}'
+    + '.gl-td-top-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;background:var(--paper,#f6f2e8);border-bottom:1px solid var(--line,#ddd4c3);border-radius:12px 12px 0 0;position:sticky;top:0;z-index:20}'
+    + 'html[data-theme="dark"] .gl-td-top-bar{background:#121c17;border-color:#2b3b33}'
+    + '.gl-td-tabs{display:flex;gap:6px;flex-wrap:wrap}'
     + '.gl-td-tab{min-height:36px;padding:6px 14px;border-radius:9px;border:1.5px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:12.5px;font-weight:800;cursor:pointer;transition:background .16s ease,color .16s ease,border-color .16s ease,box-shadow .16s ease}'
     + '.gl-td-tab.is-on{background:linear-gradient(135deg,#0f3d28,#196846);color:#fff;border-color:#d4af37;box-shadow:0 3px 10px rgba(15,61,40,.25)}'
     + 'html[data-theme="dark"] .gl-td-tab{background:#19251f;color:#e5f0ea;border-color:#33443b}'
-    + '.gl-td-grid{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,.78fr);gap:14px;align-items:start}'
-    + '@media(max-width:820px){.gl-td-grid{grid-template-columns:1fr}}'
-    + '.gl-td-sticky{position:sticky;top:0}'
+    + '#glTdScrollBody{padding:14px;overflow-anchor:none}'
+    + '.gl-td-grid{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,.82fr);gap:14px;align-items:start}'
+    + '@media(max-width:900px){.gl-td-grid{grid-template-columns:1fr}}'
+    + '.gl-td-sticky{position:sticky;top:64px}'
     + '.gl-td-card{padding:11px 12px;border-radius:11px;border:1px solid var(--line,#ddd4c3);background:var(--paper,#faf8f3);margin-bottom:10px;transition:border-color .18s ease}'
     + 'html[data-theme="dark"] .gl-td-card{background:#141e19;border-color:#2d3d35}'
     + '.gl-td-card h4{margin:0 0 8px;font-size:12.5px;font-weight:800;color:#0f4c32;letter-spacing:.2px}'
     + 'html[data-theme="dark"] .gl-td-card h4{color:#86efac}'
-    + '.gl-td-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}'
-    + '.gl-td-row-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}'
+    + '.gl-td-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px;align-items:end}'
+    + '.gl-td-row-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px;align-items:end}'
     + '@media(max-width:540px){.gl-td-row,.gl-td-row-3{grid-template-columns:1fr 1fr}}'
-    + '.gl-td-f{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:700;color:var(--muted,#5c6962)}'
+    + '.gl-td-f{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:700;color:var(--muted,#5c6962);min-width:0}'
+    + '.gl-td-f > span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25}'
     + '.gl-td-f input:not([type="range"]):not([type="color"]),.gl-td-f select{min-height:33px;height:33px;padding:4px 8px;border-radius:8px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:12.3px;width:100%;box-sizing:border-box;transition:border-color .15s ease}'
     + 'html[data-theme="dark"] .gl-td-f input:not([type="range"]):not([type="color"]),html[data-theme="dark"] .gl-td-f select{background:#0f1814;color:#eef5f0;border-color:#34463d}'
     + '.gl-td-nudge{display:flex;gap:3px;align-items:center}.gl-td-nudge button{min-height:33px;width:28px;padding:0;border-radius:7px;font-weight:800;flex:0 0 28px;transition:transform .1s ease,background .14s ease}.gl-td-nudge button:active{transform:scale(.94)}.gl-td-nudge input{flex:1;min-width:0;text-align:center}'
@@ -1173,6 +1218,7 @@ window.glRenderPrintFormatDesignerModal = function () {
     + '.gl-td-pill{min-height:30px;padding:4px 10px;border-radius:8px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:11.6px;font-weight:750;cursor:pointer;transition:background .16s ease,color .16s ease,border-color .16s ease,transform .1s ease}'
     + '.gl-td-pill:active{transform:scale(.96)}'
     + '.gl-td-pill.is-on{background:#0f4c32;color:#fff!important;border-color:#0f4c32}'
+    + '.gl-td-pill.is-multi{background:#fef3c7;color:#92400e!important;border-color:#d97706}'
     + 'html[data-theme="dark"] .gl-td-pill{background:#101a15;color:#dce8e0;border-color:#34463d}'
     + 'html[data-theme="dark"] .gl-td-pill.is-on{background:#10b981;color:#052e16!important;border-color:#10b981}'
     + '.gl-td-chk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:5px}'
@@ -1187,20 +1233,71 @@ window.glRenderPrintFormatDesignerModal = function () {
     + '#glBillDesignerPreview > div{transition:width .2s cubic-bezier(.22,1,.36,1),font-size .16s ease}'
     + '.gl-td-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:10px;padding-top:10px;border-top:1px solid var(--line,#e2dacb)}'
     + '</style>'
-    + '<section class="retail-modal">'
-    + '<header class="retail-modal-head">'
-    + '<div><h2 style="margin:0;font-size:15.5px">🎨 Print &amp; Label Format Designer Studio (Cloud Synced)</h2><p class="muted" style="margin:2px 0 0;font-size:11.4px">Customize Single &amp; Side-by-Side Tag Labels (Fonts, Bold, QR/Barcode, Lines, Zoom) + A4 / A5 / 80mm / 58mm Bill Formats.</p></div>'
-    + '<button type="button" onclick="document.getElementById(\'glTagDesignerModal\')?.remove()" aria-label="Close">✕</button>'
-    + '</header>'
+    + '<div class="gl-td-top-bar">'
     + '<div id="glTdTabBar" class="gl-td-tabs">'
-    + '<button type="button" data-tab="tag" class="gl-td-tab ' + (tab === 'tag' ? 'is-on' : '') + '" onclick="window._glFormatDesignerTab=\'tag\';glRenderPrintFormatDesignerModal()">🏷️ Tag / Barcode Label Designer (Portable BT &amp; USB)</button>'
-    + '<button type="button" data-tab="bill" class="gl-td-tab ' + (tab === 'bill' ? 'is-on' : '') + '" onclick="window._glFormatDesignerTab=\'bill\';glRenderPrintFormatDesignerModal()">📄 A4 / A5 / 80mm / 58mm Bill Format Designer</button>'
+    + '<button type="button" data-tab="tag" class="gl-td-tab ' + (tab === 'tag' ? 'is-on' : '') + '" onclick="glSwitchFormatDesignerTab(\'tag\')">🏷️ Tag / Barcode Label Designer</button>'
+    + '<button type="button" data-tab="bill" class="gl-td-tab ' + (tab === 'bill' ? 'is-on' : '') + '" onclick="glSwitchFormatDesignerTab(\'bill\')">📄 A4 / A5 / 80mm / 58mm Bill Designer</button>'
     + '</div>'
-    + '<div id="glTdScrollBody" class="retail-modal-scroll">' + (tab === 'bill' ? billBodyHtml : tagBodyHtml) + '</div>'
-    + '</section></div>';
-  document.body.insertAdjacentHTML('beforeend', html);
+    + '<div id="glTdTopSaveBar" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
+    + '<input type="search" id="glTdQuickSearch" placeholder="🔍 Search designer options…" oninput="glTagDesignerFilterTab(this.value)" style="width:175px;min-height:34px;height:34px;padding:4px 9px;border-radius:8px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);font-size:12px">'
+    + (tab === 'tag'
+        ? '<button type="button" onclick="glTagDesignerTestOne()" style="min-height:34px;padding:4px 10px;font-size:12px;font-weight:750;border-radius:8px">🧪 Test 1 Row</button>'
+          + '<button type="button" class="primary" onclick="glTagDesignerSaveCloud()" style="min-height:34px;padding:4px 13px;font-size:12.2px;font-weight:800;border-radius:8px">☁️ Save Tag Format</button>'
+        : '<button type="button" class="primary" onclick="glBillDesignerSaveCloud()" style="min-height:34px;padding:4px 13px;font-size:12.2px;font-weight:800;border-radius:8px">☁️ Save Bill Format</button>')
+    + '</div>'
+    + '</div>'
+    + '<div id="glTdScrollBody">' + (tab === 'bill' ? billBodyHtml : tagBodyHtml) + '</div>'
+    + '</div>';
+};
+
+window.glInitPrintFormatDesignerPage = function () {
+  const tab = window._glFormatDesignerTab || 'tag';
   if (tab === 'bill') window.glBillDesignerRenderPreview();
   else window.glTagDesignerRenderPreview();
+  if (!window.__glTdKeyShortcutsBound) {
+    window.__glTdKeyShortcutsBound = true;
+    document.addEventListener('keydown', (ev) => {
+      if (!document.getElementById('glFormatDesignerPageRoot')) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z' && !ev.shiftKey) { ev.preventDefault(); window.glTagDesignerUndo?.(); }
+      else if ((ev.ctrlKey || ev.metaKey) && (ev.key.toLowerCase() === 'y' || (ev.key.toLowerCase() === 'z' && ev.shiftKey))) { ev.preventDefault(); window.glTagDesignerRedo?.(); }
+      else if (ev.key === 'Delete' || ev.key === 'Backspace') {
+        if (window._glTagDesignerDraft?.freeLayout) { ev.preventDefault(); window.glTagDesignerRemoveSelected?.(); }
+      }
+    });
+  }
+};
+
+window.glSwitchFormatDesignerTab = function (nextTab) {
+  window._glFormatDesignerTab = nextTab === 'bill' ? 'bill' : 'tag';
+  window.glRenderPrintFormatDesignerModal();
+};
+
+window.glRenderPrintFormatDesignerModal = function () {
+  const root = document.getElementById('glFormatDesignerPageRoot');
+  const { tab, tagBodyHtml, billBodyHtml } = window.glBuildPrintFormatDesignerInnerParts();
+  if (root) {
+    const prevTab = root.dataset.activeTab || 'tag';
+    const prevWinY = prevTab === tab ? (window.scrollY || 0) : 0;
+    root.dataset.activeTab = tab;
+    root.querySelectorAll('#glTdTabBar .gl-td-tab').forEach(btn => btn.classList.toggle('is-on', btn.dataset.tab === tab));
+    const topSave = document.getElementById('glTdTopSaveBar');
+    if (topSave) {
+      topSave.innerHTML = '<input type="search" id="glTdQuickSearch" placeholder="🔍 Search designer options…" oninput="glTagDesignerFilterTab(this.value)" style="width:175px;min-height:34px;height:34px;padding:4px 9px;border-radius:8px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);font-size:12px">'
+        + (tab === 'tag'
+            ? '<button type="button" onclick="glTagDesignerTestOne()" style="min-height:34px;padding:4px 10px;font-size:12px;font-weight:750;border-radius:8px">🧪 Test 1 Row</button>'
+              + '<button type="button" class="primary" onclick="glTagDesignerSaveCloud()" style="min-height:34px;padding:4px 13px;font-size:12.2px;font-weight:800;border-radius:8px">☁️ Save Tag Format</button>'
+            : '<button type="button" class="primary" onclick="glBillDesignerSaveCloud()" style="min-height:34px;padding:4px 13px;font-size:12.2px;font-weight:800;border-radius:8px">☁️ Save Bill Format</button>');
+    }
+    const bodyEl = root.querySelector('#glTdScrollBody');
+    if (bodyEl) bodyEl.innerHTML = tab === 'bill' ? billBodyHtml : tagBodyHtml;
+    window.glInitPrintFormatDesignerPage();
+    if (prevTab === tab) requestAnimationFrame(() => window.scrollTo?.(0, prevWinY));
+    return;
+  }
+  if (typeof window.rgaOpenSetting === 'function') {
+    window.rgaOpenSetting('Format Designer', 'Print & Label Format Designer');
+  }
 };
 
 window.glTagDesignerPickPrinter = function (val) {
@@ -1357,21 +1454,125 @@ window.glTagDesignerSetZoom = function (val) {
   const vl = document.getElementById('glTdZoomVal'); if (vl) vl.textContent = d.contentScale + '%';
   window.glTagDesignerRenderPreview();
 };
+window.glTagDesignerFilterTab = function (query) {
+  const q = String(query || '').trim().toLowerCase();
+  const body = document.getElementById('glTdScrollBody');
+  if (!body) return;
+  body.querySelectorAll('.gl-td-card').forEach(card => {
+    if (card.closest('.gl-td-sticky')) return;
+    if (!q) { card.style.display = ''; card.style.outline = ''; return; }
+    const hit = (card.textContent || '').toLowerCase().includes(q);
+    card.style.display = hit ? '' : 'none';
+    card.style.outline = hit ? '2px solid #d4af37' : '';
+  });
+};
+window.glTagDesignerBuildRowSamples = function (isPreview) {
+  const d = window._glTagDesignerDraft || {};
+  const cols = Math.max(1, Math.min(3, Number(d.columns) || 1));
+  const base = Object.assign({}, window._glTagDesignerSample || {
+    tagCode: 'GL-1024', product: 'Gold Ring 916', printName: 'Gold Ring 916',
+    metalType: 'Gold', purity: 91.6, grossWeight: 4.250, netWeight: 4.100, lessWeight: 0.150,
+    wastage: 12, wastageMode: 'percent', makingRate: 450, pieces: 1, size: '16',
+    huid: 'AB12CD', rate: 7850, totalAmount: 36800, tagDate: new Date().toISOString().slice(0, 10),
+    counter: 'Counter 1', model: 'R-916'
+  });
+  const bumpCode = (code, i) => {
+    const s = String(code || 'GL-1024');
+    if (i === 0) return s;
+    return /\d+$/.test(s) ? s.replace(/\d+$/, m => String(Number(m) + i).padStart(m.length, '0')) : (s + '-' + (i + 1));
+  };
+  // Always mirror the EXACT active sample product across all side-by-side columns so 1-Up, 2-Up & 3-Up stay 100% synced & straight!
+  return Array.from({ length: cols }, (_, i) => {
+    const item = Object.assign({}, base, { tagCode: bumpCode(base.tagCode, i) });
+    if (isPreview) item._isPreviewSample = true;
+    else delete item._isPreviewSample;
+    return item;
+  });
+};
 window.glTagDesignerPickSample = function (idx) {
   const list = window._glTagDesignerStock || [];
   if (list[Number(idx)]) window._glTagDesignerSample = list[Number(idx)];
   window.glTagDesignerRenderPreview();
 };
-window._glTagInteractiveMeta = { boxes: [], selectedId: 'shopName', dotW: 400, dotH: 200, singleW: 400, singleH: 200, leftPx: 0, gapPx: 16 };
+window._glTagInteractiveMeta = { boxes: [], autoSnapshot: {}, selectedId: 'shopName', selectedIds: ['shopName'], guides: [], showGrid: false, dotW: 400, dotH: 200, singleW: 400, singleH: 200, leftPx: 0, topPx: 0, gapPx: 16 };
+window._glTdUndoStack = [];
+window._glTdRedoStack = [];
+window.glTagDesignerPushHistory = function () {
+  const d = window._glTagDesignerDraft;
+  if (!d) return;
+  window._glTdUndoStack.push(JSON.stringify(d));
+  if (window._glTdUndoStack.length > 35) window._glTdUndoStack.shift();
+  window._glTdRedoStack = [];
+};
+window.glTagDesignerUndo = function () {
+  if (!window._glTdUndoStack.length) return;
+  window._glTdRedoStack.push(JSON.stringify(window._glTagDesignerDraft || {}));
+  window._glTagDesignerDraft = JSON.parse(window._glTdUndoStack.pop());
+  window.glTagDesignerSyncFieldCheckboxes();
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerRedo = function () {
+  if (!window._glTdRedoStack.length) return;
+  window._glTdUndoStack.push(JSON.stringify(window._glTagDesignerDraft || {}));
+  window._glTagDesignerDraft = JSON.parse(window._glTdRedoStack.pop());
+  window.glTagDesignerSyncFieldCheckboxes();
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerSyncFieldCheckboxes = function () {
+  const d = window._glTagDesignerDraft || {};
+  Object.keys(d.fields || {}).forEach(k => {
+    const chk = document.getElementById('glTdChk_' + k);
+    if (chk) chk.checked = !!d.fields[k];
+  });
+  const tBtn = document.getElementById('glTdFreeToggleBtn');
+  if (tBtn) { tBtn.classList.toggle('is-on', !!d.freeLayout); tBtn.textContent = d.freeLayout ? '✋ Drag Mode ON' : '✋ Enable Free Drag'; }
+};
+window.glTagDesignerGetSelectedIds = function () {
+  const meta = window._glTagInteractiveMeta;
+  if (Array.isArray(meta.selectedIds) && meta.selectedIds.length) return meta.selectedIds.slice();
+  return meta.selectedId ? [meta.selectedId] : ['shopName'];
+};
+window.glTagDesignerSetSelectedIds = function (ids) {
+  const clean = [...new Set((ids || []).filter(Boolean))];
+  window._glTagInteractiveMeta.selectedIds = clean;
+  window._glTagInteractiveMeta.selectedId = clean[0] || '';
+};
+window.glTagDesignerToggleGrid = function (btnEl) {
+  const meta = window._glTagInteractiveMeta;
+  meta.showGrid = !meta.showGrid;
+  if (btnEl) btnEl.classList.toggle('is-on', !!meta.showGrid);
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerCaptureExactAutoToFree = function (d) {
+  // PIXEL-EXACT SNAPSHOT: Copy the exact Auto-rendered x%, y%, basePx, refH, bold, align — ZERO jump, ZERO font change, ZERO overlap!
+  const snap = window._glTagInteractiveMeta?.autoSnapshot || {};
+  const dp = window.goldleafDirectPrint;
+  const prevSample = Object.assign({ _isPreviewSample: true }, window._glTagDesignerSample || {});
+  const els = dp?.buildFreeElementList?.(prevSample, d) || [];
+  const nextMap = {};
+  els.forEach(e => {
+    if (snap[e.id]) {
+      nextMap[e.id] = Object.assign({}, snap[e.id]);
+    } else {
+      nextMap[e.id] = Object.assign({ refW: window._glTagInteractiveMeta?.dotW || 400, refH: window._glTagInteractiveMeta?.dotH || 200 }, e.def);
+    }
+  });
+  d.elementLayout = nextMap;
+};
 window.glTagDesignerToggleFreeMode = function (btnEl) {
   const d = window._glTagDesignerDraft || {};
-  d.freeLayout = !d.freeLayout;
-  if (d.freeLayout && (!d.elementLayout || !Object.keys(d.elementLayout).length)) {
-    const dp = window.goldleafDirectPrint;
-    const prevSample = Object.assign({ _isPreviewSample: true }, window._glTagDesignerSample || {});
-    const els = dp?.buildFreeElementList?.(prevSample, d) || [];
-    d.elementLayout = {};
-    els.forEach(e => { d.elementLayout[e.id] = Object.assign({}, e.def); });
+  window.glTagDesignerPushHistory();
+  if (!d.freeLayout) {
+    // Capture exact Auto layout BEFORE flipping freeLayout = true!
+    if (!window._glTagInteractiveMeta?.autoSnapshot || !Object.keys(window._glTagInteractiveMeta.autoSnapshot).length) {
+      window.glTagDesignerRenderPreview();
+    }
+    if (!d.elementLayout || !Object.keys(d.elementLayout).length) {
+      window.glTagDesignerCaptureExactAutoToFree(d);
+    }
+    d.freeLayout = true;
+  } else {
+    d.freeLayout = false;
   }
   window._glTagDesignerDraft = d;
   const tBtn = btnEl || document.getElementById('glTdFreeToggleBtn');
@@ -1383,8 +1584,51 @@ window.glTagDesignerToggleFreeMode = function (btnEl) {
   if (can) can.style.cursor = d.freeLayout ? 'grab' : 'pointer';
   window.glTagDesignerRenderPreview();
 };
+window.glTagDesignerApplyGlobalFont = function (fontVal) {
+  if (!fontVal || fontVal === '__MIXED__') return;
+  const d = window._glTagDesignerDraft || {};
+  window.glTagDesignerPushHistory();
+  d.fontFamily = String(fontVal || 'Arial, Helvetica, sans-serif');
+  // Unify ALL fields into this single chosen font cleanly across Single, Double & Triple tags!
+  if (d.elementLayout && typeof d.elementLayout === 'object') {
+    Object.keys(d.elementLayout).forEach(k => {
+      if (d.elementLayout[k]) delete d.elementLayout[k].fontFamily;
+    });
+  }
+  window._glTagDesignerDraft = d;
+  const gF = document.getElementById('glTdFontFam'); if (gF) gF.value = d.fontFamily;
+  const elF = document.getElementById('glTdElFontSel'); if (elF) elF.value = d.fontFamily;
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerSetElFont = function (fontVal) {
+  if (!fontVal || fontVal === '__MIXED__') return;
+  const d = window._glTagDesignerDraft || {};
+  const ids = window.glTagDesignerGetSelectedIds();
+  const allBoxes = window._glTagInteractiveMeta?.boxes || [];
+  // If ALL active fields are selected (Select All), unify global font cleanly so Single/Double/Triple all update together!
+  if (allBoxes.length && ids.length >= allBoxes.length) {
+    window.glTagDesignerApplyGlobalFont(fontVal);
+    return;
+  }
+  window.glTagDesignerPushHistory();
+  ids.forEach(id => {
+    const entry = window.glTagDesignerEnsureElEntry(id);
+    entry.fontFamily = String(fontVal || '');
+  });
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerUnifyAllToActiveFont = function () {
+  const elF = document.getElementById('glTdElFontSel');
+  const d = window._glTagDesignerDraft || {};
+  const selId = window._glTagInteractiveMeta?.selectedId;
+  const pick = (elF && elF.value && elF.value !== '__MIXED__')
+    ? elF.value
+    : (d.elementLayout?.[selId]?.fontFamily || d.fontFamily || 'Arial, Helvetica, sans-serif');
+  window.glTagDesignerApplyGlobalFont(pick);
+};
 window.glTagDesignerEditField = function (fieldId) {
   const d = window._glTagDesignerDraft || {};
+  window.glTagDesignerPushHistory();
   d.fields = Object.assign({}, d.fields || {});
   if (fieldId === 'qr' && d.codeType !== 'qr' && d.codeType !== 'both') {
     d.codeType = d.codeType === 'barcode' ? 'both' : 'qr';
@@ -1397,105 +1641,277 @@ window.glTagDesignerEditField = function (fieldId) {
     const chk = document.getElementById('glTdChk_' + fieldId);
     if (chk) chk.checked = true;
   }
-  if (!d.freeLayout) window.glTagDesignerToggleFreeMode(document.getElementById('glTdFreeToggleBtn'));
-  window._glTagInteractiveMeta.selectedId = fieldId;
+  if (!d.freeLayout) {
+    window.glTagDesignerRenderPreview();
+    window.glTagDesignerCaptureExactAutoToFree(d);
+    d.freeLayout = true;
+    window.glTagDesignerSyncFieldCheckboxes();
+  }
+  window.glTagDesignerSetSelectedIds([fieldId]);
   window.glTagDesignerEnsureElEntry(fieldId);
   window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerEnsureElEntry = function (id) {
   const d = window._glTagDesignerDraft || {};
   if (!d.freeLayout) {
+    if (!d.elementLayout || !Object.keys(d.elementLayout).length) window.glTagDesignerCaptureExactAutoToFree(d);
     d.freeLayout = true;
-    const tBtn = document.getElementById('glTdFreeToggleBtn');
-    if (tBtn) { tBtn.classList.add('is-on'); tBtn.textContent = '✋ Drag Mode ON'; }
+    window.glTagDesignerSyncFieldCheckboxes();
   }
   d.elementLayout = d.elementLayout || {};
   if (!d.elementLayout[id]) {
-    const prevSample = Object.assign({ _isPreviewSample: true }, window._glTagDesignerSample || {});
-    const els = window.goldleafDirectPrint?.buildFreeElementList?.(prevSample, d) || [];
-    const found = els.find(e => e.id === id);
-    d.elementLayout[id] = Object.assign({ x: 5, y: 10, size: 100, align: 'left' }, found ? found.def : {});
+    const snap = window._glTagInteractiveMeta?.autoSnapshot?.[id];
+    if (snap) {
+      d.elementLayout[id] = Object.assign({}, snap);
+    } else {
+      const prevSample = Object.assign({ _isPreviewSample: true }, window._glTagDesignerSample || {});
+      const els = window.goldleafDirectPrint?.buildFreeElementList?.(prevSample, d) || [];
+      const found = els.find(e => e.id === id);
+      d.elementLayout[id] = Object.assign({ x: 5, y: 10, size: 100, align: 'left', refH: window._glTagInteractiveMeta?.dotH || 200 }, found ? found.def : {});
+    }
   }
   return d.elementLayout[id];
 };
 window.glTagDesignerSelectEl = function (id) {
   const d = window._glTagDesignerDraft || {};
   if (!d.freeLayout) window.glTagDesignerToggleFreeMode(document.getElementById('glTdFreeToggleBtn'));
-  window._glTagInteractiveMeta.selectedId = id;
+  window.glTagDesignerSetSelectedIds([id]);
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerToggleMultiChip = function (id, ev) {
+  const d = window._glTagDesignerDraft || {};
+  if (!d.freeLayout) window.glTagDesignerToggleFreeMode(document.getElementById('glTdFreeToggleBtn'));
+  const cur = window.glTagDesignerGetSelectedIds();
+  if (ev && (ev.shiftKey || ev.ctrlKey || ev.metaKey)) {
+    const next = cur.includes(id) ? (cur.length > 1 ? cur.filter(x => x !== id) : cur) : [...cur, id];
+    window.glTagDesignerSetSelectedIds(next);
+  } else {
+    // Clicking a chip toggles multi-select cleanly so touch/mouse users don't even need Shift key!
+    if (cur.includes(id) && cur.length > 1) {
+      window.glTagDesignerSetSelectedIds(cur.filter(x => x !== id));
+    } else if (!cur.includes(id)) {
+      window.glTagDesignerSetSelectedIds([...cur, id]);
+    } else {
+      window.glTagDesignerSetSelectedIds([id]);
+    }
+  }
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerSelectAll = function () {
+  const d = window._glTagDesignerDraft || {};
+  if (!d.freeLayout) window.glTagDesignerToggleFreeMode(document.getElementById('glTdFreeToggleBtn'));
+  const boxes = window._glTagInteractiveMeta?.boxes || [];
+  if (boxes.length) window.glTagDesignerSetSelectedIds(boxes.map(b => b.id));
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerRemoveSelected = function () {
+  const d = window._glTagDesignerDraft || {};
+  const ids = window.glTagDesignerGetSelectedIds();
+  if (!ids.length) return;
+  window.glTagDesignerPushHistory();
+  d.fields = Object.assign({}, d.fields || {});
+  ids.forEach(id => {
+    if (id === 'qr') {
+      d.codeType = d.codeType === 'both' ? 'barcode' : 'none';
+    } else if (id === 'barcode') {
+      d.codeType = d.codeType === 'both' ? 'qr' : 'none';
+    } else if (id === 'footerText') {
+      d.footerText = '';
+    } else {
+      d.fields[id] = false;
+    }
+    if (d.elementLayout) delete d.elementLayout[id];
+  });
+  document.querySelectorAll('[data-pill-group="codeType"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', b.dataset.ct === d.codeType));
+  window.glTagDesignerSyncFieldCheckboxes();
+  window.glTagDesignerSetSelectedIds([]);
   window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerSetElXY = function (axis, mmVal) {
   const d = window._glTagDesignerDraft || {};
-  const id = window._glTagInteractiveMeta.selectedId || 'shopName';
-  const entry = window.glTagDesignerEnsureElEntry(id);
+  const ids = window.glTagDesignerGetSelectedIds();
   const dim = axis === 'x' ? Math.max(10, Number(d.widthMm) || 50) : Math.max(8, Number(d.heightMm) || 25);
   const pct = Number(Math.max(0, Math.min(95, (Number(mmVal) / dim) * 100)).toFixed(1));
-  entry[axis] = pct;
+  ids.forEach(id => {
+    const entry = window.glTagDesignerEnsureElEntry(id);
+    entry[axis] = pct;
+  });
   window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerSetElSize = function (val) {
-  const id = window._glTagInteractiveMeta.selectedId || 'shopName';
-  const entry = window.glTagDesignerEnsureElEntry(id);
-  entry.size = Math.max(55, Math.min(180, Math.round(Number(val) || 100)));
-  const vl = document.getElementById('glTdElSizeVal'); if (vl) vl.textContent = entry.size + '%';
-  const nm = document.getElementById('glTdElSizeNum'); if (nm && document.activeElement !== nm) nm.value = entry.size;
-  const sl = document.getElementById('glTdElSizeSlider'); if (sl && document.activeElement !== sl) sl.value = entry.size;
+  const ids = window.glTagDesignerGetSelectedIds();
+  const sz = Math.max(55, Math.min(180, Math.round(Number(val) || 100)));
+  ids.forEach(id => {
+    const entry = window.glTagDesignerEnsureElEntry(id);
+    entry.size = sz;
+  });
+  const vl = document.getElementById('glTdElSizeVal'); if (vl) vl.textContent = sz + '%';
+  const nm = document.getElementById('glTdElSizeNum'); if (nm && document.activeElement !== nm) nm.value = sz;
+  const sl = document.getElementById('glTdElSizeSlider'); if (sl && document.activeElement !== sl) sl.value = sz;
   window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerMoveEl = function (dxMm, dyMm) {
   const d = window._glTagDesignerDraft || {};
-  const id = window._glTagInteractiveMeta.selectedId || 'tagCode';
-  const entry = window.glTagDesignerEnsureElEntry(id);
+  const ids = window.glTagDesignerGetSelectedIds();
+  window.glTagDesignerPushHistory();
   const stepX = (dxMm / Math.max(10, Number(d.widthMm) || 50)) * 100;
   const stepY = (dyMm / Math.max(10, Number(d.heightMm) || 25)) * 100;
-  entry.x = Number(Math.max(0, Math.min(95, (Number(entry.x) || 0) + stepX)).toFixed(1));
-  entry.y = Number(Math.max(0, Math.min(95, (Number(entry.y) || 0) + stepY)).toFixed(1));
+  ids.forEach(id => {
+    const entry = window.glTagDesignerEnsureElEntry(id);
+    entry.x = Number(Math.max(0, Math.min(95, (Number(entry.x) || 0) + stepX)).toFixed(1));
+    entry.y = Number(Math.max(0, Math.min(95, (Number(entry.y) || 0) + stepY)).toFixed(1));
+  });
   window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerAlignEl = function (where) {
-  const id = window._glTagInteractiveMeta.selectedId || 'tagCode';
-  const entry = window.glTagDesignerEnsureElEntry(id);
+  const ids = window.glTagDesignerGetSelectedIds();
+  if (!ids.length) return;
+  window.glTagDesignerPushHistory();
   const meta = window._glTagInteractiveMeta;
-  const box = (meta.boxes || []).find(b => b.id === id);
-  const wPct = box ? (box.w / Math.max(1, meta.dotW || 400)) * 100 : 25;
-  const hPct = box ? (box.h / Math.max(1, meta.dotH || 200)) * 100 : 16;
-  if (where === 'left') { entry.x = 2; entry.align = 'left'; }
-  else if (where === 'center') { entry.x = Number(Math.max(0, (100 - wPct) / 2).toFixed(1)); entry.align = 'center'; }
-  else if (where === 'right') { entry.x = Number(Math.max(0, 98 - wPct).toFixed(1)); entry.align = 'right'; }
+  const dotW = Math.max(1, meta.dotW || 400);
+  const dotH = Math.max(1, meta.dotH || 200);
+  const getBox = (id) => (meta.boxes || []).find(b => b.id === id);
+
+  if (ids.length >= 2) {
+    // BarTender / NiceLabel Multi-Select Key-Object Alignment (aligns all selected items to primary anchor!)
+    const anchor = getBox(ids[0]);
+    if (anchor) {
+      ids.slice(1).forEach(id => {
+        const entry = window.glTagDesignerEnsureElEntry(id);
+        const bx = getBox(id);
+        const bw = bx ? bx.w : 40;
+        const bh = bx ? bx.h : 16;
+        if (where === 'left') entry.x = Number(((anchor.x / dotW) * 100).toFixed(1));
+        else if (where === 'center') entry.x = Number(Math.max(0, ((anchor.x + anchor.w / 2 - bw / 2) / dotW) * 100).toFixed(1));
+        else if (where === 'right') entry.x = Number(Math.max(0, ((anchor.x + anchor.w - bw) / dotW) * 100).toFixed(1));
+        else if (where === 'top') entry.y = Number(((anchor.y / dotH) * 100).toFixed(1));
+        else if (where === 'middle') entry.y = Number(Math.max(0, ((anchor.y + anchor.h / 2 - bh / 2) / dotH) * 100).toFixed(1));
+        else if (where === 'bottom') entry.y = Number(Math.max(0, ((anchor.y + anchor.h - bh) / dotH) * 100).toFixed(1));
+      });
+    }
+    window.glTagDesignerRenderPreview();
+    return;
+  }
+
+  // Single-element alignment: smartly respects QR safe text zone so text fields NEVER crash onto QR!
+  const id = ids[0];
+  const entry = window.glTagDesignerEnsureElEntry(id);
+  const box = getBox(id);
+  const wPct = box ? (box.w / dotW) * 100 : 25;
+  const hPct = box ? (box.h / dotH) * 100 : 14;
+  const qrBox = (id !== 'qr' && id !== 'barcode' && id !== 'shopName') ? getBox('qr') : null;
+  let minX = 2, maxX = 98;
+  if (qrBox && box && box.y + box.h > qrBox.y && box.y < qrBox.y + qrBox.h) {
+    if (qrBox.x < dotW * 0.45) minX = Number((((qrBox.x + qrBox.w + 6) / dotW) * 100).toFixed(1));
+    else maxX = Number((((qrBox.x - 6) / dotW) * 100).toFixed(1));
+  }
+  if (where === 'left') { entry.x = minX; entry.align = 'left'; }
+  else if (where === 'center') { entry.x = Number(Math.max(minX, minX + (maxX - minX - wPct) / 2).toFixed(1)); entry.align = 'center'; }
+  else if (where === 'right') { entry.x = Number(Math.max(minX, maxX - wPct).toFixed(1)); entry.align = 'right'; }
   else if (where === 'top') entry.y = 3;
-  else if (where === 'bottom') entry.y = Number(Math.max(0, 97 - hPct).toFixed(1));
+  else if (where === 'middle') entry.y = Number(Math.max(2, (100 - hPct) / 2).toFixed(1));
+  else if (where === 'bottom') entry.y = Number(Math.max(2, 97 - hPct).toFixed(1));
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerDistribute = function (dir) {
+  const ids = window.glTagDesignerGetSelectedIds();
+  const meta = window._glTagInteractiveMeta;
+  const boxes = ids.map(id => (meta.boxes || []).find(b => b.id === id)).filter(Boolean);
+  if (boxes.length < 2) {
+    if (typeof say === 'function') say('Select 2 or more fields (click multiple chips or Shift+Click on preview) to distribute spacing evenly.');
+    return;
+  }
+  window.glTagDesignerPushHistory();
+  const dotW = Math.max(1, meta.dotW || 400);
+  const dotH = Math.max(1, meta.dotH || 200);
+  if (dir === 'v') {
+    boxes.sort((a, b) => a.y - b.y);
+    const topY = boxes[0].y;
+    const botY = boxes[boxes.length - 1].y + boxes[boxes.length - 1].h;
+    const totalH = boxes.reduce((s, b) => s + b.h, 0);
+    const gap = Math.max(2, (botY - topY - totalH) / Math.max(1, boxes.length - 1));
+    let cy = topY;
+    boxes.forEach(b => {
+      const entry = window.glTagDesignerEnsureElEntry(b.id);
+      entry.y = Number(Math.max(1, Math.min(95, (cy / dotH) * 100)).toFixed(1));
+      cy += b.h + gap;
+    });
+  } else {
+    boxes.sort((a, b) => a.x - b.x);
+    const leftX = boxes[0].x;
+    const rightX = boxes[boxes.length - 1].x + boxes[boxes.length - 1].w;
+    const totalW = boxes.reduce((s, b) => s + b.w, 0);
+    const gap = Math.max(3, (rightX - leftX - totalW) / Math.max(1, boxes.length - 1));
+    let cx = leftX;
+    boxes.forEach(b => {
+      const entry = window.glTagDesignerEnsureElEntry(b.id);
+      entry.x = Number(Math.max(1, Math.min(95, (cx / dotW) * 100)).toFixed(1));
+      cx += b.w + gap;
+    });
+  }
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerAutoAlignNeat = function (alignMode) {
+  // 1-CLICK NEAT ALIGN: Recomputes crisp, zero-overlap Auto layout with chosen alignment & snapshots pixel-exact into Free Drag!
+  const d = window._glTagDesignerDraft || {};
+  window.glTagDesignerPushHistory();
+  d.textAlign = ['left', 'center', 'right'].includes(alignMode) ? alignMode : 'left';
+  d.barcodeAlign = d.textAlign;
+  d.freeLayout = false;
+  d.elementLayout = {};
+  window._glTagDesignerDraft = d;
+  document.querySelectorAll('[data-pill-group="textAlign"] .gl-td-pill').forEach((b, i) => {
+    b.classList.toggle('is-on', ['left', 'center', 'right'][i] === d.textAlign);
+  });
+  // First render in clean Auto mode to compute exact zero-overlap coordinates
+  window.glTagDesignerRenderPreview();
+  // Snapshot pixel-exact into Free Drag so user can immediately fine-tune any field without overwriting!
+  window.glTagDesignerCaptureExactAutoToFree(d);
+  d.freeLayout = true;
+  window.glTagDesignerSyncFieldCheckboxes();
   window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerScaleEl = function (delta) {
-  const id = window._glTagInteractiveMeta.selectedId || 'shopName';
-  const entry = window.glTagDesignerEnsureElEntry(id);
-  entry.size = Math.max(55, Math.min(180, (Number(entry.size) || 100) + delta));
+  const ids = window.glTagDesignerGetSelectedIds();
+  window.glTagDesignerPushHistory();
+  ids.forEach(id => {
+    const entry = window.glTagDesignerEnsureElEntry(id);
+    entry.size = Math.max(55, Math.min(180, (Number(entry.size) || 100) + delta));
+  });
   window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerToggleElBold = function () {
-  const id = window._glTagInteractiveMeta.selectedId || 'tagCode';
-  const entry = window.glTagDesignerEnsureElEntry(id);
-  entry.bold = !entry.bold;
+  const ids = window.glTagDesignerGetSelectedIds();
+  window.glTagDesignerPushHistory();
+  ids.forEach(id => {
+    const entry = window.glTagDesignerEnsureElEntry(id);
+    entry.bold = !entry.bold;
+  });
   window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerSnapAboveProduct = function () {
   const d = window._glTagDesignerDraft || {};
-  d.freeLayout = true;
+  window.glTagDesignerPushHistory();
+  if (!d.freeLayout) {
+    window.glTagDesignerRenderPreview();
+    window.glTagDesignerCaptureExactAutoToFree(d);
+    d.freeLayout = true;
+  }
   const prod = window.glTagDesignerEnsureElEntry('product');
   const tc = window.glTagDesignerEnsureElEntry('tagCode');
   tc.x = prod.x;
   tc.y = Math.max(2, Number((Number(prod.y || 24) - 13).toFixed(1)));
   tc.align = prod.align || 'left';
-  window._glTagInteractiveMeta.selectedId = 'tagCode';
-  const insp = document.getElementById('glTdFreeInspector'); if (insp) insp.style.display = 'block';
-  const btn = document.getElementById('glTdFreeToggleBtn'); if (btn) { btn.classList.add('is-on'); btn.textContent = '✋ Drag Mode ON'; }
+  window.glTagDesignerSetSelectedIds(['tagCode']);
+  window.glTagDesignerSyncFieldCheckboxes();
   window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerResetFreePos = function () {
   const d = window._glTagDesignerDraft || {};
-  const els = window.goldleafDirectPrint?.buildFreeElementList?.(window._glTagDesignerSample || {}, d) || [];
+  window.glTagDesignerPushHistory();
+  d.freeLayout = false;
   d.elementLayout = {};
-  els.forEach(e => { d.elementLayout[e.id] = Object.assign({}, e.def); });
+  window.glTagDesignerSyncFieldCheckboxes();
   window.glTagDesignerRenderPreview();
 };
 window.glBindTagCanvasDrag = function (canvasEl) {
@@ -1524,11 +1940,24 @@ window.glBindTagCanvasDrag = function (canvasEl) {
     const meta = window._glTagInteractiveMeta;
     const pt = toCanvasCoords(ev);
     const localX = toLocalStickerX(pt.x, meta);
-    const hit = (meta.boxes || []).slice().reverse().find(b => localX >= b.x - 8 && localX <= b.x + b.w + 8 && pt.y >= b.y - 8 && pt.y <= b.y + b.h + 8);
+    const localY = Math.max(0, pt.y - (Number(meta.topPx) || 0));
+    const hit = (meta.boxes || []).slice().reverse().find(b => localX >= b.x - 8 && localX <= b.x + b.w + 8 && localY >= b.y - 8 && localY <= b.y + b.h + 8);
     if (!hit) return;
-    meta.selectedId = hit.id;
-    const entry = window.glTagDesignerEnsureElEntry(hit.id);
-    dragging = { id: hit.id, startX: localX, startY: pt.y, origX: Number(entry.x) || 0, origY: Number(entry.y) || 0 };
+    let curIds = window.glTagDesignerGetSelectedIds();
+    if (ev.shiftKey || ev.ctrlKey || ev.metaKey) {
+      curIds = curIds.includes(hit.id) ? (curIds.length > 1 ? curIds.filter(x => x !== hit.id) : curIds) : [...curIds, hit.id];
+      window.glTagDesignerSetSelectedIds(curIds);
+    } else if (!curIds.includes(hit.id)) {
+      curIds = [hit.id];
+      window.glTagDesignerSetSelectedIds(curIds);
+    }
+    window.glTagDesignerPushHistory();
+    const origMap = {};
+    curIds.forEach(id => {
+      const e = window.glTagDesignerEnsureElEntry(id);
+      origMap[id] = { x: Number(e.x) || 0, y: Number(e.y) || 0 };
+    });
+    dragging = { primaryId: hit.id, ids: curIds, startX: localX, startY: localY, origMap };
     canvasEl.setPointerCapture?.(ev.pointerId);
     canvasEl.style.cursor = 'grabbing';
     window.glTagDesignerRenderPreview();
@@ -1536,19 +1965,50 @@ window.glBindTagCanvasDrag = function (canvasEl) {
   canvasEl.addEventListener('pointermove', (ev) => {
     if (!dragging) return;
     const meta = window._glTagInteractiveMeta;
+    const dotW = Math.max(1, meta.dotW || 400);
+    const dotH = Math.max(1, meta.dotH || 200);
     const pt = toCanvasCoords(ev);
     const localX = toLocalStickerX(pt.x, meta);
-    const dxPct = ((localX - dragging.startX) / Math.max(1, meta.dotW || 400)) * 100;
-    const dyPct = ((pt.y - dragging.startY) / Math.max(1, meta.dotH || 200)) * 100;
-    const entry = window.glTagDesignerEnsureElEntry(dragging.id);
-    entry.x = Number(Math.max(0, Math.min(95, dragging.origX + dxPct)).toFixed(1));
-    entry.y = Number(Math.max(0, Math.min(95, dragging.origY + dyPct)).toFixed(1));
+    const localY = Math.max(0, pt.y - (Number(meta.topPx) || 0));
+    let dxPct = ((localX - dragging.startX) / dotW) * 100;
+    let dyPct = ((localY - dragging.startY) / dotH) * 100;
+
+    // Smart Alignment Guides & Optional 1mm Snap Grid (BarTender / NiceLabel style!)
+    const guides = [];
+    const pOrig = dragging.origMap[dragging.primaryId] || { x: 0, y: 0 };
+    let nextPxX = ((pOrig.x + dxPct) / 100) * dotW;
+    let nextPxY = ((pOrig.y + dyPct) / 100) * dotH;
+    if (meta.showGrid) {
+      nextPxX = Math.round(nextPxX / 8) * 8;
+      nextPxY = Math.round(nextPxY / 8) * 8;
+    } else {
+      const others = (meta.boxes || []).filter(b => !dragging.ids.includes(b.id));
+      const snapTol = 4;
+      for (const ob of others) {
+        if (Math.abs(nextPxX - ob.x) <= snapTol) { nextPxX = ob.x; guides.push({ type: 'v', pos: ob.x }); break; }
+      }
+      for (const ob of others) {
+        if (Math.abs(nextPxY - ob.y) <= snapTol) { nextPxY = ob.y; guides.push({ type: 'h', pos: ob.y }); break; }
+      }
+    }
+    dxPct = (nextPxX / dotW) * 100 - pOrig.x;
+    dyPct = (nextPxY / dotH) * 100 - pOrig.y;
+    meta.guides = guides;
+
+    dragging.ids.forEach(id => {
+      const entry = window.glTagDesignerEnsureElEntry(id);
+      const o = dragging.origMap[id] || { x: 0, y: 0 };
+      entry.x = Number(Math.max(0, Math.min(95, o.x + dxPct)).toFixed(1));
+      entry.y = Number(Math.max(0, Math.min(95, o.y + dyPct)).toFixed(1));
+    });
     window.glTagDesignerRenderPreview();
   });
   const endDrag = () => {
     if (!dragging) return;
     dragging = null;
+    window._glTagInteractiveMeta.guides = [];
     canvasEl.style.cursor = 'grab';
+    window.glTagDesignerRenderPreview();
   };
   canvasEl.addEventListener('pointerup', endDrag);
   canvasEl.addEventListener('pointercancel', endDrag);
@@ -1559,18 +2019,14 @@ window.glTagDesignerRenderPreview = function () {
   const target = document.getElementById('glTagDesignerCanvas');
   if (!dp || !draft || !target) return;
   window.glBindTagCanvasDrag(target);
-  const s1 = Object.assign({ _isPreviewSample: true }, window._glTagDesignerSample || {});
+  const rowItems = window.glTagDesignerBuildRowSamples(true);
+  const s1 = rowItems[0];
   const cols = Math.max(1, Math.min(3, Number(draft.columns) || 1));
-  const stock = window._glTagDesignerStock || [];
-  const rowItems = Array.from({ length: cols }, (_, i) => {
-    if (i === 0) return s1;
-    if (stock[i]) return Object.assign({ _isPreviewSample: true }, stock[i]);
-    return Object.assign({}, s1, { tagCode: String(s1.tagCode || 'GL-1024').replace(/\d+$/, m => String(Number(m) + i)) || ('GL-102' + (4 + i)) });
-  });
   const metaObj = window._glTagInteractiveMeta;
+  // ALWAYS pass metaObj so Auto mode records pixel-exact autoSnapshot for seamless Free Drag handoff!
   const res = typeof dp.renderTagRowCanvas === 'function'
-    ? dp.renderTagRowCanvas(rowItems, draft, true, draft.freeLayout ? metaObj : null)
-    : { canvas: dp.renderTagCanvas(s1, draft), totalWMm: draft.widthMm, totalHMm: draft.heightMm, columns: 1 };
+    ? dp.renderTagRowCanvas(rowItems, draft, true, metaObj)
+    : { canvas: dp.renderTagCanvas(s1, draft, false, metaObj), totalWMm: draft.widthMm, totalHMm: draft.heightMm, columns: 1 };
   target.width = res.canvas.width;
   target.height = res.canvas.height;
   target.getContext('2d').drawImage(res.canvas, 0, 0);
@@ -1608,13 +2064,46 @@ window.glTagDesignerRenderPreview = function () {
       elSel.dataset.ids = curIds;
       elSel.innerHTML = activeBoxes.map(b => '<option value="' + esc(b.id) + '">' + esc(b.label) + '</option>').join('');
     }
-    if (!activeBoxes.some(b => b.id === metaObj.selectedId)) metaObj.selectedId = activeBoxes[0].id;
+    let selIds = window.glTagDesignerGetSelectedIds().filter(id => activeBoxes.some(b => b.id === id));
+    if (!selIds.length && activeBoxes[0]) selIds = [activeBoxes[0].id];
+    window.glTagDesignerSetSelectedIds(selIds);
     elSel.value = metaObj.selectedId || '';
+
+    // Render Multi-Select Chips cleanly in-place!
+    const chipsWrap = document.getElementById('glTdMultiChips');
+    if (chipsWrap) {
+      chipsWrap.innerHTML = activeBoxes.map(b => {
+        const idx = selIds.indexOf(b.id);
+        const cls = idx === 0 ? 'gl-td-pill is-on' : (idx > 0 ? 'gl-td-pill is-multi' : 'gl-td-pill');
+        return '<button type="button" class="' + cls + '" onclick="glTagDesignerToggleMultiChip(\'' + esc(b.id) + '\',event)" style="min-height:23px;padding:1px 7px;font-size:10.4px">' + (idx >= 0 ? '✓ ' : '') + esc(b.label.replace(/ \(.*\)/, '')) + '</button>';
+      }).join('');
+    }
+
     const selBox = activeBoxes.find(b => b.id === metaObj.selectedId);
     const szPct = Number(draft.elementLayout?.[metaObj.selectedId]?.size ?? selBox?.size ?? 100);
     const slEl = document.getElementById('glTdElSizeSlider'); if (slEl && document.activeElement !== slEl) slEl.value = szPct;
     const svEl = document.getElementById('glTdElSizeVal'); if (svEl) svEl.textContent = szPct + '%';
     const snEl = document.getElementById('glTdElSizeNum'); if (snEl && document.activeElement !== snEl) snEl.value = szPct;
+    // Sync Per-Field Typography dropdown & Active Font badge (shows exact active font OR Mixed when multi-selected!)
+    const elFontSel = document.getElementById('glTdElFontSel');
+    const activeFontBadge = document.getElementById('glTdActiveFontBadge');
+    const fontsUsed = [...new Set(selIds.map(id => draft.elementLayout?.[id]?.fontFamily || draft.fontFamily || 'Arial, Helvetica, sans-serif'))];
+    const fontDefs = dp.TAG_FONT_FAMILIES || [];
+    if (elFontSel && document.activeElement !== elFontSel) {
+      elFontSel.value = fontsUsed.length === 1 ? fontsUsed[0] : '__MIXED__';
+    }
+    if (activeFontBadge) {
+      if (fontsUsed.length === 1) {
+        const fMeta = fontDefs.find(fn => fn.id === fontsUsed[0]);
+        activeFontBadge.textContent = 'Active: ' + (fMeta ? fMeta.label.replace(/\s*\(.*\)/, '') : 'Thermal Sans');
+        activeFontBadge.style.background = '#ecfdf5';
+        activeFontBadge.style.color = '#0f4c32';
+      } else {
+        activeFontBadge.textContent = 'Active: Mixed (' + fontsUsed.length + ' fonts)';
+        activeFontBadge.style.background = '#fef3c7';
+        activeFontBadge.style.color = '#92400e';
+      }
+    }
     const dimBadge = document.getElementById('glTdSelDimBadge');
     if (selBox) {
       const xMm = draft.freeLayout && selBox.w > 0 ? ((selBox.x / Math.max(1, metaObj.dotW)) * Number(draft.widthMm || 50)).toFixed(1) : ((Number(draft.elementLayout?.[metaObj.selectedId]?.x || 4) / 100) * Number(draft.widthMm || 50)).toFixed(1);
@@ -1622,17 +2111,18 @@ window.glTagDesignerRenderPreview = function () {
       const xIn = document.getElementById('glTdElXmm'); if (xIn && document.activeElement !== xIn) xIn.value = xMm;
       const yIn = document.getElementById('glTdElYmm'); if (yIn && document.activeElement !== yIn) yIn.value = yMm;
       if (dimBadge) {
+        const multiTag = selIds.length > 1 ? (' (' + selIds.length + ' selected)') : '';
         if (draft.freeLayout && selBox.w > 0) {
           const wMmEl = ((selBox.w / Math.max(1, metaObj.dotW)) * Number(draft.widthMm || 50)).toFixed(1);
           const hMmEl = ((selBox.h / Math.max(1, metaObj.dotH)) * Number(draft.heightMm || 25)).toFixed(1);
-          dimBadge.textContent = selBox.label + ' · ' + szPct + '% · X:' + xMm + ' Y:' + yMm + 'mm (' + wMmEl + '×' + hMmEl + 'mm)';
+          dimBadge.textContent = selBox.label + multiTag + ' · ' + szPct + '% · X:' + xMm + ' Y:' + yMm + 'mm (' + wMmEl + '×' + hMmEl + 'mm)';
         } else {
-          dimBadge.textContent = selBox.label + ' · ' + szPct + '% · Drag or enter X/Y/Size';
+          dimBadge.textContent = selBox.label + multiTag + ' · ' + szPct + '% · Drag or Auto-Align';
         }
       }
     }
     document.querySelectorAll('#glTdFieldGrid [data-field-chip]').forEach(el => {
-      el.classList.toggle('is-editing', draft.freeLayout && el.dataset.fieldChip === metaObj.selectedId);
+      el.classList.toggle('is-editing', draft.freeLayout && selIds.includes(el.dataset.fieldChip));
     });
   }
 };
@@ -1731,17 +2221,23 @@ window.glTagDesignerReset = function () {
 };
 window.glTagDesignerSaveCloud = function () {
   const saved = window.goldleafDirectPrint?.saveTagLabelConfig?.(window._glTagDesignerDraft || {}, true);
+  if (saved) window._glTagDesignerDraft = JSON.parse(JSON.stringify(saved));
   glRerenderPrinterCardInPlace('☁️ Tag Label Setup saved to Cloud (' + saved.widthMm + '×' + saved.heightMm + 'mm · ' + (saved.columns > 1 ? (saved.columns + '-Up Side-by-Side') : 'Single') + ').');
   if (typeof say === 'function') say('Tag Label Setup saved to Cloud (' + saved.widthMm + '×' + saved.heightMm + 'mm · ' + (saved.columns > 1 ? (saved.columns + ' Side-by-Side') : 'Single') + ') — synced across all devices.');
   document.getElementById('glTagDesignerModal')?.remove();
 };
 window.glTagDesignerTestOne = async function () {
   const draft = window._glTagDesignerDraft || {};
-  window.goldleafDirectPrint?.saveTagLabelConfig?.(draft, true);
+  const saved = window.goldleafDirectPrint?.saveTagLabelConfig?.(draft, true) || draft;
+  window._glTagDesignerDraft = JSON.parse(JSON.stringify(saved));
   const shop = goldleafContext?.shop_name || 'GOLDLEAF';
   const sr = typeof window.glGetEffectiveSizeRoutes === 'function' ? window.glGetEffectiveSizeRoutes() : {};
   const tagR = sr['Tag'] && sr['Tag'].channel === 'bluetooth' ? sr['Tag'] : null;
-  const res = await window.goldleafDirectPrint?.testBluetooth?.(draft.widthMm || 50, shop, tagR?.printerName || '', tagR?.port || '', draft);
+  const targetName = (saved.lockedPrinterChannel === 'bluetooth' && saved.lockedPrinterName) ? saved.lockedPrinterName : (tagR?.printerName || '');
+  const targetPort = (saved.lockedPrinterChannel === 'bluetooth' && saved.lockedPrinterPort) ? saved.lockedPrinterPort : (tagR?.port || '');
+  // Print the EXACT tag(s) currently shown in the Interactive Live Preview!
+  const rowSamples = window.glTagDesignerBuildRowSamples(false);
+  const res = await window.goldleafDirectPrint?.testBluetooth?.(saved.widthMm || 50, shop, targetName, targetPort, saved, rowSamples);
   if (res?.ok) {
     if (typeof say === 'function') say('✓ ' + (res.message || '1 Test Row sent to Bluetooth printer!'));
   } else if (typeof say === 'function') {

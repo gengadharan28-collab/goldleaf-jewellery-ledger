@@ -782,6 +782,24 @@
         + '<label class="rco-field"><span>Credit Days</span><input name="creditDays" type="number" value="' + esc(l?.creditDays || '') + '"></label>'
         + '<label class="rco-field"><span>Credit Limit ₹</span><input name="creditLimit" type="number" step=".01" value="' + (l?.creditLimit || 0) + '"></label>'
         + '<label class="rco-field wide"><span>Remarks</span><textarea name="remarks" rows="2">' + esc(l?.remarks || '') + '</textarea></label>'
+        + '<div class="rco-field wide" id="glScannerCameraSettingsCard" style="padding:10px 12px;border:1.5px solid rgba(15,76,50,.28);border-radius:10px;background:var(--paper,#faf8f3)">'
+        + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">'
+        + '<span style="font-weight:800;color:#0f4c32">📷 QR / Barcode Tag Scanner Camera (Auto Main Zoom Lens)</span>'
+        + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
+        + '<button type="button" onclick="rgaRefreshScannerCameras(true)" style="min-height:30px;padding:3px 9px;font-size:11.5px;font-weight:750">🔍 Detect Phone Cameras</button>'
+        + '<button type="button" onclick="window.openQrScanner&&openQrScanner({title:\'Test QR Scanner\',onScan:c=>say(\'✓ Instant Catch: \'+c)})" style="min-height:30px;padding:3px 9px;font-size:11.5px;font-weight:750">🧪 Test Scanner</button>'
+        + '</div></div>'
+        + '<div class="rco-grid" style="margin-bottom:4px">'
+        + '<label class="rco-field"><span>Scanner Rear Lens</span><select id="glSettingsScannerCamSel" onchange="rgaSaveScannerCameraPref({deviceId:this.value})"><option value="">Auto (Best Main Zoom Lens — Recommended)</option></select></label>'
+        + '<label class="rco-field"><span>Default Tag Scan Zoom</span><select onchange="rgaSaveScannerCameraPref({zoom:Number(this.value)||2.0})">'
+        + [[1.5, '1.5x (Medium Tags)'], [2, '2.0x (Recommended · 15×15 / 20×20mm Tags)'], [2.5, '2.5x (Small Tags)'], [3.5, '3.5x (Ultra-Small Tags)']].map(([zv, lbl]) => {
+            const curZ = Number(window.glQrScannerSettings?.getPref?.()?.zoom || 2.0);
+            return '<option value="' + zv + '" ' + (Math.abs(curZ - zv) < 0.2 ? 'selected' : '') + '>' + lbl + '</option>';
+          }).join('')
+        + '</select></label>'
+        + '</div>'
+        + '<small id="glSettingsScannerCamStatus" class="muted">Auto-selects your phone\'s primary zooming rear lens (skips secondary depth/macro sensors) and hides camera controls on the live scanner.</small>'
+        + '</div>'
         + '<div class="rco-field wide"><div class="rco-check-row">'
         + '<label><input name="skipReceivedCashValidation" type="checkbox" ' + (l?.skipReceivedCashValidation ? 'checked' : '') + '> Skip Received Cash Validation</label>'
         + '<label><input name="mobileCatalogueEnabled" type="checkbox" ' + (l?.mobileCatalogueEnabled ? 'checked' : '') + '> Mobile Catalogue Enabled</label>'
@@ -2658,6 +2676,29 @@
     e.target.reset();
     say(cat + ' saved.'); render();
   };
+  window.rgaRefreshScannerCameras = async function(requestPerm) {
+    const sel = document.getElementById('glSettingsScannerCamSel');
+    const stEl = document.getElementById('glSettingsScannerCamStatus');
+    if (!sel) return;
+    const api = window.glQrScannerSettings;
+    if (!api) return;
+    if (stEl) stEl.textContent = 'Checking cameras…';
+    const cams = await api.listFriendlyCameras(!!requestPerm);
+    const pref = api.getPref();
+    sel.innerHTML = '<option value="">Auto (Best Main Zoom Lens — Recommended)</option>'
+      + cams.map(c => '<option value="' + esc(c.deviceId) + '" ' + (pref.deviceId === c.deviceId ? 'selected' : '') + '>' + esc(c.label) + '</option>').join('');
+    if (stEl) {
+      stEl.textContent = cams.length
+        ? ('✓ ' + cams.length + ' rear camera lens' + (cams.length > 1 ? 'es' : '') + ' detected. Auto selects the primary autofocus zoom lens.')
+        : 'Click "Detect Phone Cameras" on mobile to list rear lenses.';
+    }
+  };
+  window.rgaSaveScannerCameraPref = function(patch) {
+    const api = window.glQrScannerSettings;
+    if (!api) return;
+    api.setPref(patch);
+    if (typeof say === 'function') say('✓ QR Scanner camera preference saved.');
+  };
   function rgaMastersView() {
     const cat = rgaState.masterCat || 'Ornament Purity';
     const inSettingsRail = (typeof page !== 'undefined' && page === 'Settings' && !!rgaState.settingsActive);
@@ -2695,6 +2736,24 @@
         + '<label><input name="showSilverHeader" type="checkbox" ' + ((cfg.headerRatesCustomized ? cfg.showSilverHeader : true) ? 'checked' : '') + '> Show Silver Rate</label>'
         + '<label><input name="showDiamondRateHeader" type="checkbox" ' + (cfg.showDiamondRateHeader ? 'checked' : '') + '> Show Diamond Rate</label>'
         + '</div><small class="muted">Exactly the rates checked here are displayed in the top bar on both desktop &amp; mobile.</small></div>'
+        + '<div class="rco-field wide" id="glScannerCameraSettingsCard" style="padding:10px 12px;border:1.5px solid rgba(15,76,50,.28);border-radius:10px;background:var(--paper,#faf8f3)">'
+        + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">'
+        + '<span style="font-weight:800;color:#0f4c32">📷 QR / Barcode Tag Scanner Camera (Auto Main Zoom Lens)</span>'
+        + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
+        + '<button type="button" onclick="rgaRefreshScannerCameras(true)" style="min-height:30px;padding:3px 9px;font-size:11.5px;font-weight:750">🔍 Detect Phone Cameras</button>'
+        + '<button type="button" onclick="window.openQrScanner&&openQrScanner({title:\'Test QR Scanner\',onScan:c=>say(\'✓ Instant Catch: \'+c)})" style="min-height:30px;padding:3px 9px;font-size:11.5px;font-weight:750">🧪 Test Scanner</button>'
+        + '</div></div>'
+        + '<div class="rco-grid" style="margin-bottom:4px">'
+        + '<label class="rco-field"><span>Scanner Rear Lens</span><select id="glSettingsScannerCamSel" onchange="rgaSaveScannerCameraPref({deviceId:this.value})"><option value="">Auto (Best Main Zoom Lens — Recommended)</option></select></label>'
+        + '<label class="rco-field"><span>Default Tag Scan Zoom</span><select onchange="rgaSaveScannerCameraPref({zoom:Number(this.value)||2.0})">'
+        + [[1.5, '1.5x (Medium Tags)'], [2, '2.0x (Recommended · 15×15 / 20×20mm Tags)'], [2.5, '2.5x (Small Tags)'], [3.5, '3.5x (Ultra-Small Tags)']].map(([zv, lbl]) => {
+            const curZ = Number(window.glQrScannerSettings?.getPref?.()?.zoom || 2.0);
+            return '<option value="' + zv + '" ' + (Math.abs(curZ - zv) < 0.2 ? 'selected' : '') + '>' + lbl + '</option>';
+          }).join('')
+        + '</select></label>'
+        + '</div>'
+        + '<small id="glSettingsScannerCamStatus" class="muted">Auto-selects your phone\'s primary zooming rear lens (skips secondary depth/macro sensors) and hides camera controls on the live scanner.</small>'
+        + '</div>'
         + '<div class="rco-field wide"><div class="rco-check-row">'
         + '<label><input name="considerReceiptInClosing" type="checkbox" ' + (cfg.considerReceiptInClosing ? 'checked' : '') + '> Consider Receipt Voucher in closing stock avg rate</label>'
         + '<label><input name="considerReceiptInOpening" type="checkbox" ' + (cfg.considerReceiptInOpening ? 'checked' : '') + '> Consider Receipt Voucher in opening stock avg rate</label>'
@@ -3079,11 +3138,11 @@
   window.rgaOpenSetting = function(key, label) {
     if (key === 'Cost Structure') { if (typeof go === 'function') go('Cost Structure'); return; }
     if (key === 'My Profile') { if (typeof window.glOpenMyProfile === 'function') window.glOpenMyProfile('My Details'); return; }
-    if (key === 'Format Designer') { if (typeof window.glOpenPrintFormatDesigner === 'function') window.glOpenPrintFormatDesigner('tag'); return; }
     rgaState.settingsActive = key;
     rgaState.settingsLabel = label || key;
     if (RGA_MASTER_TABS.includes(key)) { rgaState.masterCat = key; rgaState.masterEditId = ''; }
     render();
+    if (key === 'App & Rules') setTimeout(() => window.rgaRefreshScannerCameras?.(false), 60);
     window.scrollTo?.(0, 0);
   };
   // ======================== 10B. BACKUP & RESTORE (LOCAL + GOOGLE DRIVE) ========================
@@ -3349,7 +3408,12 @@
     const active = rgaState.settingsActive || '';
     if (active) {
       let body = '';
-      if (active === 'PDF Templates') {
+      if (active === 'Format Designer') {
+        body = typeof window.glBuildPrintFormatDesignerPageHtml === 'function'
+          ? window.glBuildPrintFormatDesignerPageHtml()
+          : '<section class="panel"><p class="muted">Loading Print &amp; Label Format Designer…</p></section>';
+        requestAnimationFrame(() => { if (typeof window.glInitPrintFormatDesignerPage === 'function') window.glInitPrintFormatDesignerPage(); });
+      } else if (active === 'PDF Templates') {
         body = typeof window.pdfSettingsPanel === 'function'
           ? window.pdfSettingsPanel()
           : (typeof rgaPrevSettingsView === 'function' ? rgaPrevSettingsView().replace(/^[\s\S]*?<\/header>/, '') : '');

@@ -1060,16 +1060,20 @@
   function sanitizeElementLayout(raw) {
     const out = {};
     if (!raw || typeof raw !== 'object') return out;
-    Object.keys(raw).slice(0, 30).forEach(k => {
+    Object.keys(raw).slice(0, 32).forEach(k => {
       const v = raw[k];
       if (!v || typeof v !== 'object') return;
       out[k] = {
         x: Math.max(0, Math.min(96, Number(v.x) || 0)),
         y: Math.max(0, Math.min(96, Number(v.y) || 0)),
-        w: v.w !== undefined ? Math.max(8, Math.min(100, Number(v.w) || 40)) : undefined,
-        h: v.h !== undefined ? Math.max(8, Math.min(100, Number(v.h) || 24)) : undefined,
-        size: v.size !== undefined ? Math.max(60, Math.min(180, Math.round(Number(v.size) || 100))) : 100,
+        w: v.w !== undefined ? Math.max(6, Math.min(100, Number(v.w) || 40)) : undefined,
+        h: v.h !== undefined ? Math.max(6, Math.min(100, Number(v.h) || 24)) : undefined,
+        basePx: v.basePx !== undefined ? Math.max(6, Math.min(180, Math.round(Number(v.basePx) || 14))) : undefined,
+        refW: v.refW !== undefined ? Math.max(60, Math.min(1000, Math.round(Number(v.refW) || 400))) : undefined,
+        refH: v.refH !== undefined ? Math.max(40, Math.min(800, Math.round(Number(v.refH) || 200))) : undefined,
+        size: v.size !== undefined ? Math.max(55, Math.min(180, Math.round(Number(v.size) || 100))) : 100,
         bold: v.bold !== undefined ? !!v.bold : undefined,
+        fontFamily: v.fontFamily ? String(v.fontFamily).slice(0, 80) : undefined,
         align: ['left', 'center', 'right'].includes(v.align) ? v.align : 'left'
       };
     });
@@ -1155,6 +1159,7 @@
   function buildTagTextLines(t, cfg) {
     const f = cfg.fields || {};
     const lines = [];
+    const isPrev = !!t._isPreviewSample;
     const isSil = t.metalType === 'Silver' || /silver/i.test(String(t.product || ''));
     const tx = s => cfg.uppercase ? String(s || '').toUpperCase() : String(s || '');
     const pGw = cfg.prefixGw !== undefined ? cfg.prefixGw : 'GW:';
@@ -1162,33 +1167,45 @@
     const pHuid = cfg.prefixHuid !== undefined ? cfg.prefixHuid : 'HUID:';
     if (f.product) {
       const nm = String(t.printName || t.product || 'Jewellery').trim();
-      if (nm) lines.push({ text: tx(nm), bold: true, lg: true });
+      if (nm) lines.push({ text: tx(nm), bold: true, lg: true, sep: '', parts: [{ id: 'product', text: tx(nm) }] });
     }
     const wtParts = [];
-    if (f.grossWeight) wtParts.push(pGw + (Number(t.grossWeight) || 0).toFixed(3) + 'g');
-    if (f.netWeight) wtParts.push(pNw + (Number(t.netWeight ?? t.grossWeight) || 0).toFixed(3) + 'g');
-    if (wtParts.length) lines.push({ text: tx(wtParts.join('  ')), bold: true });
+    if (f.grossWeight) wtParts.push({ id: 'grossWeight', text: tx(pGw + (Number(t.grossWeight) || 0).toFixed(3) + 'g') });
+    if (f.netWeight) wtParts.push({ id: 'netWeight', text: tx(pNw + (Number(t.netWeight ?? t.grossWeight) || 0).toFixed(3) + 'g') });
+    if (wtParts.length) {
+      if ((Number(cfg.columns) > 1 || Number(cfg.widthMm) <= 34) && wtParts.length > 1) {
+        wtParts.forEach(wp => lines.push({ text: wp.text, bold: true, sep: '', parts: [wp] }));
+      } else {
+        lines.push({ text: wtParts.map(p => p.text).join('  '), bold: true, sep: '  ', parts: wtParts });
+      }
+    }
     const extraWt = [];
-    if (f.lessWeight && Number(t.lessWeight) > 0) extraWt.push('LW:' + Number(t.lessWeight).toFixed(3) + 'g');
-    if (f.wastage && Number(t.wastage) > 0) extraWt.push('VA:' + Number(t.wastage) + (t.wastageMode === 'grams' ? 'g' : '%'));
-    if (f.makingCharge && Number(t.makingRate) > 0) extraWt.push('MC:' + Math.round(Number(t.makingRate)));
-    if (extraWt.length) lines.push({ text: tx(extraWt.join(' ')), bold: false });
+    if (f.lessWeight && (Number(t.lessWeight) > 0 || isPrev)) extraWt.push({ id: 'lessWeight', text: tx('LW:' + (Number(t.lessWeight) || 0.15).toFixed(3) + 'g') });
+    if (f.wastage && (Number(t.wastage) > 0 || isPrev)) extraWt.push({ id: 'wastage', text: tx('VA:' + (Number(t.wastage) || 12) + (t.wastageMode === 'grams' ? 'g' : '%')) });
+    if (f.makingCharge && (Number(t.makingRate) > 0 || isPrev)) extraWt.push({ id: 'makingCharge', text: tx('MC:' + Math.round(Number(t.makingRate) || 450)) });
+    if (extraWt.length) lines.push({ text: extraWt.map(p => p.text).join(' '), bold: false, sep: ' ', parts: extraWt });
     const meta = [];
-    if (f.metalPurity) meta.push((t.metalType || 'Gold') + (isSil ? '' : (' ' + (Number(t.purity) || 91.6) + '%')));
-    if (f.pieces && Number(t.pieces) > 0) meta.push(Number(t.pieces) + 'pc');
-    if (f.size && t.size) meta.push('Sz:' + String(t.size).trim());
-    if (meta.length) lines.push({ text: tx(meta.join(' · ')), bold: false });
-    if (f.huid && t.huid) lines.push({ text: tx(pHuid + String(t.huid).trim()), bold: true });
+    if (f.metalPurity) meta.push({ id: 'metalPurity', text: tx((t.metalType || 'Gold') + (isSil ? '' : (' ' + (Number(t.purity) || 91.6) + '%'))) });
+    if (f.pieces && (Number(t.pieces) > 0 || isPrev)) meta.push({ id: 'pieces', text: tx((Number(t.pieces) || 1) + 'pc') });
+    if (f.size && (t.size || isPrev)) meta.push({ id: 'size', text: tx('Sz:' + String(t.size || '14').trim()) });
+    if (meta.length) lines.push({ text: meta.map(p => p.text).join(' · '), bold: false, sep: ' · ', parts: meta });
+    if (f.huid && (t.huid || isPrev)) {
+      const ht = tx(pHuid + String(t.huid || 'AB12CD').trim());
+      lines.push({ text: ht, bold: true, sep: '', parts: [{ id: 'huid', text: ht }] });
+    }
     const priceParts = [];
-    if (f.rate && Number(t.rate) > 0) priceParts.push('Rs.' + Math.round(Number(t.rate)) + '/g');
-    if (f.totalAmount && Number(t.totalAmount) > 0) priceParts.push('Amt:Rs.' + Math.round(Number(t.totalAmount)));
-    if (priceParts.length) lines.push({ text: tx(priceParts.join(' · ')), bold: true, isTotal: true });
+    if (f.rate && (Number(t.rate) > 0 || isPrev)) priceParts.push({ id: 'rate', text: tx('Rs.' + Math.round(Number(t.rate) || 7850) + '/g') });
+    if (f.totalAmount && (Number(t.totalAmount) > 0 || isPrev)) priceParts.push({ id: 'totalAmount', text: tx('Amt:Rs.' + Math.round(Number(t.totalAmount) || 36800)) });
+    if (priceParts.length) lines.push({ text: priceParts.map(p => p.text).join(' · '), bold: true, isTotal: true, sep: ' · ', parts: priceParts });
     const misc = [];
-    if (f.model && (t.model || t.reference1)) misc.push(String(t.model || t.reference1).trim());
-    if (f.location && (t.counter || t.tray || t.location)) misc.push(String(t.counter || t.tray || t.location).trim());
-    if (f.tagDate && t.tagDate) misc.push(String(t.tagDate).slice(0, 10));
-    if (misc.length) lines.push({ text: tx(misc.join(' · ')), bold: false });
-    if (cfg.footerText) lines.push({ text: tx(String(cfg.footerText).trim()), bold: false });
+    if (f.model && (t.model || t.reference1 || isPrev)) misc.push({ id: 'model', text: tx(String(t.model || t.reference1 || 'MOD-01').trim()) });
+    if (f.location && (t.counter || t.tray || t.location || isPrev)) misc.push({ id: 'location', text: tx(String(t.counter || t.tray || t.location || 'C-1').trim()) });
+    if (f.tagDate && (t.tagDate || isPrev)) misc.push({ id: 'tagDate', text: tx(String(t.tagDate || new Date().toISOString()).slice(0, 10)) });
+    if (misc.length) lines.push({ text: misc.map(p => p.text).join(' · '), bold: false, sep: ' · ', parts: misc });
+    if (cfg.footerText) {
+      const ft = tx(String(cfg.footerText).trim());
+      lines.push({ text: ft, bold: false, sep: '', parts: [{ id: 'footerText', text: ft }] });
+    }
     return lines;
   }
   function buildFreeElementList(t, cfg) {
@@ -1254,8 +1271,20 @@
     ctx.textBaseline = 'top';
 
     const f = cfg.fields || {};
-    const fontFam = cfg.fontFamily || 'Consolas, monospace';
-    const mkFont = (sz, isBold) => (cfg.italic ? 'italic ' : '') + ((cfg.boldAll || isBold) ? 'bold ' : '') + sz + 'px ' + fontFam;
+    const fontFam = cfg.fontFamily || 'Arial, Helvetica, sans-serif';
+    const mkFont = (sz, isBold, famOverride) => (cfg.italic ? 'italic ' : '') + ((cfg.boldAll || isBold) ? 'bold ' : '') + sz + 'px ' + (famOverride || fontFam);
+    const autoSnap = {};
+    const snapEl = (id, xPx, yPx, wPx, hPx, extra) => {
+      autoSnap[id] = Object.assign({
+        x: Number(Math.max(0, Math.min(96, (xPx / Math.max(1, dotW)) * 100)).toFixed(2)),
+        y: Number(Math.max(0, Math.min(96, (yPx / Math.max(1, dotH)) * 100)).toFixed(2)),
+        w: Number(Math.max(4, Math.min(100, (wPx / Math.max(1, dotW)) * 100)).toFixed(2)),
+        h: Number(Math.max(4, Math.min(100, (hPx / Math.max(1, dotH)) * 100)).toFixed(2)),
+        refW: dotW,
+        refH: dotH,
+        size: 100
+      }, extra || {});
+    };
     const shopRaw = String(cfg.shopShortName || (typeof goldleafContext !== 'undefined' ? goldleafContext?.shop_name : window.goldleafContext?.shop_name) || 'GOLDLEAF').trim();
     const shop = shopRaw.toUpperCase();
     const tagCode = String(t.tagCode || 'GL-1001').trim();
@@ -1270,6 +1299,27 @@
       if (ctx.measureText(s).width <= maxPx) return s;
       while (s.length > 2 && ctx.measureText(s + '..').width > maxPx) s = s.slice(0, -1);
       return s;
+    };
+    // Smart auto-fit font helper: smoothly scales font down before truncating so NO letters go missing on narrow/multi-column tags!
+    const fitFontAndText = (txt, maxPx, wantSz, isBold, famOverride) => {
+      const str = String(txt || '');
+      let sz = Math.max(6.5, Number(wantSz) || 12);
+      ctx.font = mkFont(sz, isBold, famOverride);
+      let w = ctx.measureText(str).width;
+      if (w > maxPx && maxPx > 14) {
+        const minSz = Math.max(6, Math.min(sz, Math.round(sz * 0.52 * 2) / 2));
+        const ratioSz = Math.max(minSz, Math.floor((sz * (maxPx / Math.max(1, w))) * 2) / 2);
+        sz = ratioSz;
+        ctx.font = mkFont(sz, isBold, famOverride);
+        w = ctx.measureText(str).width;
+        while (w > maxPx && sz > minSz) {
+          sz = Math.max(minSz, sz - 0.5);
+          ctx.font = mkFont(sz, isBold, famOverride);
+          w = ctx.measureText(str).width;
+        }
+      }
+      const fitted = w <= maxPx ? str : fitText(str, maxPx);
+      return { sz, text: fitted, width: Math.ceil(ctx.measureText(fitted).width) };
     };
 
     // Optional outer border frame + dynamic top/bottom lines
@@ -1288,8 +1338,18 @@
     if (cfg.topLine) ctx.fillRect(bInset + 2, bInset + 2, dotW - (bInset + 2) * 2, 2);
     if (cfg.bottomLine) ctx.fillRect(bInset + 2, dotH - bInset - 4, dotW - (bInset + 2) * 2, 2);
 
+    // Optional 1mm visual Snap Grid (preview only!)
+    if (interactiveMeta && interactiveMeta.showGrid) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(15, 76, 50, 0.12)';
+      ctx.lineWidth = 0.7;
+      for (let gx = 8; gx < dotW; gx += 8) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, dotH); ctx.stroke(); }
+      for (let gy = 8; gy < dotH; gy += 8) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(dotW, gy); ctx.stroke(); }
+      ctx.restore();
+    }
+
     if (cfg.freeLayout) {
-      // FREE DRAG & EXACT POSITION MODE: Every selected field, Tag Code, QR & Barcode drawn at its exact saved (x%, y%)!
+      // FREE DRAG & EXACT POSITION MODE: Renders pixel-identical to Auto snapshot (same basePx, same font, ZERO overwrite!)
       const els = buildFreeElementList(t, cfg);
       const savedMap = cfg.elementLayout || {};
       const boxes = [];
@@ -1298,37 +1358,39 @@
         const px = Math.round((pos.x / 100) * dotW);
         const py = Math.round((pos.y / 100) * dotH);
         const elScale = ((pos.size || 100) / 100) * scale;
+        const scaleRatio = Math.min(dotW / Math.max(40, pos.refW || dotW), dotH / Math.max(40, pos.refH || dotH));
         if (el.kind === 'qr') {
-          // Compulsory QR auto-fit inside single / 2-Up / 3-Up sticker bounds!
-          const maxQrW = Math.round(dotW * (cfg.columns === 3 ? 0.38 : (cfg.columns === 2 ? 0.42 : 0.46)));
-          const maxQrH = Math.max(22, dotH - (py > 4 ? Math.min(py, Math.round(dotH * 0.25)) : 2) - 3);
+          const maxQrW = Math.round(dotW * (cfg.columns === 3 ? 0.38 : (cfg.columns === 2 ? 0.42 : 0.48)));
+          const maxQrH = Math.max(22, dotH - 4);
           const maxQr = Math.max(22, Math.min(maxQrW, maxQrH));
-          const sz = Math.max(22, Math.min(maxQr, Math.round(maxQr * ((pos.size || 100) / 100) * codeScale)));
+          const scaledBaseQr = pos.basePx ? Math.round(pos.basePx * scaleRatio) : Math.round(maxQr * codeScale);
+          const sz = Math.max(20, Math.min(maxQr, Math.round(scaledBaseQr * ((pos.size || 100) / 100))));
           const clampedX = Math.max(2, Math.min(dotW - sz - 2, px));
           const clampedY = Math.max(2, Math.min(dotH - sz - 2, py));
           drawQrDirectOnCanvas(ctx, el.text, clampedX, clampedY, sz);
-          boxes.push({ id: el.id, label: el.label, kind: 'qr', x: clampedX, y: clampedY, w: sz, h: sz, size: pos.size || 100 });
+          boxes.push({ id: el.id, label: el.label, kind: 'qr', x: clampedX, y: clampedY, w: sz, h: sz, size: pos.size || 100, basePx: scaledBaseQr, refW: dotW, refH: dotH });
         } else if (el.kind === 'barcode') {
           const bw = Math.max(44, Math.min(dotW - 4, Math.round(((pos.w || 88) / 100) * dotW)));
-          const bh = Math.max(16, Math.min(Math.round(dotH * 0.45), Math.round(((pos.h || 26) / 100) * dotH * Math.min(1.4, (pos.size || 100) / 100))));
+          const scaledBaseBh = pos.basePx ? Math.round(pos.basePx * scaleRatio) : Math.round(((pos.h || 24) / 100) * dotH);
+          const bh = Math.max(14, Math.min(Math.round(dotH * 0.48), Math.round(scaledBaseBh * Math.min(1.5, (pos.size || 100) / 100))));
           const bx = Math.max(2, Math.min(dotW - bw - 2, px));
           const by = Math.max(2, Math.min(dotH - bh - 2, py));
           drawCode128OnCanvas(ctx, el.text, bx, by, bw, bh, pos.align || cfg.barcodeAlign || 'center');
-          boxes.push({ id: el.id, label: el.label, kind: 'barcode', x: bx, y: by, w: bw, h: bh, size: pos.size || 100 });
+          boxes.push({ id: el.id, label: el.label, kind: 'barcode', x: bx, y: by, w: bw, h: bh, size: pos.size || 100, basePx: scaledBaseBh, refW: dotW, refH: dotH });
         } else {
-          const fSz = Math.max(7, Math.min(36, Math.round(dotH * 0.145 * elScale)));
+          const scaledBaseF = pos.basePx ? Math.round(pos.basePx * scaleRatio) : Math.max(8, Math.min(26, Math.round(Math.min(dotH * 0.125, dotW * 0.065))));
+          const wantSz = Math.max(7, Math.min(40, Math.round(scaledBaseF * elScale)));
           const isBold = pos.bold !== undefined ? !!pos.bold : el.bold;
-          ctx.font = mkFont(fSz, isBold);
+          const activeFam = pos.fontFamily || fontFam;
+          const cx = Math.max(2, Math.min(dotW - 22, px));
+          const availW = Math.max(20, dotW - cx - 2);
+          const fitRes = fitFontAndText(el.text, availW, wantSz, isBold, activeFam);
+          const fSz = fitRes.sz;
+          const cy = Math.max(1, Math.min(dotH - Math.ceil(fSz) - 1, py));
           ctx.fillStyle = '#000000';
-          const tw = Math.ceil(ctx.measureText(el.text).width);
-          const al = pos.align || 'left';
-          const cx = Math.max(2, Math.min(dotW - 14, px));
-          const cy = Math.max(1, Math.min(dotH - fSz - 1, py));
-          ctx.textAlign = al;
-          const drawX = al === 'center' ? (cx + tw / 2) : (al === 'right' ? (cx + tw) : cx);
-          ctx.fillText(el.text, drawX, cy);
           ctx.textAlign = 'left';
-          boxes.push({ id: el.id, label: el.label, kind: 'text', x: cx, y: cy, w: Math.max(22, Math.min(dotW - cx - 2, tw + 4)), h: Math.max(11, Math.round(fSz * 1.15)), size: pos.size || 100, fSz });
+          ctx.fillText(fitRes.text, cx, cy);
+          boxes.push({ id: el.id, label: el.label, kind: 'text', x: cx, y: cy, w: Math.max(18, Math.min(availW, fitRes.width + 2)), h: Math.max(10, Math.round(fSz * 1.12)), size: pos.size || 100, fSz, basePx: scaledBaseF, refW: dotW, refH: dotH, fontFamily: pos.fontFamily || '' });
         }
       });
       if (interactiveMeta && Array.isArray(interactiveMeta.boxes)) {
@@ -1337,16 +1399,47 @@
         interactiveMeta.dotW = dotW;
         interactiveMeta.dotH = dotH;
       }
-      if (interactiveMeta && interactiveMeta.selectedId) {
-        const sel = boxes.find(b => b.id === interactiveMeta.selectedId);
-        if (sel) {
+      // Draw live Smart Alignment Guides (cyan dashed lines when dragging snaps to neighbor/center)
+      if (interactiveMeta && Array.isArray(interactiveMeta.guides) && interactiveMeta.guides.length) {
+        ctx.save();
+        ctx.strokeStyle = '#0ea5e9';
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([3, 2]);
+        interactiveMeta.guides.forEach(g => {
+          ctx.beginPath();
+          if (g.type === 'v') { ctx.moveTo(g.pos, 0); ctx.lineTo(g.pos, dotH); }
+          else { ctx.moveTo(0, g.pos); ctx.lineTo(dotW, g.pos); }
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+      // Draw Multi-Select & Primary Anchor selection frames (BarTender / NiceLabel style)
+      if (interactiveMeta) {
+        const selIds = Array.isArray(interactiveMeta.selectedIds) && interactiveMeta.selectedIds.length
+          ? interactiveMeta.selectedIds
+          : (interactiveMeta.selectedId ? [interactiveMeta.selectedId] : []);
+        selIds.forEach((sid, sIdx) => {
+          const sel = boxes.find(b => b.id === sid);
+          if (!sel) return;
           ctx.save();
-          ctx.strokeStyle = '#d97706';
-          ctx.lineWidth = 2;
-          ctx.setLineDash([4, 2]);
-          ctx.strokeRect(Math.max(1, sel.x - 2), Math.max(1, sel.y - 2), Math.min(dotW - 2, sel.w + 4), Math.min(dotH - 2, sel.h + 4));
+          const isPrimary = sIdx === 0;
+          ctx.strokeStyle = isPrimary ? '#0f766e' : '#d97706';
+          ctx.lineWidth = isPrimary ? 2 : 1.6;
+          ctx.setLineDash(isPrimary ? [] : [4, 2]);
+          const rx = Math.max(1, sel.x - 2);
+          const ry = Math.max(1, sel.y - 2);
+          const rw = Math.min(dotW - rx - 1, sel.w + 4);
+          const rh = Math.min(dotH - ry - 1, sel.h + 4);
+          ctx.strokeRect(rx, ry, rw, rh);
+          if (isPrimary) {
+            ctx.fillStyle = '#0f766e';
+            ctx.fillRect(rx - 2, ry - 2, 4, 4);
+            ctx.fillRect(rx + rw - 2, ry - 2, 4, 4);
+            ctx.fillRect(rx - 2, ry + rh - 2, 4, 4);
+            ctx.fillRect(rx + rw - 2, ry + rh - 2, 4, 4);
+          }
           ctx.restore();
-        }
+        });
       }
     } else if (isDumbbell) {
       // Jewellery Rat-Tail / Butterfly / Dumbbell Folding Tag: Left ~68% splits into Front + Back Fold Faces; Right ~32% is Non-Adhesive Loop Tail!
@@ -1355,13 +1448,23 @@
       const pad = 4 + bInset;
       let cy = pad;
       const f1Lines = [];
-      if (f.shopName) f1Lines.push({ text: shop, bold: true });
+      if (f.shopName) f1Lines.push({ text: shop, bold: true, sep: '', parts: [{ id: 'shopName', text: shop }] });
       lines.slice(0, 4).forEach(l => f1Lines.push(l));
       const f1Size = Math.max(8, Math.min(18, Math.round(((dotH - pad * 2) / Math.max(2, f1Lines.length)) * 0.82 * scale)));
       f1Lines.forEach(l => {
         ctx.font = mkFont(f1Size, l.bold);
         ctx.textAlign = 'left';
-        ctx.fillText(fitText(l.text, faceW - pad * 2), pad, cy);
+        const fitted = fitText(l.text, faceW - pad * 2);
+        ctx.fillText(fitted, pad, cy);
+        if (Array.isArray(l.parts)) {
+          let cpx = pad;
+          const sepW = l.sep ? ctx.measureText(l.sep).width : 0;
+          l.parts.forEach((p, pi) => {
+            const pw = Math.ceil(ctx.measureText(p.text).width);
+            snapEl(p.id, cpx, cy, pw, f1Size, { basePx: f1Size, bold: !!l.bold, align: 'left' });
+            cpx += pw + (pi < l.parts.length - 1 ? sepW : 0);
+          });
+        }
         cy += Math.round(f1Size * lineSp);
       });
       // Center fold crease divider between Front & Back Face
@@ -1385,14 +1488,18 @@
       const x2 = faceW + 7;
       if (cfg.codeType === 'qr' || cfg.codeType === 'both') {
         const qSz = Math.max(24, Math.min(dotH - 8, Math.round(faceW * 0.44 * codeScale)));
-        drawQrDirectOnCanvas(ctx, tagCode, x2, Math.max(4, Math.floor((dotH - qSz) / 2)), qSz);
+        const qy = Math.max(4, Math.floor((dotH - qSz) / 2));
+        drawQrDirectOnCanvas(ctx, tagCode, x2, qy, qSz);
+        snapEl('qr', x2, qy, qSz, qSz, { basePx: qSz });
         const tx2 = x2 + qSz + 4;
         const maxTx2 = Math.max(24, faceW - qSz - 8);
         let y2 = pad;
         const f2Size = Math.max(9, Math.min(16, Math.round(dotH * 0.2 * scale)));
         if (f.tagCode) {
           ctx.font = mkFont(f2Size, true);
-          ctx.fillText(fitText(tagCode, maxTx2), tx2, y2);
+          const ftc = fitText(tagCode, maxTx2);
+          ctx.fillText(ftc, tx2, y2);
+          snapEl('tagCode', tx2, y2, Math.ceil(ctx.measureText(ftc).width), f2Size, { basePx: f2Size, bold: true, align: 'left' });
           y2 += Math.round(f2Size * lineSp);
         }
         lines.slice(1, 4).forEach(l => {
@@ -1404,11 +1511,15 @@
       } else if (cfg.codeType === 'barcode') {
         const bH = Math.max(22, Math.round(dotH * 0.54 * Math.min(1.15, codeScale)));
         drawCode128OnCanvas(ctx, tagCode, x2, 4, faceW - 6, bH, cfg.barcodeAlign || 'center');
+        snapEl('barcode', x2, 4, faceW - 6, bH, { basePx: bH, align: cfg.barcodeAlign || 'center' });
         if (f.tagCode) {
           const f2Size = Math.max(9, Math.round(dotH * 0.22 * scale));
           ctx.font = mkFont(f2Size, true);
           ctx.textAlign = 'center';
-          ctx.fillText(fitText(tagCode, faceW - 6), x2 + Math.floor((faceW - 6) / 2), bH + 6);
+          const ftc = fitText(tagCode, faceW - 6);
+          const fw = Math.ceil(ctx.measureText(ftc).width);
+          ctx.fillText(ftc, x2 + Math.floor((faceW - 6) / 2), bH + 6);
+          snapEl('tagCode', x2 + Math.max(0, Math.floor((faceW - 6 - fw) / 2)), bH + 6, fw, f2Size, { basePx: f2Size, bold: true, align: 'center' });
           ctx.textAlign = 'left';
         }
       } else {
@@ -1416,7 +1527,9 @@
         const f2Size = Math.max(9, Math.round(dotH * 0.22 * scale));
         if (f.tagCode) {
           ctx.font = mkFont(f2Size, true);
-          ctx.fillText(fitText(tagCode, faceW - 6), x2, y2);
+          const ftc = fitText(tagCode, faceW - 6);
+          ctx.fillText(ftc, x2, y2);
+          snapEl('tagCode', x2, y2, Math.ceil(ctx.measureText(ftc).width), f2Size, { basePx: f2Size, bold: true, align: 'left' });
           y2 += Math.round(f2Size * lineSp);
         }
         lines.slice(2, 5).forEach(l => {
@@ -1425,6 +1538,12 @@
           ctx.fillText(fitText(l.text, faceW - 6), x2, y2);
           y2 += Math.round(f2Size * lineSp);
         });
+      }
+      if (interactiveMeta) {
+        interactiveMeta.autoSnapshot = autoSnap;
+        interactiveMeta.dotW = dotW;
+        interactiveMeta.dotH = dotH;
+        interactiveMeta.textZone = { left: pad, right: printW - 4, top: pad, bottom: dotH - pad };
       }
     } else {
       // Standard Rectangular Label Layout (respects barcodeAlign, barcodePos & tagCodePos!)
@@ -1446,17 +1565,30 @@
         const hY = cfg.headerStyle === 'inverted' ? (bodyTop + 1) : bodyTop;
         if (f.shopName && showTcInHeader) {
           ctx.textAlign = 'left';
-          ctx.fillText(fitText(shop, Math.round((dotW - pad * 2) * 0.56)), pad, hY);
+          const shTxt = fitText(shop, Math.round((dotW - pad * 2) * 0.56));
+          ctx.fillText(shTxt, pad, hY);
+          snapEl('shopName', pad, hY, Math.ceil(ctx.measureText(shTxt).width), headFont, { basePx: headFont, bold: true, align: 'left' });
           ctx.textAlign = 'right';
-          ctx.fillText(fitText(tagCode, Math.round((dotW - pad * 2) * 0.42)), dotW - pad, hY);
+          const tcTxt = fitText(tagCode, Math.round((dotW - pad * 2) * 0.42));
+          const tcW = Math.ceil(ctx.measureText(tcTxt).width);
+          ctx.fillText(tcTxt, dotW - pad, hY);
+          snapEl('tagCode', dotW - pad - tcW, hY, tcW, headFont, { basePx: headFont, bold: true, align: 'right' });
         } else if (f.shopName) {
           ctx.textAlign = cfg.textAlign === 'center' ? 'center' : (cfg.textAlign === 'right' ? 'right' : 'left');
           const hx = cfg.textAlign === 'center' ? dotW / 2 : (cfg.textAlign === 'right' ? dotW - pad : pad);
-          ctx.fillText(fitText(shop, dotW - pad * 2), hx, hY);
+          const shTxt = fitText(shop, dotW - pad * 2);
+          const shW = Math.ceil(ctx.measureText(shTxt).width);
+          ctx.fillText(shTxt, hx, hY);
+          const lx = cfg.textAlign === 'center' ? (dotW - shW) / 2 : (cfg.textAlign === 'right' ? dotW - pad - shW : pad);
+          snapEl('shopName', lx, hY, shW, headFont, { basePx: headFont, bold: true, align: cfg.textAlign || 'left' });
         } else {
           ctx.textAlign = cfg.textAlign === 'center' ? 'center' : (cfg.textAlign === 'right' ? 'right' : 'left');
           const hx = cfg.textAlign === 'center' ? dotW / 2 : (cfg.textAlign === 'right' ? dotW - pad : pad);
-          ctx.fillText(fitText(tagCode, dotW - pad * 2), hx, hY);
+          const tcTxt = fitText(tagCode, dotW - pad * 2);
+          const tcW = Math.ceil(ctx.measureText(tcTxt).width);
+          ctx.fillText(tcTxt, hx, hY);
+          const lx = cfg.textAlign === 'center' ? (dotW - tcW) / 2 : (cfg.textAlign === 'right' ? dotW - pad - tcW : pad);
+          snapEl('tagCode', lx, hY, tcW, headFont, { basePx: headFont, bold: true, align: cfg.textAlign || 'left' });
         }
         ctx.fillStyle = '#000000';
         ctx.textAlign = 'left';
@@ -1487,12 +1619,17 @@
         const tcBelowBarH = (f.tagCode && tcPos === 'below-barcode') ? Math.max(11, Math.round(dotH * 0.11 * scale)) : 0;
         if (cfg.barcodePos === 'top') {
           drawCode128OnCanvas(ctx, tagCode, pad, bodyTop, dotW - pad * 2, barH, cfg.barcodeAlign || 'center');
+          snapEl('barcode', pad, bodyTop, dotW - pad * 2, barH, { basePx: barH, align: cfg.barcodeAlign || 'center' });
           bodyTop += barH + 2;
           if (tcBelowBarH) {
             ctx.font = mkFont(tcBelowBarH, true);
             ctx.textAlign = cfg.barcodeAlign || 'center';
             const bx = cfg.barcodeAlign === 'left' ? pad : (cfg.barcodeAlign === 'right' ? (dotW - pad) : dotW / 2);
-            ctx.fillText(fitText(tagCode, dotW - pad * 2), bx, bodyTop);
+            const tcTxt = fitText(tagCode, dotW - pad * 2);
+            const tcW = Math.ceil(ctx.measureText(tcTxt).width);
+            ctx.fillText(tcTxt, bx, bodyTop);
+            const lx = cfg.barcodeAlign === 'left' ? pad : (cfg.barcodeAlign === 'right' ? dotW - pad - tcW : (dotW - tcW) / 2);
+            snapEl('tagCode', lx, bodyTop, tcW, tcBelowBarH, { basePx: tcBelowBarH, bold: true, align: cfg.barcodeAlign || 'center' });
             ctx.textAlign = 'left';
             bodyTop += tcBelowBarH + 2;
           }
@@ -1502,12 +1639,17 @@
             ctx.font = mkFont(tcBelowBarH, true);
             ctx.textAlign = cfg.barcodeAlign || 'center';
             const bx = cfg.barcodeAlign === 'left' ? pad : (cfg.barcodeAlign === 'right' ? (dotW - pad) : dotW / 2);
-            ctx.fillText(fitText(tagCode, dotW - pad * 2), bx, tcY);
+            const tcTxt = fitText(tagCode, dotW - pad * 2);
+            const tcW = Math.ceil(ctx.measureText(tcTxt).width);
+            ctx.fillText(tcTxt, bx, tcY);
+            const lx = cfg.barcodeAlign === 'left' ? pad : (cfg.barcodeAlign === 'right' ? dotW - pad - tcW : (dotW - tcW) / 2);
+            snapEl('tagCode', lx, tcY, tcW, tcBelowBarH, { basePx: tcBelowBarH, bold: true, align: cfg.barcodeAlign || 'center' });
             ctx.textAlign = 'left';
             bodyBottom = tcY - 2;
           }
           const barY = bodyBottom - barH;
           drawCode128OnCanvas(ctx, tagCode, pad, barY, dotW - pad * 2, barH, cfg.barcodeAlign || 'center');
+          snapEl('barcode', pad, barY, dotW - pad * 2, barH, { basePx: barH, align: cfg.barcodeAlign || 'center' });
           bodyBottom = barY - 3;
         }
       }
@@ -1526,20 +1668,28 @@
         if (cfg.codePos === 'right') {
           const qrX = dotW - pad - qrSize;
           drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize);
+          snapEl('qr', qrX, qrY, qrSize, qrSize, { basePx: qrSize });
           if (qrCapH) {
             ctx.font = mkFont(qrCapH, true);
             ctx.textAlign = 'center';
-            ctx.fillText(fitText(tagCode, qrSize + 8), qrX + qrSize / 2, qrY + qrSize + 1);
+            const qt = fitText(tagCode, qrSize + 8);
+            const qw = Math.ceil(ctx.measureText(qt).width);
+            ctx.fillText(qt, qrX + qrSize / 2, qrY + qrSize + 1);
+            snapEl('tagCode', qrX + (qrSize - qw) / 2, qrY + qrSize + 1, qw, qrCapH, { basePx: qrCapH, bold: true, align: 'center' });
             ctx.textAlign = 'left';
           }
           if (cfg.showCodeDivider) ctx.fillRect(qrX - 3, bodyTop + 1, 1.5, availH - 2);
           textRight = qrX - (cfg.showCodeDivider ? 7 : 5);
         } else {
           drawQrDirectOnCanvas(ctx, tagCode, pad, qrY, qrSize);
+          snapEl('qr', pad, qrY, qrSize, qrSize, { basePx: qrSize });
           if (qrCapH) {
             ctx.font = mkFont(qrCapH, true);
             ctx.textAlign = 'center';
-            ctx.fillText(fitText(tagCode, qrSize + 8), pad + qrSize / 2, qrY + qrSize + 1);
+            const qt = fitText(tagCode, qrSize + 8);
+            const qw = Math.ceil(ctx.measureText(qt).width);
+            ctx.fillText(qt, pad + qrSize / 2, qrY + qrSize + 1);
+            snapEl('tagCode', pad + (qrSize - qw) / 2, qrY + qrSize + 1, qw, qrCapH, { basePx: qrCapH, bold: true, align: 'center' });
             ctx.textAlign = 'left';
           }
           if (cfg.showCodeDivider) ctx.fillRect(pad + qrSize + 3, bodyTop + 1, 1.5, availH - 2);
@@ -1548,7 +1698,7 @@
       }
 
       const bodyLines = (f.tagCode && (tcPos === 'above-product' || (!hasBarcode && tcPos === 'below-barcode') || (cfg.codeType !== 'qr' && cfg.codeType !== 'both' && tcPos === 'below-qr')))
-        ? [{ text: cfg.uppercase ? tagCode.toUpperCase() : tagCode, bold: true, lg: false }, ...lines]
+        ? [{ text: cfg.uppercase ? tagCode.toUpperCase() : tagCode, bold: true, lg: false, sep: '', parts: [{ id: 'tagCode', text: cfg.uppercase ? tagCode.toUpperCase() : tagCode }] }, ...lines]
         : lines;
       const textMaxW = Math.max(30, textRight - textLeft);
       const lineCount = Math.max(1, bodyLines.length);
@@ -1560,11 +1710,25 @@
       ctx.textAlign = cfg.textAlign || 'left';
       bodyLines.forEach((l, li) => {
         if (cy + 7 > bodyBottom) return;
-        const sz = l.isTotal
+        const wantSz = l.isTotal
           ? Math.max(9, Math.min(34, Math.round(baseFont * totMult)))
           : (l.lg ? Math.min(30, Math.round(baseFont * 1.07)) : baseFont);
-        ctx.font = mkFont(sz, l.bold);
-        ctx.fillText(fitText(l.text, textMaxW), drawX, cy);
+        const fitLine = fitFontAndText(l.text, textMaxW, wantSz, l.bold);
+        const sz = fitLine.sz;
+        const fitted = fitLine.text;
+        const lineW = fitLine.width;
+        ctx.fillText(fitted, drawX, cy);
+        // Record EXACT pixel snapshot of EVERY field on this line so Free Drag starts 100% pixel-identical!
+        const lineStartX = cfg.textAlign === 'center' ? (textLeft + (textMaxW - lineW) / 2) : (cfg.textAlign === 'right' ? (textRight - lineW) : textLeft);
+        if (Array.isArray(l.parts) && l.parts.length) {
+          let curPartX = lineStartX;
+          const sepW = l.sep ? ctx.measureText(l.sep).width : 0;
+          l.parts.forEach((p, pi) => {
+            const pw = Math.ceil(ctx.measureText(p.text).width);
+            snapEl(p.id, curPartX, cy, pw, sz, { basePx: Math.round(sz), bold: !!l.bold, align: cfg.textAlign || 'left' });
+            curPartX += pw + (pi < l.parts.length - 1 ? sepW : 0);
+          });
+        }
         cy += Math.round(sz * lineSp);
         if (cfg.rowDividers && li < bodyLines.length - 1 && cy < bodyBottom - 2) {
           ctx.fillRect(textLeft, cy - 1, textMaxW, 1);
@@ -1572,6 +1736,12 @@
         }
       });
       ctx.textAlign = 'left';
+      if (interactiveMeta) {
+        interactiveMeta.autoSnapshot = autoSnap;
+        interactiveMeta.dotW = dotW;
+        interactiveMeta.dotH = dotH;
+        interactiveMeta.textZone = { left: textLeft, right: textRight, top: bodyTop, bottom: bodyBottom };
+      }
     }
 
     // Apply overall content zoom (shrink / enlarge entire label after test print!)
@@ -1760,7 +1930,7 @@
       return { ok: false, error: String(err?.message || err) };
     }
   }
-  async function testBluetoothPrinter(widthMm = 50, shopName = 'Goldleaf ERP', explicitName = '', explicitPort = '', cfgOverride = null) {
+  async function testBluetoothPrinter(widthMm = 50, shopName = 'Goldleaf ERP', explicitName = '', explicitPort = '', cfgOverride = null, customSamples = null) {
     const cfg = sanitizeTagLabelConfig(Object.assign({}, getTagLabelConfig(), cfgOverride || {}), getDevicePrinterPref());
     const tgt = resolveActiveBtTarget(explicitName, explicitPort);
     const hasDirectTarget = (hasNativeAndroidBt() && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(String(tgt.port || '')))
@@ -1772,34 +1942,62 @@
     }
     try {
       const proto = resolveBtProtocol(tgt.name, cfg.protocol, true);
-      const makeSample = (n) => ({
+      const cols = Math.max(1, Math.min(3, Number(cfg.columns) || 1));
+      const bumpTagCode = (code, idx) => {
+        const s = String(code || 'GL-1024');
+        if (idx === 0) return s;
+        return /\d+$/.test(s) ? s.replace(/\d+$/, m => String(Number(m) + idx).padStart(m.length, '0')) : (s + '-' + (idx + 1));
+      };
+      const makeFallbackSample = (n) => ({
         tagCode: 'GL-TEST-0' + n,
-        product: n === 2 ? 'Gold Chain 916' : 'Gold Ring 916',
-        printName: n === 2 ? 'Gold Chain 916' : 'Gold Ring 916',
+        product: 'Gold Ring 916',
+        printName: 'Gold Ring 916',
         metalType: 'Gold',
         purity: 91.6,
-        grossWeight: n === 2 ? 8.50 : 4.25,
-        netWeight: n === 2 ? 8.40 : 4.10,
+        grossWeight: 4.25,
+        netWeight: 4.10,
         lessWeight: 0.15,
         wastage: 12,
         wastageMode: 'percent',
         makingRate: 450,
         pieces: 1,
-        size: n === 2 ? '18' : '16',
-        huid: n === 2 ? 'CD34EF' : 'AB12CD',
+        size: '16',
+        huid: 'AB12CD',
         rate: 7850,
-        totalAmount: n === 2 ? 72500 : 36500,
+        totalAmount: 36500,
         tagDate: new Date().toISOString().slice(0, 10),
         counter: 'C1',
         model: 'TEST-' + proto.toUpperCase()
       });
-      const rowSamples = Array.from({ length: cfg.columns || 1 }, (_, idx) => makeSample(idx + 1));
+      let rowSamples = [];
+      if (Array.isArray(customSamples) && customSamples.length) {
+        rowSamples = Array.from({ length: cols }, (_, idx) => {
+          const src = customSamples[idx] || customSamples[0];
+          const clone = Object.assign({}, src);
+          delete clone._isPreviewSample;
+          if (!customSamples[idx] && idx > 0) clone.tagCode = bumpTagCode(clone.tagCode, idx);
+          return clone;
+        });
+      } else if (customSamples && typeof customSamples === 'object') {
+        rowSamples = Array.from({ length: cols }, (_, idx) => {
+          const clone = Object.assign({}, customSamples);
+          delete clone._isPreviewSample;
+          if (idx > 0) clone.tagCode = bumpTagCode(clone.tagCode, idx);
+          return clone;
+        });
+      } else {
+        rowSamples = Array.from({ length: cols }, (_, idx) => makeFallbackSample(idx + 1));
+      }
+      const testedProduct = String(rowSamples[0]?.printName || rowSamples[0]?.product || 'Sample Tag').trim();
+      const testedCode = String(rowSamples[0]?.tagCode || '').trim();
       const rendered = renderTagRowCanvas(rowSamples, Object.assign({}, cfg, { shopShortName: cfg.shopShortName || shopName || 'GOLDLEAF' }), false);
       const bytes = buildTagProtocolBytes(proto, rendered.canvas, rendered.totalWMm, rendered.totalHMm, cfg, true);
       const res = await sendBytesToBluetoothTarget(bytes, tgt.name, tgt.port);
-      const rowDesc = cfg.columns > 1 ? ('1 Row (' + cfg.columns + ' Side-by-Side · ' + rendered.totalWMm + '×' + rendered.totalHMm + 'mm)') : ('1 Test Tag (' + cfg.widthMm + '×' + cfg.heightMm + 'mm)');
+      const rowDesc = cols > 1
+        ? ('1 Row ("' + testedProduct + '" · ' + cols + ' Side-by-Side · ' + rendered.totalWMm + '×' + rendered.totalHMm + 'mm)')
+        : ('1 Test Tag ("' + testedProduct + '"' + (testedCode ? ' · ' + testedCode : '') + ' · ' + cfg.widthMm + '×' + cfg.heightMm + 'mm)');
       return res?.ok
-        ? { ok: true, protocol: proto, message: rowDesc + ' printed (' + proto.toUpperCase() + ') on ' + (tgt.name || 'Bluetooth') + '!' }
+        ? { ok: true, protocol: proto, testedProduct, testedCode, message: rowDesc + ' printed (' + proto.toUpperCase() + ') on ' + (tgt.name || 'Bluetooth') + '!' }
         : { ok: false, error: res?.error || 'Failed to print test tag on Bluetooth printer.' };
     } catch (err) {
       return { ok: false, error: String(err?.message || err) };

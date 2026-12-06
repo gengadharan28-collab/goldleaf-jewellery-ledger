@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.36';
-  const CURRENT_BUILD = 'goldleaf-shell-v2584';
+  const CURRENT_VERSION = '2.38.37';
+  const CURRENT_BUILD = 'goldleaf-shell-v2585';
   const CURRENT_DATE = '06 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33';
 
@@ -59,9 +59,23 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.36',
+      version: '2.38.37',
       date: '06 Dec 2026',
       tag: 'Current',
+      category: 'Format Designer & Instant QR Scanner',
+      title: 'Full-Page Pro Format Designer (Multi-Select, 1-Click Align, Exact Test Print & Font Sync) + Google-Pay-Class Instant QR Scanner (Barhopper + C++ WASM)',
+      notes: [
+        'Full-Page Print & Label Format Designer: Opens directly as a full normal page inside Settings (no modal popup!) with sticky Top & Bottom Save Tag/Bill Format bars, inline Quick Search, and straight aligned input rows.',
+        'Pixel-Exact Free Drag & Zero Overwriting: Enabling Free Drag preserves 100% of the exact rendered Auto layout, font & sizes with dual-axis scaling so Single (1-Up), Double (2-Up) & Triple (3-Up) stay identically mirrored and straight across without missing or chopped letters.',
+        'Pro Alignment, Multi-Select, Remove & Typography: 1-Click Neat Left / Center / Right & Tag Above Product, Multi-Select chips & Shift+Click, Key-Object Align (L/C/R/T/M/B), Space Evenly V/H, 1mm Snap Grid, Cyan Smart Guides, explicit Remove button (or Delete key), Undo/Redo (Ctrl+Z / Ctrl+Y), active per-field Typography display + 1-click "All Fields" single-font unification.',
+        'Exact Test 1 Row (Safe) Binding: Clicking Test 1 Row now prints the EXACT product name, tag code, weights, HUID, font, and layout currently set in the Interactive Live Preview.',
+        'Google-Pay-Class Instant-Catch QR / Tag Scanner (v3.1): Powered by 60fps Hardware BarcodeDetector (Google Barhopper / ML Kit) + local native C++ WebAssembly ZXing-C++ engine (5–15ms/frame across Android WebView, iOS & Desktop), completely stripped of clutter (no manual Type input, no Use Tag button, no raw camera2 dropdown), auto-selects the primary rear autofocus zoom lens (skips secondary camera2 4 / depth / ultra-wide sensors on Oppo Reno & multi-lens phones), and adds a clean Camera Lens & Zoom selector inside Settings -> App & Rules.'
+      ]
+    },
+    {
+      version: '2.38.36',
+      date: '06 Dec 2026',
+      tag: 'Previous',
       category: 'Biometrics & Security',
       title: 'Instant Silent Fingerprint Unlock Across All Platforms + Guaranteed Direct Windows Sensor Priority',
       notes: [
