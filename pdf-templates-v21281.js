@@ -647,20 +647,21 @@ function glBuildBillFormatCssString(bd, forThermal = false) {
           : '')
       + '}';
   const hdrPtCss = Number(bd.headerPt) > 0 ? ('font-size:' + Number(bd.headerPt).toFixed(1) + 'pt!important;') : '';
-  const metaPtCss = Number(bd.metaPt) > 0 ? ('.gl-pdf:not(.gl-pdf-thermal) .pdf-brand p,.gl-pdf:not(.gl-pdf-thermal) .pdf-meta,.gl-pdf:not(.gl-pdf-thermal) .pdf-tagline{font-size:' + Number(bd.metaPt).toFixed(1) + 'pt!important}') : '';
-  const custPtCss = Number(bd.customerPt) > 0 ? ('.gl-pdf:not(.gl-pdf-thermal) .pdf-party,.gl-pdf:not(.gl-pdf-thermal) .pdf-customer{font-size:' + Number(bd.customerPt).toFixed(1) + 'pt!important}') : '';
-  const thPtCss = Number(bd.tableHeadPt) > 0 ? ('.gl-pdf:not(.gl-pdf-thermal) table thead th{font-size:' + Number(bd.tableHeadPt).toFixed(1) + 'pt!important}') : '';
-  const tdPtCss = Number(bd.tableBodyPt) > 0 ? ('.gl-pdf:not(.gl-pdf-thermal) table tbody td{font-size:' + Number(bd.tableBodyPt).toFixed(1) + 'pt!important}') : '';
+  const metaPtCss = Number(bd.metaPt) > 0 ? ('.gl-pdf:not(.gl-pdf-thermal) .pdf-brand p,.gl-pdf:not(.gl-pdf-thermal) .pdf-meta>div:last-child,.gl-pdf:not(.gl-pdf-thermal) .pdf-meta>div:last-child p,.gl-pdf:not(.gl-pdf-thermal) .pdf-tagline{font-size:' + Number(bd.metaPt).toFixed(1) + 'pt!important}') : '';
+  const custPtCss = Number(bd.customerPt) > 0 ? ('.gl-pdf:not(.gl-pdf-thermal) .pdf-meta>div:first-child,.gl-pdf:not(.gl-pdf-thermal) .pdf-meta>div:first-child p,.gl-pdf:not(.gl-pdf-thermal) .pdf-party,.gl-pdf:not(.gl-pdf-thermal) .pdf-customer{font-size:' + Number(bd.customerPt).toFixed(1) + 'pt!important}') : '';
+  const thPtCss = Number(bd.tableHeadPt) > 0 ? ('.gl-pdf:not(.gl-pdf-thermal) table:not(.pdf-totals) thead th{font-size:' + Number(bd.tableHeadPt).toFixed(1) + 'pt!important}') : '';
+  const tdPtCss = Number(bd.tableBodyPt) > 0 ? ('.gl-pdf:not(.gl-pdf-thermal) table:not(.pdf-totals) tbody td,.gl-pdf:not(.gl-pdf-thermal) .pdf-totals tr:not(.pdf-highlight) th,.gl-pdf:not(.gl-pdf-thermal) .pdf-totals tr:not(.pdf-highlight) td{font-size:' + Number(bd.tableBodyPt).toFixed(1) + 'pt!important}') : '';
   const totPtCss = Number(bd.totalPt) > 0 ? (Number(bd.totalPt).toFixed(1) + 'pt') : ((15 * totScale).toFixed(1) + 'px');
   const footPtCss = Number(bd.footerPt) > 0 ? ('.gl-pdf:not(.gl-pdf-thermal) footer,.gl-pdf:not(.gl-pdf-thermal) .pdf-terms,.gl-pdf:not(.gl-pdf-thermal) .pdf-signatures{font-size:' + Number(bd.footerPt).toFixed(1) + 'pt!important}') : '';
+  const sigHideCss = bd.showSignature === false ? '.gl-pdf:not(.gl-pdf-thermal) .pdf-signatures{display:none!important}' : '';
   return (fam ? '.gl-pdf:not(.gl-pdf-thermal){font-family:' + fam + '!important}' : '')
     + '.gl-pdf:not(.gl-pdf-thermal){font-size:' + (12 * scale).toFixed(1) + 'px!important;'
     + (bd.topLine ? 'border-top:3px solid ' + accent + '!important;' : '')
     + (bd.bottomLine ? 'border-bottom:3px solid ' + accent + '!important;' : '') + '}'
-    + '.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-head,.gl-pdf:not(.gl-pdf-thermal) header{text-align:' + align + '!important}'
-    + '.gl-pdf:not(.gl-pdf-thermal) h1,.gl-pdf:not(.gl-pdf-thermal) h2,.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-brand{color:' + accent + '!important;' + hdrPtCss + (bd.boldHeaders ? 'font-weight:900!important;' : '') + '}'
-    + '.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-grand,.gl-pdf:not(.gl-pdf-thermal) .grand-total,.gl-pdf:not(.gl-pdf-thermal) .net-payable{font-size:' + totPtCss + '!important;font-weight:900!important;color:' + accent + '!important}'
-    + metaPtCss + custPtCss + thPtCss + tdPtCss + footPtCss
+    + '.gl-pdf:not(.gl-pdf-thermal) .pdf-brand,.gl-pdf:not(.gl-pdf-thermal) .pdf-brand.left,.gl-pdf:not(.gl-pdf-thermal) .pdf-brand.center,.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-head,.gl-pdf:not(.gl-pdf-thermal) header{text-align:' + align + '!important}'
+    + '.gl-pdf:not(.gl-pdf-thermal) .pdf-brand h1,.gl-pdf:not(.gl-pdf-thermal) h1,.gl-pdf:not(.gl-pdf-thermal) h2,.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-brand{color:' + accent + '!important;' + hdrPtCss + (bd.boldHeaders ? 'font-weight:900!important;' : '') + '}'
+    + '.gl-pdf:not(.gl-pdf-thermal) .pdf-totals .pdf-highlight th,.gl-pdf:not(.gl-pdf-thermal) .pdf-totals .pdf-highlight td,.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-grand,.gl-pdf:not(.gl-pdf-thermal) .grand-total,.gl-pdf:not(.gl-pdf-thermal) .net-payable{font-size:' + totPtCss + '!important;font-weight:900!important;color:' + accent + '!important}'
+    + metaPtCss + custPtCss + thPtCss + tdPtCss + footPtCss + sigHideCss
     + borderCss
     + darkPrintCss
     + pageBreakCss;
@@ -3343,11 +3344,13 @@ window.glBillDesignerRenderPreview = function () {
     + '<b style="font-size:' + Math.max(8, totPt - 2.5).toFixed(1) + 'pt">NET PAYABLE</b>'
     + '<b style="font-size:' + totPt.toFixed(1) + 'pt;color:' + accent + '">' + (b.showExchange ? '₹24,800' : '₹36,800') + '</b>'
     + '</div></div>'
-    + '<div onclick="event.stopPropagation();glBillDesignerSelectSection(\'footer\')" title="Click to inspect & edit Footer Font Size (' + footPt.toFixed(1) + 'pt)" style="' + secRing('footer') + 'display:flex;justify-content:space-between;align-items:flex-end;gap:8px;padding:4px;font-size:' + footPt.toFixed(1) + 'pt;color:#64748b">'
-    + '<div style="flex:1">' + (b.showTerms ? esc(b.footerText || 'Thank you for your business.') : '<span style="opacity:.45">Terms hidden</span>') + '</div>'
-    + (b.showBankQR ? '<div style="padding:3px 5px;border:1px solid #94a3b8;border-radius:4px;font-weight:800;color:#111">▣ UPI QR</div>' : '')
-    + (b.showSignature ? '<div style="text-align:right;border-top:1px solid #64748b;padding-top:2px;min-width:68px">Auth. Sign</div>' : '')
-    + '</div></div>';
+    + ((b.showTerms || b.showBankQR || b.showSignature)
+        ? '<div onclick="event.stopPropagation();glBillDesignerSelectSection(\'footer\')" title="Click to inspect & edit Footer Font Size (' + footPt.toFixed(1) + 'pt)" style="' + secRing('footer') + 'display:flex;justify-content:space-between;align-items:flex-end;gap:8px;padding:4px;font-size:' + footPt.toFixed(1) + 'pt;color:#64748b">'
+          + (b.showTerms ? '<div style="flex:1">' + esc(b.footerText || 'Thank you for your business.') + '</div>' : '<div style="flex:1"></div>')
+          + (b.showBankQR ? '<div style="padding:3px 5px;border:1px solid #94a3b8;border-radius:4px;font-weight:800;color:#111">▣ UPI QR</div>' : '')
+          + (b.showSignature ? '<div style="text-align:right;border-top:1px solid #64748b;padding-top:2px;min-width:68px">Auth. Sign</div>' : '')
+          + '</div>'
+        : '') + '</div>';
 };
 window.glBillDesignerSaveCloud = function () {
   const b = window._glBillDesignerDraft || {};
@@ -4702,7 +4705,8 @@ function pdfDocument(model,c,forcedTemplate=null){
     +sample
     +pdfHeader(model, c, false)
     +(isOrder ? pdfOrderSalesMarkup(model, c) : (model.heads && model.rows && (!model.invoiceItems || model.kind==='purchase' || model.kind==='ledger') ? pdfTable(model.heads, model.rows) + pdfTotals(model.totals||[]) + (model.kind==='purchase'?pdfBankAndQRMarkup(c):'') : pdfBillMarkup(model, c, template)))
-    +(c.showTerms ? '<div class="pdf-signatures"><span>Customer / Party Signature</span><span>Authorised Signatory</span></div><footer>'+esc(isEstimate ? (c.estimateBottomMargin || c.footerText) : c.footerText)+'</footer>' : '')
+    +((c.billDesign?.showSignature !== false && (c.showTerms || c.billDesign?.showSignature === true)) ? '<div class="pdf-signatures"><span>Customer / Party Signature</span><span>Authorised Signatory</span></div>' : '')
+    +(c.showTerms ? '<footer>'+esc(isEstimate ? (c.estimateBottomMargin || c.footerText) : c.footerText)+'</footer>' : '')
     +'</article>';
 }
 
