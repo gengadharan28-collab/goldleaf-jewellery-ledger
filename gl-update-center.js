@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.80';
-  const CURRENT_BUILD = 'goldleaf-shell-v2631';
+  const CURRENT_VERSION = '2.38.81';
+  const CURRENT_BUILD = 'goldleaf-shell-v2632';
   const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.80',
+      version: '2.38.81',
       date: '07 Dec 2026',
       tag: 'Current',
+      category: 'Save Custom Quick Theme Presets + 100% All-Element Theme Engine',
+      title: 'Save Your Own Custom Quick Theme Presets + Complete End-to-End Quick Theme Coverage Across All 16+ Screens',
+      notes: [
+        'Added "+ Save Preset" directly inside Quick Theme Presets (Settings -> Fonts, Sizes & Colours) so you can save unlimited personal presets (storing fonts, styles, sizes, crispness, shape & all 12 colours) with Cloud sync & 1-click switch/delete.',
+        'Added synced draggable slider + direct numeric entry boxes for all 6 size/zoom controls, plus 5 progressive Text Crispness levels (Smooth -> Clear Subpixel -> Sharp HD -> Ultra-Sharp -> Max Laser Crisp).',
+        'Completed 100% Quick Theme coverage across every remaining element on all 16+ screens: Estimation Balance Due bar, modal headers, toast notifications, table rows, secondary buttons, badges/pills, Scan QR pills, sidebar search/install/footer/language switcher, expanded submenus & browser theme-color.'
+      ]
+    },
+    {
+      version: '2.38.80',
+      date: '07 Dec 2026',
+      tag: 'Previous',
       category: 'Equal Cross-Platform Typography Across All 16+ Pages + Compact Mobile/Web Studio',
       title: '100% Equal Fonts & Sizes Across Every Page (Desktop, Mobile & App) + Full 16-Page Theme Contrast Polish',
       notes: [

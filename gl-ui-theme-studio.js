@@ -7,6 +7,7 @@
   'use strict';
 
   const STORAGE_GLOBAL_KEY = 'goldleaf_ui_theme_studio_v1';
+  const CUSTOM_PRESETS_KEY = 'goldleaf_ui_theme_custom_presets_v1';
 
   const FONT_OPTIONS = [
     { id: 'inter', group: 'Modern Sans', label: 'Inter / Segoe UI (Default)', stack: 'Inter, "Segoe UI", Arial, sans-serif' },
@@ -216,7 +217,7 @@
       labelSpacing: '0.05em',
       lineHeight: '1.35',
       tabularNums: true,
-      textCrisp: 'antialiased',
+      textCrisp: 'crisp',
       radiusPx: 10,
       density: 'standard',
       shadowMode: 'soft',
@@ -244,6 +245,65 @@
     } catch (_) {
       return STORAGE_GLOBAL_KEY;
     }
+  }
+
+  function customPresetsStorageKey() {
+    try {
+      const sid = (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id) || window.goldleafContext?.shop_id || '';
+      return sid ? (CUSTOM_PRESETS_KEY + ':' + sid) : CUSTOM_PRESETS_KEY;
+    } catch (_) {
+      return CUSTOM_PRESETS_KEY;
+    }
+  }
+
+  function getCustomPresets() {
+    let raw = null;
+    try {
+      if (typeof db !== 'undefined' && Array.isArray(db?.pdfSettings?.retail?.uiThemeCustomPresets)) {
+        raw = db.pdfSettings.retail.uiThemeCustomPresets;
+      }
+    } catch (_) {}
+    if (!Array.isArray(raw)) {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(customPresetsStorageKey()) || localStorage.getItem(CUSTOM_PRESETS_KEY) || '[]');
+        if (Array.isArray(parsed)) raw = parsed;
+      } catch (_) {}
+    }
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter(p => p && typeof p === 'object' && p.id && p.name && p.config)
+      .slice(0, 16)
+      .map(p => ({
+        id: String(p.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'p1',
+        name: String(p.name).trim().slice(0, 28) || 'My Preset',
+        config: sanitizeAppearance(p.config)
+      }));
+  }
+
+  function saveCustomPresets(list, syncCloud = true) {
+    const cleanList = (Array.isArray(list) ? list : []).slice(0, 16).map(p => ({
+      id: String(p.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || ('p' + Date.now()),
+      name: String(p.name).trim().slice(0, 28) || 'My Preset',
+      config: sanitizeAppearance(p.config)
+    }));
+    try {
+      const json = JSON.stringify(cleanList);
+      localStorage.setItem(CUSTOM_PRESETS_KEY, json);
+      localStorage.setItem(customPresetsStorageKey(), json);
+    } catch (_) {}
+    try {
+      if (typeof db !== 'undefined' && db) {
+        const curRetail = (typeof pdfConfig === 'function' ? pdfConfig('retail') : (db.pdfSettings?.retail || {}));
+        db.pdfSettings = Object.assign({}, db.pdfSettings || {}, {
+          retail: Object.assign({}, curRetail, {
+            uiThemeCustomPresets: cleanList,
+            updatedAt: syncCloud ? new Date().toISOString() : (curRetail?.updatedAt || new Date().toISOString())
+          })
+        });
+        if (syncCloud && typeof save === 'function') save();
+      }
+    } catch (_) {}
+    return cleanList;
   }
 
   function clampNum(val, min, max, fallback) {
@@ -275,7 +335,7 @@
   function sanitizeAppearance(raw) {
     const d = defaultAppearanceConfig();
     const s = (raw && typeof raw === 'object') ? raw : {};
-    const preset = THEME_PRESETS[s.preset] ? s.preset : 'rateboard';
+    const preset = (THEME_PRESETS[s.preset] || (typeof s.preset === 'string' && s.preset.startsWith('custom:'))) ? s.preset : 'rateboard';
     const fontId = FONT_OPTIONS.some(f => f.id === s.fontId) ? s.fontId : d.fontId;
     const headingFontId = (s.headingFontId === 'same' || FONT_OPTIONS.some(f => f.id === s.headingFontId)) ? s.headingFontId : 'same';
     const allowedWeights = [300, 400, 500, 600, 700, 800, 900];
@@ -289,6 +349,7 @@
     const allowedRadius = [4, 8, 10, 14, 18];
     const allowedDensity = ['compact', 'standard', 'comfortable'];
     const allowedShadow = ['flat', 'soft', 'elevated'];
+    const allowedCrisp = ['antialiased', 'crisp', 'sharp_edge', 'ultra_sharp', 'laser_crisp'];
     const pageBg = cleanHex(s.pageBg, d.pageBg);
     const cardBg = cleanHex(s.cardBg, d.cardBg);
     const rad = Number(s.radiusPx);
@@ -313,7 +374,7 @@
       labelSpacing: allowedSpacings.includes(s.labelSpacing) ? s.labelSpacing : d.labelSpacing,
       lineHeight: allowedLines.includes(String(s.lineHeight)) ? String(s.lineHeight) : d.lineHeight,
       tabularNums: s.tabularNums !== false,
-      textCrisp: s.textCrisp === 'crisp' ? 'crisp' : 'antialiased',
+      textCrisp: allowedCrisp.includes(s.textCrisp) ? s.textCrisp : d.textCrisp,
       radiusPx: allowedRadius.includes(rad) ? rad : d.radiusPx,
       density: allowedDensity.includes(s.density) ? s.density : d.density,
       shadowMode: allowedShadow.includes(s.shadowMode) ? s.shadowMode : d.shadowMode,
@@ -453,9 +514,14 @@
         `
         : '';
 
-    const crispCss = cfg.textCrisp === 'crisp'
-      ? '-webkit-font-smoothing: subpixel-antialiased !important; text-rendering: geometricPrecision !important;'
-      : '-webkit-font-smoothing: antialiased !important; text-rendering: optimizeLegibility !important;';
+    const crispMap = {
+      antialiased: '-webkit-font-smoothing: antialiased !important; -moz-osx-font-smoothing: grayscale !important; text-rendering: optimizeLegibility !important; -webkit-text-stroke: 0px transparent !important;',
+      crisp: '-webkit-font-smoothing: subpixel-antialiased !important; text-rendering: geometricPrecision !important; -webkit-text-stroke: 0px transparent !important;',
+      sharp_edge: '-webkit-font-smoothing: subpixel-antialiased !important; text-rendering: geometricPrecision !important; -webkit-text-stroke: 0.12px currentColor !important;',
+      ultra_sharp: '-webkit-font-smoothing: subpixel-antialiased !important; text-rendering: geometricPrecision !important; -webkit-text-stroke: 0.22px currentColor !important; text-shadow: 0 0 0.01px currentColor !important;',
+      laser_crisp: '-webkit-font-smoothing: subpixel-antialiased !important; text-rendering: geometricPrecision !important; -webkit-text-stroke: 0.32px currentColor !important; text-shadow: 0 0 0.01px currentColor !important;'
+    };
+    const crispCss = crispMap[cfg.textCrisp] || crispMap.crisp;
 
     root.style.setProperty('--gl-ui-font', mainStack);
     root.style.setProperty('--gl-ui-heading-font', headStack);
@@ -494,8 +560,15 @@
       } else if (!wantDark && root.getAttribute('data-theme') === 'dark') {
         root.setAttribute('data-theme', 'light');
       }
+      root.style.backgroundColor = cfg.pageBg;
+      try { document.querySelector?.('meta[name="theme-color"]')?.setAttribute?.('content', cfg.pageBg); } catch (_) {}
     } else {
       ['--gl-ui-label-color', '--gl-ui-value-color', '--gl-ui-accent', '--gl-ui-positive', '--gl-ui-danger', '--gl-ui-page-bg', '--gl-ui-card-bg', '--gl-ui-soft-bg', '--gl-ui-input-bg', '--gl-ui-border'].forEach(k => root.style.removeProperty(k));
+      root.style.removeProperty('background-color');
+      try {
+        const isDark = root.getAttribute('data-theme') === 'dark';
+        document.querySelector?.('meta[name="theme-color"]')?.setAttribute?.('content', isDark ? '#171a19' : '#f8f6f1');
+      } catch (_) {}
     }
 
     const accentText = hexLuminance(cfg.accentColor) > 0.56 ? '#0b1912' : '#ffffff';
@@ -583,6 +656,32 @@
         background: ${cfg.accentColor} !important;
         color: ${accentText} !important;
       }
+      /* Sidebar Footer, Search, Mode Switch & Install Button */
+      ${P} .side.side .erp-side-search {
+        background: ${sideDark ? 'rgba(255,255,255,0.1)' : cfg.inputBg} !important;
+        border-color: ${sideDark ? 'rgba(255,255,255,0.22)' : cfg.borderColor} !important;
+      }
+      ${P} .side.side .erp-side-search input {
+        color: ${sideInk} !important;
+        background: transparent !important;
+      }
+      ${P} .side.side .erp-side-search input::placeholder {
+        color: ${sideDark ? 'rgba(244,240,230,0.68)' : cfg.labelColor} !important;
+      }
+      ${P} .side.side .erp-side-mode-nav {
+        background: ${sideDark ? 'rgba(255,255,255,0.1)' : cfg.softBg} !important;
+        border-color: ${sideDark ? 'rgba(255,255,255,0.18)' : cfg.borderColor} !important;
+      }
+      ${P} .side.side .erp-side-mode-nav button:not(.active) {
+        color: ${sideInk} !important;
+        background: transparent !important;
+      }
+      ${P} .side.side .foot,
+      ${P} .side.side .erp-side-install-btn {
+        background: ${sideDark ? 'rgba(255,255,255,0.08)' : cfg.cardBg} !important;
+        border-color: ${sideDark ? 'rgba(255,255,255,0.18)' : cfg.borderColor} !important;
+        color: ${sideInk} !important;
+      }
       /* Sidebar EN / தமிழ் Language Switcher */
       ${P} .side.side [data-gl-lang] {
         color: ${sideInk} !important;
@@ -597,6 +696,9 @@
       ${P} #erpWorkbar#erpWorkbar.erp-workbar {
         background: ${cfg.topbarBg} !important;
         border-bottom: 1px solid ${cfg.borderColor} !important;
+        color: ${topInk} !important;
+      }
+      ${P} #erpWorkbar#erpWorkbar .erp-icon-button:not(.erp-sidebar-toggle) {
         color: ${topInk} !important;
       }
       ${P} #erpWorkbar#erpWorkbar #erpSidebarToggle.erp-sidebar-toggle {
@@ -616,26 +718,53 @@
       ${P} #erpWorkbar#erpWorkbar .erp-rate-chip small { color: ${cfg.labelColor} !important; }
       ${P} #erpWorkbar#erpWorkbar .erp-rate-chip b { color: ${cfg.valueColor} !important; }
 
-      /* Cards, Panels, Sections & Modals across EVERY page (Dashboard, Sales, Purchase, Estimation, Stock, Orders, CRM, Accounts, Loan, Reports, Settings) */
-      ${P} #app#app :is(.panel, .card, .top, .erp-metric, .erp-hub-actions > button, .rc-v2c-shell-card, .rco-section-card, .gl-set-hub-tile, .gl-set-rail, .gl-product-card, .rga-compact-roof, .rc-quote-meta-card, .rc-totals > div, .rb-direct-collection-panel, .rb-contact, .rb-item-scroll):not(${PRINT_EX}),
+      /* Cards, Panels, Sections, Table Rows & Modals across EVERY page (All 16+ Screens) */
+      ${P} #app#app :is(.panel, .card, .top, .erp-metric, .erp-metric-balance, .erp-hub-actions > button, .rc-v2c-shell-card, .rco-section-card, .gl-set-hub-tile, .gl-set-rail, .gl-set-rail-head, .gl-product-card, .rga-compact-roof, .rc-quote-meta-card, .rc-totals > div, .rc-v2c-2box-totals, .rc-2box-card, .rc-chit-card, .rc-chit-details-panel, .rc-advance-collection-card, .rc-pos-payment-card, #rcOldGoldDropdown, .rc-master-form > label, .rc-tag-batch-meta, .rc-tag-row, .rc-tag-preview-grid article, .rb-direct-collection-panel, .rb-contact, .rb-item-scroll, #glSalesReturnPanel.rc-sales-return-dropdown):not(${PRINT_EX}),
+      ${P} #app#app :is(table, .table):not(${PRINT_EX}) tbody tr,
+      ${P} #app#app :is(table, .table):not(${PRINT_EX}) tbody td,
       ${P} #customerSaleForm#customerSaleForm > .panel,
       ${P} #customerSaleForm#customerSaleForm .rb-settlement > .panel,
       ${P} #rpDocumentForm#rpDocumentForm > .panel,
       ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-v2c-shell-card,
       ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div,
-      ${P} .retail-modal:not(${PRINT_EX}) {
+      ${P} .retail-modal:not(${PRINT_EX}),
+      ${P} #glProfilePopover {
         background: ${cfg.cardBg} !important;
         border-color: ${cfg.borderColor} !important;
         color: ${cfg.valueColor} !important;
       }
 
-      /* Soft Header / Table Head / Toolbar Surfaces */
-      ${P} #app#app :is(table thead th, .table thead th, .rc-acc-head, .rb-section-head, .rco-toolbar, .gl-dt-bar, .rc-v2c-hist-head, .gl-ths-sec):not(${PRINT_EX}),
+      /* Soft Header / Table Head / Toolbar / Pill Surfaces */
+      ${P} #app#app :is(table thead th, .table thead th, .rc-acc-head, .rb-section-head, .rco-toolbar, .gl-dt-bar, .rc-v2c-hist-head, .gl-ths-sec, .rc-mtab-bar, .rc-quote-mode-tabs.rc-switch-pill-track, .rc-og-list-foot, .rb-collection-highlight-badge, #rbChitBenefitRow, #glSalesReturnPanel .gl-applied-sr-box):not(${PRINT_EX}),
       ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head,
+      ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-step,
+      ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable#rcQuoteTable .rc-q-idx-badge,
+      ${P} .rc-quotation-history.rc-v2c-hist-card .gl-dt-pill,
+      ${P} .rc-quotation-history.rc-v2c-hist-card table td .pill,
       ${P} #rbItemsTable#rbItemsTable th,
       ${P} #rpItemsTable#rpItemsTable th {
         background: ${cfg.softBg} !important;
         border-color: ${cfg.borderColor} !important;
+      }
+      ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-step,
+      ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable#rcQuoteTable .rc-q-idx-badge,
+      ${P} .rc-quotation-history.rc-v2c-hist-card .gl-dt-pill,
+      ${P} .rc-quotation-history.rc-v2c-hist-card table td .pill {
+        color: ${cfg.labelColor} !important;
+      }
+
+      /* Secondary / Neutral Buttons across ALL Pages */
+      ${P} #app#app :is(button:not(.primary):not(.gl-icon-act):not(.active):not(.gl-ng-scan-qr-pill):not(.gl-scan-btn):not(.gl-scan-btn-embedded):not(.rp-row-qr-btn):not(.gl-ths-preset-del), .rc-pos-pill:not(.active), .rc-old-gold-btn, .gl-dt-btn, .rga-roof-pills button:not(.active)):not(${PRINT_EX}) {
+        background: ${cfg.cardBg} !important;
+        border-color: ${cfg.borderColor} !important;
+        color: ${cfg.valueColor} !important;
+      }
+      ${P} #app#app :is(button:not(.primary):not(.gl-icon-act):not(.active):not(.gl-ng-scan-qr-pill):not(.gl-ths-preset-del):hover, .gl-set-rail-btn:not(.active):hover):not(${PRINT_EX}) {
+        background: ${cfg.softBg} !important;
+      }
+      ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-mtab.active {
+        border-bottom-color: ${cfg.accentColor} !important;
+        color: ${cfg.valueColor} !important;
       }
 
       /* Input, Select & Textarea Surfaces across ALL Pages */
@@ -655,26 +784,38 @@
         border-color: ${cfg.borderColor} !important;
         background: ${cfg.inputBg} !important;
       }
-      /* Primary Buttons, Active Tabs, Roof Pills, Scan QR & Switches */
-      ${P} :is(button.primary, .primary, .gl-icon-act.primary, .gl-set-rail-btn.active, .rc-quote-mode-btn.active, .rb-tabs > button.active, .rga-roof-cat-btn.active, .rga-roof-pills button.active, .gl-ng-scan-qr-pill, .business-mode button.active, .erp-side-mode-nav button.active):not(${PRINT_EX}) {
+      /* Primary Buttons, Active Tabs, Roof Pills, Scan QR, Modal Headers, Toast & Switches */
+      ${P} :is(button.primary, .primary, .gl-icon-act.primary, button.gl-icon-act[data-gl-ico="scan"], button.gl-icon-act[data-gl-ico="plus"], button.gl-icon-act[data-gl-ico="save"], .gl-set-rail-btn.active, .rc-quote-mode-btn.active, .rb-tabs > button.active, .rga-roof-cat-btn.active, .rga-roof-pills button.active, .gl-ng-scan-qr-pill, .gl-scan-btn, .gl-scan-btn-embedded, .rp-row-qr-btn, .business-mode button.active, .erp-side-mode-nav button.active, #glMyProfileNav button.is-active, #glProfilePopover .gl-pm-ico:hover, .retail-modal-backdrop > .retail-modal > .retail-modal-head, .gl-qrate-head, .gl-cust-add-head, #toast:not(:empty)):not(${PRINT_EX}) {
         background: ${cfg.accentColor} !important;
         border-color: ${cfg.accentColor} !important;
         color: ${accentText} !important;
       }
-      ${P} input[type="checkbox"]:not(.gl-raw-cb):checked {
+      ${P} :is(.retail-modal-backdrop > .retail-modal > .retail-modal-head, .gl-qrate-head, .gl-cust-add-head) :is(h2, p, span, div) {
+        color: ${accentText} !important;
+      }
+      ${P} input[type="checkbox"]:not(.gl-raw-cb):checked,
+      ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals input[type="checkbox"].rc-gst-card-sw:checked {
         background: ${cfg.accentColor} !important;
       }
       ${P} input[type="range"] {
         accent-color: ${cfg.accentColor} !important;
       }
+      ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcBalanceBox#rcBalanceBox.rc-v2c-net-bar,
       ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-v2c-net-bar {
         background: ${cfg.accentColor} !important;
+        border-color: ${cfg.accentColor} !important;
+        color: ${accentText} !important;
+      }
+      ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcBalanceBox#rcBalanceBox .rc-v2c-net-kicker,
+      ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcBalanceBox#rcBalanceBox .rc-v2c-net-kicker span,
+      ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcBalanceBox#rcBalanceBox .rc-v2c-net-amt {
         color: ${accentText} !important;
       }
 
       ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div:has(> #rcFinal),
       ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div:has(> #rcBalanceDue),
-      ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals .rc-gst-total-card.is-gst-on {
+      ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals .rc-gst-total-card.is-gst-on,
+      ${P} .rc-quotation-history.rc-v2c-hist-card table tbody tr:has(.rc-hist-tot-lbl) > td {
         background: ${posCardBg} !important;
         border-color: ${posCardBdr} !important;
       }
@@ -852,12 +993,13 @@
   }
 
   function rangeFieldHtml(key, label, min, max, step, val, suffix) {
-    return '<label class="gl-ths-f gl-ths-ctrl">'
+    return '<div class="gl-ths-f gl-ths-ctrl">'
       + '<span class="gl-ths-lbl">' + escHtml(label) + '</span>'
       + '<div class="gl-ths-range">'
-      + '<input type="range" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '" oninput="glAppearanceUpdate(\'' + key + '\', this.value, false);this.nextElementSibling.textContent=this.value+\'' + suffix + '\'" onchange="glAppearanceUpdate(\'' + key + '\', this.value, true)">'
-      + '<b>' + val + suffix + '</b>'
-      + '</div></label>';
+      + '<input type="range" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '" aria-label="' + escHtml(label) + ' Slider" oninput="if(this.nextElementSibling)this.nextElementSibling.value=this.value;glAppearanceUpdate(\'' + key + '\', this.value, false)" onchange="if(this.nextElementSibling)this.nextElementSibling.value=this.value;glAppearanceUpdate(\'' + key + '\', this.value, true)">'
+      + '<input type="number" class="gl-ths-num" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '" inputmode="decimal" aria-label="' + escHtml(label) + ' Value" oninput="glAppearanceSetNum(\'' + key + '\', this.value, ' + min + ', ' + max + ', this, false)" onchange="glAppearanceSetNum(\'' + key + '\', this.value, ' + min + ', ' + max + ', this, true)">'
+      + '<span class="gl-ths-unit">' + escHtml(suffix) + '</span>'
+      + '</div></div>';
   }
 
   window.glBuildAppearanceStudioHtml = function () {
@@ -869,12 +1011,26 @@
     const valWeightOpts = [[500, '500 · Medium'], [600, '600 · Semi-Bold'], [700, '700 · Bold'], [800, '800 · Extra-Bold'], [900, '900 · Black']];
     const mkOpts = (list, cur) => list.map(([v, lbl]) => '<option value="' + v + '" ' + (String(cur) === String(v) ? 'selected' : '') + '>' + lbl + '</option>').join('');
 
-    const presetBtns = Object.entries(THEME_PRESETS).map(([id, p]) => {
+    const customPresets = getCustomPresets();
+    const builtInBtns = Object.entries(THEME_PRESETS).map(([id, p]) => {
       const isAct = d.preset === id && (id !== 'rateboard' || !d.customColors || d.pageBg === p.pageBg);
       return '<button type="button" class="gl-ths-preset gl-ths-ctrl' + (isAct ? ' active' : '') + '" onclick="glAppearanceApplyPreset(\'' + id + '\')">'
         + '<span class="gl-ths-swatches"><i style="background:' + p.sidebarBg + '"></i><i style="background:' + p.accentColor + '"></i></span>'
         + '<span class="gl-ths-pname">' + escHtml(p.name) + '</span></button>';
     }).join('');
+    const customBtns = customPresets.map(cp => {
+      const cid = 'custom:' + cp.id;
+      const isAct = d.preset === cid;
+      const cc = cp.config || {};
+      return '<div class="gl-ths-preset-wrap gl-ths-ctrl' + (isAct ? ' active' : '') + '">'
+        + '<button type="button" class="gl-ths-preset gl-ths-preset-custom gl-ths-ctrl' + (isAct ? ' active' : '') + '" onclick="glAppearanceApplyPreset(\'' + escHtml(cid) + '\')">'
+        + '<span class="gl-ths-swatches"><i style="background:' + escHtml(cc.sidebarBg || '#f1ece1') + '"></i><i style="background:' + escHtml(cc.accentColor || '#0f4c32') + '"></i></span>'
+        + '<span class="gl-ths-pname">★ ' + escHtml(cp.name) + '</span></button>'
+        + '<button type="button" class="gl-ths-preset-del gl-ths-ctrl" title="Delete saved preset" aria-label="Delete ' + escHtml(cp.name) + '" onclick="glAppearanceDeleteCustomPreset(\'' + escHtml(cp.id) + '\', event)">×</button>'
+        + '</div>';
+    }).join('');
+    const presetBtns = builtInBtns + customBtns;
+    const totalPresetCount = Object.keys(THEME_PRESETS).length + customPresets.length;
 
     const mainStack = getFontStack(d.fontId);
     const headStack = d.headingFontId === 'same' ? mainStack : getFontStack(d.headingFontId);
@@ -910,6 +1066,13 @@
       + '#app .gl-ths-wrap .gl-ths-preset.active{border-color:var(--green,#0f4c32)!important;box-shadow:0 0 0 1.5px var(--green,#0f4c32)!important}'
       + '#app .gl-ths-wrap .gl-ths-pname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1;font-size:11.5px!important}'
       + '#app .gl-ths-wrap .gl-ths-swatches{display:inline-flex;gap:2px;flex-shrink:0}#app .gl-ths-wrap .gl-ths-swatches i{width:10px;height:10px;border-radius:50%;border:1px solid rgba(0,0,0,.22);display:inline-block}'
+      + '#app .gl-ths-wrap .gl-ths-preset-wrap{display:flex;align-items:center;min-width:0;border-radius:8px;border:1px solid var(--line,#d8cfbe);background:var(--white,#fff);overflow:hidden}'
+      + '#app .gl-ths-wrap .gl-ths-preset-wrap.active{border-color:var(--green,#0f4c32)!important;box-shadow:0 0 0 1.5px var(--green,#0f4c32)!important}'
+      + '#app .gl-ths-wrap .gl-ths-preset-custom{border:0!important;box-shadow:none!important;flex:1;min-width:0;border-radius:0!important;padding-right:4px!important}'
+      + '#app .gl-ths-wrap .gl-ths-preset-del{width:22px!important;min-width:22px!important;height:31px!important;min-height:31px!important;padding:0!important;border:0!important;border-left:1px solid var(--line,#e4ded0)!important;border-radius:0!important;background:transparent!important;color:var(--erp-danger,#b91c1c)!important;font-size:13px!important;font-weight:700!important;cursor:pointer;flex-shrink:0}'
+      + '#app .gl-ths-wrap .gl-ths-savebar{display:flex;align-items:center;gap:6px;margin-top:2px;min-width:0}'
+      + '#app .gl-ths-wrap .gl-ths-savebar input{flex:1;min-width:0;height:30px!important;min-height:30px!important;padding:3px 8px!important;font-size:11.5px!important;font-weight:600!important;border-radius:7px!important}'
+      + '#app .gl-ths-wrap .gl-ths-savebar button{flex:0 0 auto;height:30px!important;min-height:30px!important;padding:3px 10px!important;font-size:11.5px!important;font-weight:700!important;border-radius:7px!important;white-space:nowrap}'
       /* Live Sample Preview */
       + '.gl-ths-preview{padding:9px 10px;border-radius:' + d.radiusPx + 'px;border:1px solid ' + pBdr + ';background:' + pPage + ';font-family:' + escHtml(mainStack) + ';display:grid;gap:7px;min-width:0;overflow:hidden}'
       + '.gl-ths-pbar{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}'
@@ -921,9 +1084,10 @@
       + '#app .gl-ths-wrap .gl-ths-f{display:flex;flex-direction:column;gap:3px;min-width:0;padding:5px 7px;border-radius:8px;background:var(--white,#fff);border:1px solid var(--line,#e4ded0)}'
       + '#app .gl-ths-wrap .gl-ths-lbl{font-size:10px!important;font-weight:700!important;letter-spacing:.04em!important;text-transform:uppercase!important;color:var(--muted,#7b5f24);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
       + '#app .gl-ths-wrap .gl-ths-f select{width:100%!important;min-width:0!important;height:31px!important;min-height:31px!important;max-height:31px!important;padding:2px 22px 2px 7px!important;font-size:11.5px!important;font-weight:600!important;line-height:1.2!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;border-radius:6px!important}'
-      + '#app .gl-ths-wrap .gl-ths-range{display:flex;align-items:center;gap:5px;min-height:31px}'
-      + '#app .gl-ths-wrap .gl-ths-range input[type="range"]{flex:1;min-width:0;padding:0!important;height:5px!important;min-height:5px!important;border:0!important;background:transparent!important;accent-color:var(--green,#0f4c32)}'
-      + '#app .gl-ths-wrap .gl-ths-range b{min-width:36px;text-align:right;font-size:11.5px!important;font-weight:700!important;font-variant-numeric:tabular-nums;white-space:nowrap}'
+      + '#app .gl-ths-wrap .gl-ths-range{display:flex;align-items:center;gap:4px;min-height:31px;min-width:0}'
+      + '#app .gl-ths-wrap .gl-ths-range input[type="range"]{flex:1;min-width:0;padding:0!important;height:5px!important;min-height:5px!important;border:0!important;background:transparent!important;accent-color:var(--green,#0f4c32);cursor:pointer}'
+      + '#app .gl-ths-wrap .gl-ths-range input.gl-ths-num{width:46px!important;min-width:46px!important;max-width:46px!important;flex:0 0 46px!important;height:26px!important;min-height:26px!important;padding:1px 4px!important;text-align:right;font-size:11.5px!important;font-weight:700!important;font-variant-numeric:tabular-nums;border-radius:5px!important}'
+      + '#app .gl-ths-wrap .gl-ths-unit{font-size:10px!important;font-weight:700!important;color:var(--muted,#7b5f24);flex:0 0 auto;min-width:13px}'
       /* Colour Pickers */
       + '#app .gl-ths-wrap .gl-ths-citem{display:flex;flex-direction:column;gap:3px;padding:5px 7px;border-radius:8px;background:var(--white,#fff);border:1px solid var(--line,#e4ded0);min-width:0}'
       + '#app .gl-ths-wrap .gl-ths-cpair{display:flex;align-items:center;gap:4px;min-width:0}'
@@ -948,7 +1112,8 @@
       + '#app .gl-ths-wrap .gl-ths-f,#app .gl-ths-wrap .gl-ths-citem{padding:5px!important}'
       + '#app .gl-ths-wrap .gl-ths-lbl{font-size:9.5px!important}'
       + '#app .gl-ths-wrap .gl-ths-f select{font-size:11px!important;height:30px!important;min-height:30px!important;padding:2px 18px 2px 5px!important}'
-      + '#app .gl-ths-wrap .gl-ths-range b{min-width:32px;font-size:10.5px!important}'
+      + '#app .gl-ths-wrap .gl-ths-range input.gl-ths-num{width:40px!important;min-width:40px!important;max-width:40px!important;flex:0 0 40px!important;height:24px!important;min-height:24px!important;font-size:10.5px!important;padding:1px 3px!important}'
+      + '#app .gl-ths-wrap .gl-ths-unit{font-size:9.5px!important}'
       + '#app .gl-ths-wrap .gl-ths-cpair input[type="color"]{width:24px!important;min-width:24px!important;flex:0 0 24px!important;height:25px!important;min-height:25px!important}'
       + '#app .gl-ths-wrap .gl-ths-cpair input[type="text"]{font-size:10.5px!important;height:25px!important;min-height:25px!important;padding:1px 4px!important}'
       + '}'
@@ -962,9 +1127,13 @@
       + '<button type="button" class="primary" onclick="glAppearanceSaveShop()">💾 Save Entire Software</button>'
       + '</div></div>'
 
-      /* Section 1: 10 Quick Theme Presets */
-      + '<div class="gl-ths-sec"><div class="gl-ths-sec-head"><h4>1 · Quick Theme Presets (1-Click)</h4><span class="gl-ths-lbl">10 Showroom Themes</span></div>'
-      + '<div class="gl-ths-presets">' + presetBtns + '</div></div>'
+      /* Section 1: Quick Theme Presets + Save My Custom Preset */
+      + '<div class="gl-ths-sec"><div class="gl-ths-sec-head"><h4>1 · Quick Theme Presets (1-Click)</h4><span class="gl-ths-lbl">' + totalPresetCount + ' Presets' + (customPresets.length ? ' · ' + customPresets.length + ' Saved' : '') + '</span></div>'
+      + '<div class="gl-ths-presets">' + presetBtns + '</div>'
+      + '<div class="gl-ths-savebar gl-ths-ctrl">'
+      + '<input id="glThsPresetNameInput" type="text" maxlength="28" placeholder="Name your current fonts &amp; colours (e.g. Showroom Gold)…" onkeydown="if(event.key===\'Enter\'){event.preventDefault();glAppearanceSaveCustomPreset();}">'
+      + '<button type="button" class="primary" onclick="glAppearanceSaveCustomPreset()">+ Save Preset</button>'
+      + '</div></div>'
 
       /* Compact Live Sample Preview Strip */
       + '<div class="gl-ths-preview">'
@@ -995,7 +1164,7 @@
       + '<label class="gl-ths-f gl-ths-ctrl"><span class="gl-ths-lbl">Letter Spacing</span><select onchange="glAppearanceUpdate(\'labelSpacing\', this.value, true)">' + mkOpts([['0em', 'Tight (0)'], ['0.02em', 'Balanced'], ['0.05em', 'Rate Board'], ['0.09em', 'Wide Luxury']], d.labelSpacing) + '</select></label>'
       + '<label class="gl-ths-f gl-ths-ctrl"><span class="gl-ths-lbl">Line Spacing</span><select onchange="glAppearanceUpdate(\'lineHeight\', this.value, true)">' + mkOpts([['1.2', 'Compact (1.2)'], ['1.35', 'Standard (1.35)'], ['1.5', 'Airy (1.5)'], ['1.65', 'Relaxed (1.65)']], d.lineHeight) + '</select></label>'
       + '<label class="gl-ths-f gl-ths-ctrl"><span class="gl-ths-lbl">Digit Alignment</span><select onchange="glAppearanceUpdate(\'tabularNums\', this.value===\'true\', true)">' + mkOpts([['true', 'Tabular Aligned'], ['false', 'Proportional']], String(d.tabularNums)) + '</select></label>'
-      + '<label class="gl-ths-f gl-ths-ctrl"><span class="gl-ths-lbl">Text Crispness</span><select onchange="glAppearanceUpdate(\'textCrisp\', this.value, true)">' + mkOpts([['antialiased', 'Smooth Antialiased'], ['crisp', 'High-Contrast Crisp']], d.textCrisp) + '</select></label>'
+      + '<label class="gl-ths-f gl-ths-ctrl"><span class="gl-ths-lbl">Text Crispness</span><select onchange="glAppearanceUpdate(\'textCrisp\', this.value, true)">' + mkOpts([['antialiased', 'Smooth (Soft)'], ['crisp', 'Clear Subpixel'], ['sharp_edge', 'Sharp HD (+0.12)'], ['ultra_sharp', 'Ultra-Sharp (+0.22)'], ['laser_crisp', 'Max Laser (+0.32)']], d.textCrisp) + '</select></label>'
       + '</div></div>'
 
       /* Section 3: Sizes, Zoom & UI Layout Style (10 Controls, Side-by-Side) */
@@ -1046,6 +1215,21 @@
     if (rerenderPanel && typeof render === 'function') render();
   };
 
+  window.glAppearanceSetNum = function (key, rawVal, min, max, inputEl, commit) {
+    const str = String(rawVal ?? '').trim();
+    if (!commit && (str === '' || str === '-' || str.endsWith('.'))) return;
+    const n = Number(str);
+    if (!Number.isFinite(n)) return;
+    if (!commit && (n < min || n > max)) return;
+    const clamped = Math.max(min, Math.min(max, n));
+    if (inputEl) {
+      if (commit) inputEl.value = String(clamped);
+      const slider = inputEl.previousElementSibling;
+      if (slider && slider.type === 'range') slider.value = String(clamped);
+    }
+    window.glAppearanceUpdate(key, clamped, !!commit);
+  };
+
   window.glAppearanceSetColor = function (key, rawVal) {
     const hex = cleanHex(rawVal, '');
     if (!hex) return;
@@ -1059,6 +1243,16 @@
   };
 
   window.glAppearanceApplyPreset = function (presetId) {
+    if (typeof presetId === 'string' && presetId.startsWith('custom:')) {
+      const cid = presetId.slice(7);
+      const found = getCustomPresets().find(x => x.id === cid);
+      if (!found) return;
+      const next = sanitizeAppearance(Object.assign({}, found.config, { enabled: true, preset: presetId }));
+      _studioDraft = persistAppearanceConfig(next, true);
+      if (typeof say === 'function') say('Applied saved preset: ' + found.name);
+      if (typeof render === 'function') render();
+      return;
+    }
     const p = THEME_PRESETS[presetId];
     if (!p) return;
     const cur = sanitizeAppearance(_studioDraft || getAppearanceConfig());
@@ -1082,6 +1276,42 @@
     _studioDraft = sanitizeAppearance(cur);
     persistAppearanceConfig(_studioDraft, true);
     if (typeof say === 'function') say('Applied theme preset: ' + p.name);
+    if (typeof render === 'function') render();
+  };
+
+  window.glAppearanceSaveCustomPreset = function (nameOverride) {
+    const inp = typeof document !== 'undefined' ? document.getElementById('glThsPresetNameInput') : null;
+    const list = getCustomPresets();
+    const rawName = String(nameOverride !== undefined ? nameOverride : (inp?.value || '')).trim();
+    const name = rawName || ('My Theme ' + (list.length + 1));
+    const cur = sanitizeAppearance(_studioDraft || getAppearanceConfig());
+    const snap = Object.assign({}, cur, { enabled: true, customColors: true });
+    const existingIdx = list.findIndex(p => p.name.toLowerCase() === name.toLowerCase());
+    let id;
+    if (existingIdx >= 0) {
+      id = list[existingIdx].id;
+      list[existingIdx] = { id, name, config: Object.assign({}, snap, { preset: 'custom:' + id }) };
+    } else {
+      id = 'my_' + Date.now().toString(36);
+      list.push({ id, name, config: Object.assign({}, snap, { preset: 'custom:' + id }) });
+    }
+    saveCustomPresets(list, true);
+    _studioDraft = persistAppearanceConfig(Object.assign({}, snap, { preset: 'custom:' + id }), true);
+    if (typeof say === 'function') say('✓ Saved preset "' + name + '" in Quick Theme Presets!');
+    if (typeof render === 'function') render();
+  };
+
+  window.glAppearanceDeleteCustomPreset = function (customId, ev) {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    const list = getCustomPresets();
+    const target = list.find(p => p.id === customId);
+    const nextList = list.filter(p => p.id !== customId);
+    saveCustomPresets(nextList, true);
+    if (_studioDraft && _studioDraft.preset === 'custom:' + customId) {
+      _studioDraft.preset = 'rateboard';
+      persistAppearanceConfig(_studioDraft, true);
+    }
+    if (typeof say === 'function') say('Removed saved preset' + (target ? ': ' + target.name : '.'));
     if (typeof render === 'function') render();
   };
 

@@ -1,13 +1,14 @@
 {
-  "version": "2.38.80",
-  "build": "goldleaf-shell-v2631",
+  "version": "2.38.81",
+  "build": "goldleaf-shell-v2632",
   "releasedAt": "2026-12-07",
   "apkVersionCode": 8,
   "apkVersion": "2.38.44",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
-  "title": "100% Equal Fonts & Sizes Across All Pages (Desktop + Mobile) & Compact Side-by-Side Fonts/Colours Studio",
+  "title": "Save Custom Quick Theme Presets + 100% End-to-End Quick Theme & Equal Cross-Platform Fonts Across All Pages",
   "highlights": [
+    "Save Custom Quick Theme Presets, Draggable + Entry Size Boxes, 5 Text Crispness Levels & 100% All-Element Theme Coverage: Save your own custom presets inside 1 · Quick Theme Presets (+ Save Preset with Cloud sync & 1-click delete), adjust every text size/zoom by either dragging the slider OR typing the exact number directly, sharpen text with 5 crispness levels (up to Max Laser Crisp), and switch 100% of every screen end-to-end when clicking ANY Quick Theme.",
     "100% Equal Fonts & Sizes Across Every Page (Web, Mobile & Android App): Enabled uniform Rate Board typography by default across all 16+ ERP pages (equal Page Title, Section Heading, Label/Header, Input/Table, KPI/Total & Button/Menu sizes on Desktop and uniform 0.92x scaling on Mobile), plus fixed dark-sidebar submenu contrast, EN/தமிழ் toggle, Menu button, active roof pills, Scan QR pills, non-truncating preset pills & crisp single-line Studio selects.",
     "Compact Side-by-Side Fonts, Styles, Sizes & Colours Studio (Mobile 2-Col + Desktop 4/5-Col): 20 font families + separate Heading font, Heading/Body boldness & Italic/Small-Caps styles, Case, Letter Spacing, Line Height, Crispness, 6 size sliders, Corner Roundness, Density, Card Shadow, Zebra Table Striping, 10 showroom presets & 12 live colour pickers — applied universally across every single ERP screen while keeping Bills, PDFs & Barcode Tags untouched.",
     "Software-Wide Fonts, Sizes, Style & Colours Studio (Settings -> Shop & App -> Fonts, Sizes & Colours): Customize font family (10 crisp fonts), screen zoom, heading/input/value sizes, font boldness & uppercase style, plus 9 custom colours (page background, card surface, left menu, top rate bar, heading colour, main value colour, primary accent, amount highlight & borders) with 1-click presets, Cloud sync & 1-click Reset — strictly screen-only so Bills, PDFs & Barcode Tags always print black-on-white.",
