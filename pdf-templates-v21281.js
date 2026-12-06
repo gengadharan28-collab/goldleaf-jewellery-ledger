@@ -991,7 +991,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<label class="gl-td-f"><span>Line Spacing</span><select onchange="glTagDesignerUpdate(\'lineSpacing\',this.value)">'
     + [[1.0, 'Compact (1.0)'], [1.15, 'Normal (1.15)'], [1.3, 'Spacious (1.3)']].map(([v, lbl]) => '<option value="' + v + '" ' + (Math.abs((Number(d.lineSpacing) || 1.15) - v) < 0.05 ? 'selected' : '') + '>' + lbl + '</option>').join('')
     + '</select></label>'
-    + '<label class="gl-td-f"><span>Outer Box</span><select onchange="glTagDesignerUpdate(\'borderStyle\',this.value)">'
+    + '<label class="gl-td-f"><span>Outer Box</span><select id="glTdBorderSel" onchange="glTagDesignerUpdate(\'borderStyle\',this.value)">'
     + [['none', 'No Box'], ['thin', 'Thin Box'], ['thick', 'Thick Box'], ['rounded', 'Rounded']].map(([v, lbl]) => '<option value="' + v + '" ' + ((d.borderStyle || 'none') === v ? 'selected' : '') + '>' + lbl + '</option>').join('')
     + '</select></label>'
     + '</div>'
@@ -1109,7 +1109,9 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<div class="gl-td-pills" style="gap:3px">'
     + '<button type="button" id="glTdGridBtn" class="gl-td-pill ' + (window._glTagInteractiveMeta?.showGrid ? 'is-on' : '') + '" onclick="glTagDesignerToggleGrid(this)" title="Toggle 1mm Snap Grid"># Grid</button>'
     + '<button type="button" id="glTdFreeToggleBtn" class="gl-td-pill ' + (dragUnlocked ? 'is-on' : '') + '" onclick="glTagDesignerToggleFreeMode(this)" title="Drag fields freely (keeps layout when locked!)">' + (dragUnlocked ? '✋ Drag ON' : (d.freeLayout ? '🔒 Locked' : '✋ Free Drag')) + '</button>'
+    + '<button type="button" id="glTdBorderPillBtn" class="gl-td-pill ' + ((d.borderStyle && d.borderStyle !== 'none') ? 'is-on' : '') + '" onclick="glTagDesignerCycleBorder()" title="Outer Body Border Line: None -> Thin -> Thick -> Rounded">⬜ ' + ({ none: 'Border', thin: 'Thin Box', thick: 'Thick Box', rounded: 'Round Box' }[d.borderStyle || 'none'] || 'Border') + '</button>'
     + '<button type="button" id="glTdHeaderLineBtn" class="gl-td-pill ' + (headerLineOn ? 'is-on' : '') + '" onclick="glTagDesignerToggleHeaderLine(this)" title="Show or erase horizontal line under Tag Code">— Line</button>'
+    + '<button type="button" id="glTdViewZoomBtn" class="gl-td-pill" onclick="glTagDesignerCycleViewZoom()" title="Zoom preview display only (does not change print size)">🔍 ' + (window._glTagPreviewZoom || 1) + '×</button>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerUndo()" title="Undo (Ctrl+Z)">↩</button>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerRedo()" title="Redo (Ctrl+Y)">↪</button>'
     + '</div>'
@@ -1424,9 +1426,9 @@ window.glBuildPrintFormatDesignerPageHtml = function () {
     + 'html[data-theme="dark"] .gl-td-chk.is-editing{background:#212c1c!important;border-color:#eab308!important}'
     + '.gl-td-chk input{margin:0;width:13px;height:13px;min-height:13px;padding:0;accent-color:#0f4c32;flex:0 0 auto}'
     + 'html[data-theme="dark"] .gl-td-chk{background:#0f1814;border-color:#2d3d35;color:#e6f0ea}'
-    + '.gl-td-preview-box{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:7px;border-radius:9px;border:1.5px dashed #b88728;background:#f5f2ea;min-height:76px;max-height:210px;text-align:center;overflow:hidden}'
+    + '.gl-td-preview-box{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px;border-radius:9px;border:1.5px dashed #b88728;background:#f5f2ea;min-height:76px;max-height:280px;text-align:center;overflow:auto}'
     + 'html[data-theme="dark"] .gl-td-preview-box{background:#101915;border-color:#d4af37}'
-    + '#glTagDesignerCanvas{max-width:100%;max-height:176px;width:auto;height:auto;background:#fff;border:1.5px solid #1e293b;border-radius:4px;box-shadow:0 3px 10px rgba(0,0,0,.12);image-rendering:auto}'
+    + '#glTagDesignerCanvas{max-width:none;height:auto;background:#fff;border:1.5px solid #1e293b;border-radius:4px;box-shadow:0 3px 10px rgba(0,0,0,.12);image-rendering:auto}'
     + '#glBillDesignerPreview{max-height:none!important;overflow:visible!important;justify-content:flex-start!important;text-align:left!important}'
     + '#glBillDesignerPreview .gl-est-optA-paper .gl-pdf,#glBillDesignerPreview .gl-est-optA-paper .gl-pdf-thermal,#glBillDesignerPreview .gl-est-optA-paper .pdf-thermal-ticket{width:100%!important;max-width:100%!important;margin:0 auto!important;padding:0!important;border:0!important;box-shadow:none!important;background:#fff!important}'
     + '#glBillDesignerPreview .gl-est-optA-paper .thermal-col-lbl,#glBillDesignerPreview .gl-est-optA-paper .thermal-col-val{font-size:10.5px!important;letter-spacing:-0.45px!important}'
@@ -1887,6 +1889,30 @@ window.glTagDesignerSwitchSubTab = function (subKey) {
 };
 window.glTagDesignerToggleWide = function () {
   document.body.classList.toggle('gl-fd-wide-mode');
+  setTimeout(() => window.glTagDesignerRenderPreview?.(), 30);
+};
+window.glTagDesignerCycleBorder = function () {
+  const d = window._glTagDesignerDraft || {};
+  const seq = ['none', 'thin', 'thick', 'rounded'];
+  const labels = { none: 'Border', thin: 'Thin Box', thick: 'Thick Box', rounded: 'Round Box' };
+  const idx = seq.indexOf(d.borderStyle || 'none');
+  const next = seq[(idx + 1) % seq.length];
+  window.glTagDesignerPushHistory();
+  d.borderStyle = next;
+  window._glTagDesignerDraft = d;
+  const btn = document.getElementById('glTdBorderPillBtn');
+  if (btn) { btn.classList.toggle('is-on', next !== 'none'); btn.textContent = '⬜ ' + labels[next]; }
+  const sel = document.getElementById('glTdBorderSel'); if (sel) sel.value = next;
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerCycleViewZoom = function () {
+  const seq = [1, 1.35, 1.75];
+  const cur = Number(window._glTagPreviewZoom || 1);
+  const idx = seq.findIndex(v => Math.abs(v - cur) < 0.05);
+  window._glTagPreviewZoom = seq[(idx + 1) % seq.length];
+  const btn = document.getElementById('glTdViewZoomBtn');
+  if (btn) btn.textContent = '🔍 ' + window._glTagPreviewZoom + '×';
+  window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerToggleHeaderLine = function (btnEl) {
   const d = window._glTagDesignerDraft || {};
@@ -2615,13 +2641,21 @@ window.glTagDesignerRenderPreview = function () {
   target.width = res.canvas.width;
   target.height = res.canvas.height;
   target.getContext('2d').drawImage(res.canvas, 0, 0);
-  // True 1:1 physical millimeter scale (96 DPI ≈ 3.78 px/mm => 0.4725 × 8-dpm dots) so 50×25mm looks exact real size (~189×95px),
-  // with gentle readability boost ONLY for ultra-tiny tags (<28mm max side) and clean max cap inside preview box!
-  const physMaxDim = Math.max(Number(res.totalWMm || draft.widthMm || 50), Number(res.totalHMm || draft.heightMm || 25));
-  const basePhysScale = physMaxDim <= 28 ? 0.64 : 0.48;
-  const dispScale = Math.min(310 / Math.max(1, res.canvas.width), 172 / Math.max(1, res.canvas.height), basePhysScale);
-  target.style.width = Math.max(52, Math.round(res.canvas.width * dispScale)) + 'px';
-  target.style.height = Math.max(40, Math.round(res.canvas.height * dispScale)) + 'px';
+  // Large, crystal-clear proportional preview that fills the preview card width cleanly (exact physical aspect ratio, zero wasted top/bottom gap!)
+  const pBox = target.parentElement;
+  const availBoxW = Math.max(220, Math.min(460, ((pBox && pBox.clientWidth) ? pBox.clientWidth - 14 : 330)));
+  const viewZoom = Number(window._glTagPreviewZoom || 1);
+  const baseDisp = Math.min(availBoxW / Math.max(1, res.canvas.width), 210 / Math.max(1, res.canvas.height), 1.15);
+  const dispScale = baseDisp * viewZoom;
+  target.style.width = Math.max(96, Math.round(res.canvas.width * dispScale)) + 'px';
+  target.style.height = Math.max(54, Math.round(res.canvas.height * dispScale)) + 'px';
+  const bBtn = document.getElementById('glTdBorderPillBtn');
+  if (bBtn) {
+    const bVal = draft.borderStyle || 'none';
+    const bLbls = { none: 'Border', thin: 'Thin Box', thick: 'Thick Box', rounded: 'Round Box' };
+    bBtn.classList.toggle('is-on', bVal !== 'none');
+    bBtn.textContent = '⬜ ' + (bLbls[bVal] || 'Border');
+  }
   const meta = document.getElementById('glTagDesignerMeta');
   if (meta) {
     meta.textContent = (cols > 1 ? (cols + ' Side-by-Side · Row ') : 'Single · ')
