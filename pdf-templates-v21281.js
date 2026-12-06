@@ -647,6 +647,19 @@ function glBuildBillFormatCssString(bd, forThermal = false) {
       : bd.tableStyle === 'bold-rules'
         ? '.gl-pdf table thead th{border-top:2px solid ' + accent + '!important;border-bottom:2px solid ' + accent + '!important}.gl-pdf table td{border-bottom:' + borderW + ' solid ' + (dark >= 11 ? '#000' : '#94a3b8') + '!important}'
         : '.gl-pdf table th,.gl-pdf table td{border:' + borderW + ' solid ' + (dark >= 11 ? '#000' : '#cbd5e1') + '!important}';
+  const pageBreakMode = ['auto-clean', 'fit-single', 'continuous'].includes(bd.pageBreakMode) ? bd.pageBreakMode : 'auto-clean';
+  const pageBreakCss = forThermal
+    ? ''
+    : '@media print{'
+      + '.gl-pdf thead{display:table-header-group!important}'
+      + '.gl-pdf tfoot{display:table-footer-group!important}'
+      + '.gl-pdf tr,.gl-pdf .pdf-totals,.gl-pdf .pdf-bank-section,.gl-pdf .pdf-signatures,.gl-pdf .pdf-chit-section{break-inside:avoid!important;page-break-inside:avoid!important}'
+      + '.gl-pdf table{width:100%!important;max-width:100%!important;table-layout:auto!important}'
+      + '.gl-pdf th,.gl-pdf td{overflow-wrap:break-word!important}'
+      + (pageBreakMode === 'fit-single'
+          ? '.gl-pdf{font-size:' + (10.5 * scale).toFixed(1) + 'px!important;line-height:1.22!important;padding:4px!important}.gl-pdf th,.gl-pdf td{padding:2.5px 3px!important}.gl-pdf .pdf-brand{padding:6px 0!important;margin-bottom:5px!important}'
+          : '')
+      + '}';
   return (fam ? '.gl-pdf:not(.gl-pdf-thermal){font-family:' + fam + '!important}' : '')
     + '.gl-pdf:not(.gl-pdf-thermal){font-size:' + (12 * scale).toFixed(1) + 'px!important;'
     + (bd.topLine ? 'border-top:3px solid ' + accent + '!important;' : '')
@@ -655,7 +668,8 @@ function glBuildBillFormatCssString(bd, forThermal = false) {
     + '.gl-pdf:not(.gl-pdf-thermal) h1,.gl-pdf:not(.gl-pdf-thermal) h2,.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-brand{color:' + accent + '!important;' + (bd.boldHeaders ? 'font-weight:900!important;' : '') + '}'
     + '.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-grand,.gl-pdf:not(.gl-pdf-thermal) .grand-total,.gl-pdf:not(.gl-pdf-thermal) .net-payable{font-size:' + (15 * totScale).toFixed(1) + 'px!important;font-weight:900!important;color:' + accent + '!important}'
     + borderCss
-    + darkPrintCss;
+    + darkPrintCss
+    + pageBreakCss;
 }
 function glApplyCustomBillFormatCss() {
   try {
@@ -705,6 +719,7 @@ window.glEnsurePrintFormatDesignerDraft = function (sampleTagArg = null, forceRe
       totalScale: 115,
       pageMarginMm: 6,
       printDarkness: 10,
+      pageBreakMode: 'auto-clean',
       accentColor: '#0f4c32',
       headerAlign: 'left',
       tableStyle: 'grid',
@@ -896,6 +911,40 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '</select></label>'
     + '<label class="gl-td-f"><span>Offset X (mm)</span><input id="glTdOx" type="number" min="-10" max="10" step="0.5" value="' + esc(d.offsetXMm) + '" oninput="glTagDesignerUpdate(\'offsetXMm\',this.value)"></label>'
     + '<label class="gl-td-f"><span>Offset Y (mm)</span><input id="glTdOy" type="number" min="-10" max="10" step="0.5" value="' + esc(d.offsetYMm) + '" oninput="glTagDesignerUpdate(\'offsetYMm\',this.value)"></label>'
+    + '</div>'
+    // Universal Global Barcode Printer Hardware Adjustments (203/300 DPI, Print Speed, Tear/Peel/Cut, Feed Direction, QR Density & 1D Symbology, Mirror)
+    + '<div class="gl-td-row-3">'
+    + '<label class="gl-td-f"><span>Print Head DPI</span><select id="glTdDpi" onchange="glTagDesignerUpdate(\'dpi\',this.value)">'
+    + '<option value="203" ' + (Number(d.dpi || 203) !== 300 ? 'selected' : '') + '>203 DPI (Standard · 8 dot/mm)</option>'
+    + '<option value="300" ' + (Number(d.dpi) === 300 ? 'selected' : '') + '>300 DPI (HD Micro · 12 dot/mm)</option>'
+    + '</select></label>'
+    + '<label class="gl-td-f"><span>Print Speed (IPS)</span><select id="glTdSpeed" onchange="glTagDesignerUpdate(\'printSpeed\',this.value)">'
+    + [[1, '1 ips (Ultra Sharp Micro-QR)'], [2, '2 ips (Crisp Jewellery)'], [3, '3 ips (Standard)'], [4, '4 ips (Fast)'], [5, '5 ips (Bulk Lot)'], [6, '6 ips (Max Speed)']].map(([v, l]) => '<option value="' + v + '" ' + (Number(d.printSpeed || 3) === v ? 'selected' : '') + '>' + l + '</option>').join('')
+    + '</select></label>'
+    + '<label class="gl-td-f"><span>Post-Print Handling</span><select id="glTdPostMode" onchange="glTagDesignerUpdate(\'postPrintMode\',this.value)">'
+    + '<option value="tear" ' + ((d.postPrintMode || 'tear') === 'tear' ? 'selected' : '') + '>Tear-Off (Standard)</option>'
+    + '<option value="peel" ' + (d.postPrintMode === 'peel' ? 'selected' : '') + '>Peel-Off Dispenser</option>'
+    + '<option value="cut" ' + (d.postPrintMode === 'cut' ? 'selected' : '') + '>✂️ Auto-Cutter</option>'
+    + '</select></label>'
+    + '</div>'
+    + '<div class="gl-td-row-3">'
+    + '<label class="gl-td-f"><span>QR Density (15×15mm)</span><select id="glTdQrEcc" onchange="glTagDesignerUpdate(\'qrEcc\',this.value)">'
+    + '<option value="L" ' + (d.qrEcc === 'L' ? 'selected' : '') + '>L · Largest Bold Dots (Small Tags)</option>'
+    + '<option value="M" ' + ((d.qrEcc || 'M') === 'M' ? 'selected' : '') + '>M · Balanced (Standard)</option>'
+    + '<option value="H" ' + (d.qrEcc === 'H' ? 'selected' : '') + '>H · Max Scratch-Proof</option>'
+    + '</select></label>'
+    + '<label class="gl-td-f"><span>1D Barcode Standard</span><select id="glTdBarType" onchange="glTagDesignerUpdate(\'barcodeType\',this.value)">'
+    + '<option value="code128" ' + ((d.barcodeType || 'code128') === 'code128' ? 'selected' : '') + '>Code 128 (Universal Compact)</option>'
+    + '<option value="code39" ' + (d.barcodeType === 'code39' ? 'selected' : '') + '>Code 39 (Industrial)</option>'
+    + '</select></label>'
+    + '<label class="gl-td-f"><span>Feed Direction</span><select id="glTdFeedDir" onchange="glTagDesignerUpdate(\'feedDirection\',this.value)">'
+    + '<option value="1" ' + (Number(d.feedDirection ?? 1) !== 0 ? 'selected' : '') + '>Normal Feed (Top First)</option>'
+    + '<option value="0" ' + (Number(d.feedDirection) === 0 ? 'selected' : '') + '>Reverse Feed (Flip 180°)</option>'
+    + '</select></label>'
+    + '</div>'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'
+    + '<label class="gl-td-chk" style="flex:1"><input type="checkbox" ' + (d.mirrorPrint ? 'checked' : '') + ' onchange="glTagDesignerUpdate(\'mirrorPrint\',this.checked)"><span>🪞 Mirror Print (Horizontal Flip for Clear / Reverse Tags)</span></label>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerCalibrate()" title="Send hardware GAPDETECT / ~JC media calibration to printer" style="min-height:31px;padding:3px 10px;font-size:11.3px">📐 Auto-Calibrate Sensor</button>'
     + '</div>'
     + '</div>'
 
@@ -1165,10 +1214,16 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<label class="gl-td-f"><span>Table Lines &amp; Borders</span><select onchange="glBillDesignerUpdate(\'tableStyle\',this.value)">'
     + [['grid', 'Full Classic Table Grid'], ['horizontal', 'Clean Horizontal Lines Only'], ['bold-rules', 'Bold Top & Bottom Rules'], ['minimal', 'Minimal Borderless']].map(([v, lbl]) => '<option value="' + v + '" ' + ((b.tableStyle || 'grid') === v ? 'selected' : '') + '>' + lbl + '</option>').join('')
     + '</select></label>'
+    + '<label class="gl-td-f"><span>Multi-Page Break &amp; Overflow</span><select onchange="glBillDesignerUpdate(\'pageBreakMode\',this.value)">'
+    + [['auto-clean', 'Smart Auto Break (Repeat Header · Keep Rows/Totals Intact)'], ['fit-single', 'Compact Fit-to-Page (Tighten Padding to Prevent Spillover)'], ['continuous', 'Continuous Roll Flow (80mm / 58mm Thermal)']].map(([v, lbl]) => '<option value="' + v + '" ' + ((b.pageBreakMode || 'auto-clean') === v ? 'selected' : '') + '>' + lbl + '</option>').join('')
+    + '</select></label>'
+    + '</div>'
+    + '<div class="gl-td-row">'
     + '<label class="gl-td-f"><span>Header Accent Color</span><div id="glBdColorSwatches" style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">'
     + billColors.map(([hex, nm]) => '<button type="button" title="' + nm + '" data-hex="' + hex + '" onclick="glBillDesignerPickColor(\'' + hex + '\',this)" style="width:26px;height:26px;border-radius:50%;border:' + (b.accentColor === hex ? '2.5px solid #d4af37' : '1px solid #cbd5e1') + ';background:' + hex + ';cursor:pointer"></button>').join('')
     + '<input id="glBdColorPicker" type="color" value="' + esc(b.accentColor || '#0f4c32') + '" style="width:32px;height:28px;padding:1px;border-radius:6px" oninput="glBillDesignerPickColor(this.value)">'
     + '</div></label>'
+    + '<div style="display:flex;align-items:flex-end;justify-content:flex-end"><button type="button" class="gl-td-pill" onclick="glBillDesignerTestPrint()" style="min-height:33px;padding:4px 12px;font-size:11.6px">🧪 Test Print 1 Sample</button></div>'
     + '</div>'
     + '<div class="gl-td-chk-grid">'
     + '<label class="gl-td-chk"><input type="checkbox" ' + (b.boldHeaders ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'boldHeaders\',this.checked)"><span>Bold Shop &amp; Titles</span></label>'
@@ -1222,6 +1277,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '</div>'
     + '<div class="gl-td-acts">'
     + '<button type="button" onclick="document.getElementById(\'glTagDesignerModal\')?.remove();window.rgaOpenSetting&&rgaOpenSetting(\'PDF Templates\',\'Print & PDF Templates\')">⚙ Full Print &amp; PDF Settings</button>'
+    + '<button type="button" onclick="glBillDesignerTestPrint()">🧪 Test Print 1 Sample</button>'
     + '<button type="button" class="primary" onclick="glBillDesignerSaveCloud()">☁️ Save A4 / A5 / Thermal Format to Cloud</button>'
     + '</div>';
 
@@ -1285,7 +1341,8 @@ window.glBuildPrintFormatDesignerPageHtml = function () {
     + (tab === 'tag'
         ? '<button type="button" onclick="glTagDesignerTestOne()" style="min-height:34px;padding:4px 10px;font-size:12px;font-weight:750;border-radius:8px">🧪 Test 1 Row</button>'
           + '<button type="button" class="primary" onclick="glTagDesignerSaveCloud()" style="min-height:34px;padding:4px 13px;font-size:12.2px;font-weight:800;border-radius:8px">☁️ Save Tag Format</button>'
-        : '<button type="button" class="primary" onclick="glBillDesignerSaveCloud()" style="min-height:34px;padding:4px 13px;font-size:12.2px;font-weight:800;border-radius:8px">☁️ Save Bill Format</button>')
+        : '<button type="button" onclick="glBillDesignerTestPrint()" style="min-height:34px;padding:4px 10px;font-size:12px;font-weight:750;border-radius:8px">🧪 Test Print</button>'
+          + '<button type="button" class="primary" onclick="glBillDesignerSaveCloud()" style="min-height:34px;padding:4px 13px;font-size:12.2px;font-weight:800;border-radius:8px">☁️ Save Bill Format</button>')
     + '</div>'
     + '</div>'
     + '<div id="glTdScrollBody">' + (tab === 'bill' ? billBodyHtml : tagBodyHtml) + '</div>'
@@ -1329,7 +1386,8 @@ window.glRenderPrintFormatDesignerModal = function () {
         + (tab === 'tag'
             ? '<button type="button" onclick="glTagDesignerTestOne()" style="min-height:34px;padding:4px 10px;font-size:12px;font-weight:750;border-radius:8px">🧪 Test 1 Row</button>'
               + '<button type="button" class="primary" onclick="glTagDesignerSaveCloud()" style="min-height:34px;padding:4px 13px;font-size:12.2px;font-weight:800;border-radius:8px">☁️ Save Tag Format</button>'
-            : '<button type="button" class="primary" onclick="glBillDesignerSaveCloud()" style="min-height:34px;padding:4px 13px;font-size:12.2px;font-weight:800;border-radius:8px">☁️ Save Bill Format</button>');
+            : '<button type="button" onclick="glBillDesignerTestPrint()" style="min-height:34px;padding:4px 10px;font-size:12px;font-weight:750;border-radius:8px">🧪 Test Print</button>'
+              + '<button type="button" class="primary" onclick="glBillDesignerSaveCloud()" style="min-height:34px;padding:4px 13px;font-size:12.2px;font-weight:800;border-radius:8px">☁️ Save Bill Format</button>');
     }
     const bodyEl = root.querySelector('#glTdScrollBody');
     if (bodyEl) bodyEl.innerHTML = tab === 'bill' ? billBodyHtml : tagBodyHtml;
@@ -2195,9 +2253,9 @@ window.glTagDesignerPresetChanged = function (preset) {
 };
 window.glTagDesignerUpdate = function (key, val, markCustom) {
   const d = window._glTagDesignerDraft || {};
-  if (['widthMm', 'heightMm', 'rollWidthMm', 'marginLeftMm', 'marginRightMm', 'marginTopMm', 'marginBottomMm', 'columns', 'columnGapMm', 'copiesPerTag', 'startColOffset', 'gapMm', 'darkness', 'rotation', 'offsetXMm', 'offsetYMm', 'fontScale', 'headerFontScale', 'totalFontScale', 'contentScale', 'codeScale', 'lineSpacing'].includes(key)) {
+  if (['widthMm', 'heightMm', 'rollWidthMm', 'marginLeftMm', 'marginRightMm', 'marginTopMm', 'marginBottomMm', 'columns', 'columnGapMm', 'copiesPerTag', 'startColOffset', 'gapMm', 'darkness', 'dpi', 'printSpeed', 'feedDirection', 'rotation', 'offsetXMm', 'offsetYMm', 'fontScale', 'headerFontScale', 'totalFontScale', 'contentScale', 'codeScale', 'lineSpacing'].includes(key)) {
     d[key] = Number(val) || 0;
-  } else if (['boldAll', 'italic', 'uppercase', 'topLine', 'bottomLine', 'showCodeDivider', 'rowDividers', 'singleTagFillRow', 'lockToPrinter'].includes(key)) {
+  } else if (['boldAll', 'italic', 'uppercase', 'topLine', 'bottomLine', 'showCodeDivider', 'rowDividers', 'singleTagFillRow', 'lockToPrinter', 'mirrorPrint'].includes(key)) {
     d[key] = !!val;
   } else {
     d[key] = String(val || '');
@@ -2277,6 +2335,19 @@ window.glTagDesignerSaveCloud = function () {
   glRerenderPrinterCardInPlace('☁️ Tag Label Setup saved to Cloud (' + saved.widthMm + '×' + saved.heightMm + 'mm · ' + (saved.columns > 1 ? (saved.columns + '-Up Side-by-Side') : 'Single') + ').');
   if (typeof say === 'function') say('Tag Label Setup saved to Cloud (' + saved.widthMm + '×' + saved.heightMm + 'mm · ' + (saved.columns > 1 ? (saved.columns + ' Side-by-Side') : 'Single') + ') — synced across all devices.');
   document.getElementById('glTagDesignerModal')?.remove();
+};
+window.glTagDesignerCalibrate = async function () {
+  const draft = window._glTagDesignerDraft || {};
+  const sr = typeof window.glGetEffectiveSizeRoutes === 'function' ? window.glGetEffectiveSizeRoutes() : {};
+  const tagR = sr['Tag'] && sr['Tag'].channel === 'bluetooth' ? sr['Tag'] : null;
+  const targetName = (draft.lockedPrinterChannel === 'bluetooth' && draft.lockedPrinterName) ? draft.lockedPrinterName : (tagR?.printerName || '');
+  const targetPort = (draft.lockedPrinterChannel === 'bluetooth' && draft.lockedPrinterPort) ? draft.lockedPrinterPort : (tagR?.port || '');
+  const res = await window.goldleafDirectPrint?.calibratePrinter?.(targetName, targetPort, draft);
+  if (res?.ok) {
+    if (typeof say === 'function') say(res.message || '📐 Sensor calibration sent to label printer!');
+  } else if (typeof say === 'function') {
+    say(res?.error || 'Connect your Bluetooth label printer in Section 0 first to auto-calibrate its sensor.', { forceModal: true, tone: 'danger', title: 'Sensor Calibration' });
+  }
 };
 window.glTagDesignerTestOne = async function () {
   const draft = window._glTagDesignerDraft || {};
@@ -2491,6 +2562,7 @@ window.glBillDesignerSaveCloud = function () {
       totalScale: Number(b.totalScale) || 115,
       pageMarginMm: Number(b.pageMarginMm ?? 6) || 6,
       printDarkness: Math.max(1, Math.min(15, Math.round(Number(b.printDarkness ?? 10) || 10))),
+      pageBreakMode: ['auto-clean', 'fit-single', 'continuous'].includes(b.pageBreakMode) ? b.pageBreakMode : 'auto-clean',
       accentColor: b.accentColor || '#0f4c32',
       headerAlign: b.headerAlign || 'left',
       tableStyle: b.tableStyle || 'grid',
@@ -2510,6 +2582,17 @@ window.glBillDesignerSaveCloud = function () {
   if (typeof say === 'function') say('A4 / A5 / Thermal Print Format saved to Cloud — applied across all devices!');
   document.getElementById('glTagDesignerModal')?.remove();
   render();
+};
+window.glBillDesignerTestPrint = async function () {
+  const b = window._glBillDesignerDraft || {};
+  window.glBillDesignerSaveCloud();
+  const chosen = b.paperFormat || 'classic';
+  const model = typeof pdfSampleModel === 'function' ? pdfSampleModel('retail', 'bill', chosen) : null;
+  if (!model || typeof pdfTriggerPrint !== 'function') {
+    if (typeof say === 'function') say('Test print engine is loading — please retry once.');
+    return;
+  }
+  await pdfTriggerPrint(model, 'retail', chosen, true, { skipReprintCheck: true, forceReprint: true });
 };
 window.glBillDesignerSaveNamed = function () {
   const inp = document.getElementById('glBdPresetName');

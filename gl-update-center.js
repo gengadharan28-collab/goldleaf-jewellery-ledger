@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.38';
-  const CURRENT_BUILD = 'goldleaf-shell-v2588';
+  const CURRENT_VERSION = '2.38.39';
+  const CURRENT_BUILD = 'goldleaf-shell-v2589';
   const CURRENT_DATE = '06 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.38',
+      version: '2.38.39',
       date: '06 Dec 2026',
       tag: 'Current',
+      category: 'Universal Barcode Printer Suite',
+      title: 'Full Global Barcode Printer Controls (203/300 DPI, Speed, Tear/Peel/Cut, Sensor Calibrate, QR Density, Code 39, Mirror) + Bill Multi-Page Break & Sample Test Print',
+      notes: [
+        'Global Barcode Printer Hardware Controls in Tag Designer: 203 DPI (8 dot/mm) & 300 DPI (12 dot/mm HD micro-tag) head resolution, Print Speed (1–6 ips for TSPL/ZPL/CPCL), Post-Print Handling (Tear-Off / Peel-Off Dispenser / Auto-Cutter), Feed Direction (Normal / Reverse 180°), Mirror Print (horizontal flip for clear/reverse tags), QR Density/ECC (L for largest bold dots on 15×15mm tags / M / H), 1D Barcode Symbology (Code 128 & Code 39), and 1-click Hardware Auto-Calibrate Sensor (GAPDETECT / ~JC / GAP-SENSE).',
+        'A4 / A5 / 80mm / 58mm Bill Designer: Added Dynamic Multi-Page Break & Overflow Handling (Smart Auto Break repeating headers & keeping rows/totals/signatures intact, Compact Fit-to-Page, Continuous Roll Flow) plus 1-click 🧪 Test Print 1 Sample button matching the exact live preview.'
+      ]
+    },
+    {
+      version: '2.38.38',
+      date: '06 Dec 2026',
+      tag: 'Previous',
       category: 'Print & Label Density Control',
       title: 'Print Darkness (1–15) Control Added Across A4, A5, 80mm, 58mm Bills & Tag Labels with Live Preview',
       notes: [

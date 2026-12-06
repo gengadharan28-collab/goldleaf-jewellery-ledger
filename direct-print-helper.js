@@ -414,6 +414,13 @@
       lockedPrinterPort: '',
       layout: 'auto',
       protocol: 'auto',
+      dpi: 203,
+      printSpeed: 3,
+      postPrintMode: 'tear',
+      feedDirection: 1,
+      mirrorPrint: false,
+      qrEcc: 'M',
+      barcodeType: 'code128',
       mediaType: 'gap',
       gapMm: 2,
       darkness: 10,
@@ -505,6 +512,13 @@
       lockedPrinterPort: String(src.lockedPrinterPort || '').slice(0, 60),
       layout: ['auto', 'standard', 'dumbbell'].includes(src.layout) ? src.layout : 'auto',
       protocol: validProtos.includes(rawProto) ? rawProto : 'auto',
+      dpi: Number(src.dpi) === 300 ? 300 : 203,
+      printSpeed: Math.max(1, Math.min(6, Math.round(Number(src.printSpeed ?? 3) || 3))),
+      postPrintMode: ['tear', 'peel', 'cut'].includes(src.postPrintMode) ? src.postPrintMode : 'tear',
+      feedDirection: Number(src.feedDirection) === 0 ? 0 : 1,
+      mirrorPrint: !!src.mirrorPrint,
+      qrEcc: ['L', 'M', 'H'].includes(String(src.qrEcc || '').toUpperCase()) ? String(src.qrEcc).toUpperCase() : 'M',
+      barcodeType: ['code128', 'code39'].includes(src.barcodeType) ? src.barcodeType : 'code128',
       mediaType: ['gap', 'continuous', 'blackmark'].includes(src.mediaType) ? src.mediaType : 'gap',
       gapMm: Math.max(0, Math.min(10, Number(src.gapMm ?? 2) || 0)),
       darkness: Math.max(1, Math.min(15, Math.round(Number(src.darkness ?? 10) || 10))),
@@ -639,15 +653,20 @@
     out.set(footer, header.length + data.length);
     return out;
   }
+  function dotsPerMmFor(opts) {
+    return Number(opts?.dpi) === 300 ? 12 : 8;
+  }
   function buildEscPosLabelBytes(canvas, wMm, hMm, opts = {}) {
-    const dotW = Math.max(120, Math.floor((wMm * 8) / 8) * 8);
+    const dpm = dotsPerMmFor(opts);
+    const dotW = Math.max(120, Math.floor((wMm * dpm) / 8) * 8);
     const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 185));
     const media = String(opts.mediaType || 'gap');
     const header = new Uint8Array([0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, rowBytes & 0xFF, (rowBytes >> 8) & 0xFF, dotH & 0xFF, (dotH >> 8) & 0xFF]);
-    // Gap/blackmark label mode uses GS FF (0x1D 0x0C) to stop cleanly at the next label gap without wasting blank tags!
+    // Gap/blackmark label mode uses GS FF (0x1D 0x0C) to stop cleanly at the next label gap; Auto-Cut adds GS V B 0!
+    const cutTail = opts.postPrintMode === 'cut' ? [0x1D, 0x56, 0x42, 0x00] : [];
     const footer = media === 'continuous'
-      ? new Uint8Array([0x1B, 0x4A, 28])
-      : new Uint8Array([0x1D, 0x0C]);
+      ? new Uint8Array([0x1B, 0x4A, 28, ...cutTail])
+      : new Uint8Array([0x1D, 0x0C, ...cutTail]);
     const out = new Uint8Array(header.length + data.length + footer.length);
     out.set(header, 0);
     out.set(data, header.length);
@@ -666,7 +685,8 @@
     return packet;
   }
   function buildDetongBytes(canvas, wMm, hMm, opts = {}) {
-    const dotW = Math.max(120, Math.floor((wMm * 8) / 8) * 8);
+    const dpm = dotsPerMmFor(opts);
+    const dotW = Math.max(120, Math.floor((wMm * dpm) / 8) * 8);
     const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 192));
     const media = String(opts.mediaType || 'gap');
     const paperType = media === 'continuous' ? 0 : (media === 'blackmark' ? 2 : 1);
@@ -707,11 +727,17 @@
     return new Uint8Array(cmds);
   }
   function buildTsplBytes(canvas, wMm, hMm, opts = {}) {
-    const dotW = Math.max(120, Math.floor((wMm * 8) / 8) * 8);
+    const dpm = dotsPerMmFor(opts);
+    const dotW = Math.max(120, Math.floor((wMm * dpm) / 8) * 8);
     const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, true, darknessToThreshold(opts.darkness ?? 10, 185));
     const media = String(opts.mediaType || 'gap');
     const gapMm = Math.max(0, Math.min(10, Number(opts.gapMm ?? 2) || 2));
     const density = Math.max(1, Math.min(15, Math.round(Number(opts.darkness ?? 10) || 10)));
+    const speed = Math.max(1, Math.min(6, Math.round(Number(opts.printSpeed ?? 3) || 3)));
+    const dir = Number(opts.feedDirection) === 0 ? 0 : 1;
+    const postModeCmd = opts.postPrintMode === 'peel'
+      ? 'SET PEEL ON\r\nSET TEAR OFF\r\nSET CUTTER OFF\r\n'
+      : (opts.postPrintMode === 'cut' ? 'SET CUTTER 1\r\nSET PEEL OFF\r\nSET TEAR OFF\r\n' : 'SET TEAR ON\r\nSET PEEL OFF\r\nSET CUTTER OFF\r\n');
     const gapCmd = media === 'continuous'
       ? 'GAP 0 mm,0 mm\r\n'
       : (media === 'blackmark' ? ('BLINE ' + gapMm + ' mm,0 mm\r\n') : ('GAP ' + gapMm + ' mm,0 mm\r\n'));
@@ -719,11 +745,11 @@
     const head = enc.encode(
       'SIZE ' + wMm + ' mm,' + hMm + ' mm\r\n'
       + gapCmd
-      + 'SPEED 3\r\n'
+      + 'SPEED ' + speed + '\r\n'
       + 'DENSITY ' + density + '\r\n'
-      + 'DIRECTION 1,0\r\n'
+      + 'DIRECTION ' + dir + ',0\r\n'
       + 'REFERENCE 0,0\r\n'
-      + 'SET TEAR ON\r\n'
+      + postModeCmd
       + 'CLS\r\n'
       + 'BITMAP 0,0,' + rowBytes + ',' + dotH + ',0,'
     );
@@ -735,24 +761,61 @@
     return out;
   }
   function buildCpclBytes(canvas, wMm, hMm, opts = {}) {
-    const dotW = Math.max(120, Math.floor((wMm * 8) / 8) * 8);
+    const dpm = dotsPerMmFor(opts);
+    const dpiVal = dpm === 12 ? 300 : 200;
+    const dotW = Math.max(120, Math.floor((wMm * dpm) / 8) * 8);
     const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 185));
     let hex = '';
     for (let i = 0; i < data.length; i++) hex += data[i].toString(16).padStart(2, '0').toUpperCase();
     const media = String(opts.mediaType || 'gap');
-    const sense = media === 'continuous' ? '' : 'GAP-SENSE\r\nFORM\r\n';
-    const cmd = '! 0 200 200 ' + dotH + ' 1\r\nPAGE-WIDTH ' + dotW + '\r\nEG ' + rowBytes + ' ' + dotH + ' 0 0 ' + hex + '\r\n' + sense + 'PRINT\r\n';
+    const speed = Math.max(1, Math.min(5, Math.round(Number(opts.printSpeed ?? 3) || 3)));
+    const sense = media === 'continuous' ? '' : (media === 'blackmark' ? 'BAR-SENSE\r\nFORM\r\n' : 'GAP-SENSE\r\nFORM\r\n');
+    const cmd = '! 0 ' + dpiVal + ' ' + dpiVal + ' ' + dotH + ' 1\r\nPAGE-WIDTH ' + dotW + '\r\nSPEED ' + speed + '\r\nEG ' + rowBytes + ' ' + dotH + ' 0 0 ' + hex + '\r\n' + sense + 'PRINT\r\n';
     return new TextEncoder().encode(cmd);
   }
   function buildZplBytes(canvas, wMm, hMm, opts = {}) {
-    const dotW = Math.max(120, Math.floor((wMm * 8) / 8) * 8);
+    const dpm = dotsPerMmFor(opts);
+    const dotW = Math.max(120, Math.floor((wMm * dpm) / 8) * 8);
     const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 185));
     let hex = '';
     for (let i = 0; i < data.length; i++) hex += data[i].toString(16).padStart(2, '0').toUpperCase();
     const total = data.length;
     const zplDark = Math.max(5, Math.min(30, Math.round((Number(opts.darkness ?? 10) || 10) * 2)));
-    const cmd = '^XA^PW' + dotW + '^LL' + dotH + '^SD' + zplDark + '^FO0,0^GFA,' + total + ',' + total + ',' + rowBytes + ',' + hex + '^FS^PQ1^XZ\r\n';
+    const speed = Math.max(1, Math.min(6, Math.round(Number(opts.printSpeed ?? 3) || 3)));
+    const dirCmd = Number(opts.feedDirection) === 0 ? '^POI' : '^PON';
+    const modeCmd = opts.postPrintMode === 'peel' ? '^MMP' : (opts.postPrintMode === 'cut' ? '^MMC' : '^MMT');
+    const cmd = '^XA^PW' + dotW + '^LL' + dotH + '^PR' + speed + '^SD' + zplDark + dirCmd + modeCmd + '^FO0,0^GFA,' + total + ',' + total + ',' + rowBytes + ',' + hex + '^FS^PQ1^XZ\r\n';
     return new TextEncoder().encode(cmd);
+  }
+  async function calibrateLabelPrinter(explicitName = '', explicitPort = '', cfgOverride = null) {
+    const cfg = sanitizeTagLabelConfig(Object.assign({}, getTagLabelConfig(), cfgOverride || {}), getDevicePrinterPref());
+    const tgt = resolveActiveBtTarget(explicitName, explicitPort);
+    const hasDirectTarget = (hasNativeAndroidBt() && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(String(tgt.port || '')))
+      || /^COM\d{1,3}$/i.test(String(tgt.port || ''))
+      || !!(_btChar && _btDevice?.gatt?.connected);
+    if (!hasDirectTarget) {
+      const ok = await connectBluetoothPrinter();
+      if (!ok) return { ok: false, error: 'Connect or pair your Bluetooth label printer first to calibrate its gap / black-mark sensor.' };
+    }
+    const proto = resolveBtProtocol(tgt.name, cfg.protocol, true);
+    const enc = new TextEncoder();
+    let bytes;
+    if (proto === 'tspl') {
+      bytes = enc.encode(cfg.mediaType === 'blackmark' ? 'BLINEDETECT\r\n' : 'GAPDETECT\r\n');
+    } else if (proto === 'zpl') {
+      bytes = enc.encode('~JC\r\n');
+    } else if (proto === 'cpcl') {
+      bytes = enc.encode('! 0 200 200 40 1\r\n' + (cfg.mediaType === 'blackmark' ? 'BAR-SENSE' : 'GAP-SENSE') + '\r\nFORM\r\nPRINT\r\n');
+    } else if (proto === 'detong') {
+      const paperType = cfg.mediaType === 'continuous' ? 0 : (cfg.mediaType === 'blackmark' ? 2 : 1);
+      bytes = new Uint8Array([...dtBuildCmd(0x42, [paperType]), ...dtBuildCmd(0x45, [Math.max(0, Math.min(10, Math.round(cfg.gapMm || 2)))]), ...dtBuildCmd(0x28, [])]);
+    } else {
+      bytes = new Uint8Array([0x1B, 0x40, 0x1D, 0x0C]);
+    }
+    const res = await sendBytesToBluetoothTarget(bytes, tgt.name, tgt.port);
+    return res?.ok
+      ? { ok: true, protocol: proto, message: '📐 Sensor calibration sent (' + proto.toUpperCase() + ' · ' + cfg.mediaType + ') to ' + (tgt.name || 'Label Printer') + '!' }
+      : { ok: false, error: res?.error || 'Could not send sensor calibration command.' };
   }
   function buildTagProtocolBytes(proto, canvas, wMm, hMm, opts = {}, isLast = true) {
     if (proto === 'detong') return buildDetongBytes(canvas, wMm, hMm, opts);
@@ -1124,9 +1187,46 @@
     }
     return actualW;
   }
-  function drawQrDirectOnCanvas(ctx, text, x, y, sizePx) {
+  const CODE39_MAP = {
+    '0':'nnnwwnwnn','1':'wnnwnnnnw','2':'nnwwnnnnw','3':'wnwwnnnnn','4':'nnnwwnnnw','5':'wnnwwnnnn','6':'nnwwwnnnn','7':'nnnwnnwnw','8':'wnnwnnwnn','9':'nnwwnnwnn',
+    'A':'wnnnnwnnw','B':'nnwnnwnnw','C':'wnwnnwnnn','D':'nnnnwwnnw','E':'wnnnwwnnn','F':'nnwnwwnnn','G':'nnnnnwwnw','H':'wnnnnwwnn','I':'nnwnnwwnn','J':'nnnnwwwnn',
+    'K':'wnnnnnnww','L':'nnwnnnnww','M':'wnwnnnnwn','N':'nnnnwnnww','O':'wnnnwnnwn','P':'nnwnwnnwn','Q':'nnnnnnwww','R':'wnnnnnwwn','S':'nnwnnnwwn','T':'nnnnwnwwn',
+    'U':'wwnnnnnnw','V':'nwwnnnnnw','W':'wwwnnnnnn','X':'nwnnwnnnw','Y':'wwnnwnnnn','Z':'nwwnwnnnn','-':'nwnnnnwnw','.':'wwnnnnwnn',' ':'nwwnnnwnn','*':'nwnnwnwnn',
+    '$':'nwnwnwnnn','/':'nwnwnnnwn','+':'nwnnnwnwn','%':'nnnwnwnwn'
+  };
+  function drawCode39OnCanvas(ctx, rawText, x, y, maxW, barH, align = 'center') {
+    const clean = '*' + String(rawText || 'GLTAG').toUpperCase().replace(/[^0-9A-Z\-. $/+%]/g, '').slice(0, 18) + '*';
+    const widths = [];
+    let totalUnits = 0;
+    for (let i = 0; i < clean.length; i++) {
+      const pat = CODE39_MAP[clean[i]] || CODE39_MAP[' '];
+      for (let j = 0; j < pat.length; j++) {
+        const u = pat[j] === 'w' ? 3 : 1;
+        widths.push({ bar: j % 2 === 0, u });
+        totalUnits += u;
+      }
+      if (i < clean.length - 1) { widths.push({ bar: false, u: 1 }); totalUnits += 1; }
+    }
+    const modPx = Math.max(1, Math.floor((maxW - 4) / Math.max(1, totalUnits)));
+    const actualW = totalUnits * modPx;
+    let curX = align === 'left' ? Math.round(x) : (align === 'right' ? Math.round(x + Math.max(0, maxW - actualW)) : Math.round(x + Math.max(0, (maxW - actualW) / 2)));
+    ctx.fillStyle = '#000000';
+    for (let i = 0; i < widths.length; i++) {
+      const wPx = widths[i].u * modPx;
+      if (widths[i].bar) ctx.fillRect(curX, y, wPx, barH);
+      curX += wPx;
+    }
+    return actualW;
+  }
+  function draw1dBarcodeOnCanvas(ctx, rawText, x, y, maxW, barH, align = 'center', sym = 'code128') {
+    if (sym === 'code39') return drawCode39OnCanvas(ctx, rawText, x, y, maxW, barH, align);
+    return drawCode128OnCanvas(ctx, rawText, x, y, maxW, barH, align);
+  }
+  function drawQrDirectOnCanvas(ctx, text, x, y, sizePx, eccLevel = 'M') {
     if (!text || typeof window.QRCode !== 'function') return false;
     try {
+      const cl = window.QRCode.CorrectLevel;
+      const lvl = eccLevel === 'L' ? cl.L : (eccLevel === 'H' ? cl.H : cl.M);
       const dummy = document.createElement('div');
       const qr = new window.QRCode(dummy, {
         text: String(text).trim(),
@@ -1134,7 +1234,7 @@
         height: sizePx,
         colorDark: '#000000',
         colorLight: '#ffffff',
-        correctLevel: window.QRCode.CorrectLevel.M
+        correctLevel: lvl
       });
       const model = qr && qr._oQRCode;
       if (model) {
@@ -1399,7 +1499,7 @@
           const sz = Math.max(20, Math.min(maxQr, Math.round(scaledBaseQr * ((pos.size || 100) / 100))));
           const clampedX = Math.max(2, Math.min(dotW - sz - 2, px));
           const clampedY = Math.max(2, Math.min(dotH - sz - 2, py));
-          drawQrDirectOnCanvas(ctx, el.text, clampedX, clampedY, sz);
+          drawQrDirectOnCanvas(ctx, el.text, clampedX, clampedY, sz, cfg.qrEcc);
           boxes.push({ id: el.id, label: el.label, kind: 'qr', x: clampedX, y: clampedY, w: sz, h: sz, size: pos.size || 100, basePx: scaledBaseQr, refW: dotW, refH: dotH });
         } else if (el.kind === 'barcode') {
           const bw = Math.max(44, Math.min(dotW - 4, Math.round(((pos.w || 88) / 100) * dotW)));
@@ -1407,7 +1507,7 @@
           const bh = Math.max(14, Math.min(Math.round(dotH * 0.48), Math.round(scaledBaseBh * Math.min(1.5, (pos.size || 100) / 100))));
           const bx = Math.max(2, Math.min(dotW - bw - 2, px));
           const by = Math.max(2, Math.min(dotH - bh - 2, py));
-          drawCode128OnCanvas(ctx, el.text, bx, by, bw, bh, pos.align || cfg.barcodeAlign || 'center');
+          draw1dBarcodeOnCanvas(ctx, el.text, bx, by, bw, bh, pos.align || cfg.barcodeAlign || 'center', cfg.barcodeType);
           boxes.push({ id: el.id, label: el.label, kind: 'barcode', x: bx, y: by, w: bw, h: bh, size: pos.size || 100, basePx: scaledBaseBh, refW: dotW, refH: dotH });
         } else {
           const scaledBaseF = pos.basePx ? Math.round(pos.basePx * scaleRatio) : Math.max(8, Math.min(26, Math.round(Math.min(dotH * 0.125, dotW * 0.065))));
@@ -1521,7 +1621,7 @@
       if (cfg.codeType === 'qr' || cfg.codeType === 'both') {
         const qSz = Math.max(24, Math.min(dotH - 8, Math.round(faceW * 0.44 * codeScale)));
         const qy = Math.max(4, Math.floor((dotH - qSz) / 2));
-        drawQrDirectOnCanvas(ctx, tagCode, x2, qy, qSz);
+        drawQrDirectOnCanvas(ctx, tagCode, x2, qy, qSz, cfg.qrEcc);
         snapEl('qr', x2, qy, qSz, qSz, { basePx: qSz });
         const tx2 = x2 + qSz + 4;
         const maxTx2 = Math.max(24, faceW - qSz - 8);
@@ -1542,7 +1642,7 @@
         });
       } else if (cfg.codeType === 'barcode') {
         const bH = Math.max(22, Math.round(dotH * 0.54 * Math.min(1.15, codeScale)));
-        drawCode128OnCanvas(ctx, tagCode, x2, 4, faceW - 6, bH, cfg.barcodeAlign || 'center');
+        draw1dBarcodeOnCanvas(ctx, tagCode, x2, 4, faceW - 6, bH, cfg.barcodeAlign || 'center', cfg.barcodeType);
         snapEl('barcode', x2, 4, faceW - 6, bH, { basePx: bH, align: cfg.barcodeAlign || 'center' });
         if (f.tagCode) {
           const f2Size = Math.max(9, Math.round(dotH * 0.22 * scale));
@@ -1650,7 +1750,7 @@
         const barH = Math.max(16, Math.round((bodyBottom - bodyTop) * (cfg.codeType === 'both' ? 0.27 : 0.33) * Math.min(1.25, codeScale)));
         const tcBelowBarH = (f.tagCode && tcPos === 'below-barcode') ? Math.max(11, Math.round(dotH * 0.11 * scale)) : 0;
         if (cfg.barcodePos === 'top') {
-          drawCode128OnCanvas(ctx, tagCode, pad, bodyTop, dotW - pad * 2, barH, cfg.barcodeAlign || 'center');
+          draw1dBarcodeOnCanvas(ctx, tagCode, pad, bodyTop, dotW - pad * 2, barH, cfg.barcodeAlign || 'center', cfg.barcodeType);
           snapEl('barcode', pad, bodyTop, dotW - pad * 2, barH, { basePx: barH, align: cfg.barcodeAlign || 'center' });
           bodyTop += barH + 2;
           if (tcBelowBarH) {
@@ -1680,7 +1780,7 @@
             bodyBottom = tcY - 2;
           }
           const barY = bodyBottom - barH;
-          drawCode128OnCanvas(ctx, tagCode, pad, barY, dotW - pad * 2, barH, cfg.barcodeAlign || 'center');
+          draw1dBarcodeOnCanvas(ctx, tagCode, pad, barY, dotW - pad * 2, barH, cfg.barcodeAlign || 'center', cfg.barcodeType);
           snapEl('barcode', pad, barY, dotW - pad * 2, barH, { basePx: barH, align: cfg.barcodeAlign || 'center' });
           bodyBottom = barY - 3;
         }
@@ -1699,7 +1799,7 @@
         const qrY = bodyTop + Math.max(0, Math.floor((availH - qrSize - qrCapH) / 2));
         if (cfg.codePos === 'right') {
           const qrX = dotW - pad - qrSize;
-          drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize);
+          drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc);
           snapEl('qr', qrX, qrY, qrSize, qrSize, { basePx: qrSize });
           if (qrCapH) {
             ctx.font = mkFont(qrCapH, true);
@@ -1713,7 +1813,7 @@
           if (cfg.showCodeDivider) ctx.fillRect(qrX - 3, bodyTop + 1, 1.5, availH - 2);
           textRight = qrX - (cfg.showCodeDivider ? 7 : 5);
         } else {
-          drawQrDirectOnCanvas(ctx, tagCode, pad, qrY, qrSize);
+          drawQrDirectOnCanvas(ctx, tagCode, pad, qrY, qrSize, cfg.qrEcc);
           snapEl('qr', pad, qrY, qrSize, qrSize, { basePx: qrSize });
           if (qrCapH) {
             ctx.font = mkFont(qrCapH, true);
@@ -1889,7 +1989,8 @@
     const ox = Math.round((cfg.offsetXMm || 0) * 8);
     const oy = Math.round((cfg.offsetYMm || 0) * 8);
     const rot = Number(cfg.rotation) || 0;
-    if (ox === 0 && oy === 0 && rot === 0) {
+    const mir = !!cfg.mirrorPrint;
+    if (ox === 0 && oy === 0 && rot === 0 && !mir) {
       return { canvas: base, totalWMm, totalHMm, columns: cols, colGapMm, marginLeftMm, marginRightMm, marginTopMm, marginBottomMm };
     }
     const out = document.createElement('canvas');
@@ -1901,6 +2002,7 @@
     octx.fillRect(0, 0, out.width, out.height);
     octx.save();
     octx.translate(out.width / 2 + ox, out.height / 2 + oy);
+    if (mir) octx.scale(-1, 1);
     octx.rotate((rot * Math.PI) / 180);
     octx.drawImage(base, -rowW / 2, -rowH / 2);
     octx.restore();
@@ -2322,6 +2424,7 @@
     listNativeBluetooth: listNativeAndroidBtDevices,
     hasNativeBluetooth: hasNativeAndroidBt,
     testBluetooth: testBluetoothPrinter,
+    calibratePrinter: calibrateLabelPrinter,
     printTagsBluetooth: printTagsOverBluetooth,
     renderTagCanvas,
     renderTagRowCanvas,

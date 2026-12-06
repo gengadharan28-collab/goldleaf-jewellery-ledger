@@ -1,13 +1,15 @@
 {
-  "version": "2.38.38",
-  "build": "goldleaf-shell-v2588",
+  "version": "2.38.39",
+  "build": "goldleaf-shell-v2589",
   "releasedAt": "2026-12-06",
   "apkVersionCode": 6,
   "apkVersion": "2.38.33",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33",
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33",
-  "title": "Print Darkness (1–15) Control Across A4, A5, 80mm, 58mm Bills & Tag Labels with Live Preview",
+  "title": "Universal Global Barcode Printer Controls (203/300 DPI, Speed, Tear/Peel/Cut, Calibrate, QR Density, Code 39, Mirror) + Bill Multi-Page Break & Test Print",
   "highlights": [
+    "Complete Global Universal Barcode Printer Controls in Tag Label Designer: 203/300 DPI head resolution, Print Speed (1-6 ips), Post-Print Tear-Off / Peel-Off Dispenser / Auto-Cutter, Normal / Reverse 180° Feed Direction, Mirror Print, QR Density (L largest bold dots for 15x15mm tags / M / H), 1D Code 128 & Code 39 symbologies, and 1-click Hardware Auto-Calibrate Sensor (GAPDETECT / ~JC / GAP-SENSE).",
+    "Added Multi-Page Break & Overflow Handling (Smart Auto Break / Compact Fit-to-Page / Continuous Roll) and 1-click Test Print 1 Sample directly inside the A4 / A5 / 80mm / 58mm Bill Designer matching the live preview.",
     "Added live Print Darkness (1-15: Light / Soft / Standard Crisp / Dark Bold / Extra Dark Max) slider & +/- controls for A4, A5, 80mm & 58mm Bills (applied directly to live preview, A4/A5 printouts, thermal USB/LAN/Cloud rendering & Bluetooth ESC/POS) AND Tag Labels (live canvas ink weight + dynamic monochrome burn threshold across DeTong/Seznik, TSPL, CPCL, ZPL, ESC/POS & USB).",
     "Full-Page Print & Label Format Designer inside Settings (zero modal popup) with sticky Top & Bottom Save Format bars, inline Quick Search, straight uniform input rows, and pixel-exact Auto -> Free Drag snapshot (zero jump, zero overwriting, zero chopped/missing letters).",
     "Pro Alignment, Multi-Select, Remove & Typography: 1-Click Neat Left / Center / Right & Tag Above Product, Multi-Select chips & Shift+Click, Key-Object Align (L/C/R/T/M/B), Space Evenly V/H, 1mm Snap Grid, Live Cyan Smart Guides, explicit Remove button, Undo/Redo, active per-field Typography display + 1-click All Fields single-font unification, and exact Single / Double / Triple side-by-side sync.",
