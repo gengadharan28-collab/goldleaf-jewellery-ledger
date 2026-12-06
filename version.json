@@ -1,13 +1,14 @@
 {
-  "version": "2.38.61",
-  "build": "goldleaf-shell-v2612",
+  "version": "2.38.62",
+  "build": "goldleaf-shell-v2613",
   "releasedAt": "2026-12-06",
   "apkVersionCode": 8,
   "apkVersion": "2.38.44",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
-  "title": "Universal Single-Line Tables & Numbers (Phone + Tablet + Desktop) + Seznik/DeTong Exact Centering & Compact Inset Border + 1-Click Center + Unified BT/USB/Wi-Fi/Cloud Tag Printing",
+  "title": "Curved/Rounded QR Styles + 1-Click Center + Seznik/DeTong Exact Centering & Compact Inset Border + Unified BT/USB/Wi-Fi/Cloud Tag Printing + Global Single-Line Tables (Phone/Tablet/Desktop)",
   "highlights": [
+    "Curved / Rounded QR Code Styles ('▣ QR Style': ▪ Classic · ▢ Curved · ● Dots · ❖ Soft Eye) right under Live Tag Preview: Renders scanner-safe smoothly curved finder eyes & connected curved data modules cleanly on 203 DPI thermal printers.",
     "End-to-End Single-Line Rows & Zero Wrapped Numbers across Phone, Tablet & Desktop: Fixed Stock Transactions (Opening Balance), DayBook, Estimation/Quotation Register, Accounts Opening Balance, Stock & Tagging, Ledgers, Chit & Orders tables across ALL screen widths so dates, numbers, amounts, weights, pills & action buttons stay on 1 crisp horizontal line with zero wrapping.",
     "Exact Seznik/DeTong & Thermal Tag Centering, Compact Inset Outer Border, 1-Click '⌖ Center' Button & Full BT / USB / Wi-Fi / LAN / Cloud Tag Print Parity: Fixed top-edge clipping on calibrated stickers (preserving exact top padding at Offset Y = 0 and supporting exact +/- mm Offset Y & Offset X); symmetrically centered portrait/rotated QR+text stacks (eliminating left-tight / center-wide / right-gap skew); inset Outer Body Borders safely inside the sticker so borders never clip; added 1-click '⌖ Center' button in Tag Designer; and unified exact 1:1 tag output across Bluetooth, USB, Wi-Fi/LAN (Direct TCP/9100 raw protocol + Exact Label XPS), and Cloud Print Station.",
     "Hardware Offset Y / Shift & Exact Gap Calibration + Clean Tag Preview + Full 4-Angle 90° Rotation (0°/90°/180°/270°): Negative Offset Y pulls prints UP at hardware level (TSPL SHIFT, ZPL ^LT, ESC/POS reverse-feed + trailing white row trim, DeTong trim) without chopping top content; removed distracting yellow dashed 48mm line from Live Tag Preview; added 1-click 4-angle Rotate (0°->90°->180°->270°) working cleanly inside 2-Up/3-Up physical slots and single tags with accurate 4-angle drag/tap hit-testing.",

@@ -496,6 +496,7 @@
       mirrorPrint: false,
       qrEcc: 'M',
       qrThickness: 0,
+      qrStyle: 'square',
       barcodeType: 'code128',
       mediaType: 'gap',
       gapMm: 2,
@@ -601,6 +602,7 @@
       mirrorPrint: !!src.mirrorPrint,
       qrEcc: ['L', 'M', 'H'].includes(String(src.qrEcc || '').toUpperCase()) ? String(src.qrEcc).toUpperCase() : 'M',
       qrThickness: Math.max(-2, Math.min(2, Math.round(Number(src.qrThickness ?? 0) || 0))),
+      qrStyle: ['square', 'rounded', 'dots', 'classy'].includes(src.qrStyle) ? src.qrStyle : 'square',
       barcodeType: ['code128', 'code39'].includes(src.barcodeType) ? src.barcodeType : 'code128',
       mediaType: ['gap', 'continuous', 'blackmark'].includes(src.mediaType) ? src.mediaType : 'gap',
       gapMm: Math.max(0, Math.min(10, Number(src.gapMm ?? 2) || 0)),
@@ -1733,12 +1735,13 @@
     if (sym === 'code39') return drawCode39OnCanvas(ctx, rawText, x, y, maxW, barH, align);
     return drawCode128OnCanvas(ctx, rawText, x, y, maxW, barH, align);
   }
-  function drawQrDirectOnCanvas(ctx, text, x, y, sizePx, eccLevel = 'M', qrThickness = 0) {
+  function drawQrDirectOnCanvas(ctx, text, x, y, sizePx, eccLevel = 'M', qrThickness = 0, qrStyle = 'square') {
     if (!text || typeof window.QRCode !== 'function') return null;
     try {
       const cl = window.QRCode.CorrectLevel;
       const lvl = eccLevel === 'L' ? cl.L : (eccLevel === 'H' ? cl.H : cl.M);
       const thick = Math.max(-2, Math.min(2, Math.round(Number(qrThickness) || 0)));
+      const style = ['square', 'rounded', 'dots', 'classy'].includes(qrStyle) ? qrStyle : 'square';
       const dummy = document.createElement('div');
       const qr = new window.QRCode(dummy, {
         text: String(text).trim(),
@@ -1751,7 +1754,7 @@
       const model = qr && qr._oQRCode;
       if (model) {
         const count = model.getModuleCount();
-        // FULL-BOX CRISP QR with independent Light (-2/-1) <-> Standard (0) <-> Bold/Thick (+1/+2) module weight!
+        // FULL-BOX CRISP QR with independent Light (-2/-1) <-> Standard (0) <-> Bold/Thick (+1/+2) weight & 4 Styles (Square / Curved / Dots / Soft Eye)!
         const innerMax = Math.max(count, Math.floor(sizePx) - 2);
         const modPx = Math.floor(innerMax / count);
         ctx.save();
@@ -1760,54 +1763,111 @@
         ctx.clip();
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(sizePx), Math.ceil(sizePx));
-        ctx.fillStyle = thick === -2 ? '#27272a' : (thick === -1 ? '#18181b' : '#000000');
-        let drawnX = Math.floor(x) + 1;
-        let drawnY = Math.floor(y) + 1;
-        let drawnW = innerMax;
+        const inkColor = thick === -2 ? '#27272a' : (thick === -1 ? '#18181b' : '#000000');
+        ctx.fillStyle = inkColor;
+        const useInt = modPx >= 1 && (count * modPx) >= sizePx * 0.84;
+        const qrPx = useInt ? (count * modPx) : innerMax;
+        const cellSz = useInt ? modPx : (innerMax / count);
+        const drawnX = Math.floor(x + (sizePx - qrPx) / 2);
+        const drawnY = Math.floor(y + (sizePx - qrPx) / 2);
+        const drawnW = qrPx;
         const isFinder = (r, c) => (r < 7 && c < 7) || (r < 7 && c >= count - 7) || (r >= count - 7 && c < 7);
+        const isDarkAt = (r, c) => (r >= 0 && r < count && c >= 0 && c < count) ? !!model.isDark(r, c) : false;
+        const fillRoundRect = (rx, ry, rw, rh, rads) => {
+          const [tl, tr, br, bl] = Array.isArray(rads) ? rads : [rads, rads, rads, rads];
+          const maxR = Math.min(rw, rh) / 2;
+          const rTL = Math.min(maxR, Math.max(0, tl));
+          const rTR = Math.min(maxR, Math.max(0, tr));
+          const rBR = Math.min(maxR, Math.max(0, br));
+          const rBL = Math.min(maxR, Math.max(0, bl));
+          ctx.beginPath();
+          ctx.moveTo(rx + rTL, ry);
+          ctx.lineTo(rx + rw - rTR, ry);
+          if (rTR > 0) ctx.quadraticCurveTo(rx + rw, ry, rx + rw, ry + rTR);
+          ctx.lineTo(rx + rw, ry + rh - rBR);
+          if (rBR > 0) ctx.quadraticCurveTo(rx + rw, ry + rh, rx + rw - rBR, ry + rh);
+          ctx.lineTo(rx + rBL, ry + rh);
+          if (rBL > 0) ctx.quadraticCurveTo(rx, ry + rh, rx, ry + rh - rBL);
+          ctx.lineTo(rx, ry + rTL);
+          if (rTL > 0) ctx.quadraticCurveTo(rx, ry, rx + rTL, ry);
+          ctx.closePath();
+          ctx.fill();
+        };
         const drawCell = (cx0, cy0, cw, ch, r, c) => {
-          if (thick === 0 || (thick < 0 && cw <= 1.2)) {
-            ctx.fillRect(cx0, cy0, cw, ch);
+          let nx = cx0, ny = cy0, nw = cw, nh = ch;
+          if (thick !== 0 && !(thick < 0 && cw <= 1.2)) {
+            const delta = thick < 0
+              ? -Math.min(Math.min(cw, ch) * (isFinder(r, c) ? 0.12 : 0.24), Math.abs(thick) * 0.32)
+              : Math.min(Math.min(cw, ch) * 0.16, thick * 0.26);
+            nx = cx0 - delta;
+            ny = cy0 - delta;
+            nw = Math.max(1, cw + delta * 2);
+            nh = Math.max(1, ch + delta * 2);
+          }
+          if (style === 'square' || Math.min(nw, nh) < 1.8) {
+            ctx.fillRect(nx, ny, nw, nh);
             return;
           }
-          const delta = thick < 0
-            ? -Math.min(Math.min(cw, ch) * (isFinder(r, c) ? 0.12 : 0.24), Math.abs(thick) * 0.32)
-            : Math.min(Math.min(cw, ch) * 0.16, thick * 0.26);
-          const nx = cx0 - delta;
-          const ny = cy0 - delta;
-          const nw = Math.max(1, cw + delta * 2);
-          const nh = Math.max(1, ch + delta * 2);
-          ctx.fillRect(nx, ny, nw, nh);
+          if (style === 'dots') {
+            const rad = Math.max(0.85, Math.min(nw, nh) * 0.46);
+            ctx.beginPath();
+            ctx.arc(nx + nw / 2, ny + nh / 2, rad, 0, Math.PI * 2);
+            ctx.fill();
+            return;
+          }
+          // Connected Curved ('rounded') or Soft Eye ('classy'): round ONLY exposed outer corners so adjacent dark blocks fuse smoothly with zero scan gaps!
+          const up = isDarkAt(r - 1, c), dn = isDarkAt(r + 1, c), lt = isDarkAt(r, c - 1), rt = isDarkAt(r, c + 1);
+          const cr = Math.min(nw, nh) * (style === 'rounded' ? 0.46 : 0.26);
+          fillRoundRect(nx, ny, nw, nh, [
+            (!up && !lt) ? cr : 0,
+            (!up && !rt) ? cr : 0,
+            (!dn && !rt) ? cr : 0,
+            (!dn && !lt) ? cr : 0
+          ]);
         };
-        if (modPx >= 1 && (count * modPx) >= sizePx * 0.84) {
-          const qrPx = count * modPx;
-          drawnX = Math.floor(x + (sizePx - qrPx) / 2);
-          drawnY = Math.floor(y + (sizePx - qrPx) / 2);
-          drawnW = qrPx;
+        const curvedFinders = style !== 'square' && cellSz >= 1.8;
+        if (useInt) {
           for (let r = 0; r < count; r++) {
             for (let c = 0; c < count; c++) {
+              if (curvedFinders && isFinder(r, c)) continue;
               if (model.isDark(r, c)) {
                 drawCell(drawnX + c * modPx, drawnY + r * modPx, modPx, modPx, r, c);
               }
             }
           }
         } else {
-          // Exact shared-edge non-overlapping rendering: fills ~96% of sizePx cleanly with ZERO bloat and ZERO shrunken quiet-zone box!
-          const cell = innerMax / count;
-          drawnX = Math.floor(x + (sizePx - innerMax) / 2);
-          drawnY = Math.floor(y + (sizePx - innerMax) / 2);
-          drawnW = innerMax;
           for (let r = 0; r < count; r++) {
-            const ry0 = Math.round(drawnY + r * cell);
-            const ry1 = Math.round(drawnY + (r + 1) * cell);
+            const ry0 = Math.round(drawnY + r * cellSz);
+            const ry1 = Math.round(drawnY + (r + 1) * cellSz);
             const rh = Math.max(1, ry1 - ry0);
             for (let c = 0; c < count; c++) {
+              if (curvedFinders && isFinder(r, c)) continue;
               if (model.isDark(r, c)) {
-                const rx0 = Math.round(drawnX + c * cell);
-                const rx1 = Math.round(drawnX + (c + 1) * cell);
+                const rx0 = Math.round(drawnX + c * cellSz);
+                const rx1 = Math.round(drawnX + (c + 1) * cellSz);
                 drawCell(rx0, ry0, Math.max(1, rx1 - rx0), rh, r, c);
               }
             }
+          }
+        }
+        if (curvedFinders) {
+          // Draw crisp curved-edge 7x7 outer finder frames & rounded/circular 3x3 inner eyes!
+          const finders = [[0, 0], [0, count - 7], [count - 7, 0]];
+          const ringW = 7 * cellSz;
+          const midW = 5 * cellSz;
+          const eyeW = 3 * cellSz;
+          const rOut = cellSz * 1.95;
+          const rMid = cellSz * 1.25;
+          const rEye = style === 'dots' ? (eyeW / 2) : (cellSz * 0.95);
+          for (let fi = 0; fi < finders.length; fi++) {
+            const fx = drawnX + finders[fi][1] * cellSz;
+            const fy = drawnY + finders[fi][0] * cellSz;
+            ctx.fillStyle = inkColor;
+            fillRoundRect(fx, fy, ringW, ringW, rOut);
+            ctx.fillStyle = '#ffffff';
+            fillRoundRect(fx + cellSz, fy + cellSz, midW, midW, rMid);
+            ctx.fillStyle = inkColor;
+            fillRoundRect(fx + 2 * cellSz, fy + 2 * cellSz, eyeW, eyeW, rEye);
           }
         }
         ctx.restore();
@@ -2111,7 +2171,7 @@
           const sz = Math.max(20, Math.min(maxQr, Math.round(scaledBaseQr * ((pos.size || 100) / 100))));
           const clampedX = Math.max(1, Math.min(dotW - sz - 1, px));
           const clampedY = Math.max(1, Math.min(dotH - sz - 1, py));
-          const qrRect = drawQrDirectOnCanvas(ctx, el.text, clampedX, clampedY, sz, cfg.qrEcc, cfg.qrThickness);
+          const qrRect = drawQrDirectOnCanvas(ctx, el.text, clampedX, clampedY, sz, cfg.qrEcc, cfg.qrThickness, cfg.qrStyle);
           const bx = qrRect ? qrRect.x : clampedX;
           const by = qrRect ? qrRect.y : clampedY;
           const bw = qrRect ? qrRect.w : sz;
@@ -2314,7 +2374,7 @@
       if (cfg.codeType === 'qr' || cfg.codeType === 'both') {
         const qSz = Math.max(24, Math.min(dotH - 8, Math.round(faceW * 0.44 * codeScale)));
         const qy = Math.max(4, Math.floor((dotH - qSz) / 2));
-        drawQrDirectOnCanvas(ctx, tagCode, x2, qy, qSz, cfg.qrEcc, cfg.qrThickness);
+        drawQrDirectOnCanvas(ctx, tagCode, x2, qy, qSz, cfg.qrEcc, cfg.qrThickness, cfg.qrStyle);
         snapEl('qr', x2, qy, qSz, qSz, { basePx: qSz });
         const tx2 = x2 + qSz + 4;
         const maxTx2 = Math.max(24, faceW - qSz - 8);
@@ -2509,7 +2569,7 @@
           const stackTop = bodyTop + Math.max(0, Math.floor((availH - totalStackH) / 2));
           if (cfg.codePos === 'right') {
             const qrY = Math.min(bodyBottom - qrSize - qrCapH, stackTop + estTextBlockH + qrGap);
-            const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc, cfg.qrThickness);
+            const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc, cfg.qrThickness, cfg.qrStyle);
             snapEl('qr', qrR ? qrR.x : qrX, qrR ? qrR.y : qrY, qrR ? qrR.w : qrSize, qrR ? qrR.h : qrSize, { basePx: qrSize });
             if (qrCapH) {
               ctx.font = mkFont(qrCapH, true);
@@ -2525,7 +2585,7 @@
             bodyBottom = qrY - (cfg.showCodeDivider ? 6 : 4);
           } else {
             const qrY = stackTop;
-            const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc, cfg.qrThickness);
+            const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc, cfg.qrThickness, cfg.qrStyle);
             snapEl('qr', qrR ? qrR.x : qrX, qrR ? qrR.y : qrY, qrR ? qrR.w : qrSize, qrR ? qrR.h : qrSize, { basePx: qrSize });
             if (qrCapH) {
               ctx.font = mkFont(qrCapH, true);
@@ -2552,7 +2612,7 @@
           const qrY = bodyTop + Math.max(0, Math.floor((availH - qrSize - qrCapH) / 2));
           if (cfg.codePos === 'right') {
             const qrX = dotW - pad - qrSize;
-            const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc, cfg.qrThickness);
+            const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc, cfg.qrThickness, cfg.qrStyle);
             snapEl('qr', qrR ? qrR.x : qrX, qrR ? qrR.y : qrY, qrR ? qrR.w : qrSize, qrR ? qrR.h : qrSize, { basePx: qrSize });
             if (qrCapH) {
               ctx.font = mkFont(qrCapH, true);
@@ -2566,7 +2626,7 @@
             if (cfg.showCodeDivider) ctx.fillRect(qrX - 3, bodyTop + 1, 1.5, availH - 2);
             textRight = qrX - (cfg.showCodeDivider ? 6 : 4);
           } else {
-            const qrR = drawQrDirectOnCanvas(ctx, tagCode, pad, qrY, qrSize, cfg.qrEcc, cfg.qrThickness);
+            const qrR = drawQrDirectOnCanvas(ctx, tagCode, pad, qrY, qrSize, cfg.qrEcc, cfg.qrThickness, cfg.qrStyle);
             snapEl('qr', qrR ? qrR.x : pad, qrR ? qrR.y : qrY, qrR ? qrR.w : qrSize, qrR ? qrR.h : qrSize, { basePx: qrSize });
             if (qrCapH) {
               ctx.font = mkFont(qrCapH, true);

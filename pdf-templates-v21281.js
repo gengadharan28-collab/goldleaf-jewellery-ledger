@@ -1221,6 +1221,14 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
       ).join('')
     + '</div>'
     + '</div>'
+    + '<div class="gl-td-zoom-row" style="margin-top:4px;background:rgba(180,138,60,.07);border-color:rgba(180,138,60,.28);gap:3px;flex-wrap:wrap">'
+    + '<span style="font-size:9.8px;font-weight:800;color:#6c5215;white-space:nowrap">▣ QR Style</span>'
+    + '<div class="gl-td-pills" data-pill-group="qrStyle" style="gap:2.5px">'
+    + [['square', '▪ Classic'], ['rounded', '▢ Curved'], ['dots', '● Dots'], ['classy', '❖ Soft Eye']].map(([v, lbl]) =>
+        '<button type="button" class="gl-td-pill ' + ((d.qrStyle || 'square') === v ? 'is-on' : '') + '" onclick="glTagDesignerSetQrStyle(\'' + v + '\',this)" title="Switch QR corner & edge style (Classic Square, Curved Edges, Circular Dots, Soft Eyes)">' + lbl + '</button>'
+      ).join('')
+    + '</div>'
+    + '</div>'
     // Single-line Overall Zoom + Sample Tag Switcher
     + '<div class="gl-td-zoom-row">'
     + '<span style="font-size:10px;font-weight:800;white-space:nowrap">🔍</span>'
@@ -1789,6 +1797,15 @@ window.glTagPrintableHeadMm = function (rollW, draftOverride) {
 window.glTagDesignerSetQrThickness = function (val, btnEl) {
   const d = window._glTagDesignerDraft || {};
   d.qrThickness = Math.max(-2, Math.min(2, Math.round(Number(val) || 0)));
+  window._glTagDesignerDraft = d;
+  if (btnEl && btnEl.parentElement) {
+    btnEl.parentElement.querySelectorAll('.gl-td-pill').forEach(b => b.classList.toggle('is-on', b === btnEl));
+  }
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerSetQrStyle = function (val, btnEl) {
+  const d = window._glTagDesignerDraft || {};
+  d.qrStyle = ['square', 'rounded', 'dots', 'classy'].includes(val) ? val : 'square';
   window._glTagDesignerDraft = d;
   if (btnEl && btnEl.parentElement) {
     btnEl.parentElement.querySelectorAll('.gl-td-pill').forEach(b => b.classList.toggle('is-on', b === btnEl));
