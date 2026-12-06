@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.64';
-  const CURRENT_BUILD = 'goldleaf-shell-v2615';
+  const CURRENT_VERSION = '2.38.65';
+  const CURRENT_BUILD = 'goldleaf-shell-v2616';
   const CURRENT_DATE = '06 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -58,6 +58,18 @@
   try { localStorage.setItem('gl_last_promoted_version', CURRENT_VERSION); } catch (_) {}
 
   const GL_RELEASES = [
+    {
+      version: '2.38.65',
+      date: '06 Dec 2026',
+      tag: 'Current',
+      category: 'Exact Seznik WYSIWYG, Dual-Tag QR Styles & A-to-Z Designer Polish',
+      title: 'Physical Seznik Alignment Centering, Zero Text Truncation, 4 Distinct Dual-Tag QR Styles & Full Tag Designer Polish',
+      notes: [
+        'Fixed Metti Sample & GW:80.000g mid-word truncation inside compact 2-Up tags, added -6 dot gap-sensor pull-up & -3 dot printhead alignment bias so printed top/bottom & left/right margins match Live Preview 1:1.',
+        'Upgraded Classic / Curved / Dots / Soft Eye QR styles so all 4 are unmistakably distinct and update identically on BOTH side-by-side tags down to compact 1.15px modules.',
+        'Fixed clipped dimension digits (25/15/58), subtab truncation, preview horizontal scrollbar, and preset pill syncing across the entire Tag / Barcode Designer.'
+      ]
+    },
     {
       version: '2.38.47',
       date: '06 Dec 2026',

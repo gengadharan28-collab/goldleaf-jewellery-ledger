@@ -852,7 +852,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<div class="gl-td-left-col">'
     // Compact Single-Line 4-Tab Control Switcher (Zero tall scrolling!)
     + '<div class="gl-td-subtabs" id="glTdSubTabs" role="tablist">'
-    + [['size', '📐 Size & Roll'], ['style', '🎨 Style & Lines'], ['fields', '🏷 Fields'], ['printer', '🖨 Printer']].map(([k, lbl]) =>
+    + [['size', '📐 Size'], ['style', '🎨 Style'], ['fields', '🏷 Fields'], ['printer', '🖨 Printer']].map(([k, lbl]) =>
         '<button type="button" role="tab" data-subtab="' + k + '" class="gl-td-subtab' + (subTab === k ? ' is-on' : '') + '" onclick="glTagDesignerSwitchSubTab(\'' + k + '\')">' + lbl + '</button>'
       ).join('')
     + '</div>'
@@ -1409,7 +1409,7 @@ window.glBuildPrintFormatDesignerPageHtml = function () {
     + '@media(max-width:760px){.gl-td-grid{display:flex;flex-direction:column-reverse;gap:8px}.gl-td-sticky{position:sticky!important;top:46px!important;z-index:15}}'
     + '.gl-td-sticky{position:sticky;top:52px;min-width:0;max-width:100%}'
     + '.gl-td-subtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:7px}'
-    + '.gl-td-subtab{min-height:27px;height:27px;padding:0 5px;border-radius:7px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:10.5px;font-weight:800;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.gl-td-subtab{min-height:27px;height:27px;padding:0 3px;border-radius:7px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:10.1px;font-weight:800;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.gl-td-subtab.is-on{background:#0f4c32;color:#fff!important;border-color:#0f4c32}'
     + 'html[data-theme="dark"] .gl-td-subtab{background:#131f19;color:#dce8e0;border-color:#2f4038}'
     + 'html[data-theme="dark"] .gl-td-subtab.is-on{background:#10b981;color:#052e16!important;border-color:#10b981}'
@@ -1425,7 +1425,7 @@ window.glBuildPrintFormatDesignerPageHtml = function () {
     + '.gl-td-f > span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}'
     + '.gl-td-f input:not([type="range"]):not([type="color"]),.gl-td-f select{min-height:27px;height:27px;padding:2px 6px;border-radius:7px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:11px;width:100%;min-width:0;max-width:100%;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}'
     + 'html[data-theme="dark"] .gl-td-f input:not([type="range"]):not([type="color"]),html[data-theme="dark"] .gl-td-f select{background:#0f1814;color:#eef5f0;border-color:#34463d}'
-    + '.gl-td-nudge{display:flex;gap:2px;align-items:center;min-width:0;max-width:100%}.gl-td-nudge button{min-height:27px;height:27px;width:22px;padding:0;border-radius:6px;font-weight:800;font-size:11px;flex:0 0 22px}.gl-td-nudge input{flex:1 1 0;min-width:0;width:0;text-align:center;padding:2px!important}'
+    + '.gl-td-nudge{display:flex;gap:1.5px;align-items:center;min-width:0;max-width:100%}.gl-td-nudge button{min-height:27px;height:27px;width:18px;padding:0;border-radius:6px;font-weight:800;font-size:11px;flex:0 0 18px}.gl-td-nudge input{flex:1 1 0;min-width:24px;width:0;text-align:center;padding:1px 2px!important;font-variant-numeric:tabular-nums}.gl-td-nudge input[type="number"]::-webkit-outer-spin-button,.gl-td-nudge input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}.gl-td-nudge input[type="number"]{-moz-appearance:textfield}'
     + '.gl-td-pills{display:flex;flex-wrap:wrap;gap:3.5px;min-width:0;max-width:100%}'
     + '.gl-td-pill{min-height:24px;height:24px;padding:0 6.5px;border-radius:6px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:10.2px;font-weight:750;cursor:pointer;white-space:nowrap;line-height:1;display:inline-flex;align-items:center;justify-content:center;gap:2px}'
     + '.gl-td-pill:active{transform:scale(.96)}'
@@ -1815,9 +1815,10 @@ window.glTagDesignerSetQrStyle = function (val, btnEl) {
   const d = window._glTagDesignerDraft || {};
   d.qrStyle = ['square', 'rounded', 'dots', 'classy'].includes(val) ? val : 'square';
   window._glTagDesignerDraft = d;
-  if (btnEl && btnEl.parentElement) {
-    btnEl.parentElement.querySelectorAll('.gl-td-pill').forEach(b => b.classList.toggle('is-on', b === btnEl));
-  }
+  document.querySelectorAll('[data-pill-group="qrStyle"] .gl-td-pill').forEach(b => {
+    const oc = b.getAttribute('onclick') || '';
+    b.classList.toggle('is-on', btnEl ? (b === btnEl) : oc.includes("'" + d.qrStyle + "'"));
+  });
   window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerFit100 = function () {
@@ -2762,7 +2763,7 @@ window.glTagDesignerRenderPreview = function () {
   target.getContext('2d').drawImage(res.canvas, 0, 0);
   // Large, crystal-clear proportional preview that fills the preview card width cleanly (exact physical aspect ratio, zero wasted top/bottom gap!)
   const pBox = target.parentElement;
-  const availBoxW = Math.max(220, Math.min(460, ((pBox && pBox.clientWidth) ? pBox.clientWidth - 14 : 330)));
+  const availBoxW = Math.max(160, Math.min(460, ((pBox && pBox.clientWidth) ? pBox.clientWidth - 22 : 310)));
   const viewZoom = Number(window._glTagPreviewZoom || 1);
   const baseDisp = Math.min(availBoxW / Math.max(1, res.canvas.width), 210 / Math.max(1, res.canvas.height), 1.15);
   const dispScale = baseDisp * viewZoom;
@@ -2986,6 +2987,15 @@ window.glTagDesignerPresetChanged = function (preset) {
   }
   window._glTagDesignerDraft = d;
   document.querySelectorAll('[data-pill-group="columns"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', Number(b.dataset.cols) === (d.columns || 1)));
+  document.querySelectorAll('[data-pill-group="codeType"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', b.dataset.ct === (d.codeType || 'qr')));
+  document.querySelectorAll('[data-pill-group="qrStyle"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', (b.getAttribute('onclick') || '').includes("'" + (d.qrStyle || 'square') + "'")));
+  document.querySelectorAll('[data-pill-group="textAlign"] .gl-td-pill').forEach((b, i) => b.classList.toggle('is-on', ['left', 'center', 'right'][i] === (d.textAlign || 'left')));
+  ['glTdML', 'glTdMR', 'glTdMT', 'glTdMB', 'glTdOx', 'glTdOy'].forEach(id => { const el = document.getElementById(id); if (el) el.value = 0; });
+  const cSl = document.getElementById('glTdCodeSzRange'); if (cSl) cSl.value = d.codeScale || 100;
+  const cVl = document.getElementById('glTdCodeSzVal'); if (cVl) cVl.textContent = (d.codeScale || 100) + '%';
+  const cS2 = document.getElementById('glTdCodeScaleSlider'); if (cS2) cS2.value = d.codeScale || 100;
+  const zSl = document.getElementById('glTdZoomSlider'); if (zSl) zSl.value = d.contentScale || 100;
+  const zVl = document.getElementById('glTdZoomVal'); if (zVl) zVl.textContent = (d.contentScale || 100) + '%';
   window.glTagDesignerSyncDimInputs(d);
   const gEl = document.getElementById('glTdColGap'); if (gEl) gEl.value = d.columnGapMm ?? 2;
   const lEl = document.getElementById('glTdLayout'); if (lEl) lEl.value = d.layout || 'auto';

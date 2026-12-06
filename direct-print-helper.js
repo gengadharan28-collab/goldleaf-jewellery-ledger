@@ -838,7 +838,9 @@
     const targetH = forcedDotH > 0 ? Math.max(1, Math.round(forcedDotH)) : canvas.height;
     // Never horizontally squash multi-column 2-Up/3-Up rows (e.g. 52mm/416px -> 48mm/384px): center-crop 1:1 to preserve exact 27.0mm physical sticker pitch & crisp borders!
     if (cols > 1 && canvas.width > dotW && canvas.height === targetH) {
-      const cropX = Math.max(0, Math.min(canvas.width - dotW, Math.round((canvas.width - dotW) / 2)));
+      const proto = String(opts?.protocol || '').toLowerCase();
+      const headBias = (proto === 'detong' || headDots === 384) ? -3 : 0;
+      const cropX = Math.max(0, Math.min(canvas.width - dotW, Math.round((canvas.width - dotW) / 2) + headBias));
       const cropped = document.createElement('canvas');
       cropped.width = dotW;
       cropped.height = targetH;
@@ -927,7 +929,9 @@
     const density = Math.max(0, Math.min(14, Math.round((Number(opts.darkness ?? 10) || 10) - 1)));
     // DothanTech V2 GapLength (0x45): units are 0.01mm (valid 50..4194303), so 2mm = 200!
     const gapHundredths = Math.max(50, Math.min(4194303, Math.round((Number(opts.gapMm ?? 2) || 2) * 100)));
-    const offYDots = Math.round((Number(opts.offsetYMm) || 0) * dpm);
+    // Seznik / DeTong gap sensor stops ~0.75mm (6 dots) below die-cut top edge: pull Y up 6 dots on gap/blackmark media so physical top & bottom margins match preview!
+    const gapSensorYBias = media === 'continuous' ? 0 : -6;
+    const offYDots = gapSensorYBias + Math.round((Number(opts.offsetYMm) || 0) * dpm);
     const cmds = [];
     const pageKey = nextDtPageKey();
     // Official DothanTech V2 StartPage sequence: Darkness -> StartPage (0x20) -> PageWidth (0x27, single arg!) -> GapType (0x42) -> GapLength (0x45) -> TotalLines (0x26)
@@ -1867,20 +1871,32 @@
             nw = Math.max(1, cw + delta * 2);
             nh = Math.max(1, ch + delta * 2);
           }
-          if (style === 'square' || Math.min(nw, nh) < 1.8) {
+          if (style === 'square' || Math.min(nw, nh) < 1.15) {
             ctx.fillRect(nx, ny, nw, nh);
             return;
           }
           if (style === 'dots') {
-            const rad = Math.max(0.85, Math.min(nw, nh) * 0.46);
+            const rad = Math.max(0.75, Math.min(nw, nh) * 0.41);
             ctx.beginPath();
             ctx.arc(nx + nw / 2, ny + nh / 2, rad, 0, Math.PI * 2);
             ctx.fill();
             return;
           }
-          // Connected Curved ('rounded') or Soft Eye ('classy'): round ONLY exposed outer corners so adjacent dark blocks fuse smoothly with zero scan gaps!
+          if (style === 'classy') {
+            // Soft Eye (Leaf / Diagonal Classy): sharp opposite corners + smooth top-left / bottom-right petals so it looks unmistakably distinct from Curved!
+            const up = isDarkAt(r - 1, c), dn = isDarkAt(r + 1, c), lt = isDarkAt(r, c - 1), rt = isDarkAt(r, c + 1);
+            const lr = Math.min(nw, nh) * 0.46;
+            fillRoundRect(nx, ny, nw, nh, [
+              (!up && !lt) ? lr : 0,
+              0,
+              (!dn && !rt) ? lr : 0,
+              0
+            ]);
+            return;
+          }
+          // Connected Curved ('rounded'): round ALL exposed outer corners so adjacent dark blocks fuse smoothly into organic curves!
           const up = isDarkAt(r - 1, c), dn = isDarkAt(r + 1, c), lt = isDarkAt(r, c - 1), rt = isDarkAt(r, c + 1);
-          const cr = Math.min(nw, nh) * (style === 'rounded' ? 0.46 : 0.26);
+          const cr = Math.min(nw, nh) * 0.48;
           fillRoundRect(nx, ny, nw, nh, [
             (!up && !lt) ? cr : 0,
             (!up && !rt) ? cr : 0,
@@ -1888,7 +1904,7 @@
             (!dn && !lt) ? cr : 0
           ]);
         };
-        const curvedFinders = style !== 'square' && cellSz >= 1.8;
+        const curvedFinders = style !== 'square' && cellSz >= 1.15;
         if (useInt) {
           for (let r = 0; r < count; r++) {
             for (let c = 0; c < count; c++) {
@@ -1914,23 +1930,41 @@
           }
         }
         if (curvedFinders) {
-          // Draw crisp curved-edge 7x7 outer finder frames & rounded/circular 3x3 inner eyes!
+          // Draw crisp styled 7x7 outer finder frames & 3x3 inner eyes matching each of Curved, Dots & Soft Eye!
           const finders = [[0, 0], [0, count - 7], [count - 7, 0]];
           const ringW = 7 * cellSz;
           const midW = 5 * cellSz;
           const eyeW = 3 * cellSz;
-          const rOut = cellSz * 1.95;
-          const rMid = cellSz * 1.25;
-          const rEye = style === 'dots' ? (eyeW / 2) : (cellSz * 0.95);
           for (let fi = 0; fi < finders.length; fi++) {
             const fx = drawnX + finders[fi][1] * cellSz;
             const fy = drawnY + finders[fi][0] * cellSz;
-            ctx.fillStyle = inkColor;
-            fillRoundRect(fx, fy, ringW, ringW, rOut);
-            ctx.fillStyle = '#ffffff';
-            fillRoundRect(fx + cellSz, fy + cellSz, midW, midW, rMid);
-            ctx.fillStyle = inkColor;
-            fillRoundRect(fx + 2 * cellSz, fy + 2 * cellSz, eyeW, eyeW, rEye);
+            if (style === 'classy') {
+              const lOut = cellSz * 2.5, lMid = cellSz * 1.65, lEye = cellSz * 1.35;
+              ctx.fillStyle = inkColor;
+              fillRoundRect(fx, fy, ringW, ringW, [lOut, 0, lOut, 0]);
+              ctx.fillStyle = '#ffffff';
+              fillRoundRect(fx + cellSz, fy + cellSz, midW, midW, [lMid, 0, lMid, 0]);
+              ctx.fillStyle = inkColor;
+              fillRoundRect(fx + 2 * cellSz, fy + 2 * cellSz, eyeW, eyeW, [lEye, 0, lEye, 0]);
+            } else if (style === 'dots') {
+              const rOut = cellSz * 2.65, rMid = cellSz * 1.85;
+              ctx.fillStyle = inkColor;
+              fillRoundRect(fx, fy, ringW, ringW, rOut);
+              ctx.fillStyle = '#ffffff';
+              fillRoundRect(fx + cellSz, fy + cellSz, midW, midW, rMid);
+              ctx.fillStyle = inkColor;
+              ctx.beginPath();
+              ctx.arc(fx + ringW / 2, fy + ringW / 2, eyeW / 2, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              const rOut = cellSz * 2.15, rMid = cellSz * 1.4, rEye = cellSz * 1.05;
+              ctx.fillStyle = inkColor;
+              fillRoundRect(fx, fy, ringW, ringW, rOut);
+              ctx.fillStyle = '#ffffff';
+              fillRoundRect(fx + cellSz, fy + cellSz, midW, midW, rMid);
+              ctx.fillStyle = inkColor;
+              fillRoundRect(fx + 2 * cellSz, fy + 2 * cellSz, eyeW, eyeW, rEye);
+            }
           }
         }
         ctx.restore();
@@ -2145,7 +2179,7 @@
       ctx.font = mkFont(sz, isBold, famOverride);
       let w = ctx.measureText(str).width;
       if (w > maxPx && maxPx > 14) {
-        const minSz = Math.max(6, Math.min(sz, Math.round(sz * 0.42 * 2) / 2));
+        const minSz = Math.min(sz, 6.5);
         const ratioSz = Math.max(minSz, Math.floor((sz * (maxPx / Math.max(1, w))) * 2) / 2);
         sz = ratioSz;
         ctx.font = mkFont(sz, isBold, famOverride);
@@ -2694,7 +2728,7 @@
           availH = Math.max(20, bodyBottom - bodyTop);
         } else {
           // Landscape / Square tag (e.g. 50x25mm, 25x15mm, 25x12.5mm): size QR proportionally inside innerW so text has ample non-truncating width!
-          const baseQrByW = Math.round(innerW * (isFit100 ? 0.45 : (cfg.columns === 3 ? 0.40 : (cfg.columns === 2 ? 0.43 : 0.39))));
+          const baseQrByW = Math.round(innerW * (cfg.columns > 1 ? 0.42 : (isFit100 ? 0.44 : 0.39)));
           const maxQrByH = Math.max(20, availH - qrCapH);
           const hardQrByW = Math.round(innerW * 0.62);
           const baseQr = Math.max(20, Math.min(maxQrByH, baseQrByW));
