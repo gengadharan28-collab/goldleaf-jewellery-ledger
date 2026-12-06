@@ -2443,11 +2443,11 @@ window.glBillDesignerRenderPreview = function () {
     + '<div style="font-size:9px;color:#64748b">TAX INVOICE / BILL · #INV-1042 · ' + new Date().toLocaleDateString('en-IN') + '</div>'
     + '</div>'
     + ((b.showEstCustomerName || b.showEstCustomerPhone) ? '<div onclick="glBillDesignerSelectSection(\'header\')" style="font-size:9.5px;margin-bottom:6px;color:#334155;cursor:pointer">' + (b.showEstCustomerName ? '<b>Customer:</b> Ramesh Kumar ' : '') + (b.showEstCustomerPhone ? '· 98765 43210' : '') + '</div>' : '')
-    + '<div onclick="glBillDesignerSelectSection(\'table\')" title="Click to adjust Items Table & Borders" style="' + secRing('table') + 'padding:2px;margin-bottom:7px">'
-    + '<table style="width:100%;border-collapse:collapse;font-size:' + (9.2 * sc).toFixed(1) + 'px"><thead><tr>'
-    + cols.map(c => '<th style="padding:3px 4px;text-align:left;' + thBorder + ';color:' + accent + '">' + c + '</th>').join('')
+    + '<div onclick="glBillDesignerSelectSection(\'table\')" title="Click to adjust Items Table & Borders" style="' + secRing('table') + 'padding:2px;margin-bottom:7px;overflow-x:auto;max-width:100%">'
+    + '<table style="width:100%;table-layout:auto;border-collapse:collapse;font-size:' + (8.4 * sc).toFixed(1) + 'px"><thead><tr>'
+    + cols.map(c => '<th style="padding:2px 3px;text-align:left;white-space:nowrap;' + thBorder + ';color:' + accent + '">' + c + '</th>').join('')
     + '</tr></thead><tbody><tr>'
-    + vals.map(v => '<td style="padding:4px;' + tdBorder + '">' + v + '</td>').join('')
+    + vals.map(v => '<td style="padding:3px;word-break:break-word;' + tdBorder + '">' + v + '</td>').join('')
     + '</tr></tbody></table></div>'
     + '<div onclick="glBillDesignerSelectSection(\'total\')" title="Click to adjust Grand Total Size" style="' + secRing('total') + 'padding:2px;margin-bottom:6px">'
     + (b.showExchange ? '<div style="font-size:9.2px;color:#475569;margin-bottom:4px">Old Gold Exchange Deduction: − ₹12,000</div>' : '')
@@ -4520,7 +4520,7 @@ html[data-theme="dark"] .pdf-preview-pill.active{background:#10b981;color:#052e1
 }
 `;
 document.head.append(pdfStyle);
-pdfStyle.textContent+='\n#app .rb-bill-actions .rb-pill-btn,#app button[onclick*="thermal-"]:not(.pdf-settings-panel button),#app button[onclick*="compact-"]:not(.pdf-settings-panel button),#app button[onclick*="detailed"]:not(.pdf-settings-panel button),#pdfDocumentPreview .pdf-preview-toolbar{display:none!important}';
+pdfStyle.textContent+='\n#app .rb-bill-actions .rb-pill-btn,#app button[onclick*="thermal-"]:not(.pdf-settings-panel button):not(#glFormatDesignerPageRoot button),#app button[onclick*="compact-"]:not(.pdf-settings-panel button):not(#glFormatDesignerPageRoot button),#app button[onclick*="detailed"]:not(.pdf-settings-panel button):not(#glFormatDesignerPageRoot button),#pdfDocumentPreview .pdf-preview-toolbar{display:none!important}';
 
 const pdfHistoryBase=window.updateHistoryView;
 window.updateHistoryView=function(){
