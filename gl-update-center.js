@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.74';
-  const CURRENT_BUILD = 'goldleaf-shell-v2625';
+  const CURRENT_VERSION = '2.38.75';
+  const CURRENT_BUILD = 'goldleaf-shell-v2626';
   const CURRENT_DATE = '06 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.74',
+      version: '2.38.75',
       date: '06 Dec 2026',
       tag: 'Current',
+      category: 'Continuous Zero-Stutter Seznik BLE + Official V2 Page Order',
+      title: 'Zero Mid-Label Stop & Smooth Continuous Seznik Printing',
+      notes: [
+        'Replaced fixed 8ms/20B timer delays (~1.3 KB/s motor starvation) and the 30ms ff03 kill-switch with a rolling ~4.6 KB/s byte-clock pacer, 240B warm buffer start, proper ff03 [0x01, 0x01] credit parsing, and transient write retries.',
+        'Fixed DothanTech V2 header sequence so 0x20 StartPage strictly precedes 0x27 PageWidth (with pre-latched 0x42/0x45 Gap settings) and mapped default UI 1..3 ips Speed cleanly to 0x44=0 continuous mode across all 31 tag formats.'
+      ]
+    },
+    {
+      version: '2.38.74',
+      date: '06 Dec 2026',
+      tag: 'Previous',
       category: 'Single-Press Gap Latch + Batch Print QR Fix',
       title: 'Cold Single-Press Die-Cut Alignment & Stock Print QR Auto-Reconnect',
       notes: [

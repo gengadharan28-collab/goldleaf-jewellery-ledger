@@ -12,7 +12,10 @@
 
   let _btDevice = null;
   let _btChar = null;
+  let _btFlowChar = null;
   let _btFlowNotifyActive = false;
+  let _btFlowCreditSeen = false;
+  let _btFlowStatusOnly = false;
   let _btFlowInFlight = 0;
   let _btFlowWaiters = [];
   const BT_LAST_BLE_KEY = 'goldleaf_bt_last_ble_v1';
@@ -948,18 +951,22 @@
     // Keep 0-dot base Y bias so Seznik die-cut top margins stay intact and symmetric (user Offset Y still shifts cleanly); use Speed=0 (Min/crispest) on BLE by default so motor never outruns UART!
     const gapSensorYBias = 0;
     const offYDots = gapSensorYBias + Math.round((Number(opts.offsetYMm) || 0) * dpm);
-    const speedWire = (opts.printSpeed !== undefined && opts.printSpeed !== null && opts.printSpeed !== '')
-      ? Math.max(0, Math.min(4, Math.round(Number(opts.printSpeed) || 0)))
+    const speedRaw = (opts.printSpeed !== undefined && opts.printSpeed !== null && opts.printSpeed !== '')
+      ? Math.round(Number(opts.printSpeed) || 0)
       : 0;
+    // Map UI 1..6 ips (default 3 ips) to DothanTech V2 0x44 (0=Slowest crisp continuous ~4.9 KB/s over BLE .. 4=Fastest) so default speed never outruns BLE stream!
+    const speedWire = speedRaw <= 3 ? 0 : Math.max(0, Math.min(4, speedRaw - 3));
     const cmds = [];
     const pageKey = nextDtPageKey();
-    // Official DothanTech V2 sequence: latch Darkness (0x43), Speed (0x44), PageWidth (0x27), GapType (0x42), and GapLength (0x45) BEFORE StartPage (0x20) so a Single Press immediately aligns to the die-cut gap!
+    // Pre-latch settings + official DothanTech V2 StartPage sequence: 0x20 (StartPage) MUST precede 0x27 (PageWidth), 0x42 (GapType), 0x45 (GapLength), 0x26 (TotalLines)!
     cmds.push(...dtBuildCmd(0x43, [density]));
     cmds.push(...dtBuildCmd(0x44, [speedWire]));
-    cmds.push(...dtBuildCmd(0x27, dtEncodeShort(rowBytes)));
     cmds.push(...dtBuildCmd(0x42, [paperType]));
     if (paperType !== 0) cmds.push(...dtBuildCmd(0x45, dtEncodeShort(gapHundredths)));
     cmds.push(...dtBuildCmd(0x20, [(pageKey >> 8) & 0xFF, pageKey & 0xFF, 0, 0, 0, 0, 0, 0]));
+    cmds.push(...dtBuildCmd(0x27, dtEncodeShort(rowBytes)));
+    cmds.push(...dtBuildCmd(0x42, [paperType]));
+    if (paperType !== 0) cmds.push(...dtBuildCmd(0x45, dtEncodeShort(gapHundredths)));
     cmds.push(...dtBuildCmd(0x26, dtEncodeShort(dotH)));
 
     // Build exact dotH output rows with Offset Y applied + track heat statistics for official 0x25 HeatControl!
@@ -1139,10 +1146,12 @@
       bytes = new Uint8Array([
         ...dtBuildCmd(0x43, [Math.max(0, Math.min(14, Math.round((Number(cfg.darkness ?? 10) || 10) - 1)))]),
         ...dtBuildCmd(0x44, [0]),
-        ...dtBuildCmd(0x27, dtEncodeShort(Math.ceil(headW / 8))),
         ...dtBuildCmd(0x42, [paperType]),
         ...(paperType !== 0 ? dtBuildCmd(0x45, dtEncodeShort(gapHundredths)) : []),
         ...dtBuildCmd(0x20, [(pageKey >> 8) & 0xFF, pageKey & 0xFF, 0, 0, 0, 0, 0, 0]),
+        ...dtBuildCmd(0x27, dtEncodeShort(Math.ceil(headW / 8))),
+        ...dtBuildCmd(0x42, [paperType]),
+        ...(paperType !== 0 ? dtBuildCmd(0x45, dtEncodeShort(gapHundredths)) : []),
         ...dtBuildCmd(0x26, dtEncodeShort(calLines)),
         ...dtBuildCmd(0x22, dtEncodeShort(calLines - 1)),
         ...dtBuildCmd(0x28, [])
@@ -1212,20 +1221,38 @@
     if (!writable) throw new Error('Device paired via BLE but no writable print service found — if this is a Classic Bluetooth SPP printer (e.g. Seznik LD0801), pair it once in Windows/Android Bluetooth Settings and click Scan All 4 Channels.');
     _btDevice = device;
     _btChar = writable;
+    _btFlowChar = flowChar || null;
     _btFlowInFlight = 0;
+    _btFlowCreditSeen = false;
+    _btFlowStatusOnly = false;
     _btFlowNotifyActive = false;
     if (flowChar) {
       try {
         if (!flowChar.__glFlowBound) {
           flowChar.__glFlowBound = true;
-          flowChar.addEventListener('characteristicvaluechanged', () => {
-            _btFlowNotifyActive = true;
-            _btFlowInFlight = Math.max(0, _btFlowInFlight - 1);
-            const w = _btFlowWaiters.splice(0, _btFlowWaiters.length);
-            w.forEach(fn => { try { fn(); } catch (_) {} });
+          flowChar.addEventListener('characteristicvaluechanged', (ev) => {
+            const dv = ev?.target?.value;
+            let credits = 1;
+            if (dv && dv.byteLength >= 2) {
+              const b0 = dv.getUint8(0);
+              const b1 = dv.getUint8(1);
+              // Official DothanTech PDBT33F ff03 sends [0x01, 0x01] (+1 credit) or [0x01, 0x00] (pause/0 credits); ignore non-0x01 event packets!
+              credits = b0 === 0x01 ? ((b1 >= 1 && b1 <= 16) ? b1 : 0) : 0;
+            } else if (dv && dv.byteLength === 1) {
+              credits = dv.getUint8(0) > 0 ? 1 : 0;
+            }
+            if (credits > 0) {
+              _btFlowCreditSeen = true;
+              _btFlowStatusOnly = false;
+              _btFlowNotifyActive = true;
+              _btFlowInFlight = Math.max(0, _btFlowInFlight - credits);
+              const w = _btFlowWaiters.splice(0, _btFlowWaiters.length);
+              w.forEach(fn => { try { fn(); } catch (_) {} });
+            }
           });
         }
         await flowChar.startNotifications();
+        _btFlowNotifyActive = true;
       } catch (_) {}
     }
     saveBleInfo(device);
@@ -1233,6 +1260,9 @@
       device.__glDisconnBound = true;
       device.addEventListener('gattserverdisconnected', () => {
         _btChar = null;
+        _btFlowChar = null;
+        _btFlowCreditSeen = false;
+        _btFlowStatusOnly = false;
         _btFlowNotifyActive = false;
         _btFlowInFlight = 0;
       });
@@ -1383,26 +1413,37 @@
         if (/^COM\d{1,3}$/i.test(String(port || '').trim())) {
           return await printRawWindowsBtCom(port.trim().toUpperCase(), u8);
         }
-        // 3. Chrome Web Bluetooth BLE: rock-steady 20B @ 8ms (~2.5 KB/s) with self-healing ff03 flow control so occasional status notifies NEVER trigger mid-label 45ms stalls!
+        // 3. Chrome Web Bluetooth BLE: continuous ~4.6 KB/s byte-clock streaming + PDBT33F ff03 [01 01] credit window so motor NEVER stutters & FIFO NEVER overflows!
         if (_btChar && _btDevice?.gatt?.connected) {
           const canNoResp = !!_btChar.properties.writeWithoutResponse;
           const useNoResp = canNoResp;
           let chunkSz = useNoResp ? 20 : 128;
-          const delayMs = useNoResp ? 8 : 4;
           _btFlowInFlight = 0;
-          let flowWaitOn = !!_btFlowNotifyActive;
+          _btFlowCreditSeen = false;
+          let flowWaitOn = !_btFlowStatusOnly && !!(_btFlowChar || _btFlowNotifyActive);
+          let retryLeft = 2;
+          const nowClock = () => (typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : Date.now();
+          const txStartAt = nowClock();
+          const warmCushion = 240;
+          let bytesSent = 0;
           for (let off = 0; off < u8.length;) {
             if (useNoResp && flowWaitOn && _btFlowInFlight >= 8) {
               const timedOut = await new Promise(resolve => {
                 let done = false;
-                const t = setTimeout(() => { if (!done) { done = true; resolve(true); } }, 30);
+                const t = setTimeout(() => { if (!done) { done = true; resolve(true); } }, 160);
                 _btFlowWaiters.push(() => { if (!done) { done = true; clearTimeout(t); resolve(false); } });
               });
               if (timedOut) {
-                // ff03 on this device is status-only (not per-chunk ACK); switch cleanly to smooth paced streaming!
-                flowWaitOn = false;
-                _btFlowNotifyActive = false;
-                _btFlowInFlight = 0;
+                if (!_btFlowCreditSeen) {
+                  // No ff03 credits emitted on this printer: remember status-only mode & use smooth clock-paced streaming
+                  flowWaitOn = false;
+                  _btFlowStatusOnly = true;
+                  _btFlowNotifyActive = false;
+                  _btFlowInFlight = 0;
+                } else {
+                  // Credit printer experienced one delayed notify: recover window smoothly without disabling ff03!
+                  _btFlowInFlight = Math.max(0, _btFlowInFlight - 4);
+                }
               }
             }
             const slice = u8.slice(off, Math.min(off + chunkSz, u8.length));
@@ -1414,6 +1455,8 @@
                 await _btChar.writeValue(slice);
               }
               off += slice.length;
+              bytesSent += slice.length;
+              retryLeft = 2;
             } catch (writeErr) {
               if (useNoResp && flowWaitOn) _btFlowInFlight = Math.max(0, _btFlowInFlight - 1);
               if (chunkSz > 20) {
@@ -1421,9 +1464,23 @@
                 await new Promise(r => setTimeout(r, 25));
                 continue;
               }
+              if (retryLeft > 0) {
+                retryLeft--;
+                await new Promise(r => setTimeout(r, 28));
+                continue;
+              }
               throw writeErr;
             }
-            if (off < u8.length) await new Promise(r => setTimeout(r, delayMs));
+            if (off < u8.length) {
+              const targetBps = (_btFlowCreditSeen || flowWaitOn) ? 4.6 : 4.0;
+              if (bytesSent > warmCushion) {
+                const dueMs = txStartAt + (bytesSent - warmCushion) / targetBps;
+                const sleepMs = Math.floor(dueMs - nowClock());
+                if (sleepMs >= 4) {
+                  await new Promise(r => setTimeout(r, Math.min(20, sleepMs)));
+                }
+              }
+            }
           }
           await new Promise(r => setTimeout(r, 340));
           return { ok: true, message: 'Printed via Web Bluetooth (' + (_btDevice.name || 'BLE') + ')' };

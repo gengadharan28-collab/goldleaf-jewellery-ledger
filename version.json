@@ -1,13 +1,14 @@
 {
-  "version": "2.38.74",
-  "build": "goldleaf-shell-v2625",
+  "version": "2.38.75",
+  "build": "goldleaf-shell-v2626",
   "releasedAt": "2026-12-06",
   "apkVersionCode": 8,
   "apkVersion": "2.38.44",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
-  "title": "1:1 Test Print == Stock Print Parity + Tag Designer Group Move, Free Edge Drag Unlock & Live 4-Side Gap Readout",
+  "title": "Continuous Zero-Stutter Seznik BLE Streaming (~4.6 KB/s + PDBT33F ff03 Credits) & Exact V2 StartPage Order",
   "highlights": [
+    "Continuous Zero-Stutter Seznik BLE Streaming & Mid-Label Stop Fix: Replaced fixed 8ms/20B timer starvation (~1.3 KB/s) and the 30ms ff03 kill-switch with a rolling 4.6 KB/s byte-clock pacer (240B warm-start buffer cushion), proper DothanTech PDBT33F ff03 [0x01, 0x01] credit parsing (distinguishing credits from [0x01, 0x00] pause and [0x02, ...] status events), 160ms non-destructive credit windowing, Speed 0x44 continuous mapping (default 1..3 ips -> 0 = slowest/crispest to prevent motor outrun), and official DothanTech V2 command order (pre-latch 0x43/0x44/0x42/0x45 followed strictly by 0x20 StartPage -> 0x27 PageWidth -> 0x42/0x45 -> 0x26 TotalLines).",
     "Single-Press Seznik Gap-Latch & Stock Print QR (2+) Auto-Reconnect Fix: Ordered DothanTech GapType (0x42), GapLength (0x45), and PageWidth (0x27) BEFORE StartPage (0x20) on both Print and Calibration commands (with 120ms wakeup settle & 700ms inter-row gap feed pause) so clicking Print QR once on cold start aligns cleanly inside the label on the very first press, and ensured Stock & Tagging -> Print QR auto-reconnects to saved Bluetooth printers across reloads.",
     "Self-Healing Seznik BLE Batch Streaming (Zero Mid-Job Stalls on Print QR 2+ Tags): Fixed ff03 notification trap that stalled subsequent chunks at 45ms/20B after a status notify, serialized concurrent BLE writes via send queue, upgraded sustained writeWithoutResponse pacing to 8ms (2.5 KB/s) with 380ms inter-row gap feed settle, and wired Settings/Test Print live tag sampling directly to rcDocs('retail-tagging').",
     "Compact Single-Row 4-Side Gap Bar & Tag Designer Group Move: Packed Top/Bot/Left/Right mm Gap inputs + Center button onto one compact line below Live 1:1 Preview, removed green square selection clutter in favor of warm amber highlight tint, fixed Shift+Click Group Move across 0°/90°/180°/270°, unlocked 0.25mm Free Drag bounds, and fixed screen-aligned arrow nudging.",

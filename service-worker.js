@@ -1,4 +1,4 @@
-const CACHE = 'goldleaf-shell-v2625';
+const CACHE = 'goldleaf-shell-v2626';
 const CORE_SHELL = [
   './',
   './index.html',
@@ -16,7 +16,7 @@ const CORE_SHELL = [
   './app-v2.js?v=2.38.61&delpay=1&sr=1',
   './admin-panel.js?v=2.38.48&cloudfix=8&loanaccess=6&customerapp=3',
   './pdf-templates-v21281.js?v=2.38.74&mono=41&notable=1&dark=1&sharedlayout=1&download=1&voucherLayer=1',
-  './direct-print-helper.js?v=2.38.74&crisp=28&native544=1',
+  './direct-print-helper.js?v=2.38.75&crisp=29&native544=1',
   './erp-ui.js?v=2.38.54&clean=9&tamil=5',
   './retail-sales.js?v=2.38.60&termsfilter=1&srfull=4&customersearch=1&cashchange=1',
   './retail-purchases.js?v=2.38.11&rcmhistory=1&payment=38',
@@ -30,7 +30,7 @@ const CORE_SHELL = [
   './retail-all-reports.js?v=2.38.61&reportsroof=2&srfull=1',
   './retail-jewel-loan.js?v=2.38.12&loanfix=5',
   './gl-datatable-drill.js?v=2.25.0',
-  './gl-update-center.js?v=2.38.74',
+  './gl-update-center.js?v=2.38.75',
   './gl-voice-call.js?v=2.38.48',
   './qr-scanner.js?v=2.38.60&turbo=3',
   './vendor/zxing-wasm/zxing-reader.iife.js?v=2.2.1',
