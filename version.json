@@ -1,13 +1,15 @@
 {
-  "version": "2.38.42",
-  "build": "goldleaf-shell-v2592",
+  "version": "2.38.43",
+  "build": "goldleaf-shell-v2593",
   "releasedAt": "2026-12-06",
   "apkVersionCode": 7,
   "apkVersion": "2.38.42",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.42",
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.42",
-  "title": "Android APK v7 (Mic + Gallery QR Upload + Runtime Permissions), Call Timer & 25x50mm Portrait Auto-Align",
+  "title": "50×25 mm 2-Up Sideways 90° on 58mm Roll (2×25×50 = 52×50mm) & Clean 1/Row ↔ 2/Row Switching",
   "highlights": [
+    "50×25 mm 2 Tags on 58mm Roll (↻ 90° Fit): Clicking 2/Row on a 50×25mm label (or choosing the new 50×25mm 2-Up 58mm preset) automatically rotates each 50×25mm tag 90° into side-by-side 25×50mm slots (2×25mm + 2mm gap = 52×50mm / 58mm ✓), and clicking 1/Row cleanly restores a single 50×25mm tag.",
+    "Separated Each Tag W (mm) from live 2-way synced Row W (mm) split bar + 25×50mm Vertical Upright 2-Up preset so entering 25×50, 50×25, or 100mm Total Row W works accurately with zero silent shrinking or height swapping.",
     "Secure Android APK v7 (versionCode 7): Fixes Microphone Denied on live calls (adds RECORD_AUDIO + runtime WebChromeClient permission prompt + index.html microphone=(self)) and enables native Gallery Upload Photo in QR Scanner (READ_MEDIA_IMAGES + onShowFileChooser).",
     "Added Call Auto-End Duration Timer (1m / 5m / 15m / 30m / 1h / Manual End) to 2-Way Consented Live Support Voice Calls and 1-click Swap W/H + automatic Portrait 25x50mm realignment in Tag Designer.",
     "1-Click Direct Update: Clicking the top-bar Update pill now installs the latest Goldleaf ERP build immediately without an extra confirmation modal.",

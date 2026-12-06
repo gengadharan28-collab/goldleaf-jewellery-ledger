@@ -348,29 +348,32 @@
     }
   }
   const TAG_LABEL_PRESETS = [
-    { id: '50x25', label: '50 × 25 mm · Single (1/row)', w: 50, h: 25, layout: 'standard', columns: 1, colGap: 2 },
-    { id: '25x15_2up', label: '25 × 15 mm · Double Side-by-Side (2/row · 58mm roll)', w: 25, h: 15, layout: 'standard', columns: 2, colGap: 2 },
-    { id: '22x12_2up', label: '22 × 12 mm · Double Side-by-Side (2/row · 58mm roll)', w: 22, h: 12, layout: 'standard', columns: 2, colGap: 2 },
-    { id: '35x20_2up', label: '35 × 20 mm · Double Side-by-Side (2/row · 80mm roll)', w: 35, h: 20, layout: 'standard', columns: 2, colGap: 2 },
-    { id: '38x25_2up', label: '38 × 25 mm · Double Side-by-Side (2/row · 80mm roll)', w: 38, h: 25, layout: 'standard', columns: 2, colGap: 2 },
-    { id: '40x25_2up', label: '40 × 25 mm · Double Side-by-Side (2/row · 104mm roll)', w: 40, h: 25, layout: 'standard', columns: 2, colGap: 2 },
-    { id: '50x25_2up', label: '50 × 25 mm · Double Side-by-Side (2/row · 104mm roll)', w: 50, h: 25, layout: 'standard', columns: 2, colGap: 2 },
-    { id: '81x12', label: '81 × 12 mm · Jewellery Rat-Tail / Butterfly Fold (Std)', w: 81, h: 12, layout: 'dumbbell', columns: 1, colGap: 2 },
-    { id: '100x12', label: '100 × 12 mm · Long Jewellery Rat-Tail (HUID + QR)', w: 100, h: 12, layout: 'dumbbell', columns: 1, colGap: 2 },
-    { id: '100x15', label: '100 × 15 mm · Wide Jewellery Rat-Tail (Bangles/Chains)', w: 100, h: 15, layout: 'dumbbell', columns: 1, colGap: 2 },
-    { id: '92x15', label: '92 × 15 mm · Heavy Dumbbell Folding Tag (Multi-Line)', w: 92, h: 15, layout: 'dumbbell', columns: 1, colGap: 2 },
-    { id: '72x10', label: '72 × 10 mm · Slim Chain / Ring Tail Folding Tag', w: 72, h: 10, layout: 'dumbbell', columns: 1, colGap: 2 },
-    { id: '70x15', label: '70 × 15 mm · Jewellery Dumbbell Folding (1/row)', w: 70, h: 15, layout: 'dumbbell', columns: 1, colGap: 2 },
-    { id: '55x12', label: '55 × 12 mm · Mini Ring / Stud / Nose-Pin Tail Fold', w: 55, h: 12, layout: 'dumbbell', columns: 1, colGap: 2 },
-    { id: '55x12_2up', label: '55 × 12 mm · Ring Tail Side-by-Side (2/row)', w: 55, h: 12, layout: 'dumbbell', columns: 2, colGap: 2 },
-    { id: '81x12_2up', label: '81 × 12 mm · Rat-Tail Side-by-Side (2/row)', w: 81, h: 12, layout: 'dumbbell', columns: 2, colGap: 2 },
-    { id: '38x25', label: '38 × 25 mm · Compact Single (1/row)', w: 38, h: 25, layout: 'standard', columns: 1, colGap: 2 },
-    { id: '40x30', label: '40 × 30 mm · Square Barcode (1/row)', w: 40, h: 30, layout: 'standard', columns: 1, colGap: 2 },
-    { id: '40x25', label: '40 × 25 mm · Mini Single (1/row)', w: 40, h: 25, layout: 'standard', columns: 1, colGap: 2 },
-    { id: '40x20', label: '40 × 20 mm · Slim Sticker (1/row)', w: 40, h: 20, layout: 'standard', columns: 1, colGap: 2 },
-    { id: '50x30', label: '50 × 30 mm · Detail Tag (1/row)', w: 50, h: 30, layout: 'standard', columns: 1, colGap: 2 },
-    { id: '58x40', label: '58 × 40 mm · 2-Inch Large (1/row)', w: 58, h: 40, layout: 'standard', columns: 1, colGap: 2 },
-    { id: '80x30', label: '80 × 30 mm · 3-Inch Wide (1/row)', w: 80, h: 30, layout: 'standard', columns: 1, colGap: 2 }
+    { id: '50x25', label: '50 × 25 mm · Single (1/row · 58mm roll)', w: 50, h: 25, layout: 'standard', columns: 1, colGap: 2, rollW: 58, rotateEachTag90: false },
+    { id: '50x25_2up_58', label: '50 × 25 mm · 2 Tags Sideways 90° (2/row · 58mm roll)', w: 50, h: 25, layout: 'standard', columns: 2, colGap: 2, rollW: 58, rotateEachTag90: true },
+    { id: '25x50_2up', label: '25 × 50 mm · 2 Tags Vertical Upright (2/row · 58mm roll)', w: 25, h: 50, layout: 'standard', columns: 2, colGap: 2, rollW: 58, rotateEachTag90: false },
+    { id: '25x50', label: '25 × 50 mm · Vertical Single (1/row · 58mm roll)', w: 25, h: 50, layout: 'standard', columns: 1, colGap: 2, rollW: 58, rotateEachTag90: false },
+    { id: '25x15_2up', label: '25 × 15 mm · Double Side-by-Side (2/row · 58mm roll)', w: 25, h: 15, layout: 'standard', columns: 2, colGap: 2, rollW: 58 },
+    { id: '22x12_2up', label: '22 × 12 mm · Double Side-by-Side (2/row · 58mm roll)', w: 22, h: 12, layout: 'standard', columns: 2, colGap: 2, rollW: 58 },
+    { id: '35x20_2up', label: '35 × 20 mm · Double Side-by-Side (2/row · 80mm roll)', w: 35, h: 20, layout: 'standard', columns: 2, colGap: 2, rollW: 80 },
+    { id: '38x25_2up', label: '38 × 25 mm · Double Side-by-Side (2/row · 80mm roll)', w: 38, h: 25, layout: 'standard', columns: 2, colGap: 2, rollW: 80 },
+    { id: '40x25_2up', label: '40 × 25 mm · Double Side-by-Side (2/row · 104mm roll)', w: 40, h: 25, layout: 'standard', columns: 2, colGap: 2, rollW: 104 },
+    { id: '50x25_2up', label: '50 × 25 mm · Double Side-by-Side (2/row · 104mm roll)', w: 50, h: 25, layout: 'standard', columns: 2, colGap: 2, rollW: 104 },
+    { id: '81x12', label: '81 × 12 mm · Jewellery Rat-Tail / Butterfly Fold (Std)', w: 81, h: 12, layout: 'dumbbell', columns: 1, colGap: 2, rollW: 80 },
+    { id: '100x12', label: '100 × 12 mm · Long Jewellery Rat-Tail (HUID + QR)', w: 100, h: 12, layout: 'dumbbell', columns: 1, colGap: 2, rollW: 104 },
+    { id: '100x15', label: '100 × 15 mm · Wide Jewellery Rat-Tail (Bangles/Chains)', w: 100, h: 15, layout: 'dumbbell', columns: 1, colGap: 2, rollW: 104 },
+    { id: '92x15', label: '92 × 15 mm · Heavy Dumbbell Folding Tag (Multi-Line)', w: 92, h: 15, layout: 'dumbbell', columns: 1, colGap: 2, rollW: 104 },
+    { id: '72x10', label: '72 × 10 mm · Slim Chain / Ring Tail Folding Tag', w: 72, h: 10, layout: 'dumbbell', columns: 1, colGap: 2, rollW: 80 },
+    { id: '70x15', label: '70 × 15 mm · Jewellery Dumbbell Folding (1/row)', w: 70, h: 15, layout: 'dumbbell', columns: 1, colGap: 2, rollW: 80 },
+    { id: '55x12', label: '55 × 12 mm · Mini Ring / Stud / Nose-Pin Tail Fold', w: 55, h: 12, layout: 'dumbbell', columns: 1, colGap: 2, rollW: 58 },
+    { id: '55x12_2up', label: '55 × 12 mm · Ring Tail Side-by-Side (2/row)', w: 55, h: 12, layout: 'dumbbell', columns: 2, colGap: 2, rollW: 104 },
+    { id: '81x12_2up', label: '81 × 12 mm · Rat-Tail Side-by-Side (2/row)', w: 81, h: 12, layout: 'dumbbell', columns: 2, colGap: 2, rollW: 104 },
+    { id: '38x25', label: '38 × 25 mm · Compact Single (1/row)', w: 38, h: 25, layout: 'standard', columns: 1, colGap: 2, rollW: 58 },
+    { id: '40x30', label: '40 × 30 mm · Square Barcode (1/row)', w: 40, h: 30, layout: 'standard', columns: 1, colGap: 2, rollW: 58 },
+    { id: '40x25', label: '40 × 25 mm · Mini Single (1/row)', w: 40, h: 25, layout: 'standard', columns: 1, colGap: 2, rollW: 58 },
+    { id: '40x20', label: '40 × 20 mm · Slim Sticker (1/row)', w: 40, h: 20, layout: 'standard', columns: 1, colGap: 2, rollW: 58 },
+    { id: '50x30', label: '50 × 30 mm · Detail Tag (1/row)', w: 50, h: 30, layout: 'standard', columns: 1, colGap: 2, rollW: 58 },
+    { id: '58x40', label: '58 × 40 mm · 2-Inch Large (1/row)', w: 58, h: 40, layout: 'standard', columns: 1, colGap: 2, rollW: 58 },
+    { id: '80x30', label: '80 × 30 mm · 3-Inch Wide (1/row)', w: 80, h: 30, layout: 'standard', columns: 1, colGap: 2, rollW: 80 }
   ];
   const TAG_FIELD_DEFS = [
     { key: 'shopName', label: 'Shop Name', def: true },
@@ -401,6 +404,7 @@
       heightMm: 25,
       columns: 1,
       columnGapMm: 2,
+      rotateEachTag90: false,
       marginLeftMm: 0,
       marginRightMm: 0,
       marginTopMm: 0,
@@ -499,6 +503,7 @@
       heightMm: hMm,
       columns: cols,
       columnGapMm: colGapMm,
+      rotateEachTag90: cols > 1 ? !!(src.rotateEachTag90 ?? (pObj ? pObj.rotateEachTag90 : false)) : false,
       marginLeftMm,
       marginRightMm,
       marginTopMm,
@@ -2018,10 +2023,13 @@
     const marginBottomMm = Math.max(0, Math.min(15, Number(cfg.marginBottomMm ?? 0) || 0));
     const wMm = cfg.widthMm;
     const hMm = cfg.heightMm;
-    const totalWMm = Number((marginLeftMm + wMm * cols + colGapMm * (cols - 1) + marginRightMm).toFixed(1));
-    const totalHMm = Number((marginTopMm + hMm + marginBottomMm).toFixed(1));
-    const singleW = Math.max(96, Math.floor((wMm * 8) / 8) * 8);
-    const singleH = Math.max(72, Math.round(hMm * 8));
+    const rotSlot = cols > 1 && !!cfg.rotateEachTag90;
+    const slotWMm = rotSlot ? hMm : wMm;
+    const slotHMm = rotSlot ? wMm : hMm;
+    const totalWMm = Number((marginLeftMm + slotWMm * cols + colGapMm * (cols - 1) + marginRightMm).toFixed(1));
+    const totalHMm = Number((marginTopMm + slotHMm + marginBottomMm).toFixed(1));
+    const singleW = Math.max(96, Math.floor((slotWMm * 8) / 8) * 8);
+    const singleH = Math.max(72, Math.round(slotHMm * 8));
     const leftPx = Math.round(marginLeftMm * 8);
     const rightPx = Math.round(marginRightMm * 8);
     const topPx = Math.round(marginTopMm * 8);
@@ -2059,7 +2067,16 @@
       const item = list[c];
       if (item) {
         const sticker = renderTagCanvas(item, cfg, true, c === 0 ? interactiveMeta : null);
-        ctx.drawImage(sticker, x, topPx, singleW, singleH);
+        if (rotSlot) {
+          // Rotate each individual horizontal tag 90° CW into its vertical slot (e.g. 50×25mm -> 25w×50h inside 58mm roll!)
+          ctx.save();
+          ctx.translate(x + singleW / 2, topPx + singleH / 2);
+          ctx.rotate(Math.PI / 2);
+          ctx.drawImage(sticker, -singleH / 2, -singleW / 2, singleH, singleW);
+          ctx.restore();
+        } else {
+          ctx.drawImage(sticker, x, topPx, singleW, singleH);
+        }
       }
       if (showPreviewGuides && (cols > 1 || leftPx > 0 || rightPx > 0 || topPx > 0 || bottomPx > 0)) {
         ctx.save();
@@ -2080,6 +2097,7 @@
       interactiveMeta.singleH = singleH;
       interactiveMeta.rowW = rowW;
       interactiveMeta.rowH = rowH;
+      interactiveMeta.rotateEachTag90 = rotSlot;
     }
 
     const ox = Math.round((cfg.offsetXMm || 0) * 8);
@@ -2087,7 +2105,7 @@
     const rot = Number(cfg.rotation) || 0;
     const mir = !!cfg.mirrorPrint;
     if (ox === 0 && oy === 0 && rot === 0 && !mir) {
-      return { canvas: base, totalWMm, totalHMm, columns: cols, colGapMm, marginLeftMm, marginRightMm, marginTopMm, marginBottomMm };
+      return { canvas: base, totalWMm, totalHMm, columns: cols, colGapMm, marginLeftMm, marginRightMm, marginTopMm, marginBottomMm, rotateEachTag90: rotSlot, slotWMm, slotHMm };
     }
     const out = document.createElement('canvas');
     const swap = rot === 90 || rot === 270;
@@ -2102,7 +2120,7 @@
     octx.rotate((rot * Math.PI) / 180);
     octx.drawImage(base, -rowW / 2, -rowH / 2);
     octx.restore();
-    return { canvas: out, totalWMm: swap ? totalHMm : totalWMm, totalHMm: swap ? totalWMm : totalHMm, columns: cols, colGapMm, marginLeftMm, marginRightMm, marginTopMm, marginBottomMm };
+    return { canvas: out, totalWMm: swap ? totalHMm : totalWMm, totalHMm: swap ? totalWMm : totalHMm, columns: cols, colGapMm, marginLeftMm, marginRightMm, marginTopMm, marginBottomMm, rotateEachTag90: rotSlot, slotWMm, slotHMm };
   }
 
   function groupItemsIntoLabelRows(items, cfg) {

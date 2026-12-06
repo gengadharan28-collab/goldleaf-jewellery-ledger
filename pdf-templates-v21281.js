@@ -828,16 +828,18 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
   const mLeft = Number(d.marginLeftMm ?? 0);
   const mRight = Number(d.marginRightMm ?? 0);
   const cGap = cols > 1 ? Number(d.columnGapMm ?? 2) : 0;
-  const totalRollW = Number((mLeft + Number(d.widthMm || 50) * cols + cGap * (cols - 1) + mRight).toFixed(1));
+  const rotSlot = cols > 1 && !!d.rotateEachTag90;
+  const slotW = rotSlot ? Number(d.heightMm || 25) : Number(d.widthMm || 50);
+  const totalRollW = Number((mLeft + slotW * cols + cGap * (cols - 1) + mRight).toFixed(1));
   const subTab = window._glTdSubTab || 'size';
   const activeSavedVal = d.savedProfileName && savedTagProfiles.some(p => p && p.name === d.savedProfileName)
     ? ('saved:' + d.savedProfileName)
     : (d.preset || '50x25');
   const dragUnlocked = !!(d.freeLayout && window._glTagInteractiveMeta?.dragUnlocked !== false);
   const headerLineOn = (d.headerStyle || 'line') !== 'none';
-  const widthLabel = cols > 1 ? ('Row W (mm) ÷' + cols) : 'Tag Width (mm)';
-  const heightLabel = 'Row Height (mm)';
-  const displayRowW = cols > 1 ? Number((Number(d.widthMm || 24) * cols + cGap * (cols - 1)).toFixed(1)) : Number(d.widthMm || 50);
+  const widthLabel = cols > 1 ? 'Each Tag W (mm)' : 'Tag Width (mm)';
+  const heightLabel = 'Tag Height (mm)';
+  const displayRowW = cols > 1 ? Number((slotW * cols + cGap * (cols - 1)).toFixed(1)) : Number(d.widthMm || 50);
 
   const tagBodyHtml = '<div class="gl-td-grid">'
     + '<div class="gl-td-left-col">'
@@ -881,9 +883,17 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<label class="gl-td-f"><span>Tag Shape / Tail</span><select id="glTdLayout" onchange="glTagDesignerUpdate(\'layout\',this.value)"><option value="auto" ' + (d.layout === 'auto' ? 'selected' : '') + '>Auto Detect</option><option value="standard" ' + (d.layout === 'standard' ? 'selected' : '') + '>Standard Sticker</option><option value="dumbbell" ' + (d.layout === 'dumbbell' ? 'selected' : '') + '>💍 Rat-Tail / Fold</option></select></label>'
     + '</div>'
     + '<div class="gl-td-row-3">'
-    + '<label class="gl-td-f"><span id="glTdWLbl">' + widthLabel + '</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudgeRowW(-1)">−</button><input id="glTdW" type="number" min="15" max="110" step="0.5" value="' + esc(displayRowW) + '" oninput="glTagDesignerSetRowWidth(this.value)"><button type="button" onclick="glTagDesignerNudgeRowW(1)">+</button></div></label>'
+    + '<label class="gl-td-f"><span id="glTdWLbl">' + widthLabel + '</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'widthMm\',-1,true)">−</button><input id="glTdW" type="number" min="12" max="100" step="0.5" value="' + esc(d.widthMm) + '" oninput="glTagDesignerUpdate(\'widthMm\',this.value,true)"><button type="button" onclick="glTagDesignerNudge(\'widthMm\',1,true)">+</button></div></label>'
     + '<label class="gl-td-f"><span id="glTdHLbl">' + heightLabel + '</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'heightMm\',-1,true)">−</button><input id="glTdH" type="number" min="10" max="100" step="0.5" value="' + esc(d.heightMm) + '" oninput="glTagDesignerUpdate(\'heightMm\',this.value,true)"><button type="button" onclick="glTagDesignerNudge(\'heightMm\',1,true)">+</button></div></label>'
     + '<label class="gl-td-f"><span>Roll Width (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'rollWidthMm\',-1)">−</button><input id="glTdRollW" type="number" min="20" max="110" step="1" value="' + esc(rollW) + '" oninput="glTagDesignerUpdate(\'rollWidthMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'rollWidthMm\',1)">+</button></div></label>'
+    + '</div>'
+    + '<div id="glTdTotalRowWrap" style="display:' + (cols > 1 ? 'flex' : 'none') + ';align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin:-2px 0 6px;padding:4px 8px;border-radius:7px;background:rgba(212,175,55,.12);border:1px solid rgba(180,140,40,.28)">'
+    + '<span style="font-size:10.4px;font-weight:800;color:#6c5215">↔ Row W (mm)</span>'
+    + '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">'
+    + '<div class="gl-td-nudge" style="width:104px"><button type="button" onclick="glTagDesignerNudgeRowW(-1)">−</button><input id="glTdTotalRowW" type="number" min="20" max="110" step="0.5" value="' + esc(displayRowW) + '" oninput="glTagDesignerSetRowWidth(this.value)"><button type="button" onclick="glTagDesignerNudgeRowW(1)">+</button></div>'
+    + '<span id="glTdSplitHint" style="font-size:10.1px;font-weight:750;color:#0f4c32;white-space:nowrap">÷ ' + cols + ' = ' + esc(slotW) + 'mm</span>'
+    + '<button type="button" id="glTdRotSlotBtn" class="gl-td-pill ' + (rotSlot ? 'is-on' : '') + '" onclick="glTagDesignerToggleSlotRotate(this)" title="Rotate each 50×25 tag 90° sideways into 25×50 slots so 2 tags fit cleanly inside a 58mm roll">↻ 90° Fit</button>'
+    + '</div>'
     + '</div>'
     + '<div id="glTdRollNote" style="display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;font-size:10.4px;font-weight:750;margin:-2px 0 6px;padding:4px 7px;border-radius:7px;background:rgba(15,76,50,.08);color:#0f4c32">'
     + '<span id="glTdRollNoteTxt">📏 Row: <b>' + totalRollW + '×' + esc(d.heightMm) + 'mm</b> / ' + rollW + 'mm</span>'
@@ -1493,17 +1503,58 @@ window.glTagDesignerScanBluetooth = async function () {
 window.glTagDesignerGetDisplayRowW = function (d) {
   const cols = [1, 2, 3].includes(Number(d?.columns)) ? Number(d.columns) : 1;
   const gap = cols > 1 ? Number(d?.columnGapMm ?? 2) : 0;
-  return cols > 1 ? Number((Number(d?.widthMm || 24) * cols + gap * (cols - 1)).toFixed(1)) : Number(d?.widthMm || 50);
+  const rotSlot = cols > 1 && !!d?.rotateEachTag90;
+  const slotW = rotSlot ? Number(d?.heightMm || 25) : Number(d?.widthMm || 25);
+  return cols > 1 ? Number((slotW * cols + gap * (cols - 1)).toFixed(1)) : Number(d?.widthMm || 50);
+};
+window.glTagDesignerSyncDimInputs = function (d, skipId) {
+  const cols = [1, 2, 3].includes(Number(d?.columns)) ? Number(d.columns) : 1;
+  const rotSlot = cols > 1 && !!d?.rotateEachTag90;
+  const slotW = rotSlot ? Number(d?.heightMm || 25) : Number(d?.widthMm || 25);
+  const wEl = document.getElementById('glTdW');
+  if (wEl && skipId !== 'glTdW' && document.activeElement !== wEl) wEl.value = d.widthMm;
+  const hEl = document.getElementById('glTdH');
+  if (hEl && skipId !== 'glTdH' && document.activeElement !== hEl) hEl.value = d.heightMm;
+  const rEl = document.getElementById('glTdRollW');
+  if (rEl && skipId !== 'glTdRollW' && document.activeElement !== rEl) rEl.value = d.rollWidthMm || 58;
+  const wl = document.getElementById('glTdWLbl');
+  if (wl) wl.textContent = cols > 1 ? 'Each Tag W (mm)' : 'Tag Width (mm)';
+  const hl = document.getElementById('glTdHLbl');
+  if (hl) hl.textContent = 'Tag Height (mm)';
+  const trWrap = document.getElementById('glTdTotalRowWrap');
+  if (trWrap) trWrap.style.display = cols > 1 ? 'flex' : 'none';
+  const trEl = document.getElementById('glTdTotalRowW');
+  if (trEl && skipId !== 'glTdTotalRowW' && document.activeElement !== trEl) trEl.value = window.glTagDesignerGetDisplayRowW(d);
+  const sh = document.getElementById('glTdSplitHint');
+  if (sh) sh.textContent = rotSlot ? ('÷ ' + cols + ' = ' + slotW + 'w×' + d.widthMm + 'h') : ('÷ ' + cols + ' = ' + slotW + 'mm');
+  const rb = document.getElementById('glTdRotSlotBtn');
+  if (rb) rb.classList.toggle('is-on', rotSlot);
+  document.querySelectorAll('[data-pill-group="rollWidthMm"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', Number(b.dataset.rw) === Math.round(Number(d.rollWidthMm || 58))));
+};
+window.glTagDesignerToggleSlotRotate = function (btnEl) {
+  const d = window._glTagDesignerDraft || {};
+  if ((Number(d.columns) || 1) <= 1) return;
+  d.rotateEachTag90 = !d.rotateEachTag90;
+  d.preset = (Number(d.columns) === 2 && Math.abs(Number(d.widthMm) - 50) < 0.2 && Number(d.heightMm) === 25 && d.rotateEachTag90) ? '50x25_2up_58' : 'custom';
+  d.savedProfileName = '';
+  window._glTagDesignerDraft = d;
+  if (btnEl) btnEl.classList.toggle('is-on', !!d.rotateEachTag90);
+  const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = d.preset;
+  window.glTagDesignerSyncDimInputs(d);
+  window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerSetRowWidth = function (rowVal) {
   const d = window._glTagDesignerDraft || {};
   const cols = [1, 2, 3].includes(Number(d.columns)) ? Number(d.columns) : 1;
   const gap = cols > 1 ? Number(d.columnGapMm ?? 2) : 0;
+  const rotSlot = cols > 1 && !!d.rotateEachTag90;
   const prevPortrait = Number(d.heightMm || 25) > Number(d.widthMm || 50) * 1.15;
   const totalW = Math.max(15, Math.min(110, Number(rowVal) || 50));
-  d.widthMm = cols > 1
+  const eachSlot = cols > 1
     ? Math.max(12, Math.min(100, Math.round(((totalW - gap * (cols - 1)) / cols) * 10) / 10))
     : Math.max(12, Math.min(100, totalW));
+  if (rotSlot) d.heightMm = eachSlot;
+  else d.widthMm = eachSlot;
   const nextPortrait = Number(d.heightMm || 25) > Number(d.widthMm || 50) * 1.15;
   if (d.freeLayout && prevPortrait !== nextPortrait) {
     d.freeLayout = false;
@@ -1513,35 +1564,33 @@ window.glTagDesignerSetRowWidth = function (rowVal) {
   d.savedProfileName = '';
   window._glTagDesignerDraft = d;
   const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = 'custom';
+  window.glTagDesignerSyncDimInputs(d, 'glTdTotalRowW');
   window.glTagDesignerSyncFieldCheckboxes();
   window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerSwapWH = function () {
   const d = window._glTagDesignerDraft || {};
-  const cols = [1, 2, 3].includes(Number(d.columns)) ? Number(d.columns) : 1;
-  const curRowW = window.glTagDesignerGetDisplayRowW(d);
+  const curW = Number(d.widthMm) || 50;
   const curH = Number(d.heightMm) || 25;
-  d.heightMm = Math.max(10, Math.min(100, curRowW));
-  const gap = cols > 1 ? Number(d.columnGapMm ?? 2) : 0;
-  d.widthMm = cols > 1
-    ? Math.max(12, Math.min(100, Math.round(((curH - gap * (cols - 1)) / cols) * 10) / 10))
-    : Math.max(12, Math.min(100, curH));
+  // Always swap EACH tag's exact width <-> height (e.g. 50x25 <-> 25x50 on both 1/Row and 2/Row!)
+  d.widthMm = Math.max(12, Math.min(100, curH));
+  d.heightMm = Math.max(10, Math.min(100, curW));
+  d.rotateEachTag90 = false;
   d.freeLayout = false;
   d.elementLayout = {};
   d.preset = 'custom';
   d.savedProfileName = '';
   window._glTagDesignerDraft = d;
-  const wEl = document.getElementById('glTdW'); if (wEl) wEl.value = window.glTagDesignerGetDisplayRowW(d);
-  const hEl = document.getElementById('glTdH'); if (hEl) hEl.value = d.heightMm;
   const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = 'custom';
+  window.glTagDesignerSyncDimInputs(d);
   window.glTagDesignerSyncFieldCheckboxes();
   window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerNudgeRowW = function (delta) {
   const d = window._glTagDesignerDraft || {};
   const curRow = window.glTagDesignerGetDisplayRowW(d);
-  const nextRow = Math.max(15, Math.min(110, Number((curRow + delta).toFixed(1))));
-  const wEl = document.getElementById('glTdW'); if (wEl) wEl.value = nextRow;
+  const nextRow = Math.max(20, Math.min(110, Number((curRow + delta).toFixed(1))));
+  const trEl = document.getElementById('glTdTotalRowW'); if (trEl) trEl.value = nextRow;
   window.glTagDesignerSetRowWidth(nextRow);
 };
 window.glTagDesignerSetCols = function (n, btnEl) {
@@ -1553,44 +1602,73 @@ window.glTagDesignerSetCols = function (n, btnEl) {
   const mr = Number(d.marginRightMm ?? 0);
   const prevW = Number(d.widthMm) || 50;
   const prevH = Number(d.heightMm) || 25;
+  const prevPortrait = prevH > prevW * 1.15;
   const prevGap = prevCols > 1 ? Number(d.columnGapMm ?? 2) : 0;
   const nextGap = nextCols > 1 ? Number(d.columnGapMm ?? 2) : 0;
   const maxAvail = Math.max(15, rollW - ml - mr);
 
   if (prevCols !== nextCols) {
-    // Keep the user's Total Row Width intact and divide evenly across 1, 2, or 3 tags!
-    let rowSpan = prevCols > 1 ? (prevW * prevCols + prevGap * (prevCols - 1)) : prevW;
-    let targetH = prevH;
-    if (prevCols === 1 && nextCols > 1 && prevH >= prevW * 1.6 && prevH >= 32 && prevW <= 35) {
-      rowSpan = prevH;
-      targetH = prevW;
+    if (nextCols === 1) {
+      // Switching 2/Row or 3/Row -> 1/Row ALWAYS preserves ONE exact single tag (e.g. 50x25 sideways 2-up -> 50x25 single, 25x50 2-up -> 25x50 single)!
+      d.rotateEachTag90 = false;
+      d.widthMm = Math.max(12, Math.min(100, prevW));
+      d.heightMm = Math.max(10, Math.min(100, prevH));
+    } else if (prevCols === 1) {
+      // Switching 1/Row -> 2/Row or 3/Row:
+      // 1) If `nextCols` upright tags fit inside the roll (e.g. 25x50 on 58mm -> 52<=58, or 50x25 on 104mm -> 102<=104), KEEP upright exact size!
+      // 2) Else if rotating each wide tag 90° sideways fits inside the roll (e.g. 50x25 on 58mm -> 2×25+2=52<=58!), turn ON rotateEachTag90 so BOTH 50×25 tags fit cleanly side-by-side inside 58mm!
+      // 3) Else evenly split `prevW` across `nextCols`.
+      const fitUpright = (prevW * nextCols + nextGap * (nextCols - 1)) <= maxAvail + 0.1;
+      const fitSideways = (prevW > prevH * 1.15) && ((prevH * nextCols + nextGap * (nextCols - 1)) <= maxAvail + 0.1);
+      if (fitUpright) {
+        d.rotateEachTag90 = false;
+        d.widthMm = Math.max(12, Math.min(100, prevW));
+      } else if (fitSideways) {
+        d.rotateEachTag90 = true;
+        d.widthMm = Math.max(12, Math.min(100, prevW));
+      } else {
+        d.rotateEachTag90 = false;
+        d.widthMm = Math.max(12, Math.min(100, Math.round(((prevW - nextGap * (nextCols - 1)) / nextCols) * 10) / 10));
+      }
+      d.heightMm = Math.max(10, Math.min(100, prevH));
+    } else {
+      // Switching 2/Row <-> 3/Row: keep the same Total Row Width and re-divide evenly
+      const prevSlotW = d.rotateEachTag90 ? prevH : prevW;
+      const rowSpan = prevSlotW * prevCols + prevGap * (prevCols - 1);
+      d.rotateEachTag90 = false;
+      d.widthMm = Math.max(12, Math.min(100, Math.round(((rowSpan - nextGap * (nextCols - 1)) / nextCols) * 10) / 10));
+      d.heightMm = Math.max(10, Math.min(100, prevH));
     }
-    const clampedRow = Math.min(maxAvail, Math.max(15, rowSpan));
-    d.widthMm = nextCols > 1
-      ? Math.max(12, Math.round(((clampedRow - nextGap * (nextCols - 1)) / nextCols) * 10) / 10)
-      : Math.max(12, Math.min(100, Math.round(clampedRow * 10) / 10));
-    d.heightMm = Math.max(10, Math.min(100, targetH));
-    d.preset = (nextCols === 2 && Math.abs(d.widthMm - 25) < 0.2 && d.heightMm === 15) ? '25x15_2up' : 'custom';
+    const nextPortrait = Number(d.heightMm || 25) > Number(d.widthMm || 50) * 1.15;
+    if (d.freeLayout && prevPortrait !== nextPortrait) {
+      d.freeLayout = false;
+      d.elementLayout = {};
+    }
+    d.preset = (nextCols === 2 && Math.abs(d.widthMm - 50) < 0.2 && d.heightMm === 25 && d.rotateEachTag90) ? '50x25_2up_58'
+      : (nextCols === 2 && Math.abs(d.widthMm - 25) < 0.2 && d.heightMm === 50 && !d.rotateEachTag90) ? '25x50_2up'
+      : (nextCols === 2 && Math.abs(d.widthMm - 25) < 0.2 && d.heightMm === 15) ? '25x15_2up'
+      : (nextCols === 2 && Math.abs(d.widthMm - 50) < 0.2 && d.heightMm === 25 && !d.rotateEachTag90) ? '50x25_2up'
+      : (nextCols === 1 && Math.abs(d.widthMm - 50) < 0.2 && d.heightMm === 25) ? '50x25'
+      : (nextCols === 1 && Math.abs(d.widthMm - 25) < 0.2 && d.heightMm === 50) ? '25x50'
+      : 'custom';
+    d.savedProfileName = '';
   }
   d.columns = nextCols;
   if (d.columns > 1 && d.codeType === 'none') d.codeType = 'qr';
   window._glTagDesignerDraft = d;
   document.querySelectorAll('[data-pill-group="columns"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', Number(b.dataset.cols) === d.columns));
-  const wEl = document.getElementById('glTdW'); if (wEl) wEl.value = window.glTagDesignerGetDisplayRowW(d);
-  const hEl = document.getElementById('glTdH'); if (hEl) hEl.value = d.heightMm;
-  const wl = document.getElementById('glTdWLbl'); if (wl) wl.textContent = d.columns > 1 ? ('Row W (mm) ÷' + d.columns) : 'Tag Width (mm)';
-  const hl = document.getElementById('glTdHLbl'); if (hl) hl.textContent = 'Row Height (mm)';
+  window.glTagDesignerSyncDimInputs(d);
   const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = d.preset || 'custom';
   const sfWrap = document.getElementById('glTdSingleFillWrap'); if (sfWrap) sfWrap.style.display = d.columns > 1 ? 'block' : 'none';
   const sfLbl = document.getElementById('glTdSingleFillLbl'); if (sfLbl) sfLbl.textContent = 'Single tag fills ' + d.columns + ' copies side-by-side';
+  window.glTagDesignerSyncFieldCheckboxes();
   window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerSetRollWidth = function (rw) {
   const d = window._glTagDesignerDraft || {};
   d.rollWidthMm = Math.max(20, Math.min(110, Number(rw) || 58));
   window._glTagDesignerDraft = d;
-  document.querySelectorAll('[data-pill-group="rollWidthMm"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', Number(b.dataset.rw) === Math.round(d.rollWidthMm)));
-  const rEl = document.getElementById('glTdRollW'); if (rEl) rEl.value = d.rollWidthMm;
+  window.glTagDesignerSyncDimInputs(d);
   window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerAutoFitRoll = function () {
@@ -1600,12 +1678,21 @@ window.glTagDesignerAutoFitRoll = function () {
   const ml = Math.max(0, Number(d.marginLeftMm ?? 0));
   const mr = Math.max(0, Number(d.marginRightMm ?? 0));
   const gap = cols > 1 ? Math.max(0, Number(d.columnGapMm ?? 2)) : 0;
-  const fitSingle = Math.max(15, Math.min(100, Math.floor(((rollW - ml - mr - gap * (cols - 1)) / cols) * 2) / 2));
-  d.widthMm = fitSingle;
+  const prevPortrait = Number(d.heightMm || 25) > Number(d.widthMm || 50) * 1.15;
+  const fitSingle = Math.max(12, Math.min(100, Math.floor(((rollW - ml - mr - gap * (cols - 1)) / cols) * 2) / 2));
+  if (cols > 1 && d.rotateEachTag90) d.heightMm = fitSingle;
+  else d.widthMm = fitSingle;
+  const nextPortrait = Number(d.heightMm || 25) > Number(d.widthMm || 50) * 1.15;
+  if (d.freeLayout && prevPortrait !== nextPortrait) {
+    d.freeLayout = false;
+    d.elementLayout = {};
+  }
   d.preset = 'custom';
+  d.savedProfileName = '';
   window._glTagDesignerDraft = d;
-  const wEl = document.getElementById('glTdW'); if (wEl) wEl.value = window.glTagDesignerGetDisplayRowW(d);
+  window.glTagDesignerSyncDimInputs(d);
   const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = 'custom';
+  window.glTagDesignerSyncFieldCheckboxes();
   window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerPillSelect = function (key, val, btnEl) {
@@ -1626,14 +1713,24 @@ window.glTagDesignerPillToggle = function (key, btnEl) {
 };
 window.glTagDesignerNudge = function (key, delta, markCustom) {
   const d = window._glTagDesignerDraft || {};
+  const prevPortrait = Number(d.heightMm || 25) > Number(d.widthMm || 50) * 1.15;
   const defMap = { contentScale: 100, widthMm: 50, heightMm: 25, rollWidthMm: 58, marginLeftMm: 0, marginRightMm: 0, marginTopMm: 0, marginBottomMm: 0, columnGapMm: 2, copiesPerTag: 1, darkness: 10 };
-  const limMap = { contentScale: [60, 130], widthMm: [15, 100], heightMm: [10, 100], rollWidthMm: [20, 110], marginLeftMm: [0, 20], marginRightMm: [0, 20], marginTopMm: [0, 15], marginBottomMm: [0, 15], columnGapMm: [0, 15], copiesPerTag: [1, 10], darkness: [1, 15] };
+  const limMap = { contentScale: [60, 130], widthMm: [12, 100], heightMm: [10, 100], rollWidthMm: [20, 110], marginLeftMm: [0, 20], marginRightMm: [0, 20], marginTopMm: [0, 15], marginBottomMm: [0, 15], columnGapMm: [0, 15], copiesPerTag: [1, 10], darkness: [1, 15] };
   const cur = Number(d[key] ?? defMap[key] ?? 0);
   const [minV, maxV] = limMap[key] || [0, 100];
   const next = Number(Math.max(minV, Math.min(maxV, cur + delta)).toFixed(1));
   d[key] = (key === 'copiesPerTag' || key === 'darkness') ? Math.round(next) : next;
+  if (key === 'widthMm' || key === 'heightMm') {
+    const nextPortrait = Number(d.heightMm || 25) > Number(d.widthMm || 50) * 1.15;
+    if (d.freeLayout && prevPortrait !== nextPortrait) {
+      d.freeLayout = false;
+      d.elementLayout = {};
+      window.glTagDesignerSyncFieldCheckboxes();
+    }
+  }
   if (markCustom) {
     d.preset = 'custom';
+    d.savedProfileName = '';
     const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = 'custom';
   }
   window._glTagDesignerDraft = d;
@@ -1648,8 +1745,8 @@ window.glTagDesignerNudge = function (key, delta, markCustom) {
   } else if (idMap[key]) {
     const el = document.getElementById(idMap[key]); if (el) el.value = d[key];
   }
-  if (key === 'rollWidthMm') {
-    document.querySelectorAll('[data-pill-group="rollWidthMm"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', Number(b.dataset.rw) === Math.round(next)));
+  if (['widthMm', 'heightMm', 'columnGapMm', 'rollWidthMm'].includes(key)) {
+    window.glTagDesignerSyncDimInputs(d);
   }
   window.glTagDesignerRenderPreview();
 };
@@ -2178,12 +2275,18 @@ window.glBindTagCanvasDrag = function (canvasEl) {
       y: ((ev.clientY - r.top) / Math.max(1, r.height)) * canvasEl.height
     };
   };
-  const toLocalStickerX = (xCanvas, meta) => {
+  const toLocalStickerXY = (pt, meta) => {
     const leftPx = Number(meta.leftPx) || 0;
     const singleW = Math.max(1, Number(meta.singleW) || canvasEl.width);
     const step = singleW + (Number(meta.gapPx) || 0);
-    const shifted = Math.max(0, xCanvas - leftPx);
-    return Math.min(singleW, shifted % Math.max(1, step));
+    const shifted = Math.max(0, pt.x - leftPx);
+    const slotX = Math.min(singleW, shifted % Math.max(1, step));
+    const slotY = Math.max(0, pt.y - (Number(meta.topPx) || 0));
+    if (meta.rotateEachTag90) {
+      const dotH = Math.max(1, Number(meta.dotH) || singleW);
+      return { x: slotY, y: Math.max(0, dotH - slotX) };
+    }
+    return { x: slotX, y: slotY };
   };
   canvasEl.addEventListener('pointerdown', (ev) => {
     const d = window._glTagDesignerDraft || {};
@@ -2193,9 +2296,8 @@ window.glBindTagCanvasDrag = function (canvasEl) {
     } else if (meta.dragUnlocked === false) {
       // Layout is locked: clicking selects element cleanly without accidentally moving it!
       const ptL = toCanvasCoords(ev);
-      const lx = toLocalStickerX(ptL.x, meta);
-      const ly = Math.max(0, ptL.y - (Number(meta.topPx) || 0));
-      const hitL = (meta.boxes || []).slice().reverse().find(b => lx >= b.x - 8 && lx <= b.x + b.w + 8 && ly >= b.y - 8 && ly <= b.y + b.h + 8);
+      const locL = toLocalStickerXY(ptL, meta);
+      const hitL = (meta.boxes || []).slice().reverse().find(b => locL.x >= b.x - 8 && locL.x <= b.x + b.w + 8 && locL.y >= b.y - 8 && locL.y <= b.y + b.h + 8);
       if (hitL) {
         window.glTagDesignerSetSelectedIds([hitL.id]);
         window.glTagDesignerRenderPreview();
@@ -2203,8 +2305,9 @@ window.glBindTagCanvasDrag = function (canvasEl) {
       return;
     }
     const pt = toCanvasCoords(ev);
-    const localX = toLocalStickerX(pt.x, meta);
-    const localY = Math.max(0, pt.y - (Number(meta.topPx) || 0));
+    const loc = toLocalStickerXY(pt, meta);
+    const localX = loc.x;
+    const localY = loc.y;
     const hit = (meta.boxes || []).slice().reverse().find(b => localX >= b.x - 8 && localX <= b.x + b.w + 8 && localY >= b.y - 8 && localY <= b.y + b.h + 8);
     if (!hit) return;
     let curIds = window.glTagDesignerGetSelectedIds();
@@ -2232,8 +2335,9 @@ window.glBindTagCanvasDrag = function (canvasEl) {
     const dotW = Math.max(1, meta.dotW || 400);
     const dotH = Math.max(1, meta.dotH || 200);
     const pt = toCanvasCoords(ev);
-    const localX = toLocalStickerX(pt.x, meta);
-    const localY = Math.max(0, pt.y - (Number(meta.topPx) || 0));
+    const loc = toLocalStickerXY(pt, meta);
+    const localX = loc.x;
+    const localY = loc.y;
     let dxPct = ((localX - dragging.startX) / dotW) * 100;
     let dyPct = ((localY - dragging.startY) / dotH) * 100;
 
@@ -2311,16 +2415,20 @@ window.glTagDesignerRenderPreview = function () {
     const ml = Number(draft.marginLeftMm ?? 0);
     const mr = Number(draft.marginRightMm ?? 0);
     const gap = cols > 1 ? Number(draft.columnGapMm ?? 2) : 0;
+    const rotSlot = !!(res.rotateEachTag90 || (cols > 1 && draft.rotateEachTag90));
     const parts = [];
     if (ml > 0) parts.push('L:' + ml + 'mm');
-    parts.push(cols + '×' + draft.widthMm + 'mm');
+    parts.push(rotSlot ? (cols + '×(' + draft.widthMm + '×' + draft.heightMm + ' ↻90°)') : (cols + '×' + draft.widthMm + 'mm'));
     if (cols > 1 && gap > 0) parts.push('Gap:' + gap + 'mm');
     if (mr > 0) parts.push('R:' + mr + 'mm');
     rollNote.style.background = fitsRoll ? 'rgba(15,76,50,.08)' : 'rgba(220,38,38,.1)';
     rollNote.style.color = fitsRoll ? '#0f4c32' : '#b91c1c';
+    const suggestRoll = !fitsRoll ? (res.totalWMm <= 80 ? 80 : (res.totalWMm <= 104 ? 104 : 0)) : 0;
     rollNote.innerHTML = '<span id="glTdRollNoteTxt">📏 ' + parts.join(' + ') + ' = <b>' + res.totalWMm + '×' + res.totalHMm + ' mm</b> / ' + rollW + 'mm '
       + (fitsRoll ? '✓' : '⚠') + '</span>'
-      + '<span style="display:inline-flex;gap:3px"><button type="button" class="gl-td-pill" onclick="glTagDesignerSwapWH()" title="Swap Width & Height (Horizontal <-> Vertical)">⇄ Swap W/H</button>'
+      + '<span style="display:inline-flex;gap:3px;flex-wrap:wrap">'
+      + (suggestRoll ? ('<button type="button" class="gl-td-pill is-on" onclick="glTagDesignerSetRollWidth(' + suggestRoll + ')" title="Switch paper roll width to ' + suggestRoll + 'mm">→ ' + suggestRoll + 'mm</button>') : '')
+      + '<button type="button" class="gl-td-pill" onclick="glTagDesignerSwapWH()" title="Swap Each Tag Width & Height (Horizontal <-> Vertical)">⇄ Swap W/H</button>'
       + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoFitRoll()">⚡ Auto-Fit</button></span>';
   }
   const elSel = document.getElementById('glTdFreeElSel');
@@ -2404,6 +2512,7 @@ window.glTagDesignerPresetChanged = function (preset) {
   const presets = window.goldleafDirectPrint?.TAG_LABEL_PRESETS || [];
   const pObj = presets.find(x => x.id === preset);
   const d = window._glTagDesignerDraft || {};
+  const prevPortrait = Number(d.heightMm || 25) > Number(d.widthMm || 50) * 1.15;
   d.preset = preset;
   d.savedProfileName = '';
   if (pObj) {
@@ -2411,17 +2520,23 @@ window.glTagDesignerPresetChanged = function (preset) {
     d.heightMm = pObj.h;
     d.columns = pObj.columns || 1;
     d.columnGapMm = pObj.colGap ?? 2;
+    d.rotateEachTag90 = !!pObj.rotateEachTag90;
+    if (pObj.rollW) d.rollWidthMm = pObj.rollW;
     d.layout = pObj.layout === 'dumbbell' ? 'dumbbell' : 'auto';
+  }
+  const nextPortrait = Number(d.heightMm || 25) > Number(d.widthMm || 50) * 1.15;
+  if (d.freeLayout && prevPortrait !== nextPortrait) {
+    d.freeLayout = false;
+    d.elementLayout = {};
   }
   window._glTagDesignerDraft = d;
   document.querySelectorAll('[data-pill-group="columns"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', Number(b.dataset.cols) === (d.columns || 1)));
-  const wEl = document.getElementById('glTdW'); if (wEl) wEl.value = window.glTagDesignerGetDisplayRowW(d);
-  const hEl = document.getElementById('glTdH'); if (hEl) hEl.value = d.heightMm;
-  const wl = document.getElementById('glTdWLbl'); if (wl) wl.textContent = (d.columns || 1) > 1 ? ('Row W (mm) ÷' + d.columns) : 'Tag Width (mm)';
-  const hl = document.getElementById('glTdHLbl'); if (hl) hl.textContent = 'Row Height (mm)';
+  window.glTagDesignerSyncDimInputs(d);
   const gEl = document.getElementById('glTdColGap'); if (gEl) gEl.value = d.columnGapMm ?? 2;
   const lEl = document.getElementById('glTdLayout'); if (lEl) lEl.value = d.layout || 'auto';
   const sfWrap = document.getElementById('glTdSingleFillWrap'); if (sfWrap) sfWrap.style.display = (d.columns || 1) > 1 ? 'block' : 'none';
+  const sfLbl = document.getElementById('glTdSingleFillLbl'); if (sfLbl) sfLbl.textContent = 'Single tag fills ' + (d.columns || 1) + ' copies side-by-side';
+  window.glTagDesignerSyncFieldCheckboxes();
   window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerUpdate = function (key, val, markCustom) {
@@ -2444,10 +2559,11 @@ window.glTagDesignerUpdate = function (key, val, markCustom) {
   }
   if (markCustom) {
     d.preset = 'custom';
+    d.savedProfileName = '';
     const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = 'custom';
   }
-  if (key === 'rollWidthMm') {
-    document.querySelectorAll('[data-pill-group="rollWidthMm"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', Number(b.dataset.rw) === Math.round(d.rollWidthMm)));
+  if (['widthMm', 'heightMm', 'columnGapMm', 'rollWidthMm'].includes(key)) {
+    window.glTagDesignerSyncDimInputs(d, key === 'widthMm' ? 'glTdW' : (key === 'heightMm' ? 'glTdH' : (key === 'rollWidthMm' ? 'glTdRollW' : '')));
   }
   if (key === 'darkness') {
     d.darkness = Math.max(1, Math.min(15, Math.round(Number(d.darkness) || 10)));
@@ -2517,7 +2633,7 @@ window.glTagDesignerDeleteProfile = function (name) {
 };
 window.glTagDesignerReset = function () {
   window.goldleafDirectPrint?.saveTagLabelConfig?.({
-    preset: '50x25', savedProfileName: '', rollWidthMm: 58, widthMm: 50, heightMm: 25, columns: 1, columnGapMm: 2,
+    preset: '50x25', savedProfileName: '', rollWidthMm: 58, widthMm: 50, heightMm: 25, columns: 1, columnGapMm: 2, rotateEachTag90: false,
     marginLeftMm: 0, marginRightMm: 0, copiesPerTag: 1, startColOffset: 0, singleTagFillRow: false,
     layout: 'auto', protocol: 'auto', mediaType: 'gap', gapMm: 2, darkness: 10, rotation: 0,
     offsetXMm: 0, offsetYMm: 0, codeType: 'qr', codePos: 'left', codeScale: 100,

@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.42';
-  const CURRENT_BUILD = 'goldleaf-shell-v2592';
+  const CURRENT_VERSION = '2.38.43';
+  const CURRENT_BUILD = 'goldleaf-shell-v2593';
   const CURRENT_DATE = '06 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.42';
 
@@ -59,9 +59,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.42',
+      version: '2.38.43',
       date: '06 Dec 2026',
       tag: 'Current',
+      category: '58mm 2-Tag (50×25 Sideways 90° & 25×50) Tag Designer',
+      title: '50×25 mm 2-Up Sideways 90° on 58mm Roll (2×25×50 = 52×50mm), Independent Each Tag W / Row W Split & Clean 1/Row ↔ 2/Row Switching',
+      notes: [
+        'Added automatic 90° Per-Tag Sideways Slot Fit (↻ 90° Fit) and dedicated 50 × 25 mm · 2 Tags Sideways 90° (2/row · 58mm roll) + 25 × 50 mm · 2 Tags Vertical Upright (2/row · 58mm roll) presets so two full 50×25mm labels fit cleanly side-by-side inside a 58mm roll (2×25mm + 2mm gap = 52×50mm ✓).',
+        'Separated Each Tag W (mm) from live 2-way synced Total Row W (mm) on 2/Row & 3/Row so entering 25×50 or 50×25 never shrinks to 12mm or silently swaps height, and switching 2/Row -> 1/Row always preserves one exact single tag (e.g. 50×25mm or 25×50mm).',
+        'Fixed preset roll-width auto-selection (58mm/80mm/104mm), 1-click → Roll Width suggestion on overflow, and per-tag Swap W/H on both 1/Row and 2/Row.'
+      ]
+    },
+    {
+      version: '2.38.42',
+      date: '06 Dec 2026',
+      tag: 'Previous',
       category: 'Android APK v7 (Mic + Gallery) & Tag Orientation',
       title: 'Android APK v7 (Microphone + Gallery QR Upload + Runtime Permissions), Call Auto-End Timer & 25x50mm Portrait Auto-Align',
       notes: [
