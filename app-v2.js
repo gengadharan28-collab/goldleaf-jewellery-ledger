@@ -437,6 +437,8 @@ function v2MergeCloudLedgers(remote,local,preferLocal=true){
   }
   const ratesA=merged.rates||{},ratesB=current.rates||{};merged.rates=Date.parse(ratesB.updatedAt||'')>Date.parse(ratesA.updatedAt||'')?Object.assign({},ratesA,ratesB):Object.assign({},ratesB,ratesA);
   const shopA=merged.shopRates||{},shopB=current.shopRates||{};merged.shopRates=Date.parse(shopB.updatedAt||'')>Date.parse(shopA.updatedAt||'')?Object.assign({},shopB):Object.assign({},shopA);
+  if(preferLocal&&Array.isArray(current.oldGoldTypes)&&current.oldGoldTypes.length)merged.oldGoldTypes=current.oldGoldTypes;
+  if(preferLocal&&Array.isArray(current.shopRoles)&&current.shopRoles.length)merged.shopRoles=current.shopRoles;
   const history=new Map();for(const item of [...(merged.rateHistory||[]),...(current.rateHistory||[])])history.set(item.id||JSON.stringify(item),item);merged.rateHistory=[...history.values()].sort((a,b)=>String(b.createdAt||b.rates?.updatedAt||(b.date+' '+b.time)).localeCompare(String(a.createdAt||a.rates?.updatedAt||(a.date+' '+a.time)))).slice(0,100);
   merged.cloud=Object.assign({},merged.cloud||{},current.cloud||{});return merged;
 }
@@ -494,19 +496,33 @@ async function v2CheckCloudForChanges(){
   }
 }
 
-// Supabase Realtime subscription for instant cross-device updates (Mobile <-> Laptop)
-window.setupGoldleafRealtimeSync = function(){
-  if(!client || !goldleafContext?.shop_id || window.goldleafRealtimeActive) return;
-  window.goldleafRealtimeActive = true;
+// Supabase Realtime subscription for instant cross-device updates (strictly scoped per shop_id!)
+window.teardownGoldleafRealtimeSync = function(){
   try {
-    client.channel('public:goldleaf_shop_ledgers:' + goldleafContext.shop_id)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'goldleaf_shop_ledgers', filter: 'shop_id=eq.' + goldleafContext.shop_id }, payload => {
-        if(!v2CloudBusy && localStorage.getItem(V2_CLOUD_PENDING_KEY) !== '1'){
+    if(client && window._glRealtimeChannel && typeof client.removeChannel === 'function'){
+      client.removeChannel(window._glRealtimeChannel);
+    }
+  } catch(_){}
+  window._glRealtimeChannel = null;
+  window.goldleafRealtimeActive = false;
+  window.goldleafRealtimeShopId = '';
+};
+window.setupGoldleafRealtimeSync = function(){
+  const shopId = goldleafContext?.shop_id;
+  if(!client || !shopId) return;
+  if(window.goldleafRealtimeActive && window.goldleafRealtimeShopId === shopId) return;
+  if(window._glRealtimeChannel) window.teardownGoldleafRealtimeSync();
+  window.goldleafRealtimeActive = true;
+  window.goldleafRealtimeShopId = shopId;
+  try {
+    window._glRealtimeChannel = client.channel('public:goldleaf_shop_ledgers:' + shopId)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'goldleaf_shop_ledgers', filter: 'shop_id=eq.' + shopId }, payload => {
+        if(goldleafContext?.shop_id === shopId && !v2CloudBusy && localStorage.getItem(V2_CLOUD_PENDING_KEY) !== '1'){
           window.pullCloud();
         }
       })
       .subscribe();
-  } catch(e){}
+  } catch(e){ window.goldleafRealtimeActive = false; window.goldleafRealtimeShopId = ''; }
 };
 window.settingsView=(function(previous){return function(){const html=previous(),end=html.indexOf('</header>');if(end<0)return html;const status=session?'Signed in · '+esc(session.user.email):'Not signed in · data stays on this device';const syncPanel='<section class="panel v2-cloud-guide"><h2>Always sync and merge phone and laptop</h2><p><b>'+status+'</b></p><ol><li>Sign in to the same Goldleaf cloud account with the same email on both devices.</li><li>Phone and laptop records merge automatically on save; the other device refreshes while the app is open.</li><li>Updates are sent immediately when saved. The other active device checks about every 10 seconds; reopen the app to sync when a device was closed.</li></ol><p class="hint">Sync and merge combines records from this device and the cloud. Existing cloud records are kept; no device copy is used to replace the other.</p>'+(session?'':'<button class="primary" type="button" onclick="document.getElementById(\'auth\')?.classList.remove(\'hidden\')">Sign in to cloud</button>')+'</section>';return html.slice(0,end+9)+syncPanel+html.slice(end+9)}})(window.settingsView);
 window.addEventListener('online',()=>{if(session)v2CheckCloudForChanges()});window.addEventListener('focus',()=>{if(session)v2CheckCloudForChanges()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&session)v2CheckCloudForChanges()});

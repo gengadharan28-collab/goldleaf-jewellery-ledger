@@ -23,30 +23,40 @@
     const shopName = String(cfg?.shopName || (typeof goldleafContext !== 'undefined' ? goldleafContext?.shop_name : window.goldleafContext?.shop_name) || '').toLowerCase();
     return /sri\s*renug?a|renuka/i.test(shopName);
   }
+  function getActiveShopScope() {
+    return (typeof goldleafContext !== 'undefined' ? goldleafContext?.shop_id : window.goldleafContext?.shop_id) || 'default';
+  }
   function getDeviceStationPref() {
-    try { return localStorage.getItem(DEVICE_STATION_KEY) || 'auto'; } catch (_) { return 'auto'; }
+    try {
+      const scoped = localStorage.getItem(DEVICE_STATION_KEY + ':' + getActiveShopScope());
+      if (scoped !== null) return scoped || 'auto';
+      return localStorage.getItem(DEVICE_STATION_KEY) || 'auto';
+    } catch (_) { return 'auto'; }
   }
   function setDeviceStationPref(val) {
-    try { localStorage.setItem(DEVICE_STATION_KEY, val); } catch (_) {}
+    try { localStorage.setItem(DEVICE_STATION_KEY + ':' + getActiveShopScope(), val); } catch (_) {}
   }
 
   // Cross-tab deduplication so multiple open browser tabs on the same laptop NEVER print the same job.id twice
+  function claimedJobsScopeKey() {
+    return CLAIMED_JOBS_KEY + ':' + getActiveShopScope();
+  }
   function hasClaimedJobLocally(jobId) {
     try {
-      const map = JSON.parse(localStorage.getItem(CLAIMED_JOBS_KEY) || '{}') || {};
+      const map = JSON.parse(localStorage.getItem(claimedJobsScopeKey()) || '{}') || {};
       return !!map[jobId];
     } catch (_) { return false; }
   }
   function markJobClaimedLocally(jobId) {
     try {
       const now = Date.now();
-      const map = JSON.parse(localStorage.getItem(CLAIMED_JOBS_KEY) || '{}') || {};
+      const map = JSON.parse(localStorage.getItem(claimedJobsScopeKey()) || '{}') || {};
       map[jobId] = now;
       // Prune entries older than 10 minutes
       for (const k of Object.keys(map)) {
         if (now - Number(map[k] || 0) > 600000) delete map[k];
       }
-      localStorage.setItem(CLAIMED_JOBS_KEY, JSON.stringify(map));
+      localStorage.setItem(claimedJobsScopeKey(), JSON.stringify(map));
     } catch (_) {}
   }
 
@@ -60,21 +70,22 @@
     } catch (_) { return false; } finally { clearTimeout(timer); }
   }
 
-  async function helperPrinterStatus(printerName, fresh = false) {
+  async function helperPrinterStatus(printerName, fresh = false, channelHint = '') {
     if (isMobileDevice()) {
       return { helperUp: false, online: false, offline: true, isLan: false, lanSupport: false, connectionType: 'Mobile', port: '', jobCount: 0, warning: '', legacyHelper: false };
     }
-    const target = String(printerName || 'CITIZEN CT-D150').trim() || 'CITIZEN CT-D150';
+    const target = String(printerName || '').trim();
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), fresh ? 4500 : 3200);
     try {
-      const url = HELPER + '/status?printer=' + encodeURIComponent(target) + (fresh ? '&fresh=1' : '');
+      const url = HELPER + '/status?printer=' + encodeURIComponent(target) + (fresh ? '&fresh=1' : '') + (channelHint ? '&channel=' + encodeURIComponent(channelHint) : '');
       const res = await fetch(url, { cache: 'no-store', signal: ctl.signal });
       if (res.ok) {
         const d = await res.json().catch(() => null);
         if (d && d.ok !== false) {
           return {
             helperUp: true,
+            printer: d.printer || target,
             found: d.found !== false,
             isLan: !!d.isLan,
             lanIp: d.lanIp || '',
@@ -176,7 +187,10 @@
   }
   function resolveThermalSettings(cfg, mode, template, model) {
     const isRenuga = isSriRenugaShop(cfg);
-    const widthMm = (template === 'thermal-58' || template === 'thermal-estimate-58' || cfg?.thermalSize === '2inch') ? 58 : 80;
+    const tplStr = String(template || '');
+    const explicit58 = tplStr === 'thermal-58' || tplStr === 'thermal-estimate-58';
+    const explicit80 = tplStr === 'thermal-80' || tplStr === 'thermal-estimate-80' || tplStr === 'thermal-estimate-grid-80';
+    const widthMm = explicit58 ? 58 : (explicit80 ? 80 : (cfg?.thermalSize === '2inch' ? 58 : 80));
     const defaultPrinter = isRenuga ? 'CITIZEN CT-D150' : '';
     let printerName = String(cfg?.thermalPrinterName || defaultPrinter || '').trim() || (isRenuga ? 'CITIZEN CT-D150' : '');
     // Respect Admin's per-printer Online Toggle & Document Assignment (printerRoutes)
@@ -230,14 +244,21 @@
 
   async function renderReceiptCanvas(model, mode, template, widthMm = 80) {
     if (!(await ensureRasterizer())) throw new Error('Receipt renderer unavailable');
-    const cfg = pdfConfig(mode);
+    const rawCfg = pdfConfig(mode);
+    const is58 = widthMm === 58 || String(template || '').includes('58');
+    const sharpEstimate = mode === 'retail' && (model?.kind === 'estimate' || String(model?.title || '').toUpperCase().includes('ESTIMAT') || String(model?.title || '').toUpperCase().includes('QUOTATION') || String(template || '').startsWith('thermal-estimate-'));
+    // Locked Option A Quotation/Estimation format: ALWAYS match 👁️ Eye Icon Modal View & Format Designer 1:1 across USB, Bluetooth, LAN & Cloud Print!
+    const effTemplate = sharpEstimate ? (is58 ? 'thermal-estimate-58' : 'thermal-estimate-80') : template;
+    const cfg = sharpEstimate ? Object.assign({}, rawCfg, { estimateTemplate: effTemplate }) : rawCfg;
     const billDark = Math.max(1, Math.min(15, Math.round(Number(cfg?.billDesign?.printDarkness ?? 10) || 10)));
+    const fontScale = Math.max(75, Math.min(125, Number(cfg?.billDesign?.fontScale) || 100)) / 100;
     const thermalStrokePx = billDark <= 6 ? '0px' : (billDark <= 10 ? (0.06 + (billDark - 6) * 0.025).toFixed(2) + 'px' : (0.16 + (billDark - 10) * 0.065).toFixed(2) + 'px');
     const thermalExtraWt = billDark >= 13 ? 'font-weight:600!important;' : '';
-    // Exact native Citizen 203-DPI print-head pixel width at scale:2 (272px*2 = 544 dots for 80mm, 184px*2 = 368 dots for 58mm)
-    // Eliminates fractional resampling blur across Desktop Chrome, Mobile Chrome & Android APK!
-    const cssW = widthMm === 58 ? 184 : 272;
-    const sharpEstimate = mode === 'retail' && (model.kind === 'estimate' || template.startsWith('thermal-estimate-'));
+    // Exact native 203-DPI print-head dot width: 544 dots (68mm on 80mm roll) / 368 dots (46mm on 58mm roll).
+    // Option A Estimates render at exact 348px Modal View geometry scaled directly by html2canvas to 544 dots -> ZERO column overlap on GROSS|LESS|NET|WST|RATE|MC!
+    const targetDots = is58 ? 368 : 544;
+    const cssW = sharpEstimate ? (is58 ? 248 : 348) : (is58 ? 184 : 272);
+    const renderScale = targetDots / cssW;
     const frame = document.createElement('iframe');
     frame.setAttribute('aria-hidden', 'true');
     frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + cssW + 'px;height:10px;border:0;visibility:hidden;pointer-events:none;';
@@ -260,8 +281,10 @@
       + '.grid80-meta,.grid80-plain-item,.grid80-sec-label,.est-plain-item,.est-plain-section{border-color:#000!important;border-width:1.3px!important}'
       + (sharpEstimate
         ? '.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-lbl,.thermal-col-val,.thermal-col-sub,.thermal-item-amt-bottom,.thermal-row,.thermal-rate-row,.thermal-bold,.thermal-total-highlight,.thermal-footer-text{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:' + (billDark >= 13 ? '600' : '400') + '!important;-webkit-text-stroke:' + thermalStrokePx + ' #000!important;text-shadow:none!important;text-rendering:geometricPrecision!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}'
+          + (Math.abs(fontScale - 1) > 0.01 ? '.pdf-thermal-estimate-80 .pdf-thermal-80,.pdf-thermal-estimate-58 .pdf-thermal-58{font-size:' + (13.5 * fontScale).toFixed(1) + 'px!important}.thermal-col-lbl,.thermal-col-val{font-size:' + (13 * fontScale).toFixed(1) + 'px!important}.thermal-col-sub{font-size:' + (11.5 * fontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom{font-size:' + (14 * fontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom .thermal-right,.thermal-row .thermal-right,.thermal-item-main .thermal-right{font-size:' + (14.5 * fontScale).toFixed(1) + 'px!important}.thermal-rate-row,.thermal-rate-row span,.thermal-rate-row .thermal-right{font-size:' + (12.5 * fontScale).toFixed(1) + 'px!important}' : '')
+          + (is58 ? '.thermal-col-lbl,.thermal-col-val{font-size:' + (10.2 * fontScale).toFixed(1) + 'px!important}.thermal-col-sub{font-size:' + (9.2 * fontScale).toFixed(1) + 'px!important}.thermal-rate-row,.thermal-rate-row span,.thermal-rate-row .thermal-right{font-size:' + (10.5 * fontScale).toFixed(1) + 'px!important}' : '')
         : '.gl-pdf b,.gl-pdf strong,.thermal-title,.thermal-doc-title,.thermal-bold,.thermal-total-highlight{font-weight:700!important;-webkit-text-stroke:' + thermalStrokePx + ' #000!important}')
-      + '</style></head><body>' + pdfDocument(model, cfg, template) + '</body></html>');
+      + '</style></head><body>' + pdfDocument(model, cfg, effTemplate) + '</body></html>');
     doc.close();
     try {
       await Promise.race([doc.fonts?.ready || Promise.resolve(), sleep(1200)]);
@@ -272,7 +295,21 @@
       const receipt = doc.querySelector('.pdf-thermal-estimate-grid-80,.pdf-thermal-ticket,.gl-pdf-thermal,.gl-pdf') || doc.body;
       const receiptHeight = Math.max(receipt.getBoundingClientRect().height, receipt.scrollHeight);
       frame.style.height = Math.ceil(receiptHeight + 2) + 'px';
-      const canvas = await window.html2canvas(doc.body, { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, logging: false, width: cssW, height: Math.ceil(receiptHeight + 2) });
+      let canvas = await window.html2canvas(doc.body, { scale: renderScale, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, logging: false, width: cssW, height: Math.ceil(receiptHeight + 2) });
+      // Guarantee exact 544px (80mm) or 368px (58mm) native 203-DPI dot width before 1-bit sharpening
+      if (canvas.width !== targetDots) {
+        const exactH = Math.max(1, Math.round(canvas.height * (targetDots / Math.max(1, canvas.width))));
+        const exact = document.createElement('canvas');
+        exact.width = targetDots;
+        exact.height = exactH;
+        const ectx = exact.getContext('2d');
+        ectx.fillStyle = '#ffffff';
+        ectx.fillRect(0, 0, targetDots, exactH);
+        ectx.imageSmoothingEnabled = true;
+        ectx.imageSmoothingQuality = 'high';
+        ectx.drawImage(canvas, 0, 0, targetDots, exactH);
+        canvas = exact;
+      }
       sharpenThermalEstimate(canvas, billDark);
       return canvas;
     } finally {
@@ -650,7 +687,21 @@
     return { dotW, dotH, rowBytes, data };
   }
   function buildEscPosBytes(canvas, dotW, cut = true, darkness = 10) {
-    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(darkness, 185));
+    // Native 1:1 203-DPI centering (544 dots centered inside 576 dots for 80mm; 368 inside 384 for 58mm) -> ZERO stretch blur, 100% identical to USB & LAN!
+    let srcCanvas = canvas;
+    if (canvas && canvas.width > 0 && canvas.width <= dotW && canvas.width >= dotW - 48) {
+      const padL = Math.floor((dotW - canvas.width) / 2);
+      const centered = document.createElement('canvas');
+      centered.width = dotW;
+      centered.height = canvas.height;
+      const cctx = centered.getContext('2d');
+      cctx.fillStyle = '#ffffff';
+      cctx.fillRect(0, 0, dotW, canvas.height);
+      cctx.imageSmoothingEnabled = false;
+      cctx.drawImage(canvas, padL, 0);
+      srcCanvas = centered;
+    }
+    const { dotH, rowBytes, data } = canvasToMonoRows(srcCanvas, dotW, false, darknessToThreshold(darkness, 185));
     const header = new Uint8Array([0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, rowBytes & 0xFF, (rowBytes >> 8) & 0xFF, dotH & 0xFF, (dotH >> 8) & 0xFF]);
     const footer = new Uint8Array(cut ? [0x0A, 0x0A, 0x1D, 0x56, 0x42, 0x00] : [0x0A, 0x0A]);
     const out = new Uint8Array(header.length + data.length + footer.length);
@@ -947,21 +998,37 @@
     }
   }
 
+  function resolveActiveReceiptBtTarget(widthMm, explicitName, explicitPort) {
+    const pref = getDevicePrinterPref();
+    const sizeRoutes = pref?.sizeRoutes || {};
+    const szKey = widthMm <= 60 ? '58mm' : '80mm';
+    const altKey = widthMm <= 60 ? '80mm' : '58mm';
+    const receiptRoute = (explicitName && Object.values(sizeRoutes).find(r => r && r.channel === 'bluetooth' && r.printerName === explicitName))
+      || (sizeRoutes[szKey]?.channel === 'bluetooth' ? sizeRoutes[szKey] : null)
+      || (sizeRoutes[altKey]?.channel === 'bluetooth' ? sizeRoutes[altKey] : null)
+      || Object.entries(sizeRoutes).find(([k, r]) => k !== 'Tag' && r && r.channel === 'bluetooth')?.[1]
+      || null;
+    const name = explicitName || receiptRoute?.printerName || (_btDevice?.name) || pref?.printerName || '';
+    const port = explicitPort || receiptRoute?.port || pref?.port || '';
+    return { name, port };
+  }
   async function printOverBluetooth(canvas, widthMm = 80, explicitName = '', explicitPort = '') {
-    const tgt = resolveActiveBtTarget(explicitName, explicitPort);
-    const proto = resolveBtProtocol(tgt.name, tgt.protocol, false);
+    // 80mm / 58mm Receipt & Option A Quotation Bluetooth print ALWAYS uses receipt target & ESC/POS raster (never hijacked by Tag Label DeTong/TSPL config!)
+    const tgt = resolveActiveReceiptBtTarget(widthMm, explicitName, explicitPort);
+    const nm = String(tgt.name || '').toLowerCase();
+    const proto = /zebra|zd\d|zq\d|zpl/.test(nm) ? 'zpl' : (/bixolon|hprt|urovo|cpcl/.test(nm) ? 'cpcl' : 'escpos');
     const dotW = widthMm <= 60 ? 384 : 576;
     const wMm = widthMm <= 60 ? 50 : 72;
     const hMm = Math.max(25, Math.round((canvas.height / Math.max(1, canvas.width)) * wMm));
     const billDark = (typeof pdfConfig === 'function' ? pdfConfig('retail')?.billDesign?.printDarkness : 10) ?? 10;
     const bytes = proto === 'escpos'
       ? buildEscPosBytes(canvas, dotW, true, billDark)
-      : buildTagProtocolBytes(proto, canvas, wMm, hMm, Object.assign({}, getTagLabelConfig(), { darkness: billDark }), true);
+      : buildTagProtocolBytes(proto, canvas, wMm, hMm, { mediaType: 'continuous', darkness: billDark, postPrintMode: 'cut' }, true);
     const res = await sendBytesToBluetoothTarget(bytes, tgt.name, tgt.port);
     return !!res?.ok;
   }
 
-  async function sendToLocalHelper(printer, imageDataUrl, widthMm, driverProfile, forceReprint = false, requireOnline = true) {
+  async function sendToLocalHelper(printer, imageDataUrl, widthMm, driverProfile, forceReprint = false, requireOnline = true, channel = '') {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 12000);
     try {
@@ -973,6 +1040,7 @@
         body: JSON.stringify({
           printer: printer || '',
           driverProfile: driverProfile || 'auto',
+          channel: channel || '',
           imageDataUrl,
           widthMm: widthMm || 80,
           cut: true,
@@ -1000,7 +1068,7 @@
     }
     const { error } = await client.from('goldleaf_print_jobs').insert({
       shop_id: shopId,
-      printer: printerName || 'CITIZEN CT-D150',
+      printer: String(printerName || '').trim(),
       image_data_url: imageDataUrl,
       width_mm: widthMm || 80,
       status: 'pending'
@@ -2263,13 +2331,15 @@
     lastPrintAt = now;
 
     const devPref = getDevicePrinterPref();
-    if (devPref?.widthMm === 58 || devPref?.widthMm === 80) opts.widthMm = devPref.widthMm;
-    const jobSizeKey = (opts.widthMm === 58 || /58/.test(String(template || ''))) ? '58mm' : '80mm';
+    const tplStr = String(template || '');
+    const explicitTplWidth = /58/.test(tplStr) ? 58 : (/80/.test(tplStr) ? 80 : 0);
+    if (!explicitTplWidth && (devPref?.widthMm === 58 || devPref?.widthMm === 80)) opts.widthMm = devPref.widthMm;
+    const jobSizeKey = (opts.widthMm === 58 || /58/.test(tplStr)) ? '58mm' : '80mm';
     const sizeRoute = devPref?.sizeRoutes?.[jobSizeKey] || cfg?.printerSizeRoutes?.[jobSizeKey]
       || devPref?.sizeRoutes?.[jobSizeKey === '80mm' ? '58mm' : '80mm'] || cfg?.printerSizeRoutes?.[jobSizeKey === '80mm' ? '58mm' : '80mm'] || null;
     const activeChannel = sizeRoute?.channel || devPref?.channel || 'auto';
     const targetPrinter = sizeRoute?.printerName || devPref?.printerName || opts.printerName;
-    if (!devPref?.widthMm && sizeRoute) {
+    if (!explicitTplWidth && !devPref?.widthMm && sizeRoute) {
       if (devPref?.sizeRoutes?.['58mm']?.printerName === targetPrinter && !devPref?.sizeRoutes?.['80mm']) opts.widthMm = 58;
       else if (devPref?.sizeRoutes?.['80mm']?.printerName === targetPrinter) opts.widthMm = 80;
     }
@@ -2299,15 +2369,15 @@
 
       // 0B. EXCLUSIVE USB CHANNEL (Per-User / Per-Device Toggle ON for USB)
       if (activeChannel === 'usb') {
-        const st = await helperPrinterStatus(targetPrinter, false);
+        const st = await helperPrinterStatus(targetPrinter, false, 'usb');
         if (st.helperUp && st.online) {
           const pLabel = targetPrinter || 'USB Thermal Printer';
           notify('Sending receipt to USB printer (' + pLabel + ')…');
           const imageDataUrl = await renderReceipt(model, mode, template, opts.widthMm);
-          const res = await sendToLocalHelper(targetPrinter, imageDataUrl, opts.widthMm, opts.driverProfile, forceReprint, !st.legacyHelper);
+          const res = await sendToLocalHelper(targetPrinter, imageDataUrl, opts.widthMm, opts.driverProfile, forceReprint, !st.legacyHelper, 'usb');
           if (res && res.duplicateSkipped) { notify('Duplicate print prevented automatically.'); return true; }
           if (res && res.warning) { notify(res.warning, { forceModal: true, tone: 'danger', title: 'USB Printer Offline / Attention' }); return true; }
-          if (!res?.offline) { notify('Printed on USB · ' + pLabel); return true; }
+          if (!res?.offline) { notify('Printed on USB · ' + (res?.printer || pLabel)); return true; }
         }
         lastPrintAt = 0;
         notify('USB Printer "' + (targetPrinter || 'USB Thermal') + '" is OFFLINE or Print Helper is not running on this device.', { forceModal: true, tone: 'danger', title: 'USB Printer Offline' });
@@ -2315,12 +2385,12 @@
       }
 
       // 1. Direct print if THIS PC has the selected LAN / Wi-Fi / USB printer ONLINE
-      const st = await helperPrinterStatus(targetPrinter, false);
+      const st = await helperPrinterStatus(targetPrinter, false, activeChannel === 'lan' || activeChannel === 'wifi' ? activeChannel : '');
       if (st.helperUp && st.online) {
         const pLabel = targetPrinter || 'Default Thermal Printer';
         notify('Sending receipt to ' + pLabel + '…');
         const imageDataUrl = await renderReceipt(model, mode, template, opts.widthMm);
-        const res = await sendToLocalHelper(targetPrinter, imageDataUrl, opts.widthMm, opts.driverProfile, forceReprint, !st.legacyHelper);
+        const res = await sendToLocalHelper(targetPrinter, imageDataUrl, opts.widthMm, opts.driverProfile, forceReprint, !st.legacyHelper, activeChannel === 'lan' || activeChannel === 'wifi' ? activeChannel : '');
         if (res && res.offline) {
           // Went offline -> forward seamlessly to Cloud Print Station below!
         } else if (res && res.duplicateSkipped) {
@@ -2330,7 +2400,7 @@
           notify(res.warning, { forceModal: true, tone: 'danger', title: 'Printer Offline / Attention' });
           return true;
         } else {
-          notify('Printed on ' + pLabel);
+          notify('Printed on ' + (res?.printer || pLabel));
           return true;
         }
       }
@@ -2349,10 +2419,10 @@
       const cloudRelayEnabled = cfg.remotePrintFromMobile !== false;
       const signedIn = typeof client !== 'undefined' && !!client && typeof session !== 'undefined' && !!session;
       if (cloudRelayEnabled && signedIn) {
-        notify('Sending receipt to Laptop Print Station (' + (targetPrinter || 'CITIZEN CT-D150') + ')…');
+        notify('Sending receipt to Shop Print Station (' + (targetPrinter || '80mm Thermal Printer') + ')…');
         const imageDataUrl = await renderReceipt(model, mode, template, opts.widthMm);
         await queueRemotePrint(imageDataUrl, targetPrinter, opts.widthMm);
-        notify('Sent to Laptop Print Station!');
+        notify('Sent to Shop Print Station!');
         return true;
       }
 
@@ -2401,22 +2471,24 @@
     try {
       const routesR = cfgR.printerRoutes && typeof cfgR.printerRoutes === 'object' ? cfgR.printerRoutes : {};
       const enabledRoutePrinters = Object.entries(routesR).filter(([, r]) => r && r.enabled).map(([name]) => name);
-      const shopPrinter = enabledRoutePrinters[0] || cfgR.thermalPrinterName || cfgW.thermalPrinterName || 'CITIZEN CT-D150';
-      const candidates = [...new Set([...enabledRoutePrinters, cfgR.thermalPrinterName || '', cfgW.thermalPrinterName || '', 'CITIZEN CT-D150'].filter(Boolean))];
+      const fallbackDefault = isSriRenugaShop(cfgR) ? 'CITIZEN CT-D150' : '';
+      const shopPrinter = enabledRoutePrinters[0] || cfgR.thermalPrinterName || cfgW.thermalPrinterName || fallbackDefault;
+      const candidates = [...new Set([...enabledRoutePrinters, cfgR.thermalPrinterName || '', cfgW.thermalPrinterName || '', fallbackDefault].filter(Boolean))];
+      if (!candidates.length) candidates.push('');
       let st = null;
       let onlinePrinter = shopPrinter;
       for (const cand of candidates) {
         const probe = await helperPrinterStatus(cand, !!manual);
         if (!st) st = probe;
         if (!probe.helperUp) { st = probe; break; }
-        if (probe.online) { st = probe; onlinePrinter = cand; break; }
+        if (probe.online) { st = probe; onlinePrinter = cand || probe.printer || ''; break; }
       }
       if (!st || !st.helperUp) {
-        if (manual) notify('Goldleaf Citizen Print Helper is not running on this PC (127.0.0.1:17655).', { forceModal: true, tone: 'danger' });
+        if (manual) notify('Goldleaf Print Helper is not running on this PC (127.0.0.1:17655).', { forceModal: true, tone: 'danger' });
         return;
       }
       if (!st.online) {
-        if (manual) notify('Printer "' + shopPrinter + '" is OFFLINE on this PC (' + (st.connectionType || 'USB / LAN') + '). This PC will not steal jobs.', { forceModal: true, tone: 'danger' });
+        if (manual) notify('Printer "' + (shopPrinter || 'Default Thermal') + '" is OFFLINE on this PC (' + (st.connectionType || 'USB / LAN') + '). This PC will not steal jobs.', { forceModal: true, tone: 'danger' });
         return;
       }
 
@@ -2431,7 +2503,7 @@
         return;
       }
       if (!Array.isArray(data) || !data.length) {
-        if (manual) notify('Print Station ONLINE (' + onlinePrinter + ' · ' + (st.connectionType || 'Local') + (st.port ? ' ' + st.port : '') + ') — no pending jobs.');
+        if (manual) notify('Print Station ONLINE (' + (onlinePrinter || 'Thermal Printer') + ' · ' + (st.connectionType || 'Local') + (st.port ? ' ' + st.port : '') + ') — no pending jobs.');
         return;
       }
 
@@ -2443,7 +2515,7 @@
         const ageMs = job.created_at ? (nowMs - Date.parse(job.created_at)) : 0;
         if (!manual && ageMs > 3 * 60 * 1000) {
           markJobClaimedLocally(job.id);
-          await client.from('goldleaf_print_jobs').update({ status: 'error', error_message: 'Expired (>3 min without Print Station)' }).eq('id', job.id);
+          await client.from('goldleaf_print_jobs').update({ status: 'error', error_message: 'Expired (>3 min without Print Station)' }).eq('id', job.id).eq('shop_id', shopId);
           continue;
         }
         markJobClaimedLocally(job.id);
@@ -2458,10 +2530,10 @@
             // Printer went offline -> leave status='pending' for online laptop!
             break;
           }
-          await client.from('goldleaf_print_jobs').update({ status: 'printed', printed_at: new Date().toISOString() }).eq('id', job.id);
-          if (!res?.duplicateSkipped) notify('Printed remote job on ' + (res?.printer || pName));
+          await client.from('goldleaf_print_jobs').update({ status: 'printed', printed_at: new Date().toISOString() }).eq('id', job.id).eq('shop_id', shopId);
+          if (!res?.duplicateSkipped) notify('Printed remote job on ' + (res?.printer || pName || 'Thermal Printer'));
         } catch (jobErr) {
-          await client.from('goldleaf_print_jobs').update({ status: 'error', error_message: String(jobErr?.message || jobErr) }).eq('id', job.id);
+          await client.from('goldleaf_print_jobs').update({ status: 'error', error_message: String(jobErr?.message || jobErr) }).eq('id', job.id).eq('shop_id', shopId);
           notify('Print Station error: ' + String(jobErr?.message || jobErr), { forceModal: true, tone: 'danger' });
         }
       }
@@ -2501,7 +2573,7 @@
 
   async function clearPendingCloudJobs() {
     const shopId = (typeof goldleafContext !== 'undefined' ? goldleafContext?.shop_id : window.goldleafContext?.shop_id) || (typeof session !== 'undefined' ? session?.user?.id : null);
-    try { localStorage.removeItem(CLAIMED_JOBS_KEY); } catch (_) {}
+    try { localStorage.removeItem(claimedJobsScopeKey()); } catch (_) {}
     const spoolRes = await clearLocalSpooler().catch(() => ({ ok: false, cleared: 0 }));
     if (typeof client === 'undefined' || !client || !shopId) return { ok: spoolRes.ok, clearedSpooler: spoolRes.cleared || 0, error: spoolRes.ok ? null : 'Not signed in' };
     try {
@@ -2533,6 +2605,7 @@
     listRecentCloudJobs,
     clearPendingCloudJobs,
     print: directPrint,
+    renderReceiptCanvas,
     pollRemote: pollRemotePrintJobs,
     connectBluetooth: connectBluetoothPrinter,
     listNativeBluetooth: listNativeAndroidBtDevices,

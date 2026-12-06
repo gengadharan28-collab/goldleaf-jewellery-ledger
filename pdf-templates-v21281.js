@@ -14,12 +14,8 @@ const PDF_LAYOUTS = {
 };
 
 const PDF_ESTIMATE_LAYOUTS = {
-  'detailed-estimate': { name: 'Detailed Quotation', description: 'Full estimate with item breakdown, gold rate & terms · A4 portrait', size: 'A4 portrait', kind: 'estimate' },
-  'compact-estimate-a5': { name: 'Compact Quote (A5 Portrait)', description: 'Half-sheet customer quote slip · A5 portrait', size: 'A5 portrait', kind: 'estimate' },
-  'compact-estimate-a5l': { name: 'Compact Quote (A5 Landscape)', description: 'Horizontal half-sheet estimate slip · A5 landscape', size: 'A5 landscape', kind: 'estimate' },
-  'thermal-estimate-80': { name: 'Thermal Estimate Slip (80mm / 3")', description: 'Continuous roll counter quotation with gold rate & QR · 3-inch POS', size: '80mm auto', kind: 'estimate' },
-  'thermal-estimate-grid-80': { name: 'Compact Grid Estimate (80mm)', description: 'Product, weight and charges in one configurable row per item · 80mm roll', size: '80mm auto', kind: 'estimate' },
-  'thermal-estimate-58': { name: 'Thermal Estimate Slip (58mm / 2")', description: 'Mini 2-inch continuous roll estimate slip', size: '58mm auto', kind: 'estimate' }
+  'thermal-estimate-80': { name: '80mm Thermal Quotation (Option A · Locked)', description: 'Locked Option A monospace 80mm slip — 1:1 synced across Modal View, Format Designer, USB, Bluetooth, LAN & Print Helper', size: '80mm auto', kind: 'estimate' },
+  'thermal-estimate-58': { name: '58mm Thermal Quotation (Option A)', description: 'Compact 2-inch continuous roll Option A estimate slip for 58mm portable printers', size: '58mm auto', kind: 'estimate' }
 };
 
 const PDF_GRID_FIELDS=[['product','Product'],['purity','Purity'],['huid','HUID'],['pieces','Pieces'],['gross','Gross'],['less','Less'],['net','Net'],['wastage','Wastage'],['rate','Rate'],['making','Making'],['hallmark','Hallmark'],['stone','Stone weight'],['stoneCharge','Stone charge'],['itemTotal','Item total']];
@@ -91,7 +87,7 @@ function pdfConfig(mode=pdfMode()){
   };
   return Object.assign(defaults, saved, {
     template: PDF_LAYOUTS[saved.template] ? saved.template : 'classic',
-    estimateTemplate: PDF_ESTIMATE_LAYOUTS[saved.estimateTemplate] ? saved.estimateTemplate : 'thermal-estimate-80',
+    estimateTemplate: saved.estimateTemplate === 'thermal-estimate-58' ? 'thermal-estimate-58' : 'thermal-estimate-80',
     repairReceiptFields: Array.isArray(saved.repairReceiptFields) ? saved.repairReceiptFields.filter(key=>PDF_REPAIR_KEYS.includes(key)) : PDF_REPAIR_KEYS,
     estimateGridFields: Array.isArray(saved.estimateGridFields)?saved.estimateGridFields.filter(key=>PDF_GRID_KEYS.includes(key)):PDF_GRID_DEFAULTS,
     exchangePrintFields: Array.isArray(saved.exchangePrintFields)?saved.exchangePrintFields.filter(key=>PDF_EXCHANGE_KEYS.includes(key)):PDF_EXCHANGE_DEFAULTS,
@@ -136,17 +132,12 @@ function pdfSettingsPanel(){
     +'<button type="button" onclick="previewPdfTemplate(\''+id+'\',\'estimate\')">Preview</button>'
     +'</div>'
   ;
-  const estimateCards = retail ? Object.entries(PDF_ESTIMATE_LAYOUTS).filter(([,item])=>item.size!=='80mm auto').map(estimateCard).join('') : '';
-  const estimate80Cards = retail ? Object.entries(PDF_ESTIMATE_LAYOUTS).filter(([,item])=>item.size==='80mm auto').map(estimateCard).join('') : '';
-  const gridFieldChoices=retail?'<fieldset class="pdf-toggles-fieldset"><legend>Compact Grid Estimate · displayed fields</legend><p class="hint">Select the columns to show on the 80mm Compact Grid estimate and quotation. Only checked fields appear in its preview and PDF.</p><div class="pdf-toggle-grid">'+PDF_GRID_FIELDS.map(([key,label])=>'<label class="pdf-checkbox"><input type="checkbox" name="estimateGridFields" value="'+key+'" '+(c.estimateGridFields.includes(key)?'checked':'')+'> '+label+'</label>').join('')+'</div></fieldset>':'';
+  const estimateCards = retail ? Object.entries(PDF_ESTIMATE_LAYOUTS).map(estimateCard).join('') : '';
   const exchangeFieldChoices=retail?'<fieldset class="pdf-toggles-fieldset"><legend>Old Exchange · displayed fields</legend><p class="hint">Tick which Old Exchange details appear under the OLD EXCHANGE heading on Estimation, Quotation, Sales, Modal View &amp; PDF. Category (e.g. Old Gold / Old Silver) and credit amount always show.</p><div class="pdf-toggle-grid">'+PDF_EXCHANGE_FIELDS.map(([key,label])=>'<label class="pdf-checkbox"><input type="checkbox" name="exchangePrintFields" value="'+key+'" '+(c.exchangePrintFields.includes(key)?'checked':'')+'> '+label+'</label>').join('')+'</div></fieldset>':'';
 
   const estimateSection = retail ? 
-    '<div class="pdf-settings-subhead"><h3>Estimation & Quotation Print Format</h3><p class="hint">Choose default layout for customer quotations and estimations across desktop and thermal printers.</p></div>'
+    '<div class="pdf-settings-subhead"><h3>🔒 Estimation & Quotation Print Format (Option A Locked)</h3><p class="hint">Locked 1:1 across 👁️ Modal View, Format Designer, USB, Bluetooth, LAN, Cloud Print Station &amp; Browser Print. Saved exclusively for your shop.</p></div>'
     +'<div class="pdf-choices pdf-estimate-choices">'+estimateCards+'</div>'
-    +'<div class="pdf-settings-subhead"><h3>80mm Thermal Estimate · choose one of two formats</h3></div>'
-    +'<div class="pdf-choices pdf-estimate-choices">'+estimate80Cards+'</div>'
-    +gridFieldChoices
     +exchangeFieldChoices : '';
   const chitSection=retail?'<div class="pdf-settings-subhead"><h3>Chit Receipt Print Format</h3><p class="hint">Used for chit payment receipts.</p></div><div class="pdf-choices">'+Object.entries(PDF_LAYOUTS).map(([id,item])=>'<label class="pdf-choice '+(c.chitTemplate===id?'selected':'')+'"><input type="radio" name="chitTemplate" value="'+id+'" '+(c.chitTemplate===id?'checked':'')+'><b>'+item.name+'</b><small>'+esc(item.description)+'</small></label>').join('')+'</div>':'';
 
@@ -197,7 +188,7 @@ function pdfSettingsPanel(){
     +'</fieldset>'
     +'<fieldset class="pdf-thermal-settings">'
     +'<legend>Shop Printer Routing (80mm Thermal + Separate A4)</legend>'
-    +'<p class="hint">Scoped exclusively to this shop login (Sri Renuka CT-D150 &amp; multi-brand 80mm + A4 setup). Values auto-sync with your selections in <b>Settings → Printer</b>.</p>'
+    +'<p class="hint">Scoped exclusively to this shop login (multi-brand 80mm USB / LAN / Bluetooth + A4 setup). Values auto-sync with your selections in <b>Settings → Printer</b>.</p>'
     +'<div class="pdf-printer-routing-grid">'
     +'<label class="field">80mm Thermal Print Mode<select name="thermalPrintMode">'
     +'<option value="auto" '+((c.thermalPrintMode||'auto')==='auto'?'selected':'')+'>Auto (Use Bridge if running, else Browser 80mm · Recommended)</option>'
@@ -221,25 +212,18 @@ function pdfSettingsPanel(){
     +'<label class="gl-pr-sw-row"><span><b>🖥 Laptop Print Station (Auto-Receive &amp; Print)</b><small>Automatically prints mobile &amp; other-laptop jobs ONLY on the PC where the printer is ONLINE.</small></span><span class="gl-pr-sw"><input type="checkbox" name="remotePrintStation" '+(c.remotePrintStation!==false?'checked':'')+'><span class="gl-pr-sw-track"></span></span></label>'
     +'<label class="gl-pr-sw-row"><span><b>📱 Send Mobile &amp; Other-Laptop Prints to Print Station</b><small>Any phone or secondary laptop logged into this shop sends 80mm slips straight to the connected printer PC.</small></span><span class="gl-pr-sw"><input type="checkbox" name="remotePrintFromMobile" '+(c.remotePrintFromMobile!==false?'checked':'')+'><span class="gl-pr-sw-track"></span></span></label>'
     +'<label class="gl-pr-sw-row"><span><b>💻 Allow THIS PC to Act as Print Station (Per-Device)</b><small>Turn OFF on laptops that do NOT have a printer attached (saved only on this device).</small></span><span class="gl-pr-sw"><input type="checkbox" id="glDeviceStationToggle" '+((window.goldleafDirectPrint?.getDeviceStationPref?.()!=='off')?'checked':'')+' onchange="window.goldleafDirectPrint?.setDeviceStationPref?.(this.checked?\'auto\':\'off\');say(this.checked?\'This PC can act as Print Station when printer is ONLINE.\':\'This PC set to Sender-Only mode (will forward prints to your Printer Laptop).\')"><span class="gl-pr-sw-track"></span></span></label>'
-    +(/sri\s*renug?a|renuka/i.test(String(c.shopName||goldleafContext?.shop_name||''))
-      ? '<div style="margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(15,76,50,.28);background:rgba(15,76,50,.06)">'
-        +'<div style="font-weight:800;font-size:13px;color:#0f4c32;margin-bottom:4px">🛡️ Sri Renuga Jewellery · Secured Citizen CT-D150 USB + LAN Print Helper (v2.38.3)</div>'
-        +'<p class="hint" style="margin:0 0 8px">Run this 1-click installer <b>once</b> on any counter PC on the same Wi-Fi/LAN as <b>CITIZEN CT-D150</b> (Direct LAN Ethernet Port 9100, USB, Wi-Fi, or Bluetooth). Cyber-hardened: Goldleaf Origin Lock, RFC-1918 LAN-Only, Strict PNG Validation &amp; Loopback-Only.</p>'
-        +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
-        +'<a class="primary" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;text-decoration:none;font-size:12.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.3" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Secured USB+LAN Helper (v2.38.3)</a>'
-        +'<button type="button" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R 1-Line Setup</button>'
-        +'<button type="button" onclick="window.glCheckLivePrinterStatus&&glCheckLivePrinterStatus()">🩺 Check This PC Printer Status</button>'
-        +'<button type="button" onclick="window.goldleafDirectPrint?.connectBluetooth?.()">📶 Pair Bluetooth Printer</button>'
-        +'<button type="button" onclick="window.goldleafDirectPrint?.pollRemote?.(true)">↻ Check Cloud Print Queue</button>'
-        +'<button type="button" onclick="window.glLoadCloudPrintQueue&&glLoadCloudPrintQueue()">📋 View Recent Cloud Jobs</button>'
-        +'<button type="button" onclick="window.glClearCloudPrintQueue&&glClearCloudPrintQueue()">🧹 Clear All Print Queues</button>'
-        +'</div><p class="hint" id="glLiveBridgeStatus" style="margin:6px 0 0;font-weight:600"></p><div id="glCloudQueueBox" style="margin-top:6px"></div></div>'
-      : '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">'
-        +'<button type="button" onclick="window.glCheckLivePrinterStatus&&glCheckLivePrinterStatus()">🩺 Check This PC Printer Status</button>'
-        +'<button type="button" onclick="window.goldleafDirectPrint?.connectBluetooth?.()">📶 Pair Bluetooth Printer</button>'
-        +'<button type="button" onclick="window.goldleafDirectPrint?.pollRemote?.(true)">↻ Check Cloud Print Queue</button>'
-        +'<button type="button" onclick="window.glLoadCloudPrintQueue&&glLoadCloudPrintQueue()">📋 View Recent Cloud Jobs</button>'
-        +'</div><p class="hint" id="glLiveBridgeStatus" style="margin:6px 0 0;font-weight:600"></p><div id="glCloudQueueBox" style="margin-top:6px"></div>')
+    +'<div style="margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(15,76,50,.28);background:rgba(15,76,50,.06)">'
+      +'<div style="font-weight:800;font-size:13px;color:#0f4c32;margin-bottom:4px">🛡️ '+esc(c.shopName||goldleafContext?.shop_name||'Shop')+' · Secured Universal Thermal Print Helper (v2.38.48 · USB + LAN + BT)</div>'
+      +'<p class="hint" style="margin:0 0 8px">Run this 1-click installer <b>once</b> on any counter PC connected to your 80mm / 58mm thermal printer (USB, Direct LAN Ethernet Port 9100, Wi-Fi, or Bluetooth COM). Prints your exact locked Option A format across all channels.</p>'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+      +'<a class="primary" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;text-decoration:none;font-size:12.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.48" download="Install-Goldleaf-Print-Helper.cmd">⬇ Download Secured Print Helper (v2.38.48)</a>'
+      +'<button type="button" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R 1-Line Setup</button>'
+      +'<button type="button" onclick="window.glCheckLivePrinterStatus&&glCheckLivePrinterStatus()">🩺 Check This PC Printer Status</button>'
+      +'<button type="button" onclick="window.goldleafDirectPrint?.connectBluetooth?.()">📶 Pair Bluetooth Printer</button>'
+      +'<button type="button" onclick="window.goldleafDirectPrint?.pollRemote?.(true)">↻ Check Cloud Print Queue</button>'
+      +'<button type="button" onclick="window.glLoadCloudPrintQueue&&glLoadCloudPrintQueue()">📋 View Recent Cloud Jobs</button>'
+      +'<button type="button" onclick="window.glClearCloudPrintQueue&&glClearCloudPrintQueue()">🧹 Clear All Print Queues</button>'
+      +'</div><p class="hint" id="glLiveBridgeStatus" style="margin:6px 0 0;font-weight:600"></p><div id="glCloudQueueBox" style="margin-top:6px"></div></div>'
     +'</fieldset>'
     +(retail?'<fieldset class="pdf-thermal-settings">'
       +'<legend>Old Gold Pure Rate Source</legend>'
@@ -311,8 +295,8 @@ function pdfReadSettingsForm(){
   const f=new FormData(form),mode=form.dataset.mode,c=pdfConfig(mode);
   return Object.assign({},c,{
     template: f.get('template')||'classic',
-    estimateTemplate: f.get('estimateTemplate')||'thermal-estimate-80',
-    estimateGridFields: f.getAll('estimateGridFields').filter(key=>PDF_GRID_KEYS.includes(key)),
+    estimateTemplate: f.get('estimateTemplate') === 'thermal-estimate-58' ? 'thermal-estimate-58' : 'thermal-estimate-80',
+    estimateGridFields: c.estimateGridFields || PDF_GRID_DEFAULTS,
     exchangePrintFields: mode==='retail' ? f.getAll('exchangePrintFields').filter(key=>PDF_EXCHANGE_KEYS.includes(key)) : c.exchangePrintFields,
     chitTemplate: f.get('chitTemplate')||c.chitTemplate||'compact-a5-p',
     repairReceiptFields: mode==='retail' ? f.getAll('repairReceiptFields').filter(key=>PDF_REPAIR_KEYS.includes(key)) : c.repairReceiptFields,
@@ -374,20 +358,22 @@ window.glDetectShopPrinters=async function(){
 window.glCheckLivePrinterStatus=async function(){
   const el=document.getElementById('glLiveBridgeStatus');
   const inp=document.getElementById('glThermalPrinterInput');
-  const printer=(inp?.value||pdfConfig('retail').thermalPrinterName||'CITIZEN CT-D150').trim();
-  if(el)el.textContent='Checking Print Helper & '+printer+' status on this PC…';
+  const printer=(inp?.value||pdfConfig('retail').thermalPrinterName||'').trim();
+  const label=printer||'Default Thermal Printer';
+  if(el)el.textContent='Checking Print Helper & '+label+' status on this PC…';
   const st=await window.goldleafDirectPrint?.status?.(printer,true);
   if(!st||!st.helperUp){
-    const msg='🔴 Citizen Print Helper is NOT running on this PC — prints from here will forward to your connected Print Station laptop (or download & run the Helper on the PC with '+printer+').';
+    const msg='🔴 Print Helper is NOT running on this PC — prints from here will forward to your connected Print Station laptop (or download & run the Helper on the PC with '+label+').';
     if(el)el.textContent=msg;
     return say(msg,{forceModal:true,tone:'danger',title:'Print Helper Not Running Here'});
   }
+  const resolvedLabel=st.printer||label;
   if(st.online){
-    const msg='🟢 ONLINE · '+printer+' ('+(st.connectionType||'Local')+(st.port?' · '+st.port:'')+') — This PC is READY as the live Print Station for all laptops & phones!';
+    const msg='🟢 ONLINE · '+resolvedLabel+' ('+(st.connectionType||'Local')+(st.port?' · '+st.port:'')+') — This PC is READY as the live Print Station for all laptops & phones!';
     if(el)el.textContent=msg;
     return say(msg);
   }
-  const msg='🟠 Helper Running, but '+printer+' is OFFLINE on this PC ('+(st.connectionType||'USB')+(st.port?' · '+st.port:'')+', '+st.jobCount+' queued). This PC will NOT steal jobs — prints will automatically forward to the laptop where '+printer+' IS online.';
+  const msg='🟠 Helper Running, but '+resolvedLabel+' is OFFLINE on this PC ('+(st.connectionType||'USB')+(st.port?' · '+st.port:'')+', '+st.jobCount+' queued). This PC will NOT steal jobs — prints will automatically forward to the laptop where '+resolvedLabel+' IS online.';
   if(el)el.textContent=msg;
   return say(msg,{forceModal:true,tone:'danger',title:'Printer Offline on This PC'});
 };
@@ -3224,7 +3210,7 @@ window.glAssignPrinterPaperSize = function (printerName, sizeId, channel, connec
 window.glSaveNamedTemplatePreset = function () {
   const inp = document.getElementById('glPresetNameInput');
   const name = String(inp?.value || '').trim();
-  if (!name) return say('Enter a custom preset name (e.g. Sri Renuka 80mm).');
+  if (!name) return say('Enter a custom preset name (e.g. Counter 80mm).');
   const form = document.getElementById('pdfSettingsForm');
   const mode = form?.dataset?.mode || 'retail';
   const snap = typeof pdfReadSettingsForm === 'function' ? pdfReadSettingsForm() : pdfConfig(mode);
@@ -3315,7 +3301,7 @@ window.glSyncedPrintersSummaryHtml = function (cfgArg) {
     + '<div class="gl-sync-pr-grid">' + chips + '</div>'
     + '<div class="gl-preset-bar">'
     + '<b style="font-size:11.8px;color:var(--ink,#13251c)">💾 Save Template Preset:</b>'
-    + '<input type="text" id="glPresetNameInput" placeholder="Custom name (e.g. Sri Renuka 80mm)" style="flex:1 1 180px;min-width:140px;max-width:260px;min-height:31px;height:31px;padding:3px 9px;border-radius:7px;font-size:12px">'
+    + '<input type="text" id="glPresetNameInput" placeholder="Custom name (e.g. Counter 80mm)" style="flex:1 1 180px;min-width:140px;max-width:260px;min-height:31px;height:31px;padding:3px 9px;border-radius:7px;font-size:12px">'
     + '<button type="button" onclick="glSaveNamedTemplatePreset()" style="min-height:31px;padding:3px 10px;font-size:11.8px;font-weight:750;border-radius:7px">＋ Save Named Preset</button>'
     + '</div>'
     + presetListHtml
@@ -3632,19 +3618,19 @@ window.glRefreshOnlinePrintersPanel = async function (manual = false) {
       const wifiCnt = allLive.filter(p => p.channel === 'wifi' && p.online).length;
       const btCnt = allLive.filter(p => p.channel === 'bluetooth' && p.online).length + (btStatus.connected && !allLive.some(p => p.name === btStatus.name) ? 1 : 0);
       if (info.lanSupport) {
-        nextBanner = '<div style="padding:7px 10px;border-radius:9px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-size:11.8px;font-weight:700">🟢 Print Helper v' + esc(info.version || '2.38.3') + ' Live — USB, LAN, Wi-Fi &amp; Bluetooth Ready.</div>';
+        nextBanner = '<div style="padding:7px 10px;border-radius:9px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-size:11.8px;font-weight:700">🟢 Print Helper v' + esc(info.version || '2.38.48') + ' Live — USB, LAN, Wi-Fi &amp; Bluetooth Ready.</div>';
         nextMeta = '✓ Scanned all 4 channels: ' + usbCnt + ' USB · ' + lanCnt + ' LAN · ' + wifiCnt + ' Wi-Fi · ' + btCnt + ' Bluetooth online.';
       } else {
-        nextBanner = '<div style="padding:8px 10px;border-radius:9px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;font-size:11.8px"><div style="font-weight:800;margin-bottom:4px">🟠 Older Print Helper (v' + esc(info.version || '2.34.0') + ') — Update to v2.38.3 for Direct LAN &amp; USB</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:7px;text-decoration:none;font-size:11.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.3" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Helper v2.38.3</a><button type="button" style="padding:4px 9px;font-size:11.5px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R Update</button></div></div>';
-        nextMeta = 'Scanned USB & Bluetooth: ' + usbCnt + ' USB · ' + btCnt + ' Bluetooth. Update Helper to v2.38.3 for LAN/Wi-Fi.';
+        nextBanner = '<div style="padding:8px 10px;border-radius:9px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;font-size:11.8px"><div style="font-weight:800;margin-bottom:4px">🟠 Older Print Helper (v' + esc(info.version || '2.34.0') + ') — Update to v2.38.48 for Direct LAN &amp; USB</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:7px;text-decoration:none;font-size:11.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.48" download="Install-Goldleaf-Print-Helper.cmd">⬇ Download Helper v2.38.48</a><button type="button" style="padding:4px 9px;font-size:11.5px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R Update</button></div></div>';
+        nextMeta = 'Scanned USB & Bluetooth: ' + usbCnt + ' USB · ' + btCnt + ' Bluetooth. Update Helper to v2.38.48 for LAN/Wi-Fi.';
       }
       if (manual) window._glPrinterToastMsg = nextMeta;
     } else if (!window._glHelperLastAliveAt || (Date.now() - window._glHelperLastAliveAt) > 20000 || manual) {
       // Never blink red on a single transient busy probe when helper was just alive!
-      nextBanner = '<div style="padding:8px 10px;border-radius:9px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;font-size:11.8px"><div style="font-weight:800;margin-bottom:4px">🔴 Print Helper v2.38.3 not running on this PC — start it once to detect USB, LAN &amp; Wi-Fi printers live</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:7px;text-decoration:none;font-size:11.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.3" download="Install-Goldleaf-Citizen-Print-Helper.cmd">⬇ Download Helper v2.38.3</a><button type="button" style="padding:4px 9px;font-size:11.5px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R Setup</button></div></div>';
+      nextBanner = '<div style="padding:8px 10px;border-radius:9px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;font-size:11.8px"><div style="font-weight:800;margin-bottom:4px">🔴 Print Helper v2.38.48 not running on this PC — start it once to detect USB, LAN &amp; Wi-Fi printers live</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:7px;text-decoration:none;font-size:11.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.48" download="Install-Goldleaf-Print-Helper.cmd">⬇ Download Helper v2.38.48</a><button type="button" style="padding:4px 9px;font-size:11.5px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R Setup</button></div></div>';
       nextMeta = manual
         ? ('Helper not running on 127.0.0.1:17655 (Bluetooth: ' + (btStatus.connected ? btStatus.name : '0 paired') + '). Start Helper above to scan USB/LAN/Wi-Fi.')
-        : 'Start Print Helper v2.38.3 above to see live USB, LAN & Wi-Fi status.';
+        : 'Start Print Helper v2.38.48 above to see live USB, LAN & Wi-Fi status.';
     }
     window._glLastHelperBannerHtml = nextBanner;
     window._glLastHelperMetaText = nextMeta;
@@ -3724,18 +3710,17 @@ window.glClearCloudPrintQueue=async function(){
   else say('Could not clear print queue: '+(r?.error||'unknown'),{forceModal:true,tone:'danger'});
 };
 window.glCopyCitizenInstallCmd=async function(){
-  const cmd='powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=Join-Path $env:LOCALAPPDATA Goldleaf;New-Item -ItemType Directory -Force $d|Out-Null;$f=Join-Path $d Goldleaf-Citizen-Print-Helper.ps1;Get-NetTCPConnection -LocalPort 17655 -State Listen -EA SilentlyContinue|%{Stop-Process -Id $_.OwningProcess -Force -EA SilentlyContinue};iwr -UseBasicParsing https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/tools/Goldleaf-Citizen-Print-Helper.ps1?v=2.38.3 -OutFile $f;Start-Process powershell -WindowStyle Hidden -Args \'-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File\',(\'\\"\'+$f+\'\\"\');Start-Sleep 3;irm \'http://127.0.0.1:17655/lan-scan\';pause"';
-  try{await navigator.clipboard.writeText(cmd);say('Copied 1-line Secured USB + LAN Print Helper command (v2.38.3)! Press Win+R, paste (Ctrl+V), and press Enter.',{forceModal:true,tone:'ok',title:'Copied Secured Setup Command'});}
+  const cmd='powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=Join-Path $env:LOCALAPPDATA Goldleaf;New-Item -ItemType Directory -Force $d|Out-Null;$f=Join-Path $d Goldleaf-Citizen-Print-Helper.ps1;Get-NetTCPConnection -LocalPort 17655 -State Listen -EA SilentlyContinue|%{Stop-Process -Id $_.OwningProcess -Force -EA SilentlyContinue};iwr -UseBasicParsing https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/tools/Goldleaf-Citizen-Print-Helper.ps1?v=2.38.48 -OutFile $f;Start-Process powershell -WindowStyle Hidden -Args \'-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File\',(\'\\"\'+$f+\'\\"\');Start-Sleep 3;irm \'http://127.0.0.1:17655/lan-scan\';pause"';
+  try{await navigator.clipboard.writeText(cmd);say('Copied 1-line Secured USB + LAN Print Helper command (v2.38.48)! Press Win+R, paste (Ctrl+V), and press Enter.',{forceModal:true,tone:'ok',title:'Copied Secured Setup Command'});}
   catch(_){say(cmd,{forceModal:true,title:'Run on Printer PC (Win+R)'});}
 };
 window.savePdfSettings=function(event){
   event.preventDefault();const c=pdfReadSettingsForm(),mode=event.target.dataset.mode;
   if(!c.shopName)return say('Enter the shop name.');
-  if(mode==='retail'&&c.estimateTemplate==='thermal-estimate-grid-80'&&!c.estimateGridFields.length)return say('Select at least one field for the compact 80mm estimate.');
   if(mode==='retail'&&c.gst.enabled&&(c.gst.rate<=0||c.gst.rate>100))return say('Enter a GST percentage above 0 and up to 100, or switch GST off.');
   if(mode==='retail'&&c.gst.enabled&&!/^[A-Za-z0-9]{15}$/.test(c.gstNumber))return say('Enter your 15-character GSTIN in the PDF header to enable GST.');
   db.pdfSettings=Object.assign({},db.pdfSettings,{[mode]:Object.assign({},c,{updatedAt:new Date().toISOString()})});
-  save();render();say((mode==='retail'?'Retail':'Wholesale')+' PDF settings saved.');
+  save();render();say((mode==='retail'?'Retail':'Wholesale')+' PDF settings saved (Option A locked for this shop).');
 };
 
 const pdfPreviousSettings=window.settingsView;
@@ -3921,18 +3906,17 @@ function pdfThermalMarkup(model,c,size='80mm'){
       const mcVal = n(it.makingTotal || it.making || 0);
       const wstLabel = wstPct + (it.wastageMode === 'grams' ? 'g' : '%');
       const moneyShort = v => '₹' + Math.round(n(v)).toLocaleString('en-IN');
-      const gridSet = c.estimateTemplate === 'thermal-estimate-grid-80' ? new Set(c.estimateGridFields || PDF_GRID_DEFAULTS) : null;
-      const showCol = (flag, gridKey) => (flag !== false) && (!gridSet || gridSet.has(gridKey));
+      const showCol = (flag) => flag !== false;
       const estCols = [];
-      if (showCol(c.showGrossLess, 'gross')) estCols.push({ lbl:'Gross', val:fmt(grossWt), fr:'1.05fr' });
-      if (showCol(c.showGrossLess, 'less')) estCols.push({ lbl:'Less', val:fmt(lessWt), fr:'0.90fr' });
-      if (showCol(c.showNetWeight, 'net')) estCols.push({ lbl:'Net', val:fmt(netWt), fr:'1.05fr' });
-      if (showCol(c.showWastage, 'wastage')) estCols.push({ lbl:'Wst', val:esc(wstLabel), sub:(c.showWastageAmount!==false && wstAmt>0?esc(moneyShort(wstAmt)):''), fr:'1.00fr' });
-      if (showCol(c.showRate, 'rate')) estCols.push({ lbl:'Rate', val:(rateVal>0?esc(moneyShort(rateVal)):'—'), fr:'1.05fr' });
-      if (showCol(c.showMaking, 'making')) estCols.push({ lbl:'MC', val:(mcVal>0?esc(moneyShort(mcVal)):'₹0'), fr:'0.95fr' });
+      if (showCol(c.showGrossLess)) estCols.push({ lbl:'Gross', val:fmt(grossWt), fr:'1.05fr' });
+      if (showCol(c.showGrossLess)) estCols.push({ lbl:'Less', val:fmt(lessWt), fr:'0.90fr' });
+      if (showCol(c.showNetWeight)) estCols.push({ lbl:'Net', val:fmt(netWt), fr:'1.05fr' });
+      if (showCol(c.showWastage)) estCols.push({ lbl:'Wst', val:esc(wstLabel), sub:(c.showWastageAmount!==false && wstAmt>0?esc(moneyShort(wstAmt)):''), fr:'1.00fr' });
+      if (showCol(c.showRate)) estCols.push({ lbl:'Rate', val:(rateVal>0?esc(moneyShort(rateVal)):'—'), fr:'1.05fr' });
+      if (showCol(c.showMaking)) estCols.push({ lbl:'MC', val:(mcVal>0?esc(moneyShort(mcVal)):'₹0'), fr:'0.95fr' });
 
       const qtyPcs = Math.max(1, Math.round(n(it.pieces || 1)));
-      const showQtyTag = qtyPcs > 1 || (gridSet && gridSet.has('pieces'));
+      const showQtyTag = qtyPcs > 1;
       const stoneAmtVal = n(it.stoneAmount || 0);
       const stoneWtVal = n(it.stoneWeight || it.lessWeight || 0);
       html += '<div class="thermal-item-entry">'
@@ -4351,10 +4335,11 @@ function pdfDocument(model,c,forcedTemplate=null){
   const sample = model.sample ? '<div class="pdf-sample">SAMPLE PREVIEW · not a saved transaction</div>' : '';
   const isOrder = model.kind==='order';
   const isEstimate = model.kind==='estimate' || String(model.title||'').includes('ESTIMATION') || String(model.title||'').includes('QUOTATION');
-  const template = forcedTemplate || (isEstimate ? (c.estimateTemplate || 'detailed-estimate') : (c.template || 'classic'));
+  const rawTpl = forcedTemplate || (isEstimate ? (c.estimateTemplate || 'thermal-estimate-80') : (c.template || 'classic'));
+  const template = isEstimate ? (String(rawTpl).includes('58') ? 'thermal-estimate-58' : 'thermal-estimate-80') : rawTpl;
   const isThermal = template.startsWith('thermal');
 
-  if(template==='thermal-estimate-grid-80' || isEstimate)return '<article class="gl-pdf gl-pdf-thermal pdf-thermal-estimate-'+(template.includes('58')?'58':'80')+'">'+sample+pdfThermalMarkup(model,c,template.includes('58')?'58mm':'80mm')+'</article>';
+  if(isEstimate)return '<article class="gl-pdf gl-pdf-thermal pdf-thermal-estimate-'+(template.includes('58')?'58':'80')+'">'+sample+pdfThermalMarkup(model,c,template.includes('58')?'58mm':'80mm')+'</article>';
 
   if(isThermal){
     return '<article class="gl-pdf gl-pdf-thermal pdf-'+template+'">'
@@ -4413,12 +4398,16 @@ function pdfLedgerModel(type,template){
 let pdfActiveDocPreview = null;
 let _glPrintInFlightAt = 0;
 
+function glPrintedHistoryKey() {
+  const sid = (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id) || 'default';
+  return 'gl_printed_docs_v1:' + sid;
+}
 function glPrintedHistoryMap() {
-  try { return JSON.parse(sessionStorage.getItem('gl_printed_docs_v1') || '{}') || {}; }
+  try { return JSON.parse(sessionStorage.getItem(glPrintedHistoryKey()) || '{}') || {}; }
   catch (_) { return {}; }
 }
 function glSavePrintedHistoryMap(map) {
-  try { sessionStorage.setItem('gl_printed_docs_v1', JSON.stringify(map)); } catch (_) {}
+  try { sessionStorage.setItem(glPrintedHistoryKey(), JSON.stringify(map)); } catch (_) {}
 }
 function glBuildPrintDocKey(model, template) {
   const ref = String(model?.reference || model?.documentNo || '').trim();
@@ -4461,7 +4450,9 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
   const c=pdfConfig(mode);
   const isEstimate = model.kind==='estimate' || String(model.title||'').includes('ESTIMATION') || String(model.title||'').includes('QUOTATION');
   if(!allowMissingGst&&!isEstimate&&model.retail&&model.taxEnabled&&!/^[A-Za-z0-9]{15}$/.test(c.gstNumber))return say('Set the shop GSTIN in Retail PDF Settings before printing a GST bill.',{forceModal:true,tone:'danger'});
-  const template = forcedTemplate || (isEstimate ? (c.estimateTemplate || 'detailed-estimate') : (c.template || 'classic'));
+  const rawTemplate = forcedTemplate || (isEstimate ? (c.estimateTemplate || 'thermal-estimate-80') : (c.template || 'classic'));
+  // Locked Option A: every Quotation / Estimation ALWAYS prints as 80mm (or 58mm if selected by that shop) across USB, BT, LAN & Browser!
+  const template = isEstimate ? (String(rawTemplate).includes('58') ? 'thermal-estimate-58' : 'thermal-estimate-80') : rawTemplate;
 
   const reprintCheck = await window.glConfirmReprintIfNeeded(model, template, options);
   if (!reprintCheck.allowed) return;
@@ -4527,10 +4518,17 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
   }
 
   const bdPrint = c?.billDesign || null;
+  const estFontScale = Math.max(75, Math.min(125, Number(bdPrint?.fontScale) || 100)) / 100;
+  const estDark = Math.max(1, Math.min(15, Math.round(Number(bdPrint?.printDarkness ?? 10) || 10)));
+  const estStroke = estDark <= 6 ? '0px' : (estDark <= 10 ? (0.06 + (estDark - 6) * 0.025).toFixed(2) + 'px' : (0.16 + (estDark - 10) * 0.065).toFixed(2) + 'px');
+  const estZoomCss = isEstimate && thermalWidth
+    ? ('.gl-pdf-thermal,.pdf-thermal-estimate-80,.pdf-thermal-estimate-58{width:' + (thermalWidth === 58 ? '248px' : '348px') + '!important;max-width:' + (thermalWidth === 58 ? '248px' : '348px') + '!important;zoom:' + (thermalWidth === 58 ? '0.73' : '0.781') + '!important}'
+      + (Math.abs(estFontScale - 1) > 0.01 ? '.pdf-thermal-estimate-80 .pdf-thermal-80,.pdf-thermal-estimate-58 .pdf-thermal-58{font-size:' + (13.5 * estFontScale).toFixed(1) + 'px!important}.thermal-col-lbl,.thermal-col-val{font-size:' + (13 * estFontScale).toFixed(1) + 'px!important}.thermal-col-sub{font-size:' + (11.5 * estFontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom{font-size:' + (14 * estFontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom .thermal-right,.thermal-row .thermal-right,.thermal-item-main .thermal-right{font-size:' + (14.5 * estFontScale).toFixed(1) + 'px!important}' : ''))
+    : '';
   const customBillPrintCss = bdPrint ? glBuildBillFormatCssString(bdPrint, !!thermalWidth) : '';
   const billMarginMm = !thermalWidth && bdPrint && bdPrint.pageMarginMm !== undefined ? Math.max(0, Math.min(25, Number(bdPrint.pageMarginMm) || 6)) : 0;
   const sharpThermalCss = thermalWidth
-    ? ('.gl-pdf,.gl-pdf *{color:#000!important;-webkit-text-fill-color:#000!important;-webkit-text-stroke:0.16px #000!important;text-shadow:none!important;text-rendering:geometricPrecision!important}'
+    ? ('.gl-pdf,.gl-pdf *{color:#000!important;-webkit-text-fill-color:#000!important;-webkit-text-stroke:' + estStroke + ' #000!important;text-shadow:none!important;text-rendering:geometricPrecision!important}'
       +'.thermal-row,.thermal-item-main{gap:4px!important;align-items:baseline!important}'
       +'.thermal-row .thermal-right,.thermal-item-main .thermal-right,.thermal-item-amt-bottom .thermal-right{white-space:nowrap!important;flex-shrink:0!important}'
       +'.thermal-divider.is-single{border-top:1.3px dashed #000!important;height:0!important;margin:4px 0!important}'
@@ -4539,7 +4537,8 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
       +'.thermal-items-head{border-bottom:1.3px solid #000!important}'
       +'.grid80-top,.grid80-product-total,.grid80-summary-row.grid80-highlight,.est-plain-head,.est-plain-highlight,.thermal-total-highlight{border-top-width:1.3px!important;border-bottom-width:1.3px!important;border-color:#000!important}'
       +'.grid80-meta,.grid80-plain-item,.grid80-sec-label,.est-plain-item,.est-plain-section{border-color:#000!important;border-width:1.3px!important}'
-      +(isEstimate?'.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-lbl,.thermal-col-val,.thermal-col-sub,.thermal-item-amt-bottom,.thermal-row,.thermal-rate-row,.thermal-bold,.thermal-total-highlight,.thermal-footer-text{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:400!important;-webkit-text-stroke:0.16px #000!important;text-shadow:none!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}':'')
+      +(isEstimate?'.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-lbl,.thermal-col-val,.thermal-col-sub,.thermal-item-amt-bottom,.thermal-row,.thermal-rate-row,.thermal-bold,.thermal-total-highlight,.thermal-footer-text{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:'+(estDark>=13?'600':'400')+'!important;-webkit-text-stroke:'+estStroke+' #000!important;text-shadow:none!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}':'')
+      + estZoomCss
       + customBillPrintCss)
     : customBillPrintCss;
   const printDocHtml = '<!doctype html><html><head><meta charset="utf-8">'
@@ -4636,7 +4635,7 @@ function pdfRenderDocumentModal(){
   const { model, mode, template, config } = state;
   const isEstimate = model.kind==='estimate' || String(model.title||'').includes('ESTIMATION') || String(model.title||'').includes('QUOTATION');
   const layouts = isEstimate ? PDF_ESTIMATE_LAYOUTS : PDF_LAYOUTS;
-  const chosen = layouts[template] ? template : (isEstimate ? 'detailed-estimate' : 'classic');
+  const chosen = layouts[template] ? template : (isEstimate ? 'thermal-estimate-80' : 'classic');
   state.template = chosen;
   const missingGstin = !!(model.retail && !isEstimate && model.taxEnabled && !/^[A-Za-z0-9]{15}$/.test(config.gstNumber));
 
@@ -4702,7 +4701,8 @@ async function pdfPrintModel(model,mode,forcedTemplate=null,options={}){
   const c=pdfConfig(mode);
   const isEstimate = model.kind==='estimate' || String(model.title||'').includes('ESTIMATION') || String(model.title||'').includes('QUOTATION');
   const isChit=String(model.title||'').toUpperCase().includes('CHIT');
-  const template = forcedTemplate || (isChit?(c.chitTemplate||'compact-a5-p'):(isEstimate?(c.estimateTemplate||'detailed-estimate'):(c.template||'classic')));
+  const rawTpl = forcedTemplate || (isChit?(c.chitTemplate||'compact-a5-p'):(isEstimate?(c.estimateTemplate||'thermal-estimate-80'):(c.template||'classic')));
+  const template = isEstimate ? (String(rawTpl).includes('58') ? 'thermal-estimate-58' : 'thermal-estimate-80') : rawTpl;
   // Actual document buttons print immediately. Settings previews continue to use previewPdfTemplate().
   if(options?.preview!==true){
     await pdfLoadProfile();
@@ -5186,7 +5186,7 @@ function pdfExportPage(template,canvas){
   const is80=template.includes('80'),is58=template.includes('58');
   if(is80||is58){
     const width=is80?80:58;
-    const documentWidth=pdfPaperPx(template)*25.4/96;
+    const documentWidth=is80?72:48;
     const side=Math.max(0,(width-documentWidth)/2);
     return {margin:[1,side,1,side],jsPDF:{unit:'mm',format:[width,Math.ceil(documentWidth*canvas.height/canvas.width)+3],orientation:'portrait'}};
   }
@@ -5206,7 +5206,8 @@ window.pdfShareOrDownload=async function(model,mode,forcedTemplate=null,phone=''
   try{
     await pdfLoadProfile();
     const c=pdfConfig(mode);
-    template=template||(isEstimate?(c.estimateTemplate||'detailed-estimate'):(c.template||'classic'));
+    template=template||(isEstimate?(c.estimateTemplate||'thermal-estimate-80'):(c.template||'classic'));
+    if(isEstimate)template=String(template).includes('58')?'thermal-estimate-58':'thermal-estimate-80';
     await pdfLoadExportLibraries();
     const canvas=await pdfCapturePreview(model,c,template);
     const blob=await window.html2pdf().set({
@@ -5255,9 +5256,10 @@ async function pdfRenderSharedEstimate(){
   try{
     if(!client)throw new Error('Cloud connection unavailable');
     const {data:payload,error}=await client.rpc('get_goldleaf_shared_estimate',{p_token:match[1]});
-    if(error||!payload||payload.v!==2||!payload.m||!PDF_ESTIMATE_LAYOUTS[payload.template])throw new Error('Invalid or expired shared estimate');
+    if(error||!payload||payload.v!==2||!payload.m)throw new Error('Invalid or expired shared estimate');
     const c=Object.assign(pdfConfig(payload.mode==='wholesale'?'wholesale':'retail'),payload.c||{});
-    document.body.innerHTML='<main class="pdf-shared-wrap"><div class="pdf-shared-actions"><b>'+esc(c.shopName||'Goldleaf Estimate')+'</b></div><section class="pdf-shared-paper">'+pdfDocument(payload.m,c,payload.template)+'</section></main>';
+    const sharedTpl=String(payload.template||'').includes('58')?'thermal-estimate-58':'thermal-estimate-80';
+    document.body.innerHTML='<main class="pdf-shared-wrap"><div class="pdf-shared-actions"><b>'+esc(c.shopName||'Goldleaf Estimate')+'</b></div><section class="pdf-shared-paper">'+pdfDocument(payload.m,c,sharedTpl)+'</section></main>';
     return true;
   }catch(error){
     document.body.innerHTML='<main class="pdf-shared-error"><h2>Estimate link is not valid</h2><p>Please ask the jewellery shop to send a new link.</p></main>';

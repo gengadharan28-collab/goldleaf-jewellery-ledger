@@ -1,13 +1,15 @@
 {
-  "version": "2.38.47",
-  "build": "goldleaf-shell-v2598",
+  "version": "2.38.48",
+  "build": "goldleaf-shell-v2599",
   "releasedAt": "2026-12-06",
   "apkVersionCode": 8,
   "apkVersion": "2.38.44",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
-  "title": "Locked Option A Quotation / Estimation Format Across 👁️ Eye Icon Modal View, Format Designer & Print/PDF",
+  "title": "Locked Option A 80mm Across USB, Bluetooth, LAN & Print Helper + Complete Per-Admin Multi-Tenant Isolation",
   "highlights": [
+    "Locked Option A 80mm Quotation / Estimation format 1:1 across USB, Bluetooth (Android SPP, Windows BT COM & Chrome BLE), Direct LAN (Port 9100), Cloud Print Station, PC Print Helper v2.38.48, Browser Print & PDF Download — rendered at exact 348px Modal View geometry -> native 544 dots (zero column overlap on GROSS/LESS/NET/WST/RATE/MC), removed all legacy Compact Grid / old formats, and prevented 58mm tag printers or Tag protocols from ever hijacking 80mm receipt prints.",
+    "Complete Per-Admin / Per-Shop Multi-Tenant Isolation: scoped all shop settings, Old Gold Types, Showroom Roles, Backup History, Google Drive OAuth, Favorite Reports, Voice Call & Print Station preferences strictly by shop_id; added full tenant runtime state & Realtime channel teardown/rebind on sign-out and shop switching; and removed hardcoded shop-specific printer names so every new Shop Admin gets a 100% clean, independent database ledger and Print Helper.",
     "Locked confirmed Option A 80mm Quotation / Estimation format (stacked GROSS/LESS/NET/WST/RATE/MC columns, Stone Charges row, Old Exchange & DD/MM/YYYY validity) 1:1 across Eye Icon Modal View, Settings -> Print & Label Format Designer live preview, and Print/PDF (fixed 80mm width).",
     "Secure Android APK v8 (versionCode 8): Native GoldleafPermissions microphone handshake before WebView getUserMedia, stops startup BiometricPrompt from cancelling the mic dialog, flushes stale WebView cache automatically on upgrade, and adds 1-tap Open Phone Mic Settings + Allow / Test Mic inside Settings -> Live Support Call.",
     "50×25 mm 2 Tags on 58mm Roll (↻ 90° Fit): Clicking 2/Row on a 50×25mm label (or choosing the new 50×25mm 2-Up 58mm preset) automatically rotates each 50×25mm tag 90° into side-by-side 25×50mm slots (2×25mm + 2mm gap = 52×50mm / 58mm ✓), and clicking 1/Row cleanly restores a single 50×25mm tag.",

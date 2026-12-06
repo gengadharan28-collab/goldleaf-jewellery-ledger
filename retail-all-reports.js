@@ -2955,16 +2955,18 @@
       + (q || curDomain !== 'All' ? '<button type="button" onclick="rarState.dirSearch=\'\';rarState.domainFilter=\'All\';render()">Reset</button>' : '')
       + '</div><div class="rco-toolbar-right"><button type="button" onclick="rarOpen(\'DayBook Report\',\'V2\')">📒 DayBook V2</button><button type="button" onclick="rarOpen(\'Trial Balance Report\')">⚖️ Trial Balance</button><button type="button" onclick="rarOpen(\'GSTR1 Report\')">🧾 GSTR-1</button><button type="button" onclick="rarOpen(\'Business Dashboard\')">📈 Business Dashboard</button></div></div></div>';
 
+    const favKey = 'gl_report_favs:' + ((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id) || 'default');
     let favs = [];
-    try { favs = JSON.parse(localStorage.getItem('gl_report_favs') || '[]'); if (!Array.isArray(favs)) favs = []; } catch(_) { favs = []; }
+    try { favs = JSON.parse(localStorage.getItem(favKey) || '[]'); if (!Array.isArray(favs)) favs = []; } catch(_) { favs = []; }
     const favSet = new Set(favs);
     window.rarToggleFav = (name, ev) => {
       if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+      const fk = 'gl_report_favs:' + ((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id) || 'default');
       let cur = [];
-      try { cur = JSON.parse(localStorage.getItem('gl_report_favs') || '[]'); if (!Array.isArray(cur)) cur = []; } catch(_) { cur = []; }
+      try { cur = JSON.parse(localStorage.getItem(fk) || '[]'); if (!Array.isArray(cur)) cur = []; } catch(_) { cur = []; }
       const idx = cur.indexOf(name);
       if (idx >= 0) cur.splice(idx, 1); else cur.push(name);
-      try { localStorage.setItem('gl_report_favs', JSON.stringify(cur)); } catch(_) {}
+      try { localStorage.setItem(fk, JSON.stringify(cur)); } catch(_) {}
       render();
     };
     const allItemsMap = new Map();

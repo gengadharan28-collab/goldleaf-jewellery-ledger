@@ -37,9 +37,14 @@
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 
+  function prefScopeKey() {
+    const sid = currentShopId() || 'default';
+    return PREF_KEY + ':' + sid;
+  }
   function getPref() {
     try {
-      const r = JSON.parse(localStorage.getItem(PREF_KEY) || '{}') || {};
+      const scoped = localStorage.getItem(prefScopeKey());
+      const r = JSON.parse(scoped !== null ? scoped : (localStorage.getItem(PREF_KEY) || '{}')) || {};
       return {
         allowIncoming: r.allowIncoming !== false,
         defaultDurationSec: [0, 60, 300, 900, 1800, 3600].includes(Number(r.defaultDurationSec)) ? Number(r.defaultDurationSec) : 300
@@ -50,7 +55,7 @@
   }
   function setPref(patch) {
     const next = Object.assign(getPref(), patch || {});
-    try { localStorage.setItem(PREF_KEY, JSON.stringify(next)); } catch (_) {}
+    try { localStorage.setItem(prefScopeKey(), JSON.stringify(next)); } catch (_) {}
     if (next.allowIncoming) ensureShopChannelBound();
     return next;
   }
@@ -547,6 +552,16 @@
     renderCallUi();
   }
 
+  function disconnectChannel() {
+    cleanupCall(true);
+    const supa = getSupaClient();
+    if (activeChannel) {
+      try { supa?.removeChannel?.(activeChannel); } catch (_) {}
+      activeChannel = null;
+      activeChannelShopId = '';
+    }
+  }
+
   window.glVoiceCall = {
     getPref,
     setPref,
@@ -558,7 +573,8 @@
     end: endCall,
     toggleMute,
     previewConsentFlow,
-    ensureBound: ensureShopChannelBound
+    ensureBound: ensureShopChannelBound,
+    disconnect: disconnectChannel
   };
 
   window.addEventListener('goldleaf-boot-finished', () => setTimeout(ensureShopChannelBound, 800));

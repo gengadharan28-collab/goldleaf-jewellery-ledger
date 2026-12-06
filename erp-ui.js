@@ -1309,13 +1309,17 @@ render();
         const ps=db?.pdfSettings?.[m];
         if(ps&&ps.updatedAt)pushItem(ps.updatedAt,'Print & Printer Settings',m.toUpperCase()+(ps.tagLabelConfig?(' · Tag '+ps.tagLabelConfig.widthMm+'×'+ps.tagLabelConfig.heightMm+'mm'):''),defUser,'settings');
       });
+      const curShopId=String((typeof goldleafContext!=='undefined'&&goldleafContext?.shop_id)||'');
       const secAlerts=Array.isArray(db?.securityAlerts)?db.securityAlerts:[];
       let localSec=[];try{localSec=JSON.parse(localStorage.getItem('goldleaf-security-alerts')||'[]');}catch(_){}
-      [...secAlerts,...(Array.isArray(localSec)?localSec:[])].slice(0,30).forEach(a=>{
+      const scopedLocalSec=(Array.isArray(localSec)?localSec:[]).filter(a=>a&&(!curShopId||!a.shopId||String(a.shopId)===curShopId));
+      [...secAlerts,...scopedLocalSec].slice(0,30).forEach(a=>{
         if(a)pushItem(a.at,a.eventType||'Security Alert',a.detail||a.page||'Security event',a.user||defUser,'security');
       });
-      let audit=[];try{audit=JSON.parse(localStorage.getItem('goldleaf_admin_audit_logs')||'[]');}catch(_){}
-      if(Array.isArray(audit))audit.forEach(a=>{if(a)pushItem(a.at,a.action||'Audit',a.target||'',a.actor||defUser,'security');});
+      if(typeof goldleafContext!=='undefined'&&goldleafContext?.is_super_admin){
+        let audit=[];try{audit=JSON.parse(localStorage.getItem('goldleaf_admin_audit_logs')||'[]');}catch(_){}
+        if(Array.isArray(audit))audit.forEach(a=>{if(a)pushItem(a.at,a.action||'Audit',a.target||'',a.actor||defUser,'security');});
+      }
     }catch(_){}
 
     out.sort((a,b)=>b.ts-a.ts);

@@ -12,25 +12,27 @@ const RC_DEFAULT_OLD_GOLD_TYPES=[
   { name: 'Old Silver', metal: 'Silver', touch: 80 }
 ];
 
+function rcOldGoldTypesKey(){
+  const sid = (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id) || 'default';
+  return 'goldleaf-oldgold-types:' + sid;
+}
+
 function rcGetCustomOldGoldTypes(){
   let custom = [];
-  try {
-    const raw = JSON.parse(localStorage.getItem('goldleaf-oldgold-types') || '[]');
-    if(Array.isArray(raw)) custom = raw;
-  } catch(e){}
-  if(Array.isArray(db?.oldGoldTypes)){
-    for(const item of db.oldGoldTypes){
-      if(item && item.name && !custom.some(c => String(c.name).toLowerCase() === String(item.name).toLowerCase())){
-        custom.push(item);
-      }
-    }
+  if(Array.isArray(db?.oldGoldTypes) && db.oldGoldTypes.length){
+    custom = db.oldGoldTypes.slice();
+  } else {
+    try {
+      const raw = JSON.parse(localStorage.getItem(rcOldGoldTypesKey()) || '[]');
+      if(Array.isArray(raw)) custom = raw;
+    } catch(e){}
   }
   return custom;
 }
 
 function rcSaveCustomOldGoldTypes(list){
   try {
-    localStorage.setItem('goldleaf-oldgold-types', JSON.stringify(list));
+    localStorage.setItem(rcOldGoldTypesKey(), JSON.stringify(list));
   } catch(e){}
   if(typeof db === 'object' && db){
     db.oldGoldTypes = list;
@@ -2142,7 +2144,8 @@ window.rcViewEstimate = function(forcedTemplate=null){
     return say('Complete the customer and jewellery items before viewing PDF.');
   }
   const cfg = pdfConfig('retail');
-  const chosen = forcedTemplate || cfg.estimateTemplate || 'detailed-estimate';
+  const rawChosen = forcedTemplate || cfg.estimateTemplate || 'thermal-estimate-80';
+  const chosen = String(rawChosen).includes('58') ? 'thermal-estimate-58' : 'thermal-estimate-80';
   pdfPrintModel(rcQuoteModel(q), 'retail', chosen, { preview: true });
 };
 
@@ -2230,28 +2233,27 @@ window.rcPrintEstimate = function(forcedTemplate){
     return say('Complete the customer and jewellery items before printing.');
   }
   const cfg = pdfConfig('retail');
-  const chosen = forcedTemplate || cfg.estimateTemplate || 'detailed-estimate';
-  const isThermal = /^thermal-/.test(chosen);
-  pdfPrintModel(rcQuoteModel(q), 'retail', chosen, { preview: !isThermal });
+  const rawChosen = forcedTemplate || cfg.estimateTemplate || 'thermal-estimate-80';
+  const chosen = String(rawChosen).includes('58') ? 'thermal-estimate-58' : 'thermal-estimate-80';
+  pdfPrintModel(rcQuoteModel(q), 'retail', chosen, { preview: false });
 };
 
 window.rcPrintSavedEstimate = function(id, forcedTemplate){
   const q = rcDocs('retail-estimate').find(x=>x.id===id);
   if(!q) return say('Quotation not found.');
   const cfg = pdfConfig('retail');
-  const chosen = forcedTemplate || cfg.estimateTemplate || 'detailed-estimate';
-  const isThermal = /^thermal-/.test(chosen);
-  pdfPrintModel(rcQuoteModel(q), 'retail', chosen, { preview: !isThermal });
+  const rawChosen = forcedTemplate || cfg.estimateTemplate || 'thermal-estimate-80';
+  const chosen = String(rawChosen).includes('58') ? 'thermal-estimate-58' : 'thermal-estimate-80';
+  pdfPrintModel(rcQuoteModel(q), 'retail', chosen, { preview: false });
 };
 
 function rcQuoteWhatsAppText(q,c){
-  const cfg=pdfConfig('retail'),model=rcQuoteModel(q),grid=cfg.estimateTemplate==='thermal-estimate-grid-80';
-  const compact=grid||cfg.estimateTemplate==='thermal-estimate-80'||cfg.estimateTemplate==='thermal-estimate-58';
-  const selected=new Set(cfg.estimateGridFields||PDF_GRID_DEFAULTS);
+  const cfg=pdfConfig('retail'),model=rcQuoteModel(q);
+  const compact=true;
   const shop=cfg.shopName||goldleafContext?.shop_name||db.shopName||'Goldleaf Jewellery';
   const money=value=>rateMoney(value),grams=value=>fmt(value)+'g';
   const generalVisible={huid:cfg.showHuid,gross:cfg.showGrossLess,less:cfg.showGrossLess,net:cfg.showNetWeight,wastage:cfg.showWastage,making:cfg.showMaking,stone:cfg.showStones,stoneCharge:cfg.showStones};
-  const field=(key,label,value)=>(grid?selected.has(key):generalVisible[key]!==false)?label+': '+value:null;
+  const field=(key,label,value)=>(generalVisible[key]!==false)?label+': '+value:null;
   const lines=['*'+shop.toUpperCase()+'*',compact?'*ESTIMATE* · Not a tax invoice':'*ESTIMATION / QUOTATION*'];
   if(compact){
     const gold=model.invoiceItems.find(it=>String(it.metalType||it.metal||'').toLowerCase()!=='silver'&&!/silver|chandi|925|999/i.test(String(it.product||'')));

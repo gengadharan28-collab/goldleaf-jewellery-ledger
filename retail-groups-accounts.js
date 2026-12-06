@@ -1910,13 +1910,33 @@
     say('Branch ' + name + ' (' + code + ') saved.');
     render();
   };
+  function rgaShopScopeId() {
+    return (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id) || 'default';
+  }
+  function rgaRolesStorageKey() {
+    return 'goldleaf_shop_roles:' + rgaShopScopeId();
+  }
+  function rgaLoadShopRoles() {
+    if (Array.isArray(db?.shopRoles) && db.shopRoles.length) return db.shopRoles.slice();
+    try {
+      const local = JSON.parse(localStorage.getItem(rgaRolesStorageKey()) || 'null');
+      if (Array.isArray(local) && local.length) return local;
+    } catch (_) {}
+    return [];
+  }
+  function rgaPersistShopRoles(roles) {
+    try { localStorage.setItem(rgaRolesStorageKey(), JSON.stringify(roles)); } catch (_) {}
+    if (typeof db === 'object' && db) {
+      db.shopRoles = roles;
+      if (typeof save === 'function') save();
+    }
+  }
   window.rgaSaveRole = function(e) {
     e.preventDefault();
     const f = e.target;
     const name = String(f.elements.roleName?.value || '').trim();
     if (!name) return say('Role Name is required.');
-    let roles = [];
-    try { roles = JSON.parse(localStorage.getItem('goldleaf_admin_roles') || '[]'); } catch (_) {}
+    const roles = rgaLoadShopRoles();
     const isAdmin = !!f.elements.isAdmin?.checked;
     const modules = [...f.querySelectorAll('input[name="roleMod"]:checked')].map(el => el.value);
     const actions = [...f.querySelectorAll('input[name="roleAct"]:checked')].map(el => el.value);
@@ -1924,14 +1944,13 @@
     const rec = { name, isAdmin, modules: isAdmin ? ['All Modules'] : modules, actions: isAdmin ? ['All Controls'] : actions, updatedAt: new Date().toISOString() };
     if (editIdx >= 0 && editIdx < roles.length) roles[editIdx] = rec;
     else roles.push(rec);
-    localStorage.setItem('goldleaf_admin_roles', JSON.stringify(roles));
+    rgaPersistShopRoles(roles);
     rgaState.roleEditIdx = -1;
-    say('Role "' + name + '" saved.');
+    say('Role "' + name + '" saved for this shop.');
     render();
   };
   window.rgaDeleteRole = function(idx) {
-    let roles = [];
-    try { roles = JSON.parse(localStorage.getItem('goldleaf_admin_roles') || '[]'); } catch (_) {}
+    const roles = rgaLoadShopRoles();
     const roleName = roles[idx]?.name || 'this role';
     window.glModalConfirm({
       title: 'Delete Role · ' + roleName + '?',
@@ -1941,7 +1960,7 @@
       icon: '🗑️',
       onConfirm: () => {
         roles.splice(idx, 1);
-        localStorage.setItem('goldleaf_admin_roles', JSON.stringify(roles));
+        rgaPersistShopRoles(roles);
         say('Role deleted.');
         render();
       }
@@ -2876,7 +2895,7 @@
       const brNames = window.glBranches().map(b => b.name);
       let roleNames = ['Shop Admin','Branch Manager','Sales Executive','Accountant','Chit Collector','Stock / Tagging Operator','Auditor (Read-Only)'];
       try {
-        const savedRoles = JSON.parse(localStorage.getItem('goldleaf_admin_roles') || 'null');
+        const savedRoles = rgaLoadShopRoles();
         if (Array.isArray(savedRoles) && savedRoles.length) roleNames = [...new Set([...savedRoles.map(r => r.name).filter(Boolean), ...roleNames])];
       } catch (_) {}
       fieldsHtml = '<label class="rco-field"><span>Full Name *</span><input name="name" required placeholder="e.g. Arjun Kumar" value="' + esc(ed?.name || '') + '"></label>'
@@ -3177,8 +3196,8 @@
     window.scrollTo?.(0, 0);
   };
   // ======================== 10B. BACKUP & RESTORE (LOCAL + GOOGLE DRIVE) ========================
-  const RGA_BACKUP_LOG_KEY = 'goldleaf-backup-history';
-  const RGA_GDRIVE_CLIENT_KEY = 'goldleaf-gdrive-client-id';
+  function rgaBackupLogKey() { return 'goldleaf-backup-history:' + rgaShopScopeId(); }
+  function rgaGDriveClientKey() { return 'goldleaf-gdrive-client-id:' + rgaShopScopeId(); }
 
   function rgaBackupPayload() {
     const shopSlug = String((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || db?.shopName || 'goldleaf-shop')
@@ -3198,14 +3217,14 @@
   }
   function rgaLogBackup(destination, filename, bytes) {
     try {
-      const list = JSON.parse(localStorage.getItem(RGA_BACKUP_LOG_KEY) || '[]');
+      const list = JSON.parse(localStorage.getItem(rgaBackupLogKey()) || '[]');
       list.unshift({
         at: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' IST',
         destination,
         filename,
         size: (bytes / 1024).toFixed(1) + ' KB'
       });
-      localStorage.setItem(RGA_BACKUP_LOG_KEY, JSON.stringify(list.slice(0, 20)));
+      localStorage.setItem(rgaBackupLogKey(), JSON.stringify(list.slice(0, 20)));
     } catch (_) {}
   }
   window.rgaDownloadLocalBackup = function(silentToast = false) {
@@ -3263,13 +3282,13 @@
   window.rgaSaveGDriveClientId = function(e) {
     e.preventDefault();
     const id = String(e.target.elements.gdriveClientId?.value || '').trim();
-    if (id) localStorage.setItem(RGA_GDRIVE_CLIENT_KEY, id);
-    else localStorage.removeItem(RGA_GDRIVE_CLIENT_KEY);
+    if (id) localStorage.setItem(rgaGDriveClientKey(), id);
+    else localStorage.removeItem(rgaGDriveClientKey());
     render();
-    say(id ? '✓ Google Drive OAuth Client ID saved.' : 'Google Drive OAuth Client ID cleared.');
+    say(id ? '✓ Google Drive OAuth Client ID saved for this shop.' : 'Google Drive OAuth Client ID cleared.');
   };
   window.rgaDirectUploadGoogleDrive = async function() {
-    const clientId = (localStorage.getItem(RGA_GDRIVE_CLIENT_KEY) || '').trim();
+    const clientId = (localStorage.getItem(rgaGDriveClientKey()) || '').trim();
     if (!clientId) {
       return say('Enter your Google OAuth Client ID below first, or use "Save Backup & Open Google Drive" for instant zero-setup backup.');
     }
@@ -3315,8 +3334,8 @@
   };
   function rgaBackupView() {
     let logs = [];
-    try { logs = JSON.parse(localStorage.getItem(RGA_BACKUP_LOG_KEY) || '[]'); } catch (_) {}
-    const savedCid = localStorage.getItem(RGA_GDRIVE_CLIENT_KEY) || '';
+    try { logs = JSON.parse(localStorage.getItem(rgaBackupLogKey()) || '[]'); } catch (_) {}
+    const savedCid = localStorage.getItem(rgaGDriveClientKey()) || '';
     const snapSize = (new Blob([JSON.stringify(db || {})]).size / 1024).toFixed(1);
     const salesCnt = (db?.sales || []).length;
     const custCnt = (db?.customers || []).length;
@@ -3566,8 +3585,7 @@
           })) : '<p class="empty">No branches configured yet. Create your Head Office or first branch above.</p>')
           + '</section>';
       } else if (active === 'Roles') {
-        let roles = [];
-        try { roles = JSON.parse(localStorage.getItem('goldleaf_admin_roles') || 'null') || []; } catch {}
+        let roles = rgaLoadShopRoles();
         if (!roles.length) {
           roles = [
             { name:'Shop Admin', isAdmin:true, modules:['All Modules'], actions:['All Controls'] },
@@ -3576,7 +3594,7 @@
             { name:'Accountant', isAdmin:false, modules:['Purchase','Suppliers','Accounts','Reports'], actions:['Create','Edit','Export CSV','Print'] },
             { name:'Auditor (Read-Only)', isAdmin:false, modules:['Accounts','Reports','Stock & Tagging'], actions:['Export CSV','Print'] }
           ];
-          try { localStorage.setItem('goldleaf_admin_roles', JSON.stringify(roles)); } catch (_) {}
+          try { localStorage.setItem(rgaRolesStorageKey(), JSON.stringify(roles)); } catch (_) {}
         }
         const editIdx = Number.isInteger(rgaState.roleEditIdx) ? rgaState.roleEditIdx : -1;
         const ed = editIdx >= 0 ? roles[editIdx] : null;
@@ -3597,7 +3615,9 @@
           + '</section>';
       } else if (['Activities','User Logins','Wrong Login History','Upload History'].includes(active)) {
         let auditLogs = [];
-        try { auditLogs = JSON.parse(localStorage.getItem('goldleaf_admin_audit_logs') || '[]'); } catch {}
+        if (typeof goldleafContext !== 'undefined' && goldleafContext?.is_super_admin) {
+          try { auditLogs = JSON.parse(localStorage.getItem('goldleaf_admin_audit_logs') || '[]'); } catch {}
+        }
         const actItems = typeof window.glCollectRecentActivities === 'function'
           ? window.glCollectRecentActivities({ limit: 80, search: rgaState.actSearch || '', category: rgaState.actCat || 'all' })
           : [];

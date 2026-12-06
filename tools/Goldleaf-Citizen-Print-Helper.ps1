@@ -534,6 +534,7 @@ public static class GoldleafLanPrinter {
     w(new byte[] { 0x1B, 0x61, 0x00 }); // left
     s("Printer : " + safeLabel + "\n");
     s("Network : " + host + ":" + port + " (TCP RAW)\n");
+    s("Format  : 80mm Option A (Locked)\n");
     s("Time    : " + DateTime.Now.ToString("dd-MMM-yyyy hh:mm:ss tt") + "\n");
     s("Status  : READY FOR DESKTOP + MOBILE\n");
     s("----------------------------------------\n");
@@ -604,7 +605,7 @@ public static class GoldleafExactReceiptPrinter {
 }
 "@ -ReferencedAssemblies $xpsRefs
 
-$script:HelperVersion = '2.38.10'
+$script:HelperVersion = '2.38.48'
 
 # Direct Hardware Windows Fingerprint Sensor Bridge (winbio.dll — WinBioIdentify + Foreground Focus Pill)
 # Windows Biometric Framework (WbioSrvc) only delivers fingerprint frames to the process that owns the foreground window.
@@ -1126,10 +1127,37 @@ function Test-UsbPortPhysicallyPresent([string]$PortName) {
   } catch { return $true }
 }
 
-$script:HealthCache = @{}
-function Get-PrinterHealth([string]$Printer, [switch]$Fresh) {
+function Resolve-DefaultThermalPrinter {
   try {
-    $cacheKey = [string]$Printer
+    $all = @(Get-CimInstance -ClassName Win32_Printer -ErrorAction SilentlyContinue)
+    $thermalRx = 'CITIZEN|CT-D150|EPSON|TM-T|TVS|RP-?3|RUGTEK|POSIFLEX|STAR|RONGTA|XPRINTER|EVERYCOM|SEZNIK|80MM|58MM|THERMAL|RECEIPT|POS'
+    $onlineThermal = $all | Where-Object {
+      $_.Name -match $thermalRx -and (-not $_.WorkOffline) -and ($_.PrinterStatus -ne 7) -and (([int]$_.PrinterState -band 128) -eq 0)
+    } | Select-Object -First 1
+    if ($onlineThermal) { return [string]$onlineThermal.Name }
+    $def = $all | Where-Object { $_.Default -and $_.PortName -notmatch '^(PORTPROMPT|FILE|NUL|SHRFAX|PDF|AD_Port)' } | Select-Object -First 1
+    if ($def) { return [string]$def.Name }
+    $anyThermal = $all | Where-Object { $_.Name -match $thermalRx } | Select-Object -First 1
+    if ($anyThermal) { return [string]$anyThermal.Name }
+  } catch {}
+  return ''
+}
+
+$script:HealthCache = @{}
+function Get-PrinterHealth([string]$Printer, [switch]$Fresh, [string]$ChannelHint = '') {
+  try {
+    if ([string]::IsNullOrWhiteSpace($Printer)) {
+      $Printer = Resolve-DefaultThermalPrinter
+      if ([string]::IsNullOrWhiteSpace($Printer)) {
+        $lanAuto = @(Discover-LanPrinters -Fresh:$Fresh)
+        if ($lanAuto.Count -gt 0) { $Printer = [string]$lanAuto[0].name }
+      }
+      if ([string]::IsNullOrWhiteSpace($Printer)) {
+        return @{ found=$false; isLan=$false; online=$false; offline=$true; status='NoPrinter'; port=''; connectionType='None'; jobCount=0; warning='No thermal printer configured or connected on this PC.' }
+      }
+    }
+    $preferUsbOnly = ($ChannelHint -eq 'usb')
+    $cacheKey = ([string]$Printer) + '|' + $ChannelHint
     if (-not $Fresh -and $script:HealthCache.ContainsKey($cacheKey)) {
       $entry = $script:HealthCache[$cacheKey]
       if (([DateTime]::UtcNow - $entry.at).TotalSeconds -lt 5) { return $entry.val }
@@ -1166,8 +1194,8 @@ function Get-PrinterHealth([string]$Printer, [switch]$Fresh) {
     # 2. Windows Installed Printer (USB / Wi-Fi / TCP-IP Port / Bluetooth)
     $p = Get-CimInstance -ClassName Win32_Printer -Filter ("Name='" + ($Printer -replace "'","''") + "'") -ErrorAction SilentlyContinue
     if (-not $p) {
-      # If printer not installed in Windows (or USB removed), check if matching Citizen LAN printer is online!
-      if ($Printer -match 'CITIZEN|CT-D150|LAN') {
+      # If printer not installed in Windows (or USB removed), check if matching Citizen LAN printer is online (unless USB-only)!
+      if (-not $preferUsbOnly -and $Printer -match 'CITIZEN|CT-D150|LAN') {
         $lanList = @(Discover-LanPrinters -Fresh:$Fresh)
         $cit = $lanList | Where-Object { $_.brand -eq 'CITIZEN' } | Select-Object -First 1
         if ($cit) {
@@ -1194,8 +1222,8 @@ function Get-PrinterHealth([string]$Printer, [switch]$Fresh) {
       if (-not (Test-UsbPortPhysicallyPresent $port)) { $isOff = $true }
     }
 
-    # If USB Citizen is offline/unplugged, transparently check if Citizen is connected on LAN!
-    if ($isOff -and $Printer -match 'CITIZEN|CT-D150') {
+    # If USB Citizen is offline/unplugged, transparently check if Citizen is connected on LAN (unless USB-only was explicitly requested)!
+    if (-not $preferUsbOnly -and $isOff -and $Printer -match 'CITIZEN|CT-D150') {
       $lanList = @(Discover-LanPrinters -Fresh:$Fresh)
       $cit = $lanList | Where-Object { $_.brand -eq 'CITIZEN' } | Select-Object -First 1
       if ($cit) {
@@ -1328,17 +1356,20 @@ function Get-AllPrinterDetails([switch]$Fresh, [switch]$IncludeLan) {
 $script:LastPrintHash = ''
 $script:LastPrintAt = [DateTime]::MinValue
 function Print-Receipt($Payload){
-  $printer=[string]$Payload.printer;if([string]::IsNullOrWhiteSpace($printer)){$printer='CITIZEN CT-D150'}
+  $printer=[string]$Payload.printer
+  $channelHint=[string]$Payload.channel
+  if([string]::IsNullOrWhiteSpace($printer)){ $printer = Resolve-DefaultThermalPrinter }
+  if([string]::IsNullOrWhiteSpace($printer) -and $channelHint -ne 'usb'){
+    $lanAuto = @(Discover-LanPrinters)
+    if($lanAuto.Count -gt 0){ $printer = [string]$lanAuto[0].name }
+  }
+  if([string]::IsNullOrWhiteSpace($printer)){ throw 'No thermal printer selected or installed on this PC. Open Settings -> Printer to select your USB / LAN / Bluetooth printer.' }
   $driverProfile=[string]$Payload.driverProfile
   $forceReprint=[bool]$Payload.forceReprint
   $requireOnline=[bool]$Payload.requireOnline
   $widthMm=if($Payload.widthMm -and ([int]$Payload.widthMm -eq 58)){58}else{80}
   $lanSpec = Parse-LanSpec $printer $Payload
-  $preHealth = if ($lanSpec.isLan) {
-    Get-PrinterHealth ($printer) -Fresh
-  } else {
-    Get-PrinterHealth $printer -Fresh
-  }
+  $preHealth = Get-PrinterHealth $printer -Fresh -ChannelHint $channelHint
   if ($requireOnline -and (-not $preHealth.online)) {
     return @{ok=$false;offline=$true;printer=$printer;connectionType=$preHealth.connectionType;jobCount=$preHealth.jobCount;error=$preHealth.warning}
   }
@@ -1454,11 +1485,14 @@ try {
         Send-Response $stream 200 (@{ok=$true;version=$script:HelperVersion;subnets=$subnets;printers=$lanPrinters}|ConvertTo-Json -Compress -Depth 4); continue
       }
       if ($method -eq 'GET' -and $path -like '/status*') {
-        $qPrinter='CITIZEN CT-D150'
-        if ($path -match '[?&]printer=([^&]+)') { $qPrinter=[Net.WebUtility]::UrlDecode($Matches[1]) }
+        $qPrinter=''
+        $qChannel=''
+        if ($path -match '[?&]printer=([^&]*)') { $qPrinter=[Net.WebUtility]::UrlDecode($Matches[1]) }
+        if ($path -match '[?&]channel=([^&]*)') { $qChannel=[Net.WebUtility]::UrlDecode($Matches[1]) }
         $freshFlag = ($path -match '[?&]fresh=1')
-        $h = Get-PrinterHealth $qPrinter -Fresh:$freshFlag
-        Send-Response $stream 200 (@{ok=$true;version=$script:HelperVersion;lanSupport=$true;printer=$qPrinter;found=$h.found;isLan=[bool]$h.isLan;lanIp=$h.lanIp;lanPort=$h.lanPort;online=$h.online;offline=$h.offline;port=$h.port;connectionType=$h.connectionType;jobCount=$h.jobCount;warning=$h.warning}|ConvertTo-Json -Compress); continue
+        $resolvedTarget = if([string]::IsNullOrWhiteSpace($qPrinter)){ Resolve-DefaultThermalPrinter } else { $qPrinter }
+        $h = Get-PrinterHealth $resolvedTarget -Fresh:$freshFlag -ChannelHint $qChannel
+        Send-Response $stream 200 (@{ok=$true;version=$script:HelperVersion;lanSupport=$true;printer=$resolvedTarget;found=$h.found;isLan=[bool]$h.isLan;lanIp=$h.lanIp;lanPort=$h.lanPort;online=$h.online;offline=$h.offline;port=$h.port;connectionType=$h.connectionType;jobCount=$h.jobCount;warning=$h.warning}|ConvertTo-Json -Compress); continue
       }
       if ($method -eq 'GET' -and $path -like '/printers*') {
         $freshFlag = ($path -match '[?&]fresh=1')
