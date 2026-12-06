@@ -1788,7 +1788,14 @@ window.glTagPrintableHeadMm = function (rollW, draftOverride) {
   const d = draftOverride || window._glTagDesignerDraft || {};
   const explicit = Number(d.headWidthMm || 0);
   if (explicit >= 32 && explicit <= 110) return explicit;
-  const proto = String(d.protocol || 'auto').toLowerCase();
+  let proto = String(d.protocol || 'auto').toLowerCase();
+  if (proto === 'auto' && typeof window.goldleafDirectPrint?.resolveBtProtocol === 'function') {
+    const dev = window.goldleafDirectPrint?.getDevicePrinterPref?.() || {};
+    const nm = (d.lockedPrinterChannel === 'bluetooth' && d.lockedPrinterName)
+      ? d.lockedPrinterName
+      : (d.lockedPrinterName || dev?.sizeRoutes?.Tag?.printerName || dev?.printerName || '');
+    proto = window.goldleafDirectPrint.resolveBtProtocol(nm, 'auto', true);
+  }
   const isLabelHead = proto === 'tspl' || proto === 'zpl' || proto === 'cpcl';
   const rw = Number(rollW || 58);
   if (rw <= 60) return isLabelHead ? 56 : 48;
@@ -1820,7 +1827,7 @@ window.glTagDesignerFit100 = function () {
   const rollW = Math.max(20, Math.min(110, Number(d.rollWidthMm) || 58));
   const headMm = window.glTagPrintableHeadMm(rollW);
   const gap = cols > 1 ? Math.max(0, Number(d.columnGapMm ?? 2)) : 0;
-  // Zero wasted outer roll margins & offsets; keep user's exact W/H if it fits the physical print head, else auto-fit cleanly to exact 1:1 print head (e.g. 2x23 + 2 = 48mm on 58mm roll!)
+  // Zero wasted outer roll margins & offsets; keep user's physical W/H & multi-column gap pitch intact so stickers never drift off die-cut labels!
   d.marginLeftMm = 0;
   d.marginRightMm = 0;
   d.marginTopMm = 0;
@@ -1830,13 +1837,6 @@ window.glTagDesignerFit100 = function () {
   d.contentScale = 100;
   d.fit100 = true;
   d.lineSpacing = 1.05;
-  const curSlotW = (cols > 1 && d.rotateEachTag90) ? Number(d.heightMm || 25) : Number(d.widthMm || 50);
-  const curRowW = curSlotW * cols + gap * (cols - 1);
-  if (curRowW > headMm + 0.1) {
-    const fitSingle = Math.max(10, Math.min(100, Math.floor(((headMm - gap * (cols - 1)) / cols) * 2) / 2));
-    if (cols > 1 && d.rotateEachTag90) d.heightMm = fitSingle;
-    else d.widthMm = fitSingle;
-  }
   d.freeLayout = false;
   d.elementLayout = {};
   d.preset = 'custom';
@@ -2803,12 +2803,13 @@ window.glTagDesignerRenderPreview = function () {
     parts.push(rotSlot ? (cols + '×(' + draft.widthMm + '×' + draft.heightMm + ' ↻90°)') : (cols + '×' + draft.widthMm + 'mm'));
     if (cols > 1 && gap > 0) parts.push('Gap:' + gap + 'mm');
     if (mr > 0) parts.push('R:' + mr + 'mm');
-    rollNote.style.background = fitsHead ? 'rgba(15,76,50,.08)' : (fitsRoll ? 'rgba(217,119,6,.11)' : 'rgba(220,38,38,.1)');
-    rollNote.style.color = fitsHead ? '#0f4c32' : (fitsRoll ? '#92400e' : '#b91c1c');
+    const pitchLocked = cols > 1 && !fitsHead && fitsRoll;
+    rollNote.style.background = (fitsHead || pitchLocked) ? 'rgba(15,76,50,.08)' : 'rgba(220,38,38,.1)';
+    rollNote.style.color = (fitsHead || pitchLocked) ? '#0f4c32' : '#b91c1c';
     const suggestRoll = !fitsRoll ? (res.totalWMm <= 80 ? 80 : (res.totalWMm <= 104 ? 104 : 0)) : 0;
     const headStatus = fitsHead
       ? ('✓ 1:1 Exact (' + headMm + 'mm head)')
-      : (fitsRoll ? ('⚠ Head max ' + headMm + 'mm — tap Fit 100%') : '⚠ Exceeds roll');
+      : (pitchLocked ? ('✓ 1:1 Pitch Locked (' + headMm + 'mm head · centered inside each tag)') : '⚠ Exceeds roll');
     rollNote.innerHTML = '<span id="glTdRollNoteTxt">📏 ' + parts.join(' + ') + ' = <b>' + res.totalWMm + '×' + res.totalHMm + ' mm</b> / ' + rollW + 'mm '
       + headStatus + '</span>'
       + '<span style="display:inline-flex;gap:3px;flex-wrap:wrap">'

@@ -786,6 +786,18 @@
     if (rollW > 82 && rollW <= 110) return dpm === 12 ? 1248 : 832;
     return 0;
   }
+  function resolveEffectiveTagHeadDots(cfg = {}, pref = null) {
+    const dev = pref || getDevicePrinterPref();
+    let proto = String(cfg?.protocol || 'auto').toLowerCase();
+    if (proto === 'auto') {
+      const sizeRoutes = dev?.sizeRoutes || {};
+      const btRoute = (cfg?.lockedPrinterChannel === 'bluetooth' && cfg?.lockedPrinterName)
+        ? cfg.lockedPrinterName
+        : (cfg?.lockedPrinterName || (sizeRoutes['Tag']?.printerName) || (_btDevice?.name) || dev?.printerName || '');
+      proto = resolveBtProtocol(btRoute, 'auto', true);
+    }
+    return resolveHeadDotCap(cfg, proto);
+  }
   function resolveLabelDotWidth(wMm, opts = {}, proto = '') {
     const dpm = dotsPerMmFor(opts);
     // Exact byte-aligned width (ceil so 12.5mm = 100 -> 104 dots never shrinks, min 80 dots = 10mm)
@@ -821,13 +833,31 @@
     cctx.drawImage(canvas, padL, 0, dotW, targetH);
     return { srcCanvas: centered, outDotW: headDots };
   }
+  function prepareLabelCanvasForHead(canvas, dotW, forcedDotH, opts = {}, headDots = 0) {
+    const cols = Math.max(1, Math.min(3, Number(opts?.columns) || 1));
+    const targetH = forcedDotH > 0 ? Math.max(1, Math.round(forcedDotH)) : canvas.height;
+    // Never horizontally squash multi-column 2-Up/3-Up rows (e.g. 52mm/416px -> 48mm/384px): center-crop 1:1 to preserve exact 27.0mm physical sticker pitch & crisp borders!
+    if (cols > 1 && canvas.width > dotW && canvas.height === targetH) {
+      const cropX = Math.max(0, Math.min(canvas.width - dotW, Math.round((canvas.width - dotW) / 2)));
+      const cropped = document.createElement('canvas');
+      cropped.width = dotW;
+      cropped.height = targetH;
+      const cctx = cropped.getContext('2d');
+      cctx.fillStyle = '#ffffff';
+      cctx.fillRect(0, 0, dotW, targetH);
+      cctx.imageSmoothingEnabled = false;
+      cctx.drawImage(canvas, cropX, 0, dotW, targetH, 0, 0, dotW, targetH);
+      return { srcCanvas: cropped, outDotW: dotW };
+    }
+    return applyRollCenterCanvas(canvas, dotW, forcedDotH, opts, headDots);
+  }
   function buildEscPosLabelBytes(canvas, wMm, hMm, opts = {}) {
     const { dotW, forcedDotH, dpm, headDots } = resolveLabelMonoDims(wMm, hMm, opts, 'escpos-label');
-    const { srcCanvas, outDotW } = applyRollCenterCanvas(canvas, dotW, forcedDotH, opts, headDots);
+    const { srcCanvas, outDotW } = prepareLabelCanvasForHead(canvas, dotW, forcedDotH, opts, headDots);
     const { dotH, rowBytes, data } = canvasToMonoRows(srcCanvas, outDotW, false, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
     const media = String(opts.mediaType || 'gap');
     const shiftDots = Math.round((Number(opts.offsetYMm) || 0) * dpm);
-    // Preserve exact top margin at Offset Y = 0; only trim trailing dead blank rows so print NEVER spills onto next label!
+    // Preserve exact top margin at Offset Y = 0; keep full dotH rows on Offset Y >= 0 unless negative offset pulls up
     let effStartRow = 0;
     let effEndRow = dotH;
     const isBlankRow = (ry) => {
@@ -837,8 +867,6 @@
     };
     let remRevDots = 0;
     if (media !== 'continuous') {
-      while (effEndRow > 8 && isBlankRow(effEndRow - 1)) effEndRow--;
-      effEndRow = Math.min(dotH, effEndRow + 2);
       if (shiftDots < 0) {
         const wantUp = Math.abs(shiftDots);
         const maxSkip = Math.min(wantUp, Math.max(0, effEndRow - 8));
@@ -868,8 +896,17 @@
     out.set(footer, header.length + trimData.length);
     return out;
   }
+  let _dtPageSeq = 1;
+  function nextDtPageKey() {
+    const k = _dtPageSeq;
+    _dtPageSeq = (_dtPageSeq % 65534) + 1;
+    return k;
+  }
   function dtEncodeShort(v) {
-    return v >= 192 ? [((v >>> 8) | 0xC0) & 0xFF, v & 0xFF] : [v & 0xFF];
+    const n = Math.max(0, Math.round(Number(v) || 0));
+    if (n < 192) return [n & 0xFF];
+    if (n < 16384) return [((n >>> 8) | 0xC0) & 0xFF, n & 0xFF];
+    return [((n >>> 16) | 0xC0) & 0xFF, (n >>> 8) & 0xFF, n & 0xFF];
   }
   function dtBuildCmd(cmd, dataArr) {
     const d = Array.isArray(dataArr) ? dataArr : [];
@@ -881,76 +918,89 @@
   }
   function buildDetongBytes(canvas, wMm, hMm, opts = {}) {
     const { dotW, forcedDotH, dpm, headDots } = resolveLabelMonoDims(wMm, hMm, opts, 'detong');
-    const { srcCanvas, outDotW } = applyRollCenterCanvas(canvas, dotW, forcedDotH, opts, headDots);
+    const { srcCanvas, outDotW } = prepareLabelCanvasForHead(canvas, dotW, forcedDotH, opts, headDots);
     const { dotH, rowBytes, data } = canvasToMonoRows(srcCanvas, outDotW, false, darknessToThreshold(opts.darkness ?? 10, 192), forcedDotH);
     const media = String(opts.mediaType || 'gap');
-    const paperType = media === 'continuous' ? 0 : (media === 'blackmark' ? 2 : 1);
-    const density = Math.max(1, Math.min(15, Math.round(Number(opts.darkness ?? 10) || 10)));
-    const gapMm = Math.max(0, Math.min(10, Math.round(Number(opts.gapMm ?? 2) || 2)));
+    // Official DothanTech / Seznik LPAPI GapType (0x42): 0=Continuous, 2=Die-cut Gap, 3=Black Mark!
+    const paperType = media === 'continuous' ? 0 : (media === 'blackmark' ? 3 : 2);
+    // DothanTech V2 Darkness (0x43): valid range 0..14
+    const density = Math.max(0, Math.min(14, Math.round((Number(opts.darkness ?? 10) || 10) - 1)));
+    // DothanTech V2 GapLength (0x45): units are 0.01mm (valid 50..4194303), so 2mm = 200!
+    const gapHundredths = Math.max(50, Math.min(4194303, Math.round((Number(opts.gapMm ?? 2) || 2) * 100)));
     const offYDots = Math.round((Number(opts.offsetYMm) || 0) * dpm);
-    // Preserve exact top margin at Offset Y = 0 (NEVER slam print into top edge!); support exact +/- mm vertical offset with zero bottom spillover!
-    let startY = 0;
-    let endY = dotH;
-    let leadBlank = 0;
-    const isBlankRowDt = (ry) => {
-      const b = ry * rowBytes;
-      for (let i = 0; i < rowBytes; i++) if (data[b + i] !== 0) return false;
-      return true;
-    };
-    if (paperType !== 0) {
-      while (endY > 8 && isBlankRowDt(endY - 1)) endY--;
-      endY = Math.min(dotH, endY + 2);
-      if (offYDots < 0) {
-        const maxSkip = Math.min(Math.abs(offYDots), Math.max(0, endY - 8));
-        while (startY < maxSkip && isBlankRowDt(startY)) startY++;
-      } else if (offYDots > 0) {
-        leadBlank = Math.min(96, offYDots);
-        endY = Math.min(endY, startY + Math.max(8, dotH - leadBlank));
-      }
-    } else if (offYDots > 0) {
-      leadBlank = Math.min(96, offYDots);
-    }
     const cmds = [];
-    // Configure media type, darkness & gap spacing per DothanTech / Seznik LD0801 LPAPI protocol
-    cmds.push(...dtBuildCmd(0x42, [paperType]));
+    const pageKey = nextDtPageKey();
+    // Official DothanTech V2 StartPage sequence: Darkness -> StartPage (0x20) -> PageWidth (0x27, single arg!) -> GapType (0x42) -> GapLength (0x45) -> TotalLines (0x26)
     cmds.push(...dtBuildCmd(0x43, [density]));
-    if (paperType === 1) cmds.push(...dtBuildCmd(0x45, [gapMm]));
-    const pageKey = (Date.now() & 0xFFFF);
     cmds.push(...dtBuildCmd(0x20, [(pageKey >> 8) & 0xFF, pageKey & 0xFF, 0, 0, 0, 0, 0, 0]));
-    cmds.push(...dtBuildCmd(0x27, [...dtEncodeShort(rowBytes), 1]));
-    if (leadBlank > 0) {
-      cmds.push(...dtBuildCmd(0x21, [...dtEncodeShort(leadBlank - 1), ...dtEncodeShort(0)]));
-    }
+    cmds.push(...dtBuildCmd(0x27, dtEncodeShort(rowBytes)));
+    cmds.push(...dtBuildCmd(0x42, [paperType]));
+    if (paperType !== 0) cmds.push(...dtBuildCmd(0x45, dtEncodeShort(gapHundredths)));
+    cmds.push(...dtBuildCmd(0x26, dtEncodeShort(dotH)));
+
+    // Build exact dotH output rows with Offset Y applied (always totals dotH lines so sequential labels NEVER drift!)
+    let pendingWhite = 0;
     let lastRow = null, lastKey = '', repeat = 0;
-    const flushRow = () => {
-      if (!lastRow) return;
-      let offset = 0;
-      while (offset < lastRow.length && lastRow[offset] === 0) offset++;
-      const trimmed = lastRow.slice(offset);
-      const safeOff = trimmed.length === 0 ? 0 : offset;
-      cmds.push(...dtBuildCmd(0x21, [...dtEncodeShort(repeat - 1), ...dtEncodeShort(safeOff), ...trimmed]));
+    const flushWhite = () => {
+      if (pendingWhite <= 0) return;
+      cmds.push(...dtBuildCmd(0x22, dtEncodeShort(pendingWhite - 1)));
+      pendingWhite = 0;
     };
-    for (let y = startY; y < endY; y++) {
-      const row = [];
-      const base = y * rowBytes;
-      for (let bx = 0; bx < rowBytes; bx++) row.push(data[base + bx]);
-      const key = row.join(',');
-      if (key === lastKey) {
-        repeat++;
+    const flushDark = () => {
+      if (!lastRow) return;
+      let startByte = 0;
+      while (startByte < lastRow.length && lastRow[startByte] === 0) startByte++;
+      let endByte = lastRow.length;
+      while (endByte > startByte && lastRow[endByte - 1] === 0) endByte--;
+      const trimmed = lastRow.slice(startByte, endByte);
+      const skips = Math.min(191, startByte);
+      const payload = skips < startByte
+        ? [...new Array(startByte - skips).fill(0), ...trimmed]
+        : trimmed;
+      cmds.push(...dtBuildCmd(0x21, [...dtEncodeShort(repeat - 1), ...dtEncodeShort(skips), ...payload]));
+      lastRow = null;
+      lastKey = '';
+      repeat = 0;
+    };
+    for (let y = 0; y < dotH; y++) {
+      const srcY = y - offYDots;
+      let allWhite = true;
+      let row = null;
+      if (srcY >= 0 && srcY < dotH) {
+        const base = srcY * rowBytes;
+        for (let bx = 0; bx < rowBytes; bx++) {
+          if (data[base + bx] !== 0) { allWhite = false; break; }
+        }
+        if (!allWhite) {
+          row = new Array(rowBytes);
+          for (let bx = 0; bx < rowBytes; bx++) row[bx] = data[base + bx];
+        }
+      }
+      if (allWhite) {
+        flushDark();
+        pendingWhite++;
       } else {
-        flushRow();
-        lastRow = row;
-        lastKey = key;
-        repeat = 1;
+        flushWhite();
+        const key = row.join(',');
+        if (key === lastKey && repeat < 16384) {
+          repeat++;
+        } else {
+          flushDark();
+          lastRow = row;
+          lastKey = key;
+          repeat = 1;
+        }
       }
     }
-    flushRow();
+    flushDark();
+    flushWhite();
     cmds.push(...dtBuildCmd(0x28, []));
     return new Uint8Array(cmds);
   }
   function buildTsplBytes(canvas, wMm, hMm, opts = {}) {
-    const { dotW, forcedDotH, actualWMm, dpm } = resolveLabelMonoDims(wMm, hMm, opts, 'tspl');
-    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, true, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
+    const { dotW, forcedDotH, actualWMm, dpm, headDots } = resolveLabelMonoDims(wMm, hMm, opts, 'tspl');
+    const { srcCanvas, outDotW } = prepareLabelCanvasForHead(canvas, dotW, forcedDotH, opts, headDots);
+    const { dotH, rowBytes, data } = canvasToMonoRows(srcCanvas, outDotW, true, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
     const media = String(opts.mediaType || 'gap');
     const gapMm = Math.max(0, Math.min(10, Number(opts.gapMm ?? 2) || 2));
     const density = Math.max(1, Math.min(15, Math.round(Number(opts.darkness ?? 10) || 10)));
@@ -987,20 +1037,22 @@
     return out;
   }
   function buildCpclBytes(canvas, wMm, hMm, opts = {}) {
-    const { dotW, forcedDotH, dpm } = resolveLabelMonoDims(wMm, hMm, opts, 'cpcl');
+    const { dotW, forcedDotH, dpm, headDots } = resolveLabelMonoDims(wMm, hMm, opts, 'cpcl');
     const dpiVal = dpm === 12 ? 300 : 200;
-    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
+    const { srcCanvas, outDotW } = prepareLabelCanvasForHead(canvas, dotW, forcedDotH, opts, headDots);
+    const { dotH, rowBytes, data } = canvasToMonoRows(srcCanvas, outDotW, false, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
     let hex = '';
     for (let i = 0; i < data.length; i++) hex += data[i].toString(16).padStart(2, '0').toUpperCase();
     const media = String(opts.mediaType || 'gap');
     const speed = Math.max(1, Math.min(5, Math.round(Number(opts.printSpeed ?? 3) || 3)));
     const sense = media === 'continuous' ? '' : (media === 'blackmark' ? 'BAR-SENSE\r\nFORM\r\n' : 'GAP-SENSE\r\nFORM\r\n');
-    const cmd = '! 0 ' + dpiVal + ' ' + dpiVal + ' ' + dotH + ' 1\r\nPAGE-WIDTH ' + dotW + '\r\nSPEED ' + speed + '\r\nEG ' + rowBytes + ' ' + dotH + ' 0 0 ' + hex + '\r\n' + sense + 'PRINT\r\n';
+    const cmd = '! 0 ' + dpiVal + ' ' + dpiVal + ' ' + dotH + ' 1\r\nPAGE-WIDTH ' + outDotW + '\r\nSPEED ' + speed + '\r\nEG ' + rowBytes + ' ' + dotH + ' 0 0 ' + hex + '\r\n' + sense + 'PRINT\r\n';
     return new TextEncoder().encode(cmd);
   }
   function buildZplBytes(canvas, wMm, hMm, opts = {}) {
-    const { dotW, forcedDotH, dpm } = resolveLabelMonoDims(wMm, hMm, opts, 'zpl');
-    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
+    const { dotW, forcedDotH, dpm, headDots } = resolveLabelMonoDims(wMm, hMm, opts, 'zpl');
+    const { srcCanvas, outDotW } = prepareLabelCanvasForHead(canvas, dotW, forcedDotH, opts, headDots);
+    const { dotH, rowBytes, data } = canvasToMonoRows(srcCanvas, outDotW, false, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
     let hex = '';
     for (let i = 0; i < data.length; i++) hex += data[i].toString(16).padStart(2, '0').toUpperCase();
     const total = data.length;
@@ -1010,7 +1062,7 @@
     const modeCmd = opts.postPrintMode === 'peel' ? '^MMP' : (opts.postPrintMode === 'cut' ? '^MMC' : '^MMT');
     const ltDots = Math.max(-120, Math.min(120, Math.round((Number(opts.offsetYMm) || 0) * dpm)));
     const lsDots = Math.max(-120, Math.min(120, Math.round((Number(opts.offsetXMm) || 0) * dpm)));
-    const cmd = '^XA^PW' + dotW + '^LL' + dotH + '^LT' + ltDots + '^LS' + lsDots + '^PR' + speed + '^SD' + zplDark + dirCmd + modeCmd + '^FO0,0^GFA,' + total + ',' + total + ',' + rowBytes + ',' + hex + '^FS^PQ1^XZ\r\n';
+    const cmd = '^XA^PW' + outDotW + '^LL' + dotH + '^LT' + ltDots + '^LS' + lsDots + '^PR' + speed + '^SD' + zplDark + dirCmd + modeCmd + '^FO0,0^GFA,' + total + ',' + total + ',' + rowBytes + ',' + hex + '^FS^PQ1^XZ\r\n';
     return new TextEncoder().encode(cmd);
   }
   async function calibrateLabelPrinter(explicitName = '', explicitPort = '', cfgOverride = null) {
@@ -1036,8 +1088,19 @@
     } else if (proto === 'cpcl') {
       bytes = enc.encode('! 0 200 200 40 1\r\n' + (cfg.mediaType === 'blackmark' ? 'BAR-SENSE' : 'GAP-SENSE') + '\r\nFORM\r\nPRINT\r\n');
     } else if (proto === 'detong') {
-      const paperType = cfg.mediaType === 'continuous' ? 0 : (cfg.mediaType === 'blackmark' ? 2 : 1);
-      bytes = new Uint8Array([...dtBuildCmd(0x42, [paperType]), ...dtBuildCmd(0x45, [Math.max(0, Math.min(10, Math.round(cfg.gapMm || 2)))]), ...dtBuildCmd(0x28, [])]);
+      const paperType = cfg.mediaType === 'continuous' ? 0 : (cfg.mediaType === 'blackmark' ? 3 : 2);
+      const gapHundredths = Math.max(50, Math.min(4194303, Math.round((Number(cfg.gapMm ?? 2) || 2) * 100)));
+      const headW = resolveHeadDotCap(cfg, 'detong') || 384;
+      const pageKey = nextDtPageKey();
+      bytes = new Uint8Array([
+        ...dtBuildCmd(0x20, [(pageKey >> 8) & 0xFF, pageKey & 0xFF, 0, 0, 0, 0, 0, 0]),
+        ...dtBuildCmd(0x27, dtEncodeShort(Math.ceil(headW / 8))),
+        ...dtBuildCmd(0x42, [paperType]),
+        ...(paperType !== 0 ? dtBuildCmd(0x45, dtEncodeShort(gapHundredths)) : []),
+        ...dtBuildCmd(0x26, dtEncodeShort(1)),
+        ...dtBuildCmd(0x22, dtEncodeShort(0)),
+        ...dtBuildCmd(0x28, [])
+      ]);
     } else {
       bytes = new Uint8Array([0x1B, 0x40, 0x1D, 0x0C]);
     }
@@ -2082,7 +2145,7 @@
       ctx.font = mkFont(sz, isBold, famOverride);
       let w = ctx.measureText(str).width;
       if (w > maxPx && maxPx > 14) {
-        const minSz = Math.max(6, Math.min(sz, Math.round(sz * 0.52 * 2) / 2));
+        const minSz = Math.max(6, Math.min(sz, Math.round(sz * 0.42 * 2) / 2));
         const ratioSz = Math.max(minSz, Math.floor((sz * (maxPx / Math.max(1, w))) * 2) / 2);
         sz = ratioSz;
         ctx.font = mkFont(sz, isBold, famOverride);
@@ -2097,26 +2160,34 @@
       return { sz, text: fitted, width: Math.ceil(ctx.measureText(fitted).width) };
     };
 
-    // Optional outer border frame + dynamic top/bottom lines — compactly inset inside the physical sticker so borders NEVER clip on portable/thermal printers!
+    // Optional outer border frame + dynamic top/bottom lines — compactly inset on integer dots inside physical head & sticker edges!
     const minDim = Math.min(dotW, dotH);
-    const bEdge = minDim >= 120 ? 5 : 4;
-    const bLineW = cfg.borderStyle === 'thick' ? 2.5 : 1.5;
-    const bInset = cfg.borderStyle === 'none' ? 0 : (bEdge + (cfg.borderStyle === 'thick' ? 4 : 3));
+    const safePadX = Number(cfgOverride?._safePadXPx) > 0 ? Math.round(Number(cfgOverride._safePadXPx)) : (minDim >= 120 ? 5 : 4);
+    const safePadY = Number(cfgOverride?._safePadYPx) > 0 ? Math.round(Number(cfgOverride._safePadYPx)) : (dotH <= 144 ? 8 : (minDim >= 120 ? 6 : 5));
+    const bLineW = cfg.borderStyle === 'thick' ? 3 : 2;
+    const bEdgeX = safePadX;
+    const bEdgeY = safePadY;
+    const bInsetX = cfg.borderStyle === 'none' ? 0 : (bEdgeX + bLineW + 3);
+    const bInsetY = cfg.borderStyle === 'none' ? 0 : (bEdgeY + bLineW + 2);
+    const bInset = cfg.borderStyle === 'none' ? 0 : Math.max(bInsetX, bInsetY);
     if (cfg.borderStyle !== 'none') {
       ctx.strokeStyle = '#000000';
       ctx.lineWidth = bLineW;
-      const bw = Math.max(12, dotW - bEdge * 2);
-      const bh = Math.max(12, dotH - bEdge * 2);
+      const bw = Math.max(12, dotW - bEdgeX * 2 - bLineW);
+      const bh = Math.max(12, dotH - bEdgeY * 2 - bLineW);
+      const bx0 = bEdgeX + bLineW / 2;
+      const by0 = bEdgeY + bLineW / 2;
       if (cfg.borderStyle === 'rounded' && typeof ctx.roundRect === 'function') {
         ctx.beginPath();
-        ctx.roundRect(bEdge, bEdge, bw, bh, Math.min(7, Math.round(minDim * 0.08)));
+        ctx.roundRect(bx0, by0, bw, bh, Math.min(7, Math.round(minDim * 0.08)));
         ctx.stroke();
       } else {
-        ctx.strokeRect(bEdge, bEdge, bw, bh);
+        ctx.strokeRect(bx0, by0, bw, bh);
       }
     }
-    if (cfg.topLine) ctx.fillRect(bInset + 2, bInset + 2, dotW - (bInset + 2) * 2, 2);
-    if (cfg.bottomLine) ctx.fillRect(bInset + 2, dotH - bInset - 4, dotW - (bInset + 2) * 2, 2);
+    const linePadX = Math.max(safePadX, bInsetX);
+    if (cfg.topLine) ctx.fillRect(linePadX + 1, Math.max(safePadY, bInsetY) + 1, Math.max(12, dotW - (linePadX + 1) * 2), 2);
+    if (cfg.bottomLine) ctx.fillRect(linePadX + 1, dotH - Math.max(safePadY, bInsetY) - 3, Math.max(12, dotW - (linePadX + 1) * 2), 2);
 
     // Optional 1mm visual Snap Grid (preview only!)
     if (interactiveMeta && interactiveMeta.showGrid) {
@@ -2155,6 +2226,8 @@
       const els = buildFreeElementList(t, cfg);
       const savedMap = cfg.elementLayout || {};
       const boxes = [];
+      const fPadX = Math.max(bInsetX, safePadX);
+      const fPadY = Math.max(bInsetY, safePadY);
       els.forEach(el => {
         const pos = Object.assign({}, el.def, savedMap[el.id] || {});
         const px = Math.round((pos.x / 100) * dotW);
@@ -2164,14 +2237,14 @@
         const elScale = ((pos.size || 100) / 100) * (el.kind === 'text' ? globalTextMult : 1);
         const scaleRatio = Math.min(dotW / Math.max(40, pos.refW || dotW), dotH / Math.max(40, pos.refH || dotH));
         if (el.kind === 'qr') {
-          const maxQrW = Math.round(dotW * 0.90);
-          const maxQrH = Math.max(24, dotH - 4);
-          const maxQr = Math.max(24, Math.min(maxQrW, maxQrH));
-          const defQrBase = Math.round(Math.min(dotW * 0.44, maxQrH) * codeScale);
+          const maxQrW = Math.max(20, Math.round((dotW - fPadX * 2) * 0.96));
+          const maxQrH = Math.max(20, dotH - fPadY * 2);
+          const maxQr = Math.max(20, Math.min(maxQrW, maxQrH));
+          const defQrBase = Math.round(Math.min((dotW - fPadX * 2) * 0.45, maxQrH) * codeScale);
           const scaledBaseQr = hasBase ? Math.round(pos.basePx * scaleRatio) : Math.min(maxQr, defQrBase);
-          const sz = Math.max(20, Math.min(maxQr, Math.round(scaledBaseQr * ((pos.size || 100) / 100))));
-          const clampedX = Math.max(1, Math.min(dotW - sz - 1, px));
-          const clampedY = Math.max(1, Math.min(dotH - sz - 1, py));
+          const sz = Math.max(18, Math.min(maxQr, Math.round(scaledBaseQr * ((pos.size || 100) / 100))));
+          const clampedX = Math.max(fPadX, Math.min(dotW - sz - fPadX, px));
+          const clampedY = Math.max(fPadY, Math.min(dotH - sz - fPadY, py));
           const qrRect = drawQrDirectOnCanvas(ctx, el.text, clampedX, clampedY, sz, cfg.qrEcc, cfg.qrThickness, cfg.qrStyle);
           const bx = qrRect ? qrRect.x : clampedX;
           const by = qrRect ? qrRect.y : clampedY;
@@ -2179,11 +2252,11 @@
           const bh = qrRect ? qrRect.h : sz;
           boxes.push({ id: el.id, label: el.label, kind: 'qr', x: bx, y: by, w: bw, h: bh, size: pos.size || 100, basePx: scaledBaseQr, refW: dotW, refH: dotH });
         } else if (el.kind === 'barcode') {
-          const bw = Math.max(44, Math.min(dotW - 4, Math.round(((pos.w || 88) / 100) * dotW)));
+          const bw = Math.max(44, Math.min(dotW - fPadX * 2, Math.round(((pos.w || 88) / 100) * dotW)));
           const scaledBaseBh = hasBase ? Math.round(pos.basePx * scaleRatio) : Math.round(((pos.h || 24) / 100) * dotH);
-          const bh = Math.max(14, Math.min(Math.round(dotH * 0.54), Math.round(scaledBaseBh * Math.min(1.8, (pos.size || 100) / 100))));
-          const bx = Math.max(1, Math.min(dotW - bw - 1, px));
-          const by = Math.max(1, Math.min(dotH - bh - 1, py));
+          const bh = Math.max(14, Math.min(Math.max(16, dotH - fPadY * 2), Math.round(scaledBaseBh * Math.min(1.8, (pos.size || 100) / 100))));
+          const bx = Math.max(fPadX, Math.min(dotW - bw - fPadX, px));
+          const by = Math.max(fPadY, Math.min(dotH - bh - fPadY, py));
           draw1dBarcodeOnCanvas(ctx, el.text, bx, by, bw, bh, pos.align || cfg.barcodeAlign || 'center', cfg.barcodeType);
           boxes.push({ id: el.id, label: el.label, kind: 'barcode', x: bx, y: by, w: bw, h: bh, size: pos.size || 100, basePx: scaledBaseBh, refW: dotW, refH: dotH });
         } else {
@@ -2198,16 +2271,16 @@
           const activeFam = pos.fontFamily || fontFam;
           ctx.font = mkFont(wantSz, isBold, activeFam);
           const naturalW = Math.ceil(ctx.measureText(el.text).width);
-          let cx = Math.max(0, Math.min(dotW - 10, px));
+          let cx = Math.max(fPadX, Math.min(dotW - fPadX - 10, px));
           // Right-aligned fields (like Tag Code on the top-right!) expand leftward smoothly when enlarged so they are NEVER trapped at the right edge!
           if (pos.align === 'right' && isExplicitLarger) {
-            const origRight = Math.min(dotW - 2, px + Math.max(16, Math.round(((pos.w || 36) / 100) * dotW)));
-            cx = Math.max(2, Math.min(cx, origRight - naturalW));
+            const origRight = Math.min(dotW - fPadX, px + Math.max(16, Math.round(((pos.w || 36) / 100) * dotW)));
+            cx = Math.max(fPadX, Math.min(cx, origRight - naturalW));
           } else if (pos.align === 'center' && isExplicitLarger) {
             const origCenter = px + Math.round(((pos.w || 40) / 100) * dotW * 0.5);
-            cx = Math.max(2, Math.min(dotW - 12, Math.round(origCenter - naturalW / 2)));
+            cx = Math.max(fPadX, Math.min(dotW - fPadX - 12, Math.round(origCenter - naturalW / 2)));
           }
-          let availW = Math.max(16, dotW - cx - 2);
+          let availW = Math.max(16, dotW - cx - fPadX);
           // Prevent Shop Name from colliding with Tag Code when both sit on the top header row!
           if (el.id === 'shopName' && f.tagCode) {
             const tcDef = els.find(e2 => e2.id === 'tagCode');
@@ -2245,13 +2318,13 @@
           }
           const lineStepPx = Math.round(fSz * Math.min(1.15, lineSp));
           const totalBoxH = wrappedLines && wrappedLines.length > 1 ? Math.round(lineStepPx * (wrappedLines.length - 1) + fSz * 1.06) : Math.max(9, Math.round(fSz * 1.06));
-          const cy = Math.max(0, Math.min(dotH - Math.ceil(fSz), py));
+          const cy = Math.max(fPadY, Math.min(dotH - fPadY - Math.ceil(fSz), py));
           ctx.fillStyle = '#000000';
           ctx.textAlign = 'left';
           if (wrappedLines && wrappedLines.length > 1) {
             wrappedLines.forEach((wl, wi) => {
               const wy = cy + wi * lineStepPx;
-              if (wy + Math.floor(fSz * 0.6) <= dotH) ctx.fillText(wl, cx, wy);
+              if (wy + Math.floor(fSz * 0.6) <= dotH - fPadY) ctx.fillText(wl, cx, wy);
             });
           } else if (useMaxW !== undefined) ctx.fillText(drawTxt, cx, cy, useMaxW);
           else ctx.fillText(drawTxt, cx, cy);
@@ -2435,94 +2508,109 @@
       const isPortrait = dotH > dotW * 1.22;
       const isFit100 = !!cfg.fit100;
       const effLineSp = isFit100 ? Math.min(lineSp, 1.05) : Math.min(lineSp, 1.12);
-      // Safe balanced inner padding (minimum 5px / ~0.65mm on all 4 sides, or bInset + 3 when bordered) so text & outer border NEVER clip at physical sticker edges!
-      const basePad = isFit100 ? (minDim >= 128 ? 8 : 5) : Math.max(5, Math.min(9, Math.round(minDim * 0.045)));
-      const pad = bInset > 0 ? (bInset + 3) : basePad;
-      let bodyTop = pad + (cfg.topLine ? 3 : 0);
+      const basePadX = isFit100 ? (minDim >= 128 ? 8 : 5) : Math.max(5, Math.min(9, Math.round(minDim * 0.045)));
+      const basePadY = isFit100 ? (minDim >= 128 ? 8 : 6) : Math.max(6, Math.min(9, Math.round(minDim * 0.045)));
+      const padX = Math.max(bInsetX > 0 ? (bInsetX + 2) : basePadX, safePadX);
+      const padY = Math.max(bInsetY > 0 ? (bInsetY + 2) : basePadY, safePadY);
+      const innerW = Math.max(24, dotW - padX * 2);
+      let bodyTop = padY + (cfg.topLine ? 3 : 0);
       const tcPos = cfg.tagCodePos || 'header';
       const showTcInHeader = f.tagCode && tcPos === 'header';
-      if (f.shopName || showTcInHeader) {
-        const headFont = Math.max(8, Math.min(30, Math.round(minDim * (isFit100 ? 0.145 : 0.13) * headScale)));
-        const hBarH = headFont + (isFit100 ? 2 : 4);
+      const hasStdHeader = !!(f.shopName || showTcInHeader);
+      const headFont = hasStdHeader ? Math.max(8, Math.min(30, Math.round(minDim * (isFit100 ? 0.145 : 0.13) * headScale))) : 0;
+      const hBarH = headFont + (isFit100 ? 2 : 4);
+      const stdHeaderH = !hasStdHeader ? 0 : (cfg.headerStyle === 'inverted'
+        ? (hBarH + (isFit100 ? 2 : 4))
+        : (cfg.headerStyle === 'line'
+          ? (headFont + 2 + (isFit100 ? 2 : 3))
+          : (cfg.headerStyle === 'dashed' ? (headFont + 2 + (isFit100 ? 3 : 4)) : (headFont + 2))));
+      const drawStdHeaderAt = (topY) => {
+        if (!hasStdHeader) return topY;
         if (cfg.headerStyle === 'inverted') {
+          const invX = Math.max(safePadX, bInsetX > 0 ? (bInsetX - 1) : (padX - 1));
           ctx.fillStyle = '#000000';
-          ctx.fillRect(bInset + 1, bodyTop - 1, dotW - (bInset + 1) * 2, hBarH + 2);
+          ctx.fillRect(invX, topY - 1, Math.max(12, dotW - invX * 2), hBarH + 2);
           ctx.fillStyle = '#ffffff';
         } else {
           ctx.fillStyle = '#000000';
         }
         ctx.font = mkFont(headFont, true);
-        const hY = cfg.headerStyle === 'inverted' ? (bodyTop + 1) : bodyTop;
+        const hY = cfg.headerStyle === 'inverted' ? (topY + 1) : topY;
+        const hAlign = (isPortrait && !(f.shopName && showTcInHeader) && cfg.textAlign !== 'right') ? 'center' : (cfg.textAlign || 'left');
         if (f.shopName && showTcInHeader) {
-          const usableHeadW = dotW - pad * 2;
+          const usableHeadW = innerW;
           const tcFit = fitFontAndText(tagCode, Math.round(usableHeadW * 0.44), headFont, true);
           const tcW = tcFit.width;
           ctx.textAlign = 'right';
-          ctx.fillText(tcFit.text, dotW - pad, hY);
-          snapEl('tagCode', dotW - pad - tcW, hY, tcW, tcFit.sz, { basePx: Math.round(tcFit.sz), bold: true, align: 'right' });
+          ctx.fillText(tcFit.text, dotW - padX, hY);
+          snapEl('tagCode', dotW - padX - tcW, hY, tcW, tcFit.sz, { basePx: Math.round(tcFit.sz), bold: true, align: 'right' });
           const shMaxW = Math.max(24, usableHeadW - tcW - 6);
           const shFit = fitFontAndText(shop, shMaxW, headFont, true);
           ctx.textAlign = 'left';
-          ctx.fillText(shFit.text, pad, hY);
-          snapEl('shopName', pad, hY, shFit.width, shFit.sz, { basePx: Math.round(shFit.sz), bold: true, align: 'left' });
+          ctx.fillText(shFit.text, padX, hY);
+          snapEl('shopName', padX, hY, shFit.width, shFit.sz, { basePx: Math.round(shFit.sz), bold: true, align: 'left' });
         } else if (f.shopName) {
-          ctx.textAlign = cfg.textAlign === 'center' ? 'center' : (cfg.textAlign === 'right' ? 'right' : 'left');
-          const hx = cfg.textAlign === 'center' ? dotW / 2 : (cfg.textAlign === 'right' ? dotW - pad : pad);
-          const shFit = fitFontAndText(shop, dotW - pad * 2, headFont, true);
+          ctx.textAlign = hAlign;
+          const hx = hAlign === 'center' ? dotW / 2 : (hAlign === 'right' ? dotW - padX : padX);
+          const shFit = fitFontAndText(shop, innerW, headFont, true);
           const shW = shFit.width;
           ctx.fillText(shFit.text, hx, hY);
-          const lx = cfg.textAlign === 'center' ? (dotW - shW) / 2 : (cfg.textAlign === 'right' ? dotW - pad - shW : pad);
-          snapEl('shopName', lx, hY, shW, shFit.sz, { basePx: Math.round(shFit.sz), bold: true, align: cfg.textAlign || 'left' });
+          const lx = hAlign === 'center' ? (dotW - shW) / 2 : (hAlign === 'right' ? dotW - padX - shW : padX);
+          snapEl('shopName', lx, hY, shW, shFit.sz, { basePx: Math.round(shFit.sz), bold: true, align: hAlign });
         } else {
-          ctx.textAlign = cfg.textAlign === 'center' ? 'center' : (cfg.textAlign === 'right' ? 'right' : 'left');
-          const hx = cfg.textAlign === 'center' ? dotW / 2 : (cfg.textAlign === 'right' ? dotW - pad : pad);
-          const tcFit = fitFontAndText(tagCode, dotW - pad * 2, headFont, true);
+          ctx.textAlign = hAlign;
+          const hx = hAlign === 'center' ? dotW / 2 : (hAlign === 'right' ? dotW - padX : padX);
+          const tcFit = fitFontAndText(tagCode, innerW, headFont, true);
           const tcW = tcFit.width;
           ctx.fillText(tcFit.text, hx, hY);
-          const lx = cfg.textAlign === 'center' ? (dotW - tcW) / 2 : (cfg.textAlign === 'right' ? dotW - pad - tcW : pad);
-          snapEl('tagCode', lx, hY, tcW, tcFit.sz, { basePx: Math.round(tcFit.sz), bold: true, align: cfg.textAlign || 'left' });
+          const lx = hAlign === 'center' ? (dotW - tcW) / 2 : (hAlign === 'right' ? dotW - padX - tcW : padX);
+          snapEl('tagCode', lx, hY, tcW, tcFit.sz, { basePx: Math.round(tcFit.sz), bold: true, align: hAlign });
         }
         ctx.fillStyle = '#000000';
         ctx.textAlign = 'left';
         if (cfg.headerStyle === 'inverted') {
-          bodyTop = bodyTop + hBarH + (isFit100 ? 2 : 4);
-        } else if (cfg.headerStyle === 'line') {
-          bodyTop = bodyTop + headFont + 2;
-          ctx.fillRect(pad, bodyTop, dotW - pad * 2, 1.5);
-          autoSnap._headerLine = { y: Number(((bodyTop / Math.max(1, dotH)) * 100).toFixed(2)), pad };
-          bodyTop += (isFit100 ? 2 : 3);
-        } else if (cfg.headerStyle === 'dashed') {
-          bodyTop = bodyTop + headFont + 2;
+          return topY + hBarH + (isFit100 ? 2 : 4);
+        }
+        const divY = topY + headFont + 2;
+        if (cfg.headerStyle === 'line') {
+          ctx.fillRect(padX, divY, innerW, 2);
+          autoSnap._headerLine = { y: Number(((divY / Math.max(1, dotH)) * 100).toFixed(2)), pad: padX };
+          return divY + (isFit100 ? 2 : 3);
+        }
+        if (cfg.headerStyle === 'dashed') {
           ctx.save();
           ctx.strokeStyle = '#000000';
           ctx.setLineDash([4, 3]);
           ctx.lineWidth = 1.5;
-          ctx.beginPath(); ctx.moveTo(pad, bodyTop + 0.5); ctx.lineTo(dotW - pad, bodyTop + 0.5); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(padX, divY + 0.5); ctx.lineTo(dotW - padX, divY + 0.5); ctx.stroke();
           ctx.restore();
-          autoSnap._headerLine = { y: Number(((bodyTop / Math.max(1, dotH)) * 100).toFixed(2)), pad };
-          bodyTop += (isFit100 ? 3 : 4);
-        } else {
-          bodyTop = bodyTop + headFont + 2;
+          autoSnap._headerLine = { y: Number(((divY / Math.max(1, dotH)) * 100).toFixed(2)), pad: padX };
+          return divY + (isFit100 ? 3 : 4);
         }
+        return divY;
+      };
+      const hasPortraitQr = isPortrait && (cfg.codeType === 'qr' || cfg.codeType === 'both');
+      if (hasStdHeader && !hasPortraitQr) {
+        bodyTop = drawStdHeaderAt(bodyTop);
       }
 
-      let bodyBottom = dotH - pad - (cfg.bottomLine ? 3 : 0);
+      let bodyBottom = dotH - padY - (cfg.bottomLine ? 3 : 0);
       const hasBarcode = cfg.codeType === 'barcode' || cfg.codeType === 'both';
       if (hasBarcode) {
         const barH = Math.max(16, Math.round(Math.min(bodyBottom - bodyTop, minDim) * (cfg.codeType === 'both' ? 0.25 : (isFit100 ? 0.34 : 0.31)) * Math.min(1.5, codeScale)));
         const tcBelowBarH = (f.tagCode && tcPos === 'below-barcode') ? Math.max(10, Math.round(minDim * 0.1 * scale)) : 0;
         if (cfg.barcodePos === 'top') {
-          draw1dBarcodeOnCanvas(ctx, tagCode, pad, bodyTop, dotW - pad * 2, barH, cfg.barcodeAlign || 'center', cfg.barcodeType);
-          snapEl('barcode', pad, bodyTop, dotW - pad * 2, barH, { basePx: barH, align: cfg.barcodeAlign || 'center' });
+          draw1dBarcodeOnCanvas(ctx, tagCode, padX, bodyTop, innerW, barH, cfg.barcodeAlign || 'center', cfg.barcodeType);
+          snapEl('barcode', padX, bodyTop, innerW, barH, { basePx: barH, align: cfg.barcodeAlign || 'center' });
           bodyTop += barH + 2;
           if (tcBelowBarH) {
             ctx.font = mkFont(tcBelowBarH, true);
             ctx.textAlign = cfg.barcodeAlign || 'center';
-            const bx = cfg.barcodeAlign === 'left' ? pad : (cfg.barcodeAlign === 'right' ? (dotW - pad) : dotW / 2);
-            const tcTxt = fitText(tagCode, dotW - pad * 2);
+            const bx = cfg.barcodeAlign === 'left' ? padX : (cfg.barcodeAlign === 'right' ? (dotW - padX) : dotW / 2);
+            const tcTxt = fitText(tagCode, innerW);
             const tcW = Math.ceil(ctx.measureText(tcTxt).width);
             ctx.fillText(tcTxt, bx, bodyTop);
-            const lx = cfg.barcodeAlign === 'left' ? pad : (cfg.barcodeAlign === 'right' ? dotW - pad - tcW : (dotW - tcW) / 2);
+            const lx = cfg.barcodeAlign === 'left' ? padX : (cfg.barcodeAlign === 'right' ? dotW - padX - tcW : (dotW - tcW) / 2);
             snapEl('tagCode', lx, bodyTop, tcW, tcBelowBarH, { basePx: tcBelowBarH, bold: true, align: cfg.barcodeAlign || 'center' });
             ctx.textAlign = 'left';
             bodyTop += tcBelowBarH + 2;
@@ -2532,85 +2620,88 @@
             const tcY = bodyBottom - tcBelowBarH;
             ctx.font = mkFont(tcBelowBarH, true);
             ctx.textAlign = cfg.barcodeAlign || 'center';
-            const bx = cfg.barcodeAlign === 'left' ? pad : (cfg.barcodeAlign === 'right' ? (dotW - pad) : dotW / 2);
-            const tcTxt = fitText(tagCode, dotW - pad * 2);
+            const bx = cfg.barcodeAlign === 'left' ? padX : (cfg.barcodeAlign === 'right' ? (dotW - padX) : dotW / 2);
+            const tcTxt = fitText(tagCode, innerW);
             const tcW = Math.ceil(ctx.measureText(tcTxt).width);
             ctx.fillText(tcTxt, bx, tcY);
-            const lx = cfg.barcodeAlign === 'left' ? pad : (cfg.barcodeAlign === 'right' ? dotW - pad - tcW : (dotW - tcW) / 2);
+            const lx = cfg.barcodeAlign === 'left' ? padX : (cfg.barcodeAlign === 'right' ? dotW - padX - tcW : (dotW - tcW) / 2);
             snapEl('tagCode', lx, tcY, tcW, tcBelowBarH, { basePx: tcBelowBarH, bold: true, align: cfg.barcodeAlign || 'center' });
             ctx.textAlign = 'left';
             bodyBottom = tcY - 2;
           }
           const barY = bodyBottom - barH;
-          draw1dBarcodeOnCanvas(ctx, tagCode, pad, barY, dotW - pad * 2, barH, cfg.barcodeAlign || 'center', cfg.barcodeType);
-          snapEl('barcode', pad, barY, dotW - pad * 2, barH, { basePx: barH, align: cfg.barcodeAlign || 'center' });
+          draw1dBarcodeOnCanvas(ctx, tagCode, padX, barY, innerW, barH, cfg.barcodeAlign || 'center', cfg.barcodeType);
+          snapEl('barcode', padX, barY, innerW, barH, { basePx: barH, align: cfg.barcodeAlign || 'center' });
           bodyBottom = barY - 3;
         }
       }
 
       let availH = Math.max(20, bodyBottom - bodyTop);
-      let textLeft = pad;
-      let textRight = dotW - pad;
+      let textLeft = padX;
+      let textRight = dotW - padX;
       if (cfg.codeType === 'qr' || cfg.codeType === 'both') {
         const qrCapH = (f.tagCode && tcPos === 'below-qr') ? Math.max(10, Math.round(minDim * 0.095 * scale)) : 0;
         if (isPortrait) {
           // Tall portrait tag (e.g. 25x50mm, 12.5x25mm, or 15x25mm rotated 90°/270° into 25x15mm):
-          // Symmetrically center the combined [QR + gap + text] stack so Left == Right margin when rotated 90°/270° (zero tight-left / big-right skew!)
+          // Center the ENTIRE [Header + QR + Text] stack as ONE cohesive unit so ZERO awkward empty gap appears below header or at left/right!
+          const hdrBlockH = hasStdHeader ? (stdHeaderH + 4) : 0;
+          const availQrTextH = Math.max(20, availH - hdrBlockH);
           const estLineCnt = Math.max(1, lines.length + ((f.tagCode && (tcPos === 'above-product' || (!hasBarcode && tcPos === 'below-barcode') || (cfg.codeType !== 'qr' && cfg.codeType !== 'both' && tcPos === 'below-qr'))) ? 1 : 0));
-          const baseQrPort = Math.max(24, Math.min(dotW - pad * 2, Math.round(availH * (isFit100 ? 0.46 : 0.41))));
-          const hardPortMax = Math.max(24, Math.min(dotW - pad * 2, Math.round(availH * 0.64) - qrCapH));
+          const baseQrPort = Math.max(22, Math.min(innerW, Math.round(availQrTextH * (isFit100 ? 0.45 : 0.40))));
+          const hardPortMax = Math.max(22, Math.min(innerW, Math.round(availQrTextH * 0.62) - qrCapH));
           const qrSize = Math.max(20, Math.min(hardPortMax, Math.round(baseQrPort * codeScale)));
           const qrX = Math.round((dotW - qrSize) / 2);
-          const estLineH = Math.max(10, Math.min(26, Math.round(dotW * 0.17 * scale)));
-          const estTextBlockH = Math.min(Math.max(24, availH - qrSize - qrCapH - 6), estLineCnt * Math.round(estLineH * effLineSp) + 4);
-          const qrGap = cfg.showCodeDivider ? 8 : 5;
-          const totalStackH = Math.min(availH, qrSize + qrCapH + qrGap + estTextBlockH);
+          const estLineH = Math.max(10, Math.min(24, Math.round(innerW * 0.18 * scale)));
+          const estTextBlockH = Math.min(Math.max(20, availQrTextH - qrSize - qrCapH - 5), estLineCnt * Math.round(estLineH * effLineSp) + 3);
+          const qrGap = cfg.showCodeDivider ? 8 : 4;
+          const totalStackH = Math.min(availH, hdrBlockH + qrSize + qrCapH + qrGap + estTextBlockH);
           const stackTop = bodyTop + Math.max(0, Math.floor((availH - totalStackH) / 2));
+          const innerTop = hasStdHeader ? (drawStdHeaderAt(stackTop) + 3) : stackTop;
           if (cfg.codePos === 'right') {
-            const qrY = Math.min(bodyBottom - qrSize - qrCapH, stackTop + estTextBlockH + qrGap);
+            const qrY = Math.min(bodyBottom - qrSize - qrCapH, innerTop + estTextBlockH + qrGap);
             const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc, cfg.qrThickness, cfg.qrStyle);
             snapEl('qr', qrR ? qrR.x : qrX, qrR ? qrR.y : qrY, qrR ? qrR.w : qrSize, qrR ? qrR.h : qrSize, { basePx: qrSize });
             if (qrCapH) {
               ctx.font = mkFont(qrCapH, true);
               ctx.textAlign = 'center';
-              const qt = fitText(tagCode, dotW - pad * 2);
+              const qt = fitText(tagCode, innerW);
               const qw = Math.ceil(ctx.measureText(qt).width);
               ctx.fillText(qt, dotW / 2, qrY + qrSize + 1);
               snapEl('tagCode', (dotW - qw) / 2, qrY + qrSize + 1, qw, qrCapH, { basePx: qrCapH, bold: true, align: 'center' });
               ctx.textAlign = 'left';
             }
-            if (cfg.showCodeDivider) ctx.fillRect(pad, qrY - 4, dotW - pad * 2, 1.5);
-            bodyTop = stackTop;
+            if (cfg.showCodeDivider) ctx.fillRect(padX, qrY - 4, innerW, 2);
+            bodyTop = innerTop;
             bodyBottom = qrY - (cfg.showCodeDivider ? 6 : 4);
           } else {
-            const qrY = stackTop;
+            const qrY = innerTop;
             const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc, cfg.qrThickness, cfg.qrStyle);
             snapEl('qr', qrR ? qrR.x : qrX, qrR ? qrR.y : qrY, qrR ? qrR.w : qrSize, qrR ? qrR.h : qrSize, { basePx: qrSize });
             if (qrCapH) {
               ctx.font = mkFont(qrCapH, true);
               ctx.textAlign = 'center';
-              const qt = fitText(tagCode, dotW - pad * 2);
+              const qt = fitText(tagCode, innerW);
               const qw = Math.ceil(ctx.measureText(qt).width);
               ctx.fillText(qt, dotW / 2, qrY + qrSize + 1);
               snapEl('tagCode', (dotW - qw) / 2, qrY + qrSize + 1, qw, qrCapH, { basePx: qrCapH, bold: true, align: 'center' });
               ctx.textAlign = 'left';
             }
             const nextY = qrY + qrSize + qrCapH + 3;
-            if (cfg.showCodeDivider) ctx.fillRect(pad, nextY, dotW - pad * 2, 1.5);
+            if (cfg.showCodeDivider) ctx.fillRect(padX, nextY, innerW, 2);
             bodyTop = nextY + (cfg.showCodeDivider ? 5 : 2);
             bodyBottom = Math.min(bodyBottom, Math.max(bodyTop + 20, stackTop + totalStackH));
           }
           availH = Math.max(20, bodyBottom - bodyTop);
         } else {
-          // Landscape / Square tag (e.g. 50x25mm or 25x12.5mm): QR fills full body height up to 48% width (64% max with codeScale)!
-          const baseQrByW = Math.round(dotW * (isFit100 ? 0.46 : (cfg.columns === 3 ? 0.40 : (cfg.columns === 2 ? 0.43 : 0.39))));
+          // Landscape / Square tag (e.g. 50x25mm, 25x15mm, 25x12.5mm): size QR proportionally inside innerW so text has ample non-truncating width!
+          const baseQrByW = Math.round(innerW * (isFit100 ? 0.45 : (cfg.columns === 3 ? 0.40 : (cfg.columns === 2 ? 0.43 : 0.39))));
           const maxQrByH = Math.max(20, availH - qrCapH);
-          const hardQrByW = Math.round(dotW * 0.64);
+          const hardQrByW = Math.round(innerW * 0.62);
           const baseQr = Math.max(20, Math.min(maxQrByH, baseQrByW));
           const qrSize = Math.max(18, Math.min(maxQrByH, hardQrByW, Math.round(baseQr * codeScale)));
           const qrY = bodyTop + Math.max(0, Math.floor((availH - qrSize - qrCapH) / 2));
           if (cfg.codePos === 'right') {
-            const qrX = dotW - pad - qrSize;
+            const qrX = dotW - padX - qrSize;
             const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc, cfg.qrThickness, cfg.qrStyle);
             snapEl('qr', qrR ? qrR.x : qrX, qrR ? qrR.y : qrY, qrR ? qrR.w : qrSize, qrR ? qrR.h : qrSize, { basePx: qrSize });
             if (qrCapH) {
@@ -2622,22 +2713,22 @@
               snapEl('tagCode', qrX + (qrSize - qw) / 2, qrY + qrSize + 1, qw, qrCapH, { basePx: qrCapH, bold: true, align: 'center' });
               ctx.textAlign = 'left';
             }
-            if (cfg.showCodeDivider) ctx.fillRect(qrX - 3, bodyTop + 1, 1.5, availH - 2);
+            if (cfg.showCodeDivider) ctx.fillRect(qrX - 3, bodyTop + 1, 2, availH - 2);
             textRight = qrX - (cfg.showCodeDivider ? 6 : 4);
           } else {
-            const qrR = drawQrDirectOnCanvas(ctx, tagCode, pad, qrY, qrSize, cfg.qrEcc, cfg.qrThickness, cfg.qrStyle);
-            snapEl('qr', qrR ? qrR.x : pad, qrR ? qrR.y : qrY, qrR ? qrR.w : qrSize, qrR ? qrR.h : qrSize, { basePx: qrSize });
+            const qrR = drawQrDirectOnCanvas(ctx, tagCode, padX, qrY, qrSize, cfg.qrEcc, cfg.qrThickness, cfg.qrStyle);
+            snapEl('qr', qrR ? qrR.x : padX, qrR ? qrR.y : qrY, qrR ? qrR.w : qrSize, qrR ? qrR.h : qrSize, { basePx: qrSize });
             if (qrCapH) {
               ctx.font = mkFont(qrCapH, true);
               ctx.textAlign = 'center';
               const qt = fitText(tagCode, qrSize + 8);
               const qw = Math.ceil(ctx.measureText(qt).width);
-              ctx.fillText(qt, pad + qrSize / 2, qrY + qrSize + 1);
-              snapEl('tagCode', pad + (qrSize - qw) / 2, qrY + qrSize + 1, qw, qrCapH, { basePx: qrCapH, bold: true, align: 'center' });
+              ctx.fillText(qt, padX + qrSize / 2, qrY + qrSize + 1);
+              snapEl('tagCode', padX + (qrSize - qw) / 2, qrY + qrSize + 1, qw, qrCapH, { basePx: qrCapH, bold: true, align: 'center' });
               ctx.textAlign = 'left';
             }
-            if (cfg.showCodeDivider) ctx.fillRect(pad + qrSize + 3, bodyTop + 1, 1.5, availH - 2);
-            textLeft = pad + qrSize + (cfg.showCodeDivider ? 7 : 4);
+            if (cfg.showCodeDivider) ctx.fillRect(padX + qrSize + 3, bodyTop + 1, 2, availH - 2);
+            textLeft = padX + qrSize + (cfg.showCodeDivider ? 7 : 4);
           }
         }
       }
@@ -2792,8 +2883,20 @@
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, rowW, rowH);
 
+    // Physical printhead-aware safe padding so 2-Up/3-Up rows wider than the 48mm (384 dot) thermal head NEVER get squashed & preserve true 27.0mm pitch & crisp borders in BOTH Live Preview and Print!
+    const effHeadDotsRaw = resolveEffectiveTagHeadDots(cfg, getDevicePrinterPref());
+    const effHeadDots = effHeadDotsRaw > 0 ? Math.round(effHeadDotsRaw * (8 / dotsPerMmFor(cfg))) : 0;
+    const overhangPx = (cols > 1 && effHeadDots > 0 && rowW > effHeadDots) ? Math.ceil((rowW - effHeadDots) / 2) : 0;
+    const slotSafeX = overhangPx > 0 ? Math.min(Math.floor(singleW * 0.22), overhangPx + 4) : (singleW >= 120 ? 5 : 4);
+    const slotSafeY = drawH <= 144 ? 8 : 6;
+
     // Subtle visual preview guides for Left/Right/Top/Bottom Outer Space & Middle Barcode Gap (preview only!)
     if (showPreviewGuides) {
+      if (overhangPx > 0) {
+        ctx.fillStyle = 'rgba(100, 116, 139, 0.11)';
+        ctx.fillRect(0, 0, overhangPx, rowH);
+        ctx.fillRect(rowW - overhangPx, 0, overhangPx, rowH);
+      }
       ctx.fillStyle = 'rgba(14, 165, 233, 0.13)';
       if (leftPx > 0) ctx.fillRect(0, 0, leftPx, rowH);
       if (rightPx > 0) ctx.fillRect(Math.max(0, contentW - rightPx), 0, rowW - Math.max(0, contentW - rightPx), rowH);
@@ -2814,9 +2917,12 @@
     const needSwapSticker = cols > 1 && (slotRot === 90 || slotRot === 270);
     const stickerWMm = cols > 1 ? (needSwapSticker ? slotHMm : slotWMm) : wMm;
     const stickerHMm = cols > 1 ? (needSwapSticker ? slotWMm : slotHMm) : hMm;
-    const stickerCfg = (stickerWMm === wMm && stickerHMm === hMm)
-      ? cfg
-      : Object.assign({}, cfg, { widthMm: stickerWMm, heightMm: stickerHMm });
+    const stickerCfg = Object.assign({}, cfg, {
+      widthMm: stickerWMm,
+      heightMm: stickerHMm,
+      _safePadXPx: cols > 1 ? (needSwapSticker ? slotSafeY : slotSafeX) : slotSafeX,
+      _safePadYPx: cols > 1 ? (needSwapSticker ? slotSafeX : slotSafeY) : slotSafeY
+    });
 
     const list = Array.isArray(rowItems) ? rowItems : [rowItems];
     for (let c = 0; c < cols; c++) {
@@ -2871,8 +2977,8 @@
     }
 
     // Hardware protocols handle Offset Y (and TSPL/ZPL handle Offset X too!) at hardware level so negative Offset Y pulls print UP cleanly with ZERO image chopping!
-    const hwOffX = !showPreviewGuides && !!cfg._useHardwareOffsetX;
-    const hwOffY = !showPreviewGuides && !!(cfg._useHardwareOffsetY || cfg._useHardwareOffset);
+    const hwOffX = !showPreviewGuides && !!cfgOverride?._useHardwareOffsetX;
+    const hwOffY = !showPreviewGuides && !!(cfgOverride?._useHardwareOffsetY || cfgOverride?._useHardwareOffset);
     const ox = hwOffX ? 0 : Math.round((cfg.offsetXMm || 0) * 8);
     const oy = hwOffY ? 0 : Math.round((cfg.offsetYMm || 0) * 8);
     const mir = !!cfg.mirrorPrint;
@@ -3382,6 +3488,8 @@
     queueRemotePrint,
     renderTagCanvas,
     renderTagRowCanvas,
+    buildTagProtocolBytes,
+    resolveBtProtocol,
     groupItemsIntoLabelRows,
     buildFreeElementList,
     getTagLabelConfig,
