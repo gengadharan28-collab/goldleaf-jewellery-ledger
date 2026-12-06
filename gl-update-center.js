@@ -1,9 +1,9 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.43';
-  const CURRENT_BUILD = 'goldleaf-shell-v2594';
+  const CURRENT_VERSION = '2.38.44';
+  const CURRENT_BUILD = 'goldleaf-shell-v2595';
   const CURRENT_DATE = '06 Dec 2026';
-  const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.42';
+  const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
   function getInstalledApkCode() {
     try {
@@ -31,7 +31,7 @@
     const url = baseUrl.includes('?') ? baseUrl : (baseUrl + '?v=' + encodeURIComponent(updateState.remoteRelease?.apkVersion || CURRENT_VERSION));
     const isAndroidWebView = /GoldleafAPK\/|; wv\)/i.test(navigator.userAgent || '');
     if (typeof window.say === 'function') {
-      window.say('Opening download for Goldleaf Secure Android App v7… Tap the downloaded APK to update in-place.');
+      window.say('Opening download for Goldleaf Secure Android App v8… Tap the downloaded APK to update in-place.');
     }
     if (isAndroidWebView) {
       window.location.href = url;
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.43',
+      version: '2.38.44',
       date: '06 Dec 2026',
       tag: 'Current',
+      category: 'Android APK v8 Native Mic Bridge & 1-Tap Permission Fix',
+      title: 'Android APK v8 (Native GoldleafPermissions Mic Bridge, Biometric-Safe Prompt, Auto Cache Flush & 1-Tap Phone Mic Settings)',
+      notes: [
+        'Released Secure Android APK v8 (versionCode 8): added native GoldleafPermissions bridge to request RECORD_AUDIO directly BEFORE WebView getUserMedia (eliminating BiometricPrompt startup collision and Android 11-15 auto-deny), auto-clears stale WebView HTTP cache on upgrade, and adds 1-tap Open Phone Mic Settings if Android OS had previously blocked Microphone.',
+        'Added live Android APK & Microphone diagnostics + 1-click Allow / Test Mic button inside Settings -> Live Support Call (2-Way) and clear diagnostic popup on mic errors.'
+      ]
+    },
+    {
+      version: '2.38.43',
+      date: '06 Dec 2026',
+      tag: 'Previous',
       category: '58mm 2-Tag (50×25 Sideways 90° & 25×50) Tag Designer',
       title: '50×25 mm 2-Up Sideways 90° on 58mm Roll (2×25×50 = 52×50mm), Independent Each Tag W / Row W Split & Clean 1/Row ↔ 2/Row Switching',
       notes: [

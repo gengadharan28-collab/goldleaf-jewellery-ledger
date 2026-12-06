@@ -307,6 +307,133 @@
     }
   }
 
+  function getDeviceMicInfo() {
+    const ua = navigator.userAgent || '';
+    const m = ua.match(/GoldleafAPK\/(\d+)/i);
+    const isAndroidApk = !!m || (/; wv\)/i.test(ua) && /Android/i.test(ua));
+    const apkCode = m ? (parseInt(m[1], 10) || 1) : (isAndroidApk ? 1 : 0);
+    let nativeStatus = null;
+    try {
+      if (window.GoldleafPermissions && typeof window.GoldleafPermissions.getStatus === 'function') {
+        nativeStatus = JSON.parse(window.GoldleafPermissions.getStatus() || '{}');
+      }
+    } catch (_) {}
+    return {
+      isAndroidApk,
+      apkCode: nativeStatus?.apkVersion || apkCode,
+      hasBridge: !!nativeStatus,
+      mic: nativeStatus ? !!nativeStatus.mic : null,
+      camera: nativeStatus ? !!nativeStatus.camera : null,
+      gallery: nativeStatus ? !!nativeStatus.gallery : null,
+      micNeedsSettings: !!(nativeStatus && nativeStatus.micNeedsSettings)
+    };
+  }
+
+  function requestNativeAndroidMic() {
+    return new Promise((resolve) => {
+      if (!window.GoldleafPermissions || typeof window.GoldleafPermissions.requestMicrophone !== 'function') {
+        resolve({ handled: false, granted: false, needsSettings: false });
+        return;
+      }
+      const info = getDeviceMicInfo();
+      if (info.mic === true) {
+        resolve({ handled: true, granted: true, needsSettings: false });
+        return;
+      }
+      let settled = false;
+      const done = (granted, needsSettings) => {
+        if (settled) return;
+        settled = true;
+        window.__glNativeMicCallback = null;
+        clearTimeout(t);
+        resolve({ handled: true, granted: !!granted, needsSettings: !!needsSettings });
+      };
+      const t = setTimeout(() => done(getDeviceMicInfo().mic === true, false), 20000);
+      window.__glNativeMicCallback = (granted, needsSettings) => done(granted, needsSettings);
+      try {
+        window.GoldleafPermissions.requestMicrophone();
+      } catch (_) {
+        done(false, false);
+      }
+    });
+  }
+
+  function showMicFixModal(reasonText, needsSettings) {
+    document.getElementById('glVoiceMicFixModal')?.remove();
+    const info = getDeviceMicInfo();
+    const verBadge = info.isAndroidApk
+      ? ('Android APK v' + info.apkCode + (info.apkCode < 8 ? ' (Update Available: v8)' : ' (Latest)'))
+      : 'Web Browser';
+    const html = '<div id="glVoiceMicFixModal" class="retail-modal-backdrop" role="dialog" aria-modal="true" style="z-index:2147482750;display:flex;align-items:center;justify-content:center;padding:14px" onclick="if(event.target===this)this.remove()">'
+      + '<section class="retail-modal" style="max-width:390px;width:100%;padding:0;border-radius:15px;overflow:hidden;border:1.5px solid #d4af37;box-shadow:0 20px 46px rgba(0,0,0,.42)">'
+      + '<div style="background:linear-gradient(135deg,#7f1d1d,#991b1b);color:#fff;padding:12px 15px;display:flex;align-items:center;justify-content:space-between">'
+      + '<b style="font-size:14px">🎙 Microphone Access Needed</b>'
+      + '<button type="button" onclick="document.getElementById(\'glVoiceMicFixModal\')?.remove()" style="background:transparent;border:0;color:#fff;min-height:26px;height:26px;width:26px;padding:0;font-size:18px;cursor:pointer">&times;</button>'
+      + '</div>'
+      + '<div style="padding:14px;background:var(--white,#fff);color:var(--ink,#172a21);font-size:12.5px;line-height:1.5">'
+      + '<div style="padding:7px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-weight:700;margin-bottom:10px">' + esc(verBadge) + '<br><small style="font-weight:600">' + esc(reasonText || 'Microphone permission was not granted.') + '</small></div>'
+      + (info.isAndroidApk
+          ? (info.hasBridge
+              ? '<p style="margin:0 0 10px">Tap <b>Open Phone Mic Settings</b> below → <b>Permissions</b> → <b>Microphone</b> → <b>Allow only while using the app</b>, then return to Goldleaf.</p>'
+              : '<p style="margin:0 0 10px">You are on <b>Android APK v' + info.apkCode + '</b>. First check <b>Phone Settings → Apps → Goldleaf ERP → Permissions → Microphone → Allow</b>, or install <b>Android APK v8</b> below for 1-tap microphone setup.</p>')
+          : '<p style="margin:0 0 10px">Tap the lock/site-settings icon next to the browser address bar and set <b>Microphone → Allow</b>, then retry.</p>')
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
+      + (info.hasBridge
+          ? '<button type="button" class="primary" onclick="window.GoldleafPermissions&&GoldleafPermissions.openAppSettings();document.getElementById(\'glVoiceMicFixModal\')?.remove()" style="flex:1;min-height:38px;font-size:12.5px;font-weight:750">⚙ Open Phone Mic Settings</button>'
+            + (!needsSettings ? '<button type="button" onclick="document.getElementById(\'glVoiceMicFixModal\')?.remove();window.glVoiceCall&&glVoiceCall.testMicrophone()" style="min-height:38px;font-size:12.5px;font-weight:750">🎙 Retry Prompt</button>' : '')
+          : (info.isAndroidApk
+              ? '<button type="button" class="primary" onclick="document.getElementById(\'glVoiceMicFixModal\')?.remove();window.glDownloadApkUpdate&&glDownloadApkUpdate()" style="flex:1;min-height:38px;font-size:12.5px;font-weight:750">⬇ Install Android APK v8</button>'
+              : ''))
+      + '<button type="button" onclick="document.getElementById(\'glVoiceMicFixModal\')?.remove()" style="min-height:38px;font-size:12.5px">Close</button>'
+      + '</div></div></section></div>';
+    document.body.insertAdjacentHTML('beforeend', html);
+  }
+
+  async function acquireMicStream() {
+    const info = getDeviceMicInfo();
+    if (info.hasBridge) {
+      const nat = await requestNativeAndroidMic();
+      if (!nat.granted) {
+        return {
+          ok: false,
+          needsSettings: nat.needsSettings,
+          reason: nat.needsSettings
+            ? 'Android OS Microphone permission is blocked ("Don\'t ask again"). Enable Microphone in Phone App Settings.'
+            : 'Android Microphone permission was not allowed.'
+        };
+      }
+    }
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      return { ok: false, needsSettings: false, reason: 'WebView / Browser does not expose mediaDevices.getUserMedia.' };
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false });
+      return { ok: true, stream };
+    } catch (err1) {
+      if (err1 && (err1.name === 'OverconstrainedError' || err1.name === 'TypeError')) {
+        try {
+          const stream2 = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          return { ok: true, stream: stream2 };
+        } catch (err2) {
+          return { ok: false, needsSettings: false, reason: (err2?.name || 'Error') + ': ' + (err2?.message || 'Microphone access failed') };
+        }
+      }
+      return { ok: false, needsSettings: info.micNeedsSettings, reason: (err1?.name || 'NotAllowedError') + ': ' + (err1?.message || 'Microphone denied') };
+    }
+  }
+
+  async function testMicrophone() {
+    const res = await acquireMicStream();
+    if (res.ok && res.stream) {
+      try { res.stream.getTracks().forEach(t => t.stop()); } catch (_) {}
+      if (typeof window.say === 'function') window.say('✅ Microphone is working and ready for 2-Way Live Support Calls!');
+      try { if (typeof window.render === 'function') window.render(); } catch (_) {}
+      return true;
+    }
+    showMicFixModal(res.reason, res.needsSettings);
+    return false;
+  }
+
   async function startCall(shopId, shopLabel, durationSecArg) {
     const sid = String(shopId || currentShopId() || '').trim();
     if (!sid) {
@@ -323,12 +450,13 @@
     }
     const durVal = durationSecArg !== undefined ? Number(durationSecArg) : getPref().defaultDurationSec;
     maxCallSeconds = [0, 60, 300, 900, 1800, 3600].includes(durVal) ? durVal : 300;
-    try {
-      localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false });
-    } catch (err) {
-      if (typeof window.say === 'function') window.say('Microphone permission is required — tap Allow when prompted (or update to Android APK v7).');
+    const micRes = await acquireMicStream();
+    if (!micRes.ok || !micRes.stream) {
+      if (typeof window.say === 'function') window.say('Microphone blocked: ' + (micRes.reason || 'Permission denied'));
+      showMicFixModal(micRes.reason, micRes.needsSettings);
       return;
     }
+    localStream = micRes.stream;
     currentCallId = 'call-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
     currentTargetShopId = sid;
     currentRemoteLabel = shopLabel || 'Shop Counter';
@@ -359,14 +487,15 @@
       if (typeof window.say === 'function') window.say('✓ Accepted! Both sides now see the LIVE CALL bar with Mute & End controls.');
       return;
     }
-    try {
-      localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false });
-    } catch (_) {
+    const micRes = await acquireMicStream();
+    if (!micRes.ok || !micRes.stream) {
       sendSignal(currentTargetShopId, { type: 'decline', callId: currentCallId, reason: 'Microphone blocked' });
       cleanupCall(true);
-      if (typeof window.say === 'function') window.say('Microphone permission denied — call declined.');
+      if (typeof window.say === 'function') window.say('Microphone blocked: ' + (micRes.reason || 'Permission denied'));
+      showMicFixModal(micRes.reason, micRes.needsSettings);
       return;
     }
+    localStream = micRes.stream;
     pc = createPeer(currentTargetShopId, currentCallId);
     localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
     await pc.setRemoteDescription(new RTCSessionDescription(pendingOffer));
@@ -421,6 +550,8 @@
   window.glVoiceCall = {
     getPref,
     setPref,
+    getDeviceMicInfo,
+    testMicrophone,
     startCall,
     accept: acceptCall,
     decline: declineCall,

@@ -62,6 +62,9 @@ public class MainActivity extends AppCompatActivity {
     private static final int REQ_PERMS = 101;
     private static final int REQ_BT_PERMS = 102;
     private static final int REQ_WEB_PERM = 103;
+    private static final int REQ_MIC_DIRECT = 104;
+    private static final int APK_VERSION_CODE = 8;
+    private boolean micPromptedOnce = false;
     private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private WebView webView;
     private PermissionRequest pendingWebPermissionRequest;
@@ -162,10 +165,18 @@ public class MainActivity extends AppCompatActivity {
         s.setAllowContentAccess(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " GoldleafAPK/7");
+        s.setUserAgentString(s.getUserAgentString() + " GoldleafAPK/8");
+        try {
+            android.content.SharedPreferences sp = getSharedPreferences("gl_apk_meta", MODE_PRIVATE);
+            if (sp.getInt("last_apk_code", 0) < APK_VERSION_CODE) {
+                webView.clearCache(true);
+                sp.edit().putInt("last_apk_code", APK_VERSION_CODE).apply();
+            }
+        } catch (Exception ignored) {}
         webView.addJavascriptInterface(new BiometricBridge(), "GoldleafBiometric");
         webView.addJavascriptInterface(new SecurityBridge(), "GoldleafSecurity");
         webView.addJavascriptInterface(new BluetoothBridge(), "GoldleafBluetooth");
+        webView.addJavascriptInterface(new PermissionsBridge(), "GoldleafPermissions");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -206,13 +217,27 @@ public class MainActivity extends AppCompatActivity {
                         }
                     }
                     if (needed.isEmpty()) {
-                        request.grant(res);
+                        try {
+                            request.grant(res);
+                        } catch (Exception ignored) {}
                     } else {
                         if (pendingWebPermissionRequest != null) {
                             try { pendingWebPermissionRequest.deny(); } catch (Exception ignored) {}
                         }
+                        if (needed.contains(Manifest.permission.RECORD_AUDIO)) {
+                            micPromptedOnce = true;
+                        }
                         pendingWebPermissionRequest = request;
                         ActivityCompat.requestPermissions(MainActivity.this, needed.toArray(new String[0]), REQ_WEB_PERM);
+                    }
+                });
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                runOnUiThread(() -> {
+                    if (pendingWebPermissionRequest == request) {
+                        pendingWebPermissionRequest = null;
                     }
                 });
             }
@@ -457,12 +482,11 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void requestAppPermissions() {
+        // Avoid requesting RECORD_AUDIO at cold boot because BiometricPrompt lock screen can auto-dismiss it
+        // on Android 11-15 and lock it into "Don't ask again". Mic is requested cleanly on tap via GoldleafPermissions.
         List<String> req = new ArrayList<>();
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             req.add(Manifest.permission.CAMERA);
-        }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            req.add(Manifest.permission.RECORD_AUDIO);
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -481,17 +505,31 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private void dispatchMicPermResult(final boolean granted, final boolean needsSettings) {
+        if (webView == null) return;
+        final String js = "window.__glNativeMicCallback && window.__glNativeMicCallback(" + (granted ? "true" : "false") + ", " + (needsSettings ? "true" : "false") + ");";
+        webView.post(() -> webView.evaluateJavascript(js, null));
+    }
+
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_MIC_DIRECT) {
+            boolean granted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+            boolean needsSettings = !granted && !ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.RECORD_AUDIO);
+            dispatchMicPermResult(granted, needsSettings);
+            return;
+        }
         if (requestCode == REQ_WEB_PERM && pendingWebPermissionRequest != null) {
             PermissionRequest pr = pendingWebPermissionRequest;
             pendingWebPermissionRequest = null;
             List<String> grantedResources = new ArrayList<>();
+            boolean wantedAudio = false;
             String[] wanted = pr.getResources();
             if (wanted != null) {
                 for (String r : wanted) {
                     if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) {
+                        wantedAudio = true;
                         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                             grantedResources.add(r);
                         }
@@ -504,6 +542,8 @@ public class MainActivity extends AppCompatActivity {
                     }
                 }
             }
+            boolean micOk = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+            boolean needsSettings = wantedAudio && !micOk && !ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.RECORD_AUDIO);
             runOnUiThread(() -> {
                 try {
                     if (!grantedResources.isEmpty()) {
@@ -513,6 +553,9 @@ public class MainActivity extends AppCompatActivity {
                     }
                 } catch (Exception ignored) {}
             });
+            if (wantedAudio) {
+                dispatchMicPermResult(micOk, needsSettings);
+            }
         }
     }
 
@@ -818,6 +861,75 @@ public class MainActivity extends AppCompatActivity {
                 } catch (Exception ex) {
                     dispatchBioResult(callbackId, false, ex.getMessage() != null ? ex.getMessage() : "ERROR");
                 }
+            });
+        }
+    }
+
+    private class PermissionsBridge {
+        @JavascriptInterface
+        public String getStatus() {
+            boolean mic = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+            boolean cam = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+            boolean gal = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ? (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED)
+                : (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED);
+            boolean micNeedsSettings = !mic && micPromptedOnce && !ActivityCompat.shouldShowRequestPermissionRationale(MainActivity.this, Manifest.permission.RECORD_AUDIO);
+            return "{\"apkVersion\":" + APK_VERSION_CODE
+                + ",\"mic\":" + (mic ? "true" : "false")
+                + ",\"camera\":" + (cam ? "true" : "false")
+                + ",\"gallery\":" + (gal ? "true" : "false")
+                + ",\"micNeedsSettings\":" + (micNeedsSettings ? "true" : "false") + "}";
+        }
+
+        @JavascriptInterface
+        public void requestMicrophone() {
+            runOnUiThread(() -> {
+                if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    dispatchMicPermResult(true, false);
+                    return;
+                }
+                micPromptedOnce = true;
+                ActivityCompat.requestPermissions(MainActivity.this, new String[]{ Manifest.permission.RECORD_AUDIO }, REQ_MIC_DIRECT);
+            });
+        }
+
+        @JavascriptInterface
+        public void requestAllMedia() {
+            runOnUiThread(() -> {
+                List<String> req = new ArrayList<>();
+                if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    micPromptedOnce = true;
+                    req.add(Manifest.permission.RECORD_AUDIO);
+                }
+                if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                    req.add(Manifest.permission.CAMERA);
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED) {
+                        req.add(Manifest.permission.READ_MEDIA_IMAGES);
+                    }
+                } else {
+                    if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                        req.add(Manifest.permission.READ_EXTERNAL_STORAGE);
+                    }
+                }
+                if (!req.isEmpty()) {
+                    ActivityCompat.requestPermissions(MainActivity.this, req.toArray(new String[0]), REQ_MIC_DIRECT);
+                } else {
+                    dispatchMicPermResult(true, false);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openAppSettings() {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                    i.setData(Uri.fromParts("package", getPackageName(), null));
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (Exception ignored) {}
             });
         }
     }

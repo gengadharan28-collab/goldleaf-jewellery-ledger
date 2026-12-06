@@ -3451,10 +3451,20 @@
         requestAnimationFrame(() => { if (typeof window.rgaRefreshScannerCameras === 'function') window.rgaRefreshScannerCameras(false); });
       } else if (active === 'Live Support Call') {
         const vPref = window.glVoiceCall?.getPref?.() || { allowIncoming: true, defaultDurationSec: 300 };
+        const micInfo = window.glVoiceCall?.getDeviceMicInfo?.() || { isAndroidApk: false, apkCode: 0, hasBridge: false, mic: null };
         const durSelOpts = [[60,'1 Minute'],[300,'5 Minutes'],[900,'15 Minutes'],[1800,'30 Minutes'],[3600,'1 Hour'],[0,'Manual End (No Auto-Timer)']].map(([s, l]) => '<option value="' + s + '" ' + (Number(vPref.defaultDurationSec) === s ? 'selected' : '') + '>' + l + '</option>').join('');
+        const diagHtml = micInfo.isAndroidApk
+          ? ('<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 11px;border-radius:9px;margin-bottom:10px;font-size:12px;font-weight:700;background:' + (micInfo.mic === true ? 'rgba(15,76,50,.08);color:#0f4c32;border:1px solid rgba(15,76,50,.22)' : 'rgba(217,119,6,.1);color:#92400e;border:1px solid rgba(217,119,6,.3)') + '">'
+              + '<span>📱 Android APK v' + micInfo.apkCode + ' · Mic: ' + (micInfo.mic === true ? '✅ Allowed' : (micInfo.hasBridge ? '⚠ Tap Allow Microphone' : '⚠ Update to APK v8')) + '</span>'
+              + '<span style="display:flex;gap:6px;flex-wrap:wrap">'
+              + (micInfo.hasBridge ? '<button type="button" onclick="window.GoldleafPermissions&&GoldleafPermissions.openAppSettings()" style="min-height:30px;padding:2px 9px;font-size:11.5px;font-weight:750">⚙ Phone Mic Settings</button>' : '')
+              + (micInfo.apkCode < 8 ? '<button type="button" class="primary" onclick="window.glDownloadApkUpdate&&glDownloadApkUpdate()" style="min-height:30px;padding:2px 10px;font-size:11.5px;font-weight:750">⬇ Install APK v8</button>' : '')
+              + '</span></div>')
+          : '';
         body = '<section class="panel" style="max-width:620px">'
           + '<h3 style="margin:0 0 6px;color:#0f4c32">📞 2-Way Consented Live Support Voice Call</h3>'
           + '<p class="muted" style="margin:0 0 12px;font-size:12.5px">When Super Admin or Support calls your shop, an unmistakable <b>Incoming Call (Accept / Decline)</b> ring appears on your screen. Your microphone activates <b>only after you tap Accept</b>, and either side can Mute or End the call anytime.</p>'
+          + diagHtml
           + '<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1.5px solid #0f4c32;border-radius:10px;background:rgba(15,76,50,.06);margin-bottom:10px;cursor:pointer">'
           + '<span><b style="font-size:13px">Allow Incoming Support Voice Calls on This Device</b><br><small class="muted">Turn OFF anytime to automatically decline all incoming calls.</small></span>'
           + '<input type="checkbox" ' + (vPref.allowIncoming ? 'checked' : '') + ' onchange="window.glVoiceCall&&glVoiceCall.setPref({allowIncoming:this.checked});say(this.checked?\'Incoming 2-way support calls enabled.\':\'Incoming support calls disabled.\')">'
@@ -3462,7 +3472,8 @@
           + '<label class="rco-field" style="margin-bottom:12px"><span>⏱ Auto-End Call Duration Limit</span><select onchange="window.glVoiceCall&&glVoiceCall.setPref({defaultDurationSec:Number(this.value)});say(\'Call duration limit updated.\')">' + durSelOpts + '</select></label>'
           + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
           + '<button type="button" class="primary" onclick="window.glVoiceCall&&glVoiceCall.startCall()" style="min-height:38px;padding:6px 14px;font-size:12.5px;font-weight:750">📞 Call Support / Counter</button>'
-          + '<button type="button" onclick="window.glVoiceCall&&glVoiceCall.previewConsentFlow()" style="min-height:38px;padding:6px 14px;font-size:12.5px;font-weight:750">🧪 Preview Incoming Call Flow</button>'
+          + '<button type="button" onclick="window.glVoiceCall&&glVoiceCall.testMicrophone()" style="min-height:38px;padding:6px 14px;font-size:12.5px;font-weight:750">🎙 Allow / Test Mic</button>'
+          + '<button type="button" onclick="window.glVoiceCall&&glVoiceCall.previewConsentFlow()" style="min-height:38px;padding:6px 14px;font-size:12.5px;font-weight:750">🧪 Preview Call Flow</button>'
           + '</div>'
           + '</section>';
       } else if (active === 'PDF Templates') {
