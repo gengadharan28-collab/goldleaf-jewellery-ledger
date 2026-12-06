@@ -44,7 +44,7 @@ function pdfConfig(mode=pdfMode()){
   const saved=db.pdfSettings?.[mode]||{},profile=pdfProfileShop===goldleafContext?.shop_id?pdfProfile||{}:{};
   const defaults = {
     template: 'classic',
-    estimateTemplate: 'detailed-estimate',
+    estimateTemplate: 'thermal-estimate-80',
     estimateGridFields: PDF_GRID_DEFAULTS,
     exchangePrintFields: PDF_EXCHANGE_DEFAULTS,
     chitTemplate: 'compact-a5-p',
@@ -91,7 +91,7 @@ function pdfConfig(mode=pdfMode()){
   };
   return Object.assign(defaults, saved, {
     template: PDF_LAYOUTS[saved.template] ? saved.template : 'classic',
-    estimateTemplate: PDF_ESTIMATE_LAYOUTS[saved.estimateTemplate] ? saved.estimateTemplate : 'detailed-estimate',
+    estimateTemplate: PDF_ESTIMATE_LAYOUTS[saved.estimateTemplate] ? saved.estimateTemplate : 'thermal-estimate-80',
     repairReceiptFields: Array.isArray(saved.repairReceiptFields) ? saved.repairReceiptFields.filter(key=>PDF_REPAIR_KEYS.includes(key)) : PDF_REPAIR_KEYS,
     estimateGridFields: Array.isArray(saved.estimateGridFields)?saved.estimateGridFields.filter(key=>PDF_GRID_KEYS.includes(key)):PDF_GRID_DEFAULTS,
     exchangePrintFields: Array.isArray(saved.exchangePrintFields)?saved.exchangePrintFields.filter(key=>PDF_EXCHANGE_KEYS.includes(key)):PDF_EXCHANGE_DEFAULTS,
@@ -713,7 +713,8 @@ window.glEnsurePrintFormatDesignerDraft = function (sampleTagArg = null, forceRe
   if (forceReset || !window._glBillDesignerDraft) {
     const curPdf = pdfConfig('retail');
     window._glBillDesignerDraft = Object.assign({
-      paperFormat: curPdf.template || 'classic',
+      docType: 'estimate',
+      paperFormat: curPdf.estimateTemplate === 'thermal-estimate-58' ? 'thermal-58' : 'thermal-80',
       fontFamily: 'Arial, Helvetica, sans-serif',
       fontScale: 100,
       totalScale: 115,
@@ -728,9 +729,10 @@ window.glEnsurePrintFormatDesignerDraft = function (sampleTagArg = null, forceRe
       bottomLine: true,
       showSignature: true
     }, curPdf.billDesign || {}, {
+      docType: curPdf.billDesign?.docType || 'estimate',
       shopName: curPdf.shopName || goldleafContext?.shop_name || 'GOLDLEAF JEWELLERY',
       headerText: curPdf.headerText || '',
-      footerText: curPdf.footerText || '',
+      footerText: curPdf.estimateBottomMargin || curPdf.footerText || '',
       showGrossLess: curPdf.showGrossLess !== false,
       showNetWeight: curPdf.showNetWeight !== false,
       showWastage: curPdf.showWastage !== false,
@@ -1200,11 +1202,16 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     ['thermal-80', '80mm POS'],
     ['thermal-58', '58mm Roll']
   ];
+  const isEstDoc = (b.docType || 'estimate') === 'estimate';
   const billBodyHtml = '<div class="gl-td-grid">'
     + '<div>'
-    + '<div class="gl-td-card"><h4>1. Paper Format &amp; Visual Style (A4 · A5 · 80mm · 58mm)</h4>'
-    + '<div class="gl-td-pills" style="margin-bottom:9px">'
-    + billFormats.map(([id, lbl]) => '<button type="button" class="gl-td-pill ' + ((b.paperFormat || 'classic') === id ? 'is-on' : '') + '" onclick="glBillDesignerPillPick(\'paperFormat\',\'' + id + '\',this,\'' + esc(lbl) + '\')">' + lbl + '</button>').join('')
+    + '<div class="gl-td-card"><h4>1. Document Type &amp; Paper Format (Option A Locked for Quotations)</h4>'
+    + '<div class="gl-td-pills" data-bd-group="docType" style="margin-bottom:7px">'
+    + '<button type="button" data-doc="estimate" class="gl-td-pill ' + (isEstDoc ? 'is-on' : '') + '" onclick="glBillDesignerSetDocType(\'estimate\',this)">🧾 Quotation / Estimation (Option A)</button>'
+    + '<button type="button" data-doc="bill" class="gl-td-pill ' + (!isEstDoc ? 'is-on' : '') + '" onclick="glBillDesignerSetDocType(\'bill\',this)">📄 Sales Bill / Invoice</button>'
+    + '</div>'
+    + '<div class="gl-td-pills" data-bd-group="paperFormat" style="margin-bottom:9px">'
+    + billFormats.map(([id, lbl]) => '<button type="button" data-pf="' + id + '" class="gl-td-pill ' + ((b.paperFormat || 'thermal-80') === id ? 'is-on' : '') + '" onclick="glBillDesignerPillPick(\'paperFormat\',\'' + id + '\',this,\'' + esc(lbl) + '\')">' + lbl + '</button>').join('')
     + '</div>'
     + '<div class="gl-td-row">'
     + '<label class="gl-td-f"><span>Bill Font Family</span><select onchange="glBillDesignerUpdate(\'fontFamily\',this.value)">'
@@ -1273,7 +1280,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<div class="gl-td-sticky">'
     + '<div class="gl-td-card">'
     + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px">'
-    + '<h4 id="glBdPreviewTitle" style="margin:0">Live ' + esc((billFormats.find(x => x[0] === b.paperFormat) || ['', 'A4'])[1]) + ' Preview</h4>'
+    + '<h4 id="glBdPreviewTitle" style="margin:0">' + (isEstDoc ? 'Live Quotation / Estimation (Option A) Preview' : ('Live ' + esc((billFormats.find(x => x[0] === b.paperFormat) || ['', 'A4'])[1]) + ' Preview')) + '</h4>'
     + '<span id="glBdDimBadge" style="font-size:10.8px;font-weight:800;padding:2px 7px;border-radius:999px;background:#ecfdf5;border:1px solid #0f4c32;color:#0f4c32">210 × 297 mm</span>'
     + '</div>'
     + '<div id="glBdLiveInspector" style="margin-bottom:8px;padding:7px 9px;border-radius:9px;background:#fffdf4;border:1.5px solid #d4af37;font-size:11.3px">'
@@ -1367,6 +1374,8 @@ window.glBuildPrintFormatDesignerPageHtml = function () {
     + '.gl-td-preview-box{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px;border-radius:9px;border:1.5px dashed #b88728;background:#f5f2ea;min-height:112px;max-height:225px;text-align:center;overflow:hidden}'
     + 'html[data-theme="dark"] .gl-td-preview-box{background:#101915;border-color:#d4af37}'
     + '#glTagDesignerCanvas{max-width:100%;max-height:185px;width:auto;height:auto;background:#fff;border:1.5px solid #1e293b;border-radius:5px;box-shadow:0 4px 14px rgba(0,0,0,.14);image-rendering:pixelated}'
+    + '#glBillDesignerPreview{max-height:none!important;overflow:visible!important;justify-content:flex-start!important;text-align:left!important}'
+    + '#glBillDesignerPreview .gl-est-optA-paper .gl-pdf,#glBillDesignerPreview .gl-est-optA-paper .gl-pdf-thermal,#glBillDesignerPreview .gl-est-optA-paper .pdf-thermal-ticket{width:100%!important;max-width:100%!important;margin:0 auto!important;padding:0!important;border:0!important;box-shadow:none!important;background:#fff!important}'
     + '#glBillDesignerPreview > div{transition:width .2s cubic-bezier(.22,1,.36,1),font-size .16s ease;max-width:100%!important;box-sizing:border-box!important;overflow:hidden!important}'
     + '#glBillDesignerPreview table{min-width:0!important;width:100%!important;max-width:100%!important;table-layout:auto!important}'
     + '#glBillDesignerPreview th,#glBillDesignerPreview td{min-width:0!important;white-space:nowrap!important;padding:2px 3px!important;font-size:inherit!important}'
@@ -2701,17 +2710,35 @@ window.glTagDesignerTestOne = async function () {
   }
 };
 
-// TAB 2 (A4 / A5 / 80mm / 58mm Bill Format Designer) Handlers
+// TAB 2 (A4 / A5 / 80mm / 58mm Bill & Quotation Format Designer) Handlers
+window.glBillDesignerSetDocType = function (docType, btnEl) {
+  const b = window._glBillDesignerDraft || {};
+  b.docType = docType === 'bill' ? 'bill' : 'estimate';
+  if (b.docType === 'estimate' && !/thermal/i.test(b.paperFormat || '')) {
+    b.paperFormat = 'thermal-80';
+  }
+  window._glBillDesignerDraft = b;
+  document.querySelectorAll('[data-bd-group="docType"] .gl-td-pill').forEach(el => el.classList.toggle('is-on', el.dataset.doc === b.docType));
+  document.querySelectorAll('[data-bd-group="paperFormat"] .gl-td-pill').forEach(el => el.classList.toggle('is-on', el.dataset.pf === b.paperFormat));
+  const h4 = document.getElementById('glBdPreviewTitle');
+  if (h4) h4.textContent = b.docType === 'estimate' ? 'Live Quotation / Estimation (Option A) Preview' : 'Live Sales Bill Preview';
+  window.glBillDesignerRenderPreview();
+};
 window.glBillDesignerPillPick = function (key, val, btnEl, titleLabel) {
   const b = window._glBillDesignerDraft || {};
   b[key] = val;
+  if (key === 'paperFormat' && !/thermal/i.test(val) && b.docType === 'estimate') {
+    // Option A Quotation is locked to 80mm/58mm Thermal; selecting A4/A5 switches preview to Sales Bill
+    b.docType = 'bill';
+    document.querySelectorAll('[data-bd-group="docType"] .gl-td-pill').forEach(el => el.classList.toggle('is-on', el.dataset.doc === 'bill'));
+  }
   window._glBillDesignerDraft = b;
   if (btnEl && btnEl.parentElement) {
     btnEl.parentElement.querySelectorAll('.gl-td-pill').forEach(el => el.classList.toggle('is-on', el === btnEl));
   }
   if (key === 'paperFormat' && titleLabel) {
     const h4 = document.getElementById('glBdPreviewTitle');
-    if (h4) h4.textContent = 'Live ' + titleLabel + ' Preview';
+    if (h4) h4.textContent = (b.docType === 'estimate') ? ('Live Quotation (Option A · ' + titleLabel + ') Preview') : ('Live ' + titleLabel + ' Preview');
   }
   window.glBillDesignerRenderPreview();
 };
@@ -2760,16 +2787,139 @@ window.glBillDesignerNudgeScale = function (key, delta, minV, maxV) {
   const dLb = document.getElementById('glBdDarkLbl'); if (dLb) dLb.textContent = glDarknessLabel(b.printDarkness ?? 10);
   window.glBillDesignerRenderPreview();
 };
+window.glBillDesignerBuildOptionASampleModel = function (b) {
+  const curGold = n(typeof db !== 'undefined' && db?.rates?.gold22) || 12850;
+  const curSilver = n(typeof db !== 'undefined' && db?.rates?.silverBoard) || n(typeof db !== 'undefined' && db?.rates?.silver) || 102;
+  const gross = 25.450, less = 1.250, net = 24.200, wstPct = 12.5, rate = curGold, mc = 20570;
+  const stoneAmt = b.showStones !== false ? 4500 : 0;
+  const goldAmt = pdfRound(net * rate);
+  const wstAmt = pdfRound(goldAmt * wstPct / 100);
+  const sub = pdfRound(goldAmt + wstAmt + mc + stoneAmt);
+  const gstAmt = pdfRound(sub * 0.03);
+  const purch = pdfRound(sub + gstAmt);
+  const exch = b.showExchange !== false ? 42500 : 0;
+  const netPay = pdfRound(purch - exch);
+  const d = new Date();
+  const valid = new Date(d.getTime() + 2 * 86400000);
+  const pad2 = x => String(x).padStart(2, '0');
+  const validStr = valid.getFullYear() + '-' + pad2(valid.getMonth() + 1) + '-' + pad2(valid.getDate());
+  return {
+    kind: 'estimate',
+    retail: true,
+    title: 'ESTIMATION / QUOTATION',
+    entityLabel: 'Customer',
+    entityName: 'Ananya Sharma',
+    customerPhone: '9840123456',
+    reference: 'Q-MXBINKAE',
+    date: d.toLocaleString('en-IN'),
+    validUntil: validStr,
+    goldRate: curGold,
+    silverRate: curSilver,
+    invoiceItems: [{
+      product: 'Gold Necklace Set',
+      metalType: 'Gold',
+      purity: '91.6%',
+      huid: 'AB12CD',
+      pieces: 1,
+      grossWeight: gross,
+      lessWeight: less,
+      stoneWeight: less,
+      netWeight: net,
+      wastage: wstPct,
+      wastageMode: 'percent',
+      wastageAmount: wstAmt,
+      rate,
+      makingTotal: mc,
+      stoneAmount: stoneAmt,
+      subtotal: sub
+    }],
+    exchange: b.showExchange !== false ? [{
+      type: 'Old Gold',
+      product: 'Old Gold',
+      grossWeight: 4.000,
+      weight: 4.000,
+      netWeight: 4.000,
+      testingPurity: 88,
+      rate: 10625,
+      amount: exch
+    }] : [],
+    totals: [
+      ...(exch > 0 ? [['Old exchange (Old Gold)', '− ' + pdfMoney(exch)]] : []),
+      ['Items total', pdfMoney(sub)],
+      ['GST 3%', pdfMoney(gstAmt)],
+      ['Purchase value', pdfMoney(purch)],
+      ['NET ESTIMATE PAYABLE', pdfMoney(netPay), true]
+    ]
+  };
+};
 window.glBillDesignerRenderPreview = function () {
   const box = document.getElementById('glBillDesignerPreview');
   const b = window._glBillDesignerDraft || {};
   if (!box) return;
-  const isThermal = /thermal/i.test(b.paperFormat || '');
+  const isEstDoc = (b.docType || 'estimate') === 'estimate';
+  const isThermal = isEstDoc || /thermal/i.test(b.paperFormat || '');
   const is58 = b.paperFormat === 'thermal-58';
-  const isA5 = /a5/i.test(b.paperFormat || '');
-  const dimText = is58 ? '58mm Roll (48mm print)' : (isThermal ? '80mm Roll (72mm print)' : (isA5 ? 'A5 · 148 × 210 mm' : 'A4 · 210 × 297 mm'));
+  const isA5 = !isEstDoc && /a5/i.test(b.paperFormat || '');
+  const dimText = is58 ? '58mm Roll (48mm print)' : (isThermal ? '80mm Roll (72mm · Option A)' : (isA5 ? 'A5 · 148 × 210 mm' : 'A4 · 210 × 297 mm'));
   const dimBadge = document.getElementById('glBdDimBadge');
   if (dimBadge) dimBadge.textContent = dimText;
+
+  if (isEstDoc && typeof pdfDocument === 'function') {
+    // 1:1 EXACT OPTION A QUOTATION / ESTIMATION PREVIEW (identical to Eye Icon Modal View & Print!)
+    const curCfg = pdfConfig('retail');
+    const liveCfg = Object.assign({}, curCfg, {
+      estimateTemplate: is58 ? 'thermal-estimate-58' : 'thermal-estimate-80',
+      shopName: b.shopName || curCfg.shopName,
+      estimateBottomMargin: b.footerText || curCfg.estimateBottomMargin,
+      footerText: b.footerText || curCfg.footerText,
+      showGrossLess: !!b.showGrossLess,
+      showNetWeight: !!b.showNetWeight,
+      showWastage: !!b.showWastage,
+      showWastageAmount: !!b.showWastageAmount,
+      showMaking: !!b.showMaking,
+      showRate: !!b.showRate,
+      showHuid: !!b.showHuid,
+      showStones: !!b.showStones,
+      showExchange: !!b.showExchange,
+      showBankQR: false,
+      showTerms: !!b.showTerms,
+      showEstCustomerName: !!b.showEstCustomerName,
+      showEstCustomerPhone: !!b.showEstCustomerPhone
+    });
+    const estModel = window.glBillDesignerBuildOptionASampleModel(b);
+    const estTpl = is58 ? 'thermal-estimate-58' : 'thermal-estimate-80';
+    const slipHtml = pdfDocument(estModel, liveCfg, estTpl);
+    const sc = Math.max(75, Math.min(125, Number(b.fontScale) || 100)) / 100;
+    const bdDark = Math.max(1, Math.min(15, Math.round(Number(b.printDarkness ?? 10) || 10)));
+    const bdStroke = bdDark <= 7 ? '0px' : (bdDark <= 10 ? ((bdDark - 7) * 0.055).toFixed(2) + 'px' : (0.16 + (bdDark - 10) * 0.08).toFixed(2) + 'px');
+    const bdWt = bdDark >= 13 ? '600' : (bdDark >= 11 ? '500' : '400');
+    const paperW = is58 ? '286px' : '364px';
+
+    const lblEl = document.getElementById('glBdSelSectionLbl');
+    const infoEl = document.getElementById('glBdSelSizeInfo');
+    const ctrlEl = document.getElementById('glBdSelControls');
+    if (lblEl && infoEl && ctrlEl) {
+      lblEl.textContent = '🔒 Locked Option A · 1:1 Synced with 👁️ Eye Icon Modal View & Print';
+      infoEl.textContent = dimText + ' · Font ' + Math.round(sc * 100) + '% · Ink ' + bdDark + '/15';
+      ctrlEl.innerHTML = '<button type="button" class="gl-td-pill ' + (!is58 ? 'is-on' : '') + '" onclick="glBillDesignerPillPick(\'paperFormat\',\'thermal-80\',null,\'80mm POS\')">80mm Option A</button>'
+        + '<button type="button" class="gl-td-pill ' + (is58 ? 'is-on' : '') + '" onclick="glBillDesignerPillPick(\'paperFormat\',\'thermal-58\',null,\'58mm Roll\')">58mm Roll</button>'
+        + '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeScale(\'fontScale\',-5,75,125)">A−</button>'
+        + '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeScale(\'fontScale\',5,75,125)">A+</button>'
+        + '<button type="button" class="gl-td-pill ' + (b.showStones ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'showStones\',' + (!b.showStones) + ')">Stone ₹</button>'
+        + '<button type="button" class="gl-td-pill ' + (b.showExchange ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'showExchange\',' + (!b.showExchange) + ')">Old Exchange</button>';
+    }
+
+    box.innerHTML = '<div class="gl-est-optA-paper" style="width:min(' + paperW + ',100%);margin:0 auto;background:#ffffff;color:#000000;border-radius:12px;border:1.5px solid #cfc6b2;box-shadow:0 12px 30px rgba(0,0,0,.16);overflow:hidden">'
+      + '<div style="padding:14px 14px 10px;background:#ffffff;color:#000000;font-family:Consolas,\'Lucida Console\',ui-monospace,SFMono-Regular,Menlo,monospace;font-size:' + (13 * sc).toFixed(1) + 'px;line-height:1.38;font-weight:' + bdWt + ';-webkit-text-stroke:' + bdStroke + ' #000">'
+      + slipHtml
+      + '</div>'
+      + '<div style="padding:7px 12px;background:#f8f6f0;border-top:1px solid #e4ded0;display:flex;justify-content:space-between;align-items:center;font-family:Inter,system-ui,sans-serif;font-size:11px;color:#172a21">'
+      + '<span style="padding:2px 8px;border-radius:999px;background:#eaf1ec;font-weight:750">Option A · Q-MXBINKAE</span>'
+      + '<span style="font-size:10.5px;font-weight:700;color:#0f4c32">👁️ Exact Eye Icon Match</span>'
+      + '</div></div>';
+    return;
+  }
+
   const maxW = is58 ? '215px' : (isThermal ? '280px' : (isA5 ? '320px' : '100%'));
   const accent = b.accentColor || '#0f4c32';
   const sc = (Number(b.fontScale) || 100) / 100;
@@ -2870,11 +3020,14 @@ window.glBillDesignerRenderPreview = function () {
 window.glBillDesignerSaveCloud = function () {
   const b = window._glBillDesignerDraft || {};
   const cur = pdfConfig('retail');
+  const isEstDoc = (b.docType || 'estimate') === 'estimate';
   const next = Object.assign({}, cur, {
-    template: PDF_LAYOUTS[b.paperFormat] ? b.paperFormat : cur.template,
+    template: (!isEstDoc && PDF_LAYOUTS[b.paperFormat]) ? b.paperFormat : cur.template,
+    estimateTemplate: isEstDoc ? (b.paperFormat === 'thermal-58' ? 'thermal-estimate-58' : 'thermal-estimate-80') : (cur.estimateTemplate || 'thermal-estimate-80'),
     shopName: b.shopName || cur.shopName,
     headerText: b.headerText || '',
-    footerText: b.footerText || cur.footerText,
+    estimateBottomMargin: isEstDoc ? (b.footerText || cur.estimateBottomMargin) : cur.estimateBottomMargin,
+    footerText: !isEstDoc ? (b.footerText || cur.footerText) : cur.footerText,
     showGrossLess: !!b.showGrossLess,
     showNetWeight: !!b.showNetWeight,
     showWastage: !!b.showWastage,
@@ -2889,7 +3042,8 @@ window.glBillDesignerSaveCloud = function () {
     showEstCustomerName: !!b.showEstCustomerName,
     showEstCustomerPhone: !!b.showEstCustomerPhone,
     billDesign: {
-      paperFormat: b.paperFormat || 'classic',
+      docType: b.docType || 'estimate',
+      paperFormat: b.paperFormat || 'thermal-80',
       fontFamily: b.fontFamily || 'Arial, Helvetica, sans-serif',
       fontScale: Number(b.fontScale) || 100,
       totalScale: Number(b.totalScale) || 115,
@@ -2910,15 +3064,24 @@ window.glBillDesignerSaveCloud = function () {
   save();
   glApplyCustomBillFormatCss();
   if (typeof window.glRecordActivity === 'function') {
-    window.glRecordActivity('Print Format Designer Saved', (b.paperFormat || 'A4') + ' · ' + (b.fontFamily || 'Default') + ' (Cloud Synced)');
+    window.glRecordActivity('Print Format Designer Saved', (isEstDoc ? 'Quotation Option A · ' : '') + (b.paperFormat || '80mm') + ' (Cloud Synced)');
   }
-  if (typeof say === 'function') say('A4 / A5 / Thermal Print Format saved to Cloud — applied across all devices!');
+  if (typeof say === 'function') say(isEstDoc ? '🔒 Quotation Option A Format saved to Cloud — synced across Eye Icon Modal View, Format Designer & Print!' : 'A4 / A5 / Thermal Print Format saved to Cloud — applied across all devices!');
   document.getElementById('glTagDesignerModal')?.remove();
   render();
 };
 window.glBillDesignerTestPrint = async function () {
   const b = window._glBillDesignerDraft || {};
   window.glBillDesignerSaveCloud();
+  const isEstDoc = (b.docType || 'estimate') === 'estimate';
+  if (isEstDoc) {
+    const estTpl = b.paperFormat === 'thermal-58' ? 'thermal-estimate-58' : 'thermal-estimate-80';
+    const estModel = window.glBillDesignerBuildOptionASampleModel(b);
+    if (typeof pdfTriggerPrint === 'function') {
+      await pdfTriggerPrint(estModel, 'retail', estTpl, true, { skipReprintCheck: true, forceReprint: true });
+    }
+    return;
+  }
   const chosen = b.paperFormat || 'classic';
   const model = typeof pdfSampleModel === 'function' ? pdfSampleModel('retail', 'bill', chosen) : null;
   if (!model || typeof pdfTriggerPrint !== 'function') {
@@ -3713,12 +3876,12 @@ function pdfThermalMarkup(model,c,size='80mm'){
     +'<div class="thermal-center thermal-doc-title">'+esc(model.title)+'</div>'
     +singleDivHtml
     +(isEstThermal
-      ? '<div class="thermal-row thermal-rate-row"><span>Gold:'+(hdrGoldRate>0?pdfMoney(hdrGoldRate)+'/g':'—')+'</span><span class="thermal-right">Silver:'+(hdrSilverRate>0?pdfMoney(hdrSilverRate)+'/g':'—')+'</span></div>'
+      ? '<div class="thermal-row thermal-rate-row"><span>Gold: '+(hdrGoldRate>0?('₹'+Math.round(hdrGoldRate).toLocaleString('en-IN')+'/g'):'—')+'</span><span class="thermal-right">Silver: '+(hdrSilverRate>0?('₹'+Math.round(hdrSilverRate).toLocaleString('en-IN')+'/g'):'—')+'</span></div>'
         +'<div class="thermal-row"><span>Date: '+esc(model.date)+'</span></div>'
         +(model.reference?'<div class="thermal-row"><span>Quotation No: '+esc(model.reference)+'</span></div>':'')
         +((c.showEstCustomerName!==false || (c.showEstCustomerPhone!==false && model.customerPhone))
           ? '<div class="thermal-row">'
-            +(c.showEstCustomerName!==false?'<span>'+esc(model.entityName||'')+'</span>':'<span></span>')
+            +(c.showEstCustomerName!==false?'<span>'+esc(model.entityName || 'Walk-in Customer')+'</span>':'<span></span>')
             +(c.showEstCustomerPhone!==false && model.customerPhone?'<span class="thermal-right">'+esc(model.customerPhone)+'</span>':'')
             +'</div>'
           : '')
@@ -3766,11 +3929,14 @@ function pdfThermalMarkup(model,c,size='80mm'){
 
       const qtyPcs = Math.max(1, Math.round(n(it.pieces || 1)));
       const showQtyTag = qtyPcs > 1 || (gridSet && gridSet.has('pieces'));
+      const stoneAmtVal = n(it.stoneAmount || 0);
+      const stoneWtVal = n(it.stoneWeight || it.lessWeight || 0);
       html += '<div class="thermal-item-entry">'
         +'<div class="thermal-item-main"><span>Item '+(itemIdx+1)+' · '+esc(rawName)+(showQtyTag ? ' (×'+qtyPcs+')' : '')+'</span></div>'
         +(estCols.length ? '<div class="thermal-item-cols" style="grid-template-columns:'+estCols.map(col=>col.fr).join(' ')+'">'
           +estCols.map(col=>'<div class="thermal-col"><span class="thermal-col-lbl">'+col.lbl+'</span><span class="thermal-col-val">'+col.val+'</span>'+(col.sub?'<span class="thermal-col-sub">'+col.sub+'</span>':'')+'</div>').join('')
           +'</div>' : '')
+        +(c.showStones !== false && stoneAmtVal > 0 ? '<div class="thermal-row" style="font-size:12px;margin:2px 0 0"><span>Stone Charges'+(stoneWtVal > 0 ? ' ('+fmt(stoneWtVal)+'g)' : '')+'</span><span class="thermal-right">'+pdfMoney(stoneAmtVal)+'</span></div>' : '')
         +'<div class="thermal-item-amt-bottom"><span>Item Amount</span><span class="thermal-right">'+pdfMoney(it.subtotal)+'</span></div>'
         +'</div>';
       continue;
@@ -3887,7 +4053,9 @@ function pdfThermalMarkup(model,c,size='80mm'){
     html += '<div class="thermal-center thermal-footer-text" style="margin:3px 0 2px;padding:0">'+esc(disclaimer)+'</div>';
   }
   if(isEstThermal && c.showExpiry !== false && model.validUntil){
-    html += '<div class="thermal-row" style="margin:2px 0 0"><span>Estimate Validity:</span><span class="thermal-right">'+esc(model.validUntil)+'</span></div>';
+    const rawV = String(model.validUntil || '').trim();
+    const fmtV = /^\d{4}-\d{2}-\d{2}$/.test(rawV) ? (rawV.slice(8,10)+'/'+rawV.slice(5,7)+'/'+rawV.slice(0,4)) : rawV;
+    html += '<div class="thermal-row" style="margin:2px 0 0"><span>Estimate Validity:</span><span class="thermal-right">'+esc(fmtV)+'</span></div>';
   }
 
   // Blank feed lines
@@ -4433,17 +4601,20 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
   }
 }
 
-function pdfPaperPx(template){
-  if(template==='thermal-estimate-grid-80')return 290;
-  if(template==='thermal-80'||template==='thermal-estimate-80')return 270;
-  if(template==='thermal-58'||template==='thermal-estimate-58')return 182;
+function pdfPaperPx(template, isEstimate = false){
+  if(isEstimate || template==='thermal-estimate-80' || template==='thermal-estimate-grid-80'){
+    return String(template||'').includes('58') ? 220 : 348;
+  }
+  if(template==='thermal-80')return 270;
+  if(template==='thermal-58'||template==='thermal-estimate-58')return 210;
   if(template==='detailed'||template==='compact-estimate-a5l'||template==='compact-a5-l')return template.startsWith('compact')?794:1060;
   if(template==='compact-a5-p'||template==='compact-estimate-a5')return 559;
   return 794;
 }
 
 function pdfPreviewSrcdoc(model,config,layoutId){
-  const pw=pdfPaperPx(layoutId);
+  const isEst = model?.kind==='estimate' || String(model?.title||'').includes('ESTIMATION') || String(model?.title||'').includes('QUOTATION');
+  const pw=pdfPaperPx(layoutId, isEst);
   return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
     +'<style>html,body{margin:0;padding:0;background:#e8ecea;overflow-x:hidden}body{padding:10px;box-sizing:border-box}'
     +'#glFitOuter{margin:0 auto;overflow:hidden}'
@@ -4986,7 +5157,8 @@ function pdfLoadExportLibraries(){
 }
 
 async function pdfCapturePreview(model,config,template){
-  const width=pdfPaperPx(template);
+  const isEst = model?.kind==='estimate' || String(model?.title||'').includes('ESTIMATION') || String(model?.title||'').includes('QUOTATION');
+  const width=pdfPaperPx(template, isEst);
   const frame=document.createElement('iframe');
   frame.title='PDF capture';frame.setAttribute('aria-hidden','true');frame.tabIndex=-1;
   frame.style.cssText='position:fixed;left:-10000px;top:0;width:'+(width+20)+'px;height:600px;border:0;pointer-events:none';

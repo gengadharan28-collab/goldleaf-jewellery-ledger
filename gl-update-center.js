@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.44';
-  const CURRENT_BUILD = 'goldleaf-shell-v2595';
+  const CURRENT_VERSION = '2.38.45';
+  const CURRENT_BUILD = 'goldleaf-shell-v2596';
   const CURRENT_DATE = '06 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.44',
+      version: '2.38.45',
       date: '06 Dec 2026',
       tag: 'Current',
+      category: 'Locked Option A Quotation / Estimation Format (1:1 Parity)',
+      title: 'Locked Option A 80mm Quotation / Estimation Slip Across 👁️ Eye Icon Modal View, Format Designer Live Preview & Print/PDF',
+      notes: [
+        'Locked the confirmed Option A 80mm Quotation / Estimation format (crisp non-bold Consolas stacked GROSS/LESS/NET/WST/RATE/MC columns, Stone Charges line, Old Exchange & DD/MM/YYYY Estimate Validity) across Eye Icon Modal View, Format Designer Live Preview, and Print/PDF.',
+        'Added a dedicated Quotation / Estimation (Option A) vs Sales Bill switcher inside Settings -> Print & Label Format Designer so live column/darkness/font previews match Eye Icon Modal View 1:1.',
+        'Fixed Print/PDF preview modal width for 80mm Option A quotations (348px crisp slip instead of stretching to 794px A4 width).'
+      ]
+    },
+    {
+      version: '2.38.44',
+      date: '06 Dec 2026',
+      tag: 'Previous',
       category: 'Android APK v8 Native Mic Bridge & 1-Tap Permission Fix',
       title: 'Android APK v8 (Native GoldleafPermissions Mic Bridge, Biometric-Safe Prompt, Auto Cache Flush & 1-Tap Phone Mic Settings)',
       notes: [

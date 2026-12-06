@@ -2362,7 +2362,7 @@ html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable.
   -webkit-text-fill-color: #000000 !important;
   opacity: 1 !important;
   font-weight: 400 !important;
-  -webkit-text-stroke: 0 !important;
+  -webkit-text-stroke: 0.16px #000000 !important;
   font-family: Consolas, "Lucida Console", ui-monospace, SFMono-Regular, Menlo, monospace !important;
 }
 #rcQuickSlipModal .rc-quick-slip-scroll b,
@@ -2372,7 +2372,7 @@ html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable.
 #rcQuickSlipModal .rc-quick-slip-scroll h2,
 #rcQuickSlipModal .rc-quick-slip-scroll h3 {
   font-weight: 400 !important;
-  -webkit-text-stroke: 0 !important;
+  -webkit-text-stroke: 0.16px #000000 !important;
   color: #000000 !important;
   -webkit-text-fill-color: #000000 !important;
 }
