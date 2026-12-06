@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.69';
-  const CURRENT_BUILD = 'goldleaf-shell-v2620';
+  const CURRENT_VERSION = '2.38.70';
+  const CURRENT_BUILD = 'goldleaf-shell-v2621';
   const CURRENT_DATE = '06 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,19 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.69',
+      version: '2.38.70',
       date: '06 Dec 2026',
       tag: 'Current',
+      category: '1:1 Test Print == Stock Print Parity + Tag Designer',
+      title: 'Unified Tag Designer Test Print & Settings Test Print == Stock & Tagging Print Tags',
+      notes: [
+        'Unified Tag Designer Test 1 Row and Settings -> Printer -> Test to use the exact same Bluetooth/USB/LAN pipeline and live stock tag rows as Stock & Tagging -> Print Tags.'
+      ]
+    },
+    {
+      version: '2.38.69',
+      date: '06 Dec 2026',
+      tag: 'Previous',
       category: 'Tag Designer Group Move + Free Edge Drag + 4-Side Live Gap',
       title: 'Shift+Click Group Multi-Select, Free Edge Drag Unlock, Non-Overlapping Font Resize & Live 4-Side Gap Readout',
       notes: [

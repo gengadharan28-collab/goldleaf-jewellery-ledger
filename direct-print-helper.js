@@ -3350,13 +3350,27 @@
           return clone;
         });
       } else {
-        rowSamples = Array.from({ length: cols }, (_, idx) => makeFallbackSample(idx + 1));
+        const liveTags = (typeof db !== 'undefined' && Array.isArray(db?.tags) && db.tags.length)
+          ? db.tags.filter(t => t && (t.tagCode || t.productName || t.product)).slice(0, cols)
+          : [];
+        if (liveTags.length) {
+          rowSamples = Array.from({ length: cols }, (_, idx) => {
+            const src = liveTags[idx] || liveTags[0];
+            const clone = Object.assign({}, src);
+            delete clone._isPreviewSample;
+            if (!liveTags[idx] && idx > 0) clone.tagCode = bumpTagCode(clone.tagCode, idx);
+            return clone;
+          });
+        } else {
+          rowSamples = Array.from({ length: cols }, (_, idx) => makeFallbackSample(idx + 1));
+        }
       }
       const testedProduct = String(rowSamples[0]?.printName || rowSamples[0]?.product || 'Sample Tag').trim();
       const testedCode = String(rowSamples[0]?.tagCode || '').trim();
       const useHwY = proto === 'tspl' || proto === 'zpl' || proto === 'escpos-label' || proto === 'detong';
       const useHwX = proto === 'tspl' || proto === 'zpl' || (cols > 1 && (proto === 'detong' || proto === 'escpos-label'));
-      const rendered = renderTagRowCanvas(rowSamples, Object.assign({}, cfg, { shopShortName: cfg.shopShortName || shopName || 'GOLDLEAF', _useHardwareOffsetX: useHwX, _useHardwareOffsetY: useHwY }), false);
+      const renderCfg = (useHwY || useHwX) ? Object.assign({}, cfg, { _useHardwareOffsetX: useHwX, _useHardwareOffsetY: useHwY }) : cfg;
+      const rendered = renderTagRowCanvas(rowSamples, renderCfg, false);
       const bytes = buildTagProtocolBytes(proto, rendered.canvas, rendered.totalWMm, rendered.totalHMm, cfg, true);
       const res = await sendBytesToBluetoothTarget(bytes, tgt.name, tgt.port);
       const rowDesc = cols > 1

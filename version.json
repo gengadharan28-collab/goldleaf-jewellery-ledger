@@ -1,13 +1,14 @@
 {
-  "version": "2.38.69",
-  "build": "goldleaf-shell-v2620",
+  "version": "2.38.70",
+  "build": "goldleaf-shell-v2621",
   "releasedAt": "2026-12-06",
   "apkVersionCode": 8,
   "apkVersion": "2.38.44",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
-  "title": "Tag Designer Shift+Click Group Move, Free Edge Drag Unlock, Non-Overlapping Font Resize & Live 4-Side Gap Readout",
+  "title": "1:1 Test Print == Stock Print Parity + Tag Designer Group Move, Free Edge Drag Unlock & Live 4-Side Gap Readout",
   "highlights": [
+    "Exact 1:1 Test Print == Stock Print Parity (Tag Designer 'Test 1 Row' + Settings -> Printer -> 'Test'): Unified channel selection and active stock tag sampling across Tag Designer Test Print, Settings -> Printer Test, and Stock & Tagging -> Print Tags so Test Prints produce the exact same Seznik/USB/LAN label output as production stock prints.",
     "Tag Designer Group Multi-Select (Shift+Click / Ctrl+Click) & Clean Highlighter Tint: Removed the heavy green selection box & corner blobs on small tags, fixed inverse coordinate hit-testing across all 4 rotations (0°/90°/180°/270°), margins, offsets, and multi-column slots (1/2/3-Up), and enabled full Group Moving (dragging or arrow-nudging moves all Shift+Clicked fields together; a plain single tap switches cleanly back to moving 1 element).",
     "Unlocked Left/Right/Top/Bottom Free Drag Bounds & Screen-Aligned Arrow Nudging: Removed the 3mm Free Mode clamp wall so QR codes & text can be dragged freely across all usable sticker margins (up to 0.25mm from edges), fixed Up/Down/Left/Right nudge buttons & keyboard Arrow keys to move from actual rendered coordinates along screen axes (never stalling on clamped edges), and added non-overlapping downstream shift when enlarging fonts in crowded rows.",
     "Live 4-Side Sticker Edge Whitespace Readout & Custom Size Safety: Scans Sticker 0 ink pixels live to populate exact Top/Bottom/Left/Right mm gaps directly below the preview canvas (and supports direct mm entry/Balance across 0°/90°/180°/270°), plus guards Custom Width/Height typing so intermediate keystrokes never reset Free Layout.",

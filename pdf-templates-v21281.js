@@ -3439,35 +3439,53 @@ window.glTagDesignerCalibrate = async function () {
 };
 window.glTagDesignerTestOne = async function () {
   const draft = window._glTagDesignerDraft || {};
-  const saved = window.goldleafDirectPrint?.saveTagLabelConfig?.(draft, true) || draft;
+  const dp = window.goldleafDirectPrint;
+  const saved = dp?.saveTagLabelConfig?.(draft, true) || draft;
   window._glTagDesignerDraft = JSON.parse(JSON.stringify(saved));
   const shop = goldleafContext?.shop_name || 'GOLDLEAF';
+  const devPref = dp?.getDevicePrinterPref?.() || {};
   const sr = typeof window.glGetEffectiveSizeRoutes === 'function' ? window.glGetEffectiveSizeRoutes() : {};
   const tagR = sr['Tag'] || null;
-  const lockedCh = String(saved.lockedPrinterChannel || '').toLowerCase();
-  const routeCh = String(tagR?.channel || '').toLowerCase();
-  const effCh = (saved.lockedPrinterName && ['usb', 'lan', 'wifi'].includes(lockedCh))
-    ? lockedCh
-    : (!saved.lockedPrinterName && ['usb', 'lan', 'wifi'].includes(routeCh) && tagR?.printerName ? routeCh : '');
-  // Print the EXACT tag(s) currently shown in the Interactive Live Preview!
+  const btSt = dp?.bluetoothStatus?.() || { connected: false };
   const rowSamples = window.glTagDesignerBuildRowSamples(false);
-  if (effCh && typeof window.goldleafDirectPrint?.printTagRowsChannel === 'function') {
-    const pName = (saved.lockedPrinterName && ['usb', 'lan', 'wifi'].includes(lockedCh)) ? saved.lockedPrinterName : (tagR?.printerName || '');
+
+  // Use the EXACT same channel priority and print pipeline as Stock & Tagging -> Print Tags (rcPrintTagBatch)!
+  if (saved.lockToPrinter && saved.lockedPrinterName) {
+    const lockCh = String(saved.lockedPrinterChannel || tagR?.channel || 'bluetooth').toLowerCase();
+    const lockName = String(saved.lockedPrinterName);
+    const lockPort = String(saved.lockedPrinterPort || tagR?.port || '');
+    if (['usb', 'lan', 'wifi'].includes(lockCh) && typeof dp?.printTagRowsChannel === 'function') {
+      const res = await dp.printTagRowsChannel([rowSamples], saved, { channel: lockCh, printerName: lockName, allowCloud: true });
+      if (res?.ok) return say && say('✓ 1 Test Row printed via ' + res.mode + ' on "' + (res.printer || lockName) + '"!');
+      return say && say(res?.error || ('Printer "' + lockName + '" did not accept label test row.'), { forceModal: true, tone: 'danger', title: 'Test 1 Row' });
+    }
+    const resBt = await dp?.printTagsBluetooth?.(rowSamples, Object.assign({}, saved, { printerName: lockName, port: lockPort }));
+    if (resBt?.ok) return say && say('✓ 1 Test Row printed on "' + lockName + '" (' + (resBt.protocol || 'BT').toUpperCase() + ')!');
+    return say && say(resBt?.error || 'Could not print test row on locked Bluetooth printer.', { forceModal: true, tone: 'danger', title: 'Test 1 Row' });
+  }
+
+  const useBt = (tagR?.channel === 'bluetooth') || (devPref.channel === 'bluetooth') || (btSt.connected && (!tagR || tagR.channel === 'bluetooth'));
+  if (useBt && typeof dp?.printTagsBluetooth === 'function') {
+    const res = await dp.printTagsBluetooth(rowSamples, Object.assign({}, saved, { printerName: tagR?.printerName || '', port: tagR?.port || '' }));
+    if (res?.ok) return say && say('✓ 1 Test Row printed (' + (res.protocol || 'BT').toUpperCase() + ') on "' + (tagR?.printerName || btSt.name || 'Bluetooth') + '"!');
+    return say && say(res?.error || 'Could not print test row on Bluetooth printer.', { forceModal: true, tone: 'danger', title: 'Test 1 Row' });
+  }
+
+  const routeCh = String(tagR?.channel || '').toLowerCase();
+  if (['usb', 'lan', 'wifi'].includes(routeCh) && typeof dp?.printTagRowsChannel === 'function') {
     try {
-      const cfgRun = Object.assign({}, saved, { shopShortName: saved.shopShortName || shop || 'GOLDLEAF' });
-      const res = await window.goldleafDirectPrint.printTagRowsChannel([rowSamples], cfgRun, { channel: effCh, printerName: pName, allowCloud: true });
+      const pName = tagR?.printerName || '';
+      const res = await dp.printTagRowsChannel([rowSamples], saved, { channel: routeCh, printerName: pName, allowCloud: true });
       if (!res?.ok) throw new Error(res?.error || ('Printer "' + pName + '" did not accept label test row.'));
       if (typeof say === 'function') say('✓ 1 Test Row printed via ' + res.mode + ' on "' + (res.printer || pName) + '"!');
       return;
     } catch (e) {
-      if (typeof say === 'function') say(e?.message || 'Tag Printer offline. Check printer & Goldleaf Print Helper.', { forceModal: true, tone: 'danger', title: 'Test 1 Row (' + effCh.toUpperCase() + ')' });
+      if (typeof say === 'function') say(e?.message || 'Tag Printer offline. Check printer & Goldleaf Print Helper.', { forceModal: true, tone: 'danger', title: 'Test 1 Row (' + routeCh.toUpperCase() + ')' });
       return;
     }
   }
-  const btTagR = tagR && tagR.channel === 'bluetooth' ? tagR : null;
-  const targetName = (saved.lockedPrinterChannel === 'bluetooth' && saved.lockedPrinterName) ? saved.lockedPrinterName : (btTagR?.printerName || '');
-  const targetPort = (saved.lockedPrinterChannel === 'bluetooth' && saved.lockedPrinterPort) ? saved.lockedPrinterPort : (btTagR?.port || '');
-  const res = await window.goldleafDirectPrint?.testBluetooth?.(saved.widthMm || 50, shop, targetName, targetPort, saved, rowSamples);
+
+  const res = await dp?.testBluetooth?.(saved.widthMm || 50, shop, tagR?.printerName || '', tagR?.port || '', saved, rowSamples);
   if (res?.ok) {
     if (typeof say === 'function') say('✓ ' + (res.message || '1 Test Row sent to Bluetooth printer!'));
   } else if (typeof say === 'function') {
@@ -4437,8 +4455,23 @@ window.glScanAndPairBluetooth = async function () {
 };
 window.glTestBluetoothPrinter = async function (pName, pPort) {
   const cfg = pdfConfig('retail');
+  const dp = window.goldleafDirectPrint;
+  const tagCfg = dp?.getTagLabelConfig?.() || null;
+  const stockTags = (typeof db !== 'undefined' && Array.isArray(db.tags) && db.tags.length)
+    ? db.tags.filter(t => t && (t.tagCode || t.productName || t.product)).slice(0, 3)
+    : (Array.isArray(window._glTagDesignerStock) ? window._glTagDesignerStock.slice(0, 3) : []);
+  const sr = typeof window.glGetEffectiveSizeRoutes === 'function' ? window.glGetEffectiveSizeRoutes() : {};
+  const isTagPrinter = !!(sr['Tag']?.printerName && pName && sr['Tag'].printerName === pName)
+    || /seznik|ld08|detong|tsc|xp-|label|barcode/i.test(String(pName || ''))
+    || !!(tagCfg?.lockedPrinterName && pName && tagCfg.lockedPrinterName === pName);
+  if (isTagPrinter && tagCfg && stockTags.length && typeof dp?.printTagsBluetooth === 'function') {
+    const cols = Math.max(1, Math.min(3, Number(tagCfg.columns) || 1));
+    const resTag = await dp.printTagsBluetooth(stockTags.slice(0, cols), Object.assign({}, tagCfg, { printerName: pName || '', port: pPort || '' }));
+    if (resTag && resTag.ok) return say('🟢 Printed live Tag Test Row on ' + (pName || 'Tag Printer') + '!');
+    return say(resTag?.error || 'Could not print Bluetooth test row.', { forceModal: true, tone: 'danger', title: 'Bluetooth Test Print' });
+  }
   const wMm = cfg.thermalSize === '2inch' ? 58 : 80;
-  const res = await window.goldleafDirectPrint?.testBluetooth?.(wMm, cfg.shopName || goldleafContext?.shop_name || 'Goldleaf ERP', pName || '', pPort || '');
+  const res = await dp?.testBluetooth?.(wMm, cfg.shopName || goldleafContext?.shop_name || 'Goldleaf ERP', pName || '', pPort || '', tagCfg, stockTags.length ? stockTags : null);
   if (res && res.ok) return say('🟢 ' + res.message);
   return say(res?.error || 'Could not print Bluetooth test slip.', { forceModal: true, tone: 'danger', title: 'Bluetooth Test Print' });
 };
