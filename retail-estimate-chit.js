@@ -2113,7 +2113,7 @@ function rcQuoteModel(q){
     retail: true,
     title: 'ESTIMATION / QUOTATION',
     entityLabel: 'Customer',
-    entityName: c?.name || 'Customer',
+    entityName: c?.name || 'Walk-in Customer',
     customerPhone: c?.phone || c?.mobile || '',
     entityDetails: [c?.address, c?.city, c?.phone, q.chitNumber ? 'Chit: ' + q.chitNumber : '', bill.chitUsedWeight > 0 ? 'Chit Wt: ' + fmt(bill.chitUsedWeight) + ' g' : '', bill.chitTotalBenefit > 0 ? 'Chit Savings: ' + rateMoney(bill.chitTotalBenefit) : (bill.chitTotalBenefit < 0 ? 'Chit Rate Diff: −' + rateMoney(Math.abs(bill.chitTotalBenefit)) : '')].filter(Boolean).join(' · '),
     reference: q.documentNo,
@@ -2156,12 +2156,20 @@ window.rcCloseQuickSlipModal = function(){
 
 function rcOpenQuickSlipModalForQuote(q, isLiveDraft=false){
   const cfg = typeof pdfConfig === 'function' ? pdfConfig('retail') : {};
-  const chosenTpl = cfg.estimateTemplate || 'detailed-estimate';
+  // Locked Option A Quotation / Estimation format (80mm or 58mm) — 1:1 identical across Estimation Page, Quotation History & Format Designer!
+  const chosenTpl = cfg.estimateTemplate === 'thermal-estimate-58' ? 'thermal-estimate-58' : 'thermal-estimate-80';
+  const estCfg = Object.assign({}, cfg, { estimateTemplate: chosenTpl });
   window.rcCloseQuickSlipModal();
   const m = rcQuoteModel(q);
   const slipHtml = (typeof pdfDocument === 'function')
-    ? pdfDocument(m, cfg, chosenTpl)
+    ? pdfDocument(m, estCfg, chosenTpl)
     : '<div style="padding:12px;font-weight:700">ESTIMATION · ' + esc(m.reference || '') + ' · ' + esc(rateMoney(q.amount)) + '</div>';
+
+  const bd = cfg.billDesign || {};
+  const sc = Math.max(75, Math.min(125, Number(bd.fontScale) || 100)) / 100;
+  const dk = Math.max(1, Math.min(15, Math.round(Number(bd.printDarkness ?? 10) || 10)));
+  const strokePx = dk <= 7 ? '0px' : (dk <= 10 ? ((dk - 7) * 0.055).toFixed(2) + 'px' : (0.16 + (dk - 10) * 0.08).toFixed(2) + 'px');
+  const modalW = chosenTpl === 'thermal-estimate-58' ? 'min(300px, 95vw)' : 'min(378px, 95vw)';
 
   const backdrop = document.createElement('div');
   backdrop.id = 'rcQuickSlipBackdrop';
@@ -2175,8 +2183,8 @@ function rcOpenQuickSlipModalForQuote(q, isLiveDraft=false){
       + '<button type="button" class="gl-icon-act wa" data-gl-ico="wa" title="WhatsApp Customer" aria-label="WhatsApp Customer" onclick="rcCloseQuickSlipModal();rcShareQuoteWhatsApp(\'' + esc(q.id) + '\')">💬</button>'
       + '<button type="button" class="gl-icon-act danger" data-gl-ico="close" title="Close" aria-label="Close" onclick="rcCloseQuickSlipModal()">✕</button>';
 
-  backdrop.innerHTML = '<div id="rcQuickSlipModal" role="dialog" aria-modal="true" aria-label="Quotation Slip ' + esc(m.reference || '') + '">'
-    + '<div class="rc-quick-slip-scroll">'
+  backdrop.innerHTML = '<div id="rcQuickSlipModal" role="dialog" aria-modal="true" aria-label="Quotation Slip ' + esc(m.reference || '') + '" style="width:' + modalW + '">'
+    + '<div class="rc-quick-slip-scroll" style="font-size:' + (13 * sc).toFixed(1) + 'px;-webkit-text-stroke:' + strokePx + ' #000">'
     + slipHtml
     + '</div>'
     + '<div class="rc-quick-slip-foot">'
