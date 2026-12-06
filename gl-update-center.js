@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.37';
-  const CURRENT_BUILD = 'goldleaf-shell-v2585';
+  const CURRENT_VERSION = '2.38.38';
+  const CURRENT_BUILD = 'goldleaf-shell-v2586';
   const CURRENT_DATE = '06 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33';
 
@@ -59,9 +59,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.37',
+      version: '2.38.38',
       date: '06 Dec 2026',
       tag: 'Current',
+      category: 'Print & Label Density Control',
+      title: 'Print Darkness (1–15) Control Added Across A4, A5, 80mm, 58mm Bills & Tag Labels with Live Preview',
+      notes: [
+        'Added a live Print Darkness (1–15: Light / Soft / Standard Crisp / Dark Bold / Extra Dark Max) slider with +/- nudge & quick Std/Dark pills inside Settings -> Format Designer -> A4 / A5 / 80mm / 58mm Bill Designer.',
+        'Wired Print Darkness directly into actual A4 & A5 laser/inkjet print stylesheets (ink darkness, crisp text stroke, border density, and custom page margins) AND into 80mm / 58mm thermal receipt rendering & Bluetooth ESC/POS rasterization.',
+        'Upgraded Tag / Label Format Designer with a prominent Label Print Darkness (1–15) slider & +/- control that updates both the Interactive Live Preview canvas (live ink weight/stroke) and monochrome burn thresholds across DeTong/Seznik, TSPL, CPCL, ZPL, ESC/POS, USB, and Browser tag printing.'
+      ]
+    },
+    {
+      version: '2.38.37',
+      date: '06 Dec 2026',
+      tag: 'Previous',
       category: 'Format Designer & Instant QR Scanner',
       title: 'Full-Page Pro Format Designer (Multi-Select, 1-Click Align, Exact Test Print & Font Sync) + Google-Pay-Class Instant QR Scanner (Barhopper + C++ WASM)',
       notes: [

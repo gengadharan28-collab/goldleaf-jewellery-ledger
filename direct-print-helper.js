@@ -204,17 +204,22 @@
     return !!window.html2canvas;
   }
 
-  function sharpenThermalEstimate(canvas) {
+  function darknessToThreshold(darkness, baseDefault = 185) {
+    const d = Math.max(1, Math.min(15, Math.round(Number(darkness ?? 10) || 10)));
+    if (d === 10) return baseDefault;
+    return Math.max(115, Math.min(238, Math.round(baseDefault + (d - 10) * 9)));
+  }
+
+  function sharpenThermalEstimate(canvas, darkness = 10) {
     const context = canvas.getContext('2d', { willReadFrequently: true });
     if (!context) return;
     const w = canvas.width, h = canvas.height;
     const image = context.getImageData(0, 0, w, h);
     const pixels = image.data;
-    // Confirmed +1 minute darker native-DPI threshold (185) + 0.16px stroke keeps crisp Consolas strokes
-    // & double dividers razor-sharp across USB, LAN, and Mobile Cloud prints without ink bloating.
+    const thresh = darknessToThreshold(darkness, 185);
     for (let i = 0; i < pixels.length; i += 4) {
       const luminance = (299 * pixels[i] + 587 * pixels[i + 1] + 114 * pixels[i + 2]) / 1000;
-      const val = luminance < 185 ? 0 : 255;
+      const val = luminance < thresh ? 0 : 255;
       pixels[i] = pixels[i + 1] = pixels[i + 2] = val;
       pixels[i + 3] = 255;
     }
@@ -226,6 +231,9 @@
   async function renderReceiptCanvas(model, mode, template, widthMm = 80) {
     if (!(await ensureRasterizer())) throw new Error('Receipt renderer unavailable');
     const cfg = pdfConfig(mode);
+    const billDark = Math.max(1, Math.min(15, Math.round(Number(cfg?.billDesign?.printDarkness ?? 10) || 10)));
+    const thermalStrokePx = billDark <= 6 ? '0px' : (billDark <= 10 ? (0.06 + (billDark - 6) * 0.025).toFixed(2) + 'px' : (0.16 + (billDark - 10) * 0.065).toFixed(2) + 'px');
+    const thermalExtraWt = billDark >= 13 ? 'font-weight:600!important;' : '';
     // Exact native Citizen 203-DPI print-head pixel width at scale:2 (272px*2 = 544 dots for 80mm, 184px*2 = 368 dots for 58mm)
     // Eliminates fractional resampling blur across Desktop Chrome, Mobile Chrome & Android APK!
     const cssW = widthMm === 58 ? 184 : 272;
@@ -241,7 +249,7 @@
       + 'body{margin:0!important;padding:0!important;width:' + cssW + 'px!important;box-sizing:border-box!important;background:#fff!important;color:#000!important;overflow:hidden!important;-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;}'
       + PDF_DOCUMENT_CSS
       + '.gl-pdf-thermal,.pdf-thermal-ticket,.pdf-thermal-estimate-grid-80,.pdf-thermal-estimate-80,.pdf-thermal-estimate-58,.pdf-thermal-80,.pdf-thermal-58{display:block!important;position:relative!important;margin:0!important;width:' + cssW + 'px!important;max-width:' + cssW + 'px!important;height:auto!important;padding:0!important;border:' + (sharpEstimate ? '0' : '1.5px solid #000') + '!important;box-sizing:border-box!important;box-shadow:none!important;background:#fff!important;color:#000!important;overflow:hidden!important;}'
-      + '.gl-pdf,.gl-pdf *{color:#000!important;-webkit-text-fill-color:#000!important;-webkit-text-stroke:0.16px #000!important;text-shadow:none!important;text-rendering:geometricPrecision!important}'
+      + '.gl-pdf,.gl-pdf *{color:#000!important;-webkit-text-fill-color:#000!important;-webkit-text-stroke:' + thermalStrokePx + ' #000!important;' + thermalExtraWt + 'text-shadow:none!important;text-rendering:geometricPrecision!important}'
       + '.thermal-row,.thermal-item-main{gap:4px!important;align-items:baseline!important}'
       + '.thermal-row .thermal-right,.thermal-item-main .thermal-right,.thermal-item-amt-bottom .thermal-right{white-space:nowrap!important;flex-shrink:0!important}'
       + '.thermal-divider.is-single{border-top:1.3px dashed #000!important;height:0!important;margin:4px 0!important}'
@@ -251,8 +259,8 @@
       + '.thermal-total-highlight,.grid80-top,.grid80-product-total,.grid80-summary-row.grid80-highlight,.est-plain-head,.est-plain-highlight{border-top-width:1.3px!important;border-bottom-width:1.3px!important;border-color:#000!important}'
       + '.grid80-meta,.grid80-plain-item,.grid80-sec-label,.est-plain-item,.est-plain-section{border-color:#000!important;border-width:1.3px!important}'
       + (sharpEstimate
-        ? '.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-lbl,.thermal-col-val,.thermal-col-sub,.thermal-item-amt-bottom,.thermal-row,.thermal-rate-row,.thermal-bold,.thermal-total-highlight,.thermal-footer-text{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:400!important;-webkit-text-stroke:0.16px #000!important;text-shadow:none!important;text-rendering:geometricPrecision!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}'
-        : '.gl-pdf b,.gl-pdf strong,.thermal-title,.thermal-doc-title,.thermal-bold,.thermal-total-highlight{font-weight:700!important;-webkit-text-stroke:0.16px #000!important}')
+        ? '.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-lbl,.thermal-col-val,.thermal-col-sub,.thermal-item-amt-bottom,.thermal-row,.thermal-rate-row,.thermal-bold,.thermal-total-highlight,.thermal-footer-text{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:' + (billDark >= 13 ? '600' : '400') + '!important;-webkit-text-stroke:' + thermalStrokePx + ' #000!important;text-shadow:none!important;text-rendering:geometricPrecision!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}'
+        : '.gl-pdf b,.gl-pdf strong,.thermal-title,.thermal-doc-title,.thermal-bold,.thermal-total-highlight{font-weight:700!important;-webkit-text-stroke:' + thermalStrokePx + ' #000!important}')
       + '</style></head><body>' + pdfDocument(model, cfg, template) + '</body></html>');
     doc.close();
     try {
@@ -265,7 +273,7 @@
       const receiptHeight = Math.max(receipt.getBoundingClientRect().height, receipt.scrollHeight);
       frame.style.height = Math.ceil(receiptHeight + 2) + 'px';
       const canvas = await window.html2canvas(doc.body, { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, logging: false, width: cssW, height: Math.ceil(receiptHeight + 2) });
-      sharpenThermalEstimate(canvas);
+      sharpenThermalEstimate(canvas, billDark);
       return canvas;
     } finally {
       frame.remove();
@@ -621,8 +629,8 @@
     }
     return { dotW, dotH, rowBytes, data };
   }
-  function buildEscPosBytes(canvas, dotW, cut = true) {
-    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false);
+  function buildEscPosBytes(canvas, dotW, cut = true, darkness = 10) {
+    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(darkness, 185));
     const header = new Uint8Array([0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, rowBytes & 0xFF, (rowBytes >> 8) & 0xFF, dotH & 0xFF, (dotH >> 8) & 0xFF]);
     const footer = new Uint8Array(cut ? [0x0A, 0x0A, 0x1D, 0x56, 0x42, 0x00] : [0x0A, 0x0A]);
     const out = new Uint8Array(header.length + data.length + footer.length);
@@ -633,7 +641,7 @@
   }
   function buildEscPosLabelBytes(canvas, wMm, hMm, opts = {}) {
     const dotW = Math.max(120, Math.floor((wMm * 8) / 8) * 8);
-    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false);
+    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 185));
     const media = String(opts.mediaType || 'gap');
     const header = new Uint8Array([0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, rowBytes & 0xFF, (rowBytes >> 8) & 0xFF, dotH & 0xFF, (dotH >> 8) & 0xFF]);
     // Gap/blackmark label mode uses GS FF (0x1D 0x0C) to stop cleanly at the next label gap without wasting blank tags!
@@ -659,7 +667,7 @@
   }
   function buildDetongBytes(canvas, wMm, hMm, opts = {}) {
     const dotW = Math.max(120, Math.floor((wMm * 8) / 8) * 8);
-    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, 192);
+    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 192));
     const media = String(opts.mediaType || 'gap');
     const paperType = media === 'continuous' ? 0 : (media === 'blackmark' ? 2 : 1);
     const density = Math.max(1, Math.min(15, Math.round(Number(opts.darkness ?? 10) || 10)));
@@ -700,7 +708,7 @@
   }
   function buildTsplBytes(canvas, wMm, hMm, opts = {}) {
     const dotW = Math.max(120, Math.floor((wMm * 8) / 8) * 8);
-    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, true);
+    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, true, darknessToThreshold(opts.darkness ?? 10, 185));
     const media = String(opts.mediaType || 'gap');
     const gapMm = Math.max(0, Math.min(10, Number(opts.gapMm ?? 2) || 2));
     const density = Math.max(1, Math.min(15, Math.round(Number(opts.darkness ?? 10) || 10)));
@@ -728,7 +736,7 @@
   }
   function buildCpclBytes(canvas, wMm, hMm, opts = {}) {
     const dotW = Math.max(120, Math.floor((wMm * 8) / 8) * 8);
-    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false);
+    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 185));
     let hex = '';
     for (let i = 0; i < data.length; i++) hex += data[i].toString(16).padStart(2, '0').toUpperCase();
     const media = String(opts.mediaType || 'gap');
@@ -738,7 +746,7 @@
   }
   function buildZplBytes(canvas, wMm, hMm, opts = {}) {
     const dotW = Math.max(120, Math.floor((wMm * 8) / 8) * 8);
-    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false);
+    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 185));
     let hex = '';
     for (let i = 0; i < data.length; i++) hex += data[i].toString(16).padStart(2, '0').toUpperCase();
     const total = data.length;
@@ -751,7 +759,7 @@
     if (proto === 'tspl') return buildTsplBytes(canvas, wMm, hMm, opts);
     if (proto === 'cpcl') return buildCpclBytes(canvas, wMm, hMm, opts);
     if (proto === 'zpl') return buildZplBytes(canvas, wMm, hMm, opts);
-    if (proto === 'escpos') return buildEscPosBytes(canvas, Math.max(120, Math.floor((wMm * 8) / 8) * 8), isLast);
+    if (proto === 'escpos') return buildEscPosBytes(canvas, Math.max(120, Math.floor((wMm * 8) / 8) * 8), isLast, opts.darkness ?? 10);
     return buildEscPosLabelBytes(canvas, wMm, hMm, opts);
   }
   function resolveActiveBtTarget(explicitName, explicitPort) {
@@ -876,9 +884,10 @@
     const dotW = widthMm <= 60 ? 384 : 576;
     const wMm = widthMm <= 60 ? 50 : 72;
     const hMm = Math.max(25, Math.round((canvas.height / Math.max(1, canvas.width)) * wMm));
+    const billDark = (typeof pdfConfig === 'function' ? pdfConfig('retail')?.billDesign?.printDarkness : 10) ?? 10;
     const bytes = proto === 'escpos'
-      ? buildEscPosBytes(canvas, dotW, true)
-      : buildTagProtocolBytes(proto, canvas, wMm, hMm, getTagLabelConfig(), true);
+      ? buildEscPosBytes(canvas, dotW, true, billDark)
+      : buildTagProtocolBytes(proto, canvas, wMm, hMm, Object.assign({}, getTagLabelConfig(), { darkness: billDark }), true);
     const res = await sendBytesToBluetoothTarget(bytes, tgt.name, tgt.port);
     return !!res?.ok;
   }
@@ -1267,6 +1276,29 @@
     const ctx = base.getContext('2d');
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, dotW, dotH);
+    const tagDark = Math.max(1, Math.min(15, Math.round(Number(cfg.darkness ?? 10) || 10)));
+    const tagInk = tagDark <= 5 ? '#52525b' : (tagDark <= 7 ? '#27272a' : '#000000');
+    const tagStrokeW = tagDark >= 11 ? Number(((tagDark - 10) * 0.14).toFixed(2)) : 0;
+    const origFillText = ctx.fillText ? ctx.fillText.bind(ctx) : null;
+    if (origFillText) {
+      ctx.fillText = function (text, x, y, maxW) {
+        const prevFill = ctx.fillStyle;
+        if (prevFill === '#000000' || prevFill === '#000' || prevFill === 'rgb(0, 0, 0)') ctx.fillStyle = tagInk;
+        if (maxW !== undefined) origFillText(text, x, y, maxW);
+        else origFillText(text, x, y);
+        if (tagStrokeW > 0 && (prevFill === '#000000' || prevFill === '#000' || prevFill === 'rgb(0, 0, 0)')) {
+          ctx.save();
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = tagStrokeW;
+          if (typeof ctx.strokeText === 'function') {
+            if (maxW !== undefined) ctx.strokeText(text, x, y, maxW);
+            else ctx.strokeText(text, x, y);
+          }
+          ctx.restore();
+        }
+        ctx.fillStyle = prevFill;
+      };
+    }
     ctx.fillStyle = '#000000';
     ctx.textBaseline = 'top';
 

@@ -614,6 +614,49 @@ window.glSetDeviceCustomTagDim = function (axis, val) {
   glRerenderPrinterCardInPlace('Custom tag ' + (axis === 'w' ? 'width' : 'height') + ' saved to Cloud (' + num + ' mm).');
 };
 
+function glDarknessLabel(level) {
+  const d = Math.max(1, Math.min(15, Math.round(Number(level ?? 10) || 10)));
+  if (d <= 4) return d + '/15 · Light (Ink Saver)';
+  if (d <= 7) return d + '/15 · Soft';
+  if (d <= 10) return d + '/15 · Standard Crisp';
+  if (d <= 13) return d + '/15 · Dark Bold';
+  return d + '/15 · Extra Dark Max';
+}
+window.glDarknessLabel = glDarknessLabel;
+
+function glBuildBillFormatCssString(bd, forThermal = false) {
+  if (!bd || typeof bd !== 'object') return '';
+  const fam = String(bd.fontFamily || '').replace(/[;{}]/g, '');
+  const accent = /^#[0-9a-f]{3,8}$/i.test(String(bd.accentColor || '')) ? bd.accentColor : '#0f4c32';
+  const scale = Math.max(75, Math.min(125, Number(bd.fontScale) || 100)) / 100;
+  const totScale = Math.max(100, Math.min(155, Number(bd.totalScale) || 115)) / 100;
+  const align = ['left', 'center', 'right'].includes(bd.headerAlign) ? bd.headerAlign : 'left';
+  const dark = Math.max(1, Math.min(15, Math.round(Number(bd.printDarkness ?? 10) || 10)));
+  const inkColor = dark <= 3 ? '#52525b' : (dark <= 5 ? '#3f3f46' : (dark <= 7 ? '#27272a' : '#000000'));
+  const strokePx = dark <= 7 ? '0px' : (dark <= 10 ? ((dark - 7) * 0.055).toFixed(2) + 'px' : (0.16 + (dark - 10) * 0.09).toFixed(2) + 'px');
+  const borderW = dark <= 5 ? '0.8px' : (dark <= 10 ? '1.15px' : (dark <= 13 ? '1.5px' : '1.85px'));
+  const bodyWtCss = dark >= 13 ? 'font-weight:650!important;' : (dark >= 11 ? 'font-weight:550!important;' : '');
+  const darkPrintCss = forThermal
+    ? '.gl-pdf,.gl-pdf *{color:' + inkColor + '!important;-webkit-text-fill-color:' + inkColor + '!important;-webkit-text-stroke:' + strokePx + ' ' + inkColor + '!important;' + bodyWtCss + '}'
+    : '.gl-pdf:not(.gl-pdf-thermal),.gl-pdf:not(.gl-pdf-thermal) p,.gl-pdf:not(.gl-pdf-thermal) td,.gl-pdf:not(.gl-pdf-thermal) th,.gl-pdf:not(.gl-pdf-thermal) span,.gl-pdf:not(.gl-pdf-thermal) small{color:' + inkColor + '!important;-webkit-text-stroke:' + strokePx + ' ' + inkColor + '!important;' + bodyWtCss + '}'
+      + '@media print{.gl-pdf:not(.gl-pdf-thermal),.gl-pdf:not(.gl-pdf-thermal) *:not(.pdf-sample){color:' + inkColor + '!important;-webkit-text-fill-color:' + inkColor + '!important;-webkit-text-stroke:' + strokePx + ' ' + inkColor + '!important;' + bodyWtCss + '}.gl-pdf:not(.gl-pdf-thermal) th,.gl-pdf:not(.gl-pdf-thermal) td{border-width:' + borderW + '!important;border-color:' + inkColor + '!important}}';
+  const borderCss = bd.tableStyle === 'horizontal'
+    ? '.gl-pdf table th,.gl-pdf table td{border-left:0!important;border-right:0!important;border-top:0!important;border-bottom:' + borderW + ' solid ' + (dark >= 11 ? '#000' : '#cbd5e1') + '!important}'
+    : bd.tableStyle === 'minimal'
+      ? '.gl-pdf table,.gl-pdf table th,.gl-pdf table td{border-color:transparent!important}.gl-pdf table thead th{border-bottom:1.5px solid ' + accent + '!important}'
+      : bd.tableStyle === 'bold-rules'
+        ? '.gl-pdf table thead th{border-top:2px solid ' + accent + '!important;border-bottom:2px solid ' + accent + '!important}.gl-pdf table td{border-bottom:' + borderW + ' solid ' + (dark >= 11 ? '#000' : '#94a3b8') + '!important}'
+        : '.gl-pdf table th,.gl-pdf table td{border:' + borderW + ' solid ' + (dark >= 11 ? '#000' : '#cbd5e1') + '!important}';
+  return (fam ? '.gl-pdf:not(.gl-pdf-thermal){font-family:' + fam + '!important}' : '')
+    + '.gl-pdf:not(.gl-pdf-thermal){font-size:' + (12 * scale).toFixed(1) + 'px!important;'
+    + (bd.topLine ? 'border-top:3px solid ' + accent + '!important;' : '')
+    + (bd.bottomLine ? 'border-bottom:3px solid ' + accent + '!important;' : '') + '}'
+    + '.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-head,.gl-pdf:not(.gl-pdf-thermal) header{text-align:' + align + '!important}'
+    + '.gl-pdf:not(.gl-pdf-thermal) h1,.gl-pdf:not(.gl-pdf-thermal) h2,.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-brand{color:' + accent + '!important;' + (bd.boldHeaders ? 'font-weight:900!important;' : '') + '}'
+    + '.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-grand,.gl-pdf:not(.gl-pdf-thermal) .grand-total,.gl-pdf:not(.gl-pdf-thermal) .net-payable{font-size:' + (15 * totScale).toFixed(1) + 'px!important;font-weight:900!important;color:' + accent + '!important}'
+    + borderCss
+    + darkPrintCss;
+}
 function glApplyCustomBillFormatCss() {
   try {
     const cfg = pdfConfig('retail');
@@ -625,27 +668,7 @@ function glApplyCustomBillFormatCss() {
       st.id = 'glCustomPrintFormatCss';
       document.head.appendChild(st);
     }
-    const fam = String(bd.fontFamily || '').replace(/[;{}]/g, '');
-    const accent = /^#[0-9a-f]{3,8}$/i.test(String(bd.accentColor || '')) ? bd.accentColor : '#0f4c32';
-    const scale = Math.max(75, Math.min(125, Number(bd.fontScale) || 100)) / 100;
-    const totScale = Math.max(100, Math.min(155, Number(bd.totalScale) || 115)) / 100;
-    const align = ['left', 'center', 'right'].includes(bd.headerAlign) ? bd.headerAlign : 'left';
-    const borderCss = bd.tableStyle === 'horizontal'
-      ? '.gl-pdf table th,.gl-pdf table td{border-left:0!important;border-right:0!important;border-top:0!important;border-bottom:1px solid #cbd5e1!important}'
-      : bd.tableStyle === 'minimal'
-        ? '.gl-pdf table,.gl-pdf table th,.gl-pdf table td{border-color:transparent!important}.gl-pdf table thead th{border-bottom:1.5px solid ' + accent + '!important}'
-        : bd.tableStyle === 'bold-rules'
-          ? '.gl-pdf table thead th{border-top:2px solid ' + accent + '!important;border-bottom:2px solid ' + accent + '!important}.gl-pdf table td{border-bottom:1px solid #94a3b8!important}'
-          : '.gl-pdf table th,.gl-pdf table td{border:1px solid #cbd5e1!important}';
-    st.textContent =
-      (fam ? '.gl-pdf:not(.gl-pdf-thermal){font-family:' + fam + '!important}' : '')
-      + '.gl-pdf:not(.gl-pdf-thermal){font-size:' + (12 * scale).toFixed(1) + 'px!important;'
-      + (bd.topLine ? 'border-top:3px solid ' + accent + '!important;' : '')
-      + (bd.bottomLine ? 'border-bottom:3px solid ' + accent + '!important;' : '') + '}'
-      + '.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-head,.gl-pdf:not(.gl-pdf-thermal) header{text-align:' + align + '!important}'
-      + '.gl-pdf:not(.gl-pdf-thermal) h1,.gl-pdf:not(.gl-pdf-thermal) h2,.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-brand{color:' + accent + '!important;' + (bd.boldHeaders ? 'font-weight:900!important;' : '') + '}'
-      + '.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-grand,.gl-pdf:not(.gl-pdf-thermal) .grand-total,.gl-pdf:not(.gl-pdf-thermal) .net-payable{font-size:' + (15 * totScale).toFixed(1) + 'px!important;font-weight:900!important;color:' + accent + '!important}'
-      + borderCss;
+    st.textContent = glBuildBillFormatCssString(bd, false);
   } catch (_) {}
 }
 window.glApplyCustomBillFormatCss = glApplyCustomBillFormatCss;
@@ -681,6 +704,7 @@ window.glEnsurePrintFormatDesignerDraft = function (sampleTagArg = null, forceRe
       fontScale: 100,
       totalScale: 115,
       pageMarginMm: 6,
+      printDarkness: 10,
       accentColor: '#0f4c32',
       headerAlign: 'left',
       tableStyle: 'grid',
@@ -860,7 +884,11 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<option value="blackmark" ' + (d.mediaType === 'blackmark' ? 'selected' : '') + '>Black-Mark Tag</option>'
     + '</select></label>'
     + '<label class="gl-td-f"><span>Row Gap (mm)</span><input id="glTdGap" type="number" min="0" max="10" step="0.5" value="' + esc(d.gapMm) + '" oninput="glTagDesignerUpdate(\'gapMm\',this.value)"></label>'
-    + '<label class="gl-td-f"><span>Darkness (1–15)</span><input id="glTdDark" type="number" min="1" max="15" value="' + esc(d.darkness) + '" oninput="glTagDesignerUpdate(\'darkness\',this.value)"></label>'
+    + '<label class="gl-td-f"><span>Print Darkness (1–15)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'darkness\',-1)">−</button><input id="glTdDark" type="number" min="1" max="15" value="' + esc(d.darkness ?? 10) + '" oninput="glTagDesignerUpdate(\'darkness\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'darkness\',1)">+</button></div></label>'
+    + '</div>'
+    + '<div style="margin:-2px 0 8px;padding:6px 9px;border-radius:8px;background:rgba(15,76,50,.06);border:1px solid var(--line,#ddd4c3)">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px"><b style="font-size:11.2px;color:#0f4c32">🖋 Label Print Darkness (All Printers &amp; Preview)</b><b id="glTdDarkLbl" style="font-size:11px;color:#0f4c32">' + esc(glDarknessLabel(d.darkness ?? 10)) + '</b></div>'
+    + '<input id="glTdDarkSlider" type="range" min="1" max="15" step="1" value="' + esc(d.darkness ?? 10) + '" style="width:100%" oninput="glTagDesignerUpdate(\'darkness\',this.value)">'
     + '</div>'
     + '<div class="gl-td-row-3">'
     + '<label class="gl-td-f"><span>Rotation</span><select id="glTdRot" onchange="glTagDesignerUpdate(\'rotation\',this.value)">'
@@ -1121,6 +1149,18 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<label class="gl-td-f"><span>Grand Total (%)</span><div class="gl-td-nudge"><button type="button" onclick="glBillDesignerNudgeScale(\'totalScale\',-5,100,155)">−</button><input id="glBdTotNum" type="number" min="100" max="155" step="5" value="' + esc(b.totalScale || 115) + '" oninput="glBillDesignerUpdate(\'totalScale\',this.value)"><button type="button" onclick="glBillDesignerNudgeScale(\'totalScale\',5,100,155)">+</button></div></label>'
     + '<label class="gl-td-f"><span>Page Margin (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glBillDesignerNudgeScale(\'pageMarginMm\',-1,0,20)">−</button><input id="glBdMargNum" type="number" min="0" max="20" step="1" value="' + esc(b.pageMarginMm ?? 6) + '" oninput="glBillDesignerUpdate(\'pageMarginMm\',this.value)"><button type="button" onclick="glBillDesignerNudgeScale(\'pageMarginMm\',1,0,20)">+</button></div></label>'
     + '</div>'
+    + '<div style="margin-bottom:9px;padding:7px 10px;border-radius:9px;background:rgba(15,76,50,.06);border:1px solid var(--line,#ddd4c3)">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:4px">'
+    + '<b style="font-size:11.5px;color:#0f4c32">🖋 Print Darkness — A4, A5, 80mm &amp; 58mm</b>'
+    + '<b id="glBdDarkLbl" style="font-size:11.2px;color:#0f4c32">' + esc(glDarknessLabel(b.printDarkness ?? 10)) + '</b>'
+    + '</div>'
+    + '<div style="display:flex;align-items:center;gap:6px">'
+    + '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeScale(\'printDarkness\',-1,1,15)" style="min-height:26px;padding:2px 8px">−</button>'
+    + '<input id="glBdDarkSlider" type="range" min="1" max="15" step="1" value="' + esc(b.printDarkness ?? 10) + '" style="flex:1" oninput="glBillDesignerUpdate(\'printDarkness\',this.value)">'
+    + '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeScale(\'printDarkness\',1,1,15)" style="min-height:26px;padding:2px 8px">+</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glBillDesignerUpdate(\'printDarkness\',10)" style="min-height:26px;padding:2px 7px;font-size:10.8px">Std</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glBillDesignerUpdate(\'printDarkness\',14)" style="min-height:26px;padding:2px 7px;font-size:10.8px">Dark</button>'
+    + '</div></div>'
     + '<div class="gl-td-row">'
     + '<label class="gl-td-f"><span>Table Lines &amp; Borders</span><select onchange="glBillDesignerUpdate(\'tableStyle\',this.value)">'
     + [['grid', 'Full Classic Table Grid'], ['horizontal', 'Clean Horizontal Lines Only'], ['bold-rules', 'Bold Top & Bottom Rules'], ['minimal', 'Minimal Borderless']].map(([v, lbl]) => '<option value="' + v + '" ' + ((b.tableStyle || 'grid') === v ? 'selected' : '') + '>' + lbl + '</option>').join('')
@@ -1423,21 +1463,25 @@ window.glTagDesignerPillToggle = function (key, btnEl) {
 };
 window.glTagDesignerNudge = function (key, delta, markCustom) {
   const d = window._glTagDesignerDraft || {};
-  const defMap = { contentScale: 100, widthMm: 50, heightMm: 25, rollWidthMm: 58, marginLeftMm: 0, marginRightMm: 0, marginTopMm: 0, marginBottomMm: 0, columnGapMm: 2, copiesPerTag: 1 };
-  const limMap = { contentScale: [60, 130], widthMm: [15, 100], heightMm: [10, 100], rollWidthMm: [20, 110], marginLeftMm: [0, 20], marginRightMm: [0, 20], marginTopMm: [0, 15], marginBottomMm: [0, 15], columnGapMm: [0, 15], copiesPerTag: [1, 10] };
+  const defMap = { contentScale: 100, widthMm: 50, heightMm: 25, rollWidthMm: 58, marginLeftMm: 0, marginRightMm: 0, marginTopMm: 0, marginBottomMm: 0, columnGapMm: 2, copiesPerTag: 1, darkness: 10 };
+  const limMap = { contentScale: [60, 130], widthMm: [15, 100], heightMm: [10, 100], rollWidthMm: [20, 110], marginLeftMm: [0, 20], marginRightMm: [0, 20], marginTopMm: [0, 15], marginBottomMm: [0, 15], columnGapMm: [0, 15], copiesPerTag: [1, 10], darkness: [1, 15] };
   const cur = Number(d[key] ?? defMap[key] ?? 0);
   const [minV, maxV] = limMap[key] || [0, 100];
   const next = Number(Math.max(minV, Math.min(maxV, cur + delta)).toFixed(1));
-  d[key] = key === 'copiesPerTag' ? Math.round(next) : next;
+  d[key] = (key === 'copiesPerTag' || key === 'darkness') ? Math.round(next) : next;
   if (markCustom) {
     d.preset = 'custom';
     const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = 'custom';
   }
   window._glTagDesignerDraft = d;
-  const idMap = { widthMm: 'glTdW', heightMm: 'glTdH', rollWidthMm: 'glTdRollW', marginLeftMm: 'glTdML', marginRightMm: 'glTdMR', marginTopMm: 'glTdMT', marginBottomMm: 'glTdMB', columnGapMm: 'glTdColGap', copiesPerTag: 'glTdCopies' };
+  const idMap = { widthMm: 'glTdW', heightMm: 'glTdH', rollWidthMm: 'glTdRollW', marginLeftMm: 'glTdML', marginRightMm: 'glTdMR', marginTopMm: 'glTdMT', marginBottomMm: 'glTdMB', columnGapMm: 'glTdColGap', copiesPerTag: 'glTdCopies', darkness: 'glTdDark' };
   if (key === 'contentScale') {
     const sl = document.getElementById('glTdZoomSlider'); if (sl) sl.value = next;
     const vl = document.getElementById('glTdZoomVal'); if (vl) vl.textContent = next + '%';
+  } else if (key === 'darkness') {
+    const dk = document.getElementById('glTdDark'); if (dk) dk.value = d.darkness;
+    const dsl = document.getElementById('glTdDarkSlider'); if (dsl) dsl.value = d.darkness;
+    const dlbl = document.getElementById('glTdDarkLbl'); if (dlbl) dlbl.textContent = glDarknessLabel(d.darkness);
   } else if (idMap[key]) {
     const el = document.getElementById(idMap[key]); if (el) el.value = d[key];
   }
@@ -2163,6 +2207,12 @@ window.glTagDesignerUpdate = function (key, val, markCustom) {
   if (key === 'rollWidthMm') {
     document.querySelectorAll('[data-pill-group="rollWidthMm"] .gl-td-pill').forEach(b => b.classList.toggle('is-on', Number(b.dataset.rw) === Math.round(d.rollWidthMm)));
   }
+  if (key === 'darkness') {
+    d.darkness = Math.max(1, Math.min(15, Math.round(Number(d.darkness) || 10)));
+    const dk = document.getElementById('glTdDark'); if (dk && document.activeElement !== dk) dk.value = d.darkness;
+    const dsl = document.getElementById('glTdDarkSlider'); if (dsl && document.activeElement !== dsl) dsl.value = d.darkness;
+    const dlbl = document.getElementById('glTdDarkLbl'); if (dlbl) dlbl.textContent = glDarknessLabel(d.darkness);
+  }
   window._glTagDesignerDraft = d;
   window.glTagDesignerRenderPreview();
 };
@@ -2275,13 +2325,16 @@ window.glBillDesignerPickColor = function (hex, btnEl) {
 };
 window.glBillDesignerUpdate = function (key, val) {
   const b = window._glBillDesignerDraft || {};
-  if (['fontScale', 'totalScale', 'pageMarginMm'].includes(key)) b[key] = Number(val) || 0;
+  if (['fontScale', 'totalScale', 'pageMarginMm', 'printDarkness'].includes(key)) b[key] = Number(val) || 0;
   else if (typeof val === 'boolean') b[key] = val;
   else b[key] = String(val || '');
+  if (key === 'printDarkness') b.printDarkness = Math.max(1, Math.min(15, Math.round(Number(b.printDarkness) || 10)));
   window._glBillDesignerDraft = b;
   const fIn = document.getElementById('glBdFontNum'); if (fIn && document.activeElement !== fIn) fIn.value = b.fontScale || 100;
   const tIn = document.getElementById('glBdTotNum'); if (tIn && document.activeElement !== tIn) tIn.value = b.totalScale || 115;
   const mIn = document.getElementById('glBdMargNum'); if (mIn && document.activeElement !== mIn) mIn.value = b.pageMarginMm ?? 6;
+  const dSl = document.getElementById('glBdDarkSlider'); if (dSl && document.activeElement !== dSl) dSl.value = b.printDarkness ?? 10;
+  const dLb = document.getElementById('glBdDarkLbl'); if (dLb) dLb.textContent = glDarknessLabel(b.printDarkness ?? 10);
   window.glBillDesignerRenderPreview();
 };
 window._glBdSelectedSec = 'header';
@@ -2291,12 +2344,14 @@ window.glBillDesignerSelectSection = function (sec) {
 };
 window.glBillDesignerNudgeScale = function (key, delta, minV, maxV) {
   const b = window._glBillDesignerDraft || {};
-  const def = key === 'pageMarginMm' ? 6 : 100;
+  const def = key === 'pageMarginMm' ? 6 : (key === 'printDarkness' ? 10 : 100);
   b[key] = Math.max(minV, Math.min(maxV, Number(b[key] ?? def) + delta));
   window._glBillDesignerDraft = b;
   const fIn = document.getElementById('glBdFontNum'); if (fIn) fIn.value = b.fontScale || 100;
   const tIn = document.getElementById('glBdTotNum'); if (tIn) tIn.value = b.totalScale || 115;
   const mIn = document.getElementById('glBdMargNum'); if (mIn) mIn.value = b.pageMarginMm ?? 6;
+  const dSl = document.getElementById('glBdDarkSlider'); if (dSl) dSl.value = b.printDarkness ?? 10;
+  const dLb = document.getElementById('glBdDarkLbl'); if (dLb) dLb.textContent = glDarknessLabel(b.printDarkness ?? 10);
   window.glBillDesignerRenderPreview();
 };
 window.glBillDesignerRenderPreview = function () {
@@ -2313,11 +2368,17 @@ window.glBillDesignerRenderPreview = function () {
   const accent = b.accentColor || '#0f4c32';
   const sc = (Number(b.fontScale) || 100) / 100;
   const tsc = (Number(b.totalScale) || 115) / 100;
+  const bdDark = Math.max(1, Math.min(15, Math.round(Number(b.printDarkness ?? 10) || 10)));
+  const bdInk = bdDark <= 3 ? '#64748b' : (bdDark <= 5 ? '#475569' : (bdDark <= 7 ? '#27272a' : '#000000'));
+  const bdStroke = bdDark <= 7 ? '0px' : (bdDark <= 10 ? ((bdDark - 7) * 0.055).toFixed(2) + 'px' : (0.16 + (bdDark - 10) * 0.085).toFixed(2) + 'px');
+  const bdWeight = bdDark >= 13 ? '650' : (bdDark >= 11 ? '550' : '400');
+  const bdBorderW = bdDark <= 5 ? '0.8px' : (bdDark <= 10 ? '1px' : (bdDark <= 13 ? '1.4px' : '1.8px'));
+  const bdBorderCol = bdDark >= 11 ? '#000000' : '#cbd5e1';
   const sel = window._glBdSelectedSec || 'header';
   const secRing = (k) => sel === k
     ? 'outline:2px dashed #d97706;outline-offset:2px;background:rgba(254,243,199,.32);cursor:pointer;border-radius:4px;'
     : 'cursor:pointer;border-radius:4px;';
-  const tdBorder = b.tableStyle === 'horizontal' ? 'border-bottom:1px solid #cbd5e1' : b.tableStyle === 'minimal' ? 'border:0' : b.tableStyle === 'bold-rules' ? 'border-bottom:1px solid #64748b' : 'border:1px solid #cbd5e1';
+  const tdBorder = b.tableStyle === 'horizontal' ? ('border-bottom:' + bdBorderW + ' solid ' + bdBorderCol) : b.tableStyle === 'minimal' ? 'border:0' : b.tableStyle === 'bold-rules' ? ('border-bottom:' + bdBorderW + ' solid ' + (bdDark >= 11 ? '#000' : '#64748b')) : ('border:' + bdBorderW + ' solid ' + bdBorderCol);
   const thBorder = b.tableStyle === 'bold-rules' ? ('border-top:2px solid ' + accent + ';border-bottom:2px solid ' + accent) : (b.tableStyle === 'minimal' ? ('border-bottom:1.5px solid ' + accent) : tdBorder);
   const cols = ['Item'];
   if (b.showGrossLess) cols.push('GW/LW');
@@ -2373,7 +2434,7 @@ window.glBillDesignerRenderPreview = function () {
     }
   }
 
-  box.innerHTML = '<div style="width:' + maxW + ';margin:0 auto;background:#fff;color:#111;padding:' + Math.max(4, Math.min(24, Math.round((Number(b.pageMarginMm ?? 6) || 6) * 1.6))) + 'px;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.14);font-family:' + esc(b.fontFamily || 'Arial, Helvetica, sans-serif') + ';font-size:' + (10.5 * sc).toFixed(1) + 'px;text-align:left;'
+  box.innerHTML = '<div style="width:' + maxW + ';margin:0 auto;background:#fff;color:' + bdInk + ';-webkit-text-stroke:' + bdStroke + ' ' + bdInk + ';font-weight:' + bdWeight + ';padding:' + Math.max(4, Math.min(24, Math.round((Number(b.pageMarginMm ?? 6) || 6) * 1.6))) + 'px;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.14);font-family:' + esc(b.fontFamily || 'Arial, Helvetica, sans-serif') + ';font-size:' + (10.5 * sc).toFixed(1) + 'px;text-align:left;'
     + (b.topLine ? ('border-top:3px solid ' + accent + ';') : '')
     + (b.bottomLine ? ('border-bottom:3px solid ' + accent + ';') : '') + '">'
     + '<div onclick="glBillDesignerSelectSection(\'header\')" title="Click to adjust Shop Header" style="' + secRing('header') + 'text-align:' + esc(b.headerAlign || 'left') + ';padding:4px 4px 6px;border-bottom:1px solid #e2e8f0;margin-bottom:6px">'
@@ -2427,6 +2488,7 @@ window.glBillDesignerSaveCloud = function () {
       fontScale: Number(b.fontScale) || 100,
       totalScale: Number(b.totalScale) || 115,
       pageMarginMm: Number(b.pageMarginMm ?? 6) || 6,
+      printDarkness: Math.max(1, Math.min(15, Math.round(Number(b.printDarkness ?? 10) || 10))),
       accentColor: b.accentColor || '#0f4c32',
       headerAlign: b.headerAlign || 'left',
       tableStyle: b.tableStyle || 'grid',
@@ -3874,6 +3936,9 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
     document.body.appendChild(printFrame);
   }
 
+  const bdPrint = c?.billDesign || null;
+  const customBillPrintCss = bdPrint ? glBuildBillFormatCssString(bdPrint, !!thermalWidth) : '';
+  const billMarginMm = !thermalWidth && bdPrint && bdPrint.pageMarginMm !== undefined ? Math.max(0, Math.min(25, Number(bdPrint.pageMarginMm) || 6)) : 0;
   const sharpThermalCss = thermalWidth
     ? ('.gl-pdf,.gl-pdf *{color:#000!important;-webkit-text-fill-color:#000!important;-webkit-text-stroke:0.16px #000!important;text-shadow:none!important;text-rendering:geometricPrecision!important}'
       +'.thermal-row,.thermal-item-main{gap:4px!important;align-items:baseline!important}'
@@ -3884,15 +3949,18 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
       +'.thermal-items-head{border-bottom:1.3px solid #000!important}'
       +'.grid80-top,.grid80-product-total,.grid80-summary-row.grid80-highlight,.est-plain-head,.est-plain-highlight,.thermal-total-highlight{border-top-width:1.3px!important;border-bottom-width:1.3px!important;border-color:#000!important}'
       +'.grid80-meta,.grid80-plain-item,.grid80-sec-label,.est-plain-item,.est-plain-section{border-color:#000!important;border-width:1.3px!important}'
-      +(isEstimate?'.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-lbl,.thermal-col-val,.thermal-col-sub,.thermal-item-amt-bottom,.thermal-row,.thermal-rate-row,.thermal-bold,.thermal-total-highlight,.thermal-footer-text{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:400!important;-webkit-text-stroke:0.16px #000!important;text-shadow:none!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}':''))
-    : '';
+      +(isEstimate?'.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-lbl,.thermal-col-val,.thermal-col-sub,.thermal-item-amt-bottom,.thermal-row,.thermal-rate-row,.thermal-bold,.thermal-total-highlight,.thermal-footer-text{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:400!important;-webkit-text-stroke:0.16px #000!important;text-shadow:none!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}':'')
+      + customBillPrintCss)
+    : customBillPrintCss;
   const printDocHtml = '<!doctype html><html><head><meta charset="utf-8">'
     + '<title>' + esc(model.reference || 'Estimate') + '</title>'
     + '<style id="goldleafPrintPageStyle">'
-    + '@page{size:' + pageSize + ';margin:0mm!important;}\n'
-    + '@page:first{margin:0mm!important;margin-top:0mm!important;}\n'
+    + '@page{size:' + pageSize + ';margin:' + (thermalWidth ? '0mm' : (billMarginMm + 'mm')) + '!important;}\n'
+    + '@page:first{margin:' + (thermalWidth ? '0mm' : (billMarginMm + 'mm')) + '!important;}\n'
     + '@media print{\n'
-    + '  html,body{width:' + (thermalWidth || 80) + 'mm!important;max-width:' + (thermalWidth || 80) + 'mm!important;margin:0!important;padding:0!important;background:#fff!important;color:#000!important;position:relative!important;}\n'
+    + (thermalWidth
+        ? '  html,body{width:' + thermalWidth + 'mm!important;max-width:' + thermalWidth + 'mm!important;margin:0!important;padding:0!important;background:#fff!important;color:#000!important;position:relative!important;}\n'
+        : '  html,body{width:100%!important;margin:0!important;padding:0!important;background:#fff!important;color:#000!important;}\n')
     + '  .gl-pdf-thermal,.pdf-thermal-ticket,.pdf-thermal-estimate-grid-80{display:block!important;position:absolute!important;top:0!important;left:0!important;right:0!important;margin:0 auto!important;margin-top:0!important;width:' + printBoxW + 'mm!important;max-width:' + printBoxW + 'mm!important;height:auto!important;padding:' + printPadCss + '!important;border:' + (isEstimate ? '0' : '1.5px solid #000') + '!important;box-sizing:border-box!important;box-shadow:none!important;break-after:avoid!important;page-break-after:avoid!important;break-inside:avoid!important;page-break-inside:avoid!important;color:#000!important;background:#fff!important}\n'
     + sharpThermalCss + '\n'
     + '}\n'
