@@ -1,13 +1,14 @@
 {
-  "version": "2.38.78",
-  "build": "goldleaf-shell-v2629",
-  "releasedAt": "2026-12-06",
+  "version": "2.38.79",
+  "build": "goldleaf-shell-v2630",
+  "releasedAt": "2026-12-07",
   "apkVersionCode": 8,
   "apkVersion": "2.38.44",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
-  "title": "Complete Rate Board Estimation UI, Embedded GST Card Switch & Software-Wide Fonts, Sizes & Colours Studio",
+  "title": "Compact Side-by-Side Universal Fonts, Styles, Sizes & Colours Studio (20 Fonts · 10 Presets · 12 Colours · All Pages)",
   "highlights": [
+    "Compact Side-by-Side Fonts, Styles, Sizes & Colours Studio (Mobile 2-Col + Desktop 4/5-Col): 20 font families + separate Heading font, Heading/Body boldness & Italic/Small-Caps styles, Case, Letter Spacing, Line Height, Crispness, 6 size sliders, Corner Roundness, Density, Card Shadow, Zebra Table Striping, 10 showroom presets & 12 live colour pickers — applied universally across every single ERP screen while keeping Bills, PDFs & Barcode Tags untouched.",
     "Software-Wide Fonts, Sizes, Style & Colours Studio (Settings -> Shop & App -> Fonts, Sizes & Colours): Customize font family (10 crisp fonts), screen zoom, heading/input/value sizes, font boldness & uppercase style, plus 9 custom colours (page background, card surface, left menu, top rate bar, heading colour, main value colour, primary accent, amount highlight & borders) with 1-click presets, Cloud sync & 1-click Reset — strictly screen-only so Bills, PDFs & Barcode Tags always print black-on-white.",
     "End-to-End Rate Board Estimation / Quotation & Embedded GST Card Switch: Restyled the entire Estimation / Quotation page end-to-end (header, tabs, Step 1/2/3 drawers, Tag/Manual/Multi items, 2-box summary, adjustment drawers, totals cards, Balance Due bar & Quotation History) with 600-weight gold-brown headings and 700-weight emerald values, and moved the GST ON/OFF switch directly inside the GST (3%) card.",
     "Rate Board-Style Estimation / Quotation Typography: Every label across Estimation / Quotation now matches the header Rate Board chip — small gold-brown uppercase heading on top with a bold dark-green value below (Customer & Quotation details, item table headers, Gross / Stn / Net ribbon, Old Exchange, Chit, Discount, Payment, totals cards, Balance Due bar and Quotation History) — plus Step 1 / 2 / 3 section chips, highlighted Net Payable & Balance Due cards, matching dark theme and phone sizes.",

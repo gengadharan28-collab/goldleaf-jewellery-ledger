@@ -1,8 +1,8 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.78';
-  const CURRENT_BUILD = 'goldleaf-shell-v2629';
-  const CURRENT_DATE = '06 Dec 2026';
+  const CURRENT_VERSION = '2.38.79';
+  const CURRENT_BUILD = 'goldleaf-shell-v2630';
+  const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
   function getInstalledApkCode() {
@@ -59,9 +59,21 @@
 
   const GL_RELEASES = [
     {
+      version: '2.38.79',
+      date: '07 Dec 2026',
+      tag: 'Current',
+      category: 'Compact Side-by-Side Universal Fonts, Styles & Colours Studio',
+      title: 'Compact Side-by-Side Theme Studio (Mobile + Web) with 20 Fonts, Full Style Controls & Universal Page Coverage',
+      notes: [
+        'Redesigned Settings -> Fonts, Sizes & Colours into a dense side-by-side layout on both Mobile (strict 2-column grid down to 340px) and Desktop (3/4/5-column compact grids).',
+        'Expanded to 20 grouped font families (including Tamil+English Nirmala UI & luxury serifs), separate Heading/Title Font, Heading/Body Italic & Small-Caps styles, Letter Spacing, Line Height, Text Crispness, 6 size sliders, Corner Roundness, Layout Density, Card Shadow Depth, Table Zebra Striping, 10 one-click presets & 12 colour pickers.',
+        'Upgraded the universal CSS engine to cover every single ERP screen end-to-end (Dashboard, Sales Entry, Purchase Entry, Estimation / Quotation, Stock & Tagging, Order Tracking, CRM, Customers, Suppliers, Accounts, Cost Structure, Products, Jewel Loan, Rate Book, Reports & Settings) while keeping thermal bills, PDFs and barcode tags strictly black-on-white.'
+      ]
+    },
+    {
       version: '2.38.78',
       date: '06 Dec 2026',
-      tag: 'Current',
+      tag: 'Previous',
       category: 'End-to-End Rate Board Estimation + GST Card Switch + Software Fonts & Colours Studio',
       title: 'Complete Rate Board Estimation UI, Embedded GST Card Switch & Software-Wide Font / Colour Studio',
       notes: [

@@ -3132,7 +3132,7 @@
   // ======================== 10. UNIFIED RETAIL SETTINGS HUB (8 CATEGORIES · 29 MODULES) ========================
   const RGA_SETTINGS_HUB = [
     ['Shop & App', [
-      ['Fonts, Sizes & Colours', 'Appearance', 'Customize font family, text sizes, boldness, background colour & entire software colours'],
+      ['Fonts, Sizes & Colours', 'Appearance', '20 fonts, full typography styles, sizes, zoom, layout shape & 12 software-wide colours (compact mobile + web)'],
       ['App', 'App & Rules', 'Top Rate Board (24K/22K/Silver/Diamond), limits, printing & auto-lock'],
       ['Printer', 'Printer', 'Live online printers (USB / Wi-Fi / Bluetooth), toggle & roll size'],
       ['Barcode & QR Scanner (USB / BT)', 'Barcode Scanner', 'Connect Bluetooth & USB Barcode / QR Scanners, Phone Camera Lens & Live Test'],
