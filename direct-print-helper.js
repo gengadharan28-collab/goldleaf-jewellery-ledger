@@ -953,13 +953,13 @@
       : 0;
     const cmds = [];
     const pageKey = nextDtPageKey();
-    // Official DothanTech V2 StartPage sequence: Darkness (0x43) -> Speed (0x44) -> StartPage (0x20) -> PageWidth (0x27) -> GapType (0x42) -> GapLength (0x45) -> TotalLines (0x26)
+    // Official DothanTech V2 sequence: latch Darkness (0x43), Speed (0x44), PageWidth (0x27), GapType (0x42), and GapLength (0x45) BEFORE StartPage (0x20) so a Single Press immediately aligns to the die-cut gap!
     cmds.push(...dtBuildCmd(0x43, [density]));
     cmds.push(...dtBuildCmd(0x44, [speedWire]));
-    cmds.push(...dtBuildCmd(0x20, [(pageKey >> 8) & 0xFF, pageKey & 0xFF, 0, 0, 0, 0, 0, 0]));
     cmds.push(...dtBuildCmd(0x27, dtEncodeShort(rowBytes)));
     cmds.push(...dtBuildCmd(0x42, [paperType]));
     if (paperType !== 0) cmds.push(...dtBuildCmd(0x45, dtEncodeShort(gapHundredths)));
+    cmds.push(...dtBuildCmd(0x20, [(pageKey >> 8) & 0xFF, pageKey & 0xFF, 0, 0, 0, 0, 0, 0]));
     cmds.push(...dtBuildCmd(0x26, dtEncodeShort(dotH)));
 
     // Build exact dotH output rows with Offset Y applied + track heat statistics for official 0x25 HeatControl!
@@ -1139,10 +1139,10 @@
       bytes = new Uint8Array([
         ...dtBuildCmd(0x43, [Math.max(0, Math.min(14, Math.round((Number(cfg.darkness ?? 10) || 10) - 1)))]),
         ...dtBuildCmd(0x44, [0]),
-        ...dtBuildCmd(0x20, [(pageKey >> 8) & 0xFF, pageKey & 0xFF, 0, 0, 0, 0, 0, 0]),
         ...dtBuildCmd(0x27, dtEncodeShort(Math.ceil(headW / 8))),
         ...dtBuildCmd(0x42, [paperType]),
         ...(paperType !== 0 ? dtBuildCmd(0x45, dtEncodeShort(gapHundredths)) : []),
+        ...dtBuildCmd(0x20, [(pageKey >> 8) & 0xFF, pageKey & 0xFF, 0, 0, 0, 0, 0, 0]),
         ...dtBuildCmd(0x26, dtEncodeShort(calLines)),
         ...dtBuildCmd(0x22, dtEncodeShort(calLines - 1)),
         ...dtBuildCmd(0x28, [])
@@ -1238,7 +1238,7 @@
       });
     }
     // Brief GATT settle pause so the very first print job after wakeup never loses packet #0!
-    await new Promise(r => setTimeout(r, 55));
+    await new Promise(r => setTimeout(r, 120));
     return true;
   }
 
@@ -3299,7 +3299,7 @@
         const bytes = buildTagProtocolBytes(proto, rendered.canvas, rendered.totalWMm, rendered.totalHMm, cfg, i === rows.length - 1);
         const res = await sendBytesToBluetoothTarget(bytes, tgt.name, tgt.port);
         if (!res?.ok) return { ok: false, error: res?.error || 'Bluetooth tag print failed.' };
-        if (i + 1 < rows.length) await new Promise(r => setTimeout(r, 380));
+        if (i + 1 < rows.length) await new Promise(r => setTimeout(r, 700));
       }
       try {
         if (typeof window.glRecordActivity === 'function') {

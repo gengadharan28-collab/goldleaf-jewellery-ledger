@@ -1,6 +1,6 @@
 {
-  "version": "2.38.73",
-  "build": "goldleaf-shell-v2624",
+  "version": "2.38.74",
+  "build": "goldleaf-shell-v2625",
   "releasedAt": "2026-12-06",
   "apkVersionCode": 8,
   "apkVersion": "2.38.44",
@@ -8,6 +8,7 @@
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
   "title": "1:1 Test Print == Stock Print Parity + Tag Designer Group Move, Free Edge Drag Unlock & Live 4-Side Gap Readout",
   "highlights": [
+    "Single-Press Seznik Gap-Latch & Stock Print QR (2+) Auto-Reconnect Fix: Ordered DothanTech GapType (0x42), GapLength (0x45), and PageWidth (0x27) BEFORE StartPage (0x20) on both Print and Calibration commands (with 120ms wakeup settle & 700ms inter-row gap feed pause) so clicking Print QR once on cold start aligns cleanly inside the label on the very first press, and ensured Stock & Tagging -> Print QR auto-reconnects to saved Bluetooth printers across reloads.",
     "Self-Healing Seznik BLE Batch Streaming (Zero Mid-Job Stalls on Print QR 2+ Tags): Fixed ff03 notification trap that stalled subsequent chunks at 45ms/20B after a status notify, serialized concurrent BLE writes via send queue, upgraded sustained writeWithoutResponse pacing to 8ms (2.5 KB/s) with 380ms inter-row gap feed settle, and wired Settings/Test Print live tag sampling directly to rcDocs('retail-tagging').",
     "Compact Single-Row 4-Side Gap Bar & Tag Designer Group Move: Packed Top/Bot/Left/Right mm Gap inputs + Center button onto one compact line below Live 1:1 Preview, removed green square selection clutter in favor of warm amber highlight tint, fixed Shift+Click Group Move across 0°/90°/180°/270°, unlocked 0.25mm Free Drag bounds, and fixed screen-aligned arrow nudging.",
     "Exact 1:1 Test Print == Stock Print Parity (Tag Designer 'Test 1 Row' + Settings -> Printer -> 'Test'): Unified channel selection and active stock tag sampling across Tag Designer Test Print, Settings -> Printer Test, and Stock & Tagging -> Print Tags so Test Prints produce the exact same Seznik/USB/LAN label output as production stock prints.",

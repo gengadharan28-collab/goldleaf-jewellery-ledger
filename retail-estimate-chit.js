@@ -3828,7 +3828,7 @@ window.rcPrintTagBatch=async function(items){
     }
   }
 
-  const useBluetooth=(tagRoute?.channel==='bluetooth')||(devPref.channel==='bluetooth')||(btSt.connected&&(!tagRoute||tagRoute.channel==='bluetooth'));
+  const useBluetooth=(tagRoute?.channel==='bluetooth')||(devPref.channel==='bluetooth')||((btSt.connected||!!btSt.savedName)&&(!tagRoute||tagRoute.channel==='bluetooth'));
   if(useBluetooth&&typeof dp?.printTagsBluetooth==='function'){
     const res=await dp.printTagsBluetooth(items,Object.assign({},tagCfg,{printerName:tagRoute?.printerName||'',port:tagRoute?.port||''}));
     if(res&&res.ok)return;

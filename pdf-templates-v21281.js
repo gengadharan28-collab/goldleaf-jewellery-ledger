@@ -3234,7 +3234,13 @@ window.glTagDesignerPresetChanged = function (preset) {
     d.rotateEachTag90 = !!pObj.rotateEachTag90;
     if (pObj.rollW) d.rollWidthMm = pObj.rollW;
     d.layout = pObj.layout === 'dumbbell' ? 'dumbbell' : 'auto';
-    if (pObj.fit100 !== undefined) d.fit100 = !!pObj.fit100;
+    d.fit100 = !!pObj.fit100;
+    d.rotation = Number(pObj.rotation) || 0;
+    d.marginLeftMm = 0; d.marginRightMm = 0; d.marginTopMm = 0; d.marginBottomMm = 0;
+    d.offsetXMm = 0; d.offsetYMm = 0; d.contentScale = 100; d.codeScale = 100;
+    d.lineSpacing = pObj.fields ? 1.04 : 1.08;
+    d.freeLayout = false;
+    d.elementLayout = {};
     if (pObj.codeType) d.codeType = pObj.codeType;
     if (pObj.codePos) d.codePos = pObj.codePos;
     if (pObj.tagCodePos) d.tagCodePos = pObj.tagCodePos;
@@ -3243,18 +3249,14 @@ window.glTagDesignerPresetChanged = function (preset) {
     if (pObj.fontFamily) d.fontFamily = pObj.fontFamily;
     if (pObj.fields && typeof pObj.fields === 'object') {
       d.fields = Object.assign({}, d.fields || {}, pObj.fields);
-      d.marginLeftMm = 0; d.marginRightMm = 0; d.marginTopMm = 0; d.marginBottomMm = 0;
-      d.offsetXMm = 0; d.offsetYMm = 0; d.contentScale = 100; d.codeScale = 100; d.lineSpacing = 1.04;
-      d.freeLayout = false;
-      d.elementLayout = {};
       document.querySelectorAll('#glTdFieldGrid input[type="checkbox"]').forEach(cb => {
         const key = cb.id.replace(/^glTdChk_/, '');
         if (key in d.fields) cb.checked = !!d.fields[key];
       });
-      const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = preset;
       const gF = document.getElementById('glTdFontFam'); if (gF) gF.value = d.fontFamily;
       const hs = document.getElementById('glTdHeaderStyleSel'); if (hs) hs.value = d.headerStyle;
     }
+    const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = preset;
   }
   const nextPortrait = Number(d.heightMm || 25) > Number(d.widthMm || 50) * 1.15;
   if (d.freeLayout && prevPortrait !== nextPortrait) {

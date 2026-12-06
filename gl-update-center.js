@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.73';
-  const CURRENT_BUILD = 'goldleaf-shell-v2624';
+  const CURRENT_VERSION = '2.38.74';
+  const CURRENT_BUILD = 'goldleaf-shell-v2625';
   const CURRENT_DATE = '06 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.73',
+      version: '2.38.74',
       date: '06 Dec 2026',
       tag: 'Current',
+      category: 'Single-Press Gap Latch + Batch Print QR Fix',
+      title: 'Cold Single-Press Die-Cut Alignment & Stock Print QR Auto-Reconnect',
+      notes: [
+        'Latched DothanTech GapType (0x42), GapLength (0x45), and PageWidth (0x27) BEFORE StartPage (0x20) with 120ms wakeup settle & 700ms inter-row gap pause so the very first Print QR press lands dead-on inside the die-cut sticker instead of printing across the gap.',
+        'Ensured Stock & Tagging -> Print QR auto-reconnects to saved Bluetooth label printers cleanly after Chrome reloads.'
+      ]
+    },
+    {
+      version: '2.38.73',
+      date: '06 Dec 2026',
+      tag: 'Previous',
       category: 'Batch Print QR BLE Flow + Compact Single-Row Gap Bar',
       title: 'Zero-Stall Seznik Batch BLE Streaming & Compact Single-Row 4-Side Gap Bar',
       notes: [
