@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.72';
-  const CURRENT_BUILD = 'goldleaf-shell-v2623';
+  const CURRENT_VERSION = '2.38.73';
+  const CURRENT_BUILD = 'goldleaf-shell-v2624';
   const CURRENT_DATE = '06 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.70',
+      version: '2.38.73',
       date: '06 Dec 2026',
       tag: 'Current',
+      category: 'Batch Print QR BLE Flow + Compact Single-Row Gap Bar',
+      title: 'Zero-Stall Seznik Batch BLE Streaming & Compact Single-Row 4-Side Gap Bar',
+      notes: [
+        'Fixed ff03 status notification stall in Chrome Web Bluetooth batch printing (Stock -> Print QR 2+ tags), added serialized BLE queue + 380ms inter-row gap feed pause, and linked Settings Test Print directly to live retail-tagging stock items.',
+        'Compacted the Live 4-Side Top/Bot/Left/Right mm Gap bar + Center button onto a single crisp horizontal line directly below Preview.'
+      ]
+    },
+    {
+      version: '2.38.72',
+      date: '06 Dec 2026',
+      tag: 'Previous',
       category: '1:1 Test Print == Stock Print Parity + Tag Designer',
       title: 'Unified Tag Designer Test Print & Settings Test Print == Stock & Tagging Print Tags',
       notes: [

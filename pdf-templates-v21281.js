@@ -1131,12 +1131,12 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '</div>'
     // Live 4-Side Sticker Edge Space Readout + Auto-Shift Bar (measures exact mm free space at Top/Bot/Left/Right!)
     + '<div id="glTdEdgeSpaceBar">'
-    + '<span style="white-space:nowrap;font-weight:800;color:#475569;font-size:9.8px">Gap</span>'
+    + '<span style="white-space:nowrap;font-weight:800;color:#475569;font-size:9.5px">📏</span>'
     + '<label class="gl-td-edge-in" title="Top edge space (mm) inside sticker"><span>⬆</span><input id="glTdEdgeTop" data-gl-qr-attached="1" type="number" step="0.5" min="0" max="30" value="0.0" onkeydown="if(event.key===\'Enter\')this.blur()" onchange="glTagDesignerSetEdgeSpace(\'top\',this.value)"></label>'
     + '<label class="gl-td-edge-in" title="Bottom edge space (mm) inside sticker"><span>⬇</span><input id="glTdEdgeBot" data-gl-qr-attached="1" type="number" step="0.5" min="0" max="30" value="0.0" onkeydown="if(event.key===\'Enter\')this.blur()" onchange="glTagDesignerSetEdgeSpace(\'bottom\',this.value)"></label>'
     + '<label class="gl-td-edge-in" title="Left edge space (mm) inside sticker"><span>⬅</span><input id="glTdEdgeLeft" data-gl-qr-attached="1" type="number" step="0.5" min="0" max="30" value="0.0" onkeydown="if(event.key===\'Enter\')this.blur()" onchange="glTagDesignerSetEdgeSpace(\'left\',this.value)"></label>'
     + '<label class="gl-td-edge-in" title="Right edge space (mm) inside sticker"><span>➡</span><input id="glTdEdgeRight" data-gl-qr-attached="1" type="number" step="0.5" min="0" max="30" value="0.0" onkeydown="if(event.key===\'Enter\')this.blur()" onchange="glTagDesignerSetEdgeSpace(\'right\',this.value)"></label>'
-    + '<button type="button" class="gl-td-mini-brand" onclick="glTagDesignerCenterTagContent()" title="Balance Top/Bot & Left/Right edge gaps equally" style="min-height:20px;height:20px;padding:0 6px;font-size:9.6px;margin-left:auto">⌖ Center</button>'
+    + '<button type="button" class="gl-td-edge-bal" onclick="glTagDesignerCenterTagContent()" title="Balance Top/Bot & Left/Right edge gaps equally"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="5"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/></svg>Center</button>'
     + '</div>'
     // Always-visible Full Live Selected Field + Real Font Name + Exact Size (pt) Readout Bar (NEVER truncated or hidden below fold!)
     + '<div id="glTdSelectedLiveBar" style="margin-top:5px;padding:4px 7px;border-radius:7px;background:#ecfdf5;border:1.5px solid #0f4c32;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:10.6px;font-weight:800;color:#0f4c32">'
@@ -1464,12 +1464,14 @@ window.glBuildPrintFormatDesignerPageHtml = function () {
     + '.gl-td-preview-box{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px;border-radius:9px;border:1.5px dashed #b88728;background:#f5f2ea;min-height:76px;max-height:280px;text-align:center;overflow:auto}'
     + 'html[data-theme="dark"] .gl-td-preview-box{background:#101915;border-color:#d4af37}'
     + '#glTagDesignerCanvas{max-width:none;height:auto;background:#fff;border:1.5px solid #1e293b;border-radius:4px;box-shadow:0 3px 10px rgba(0,0,0,.12);image-rendering:auto;user-select:none;-webkit-user-select:none}'
-    + '#glTdEdgeSpaceBar{margin-top:4px;padding:3px 5px;border-radius:7px;background:#f8fafc;border:1px solid #cbd5e1;display:flex;align-items:center;gap:3px;flex-wrap:wrap;font-size:9.8px;font-weight:800;color:#0f4c32}'
+    + '#glTdEdgeSpaceBar{margin-top:4px;padding:3px 5px;border-radius:7px;background:#f8fafc;border:1px solid #cbd5e1;display:flex;align-items:center;gap:3px;flex-wrap:nowrap;overflow-x:auto;font-size:9.6px;font-weight:800;color:#0f4c32}'
     + 'html[data-theme="dark"] #glTdEdgeSpaceBar{background:#0f1814;border-color:#2d3d35;color:#e6f0ea}'
-    + '.gl-td-edge-in{display:inline-flex;align-items:center;gap:1px;background:#fff;border:1px solid #cbd5e1;border-radius:4px;padding:1px 2px;margin:0;cursor:text}'
+    + '.gl-td-edge-in{display:inline-flex;align-items:center;gap:1px;background:#fff;border:1px solid #cbd5e1;border-radius:4px;padding:1px 2px;margin:0;cursor:text;flex:0 0 auto}'
     + 'html[data-theme="dark"] .gl-td-edge-in{background:#16221c;border-color:#2d3d35}'
-    + '.gl-td-edge-in input{width:29px!important;min-height:18px!important;height:18px!important;border:0!important;background:transparent!important;padding:0!important;font-size:10px!important;font-weight:800!important;text-align:center;color:#0f4c32!important}'
+    + '.gl-td-edge-in input{width:27px!important;min-width:27px!important;min-height:18px!important;height:18px!important;border:0!important;background:transparent!important;padding:0!important;font-size:9.8px!important;font-weight:800!important;text-align:center;color:#0f4c32!important}'
     + '.gl-td-edge-in input::-webkit-inner-spin-button,.gl-td-edge-in input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}'
+    + '.gl-td-edge-bal{display:inline-flex;align-items:center;gap:3px;min-height:20px!important;height:20px!important;min-width:0!important;width:auto!important;padding:0 6px!important;border-radius:5px!important;border:1px solid #0f4c32!important;background:#ecfdf5!important;color:#0f4c32!important;font-size:9.6px!important;font-weight:800!important;cursor:pointer;white-space:nowrap;margin-left:auto;flex:0 0 auto}'
+    + 'html[data-theme="dark"] .gl-td-edge-bal{background:#133726!important;color:#a7f3d0!important}'
     + 'html[data-theme="dark"] .gl-td-edge-in input{color:#a7f3d0!important}'
     + '#glBillDesignerPreview{max-height:none!important;overflow:visible!important;justify-content:flex-start!important;text-align:left!important}'
     + '#glBillDesignerPreview .gl-est-optA-paper .gl-pdf,#glBillDesignerPreview .gl-est-optA-paper .gl-pdf-thermal,#glBillDesignerPreview .gl-est-optA-paper .pdf-thermal-ticket{width:100%!important;max-width:100%!important;margin:0 auto!important;padding:0!important;border:0!important;box-shadow:none!important;background:#fff!important}'
@@ -4458,9 +4460,10 @@ window.glTestBluetoothPrinter = async function (pName, pPort) {
   const cfg = pdfConfig('retail');
   const dp = window.goldleafDirectPrint;
   const tagCfg = dp?.getTagLabelConfig?.() || null;
-  const stockTags = (typeof db !== 'undefined' && Array.isArray(db.tags) && db.tags.length)
-    ? db.tags.filter(t => t && (t.tagCode || t.productName || t.product)).slice(0, 3)
-    : (Array.isArray(window._glTagDesignerStock) ? window._glTagDesignerStock.slice(0, 3) : []);
+  const rawStockTags = typeof rcDocs === 'function' ? rcDocs('retail-tagging') : (typeof db !== 'undefined' && Array.isArray(db?.retailDocuments) ? db.retailDocuments.filter(d => d && d.kind === 'retail-tagging') : []);
+  const stockTags = (rawStockTags.length ? rawStockTags : (Array.isArray(window._glTagDesignerStock) ? window._glTagDesignerStock : []))
+    .filter(t => t && (t.tagCode || t.productName || t.product))
+    .slice(0, 3);
   const sr = typeof window.glGetEffectiveSizeRoutes === 'function' ? window.glGetEffectiveSizeRoutes() : {};
   const isTagPrinter = !!(sr['Tag']?.printerName && pName && sr['Tag'].printerName === pName)
     || /seznik|ld08|detong|tsc|xp-|label|barcode/i.test(String(pName || ''))

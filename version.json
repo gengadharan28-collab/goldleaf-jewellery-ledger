@@ -1,6 +1,6 @@
 {
-  "version": "2.38.72",
-  "build": "goldleaf-shell-v2623",
+  "version": "2.38.73",
+  "build": "goldleaf-shell-v2624",
   "releasedAt": "2026-12-06",
   "apkVersionCode": 8,
   "apkVersion": "2.38.44",
@@ -8,6 +8,8 @@
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
   "title": "1:1 Test Print == Stock Print Parity + Tag Designer Group Move, Free Edge Drag Unlock & Live 4-Side Gap Readout",
   "highlights": [
+    "Self-Healing Seznik BLE Batch Streaming (Zero Mid-Job Stalls on Print QR 2+ Tags): Fixed ff03 notification trap that stalled subsequent chunks at 45ms/20B after a status notify, serialized concurrent BLE writes via send queue, upgraded sustained writeWithoutResponse pacing to 8ms (2.5 KB/s) with 380ms inter-row gap feed settle, and wired Settings/Test Print live tag sampling directly to rcDocs('retail-tagging').",
+    "Compact Single-Row 4-Side Gap Bar & Tag Designer Group Move: Packed Top/Bot/Left/Right mm Gap inputs + Center button onto one compact line below Live 1:1 Preview, removed green square selection clutter in favor of warm amber highlight tint, fixed Shift+Click Group Move across 0°/90°/180°/270°, unlocked 0.25mm Free Drag bounds, and fixed screen-aligned arrow nudging.",
     "Exact 1:1 Test Print == Stock Print Parity (Tag Designer 'Test 1 Row' + Settings -> Printer -> 'Test'): Unified channel selection and active stock tag sampling across Tag Designer Test Print, Settings -> Printer Test, and Stock & Tagging -> Print Tags so Test Prints produce the exact same Seznik/USB/LAN label output as production stock prints.",
     "Tag Designer Group Multi-Select (Shift+Click / Ctrl+Click) & Clean Highlighter Tint: Removed the heavy green selection box & corner blobs on small tags, fixed inverse coordinate hit-testing across all 4 rotations (0°/90°/180°/270°), margins, offsets, and multi-column slots (1/2/3-Up), and enabled full Group Moving (dragging or arrow-nudging moves all Shift+Clicked fields together; a plain single tap switches cleanly back to moving 1 element).",
     "Unlocked Left/Right/Top/Bottom Free Drag Bounds & Screen-Aligned Arrow Nudging: Removed the 3mm Free Mode clamp wall so QR codes & text can be dragged freely across all usable sticker margins (up to 0.25mm from edges), fixed Up/Down/Left/Right nudge buttons & keyboard Arrow keys to move from actual rendered coordinates along screen axes (never stalling on clamped edges), and added non-overlapping downstream shift when enlarging fonts in crowded rows.",

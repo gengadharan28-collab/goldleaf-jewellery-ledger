@@ -1370,76 +1370,89 @@
     return { ok: true, name: _btDevice?.name || after.name, port: after.port, mode: 'ble' };
   }
 
+  let _btSendQueue = Promise.resolve();
   async function sendBytesToBluetoothTarget(u8, explicitName, explicitPort) {
-    let tgt = resolveActiveBtTarget(explicitName, explicitPort);
-    const trySendOnce = async (name, port) => {
-      // 1. Native Android Classic Bluetooth SPP (MAC address AA:BB:CC:DD:EE:FF)
-      if (hasNativeAndroidBt() && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(String(port || '').trim())) {
-        return await printRawNativeAndroidBt(port.trim(), u8);
-      }
-      // 2. Windows Helper Bluetooth Serial COM port (COMx)
-      if (/^COM\d{1,3}$/i.test(String(port || '').trim())) {
-        return await printRawWindowsBtCom(port.trim().toUpperCase(), u8);
-      }
-      // 3. Chrome Web Bluetooth BLE: prefer writeWithoutResponse (4.0 KB/s paced stream, matching DothanTech PDBT/Seznik UART consumption without synchronous 35ms response stalls that squash top print rows!)
-      if (_btChar && _btDevice?.gatt?.connected) {
-        const canResp = !!_btChar.properties.write;
-        const canNoResp = !!_btChar.properties.writeWithoutResponse;
-        const useNoResp = canNoResp;
-        let chunkSz = useNoResp ? 20 : 128;
-        const delayMs = useNoResp ? 5 : 4;
-        _btFlowInFlight = 0;
-        for (let off = 0; off < u8.length;) {
-          if (useNoResp && _btFlowNotifyActive && _btFlowInFlight >= 8) {
-            await new Promise(resolve => {
-              const t = setTimeout(resolve, 45);
-              _btFlowWaiters.push(() => { clearTimeout(t); resolve(); });
-            });
-          }
-          const slice = u8.slice(off, Math.min(off + chunkSz, u8.length));
-          try {
-            if (useNoResp) {
-              _btFlowInFlight++;
-              await _btChar.writeValueWithoutResponse(slice);
-            } else {
-              await _btChar.writeValue(slice);
-            }
-            off += slice.length;
-          } catch (writeErr) {
-            if (useNoResp) _btFlowInFlight = Math.max(0, _btFlowInFlight - 1);
-            if (chunkSz > 20) {
-              chunkSz = chunkSz > 64 ? 64 : 20;
-              await new Promise(r => setTimeout(r, 25));
-              continue;
-            }
-            throw writeErr;
-          }
-          if (off < u8.length) await new Promise(r => setTimeout(r, delayMs));
+    const runTask = async () => {
+      let tgt = resolveActiveBtTarget(explicitName, explicitPort);
+      const trySendOnce = async (name, port) => {
+        // 1. Native Android Classic Bluetooth SPP (MAC address AA:BB:CC:DD:EE:FF)
+        if (hasNativeAndroidBt() && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(String(port || '').trim())) {
+          return await printRawNativeAndroidBt(port.trim(), u8);
         }
-        await new Promise(r => setTimeout(r, 320));
-        return { ok: true, message: 'Printed via Web Bluetooth (' + (_btDevice.name || 'BLE') + ')' };
-      }
-      return null;
-    };
+        // 2. Windows Helper Bluetooth Serial COM port (COMx)
+        if (/^COM\d{1,3}$/i.test(String(port || '').trim())) {
+          return await printRawWindowsBtCom(port.trim().toUpperCase(), u8);
+        }
+        // 3. Chrome Web Bluetooth BLE: rock-steady 20B @ 8ms (~2.5 KB/s) with self-healing ff03 flow control so occasional status notifies NEVER trigger mid-label 45ms stalls!
+        if (_btChar && _btDevice?.gatt?.connected) {
+          const canNoResp = !!_btChar.properties.writeWithoutResponse;
+          const useNoResp = canNoResp;
+          let chunkSz = useNoResp ? 20 : 128;
+          const delayMs = useNoResp ? 8 : 4;
+          _btFlowInFlight = 0;
+          let flowWaitOn = !!_btFlowNotifyActive;
+          for (let off = 0; off < u8.length;) {
+            if (useNoResp && flowWaitOn && _btFlowInFlight >= 8) {
+              const timedOut = await new Promise(resolve => {
+                let done = false;
+                const t = setTimeout(() => { if (!done) { done = true; resolve(true); } }, 30);
+                _btFlowWaiters.push(() => { if (!done) { done = true; clearTimeout(t); resolve(false); } });
+              });
+              if (timedOut) {
+                // ff03 on this device is status-only (not per-chunk ACK); switch cleanly to smooth paced streaming!
+                flowWaitOn = false;
+                _btFlowNotifyActive = false;
+                _btFlowInFlight = 0;
+              }
+            }
+            const slice = u8.slice(off, Math.min(off + chunkSz, u8.length));
+            try {
+              if (useNoResp) {
+                if (flowWaitOn) _btFlowInFlight++;
+                await _btChar.writeValueWithoutResponse(slice);
+              } else {
+                await _btChar.writeValue(slice);
+              }
+              off += slice.length;
+            } catch (writeErr) {
+              if (useNoResp && flowWaitOn) _btFlowInFlight = Math.max(0, _btFlowInFlight - 1);
+              if (chunkSz > 20) {
+                chunkSz = chunkSz > 64 ? 64 : 20;
+                await new Promise(r => setTimeout(r, 25));
+                continue;
+              }
+              throw writeErr;
+            }
+            if (off < u8.length) await new Promise(r => setTimeout(r, delayMs));
+          }
+          await new Promise(r => setTimeout(r, 340));
+          return { ok: true, message: 'Printed via Web Bluetooth (' + (_btDevice.name || 'BLE') + ')' };
+        }
+        return null;
+      };
 
-    try {
-      const first = await trySendOnce(tgt.name, tgt.port);
-      if (first) return first;
-    } catch (_) {
-      _btChar = null;
-    }
-
-    // Seamless silent auto-reconnect (zero pairing dialog!) then send
-    const rec = await trySilentReconnectBluetooth(tgt.name, tgt.port);
-    if (rec && rec.ok) {
       try {
-        const retry = await trySendOnce(rec.name || tgt.name, rec.port || tgt.port);
-        if (retry) return retry;
-      } catch (e) {
-        return { ok: false, error: String(e?.message || e) };
+        const first = await trySendOnce(tgt.name, tgt.port);
+        if (first) return first;
+      } catch (_) {
+        _btChar = null;
       }
-    }
-    return { ok: false, error: 'Bluetooth printer not connected. Pair once in Windows/Phone Bluetooth Settings (recommended) or Settings -> Printer -> Bluetooth.' };
+
+      // Seamless silent auto-reconnect (zero pairing dialog!) then send
+      const rec = await trySilentReconnectBluetooth(tgt.name, tgt.port);
+      if (rec && rec.ok) {
+        try {
+          const retry = await trySendOnce(rec.name || tgt.name, rec.port || tgt.port);
+          if (retry) return retry;
+        } catch (e) {
+          return { ok: false, error: String(e?.message || e) };
+        }
+      }
+      return { ok: false, error: 'Bluetooth printer not connected. Pair once in Windows/Phone Bluetooth Settings (recommended) or Settings -> Printer -> Bluetooth.' };
+    };
+    const jobPromise = _btSendQueue.then(runTask, runTask);
+    _btSendQueue = jobPromise.catch(() => {});
+    return jobPromise;
   }
 
   async function connectBluetoothPrinter(opts = {}) {
@@ -3286,7 +3299,7 @@
         const bytes = buildTagProtocolBytes(proto, rendered.canvas, rendered.totalWMm, rendered.totalHMm, cfg, i === rows.length - 1);
         const res = await sendBytesToBluetoothTarget(bytes, tgt.name, tgt.port);
         if (!res?.ok) return { ok: false, error: res?.error || 'Bluetooth tag print failed.' };
-        if (i + 1 < rows.length) await new Promise(r => setTimeout(r, 260));
+        if (i + 1 < rows.length) await new Promise(r => setTimeout(r, 380));
       }
       try {
         if (typeof window.glRecordActivity === 'function') {
@@ -3350,9 +3363,10 @@
           return clone;
         });
       } else {
-        const liveTags = (typeof db !== 'undefined' && Array.isArray(db?.tags) && db.tags.length)
-          ? db.tags.filter(t => t && (t.tagCode || t.productName || t.product)).slice(0, cols)
-          : [];
+        const liveTags = (typeof rcDocs === 'function' ? rcDocs('retail-tagging')
+          : (typeof db !== 'undefined' && Array.isArray(db?.retailDocuments) ? db.retailDocuments.filter(d => d && d.kind === 'retail-tagging') : []))
+          .filter(t => t && (t.tagCode || t.productName || t.product))
+          .slice(0, cols);
         if (liveTags.length) {
           rowSamples = Array.from({ length: cols }, (_, idx) => {
             const src = liveTags[idx] || liveTags[0];
