@@ -2142,12 +2142,13 @@
   window.rgaProbeWindowsNativeBio = async function(force = false) {
     const isMob = /Android|iPhone|iPad|Mobile|GoldleafAPK/i.test(navigator.userAgent || '');
     if (isMob) return { checked: true, available: false, status: 'Mobile' };
-    if (!force && window._glWinBioCache?.checked && (Date.now() - (window._glWinBioCache.at || 0) < 30000)) {
+    const ttl = window._glWinBioCache?.available ? 30000 : 1500;
+    if (!force && window._glWinBioCache?.checked && (Date.now() - (window._glWinBioCache.at || 0) < ttl)) {
       return window._glWinBioCache;
     }
     try {
       const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 1400);
+      const t = setTimeout(() => ctrl.abort(), 1600);
       const res = await fetch('http://127.0.0.1:17655/biometric/status', { signal: ctrl.signal, cache: 'no-store' });
       clearTimeout(t);
       if (res.ok) {
@@ -2359,8 +2360,9 @@
   };
   window.rgaUnlockWithBiometric = async function(silentAuto = false) {
     let st = window.rgaBioStatus();
-    if (!st.nativeAndroid && !st.nativeWindows && !window._glWinBioCache?.checked) {
-      await window.rgaProbeWindowsNativeBio(false);
+    const isDesktopWin = !st.nativeAndroid && !/Android|iPhone|iPad|Mobile|GoldleafAPK/i.test(navigator.userAgent || '');
+    if (isDesktopWin && !st.nativeWindows) {
+      await window.rgaProbeWindowsNativeBio(true);
       st = window.rgaBioStatus();
     }
     if (!st.enabled) return false;
@@ -2378,10 +2380,9 @@
           }
           return false;
         }
+        document.getElementById('glPinLockOverlay')?.remove();
         try { localStorage.removeItem(rgaPinLockedKey()); } catch (_) {}
         rgaMarkPinActivity(true);
-        document.getElementById('glPinLockOverlay')?.remove();
-        say('🔓 Unlocked automatically with Fingerprint.');
         return true;
       }
       if (st.nativeWindows) {
@@ -2396,11 +2397,18 @@
           }
           return false;
         }
-        try { localStorage.removeItem(rgaPinLockedKey()); } catch (_) {}
-        rgaMarkPinActivity(true);
         document.getElementById('glPinLockOverlay')?.remove();
-        say('🔓 Unlocked automatically with Windows Fingerprint.');
+        try {
+          localStorage.removeItem(rgaPinLockedKey());
+          if (st.credId !== 'NATIVE_WIN_BIO') localStorage.setItem(rgaBioCredKey(), 'NATIVE_WIN_BIO');
+        } catch (_) {}
+        rgaMarkPinActivity(true);
         return true;
+      }
+      // Never fall back to Windows Hello / Passkey dialog when registered for direct sensor!
+      if (!st.credId || st.credId === 'NATIVE_WIN_BIO' || st.credId === 'NATIVE_ANDROID_BIO') {
+        if (errEl) { errEl.style.color = '#b45309'; errEl.textContent = 'Print Helper offline — enter PIN or tap 🔒 to retry.'; }
+        return false;
       }
       const challenge = new Uint8Array(32);
       crypto.getRandomValues(challenge);
@@ -2415,10 +2423,9 @@
         }
       });
       if (!assertion) return false;
+      document.getElementById('glPinLockOverlay')?.remove();
       try { localStorage.removeItem(rgaPinLockedKey()); } catch (_) {}
       rgaMarkPinActivity(true);
-      document.getElementById('glPinLockOverlay')?.remove();
-      say('🔓 Unlocked automatically with Fingerprint.');
       return true;
     } catch (err) {
       if (errEl) {
@@ -2461,10 +2468,9 @@
       const entered = String(pinInput.value || '').replace(/\D+/g, '').trim();
       if (entered === expectedPin) {
         rgaCancelWinNativeBio();
+        ov.remove();
         try { localStorage.removeItem(rgaPinLockedKey()); } catch (_) {}
         rgaMarkPinActivity(true);
-        ov.remove();
-        say('🔓 Screen unlocked automatically.');
         return true;
       }
       if (!fromInput || entered.length >= expectedPin.length) {
@@ -2506,14 +2512,14 @@
         setTimeout(() => pinInput?.focus(), 60);
       }
     };
-    if (!bioSt.nativeAndroid && !window._glWinBioCache?.checked && typeof window.rgaProbeWindowsNativeBio === 'function') {
-      // If user already registered NATIVE_WIN_BIO previously, arm sensor IMMEDIATELY without waiting for /biometric/status!
+    const isDesktopWin = !bioSt.nativeAndroid && !/Android|iPhone|iPad|Mobile|GoldleafAPK/i.test(navigator.userAgent || '');
+    if (isDesktopWin && !window._glWinBioCache?.available && typeof window.rgaProbeWindowsNativeBio === 'function') {
       const prevSavedCred = (() => { try { return localStorage.getItem(rgaBioCredKey()) || ''; } catch (_) { return ''; } })();
       if (prevSavedCred === 'NATIVE_WIN_BIO') {
         window._glWinBioCache = { checked: true, available: true, status: 'Available', at: Date.now() };
         armBio();
       } else {
-        window.rgaProbeWindowsNativeBio(false).then(armBio);
+        window.rgaProbeWindowsNativeBio(true).then(armBio);
       }
     } else {
       armBio();

@@ -1,13 +1,15 @@
 {
-  "version": "2.38.35",
-  "build": "goldleaf-shell-v2583",
+  "version": "2.38.36",
+  "build": "goldleaf-shell-v2584",
   "releasedAt": "2026-12-06",
   "apkVersionCode": 6,
   "apkVersion": "2.38.33",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33",
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33",
-  "title": "Pro Zero-Flicker Label & Bill Designer Studio + Turbo Windows Fingerprint (Helper v2.38.10) + Screen Limit, Delete Popup & Android Shortcut Shield",
+  "title": "Silent Instant Fingerprint Unlock Across All Platforms + Guaranteed Direct Windows Sensor Priority (No Windows Hello Popups)",
   "highlights": [
+    "Removed all post-unlock 'Unlocked with Fingerprint / Screen unlocked' popups and notifications across Windows, Android APK, and Mobile Web — instant silent unlock only.",
+    "Hardened Windows Direct Fingerprint priority: retries Goldleaf Helper v2.38.10 (127.0.0.1:17655) live after boot/wake instead of caching offline for 30s, auto-migrates legacy WebAuthn credentials to NATIVE_WIN_BIO, and blocks unwanted Windows Hello / Passkey popups.",
     "Pro Tag Label Designer (exclusively inside Settings -> Format Designer & Settings -> Printer; removed from Stock & Tagging): Choose QR / 1D Barcode first, 58mm/80mm/104mm Roll Width, Left & Right Outer Margins (mm), Middle Barcode Gap (mm), Auto-Fit to Roll, Single / Double (2-Up) / Triple (3-Up) with compulsory QR auto-fit, 9 Indian Jewellery Rat-Tail / Butterfly / Dumbbell Folding Tag presets (81x12, 100x12, 100x15, 92x15, 72x10, 70x15, 55x12, 2-Up Tail), Continuous Lot Batch Copies & Skip-Slot Offset, Curated Universal Thermal Fonts only, Click-to-Resize/Drag on ANY field (Shop Name, Tag Code, Product, Weights, HUID, QR, Barcode) + direct X/Y/Size numeric entry, and Exclusive Printer Lock Toggle Switch.",
     "Interactive A4 / A5 / 80mm / 58mm Bill Format Designer: Click any section directly in the Live Preview to inspect exact mm/pt dimensions and adjust Page Margins, Font Scale, Total Scale, Borders & Colors strictly in-place with zero flickering, zero scroll jump, and smooth transitions.",
     "Turbo Windows Direct Fingerprint Unlock (Helper v2.38.10): Pre-warmed parallel WinBio session, instant 0ms post-match HTTP unlock response before driver teardown, real visible emerald-gold top focus strip required by WbioSrvc, and Security Shield blur-curtain exemption on Lock Screen.",

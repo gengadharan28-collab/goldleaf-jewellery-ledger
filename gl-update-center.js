@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.35';
-  const CURRENT_BUILD = 'goldleaf-shell-v2583';
+  const CURRENT_VERSION = '2.38.36';
+  const CURRENT_BUILD = 'goldleaf-shell-v2584';
   const CURRENT_DATE = '06 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.35',
+      version: '2.38.36',
       date: '06 Dec 2026',
       tag: 'Current',
+      category: 'Biometrics & Security',
+      title: 'Instant Silent Fingerprint Unlock Across All Platforms + Guaranteed Direct Windows Sensor Priority',
+      notes: [
+        'Removed post-unlock "Unlocked with Fingerprint" popups & notifications across Windows, Android APK, and Mobile Web — touching your finger or entering PIN now unlocks silently and instantaneously.',
+        'Hardened Windows Direct Sensor priority: always probes Goldleaf Helper v2.38.10 (127.0.0.1:17655) live before falling back, auto-upgrades legacy WebAuthn passkey entries to NATIVE_WIN_BIO on first direct unlock, and never pops up Windows Hello / Passkey prompts when Direct Sensor is registered.'
+      ]
+    },
+    {
+      version: '2.38.35',
+      date: '06 Dec 2026',
+      tag: 'Previous',
       category: 'Print, Label Studio & Security',
       title: 'Zero-Flicker Pro Label & Bill Format Designer + Turbo Windows Fingerprint (Helper v2.38.10) + Screen Limit & Delete Popup Fix',
       notes: [
