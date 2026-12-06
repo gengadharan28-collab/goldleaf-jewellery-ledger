@@ -33,7 +33,7 @@
 
   const THEME_PRESETS = {
     rateboard: {
-      name: '⭐ Rate Board',
+      name: 'Rate Board',
       dark: false,
       pageBg: '#f8f6f1',
       cardBg: '#fffefa',
@@ -49,7 +49,7 @@
       borderColor: '#e4ded0'
     },
     crisp_white: {
-      name: '🤍 Crisp White',
+      name: 'Crisp White',
       dark: false,
       pageBg: '#f3f6f8',
       cardBg: '#ffffff',
@@ -65,7 +65,7 @@
       borderColor: '#dce3ea'
     },
     royal_ivory: {
-      name: '🏛 Heritage Ivory',
+      name: 'Heritage Ivory',
       dark: false,
       pageBg: '#f4ede0',
       cardBg: '#fffdf7',
@@ -81,7 +81,7 @@
       borderColor: '#dfd2b7'
     },
     soft_mint: {
-      name: '🌿 Soft Mint',
+      name: 'Soft Mint',
       dark: false,
       pageBg: '#edf5f0',
       cardBg: '#ffffff',
@@ -97,7 +97,7 @@
       borderColor: '#cfe0d6'
     },
     exec_navy: {
-      name: '🔷 Exec Navy',
+      name: 'Exec Navy',
       dark: false,
       pageBg: '#f1f5f9',
       cardBg: '#ffffff',
@@ -113,7 +113,7 @@
       borderColor: '#cbd5e1'
     },
     warm_rose: {
-      name: '🌸 Bridal Rose',
+      name: 'Bridal Rose',
       dark: false,
       pageBg: '#faf3f0',
       cardBg: '#ffffff',
@@ -129,7 +129,7 @@
       borderColor: '#e7d5cc'
     },
     champagne_gold: {
-      name: '✨ Champagne',
+      name: 'Champagne',
       dark: false,
       pageBg: '#fbf7ec',
       cardBg: '#fffdf8',
@@ -145,7 +145,7 @@
       borderColor: '#e6d7b2'
     },
     royal_sapphire: {
-      name: '💎 Sapphire',
+      name: 'Sapphire',
       dark: false,
       pageBg: '#eef4fb',
       cardBg: '#ffffff',
@@ -161,7 +161,7 @@
       borderColor: '#c9daf0'
     },
     sandstone: {
-      name: '🪨 Sandstone',
+      name: 'Sandstone',
       dark: false,
       pageBg: '#f2efe9',
       cardBg: '#fcfbf8',
@@ -177,7 +177,7 @@
       borderColor: '#dad3c5'
     },
     midnight: {
-      name: '🌙 Midnight',
+      name: 'Midnight Dark',
       dark: true,
       pageBg: '#141a17',
       cardBg: '#1d2622',
@@ -197,7 +197,7 @@
   function defaultAppearanceConfig() {
     const p = THEME_PRESETS.rateboard;
     return {
-      enabled: false,
+      enabled: true,
       preset: 'rateboard',
       fontId: 'inter',
       headingFontId: 'same',
@@ -294,7 +294,7 @@
     const rad = Number(s.radiusPx);
 
     return {
-      enabled: !!s.enabled,
+      enabled: true,
       preset,
       fontId,
       headingFontId,
@@ -418,7 +418,15 @@
     const bodySz = (cfg.bodySizePx * scale).toFixed(2) + 'px';
     const valSz = (cfg.valueSizePx * scale).toFixed(2) + 'px';
     const headSz = (cfg.headingSizePx * scale).toFixed(2) + 'px';
+    const secSz = Math.max(13.5, cfg.headingSizePx * 0.78 * scale).toFixed(2) + 'px';
     const btnSz = (cfg.btnSizePx * scale).toFixed(2) + 'px';
+    const mobScale = scale * 0.92;
+    const mobLblSz = Math.max(9.5, cfg.labelSizePx * mobScale).toFixed(2) + 'px';
+    const mobBodySz = Math.max(11.5, cfg.bodySizePx * mobScale).toFixed(2) + 'px';
+    const mobValSz = Math.max(13.5, cfg.valueSizePx * mobScale).toFixed(2) + 'px';
+    const mobHeadSz = Math.max(15.5, cfg.headingSizePx * mobScale).toFixed(2) + 'px';
+    const mobSecSz = Math.max(13, cfg.headingSizePx * 0.76 * mobScale).toFixed(2) + 'px';
+    const mobBtnSz = Math.max(11, cfg.btnSizePx * mobScale).toFixed(2) + 'px';
     const numVar = cfg.tabularNums ? 'tabular-nums' : 'normal';
     const lblFontStyle = cfg.labelStyle === 'italic' ? 'italic' : 'normal';
     const lblFontVariant = cfg.labelStyle === 'small-caps' ? 'small-caps' : 'normal';
@@ -555,11 +563,46 @@
         color: ${sideInk} !important;
         box-shadow: inset 3.5px 0 0 ${cfg.accentColor} !important;
       }
+      /* Expanded Left Sidebar Submenus (Accounts, Stock & Tagging, Reports) */
+      ${P} .side.side .rga-sidebar-sub {
+        background: ${sideDark ? 'rgba(255,255,255,0.06)' : blendHex(cfg.sidebarBg, cfg.accentColor, 0.05)} !important;
+        border-left-color: ${cfg.accentColor} !important;
+      }
+      ${P} .side.side .rga-sidebar-sub-head {
+        color: ${sideMuted} !important;
+      }
+      ${P} .side.side .rga-sidebar-sub button {
+        color: ${sideInk} !important;
+        background: transparent !important;
+      }
+      ${P} .side.side .rga-sidebar-sub button:hover {
+        background: ${sideHover} !important;
+        color: ${sideInk} !important;
+      }
+      ${P} .side.side .rga-sidebar-sub button.active {
+        background: ${cfg.accentColor} !important;
+        color: ${accentText} !important;
+      }
+      /* Sidebar EN / தமிழ் Language Switcher */
+      ${P} .side.side [data-gl-lang] {
+        color: ${sideInk} !important;
+      }
+      ${P} .side.side [data-gl-lang].gl-lang-active,
+      ${P} .side.side [data-gl-lang][style*="25, 71, 53"],
+      ${P} .side.side [data-gl-lang][style*="#194735"] {
+        background: ${cfg.accentColor} !important;
+        color: ${accentText} !important;
+      }
       /* Top Rate & Workbar */
       ${P} #erpWorkbar#erpWorkbar.erp-workbar {
         background: ${cfg.topbarBg} !important;
         border-bottom: 1px solid ${cfg.borderColor} !important;
         color: ${topInk} !important;
+      }
+      ${P} #erpWorkbar#erpWorkbar #erpSidebarToggle.erp-sidebar-toggle {
+        background: ${cfg.accentColor} !important;
+        border-color: ${cfg.accentColor} !important;
+        color: ${accentText} !important;
       }
       ${P} #erpWorkbar#erpWorkbar .erp-page-tab {
         background: ${cfg.softBg} !important;
@@ -608,8 +651,12 @@
         border-color: ${cfg.accentColor} !important;
       }
 
-      /* Primary Buttons, Active Tabs & Switches */
-      ${P} :is(button.primary, .primary, .gl-icon-act.primary, .gl-set-rail-btn.active, .rc-quote-mode-btn.active, .rb-tabs > button.active, .rga-roof-cat-btn.active, .business-mode button.active, .erp-side-mode-nav button.active):not(${PRINT_EX}) {
+      ${P} #app#app .rb-tag-field-unified {
+        border-color: ${cfg.borderColor} !important;
+        background: ${cfg.inputBg} !important;
+      }
+      /* Primary Buttons, Active Tabs, Roof Pills, Scan QR & Switches */
+      ${P} :is(button.primary, .primary, .gl-icon-act.primary, .gl-set-rail-btn.active, .rc-quote-mode-btn.active, .rb-tabs > button.active, .rga-roof-cat-btn.active, .rga-roof-pills button.active, .gl-ng-scan-qr-pill, .business-mode button.active, .erp-side-mode-nav button.active):not(${PRINT_EX}) {
         background: ${cfg.accentColor} !important;
         border-color: ${cfg.accentColor} !important;
         color: ${accentText} !important;
@@ -672,13 +719,18 @@
           font-style: ${lblFontStyle} !important;
           ${cfg.customColors ? `color: ${cfg.valueColor} !important;` : ''}
         }
-        ${P} #app#app :is(h2, h3, .panel h2, .panel h3, .rb-section-head h2, .erp-panel-heading h2, .rc-section-title, .rc-acc-head, .rc-acc-head > span:first-child, .rc-v2c-hist-head > b, .retail-modal-head h2):not(${STUDIO_EX}),
+        ${P} #app#app :is(h2, h3, .panel h2, .panel h3, .rb-section-head h2, .erp-panel-heading h2, .rc-section-title, .rc-acc-head, .rc-acc-head > span:first-child, .rc-v2c-hist-head > b, .rco-section-card h3, .gl-set-hub-cat h3, .retail-modal-head h2):not(${STUDIO_EX}),
         ${P} #customerSaleForm#customerSaleForm .rb-section-head h2,
         ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head,
         ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head > span:first-child {
           font-family: ${headStack} !important;
+          font-size: ${secSz} !important;
           font-weight: ${cfg.valueWeight} !important;
           ${cfg.customColors ? `color: ${cfg.valueColor} !important;` : ''}
+        }
+        ${P} #customerSaleForm#customerSaleForm #rbItemsTable .rb-index {
+          font-size: ${lblSz} !important;
+          white-space: nowrap !important;
         }
         ${P} .side.side .erp-brand-name {
           font-family: ${headStack} !important;
@@ -721,11 +773,37 @@
           ${cfg.customColors ? `color: ${cfg.valueColor} !important;` : ''}
         }
 
-        /* 6. Universal Sidebar Menu, Tabs & Button Text Size */
+        /* 6. Universal Sidebar Menu, Submenu, Tabs & Button Text Size */
         ${P} .side.side .nav > button:not(.more-button),
+        ${P} .side.side .rga-sidebar-sub button,
         ${P} #erpWorkbar#erpWorkbar .erp-page-tab,
-        ${P} #app#app :is(button:not(.gl-icon-act), .gl-set-rail-btn, .gl-set-hub-tile b, .rb-tabs > button, .rc-mtab, .rc-quote-mode-btn, .rc-pos-pill, .rga-roof-cat-btn, .gl-dt-btn):not(${STUDIO_EX}) {
+        ${P} #app#app :is(button:not(.gl-icon-act), .gl-set-rail-btn, .gl-set-hub-tile b, .rb-tabs > button, .rc-mtab, .rc-quote-mode-btn, .rc-pos-pill, .rga-roof-cat-btn, .rga-roof-pills button, .gl-dt-btn):not(${STUDIO_EX}) {
           font-size: ${btnSz} !important;
+        }
+
+        /* 7. Equal Uniform Responsive Scale on Mobile (<= 760px) across ALL Pages */
+        @media (max-width: 760px) {
+          ${P} { font-size: ${mobBodySz} !important; }
+          ${P} #app#app :is(h1, .top h1, .rb-header h1, .retail-title h1):not(${PRINT_EX}) { font-size: ${mobHeadSz} !important; }
+          ${P} #app#app :is(h2, h3, .panel h2, .panel h3, .rb-section-head h2, .erp-panel-heading h2, .rc-section-title, .rc-acc-head, .rc-acc-head > span:first-child, .rc-v2c-hist-head > b, .rco-section-card h3, .gl-set-hub-cat h3, .retail-modal-head h2):not(${STUDIO_EX}),
+          ${P} #customerSaleForm#customerSaleForm .rb-section-head h2,
+          ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head,
+          ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head > span:first-child { font-size: ${mobSecSz} !important; }
+          ${P} #app#app :is(.field > label, label.field > span:first-child, .rco-field > span:first-child, .rp-detail-field > span:first-child, .rb-field > span, .rb-field label, .rc-grid label, .rc-master-form > label, .gl-cust-add-field > span, .card > label, .eyebrow, .erp-metric > span, .erp-period-tag, .gl-dt-fitem, .gl-dt-pill, .gl-set-rail-cat-lbl, .rga-inline-kpi small, .table thead th, table thead th, .rc-quote-meta-lbl, .rc-v2c-manual-grid label > span, .rc-totals .rc-tk, .rc-2box-stat small, .rc-2box-sub-lbl, .rc-og-label-text, .rc-pos-labels-row > span, .rc-v2c-hist-head > span, .rc-hist-tot-lbl):not(${STUDIO_EX}),
+          ${P} #customerSaleForm#customerSaleForm :is(.rb-field > span, .rb-field label, .rb-total-row > span, #rbItemsTable th, #saleBalanceLabel),
+          ${P} #rpDocumentForm#rpDocumentForm :is(.rp-detail-field > span, #rpItemsTable th, #rpBalanceLabel),
+          ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c :is(.rc-quote-meta-lbl, .rc-v2c-manual-grid label > span, .rc-totals.rc-v2c-totals .rc-tk, .rc-2box-stat small, .rc-2box-sub-lbl, .rc-og-label-text, .rc-pos-labels-row > span, #rcQuoteTable th) { font-size: ${mobLblSz} !important; }
+          ${P} #app#app :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, .table tbody td, table tbody td, .rc-v2c-cust-opt):not(${STUDIO_EX}),
+          ${P} #customerSaleForm#customerSaleForm :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, #rbItemsTable td),
+          ${P} #rpDocumentForm#rpDocumentForm :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, #rpItemsTable td),
+          ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, #rcQuoteTable td) { font-size: ${mobBodySz} !important; }
+          ${P} #app#app :is(.card > b, .erp-metric > b, .retail-summary-grid b, .rga-inline-kpi b, .rb-total-row b, .rb-balance > b, #saleBalanceAmount, #rpBalanceValue, .rc-totals b, .rc-2box-stat b, .rc-2box-sub-val):not(${STUDIO_EX}),
+          ${P} #customerSaleForm#customerSaleForm :is(.rb-total-row b, .rb-balance > b, #saleBalanceAmount),
+          ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b { font-size: ${mobValSz} !important; }
+          ${P} .side.side .nav > button:not(.more-button),
+          ${P} .side.side .rga-sidebar-sub button,
+          ${P} #erpWorkbar#erpWorkbar .erp-page-tab,
+          ${P} #app#app :is(button:not(.gl-icon-act), .gl-set-rail-btn, .gl-set-hub-tile b, .rb-tabs > button, .rc-mtab, .rc-quote-mode-btn, .rc-pos-pill, .rga-roof-cat-btn, .rga-roof-pills button, .gl-dt-btn):not(${STUDIO_EX}) { font-size: ${mobBtnSz} !important; }
         }
 
         /* 7. Universal Corner Roundness & Card Shadow Depth */
@@ -794,7 +872,7 @@
     const presetBtns = Object.entries(THEME_PRESETS).map(([id, p]) => {
       const isAct = d.preset === id && (id !== 'rateboard' || !d.customColors || d.pageBg === p.pageBg);
       return '<button type="button" class="gl-ths-preset gl-ths-ctrl' + (isAct ? ' active' : '') + '" onclick="glAppearanceApplyPreset(\'' + id + '\')">'
-        + '<span class="gl-ths-swatches"><i style="background:' + p.pageBg + '"></i><i style="background:' + p.sidebarBg + '"></i><i style="background:' + p.accentColor + '"></i></span>'
+        + '<span class="gl-ths-swatches"><i style="background:' + p.sidebarBg + '"></i><i style="background:' + p.accentColor + '"></i></span>'
         + '<span class="gl-ths-pname">' + escHtml(p.name) + '</span></button>';
     }).join('');
 
@@ -825,36 +903,37 @@
       + '.gl-ths-sec{padding:9px 10px;border-radius:10px;border:1px solid var(--line,#e4ded0);background:var(--erp-soft,#f7f4ec);display:grid;gap:7px;min-width:0}'
       + '.gl-ths-sec-head{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}'
       + '.gl-ths-sec h4{margin:0;font-size:12.5px;font-weight:700;letter-spacing:.01em}'
-      /* 1. Compact Multi-Col Theme Presets */
-      + '.gl-ths-presets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}'
-      + '.gl-ths-preset{display:flex;align-items:center;gap:5px;min-height:31px!important;height:31px!important;padding:3px 7px!important;border-radius:8px!important;border:1px solid var(--line,#d8cfbe);background:var(--white,#fff);color:var(--ink,#143d2b);font-size:11.5px!important;font-weight:600!important;cursor:pointer;min-width:0;text-align:left}'
-      + '.gl-ths-preset.active{border-color:var(--green,#0f4c32)!important;box-shadow:0 0 0 1.5px var(--green,#0f4c32)!important}'
-      + '.gl-ths-pname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}'
-      + '.gl-ths-swatches{display:inline-flex;gap:1.5px;flex-shrink:0}.gl-ths-swatches i{width:9px;height:9px;border-radius:50%;border:1px solid rgba(0,0,0,.22);display:inline-block}'
+      /* 1. Compact Multi-Col Theme Presets (Zero Truncation on Desktop + Mobile) */
+      + '#app .gl-ths-wrap .gl-ths-presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:5px}'
+      + '#app .gl-ths-wrap .gl-ths-preset{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:6px!important;min-height:31px!important;height:31px!important;padding:3px 8px!important;border-radius:8px!important;border:1px solid var(--line,#d8cfbe);background:var(--white,#fff);color:var(--ink,#143d2b);font-size:11.5px!important;font-weight:600!important;cursor:pointer;min-width:0;text-align:left;white-space:nowrap!important}'
+      + '#app .gl-ths-wrap .gl-ths-preset .gl-ng-ico{display:none!important}'
+      + '#app .gl-ths-wrap .gl-ths-preset.active{border-color:var(--green,#0f4c32)!important;box-shadow:0 0 0 1.5px var(--green,#0f4c32)!important}'
+      + '#app .gl-ths-wrap .gl-ths-pname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1;font-size:11.5px!important}'
+      + '#app .gl-ths-wrap .gl-ths-swatches{display:inline-flex;gap:2px;flex-shrink:0}#app .gl-ths-wrap .gl-ths-swatches i{width:10px;height:10px;border-radius:50%;border:1px solid rgba(0,0,0,.22);display:inline-block}'
       /* Live Sample Preview */
       + '.gl-ths-preview{padding:9px 10px;border-radius:' + d.radiusPx + 'px;border:1px solid ' + pBdr + ';background:' + pPage + ';font-family:' + escHtml(mainStack) + ';display:grid;gap:7px;min-width:0;overflow:hidden}'
       + '.gl-ths-pbar{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}'
       + '.gl-ths-pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;align-items:stretch}'
       + '.gl-ths-pcard{padding:7px 8px;border-radius:' + d.radiusPx + 'px;background:' + pCard + ';border:1px solid ' + pBdr + ';min-width:0;overflow:hidden;display:flex;flex-direction:column;justify-content:center}'
       /* Compact Side-by-Side Control Grids (Desktop 4-col / Laptop 3-col / Mobile 2-col!) */
-      + '.gl-ths-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 7px;min-width:0}'
-      + '.gl-ths-cgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;min-width:0}'
-      + '.gl-ths-f{display:flex;flex-direction:column;gap:3px;min-width:0;padding:5px 7px;border-radius:8px;background:var(--white,#fff);border:1px solid var(--line,#e4ded0)}'
-      + '.gl-ths-lbl{font-size:10px!important;font-weight:700!important;letter-spacing:.04em!important;text-transform:uppercase!important;color:var(--muted,#7b5f24);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-      + '.gl-ths-f select{width:100%;min-width:0;height:28px!important;min-height:28px!important;padding:2px 6px!important;font-size:11.5px!important;font-weight:600!important;border-radius:6px!important}'
-      + '.gl-ths-range{display:flex;align-items:center;gap:5px;min-height:28px}'
-      + '.gl-ths-range input[type="range"]{flex:1;min-width:0;padding:0!important;height:5px!important;min-height:5px!important;border:0!important;background:transparent!important;accent-color:#0f4c32}'
-      + '.gl-ths-range b{min-width:36px;text-align:right;font-size:11.5px!important;font-weight:700!important;font-variant-numeric:tabular-nums;white-space:nowrap}'
+      + '#app .gl-ths-wrap .gl-ths-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 7px;min-width:0}'
+      + '#app .gl-ths-wrap .gl-ths-cgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;min-width:0}'
+      + '#app .gl-ths-wrap .gl-ths-f{display:flex;flex-direction:column;gap:3px;min-width:0;padding:5px 7px;border-radius:8px;background:var(--white,#fff);border:1px solid var(--line,#e4ded0)}'
+      + '#app .gl-ths-wrap .gl-ths-lbl{font-size:10px!important;font-weight:700!important;letter-spacing:.04em!important;text-transform:uppercase!important;color:var(--muted,#7b5f24);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+      + '#app .gl-ths-wrap .gl-ths-f select{width:100%!important;min-width:0!important;height:31px!important;min-height:31px!important;max-height:31px!important;padding:2px 22px 2px 7px!important;font-size:11.5px!important;font-weight:600!important;line-height:1.2!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;border-radius:6px!important}'
+      + '#app .gl-ths-wrap .gl-ths-range{display:flex;align-items:center;gap:5px;min-height:31px}'
+      + '#app .gl-ths-wrap .gl-ths-range input[type="range"]{flex:1;min-width:0;padding:0!important;height:5px!important;min-height:5px!important;border:0!important;background:transparent!important;accent-color:var(--green,#0f4c32)}'
+      + '#app .gl-ths-wrap .gl-ths-range b{min-width:36px;text-align:right;font-size:11.5px!important;font-weight:700!important;font-variant-numeric:tabular-nums;white-space:nowrap}'
       /* Colour Pickers */
-      + '.gl-ths-citem{display:flex;flex-direction:column;gap:3px;padding:5px 7px;border-radius:8px;background:var(--white,#fff);border:1px solid var(--line,#e4ded0);min-width:0}'
-      + '.gl-ths-cpair{display:flex;align-items:center;gap:4px;min-width:0}'
-      + '.gl-ths-cpair input[type="color"]{width:28px!important;min-width:28px!important;height:26px!important;min-height:26px!important;padding:1.5px!important;border-radius:5px!important;border:1px solid var(--line,#c8c0b0)!important;cursor:pointer!important;background:#fff!important;flex:0 0 28px!important}'
-      + '.gl-ths-cpair input[type="color"]::-webkit-color-swatch-wrapper{padding:0!important}'
-      + '.gl-ths-cpair input[type="color"]::-webkit-color-swatch{border:0!important;border-radius:3px!important}'
-      + '.gl-ths-cpair input[type="text"]{flex:1;min-width:0;width:100%;height:26px!important;min-height:26px!important;padding:2px 5px!important;font-family:Consolas,monospace!important;font-size:11px!important;font-weight:700!important;text-transform:uppercase;border-radius:5px!important}'
+      + '#app .gl-ths-wrap .gl-ths-citem{display:flex;flex-direction:column;gap:3px;padding:5px 7px;border-radius:8px;background:var(--white,#fff);border:1px solid var(--line,#e4ded0);min-width:0}'
+      + '#app .gl-ths-wrap .gl-ths-cpair{display:flex;align-items:center;gap:4px;min-width:0}'
+      + '#app .gl-ths-wrap .gl-ths-cpair input[type="color"]{width:28px!important;min-width:28px!important;height:27px!important;min-height:27px!important;padding:1.5px!important;border-radius:5px!important;border:1px solid var(--line,#c8c0b0)!important;cursor:pointer!important;background:#fff!important;flex:0 0 28px!important}'
+      + '#app .gl-ths-wrap .gl-ths-cpair input[type="color"]::-webkit-color-swatch-wrapper{padding:0!important}'
+      + '#app .gl-ths-wrap .gl-ths-cpair input[type="color"]::-webkit-color-swatch{border:0!important;border-radius:3px!important}'
+      + '#app .gl-ths-wrap .gl-ths-cpair input[type="text"]{flex:1;min-width:0;width:100%;height:27px!important;min-height:27px!important;padding:2px 5px!important;font-family:Consolas,monospace!important;font-size:11px!important;font-weight:700!important;text-transform:uppercase;border-radius:5px!important}'
       + '.gl-ths-scope{font-size:10.5px;color:var(--muted,#627068);background:var(--white,#fff);border:1px dashed var(--line,#d8cfbe);border-radius:8px;padding:6px 9px;line-height:1.35}'
       /* Tablet / Compact Laptop */
-      + '@media(max-width:1180px){.gl-ths-presets{grid-template-columns:repeat(4,minmax(0,1fr))}.gl-ths-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.gl-ths-cgrid{grid-template-columns:repeat(3,minmax(0,1fr))}.gl-ths-pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}'
+      + '@media(max-width:1320px){#app .gl-ths-wrap .gl-ths-grid{grid-template-columns:repeat(3,minmax(0,1fr))}#app .gl-ths-wrap .gl-ths-cgrid{grid-template-columns:repeat(3,minmax(0,1fr))}.gl-ths-pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}'
       /* Mobile: STRICT Side-by-Side 2-Column Compact Grid (fits cleanly down to 340px!) */
       + '@media(max-width:680px){'
       + '.gl-ths-wrap{padding:8px!important;gap:8px}'
@@ -862,16 +941,16 @@
       + '.gl-ths-acts{grid-template-columns:repeat(2,minmax(0,1fr));width:100%}'
       + '.gl-ths-acts button{width:100%;font-size:11.5px!important;padding:4px 6px!important}'
       + '.gl-ths-sec{padding:7px!important;gap:6px}'
-      + '.gl-ths-presets{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important}'
+      + '#app .gl-ths-wrap .gl-ths-presets{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important}'
       + '.gl-ths-pgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important}'
-      + '.gl-ths-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important}'
-      + '.gl-ths-cgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important}'
-      + '.gl-ths-f,.gl-ths-citem{padding:5px!important}'
-      + '.gl-ths-lbl{font-size:9.5px!important}'
-      + '.gl-ths-f select{font-size:11px!important;padding:2px 4px!important}'
-      + '.gl-ths-range b{min-width:32px;font-size:10.5px!important}'
-      + '.gl-ths-cpair input[type="color"]{width:24px!important;min-width:24px!important;flex:0 0 24px!important;height:24px!important;min-height:24px!important}'
-      + '.gl-ths-cpair input[type="text"]{font-size:10.5px!important;height:24px!important;min-height:24px!important;padding:1px 4px!important}'
+      + '#app .gl-ths-wrap .gl-ths-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important}'
+      + '#app .gl-ths-wrap .gl-ths-cgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important}'
+      + '#app .gl-ths-wrap .gl-ths-f,#app .gl-ths-wrap .gl-ths-citem{padding:5px!important}'
+      + '#app .gl-ths-wrap .gl-ths-lbl{font-size:9.5px!important}'
+      + '#app .gl-ths-wrap .gl-ths-f select{font-size:11px!important;height:30px!important;min-height:30px!important;padding:2px 18px 2px 5px!important}'
+      + '#app .gl-ths-wrap .gl-ths-range b{min-width:32px;font-size:10.5px!important}'
+      + '#app .gl-ths-wrap .gl-ths-cpair input[type="color"]{width:24px!important;min-width:24px!important;flex:0 0 24px!important;height:25px!important;min-height:25px!important}'
+      + '#app .gl-ths-wrap .gl-ths-cpair input[type="text"]{font-size:10.5px!important;height:25px!important;min-height:25px!important;padding:1px 4px!important}'
       + '}'
       + '</style>'
 

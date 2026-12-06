@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.79';
-  const CURRENT_BUILD = 'goldleaf-shell-v2630';
+  const CURRENT_VERSION = '2.38.80';
+  const CURRENT_BUILD = 'goldleaf-shell-v2631';
   const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.79',
+      version: '2.38.80',
       date: '07 Dec 2026',
       tag: 'Current',
+      category: 'Equal Cross-Platform Typography Across All 16+ Pages + Compact Mobile/Web Studio',
+      title: '100% Equal Fonts & Sizes Across Every Page (Desktop, Mobile & App) + Full 16-Page Theme Contrast Polish',
+      notes: [
+        'Enabled uniform Rate Board typography by default across EVERY ERP screen (19px Page Titles, 15px Section Headings, 11px Labels/Headers, 13.5px Inputs/Tables, 17px KPIs, 13px Buttons/Nav on Desktop; equal 0.92x scale across every screen on Mobile).',
+        'Fixed every minor item caught in the 16-page audit: dark-sidebar submenu contrast (Accounts, Stock & Tagging, Reports), top menu button, EN/தமிழ் switcher, active roof pills, Scan QR pills, non-truncating preset pills & crisp single-line Studio dropdowns.'
+      ]
+    },
+    {
+      version: '2.38.79',
+      date: '07 Dec 2026',
+      tag: 'Previous',
       category: 'Compact Side-by-Side Universal Fonts, Styles & Colours Studio',
       title: 'Compact Side-by-Side Theme Studio (Mobile + Web) with 20 Fonts, Full Style Controls & Universal Page Coverage',
       notes: [

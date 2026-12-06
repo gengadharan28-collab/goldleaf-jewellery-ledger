@@ -480,6 +480,7 @@ render();
     }
     box.querySelectorAll('[data-gl-lang]').forEach(btn=>{
       const active=btn.dataset.glLang===lang;
+      btn.classList.toggle('gl-lang-active',active);
       btn.style.background=active?'#194735':'transparent';
       btn.style.color=active?'#fff':'inherit';
     });
