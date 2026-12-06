@@ -519,6 +519,7 @@
       boldAll: false,
       italic: false,
       uppercase: false,
+      wrapText: false,
       textAlign: 'left',
       borderStyle: 'none',
       headerStyle: 'line',
@@ -621,6 +622,7 @@
       boldAll: !!src.boldAll,
       italic: !!src.italic,
       uppercase: !!src.uppercase,
+      wrapText: !!src.wrapText,
       textAlign: ['left', 'center', 'right'].includes(src.textAlign) ? src.textAlign : 'left',
       borderStyle: ['none', 'thin', 'thick', 'rounded'].includes(src.borderStyle) ? src.borderStyle : 'none',
       headerStyle: ['line', 'dashed', 'inverted', 'none'].includes(src.headerStyle) ? src.headerStyle : 'line',
@@ -1861,6 +1863,29 @@
       while (s.length > 2 && ctx.measureText(s + '..').width > maxPx) s = s.slice(0, -1);
       return s;
     };
+    const wrapTextToLines = (txt, maxPx, maxLines = 2) => {
+      const s = String(txt || '').trim();
+      if (!s || maxPx <= 14 || ctx.measureText(s).width <= maxPx) return [s];
+      const words = s.split(/\s+/);
+      const out = [];
+      let cur = '';
+      for (let i = 0; i < words.length; i++) {
+        const w = words[i];
+        const test = cur ? (cur + ' ' + w) : w;
+        if (ctx.measureText(test).width <= maxPx) {
+          cur = test;
+        } else {
+          if (cur) out.push(cur);
+          if (out.length >= maxLines - 1) {
+            cur = fitText(words.slice(i).join(' '), maxPx);
+            break;
+          }
+          cur = ctx.measureText(w).width <= maxPx ? w : fitText(w, maxPx);
+        }
+      }
+      if (cur && out.length < maxLines) out.push(cur);
+      return out.length ? out : [fitText(s, maxPx)];
+    };
     // Smart auto-fit font helper: smoothly scales font down before truncating so NO letters go missing on narrow/multi-column tags!
     const fitFontAndText = (txt, maxPx, wantSz, isBold, famOverride) => {
       const str = String(txt || '');
@@ -2003,8 +2028,13 @@
           let drawTxt = el.text;
           let drawW = naturalW;
           let useMaxW = undefined;
+          let wrappedLines = null;
           if (naturalW > availW) {
-            if (isExplicitLarger) {
+            if (cfg.wrapText && el.id !== 'tagCode') {
+              ctx.font = mkFont(wantSz, isBold, activeFam);
+              wrappedLines = wrapTextToLines(el.text, availW, 2);
+              drawW = Math.min(availW, Math.max(...wrappedLines.map(ln => Math.ceil(ctx.measureText(ln).width))));
+            } else if (isExplicitLarger) {
               // User explicitly enlarged this field (e.g. GW, NW, Tag Code -> 130%/160% or explicit Font pt): preserve FULL requested font height cleanly using horizontal condensing down to 0.55x!
               const minCondenseW = naturalW * 0.55;
               if (minCondenseW > availW) {
@@ -2020,12 +2050,19 @@
               drawW = fitRes.width;
             }
           }
+          const lineStepPx = Math.round(fSz * Math.min(1.15, lineSp));
+          const totalBoxH = wrappedLines && wrappedLines.length > 1 ? Math.round(lineStepPx * (wrappedLines.length - 1) + fSz * 1.06) : Math.max(9, Math.round(fSz * 1.06));
           const cy = Math.max(0, Math.min(dotH - Math.ceil(fSz), py));
           ctx.fillStyle = '#000000';
           ctx.textAlign = 'left';
-          if (useMaxW !== undefined) ctx.fillText(drawTxt, cx, cy, useMaxW);
+          if (wrappedLines && wrappedLines.length > 1) {
+            wrappedLines.forEach((wl, wi) => {
+              const wy = cy + wi * lineStepPx;
+              if (wy + Math.floor(fSz * 0.6) <= dotH) ctx.fillText(wl, cx, wy);
+            });
+          } else if (useMaxW !== undefined) ctx.fillText(drawTxt, cx, cy, useMaxW);
           else ctx.fillText(drawTxt, cx, cy);
-          boxes.push({ id: el.id, label: el.label, kind: 'text', x: cx, y: cy, w: Math.max(12, Math.min(availW, drawW)), h: Math.max(9, Math.round(fSz * 1.06)), size: reqSizePct, fontPt: explicitPt || undefined, fSz, basePx: scaledBaseF, refW: dotW, refH: dotH, fontFamily: pos.fontFamily || '' });
+          boxes.push({ id: el.id, label: el.label, kind: 'text', x: cx, y: cy, w: Math.max(12, Math.min(availW, drawW)), h: totalBoxH, size: reqSizePct, fontPt: explicitPt || undefined, fSz, basePx: scaledBaseF, refW: dotW, refH: dotH, fontFamily: pos.fontFamily || '' });
         }
       });
       // Draw header divider line in Free Mode ONLY when Header Line Style is 'line' or 'dashed' (never when 'none'!)
@@ -2413,15 +2450,23 @@
         ? Math.max(8, Math.min(44, Math.round(Math.min(stepY * 0.90, (isPortrait ? dotW * 0.28 : minDim * 0.24)) * scale)))
         : Math.max(8, Math.min(34, Math.round(Math.min(stepY * 0.84, minDim * 0.175) * scale)));
       const totMult = (cfg.totalFontScale || 115) / 100;
-      // Pre-measure lines so we can distribute them cleanly edge-to-edge across availH with ZERO huge top/bottom white gaps!
+      // Pre-measure lines (supports optional Word Wrap when cfg.wrapText is ON, or crisp single-line fit when OFF!)
       const measuredLines = bodyLines.map(l => {
         const wantSz = l.isTotal
           ? Math.max(8, Math.min(46, Math.round(baseFont * totMult)))
           : (l.lg ? Math.min(42, Math.round(baseFont * 1.10)) : baseFont);
+        if (cfg.wrapText) {
+          ctx.font = mkFont(wantSz, l.bold);
+          if (ctx.measureText(l.text).width > textMaxW) {
+            const wLines = wrapTextToLines(l.text, textMaxW, 2);
+            const maxW = Math.min(textMaxW, Math.max(...wLines.map(wl => Math.ceil(ctx.measureText(wl).width))));
+            return { l, sz: wantSz, fitted: wLines[0], wrapped: wLines, lineW: maxW };
+          }
+        }
         const fitLine = fitFontAndText(l.text, textMaxW, wantSz, l.bold);
-        return { l, sz: fitLine.sz, fitted: fitLine.text, lineW: fitLine.width };
+        return { l, sz: fitLine.sz, fitted: fitLine.text, wrapped: null, lineW: fitLine.width };
       });
-      const rawBlockH = measuredLines.reduce((acc, m, idx) => acc + Math.round(m.sz * effLineSp) + (cfg.rowDividers && idx < measuredLines.length - 1 ? 2 : 0), 0);
+      const rawBlockH = measuredLines.reduce((acc, m, idx) => acc + Math.round(m.sz * effLineSp) * (m.wrapped ? m.wrapped.length : 1) + (cfg.rowDividers && idx < measuredLines.length - 1 ? 2 : 0), 0);
       const extraPerGap = (lineCount > 1 && availH > rawBlockH)
         ? Math.min(isFit100 ? Math.floor((availH - rawBlockH) / (lineCount - 1)) : Math.floor((availH - rawBlockH) / (lineCount + 1)), Math.round(baseFont * 0.75))
         : 0;
@@ -2429,22 +2474,36 @@
       let cy = bodyTop + Math.max(0, Math.floor((availH - finalBlockH) / 2));
       const drawX = cfg.textAlign === 'center' ? (textLeft + textMaxW / 2) : (cfg.textAlign === 'right' ? textRight : textLeft);
       ctx.textAlign = cfg.textAlign || 'left';
-      measuredLines.forEach(({ l, sz, fitted, lineW }, li) => {
+      measuredLines.forEach(({ l, sz, fitted, wrapped, lineW }, li) => {
         if (cy + 6 > bodyBottom) return;
         ctx.font = mkFont(sz, l.bold);
-        ctx.fillText(fitted, drawX, cy);
-        // Record EXACT pixel snapshot of EVERY field on this line so Free Drag starts 100% pixel-identical!
-        const lineStartX = cfg.textAlign === 'center' ? (textLeft + (textMaxW - lineW) / 2) : (cfg.textAlign === 'right' ? (textRight - lineW) : textLeft);
-        if (Array.isArray(l.parts) && l.parts.length) {
-          let curPartX = lineStartX;
-          const sepW = l.sep ? ctx.measureText(l.sep).width : 0;
-          l.parts.forEach((p, pi) => {
-            const pw = Math.ceil(ctx.measureText(p.text).width);
-            snapEl(p.id, curPartX, cy, pw, sz, { basePx: Math.round(sz), bold: !!l.bold, align: cfg.textAlign || 'left' });
-            curPartX += pw + (pi < l.parts.length - 1 ? sepW : 0);
+        if (wrapped && wrapped.length > 1) {
+          wrapped.forEach((wl, wi) => {
+            if (cy + 6 <= bodyBottom) {
+              ctx.fillText(wl, drawX, cy);
+              if (wi === 0 && Array.isArray(l.parts) && l.parts.length) {
+                const lineStartX = cfg.textAlign === 'center' ? (textLeft + (textMaxW - lineW) / 2) : (cfg.textAlign === 'right' ? (textRight - lineW) : textLeft);
+                snapEl(l.parts[0].id, lineStartX, cy, lineW, sz * wrapped.length, { basePx: Math.round(sz), bold: !!l.bold, align: cfg.textAlign || 'left' });
+              }
+              cy += Math.round(sz * effLineSp);
+            }
           });
+          if (li < lineCount - 1) cy += extraPerGap;
+        } else {
+          ctx.fillText(fitted, drawX, cy);
+          // Record EXACT pixel snapshot of EVERY field on this line so Free Drag starts 100% pixel-identical!
+          const lineStartX = cfg.textAlign === 'center' ? (textLeft + (textMaxW - lineW) / 2) : (cfg.textAlign === 'right' ? (textRight - lineW) : textLeft);
+          if (Array.isArray(l.parts) && l.parts.length) {
+            let curPartX = lineStartX;
+            const sepW = l.sep ? ctx.measureText(l.sep).width : 0;
+            l.parts.forEach((p, pi) => {
+              const pw = Math.ceil(ctx.measureText(p.text).width);
+              snapEl(p.id, curPartX, cy, pw, sz, { basePx: Math.round(sz), bold: !!l.bold, align: cfg.textAlign || 'left' });
+              curPartX += pw + (pi < l.parts.length - 1 ? sepW : 0);
+            });
+          }
+          cy += Math.round(sz * effLineSp) + (li < lineCount - 1 ? extraPerGap : 0);
         }
-        cy += Math.round(sz * effLineSp) + (li < lineCount - 1 ? extraPerGap : 0);
         if (cfg.rowDividers && li < bodyLines.length - 1 && cy < bodyBottom - 2) {
           ctx.fillRect(textLeft, cy - 1, textMaxW, 1);
           cy += 2;

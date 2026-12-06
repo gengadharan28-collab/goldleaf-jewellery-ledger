@@ -654,6 +654,9 @@ function glBuildBillFormatCssString(bd, forThermal = false) {
   const totPtCss = Number(bd.totalPt) > 0 ? (Number(bd.totalPt).toFixed(1) + 'pt') : ((15 * totScale).toFixed(1) + 'px');
   const footPtCss = Number(bd.footerPt) > 0 ? ('.gl-pdf:not(.gl-pdf-thermal) footer,.gl-pdf:not(.gl-pdf-thermal) .pdf-terms,.gl-pdf:not(.gl-pdf-thermal) .pdf-signatures{font-size:' + Number(bd.footerPt).toFixed(1) + 'pt!important}') : '';
   const sigHideCss = bd.showSignature === false ? '.gl-pdf:not(.gl-pdf-thermal) .pdf-signatures{display:none!important}' : '';
+  const wrapBillCss = bd.wrapText === false
+    ? '.gl-pdf:not(.gl-pdf-thermal) table td,.gl-pdf:not(.gl-pdf-thermal) table th{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}'
+    : '.gl-pdf:not(.gl-pdf-thermal) table td,.gl-pdf:not(.gl-pdf-thermal) table th{white-space:normal!important;word-break:break-word!important;overflow-wrap:anywhere!important}';
   return (fam ? '.gl-pdf:not(.gl-pdf-thermal){font-family:' + fam + '!important}' : '')
     + '.gl-pdf:not(.gl-pdf-thermal){font-size:' + (12 * scale).toFixed(1) + 'px!important;'
     + (bd.topLine ? 'border-top:3px solid ' + accent + '!important;' : '')
@@ -661,7 +664,7 @@ function glBuildBillFormatCssString(bd, forThermal = false) {
     + '.gl-pdf:not(.gl-pdf-thermal) .pdf-brand,.gl-pdf:not(.gl-pdf-thermal) .pdf-brand.left,.gl-pdf:not(.gl-pdf-thermal) .pdf-brand.center,.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-head,.gl-pdf:not(.gl-pdf-thermal) header{text-align:' + align + '!important}'
     + '.gl-pdf:not(.gl-pdf-thermal) .pdf-brand h1,.gl-pdf:not(.gl-pdf-thermal) h1,.gl-pdf:not(.gl-pdf-thermal) h2,.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-brand{color:' + accent + '!important;' + hdrPtCss + (bd.boldHeaders ? 'font-weight:900!important;' : '') + '}'
     + '.gl-pdf:not(.gl-pdf-thermal) .pdf-totals .pdf-highlight th,.gl-pdf:not(.gl-pdf-thermal) .pdf-totals .pdf-highlight td,.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-grand,.gl-pdf:not(.gl-pdf-thermal) .grand-total,.gl-pdf:not(.gl-pdf-thermal) .net-payable{font-size:' + totPtCss + '!important;font-weight:900!important;color:' + accent + '!important}'
-    + metaPtCss + custPtCss + thPtCss + tdPtCss + footPtCss + sigHideCss
+    + metaPtCss + custPtCss + thPtCss + tdPtCss + footPtCss + sigHideCss + wrapBillCss
     + borderCss
     + darkPrintCss
     + pageBreakCss;
@@ -726,7 +729,8 @@ window.glEnsurePrintFormatDesignerDraft = function (sampleTagArg = null, forceRe
       boldHeaders: true,
       topLine: true,
       bottomLine: true,
-      showSignature: true
+      showSignature: true,
+      wrapText: true
     }, curPdf.billDesign || {}, {
       docType: curPdf.billDesign?.docType || 'estimate',
       shopName: curPdf.shopName || goldleafContext?.shop_name || 'GOLDLEAF JEWELLERY',
@@ -968,6 +972,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<button type="button" class="gl-td-pill ' + (d.boldAll ? 'is-on' : '') + '" onclick="glTagDesignerPillToggle(\'boldAll\',this)"><b>B</b> Bold</button>'
     + '<button type="button" class="gl-td-pill ' + (d.italic ? 'is-on' : '') + '" onclick="glTagDesignerPillToggle(\'italic\',this)"><i>I</i></button>'
     + '<button type="button" class="gl-td-pill ' + (d.uppercase ? 'is-on' : '') + '" onclick="glTagDesignerPillToggle(\'uppercase\',this)">AA</button>'
+    + '<button type="button" id="glTdWrapStyleBtn" class="gl-td-pill ' + (d.wrapText ? 'is-on' : '') + '" onclick="glTagDesignerPillToggle(\'wrapText\',this)" title="Wrap long text onto 2 lines or keep strictly 1 line">' + (d.wrapText ? '↩ Wrap ON' : '━ 1-Line') + '</button>'
     + '</div>'
     + '</div>'
     + '<div class="gl-td-row-3">'
@@ -1122,6 +1127,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoAlignNeat(\'right\')" title="Auto-Align All Right">✨ R</button>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerSnapAboveProduct()" title="Place Tag Code directly above Product">📎 Tag↑</button>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerSelectAll()" title="Select All Fields">☑ All</button>'
+    + '<button type="button" id="glTdWrapQuickBtn" class="gl-td-pill ' + (d.wrapText ? 'is-on' : '') + '" onclick="glTagDesignerPillToggle(\'wrapText\',this)" title="Toggle Wrap Long Text vs Single Line">' + (d.wrapText ? '↩ Wrap' : '━ 1-Line') + '</button>'
     + '</div>'
     // Direct 1-Click QR Code Size Bar (always visible right below Live Preview!)
     + '<div class="gl-td-zoom-row" style="margin-top:4px;background:rgba(15,76,50,.06);border-color:rgba(15,76,50,.28)">'
@@ -1285,6 +1291,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<label class="gl-td-chk"><input type="checkbox" ' + (b.topLine ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'topLine\',this.checked)"><span>Top Accent Line</span></label>'
     + '<label class="gl-td-chk"><input type="checkbox" ' + (b.bottomLine ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'bottomLine\',this.checked)"><span>Bottom Accent Line</span></label>'
     + '<label class="gl-td-chk"><input type="checkbox" ' + (b.showSignature ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'showSignature\',this.checked)"><span>Signature Box</span></label>'
+    + '<label class="gl-td-chk"><input type="checkbox" id="glBdWrapChk" ' + (b.wrapText !== false ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'wrapText\',this.checked)"><span>↩ Wrap Long Text</span></label>'
     + '</div>'
     + '</div>'
     + '<div class="gl-td-card"><h4>2. Bill Columns, Header &amp; Footer Fields</h4>'
@@ -1312,15 +1319,17 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '</div>'
     + '<div id="glBdLiveInspector" style="margin-bottom:8px;padding:7px 9px;border-radius:9px;background:#fffdf4;border:1.5px solid #d4af37;font-size:11.3px">'
     + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:5px">'
-    + '<b id="glBdSelSectionLbl" style="color:#0f4c32">👆 Click any text in preview below to see &amp; edit its Font Size (pt)</b>'
+    + '<b id="glBdSelSectionLbl" style="color:#0f4c32">👆 Click any text below to see Font &amp; Size (pt)</b>'
+    + '<span id="glBdActiveFontBadge" style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:5px;background:#ecfdf5;color:#0f4c32;white-space:nowrap">Font: Arial</span>'
     + '<span id="glBdSelSizeInfo" style="font-size:10.6px;font-weight:800;color:#92400e"></span>'
     + '</div>'
     + '<div id="glBdPtBar" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:5px;padding:4px 7px;border-radius:7px;background:rgba(15,76,50,.07);border:1px solid rgba(15,76,50,.22)">'
-    + '<span style="font-size:10.5px;font-weight:800;color:#0f4c32;white-space:nowrap">🔤 Font Size (pt):</span>'
+    + '<span style="font-size:10.5px;font-weight:800;color:#0f4c32;white-space:nowrap">🔤 Font (pt):</span>'
     + '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeSecPt(-0.5)" title="Decrease selected text font size by 0.5 pt">−</button>'
-    + '<input id="glBdSecPtInput" data-gl-qr-attached="1" type="number" min="6" max="36" step="0.5" value="14" style="width:54px;min-height:24px;height:24px;padding:1px 4px;border-radius:6px;border:1.5px solid #0f4c32;font-size:11.2px;font-weight:800;text-align:center" oninput="glBillDesignerSetSecPt(this.value)">'
+    + '<input id="glBdSecPtInput" data-gl-qr-attached="1" type="number" min="6" max="36" step="0.5" value="14" style="width:52px;min-height:24px;height:24px;padding:1px 4px;border-radius:6px;border:1.5px solid #0f4c32;font-size:11.2px;font-weight:800;text-align:center" oninput="glBillDesignerSetSecPt(this.value)">'
     + '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeSecPt(0.5)" title="Increase selected text font size by 0.5 pt">+</button>'
     + '<button type="button" class="gl-td-pill" onclick="glBillDesignerResetSecPt()" title="Reset selected text back to auto font size">↺ Auto</button>'
+    + '<button type="button" id="glBdWrapPill" class="gl-td-pill ' + (b.wrapText !== false ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'wrapText\',' + (b.wrapText === false ? 'true' : 'false') + ')" title="Wrap long text onto multiple lines or keep strictly 1 line">' + (b.wrapText !== false ? '↩ Wrap' : '━ 1-Line') + '</button>'
     + '<span id="glBdSecPtReadout" style="font-size:10.2px;font-weight:800;color:#0f4c32;margin-left:auto;white-space:nowrap">14.0 pt</span>'
     + '</div>'
     + '<div id="glBdSelControls" class="gl-td-pills"></div>'
@@ -1804,6 +1813,12 @@ window.glTagDesignerPillToggle = function (key, btnEl) {
   d[key] = !d[key];
   window._glTagDesignerDraft = d;
   if (btnEl) btnEl.classList.toggle('is-on', !!d[key]);
+  if (key === 'wrapText') {
+    const b1 = document.getElementById('glTdWrapStyleBtn');
+    const b2 = document.getElementById('glTdWrapQuickBtn');
+    if (b1) { b1.classList.toggle('is-on', !!d.wrapText); b1.textContent = d.wrapText ? '↩ Wrap ON' : '━ 1-Line'; }
+    if (b2) { b2.classList.toggle('is-on', !!d.wrapText); b2.textContent = d.wrapText ? '↩ Wrap' : '━ 1-Line'; }
+  }
   window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerNudge = function (key, delta, markCustom) {
@@ -3096,12 +3111,15 @@ window.glBillInspectClickedText = function (ev) {
   if (!target || target.closest('button')) return;
   const cs = window.getComputedStyle ? window.getComputedStyle(target) : null;
   const px = cs ? parseFloat(cs.fontSize) : 13;
+  const fam = cs ? String(cs.fontFamily || 'Consolas').split(',')[0].replace(/['"]/g, '').trim() : 'Consolas';
   const pt = Math.max(6, Math.round(px * 0.75 * 2) / 2);
   const txt = String(target.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 26);
   const infoEl = document.getElementById('glBdSelSizeInfo');
   const ptRd = document.getElementById('glBdSecPtReadout');
-  if (infoEl && txt) infoEl.textContent = '"' + txt + '" · ' + pt.toFixed(1) + ' pt (' + Math.round(px) + 'px)';
-  if (ptRd) ptRd.textContent = pt.toFixed(1) + ' pt · ' + Math.round(px) + 'px';
+  const fBadge = document.getElementById('glBdActiveFontBadge');
+  if (fBadge) fBadge.textContent = 'Font: ' + fam;
+  if (infoEl && txt) infoEl.textContent = '"' + txt + '" · ' + pt.toFixed(1) + ' pt';
+  if (ptRd) ptRd.textContent = fam + ' · ' + pt.toFixed(1) + ' pt';
 };
 window.glBillDesignerNudgeScale = function (key, delta, minV, maxV) {
   const b = window._glBillDesignerDraft || {};
@@ -3228,7 +3246,8 @@ window.glBillDesignerRenderPreview = function () {
     const ctrlEl = document.getElementById('glBdSelControls');
     const optAPt = Number((10 * sc).toFixed(1));
     const ptIn = document.getElementById('glBdSecPtInput'); if (ptIn && document.activeElement !== ptIn) ptIn.value = optAPt;
-    const ptRd = document.getElementById('glBdSecPtReadout'); if (ptRd) ptRd.textContent = optAPt.toFixed(1) + ' pt (Option A)';
+    const ptRd = document.getElementById('glBdSecPtReadout'); if (ptRd) ptRd.textContent = 'Consolas · ' + optAPt.toFixed(1) + ' pt';
+    const fBadge = document.getElementById('glBdActiveFontBadge'); if (fBadge) fBadge.textContent = 'Font: Consolas (Mono)';
     if (lblEl && infoEl && ctrlEl) {
       lblEl.textContent = '🔒 Locked Option A · Tap any text below to inspect exact pt size';
       infoEl.textContent = dimText + ' · Base ' + optAPt.toFixed(1) + 'pt (' + Math.round(sc * 100) + '%) · Ink ' + bdDark + '/15';
@@ -3272,8 +3291,19 @@ window.glBillDesignerRenderPreview = function () {
   const footPt = window.glBillGetSecPt(b, 'footer');
   const activeSecMeta = window._GL_BD_SEC_META[sel];
   const activeSecPt = window.glBillGetSecPt(b, sel);
+  const activeFamShort = String(b.fontFamily || 'Arial').split(',')[0].replace(/['"]/g, '').trim();
   const ptIn = document.getElementById('glBdSecPtInput'); if (ptIn && document.activeElement !== ptIn) ptIn.value = activeSecPt;
-  const ptRd = document.getElementById('glBdSecPtReadout'); if (ptRd) ptRd.textContent = activeSecPt.toFixed(1) + ' pt (' + Math.round(activeSecPt * 1.333) + 'px)';
+  const ptRd = document.getElementById('glBdSecPtReadout'); if (ptRd) ptRd.textContent = activeFamShort + ' · ' + activeSecPt.toFixed(1) + ' pt';
+  const fBadge = document.getElementById('glBdActiveFontBadge'); if (fBadge) fBadge.textContent = 'Font: ' + activeFamShort;
+  const wrapOn = b.wrapText !== false;
+  const wrapPill = document.getElementById('glBdWrapPill');
+  if (wrapPill) {
+    wrapPill.classList.toggle('is-on', wrapOn);
+    wrapPill.textContent = wrapOn ? '↩ Wrap' : '━ 1-Line';
+    wrapPill.setAttribute('onclick', 'glBillDesignerUpdate(\'wrapText\',' + (!wrapOn) + ')');
+  }
+  const wrapChk = document.getElementById('glBdWrapChk'); if (wrapChk) wrapChk.checked = wrapOn;
+  const cellWrapCss = wrapOn ? 'white-space:normal;word-break:break-word;' : 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
   const secRing = (k) => sel === k
     ? 'outline:2px dashed #d97706;outline-offset:1px;background:rgba(254,243,199,.38);cursor:pointer;border-radius:4px;'
     : 'cursor:pointer;border-radius:4px;';
@@ -3334,9 +3364,9 @@ window.glBillDesignerRenderPreview = function () {
     + ((b.showEstCustomerName || b.showEstCustomerPhone) ? '<div onclick="event.stopPropagation();glBillDesignerSelectSection(\'customer\')" title="Click to inspect & edit Customer Font Size (' + custPt.toFixed(1) + 'pt)" style="' + secRing('customer') + 'padding:2px 3px;font-size:' + custPt.toFixed(1) + 'pt;margin-bottom:6px;color:#334155">' + (b.showEstCustomerName ? '<b>Customer:</b> Ramesh Kumar ' : '') + (b.showEstCustomerPhone ? '· 98765 43210' : '') + '</div>' : '')
     + '<div style="padding:2px;margin-bottom:7px;overflow-x:auto;max-width:100%">'
     + '<table style="width:100%;table-layout:auto;border-collapse:collapse"><thead onclick="event.stopPropagation();glBillDesignerSelectSection(\'tableHead\')" title="Click to inspect & edit Table Header Font Size (' + thPt.toFixed(1) + 'pt)" style="' + secRing('tableHead') + 'font-size:' + thPt.toFixed(1) + 'pt"><tr>'
-    + cols.map(c => '<th style="padding:2px 3px;text-align:left;white-space:nowrap;' + thBorder + ';color:' + accent + ';font-size:' + thPt.toFixed(1) + 'pt">' + c + '</th>').join('')
+    + cols.map(c => '<th style="padding:2px 3px;text-align:left;' + cellWrapCss + thBorder + ';color:' + accent + ';font-size:' + thPt.toFixed(1) + 'pt">' + c + '</th>').join('')
     + '</tr></thead><tbody onclick="event.stopPropagation();glBillDesignerSelectSection(\'tableBody\')" title="Click to inspect & edit Table Body Font Size (' + tdPt.toFixed(1) + 'pt)" style="' + secRing('tableBody') + 'font-size:' + tdPt.toFixed(1) + 'pt"><tr>'
-    + vals.map(v => '<td style="padding:3px;word-break:break-word;' + tdBorder + ';font-size:' + tdPt.toFixed(1) + 'pt">' + v + '</td>').join('')
+    + vals.map(v => '<td style="padding:3px;' + cellWrapCss + tdBorder + ';font-size:' + tdPt.toFixed(1) + 'pt">' + v + '</td>').join('')
     + '</tr></tbody></table></div>'
     + '<div onclick="event.stopPropagation();glBillDesignerSelectSection(\'total\')" title="Click to inspect & edit Grand Total Font Size (' + totPt.toFixed(1) + 'pt)" style="' + secRing('total') + 'padding:2px;margin-bottom:6px">'
     + (b.showExchange ? '<div style="font-size:' + Math.max(7, tdPt - 0.5).toFixed(1) + 'pt;color:#475569;margin-bottom:4px">Old Gold Exchange Deduction: − ₹12,000</div>' : '')
@@ -3392,6 +3422,7 @@ window.glBillDesignerSaveCloud = function () {
       topLine: !!b.topLine,
       bottomLine: !!b.bottomLine,
       showSignature: !!b.showSignature,
+      wrapText: b.wrapText !== false,
       headerPt: Number(b.headerPt) > 0 ? Number(b.headerPt) : undefined,
       metaPt: Number(b.metaPt) > 0 ? Number(b.metaPt) : undefined,
       customerPt: Number(b.customerPt) > 0 ? Number(b.customerPt) : undefined,
