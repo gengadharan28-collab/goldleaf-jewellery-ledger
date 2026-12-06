@@ -286,6 +286,11 @@
     const headSz = (cfg.headingSizePx * scale).toFixed(2) + 'px';
     const numVar = cfg.tabularNums ? 'tabular-nums' : 'normal';
     const accentText = hexLuminance(cfg.accentColor) > 0.58 ? '#0b1912' : '#ffffff';
+    const sideDark = hexLuminance(cfg.sidebarBg) < 0.34;
+    const sideInk = sideDark ? '#f4f0e6' : cfg.valueColor;
+    const sideMuted = sideDark ? '#e0b95b' : cfg.labelColor;
+    const sideHover = sideDark ? blendHex(cfg.sidebarBg, '#ffffff', 0.12) : blendHex(cfg.sidebarBg, cfg.accentColor, 0.11);
+    const sideActive = sideDark ? blendHex(cfg.sidebarBg, '#ffffff', 0.18) : blendHex(cfg.sidebarBg, cfg.accentColor, 0.16);
     const softDerived = blendHex(cfg.pageBg, cfg.cardBg, 0.35);
 
     root.style.setProperty('--gl-ui-font', fontObj.stack);
@@ -330,11 +335,31 @@
         background: ${cfg.pageBg} !important;
         color: ${cfg.valueColor} !important;
       }
-      html body[data-erp] .side {
+      html body[data-erp][data-erp] .side.side {
         background: ${cfg.sidebarBg} !important;
         border-right: 1px solid ${cfg.borderColor} !important;
+        color: ${sideInk} !important;
       }
-      html body[data-erp] #erpWorkbar.erp-workbar {
+      html body[data-erp][data-erp] .side.side .brand,
+      html body[data-erp][data-erp] .side.side .erp-brand-name,
+      html body[data-erp][data-erp] .side.side .nav > button:not(.more-button) {
+        color: ${sideInk} !important;
+      }
+      html body[data-erp][data-erp] .side.side .brand small,
+      html body[data-erp][data-erp] .side.side .erp-side-caption,
+      html body[data-erp][data-erp] .side.side .nav-icon {
+        color: ${sideMuted} !important;
+      }
+      html body[data-erp][data-erp] .side.side .nav > button:hover {
+        background: ${sideHover} !important;
+        color: ${sideInk} !important;
+      }
+      html body[data-erp][data-erp] .side.side .nav > button.active {
+        background: ${sideActive} !important;
+        color: ${sideInk} !important;
+        box-shadow: inset 3.5px 0 0 ${cfg.accentColor} !important;
+      }
+      html body[data-erp][data-erp] #erpWorkbar#erpWorkbar.erp-workbar {
         background: ${cfg.topbarBg} !important;
         border-bottom: 1px solid ${cfg.borderColor} !important;
       }
@@ -481,7 +506,9 @@
       + '.gl-ths-cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:9px}'
       + '.gl-ths-citem{display:flex;flex-direction:column;gap:4px;padding:7px 9px;border-radius:8px;background:var(--white,#fff);border:1px solid var(--line,#e4ded0)}'
       + '.gl-ths-cpair{display:flex;align-items:center;gap:6px}'
-      + '.gl-ths-cpair input[type="color"]{width:34px;min-width:34px;height:30px;min-height:30px;padding:1px;border-radius:6px;border:1px solid var(--line,#d5d0c5);cursor:pointer;background:transparent}'
+      + '.gl-ths-cpair input[type="color"]{width:36px!important;min-width:36px!important;height:30px!important;min-height:30px!important;padding:2px!important;border-radius:6px!important;border:1px solid var(--line,#c8c0b0)!important;cursor:pointer!important;background:#fff!important}'
+      + '.gl-ths-cpair input[type="color"]::-webkit-color-swatch-wrapper{padding:0!important}'
+      + '.gl-ths-cpair input[type="color"]::-webkit-color-swatch{border:0!important;border-radius:4px!important}'
       + '.gl-ths-cpair input[type="text"]{flex:1;min-width:0;height:30px;min-height:30px;padding:3px 7px;font-family:Consolas,monospace;font-size:12.5px;font-weight:600}'
       + '</style>'
 
