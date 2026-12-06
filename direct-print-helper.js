@@ -349,8 +349,8 @@
   }
   const TAG_LABEL_PRESETS = [
     { id: '50x25', label: '50 × 25 mm · Single (1/row · 58mm roll)', w: 50, h: 25, layout: 'standard', columns: 1, colGap: 2, rollW: 58, rotateEachTag90: false },
-    { id: '50x25_2up_58', label: '50 × 25 mm · 2 Tags Sideways 90° (2/row · 58mm roll)', w: 50, h: 25, layout: 'standard', columns: 2, colGap: 2, rollW: 58, rotateEachTag90: true },
-    { id: '25x50_2up', label: '25 × 50 mm · 2 Tags Vertical Upright (2/row · 58mm roll)', w: 25, h: 50, layout: 'standard', columns: 2, colGap: 2, rollW: 58, rotateEachTag90: false },
+    { id: '50x25_2up_58', label: '50×25 mm · 2 Tags ↻90° (2/row · 58mm)', w: 50, h: 25, layout: 'standard', columns: 2, colGap: 2, rollW: 58, rotateEachTag90: true },
+    { id: '25x50_2up', label: '25×50 mm · 2 Tags Vertical (2/row · 58mm)', w: 25, h: 50, layout: 'standard', columns: 2, colGap: 2, rollW: 58, rotateEachTag90: false },
     { id: '25x50', label: '25 × 50 mm · Vertical Single (1/row · 58mm roll)', w: 25, h: 50, layout: 'standard', columns: 1, colGap: 2, rollW: 58, rotateEachTag90: false },
     { id: '25x15_2up', label: '25 × 15 mm · Double Side-by-Side (2/row · 58mm roll)', w: 25, h: 15, layout: 'standard', columns: 2, colGap: 2, rollW: 58 },
     { id: '22x12_2up', label: '22 × 12 mm · Double Side-by-Side (2/row · 58mm roll)', w: 22, h: 12, layout: 'standard', columns: 2, colGap: 2, rollW: 58 },

@@ -1,4 +1,4 @@
-const CACHE = 'goldleaf-shell-v2593';
+const CACHE = 'goldleaf-shell-v2594';
 const CORE_SHELL = [
   './',
   './index.html',
@@ -15,8 +15,8 @@ const CORE_SHELL = [
   './gl-autocomplete.js?v=2.38.40',
   './app-v2.js?v=2.38.11&delpay=1&sr=1',
   './admin-panel.js?v=2.38.42&cloudfix=8&loanaccess=6&customerapp=3',
-  './pdf-templates-v21281.js?v=70&mono=27&notable=1&dark=1&sharedlayout=1&download=1&voucherLayer=1',
-  './direct-print-helper.js?v=2.38.43&crisp=13&native544=1',
+  './pdf-templates-v21281.js?v=71&mono=27&notable=1&dark=1&sharedlayout=1&download=1&voucherLayer=1',
+  './direct-print-helper.js?v=2.38.43a&crisp=13&native544=1',
   './erp-ui.js?v=2.38.41&clean=9&tamil=5',
   './retail-sales.js?v=2.38.29&termsfilter=1&srfull=4&customersearch=1&cashchange=1',
   './retail-purchases.js?v=2.38.11&rcmhistory=1&payment=38',

@@ -1336,7 +1336,7 @@ window.glBuildPrintFormatDesignerPageHtml = function () {
     + '@media(max-width:520px){.gl-td-row,.gl-td-row-3{grid-template-columns:1fr 1fr}}'
     + '.gl-td-f{display:flex;flex-direction:column;gap:2px;font-size:10px;font-weight:750;color:var(--muted,#5c6962);min-width:0;max-width:100%}'
     + '.gl-td-f > span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}'
-    + '.gl-td-f input:not([type="range"]):not([type="color"]),.gl-td-f select{min-height:27px;height:27px;padding:2px 6px;border-radius:7px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:11px;width:100%;min-width:0;max-width:100%}'
+    + '.gl-td-f input:not([type="range"]):not([type="color"]),.gl-td-f select{min-height:27px;height:27px;padding:2px 6px;border-radius:7px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:11px;width:100%;min-width:0;max-width:100%;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}'
     + 'html[data-theme="dark"] .gl-td-f input:not([type="range"]):not([type="color"]),html[data-theme="dark"] .gl-td-f select{background:#0f1814;color:#eef5f0;border-color:#34463d}'
     + '.gl-td-nudge{display:flex;gap:2px;align-items:center;min-width:0;max-width:100%}.gl-td-nudge button{min-height:27px;height:27px;width:22px;padding:0;border-radius:6px;font-weight:800;font-size:11px;flex:0 0 22px}.gl-td-nudge input{flex:1 1 0;min-width:0;width:0;text-align:center;padding:2px!important}'
     + '.gl-td-pills{display:flex;flex-wrap:wrap;gap:3.5px;min-width:0;max-width:100%}'
