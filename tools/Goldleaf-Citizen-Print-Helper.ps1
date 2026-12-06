@@ -602,10 +602,47 @@ public static class GoldleafExactReceiptPrinter {
       writer.Write(document.DocumentPaginator,ticket);
     }
   }
+  public static void PrintLabelPng(string printer, byte[] png, double widthMm, double heightMm) {
+    const double dipPerMm=96.0/25.4;
+    double safeW = Math.Max(15.0, Math.Min(110.0, widthMm > 0 ? widthMm : 50.0));
+    BitmapImage bitmap=new BitmapImage();
+    using(var stream=new MemoryStream(png)) {
+      bitmap.BeginInit();
+      bitmap.CacheOption=BitmapCacheOption.OnLoad;
+      bitmap.StreamSource=stream;
+      bitmap.EndInit();
+      bitmap.Freeze();
+    }
+    double paperWidth=safeW*dipPerMm;
+    double calcH = heightMm > 0 ? (heightMm*dipPerMm) : Math.Max(1, bitmap.PixelHeight*(paperWidth/Math.Max(1, bitmap.PixelWidth)));
+    double paperHeight=Math.Max(10.0*dipPerMm, calcH);
+    FixedPage page=new FixedPage { Width=paperWidth, Height=paperHeight };
+    Image image=new Image { Source=bitmap, Width=paperWidth, Height=paperHeight, Stretch=System.Windows.Media.Stretch.Uniform };
+    System.Windows.Media.RenderOptions.SetBitmapScalingMode(image, System.Windows.Media.BitmapScalingMode.NearestNeighbor);
+    FixedPage.SetLeft(image,0);
+    FixedPage.SetTop(image,0);
+    page.Children.Add(image);
+    page.Measure(new Size(paperWidth,paperHeight));
+    page.Arrange(new Rect(new Point(),new Size(paperWidth,paperHeight)));
+    page.UpdateLayout();
+    PageContent content=new PageContent();
+    ((IAddChild)content).AddChild(page);
+    FixedDocument document=new FixedDocument();
+    document.DocumentPaginator.PageSize=new Size(paperWidth,paperHeight);
+    document.Pages.Add(content);
+    using(LocalPrintServer server=new LocalPrintServer())
+    using(PrintQueue queue=server.GetPrintQueue(printer)) {
+      PrintTicket ticket=queue.DefaultPrintTicket.Clone();
+      ticket.PageMediaSize=new PageMediaSize(paperWidth,paperHeight);
+      ticket.PageOrientation=PageOrientation.Portrait;
+      XpsDocumentWriter writer=PrintQueue.CreateXpsDocumentWriter(queue);
+      writer.Write(document.DocumentPaginator,ticket);
+    }
+  }
 }
 "@ -ReferencedAssemblies $xpsRefs
 
-$script:HelperVersion = '2.38.48'
+$script:HelperVersion = '2.38.49'
 
 # Direct Hardware Windows Fingerprint Sensor Bridge (winbio.dll — WinBioIdentify + Foreground Focus Pill)
 # Windows Biometric Framework (WbioSrvc) only delivers fingerprint frames to the process that owns the foreground window.
@@ -1435,9 +1472,17 @@ function Print-Receipt($Payload){
     }
   }
 
-  # Route 2: Windows Installed Thermal Printer (Citizen Driver or Universal XPS)
+  # Route 2: Windows Installed Thermal / Label Printer (Exact Label XPS, Citizen Driver, or Universal Receipt XPS)
+  $isLabel = [bool]$Payload.isLabel
   $ms=New-Object IO.MemoryStream(,$raw);$image=[Drawing.Image]::FromStream($ms)
   try{
+    if($isLabel){
+      $lblW = if($Payload.widthMm){ [double]$Payload.widthMm } else { 50.0 }
+      $lblH = if($Payload.heightMm){ [double]$Payload.heightMm } else { 25.0 }
+      [GoldleafExactReceiptPrinter]::PrintLabelPng($printer,$raw,$lblW,$lblH)
+      $health = Get-PrinterHealth $printer
+      return @{ok=$true;printer=$printer;width="${lblW}mm";height="${lblH}mm";mode='Exact Label XPS';offline=$health.offline;jobCount=$health.jobCount;warning=$health.warning}
+    }
     $useCitizenForm = ($widthMm -ne 58) -and ($driverProfile -ne 'universal-thermal') -and (Test-CitizenForm $printer)
     if($useCitizenForm){
       [GoldleafDriverPrinter]::PrintPng($printer,$raw)

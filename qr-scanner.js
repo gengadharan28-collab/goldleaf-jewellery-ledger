@@ -23,17 +23,17 @@
       const raw = JSON.parse(localStorage.getItem(CAM_PREF_KEY) || '{}') || {};
       return {
         deviceId: String(raw.deviceId || ''),
-        zoom: clamp(Number(raw.zoom) || 2.0, 1.0, 4.5)
+        zoom: clamp(Number(raw.zoom) || 1.5, 1.0, 4.5)
       };
     } catch (_) {
-      return { deviceId: '', zoom: 2.0 };
+      return { deviceId: '', zoom: 1.5 };
     }
   }
   function setScannerPref(patch){
     const cur = getScannerPref();
     const next = {
       deviceId: patch && patch.deviceId !== undefined ? String(patch.deviceId || '') : cur.deviceId,
-      zoom: patch && patch.zoom !== undefined ? clamp(Number(patch.zoom) || 2.0, 1.0, 4.5) : cur.zoom
+      zoom: patch && patch.zoom !== undefined ? clamp(Number(patch.zoom) || 1.5, 1.0, 4.5) : cur.zoom
     };
     try { localStorage.setItem(CAM_PREF_KEY, JSON.stringify(next)); } catch (_) {}
     if (!next.deviceId) {
@@ -166,43 +166,60 @@
   let hwZoomSupported = false;
   let rafId = null;
   let wasmLoopTimer = null;
+  let distGuideTimer = null;
+  let afPulseTimeout = null;
   let scanResolved = false;
   let openToken = 0;
 
   let roiCanvas = null;
   let roiCtx = null;
+  let wideCanvas = null;
+  let wideCtx = null;
   let wasmCanvas = null;
   let wasmCtx = null;
+  let sharpCanvas = null;
+  let sharpCtx = null;
 
   const WASM_FORMATS = ['QRCode', 'Code128', 'Code39', 'EAN-13', 'EAN-8', 'UPC-A', 'DataMatrix', 'MicroQRCode'];
 
   /**
    * Load & pre-warm ZXing-C++ WebAssembly (same class of native C++ speed as Google Pay ML Kit — ~8ms/frame!).
    * Works everywhere including Android WebView, iOS Safari, Firefox, and Chrome offline via Service Worker.
+   * CRITICAL: fireImmediately: true is required by zxing-wasm v2.2.1 so prepareZXingModule returns a Promise!
    */
   function ensureWasmEngineLoaded(){
     if (wasmReady && window.ZXingWASM) return Promise.resolve(true);
     if (wasmLoadPromise) return wasmLoadPromise;
     wasmLoadPromise = new Promise(resolve => {
+      const fail = () => {
+        wasmLoadPromise = null;
+        resolve(false);
+      };
       const initMod = () => {
         if (!window.ZXingWASM || typeof window.ZXingWASM.prepareZXingModule !== 'function') {
-          resolve(false);
+          fail();
           return;
         }
-        window.ZXingWASM.prepareZXingModule({
-          overrides: {
-            locateFile: (path) => path.endsWith('.wasm') ? './vendor/zxing-wasm/zxing_reader.wasm?v=2.2.1' : path
-          }
-        }).then(() => {
-          wasmReady = true;
-          resolve(true);
-        }).catch(() => resolve(false));
+        try {
+          const p = window.ZXingWASM.prepareZXingModule({
+            overrides: {
+              locateFile: (path) => path.endsWith('.wasm') ? './vendor/zxing-wasm/zxing_reader.wasm?v=2.2.1' : path
+            },
+            fireImmediately: true
+          });
+          Promise.resolve(p).then(() => {
+            wasmReady = true;
+            resolve(true);
+          }).catch(fail);
+        } catch (_) {
+          fail();
+        }
       };
       if (window.ZXingWASM) { initMod(); return; }
       const existing = document.querySelector('script[data-goldleaf-zxing-wasm]');
       if (existing) {
         existing.addEventListener('load', initMod, { once: true });
-        existing.addEventListener('error', () => resolve(false), { once: true });
+        existing.addEventListener('error', fail, { once: true });
         return;
       }
       const script = document.createElement('script');
@@ -210,7 +227,7 @@
       script.async = true;
       script.dataset.goldleafZxingWasm = '1';
       script.onload = initMod;
-      script.onerror = () => resolve(false);
+      script.onerror = fail;
       document.head.appendChild(script);
     });
     return wasmLoadPromise;
@@ -223,11 +240,23 @@
       roiCanvas.height = 480;
       roiCtx = roiCanvas.getContext('2d', { willReadFrequently: true, alpha: false });
     }
+    if (!wideCanvas) {
+      wideCanvas = document.createElement('canvas');
+      wideCanvas.width = 640;
+      wideCanvas.height = 280;
+      wideCtx = wideCanvas.getContext('2d', { willReadFrequently: true, alpha: false });
+    }
     if (!wasmCanvas) {
       wasmCanvas = document.createElement('canvas');
-      wasmCanvas.width = 480;
+      wasmCanvas.width = 640;
       wasmCanvas.height = 480;
       wasmCtx = wasmCanvas.getContext('2d', { willReadFrequently: true, alpha: false });
+    }
+    if (!sharpCanvas) {
+      sharpCanvas = document.createElement('canvas');
+      sharpCanvas.width = 160;
+      sharpCanvas.height = 160;
+      sharpCtx = sharpCanvas.getContext('2d', { willReadFrequently: true, alpha: false });
     }
     // Tier 1: Chrome / Android Native BarcodeDetector (Google's exact Barhopper / ML Kit C++ engine!)
     if (!nativeDetector && 'BarcodeDetector' in window) {
@@ -298,9 +327,17 @@
       + '      </div>'
       + '    </header>'
       + '    <div class="gl-gpay-center-stage" id="glQrViewport">'
+      + '      <div class="gl-qr-dist-hud" id="glQrDistHud" aria-live="polite">'
+      + '        <div class="gl-qr-dist-row"><span id="glQrDistText">📏 Hold phone ~4 in away from QR</span></div>'
+      + '        <div class="gl-qr-dist-bar">'
+      + '          <span>Close</span>'
+      + '          <div class="gl-qr-dist-track"><div class="gl-qr-dist-ok"></div><div class="gl-qr-dist-dot" id="glQrDistDot"></div></div>'
+      + '          <span>Far</span>'
+      + '        </div>'
+      + '      </div>'
       + '      <div class="gl-gpay-status-chip" id="glQrStatusPill">'
       + '        <span class="gl-gpay-status-dot"></span>'
-      + '        <span id="glQrStatusText">Point at tag QR code</span>'
+      + '        <span id="glQrStatusText">Point at tag QR or barcode</span>'
       + '      </div>'
       + '      <div class="gl-gpay-cutout" id="glQrReticle">'
       + '        <span class="gl-gpay-corner c-blue"></span>'
@@ -311,9 +348,9 @@
       + '      <div class="gl-qr-focus-ring" id="glQrFocusRing" style="display:none"></div>'
       + '      <div class="gl-gpay-zoom-bar" role="group" aria-label="Zoom">'
       + '        <button type="button" class="gl-qr-zpill" data-zoom="1">1x</button>'
+      + '        <button type="button" class="gl-qr-zpill" data-zoom="1.5">1.5x</button>'
       + '        <button type="button" class="gl-qr-zpill" data-zoom="2">2x</button>'
-      + '        <button type="button" class="gl-qr-zpill" data-zoom="2.5">2.5x</button>'
-      + '        <button type="button" class="gl-qr-zpill" data-zoom="3.5">3.5x</button>'
+      + '        <button type="button" class="gl-qr-zpill" data-zoom="3">3x</button>'
       + '      </div>'
       + '      <button type="button" class="gl-gpay-gallery-btn" id="glQrUploadBtn">'
       + '        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" ry="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>'
@@ -349,7 +386,11 @@
       stopEngines();
 
       const reticle = document.getElementById('glQrReticle');
-      if (reticle) reticle.classList.add('is-locked');
+      if (reticle) {
+        reticle.classList.remove('is-optimal');
+        reticle.classList.add('is-locked');
+      }
+      updateDistanceHud('✅ Captured! Reading tag…', 50, 'ok');
       updateStatus('✓ ' + clean, true);
       playScanBeep();
 
@@ -370,6 +411,47 @@
     const pill = document.getElementById('glQrStatusPill');
     if (el) el.textContent = text;
     if (pill) pill.classList.toggle('is-locked', !!locked);
+  }
+
+  function updateDistanceHud(text, dotPct, state){
+    const hud = document.getElementById('glQrDistHud');
+    const txt = document.getElementById('glQrDistText');
+    const dot = document.getElementById('glQrDistDot');
+    const reticle = document.getElementById('glQrReticle');
+    if (txt && text) txt.textContent = text;
+    if (dot && typeof dotPct === 'number') dot.style.left = clamp(dotPct, 6, 94) + '%';
+    if (hud) {
+      hud.classList.toggle('is-ok', state === 'ok');
+      hud.classList.toggle('is-warn', state === 'warn');
+    }
+    if (reticle && !scanResolved) {
+      reticle.classList.toggle('is-optimal', state === 'ok');
+    }
+  }
+
+  function triggerAutofocusPulse(normX, normY){
+    if (!activeVideoTrack || typeof activeVideoTrack.applyConstraints !== 'function') return;
+    try {
+      const caps = activeVideoTrack.getCapabilities ? (activeVideoTrack.getCapabilities() || {}) : {};
+      const modes = Array.isArray(caps.focusMode) ? caps.focusMode : [];
+      const adv = [];
+      if (typeof normX === 'number' && typeof normY === 'number' && caps.pointsOfInterest) {
+        adv.push({ pointsOfInterest: [{ x: clamp(normX, 0.05, 0.95), y: clamp(normY, 0.05, 0.95) }] });
+      }
+      if (modes.includes('single-shot')) {
+        adv.push({ focusMode: 'single-shot' });
+        activeVideoTrack.applyConstraints({ advanced: adv }).catch(function(){});
+        if (afPulseTimeout) clearTimeout(afPulseTimeout);
+        afPulseTimeout = setTimeout(function(){
+          if (activeVideoTrack && !scanResolved && modes.includes('continuous')) {
+            try { activeVideoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function(){}); } catch (_) {}
+          }
+        }, 360);
+      } else if (!modes.length || modes.includes('continuous')) {
+        adv.push({ focusMode: 'continuous' });
+        activeVideoTrack.applyConstraints({ advanced: adv }).catch(function(){});
+      }
+    } catch (_) {}
   }
 
   function applyScannerZoom(zoomLevel, persistVisualOnly){
@@ -473,11 +555,9 @@
           clearTimeout(ring._t);
           ring._t = setTimeout(function(){ ring.style.display = 'none'; }, 600);
         }
-        if (activeVideoTrack) {
-          try {
-            activeVideoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function(){});
-          } catch (_) {}
-        }
+        const normX = clamp((e.clientX - rect.left) / Math.max(1, rect.width), 0.05, 0.95);
+        const normY = clamp((e.clientY - rect.top) / Math.max(1, rect.height), 0.05, 0.95);
+        triggerAutofocusPulse(normX, normY);
       });
     }
   }
@@ -631,21 +711,214 @@
       } catch (_) {}
     }
 
-    // Apply ONE steady optimal zoom (2.0x default — ideal focal sweet-spot for tiny 6-10mm jewellery tag QRs without autofocus hunting!)
-    const steadyZoom = pref.zoom || (hwZoomSupported ? Math.min(2.0, hwZoomMax) : 2.0);
+    // Apply ONE steady optimal zoom (1.5x default — keeps small jewellery tag QRs inside minimum focal range without blur!)
+    const steadyZoom = pref.zoom || (hwZoomSupported ? Math.min(1.5, hwZoomMax) : 1.5);
     applyScannerZoom(steadyZoom, false);
-    updateStatus('Ready • Show small tag QR', false);
+    updateDistanceHud('📏 Hold phone ~4 in away from QR', 50, 'neutral');
+    updateStatus('Ready • Center QR or barcode', false);
 
     startInstantDecodeLoop(video, myToken, onSuccess);
   }
 
   /**
-   * 60fps Zero-Lag Hardware BarcodeDetector (Google Barhopper) + Ultra-Micro Tag ROI C++ WASM Loop
-   * Engineered specifically for tiny 6mm–10mm thermal jewellery tag QRs AND standard barcodes!
+   * Fast grayscale contrast stretch in-place on ImageData (cuts through shiny gold/silver glare & faint thermal prints!)
+   */
+  function enhanceContrastImageData(imgData){
+    const d = imgData.data;
+    let minL = 255, maxL = 0;
+    for (let i = 0; i < d.length; i += 16) {
+      const l = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+      if (l < minL) minL = l;
+      if (l > maxL) maxL = l;
+    }
+    const span = maxL - minL;
+    if (span < 18 || (minL < 22 && maxL > 235)) return imgData;
+    const scale = 255 / Math.max(18, span);
+    for (let i = 0; i < d.length; i += 4) {
+      const l = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+      let v = Math.round((l - minL) * scale);
+      if (v < 0) v = 0;
+      else if (v > 255) v = 255;
+      d[i] = v;
+      d[i + 1] = v;
+      d[i + 2] = v;
+    }
+    return imgData;
+  }
+
+  /**
+   * Live Real-Time Camera Distance & Focus Guidance Analyzer (~140ms, <1ms CPU)
+   * Uses hardware focusDistance (when supported) + optical Laplacian sharpness, edge density, contrast & brightness
+   * so as the user moves the phone back/closer, the inch guidance dynamically counts down to "OK / Perfect distance"!
+   */
+  function startDistanceGuidanceLoop(videoEl, myToken){
+    if (distGuideTimer) {
+      clearInterval(distGuideTimer);
+      distGuideTimer = null;
+    }
+    let emaSharp = 0;
+    let emaEdge = 0;
+    let peakSharp = 26;
+    let blurryTicks = 0;
+    let startedAt = Date.now();
+    const gray = new Uint8Array(160 * 160);
+
+    distGuideTimer = setInterval(function(){
+      if (scanResolved || myToken !== openToken) return;
+      if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth || !sharpCtx) return;
+
+      try {
+        const vw = videoEl.videoWidth;
+        const vh = videoEl.videoHeight;
+        const side = clamp(Math.floor(Math.min(vw, vh) * 0.48), 80, Math.min(vw, vh));
+        const sx = Math.floor((vw - side) * 0.5);
+        const sy = Math.floor((vh - side) * 0.5);
+        sharpCtx.drawImage(videoEl, sx, sy, side, side, 0, 0, 160, 160);
+        const px = sharpCtx.getImageData(0, 0, 160, 160).data;
+
+        let sumL = 0;
+        let minL = 255;
+        let maxL = 0;
+        for (let i = 0, p = 0; i < 25600; i++, p += 4) {
+          const l = (px[p] * 77 + px[p + 1] * 150 + px[p + 2] * 29) >> 8;
+          gray[i] = l;
+          sumL += l;
+          if (l < minL) minL = l;
+          if (l > maxL) maxL = l;
+        }
+        const meanLuma = sumL / 25600;
+        const contrastSpan = maxL - minL;
+
+        // 4-neighbor Laplacian sharpness & high-contrast edge density on inner 156x156 region (stride 2 -> ~6000 ops = <0.6ms!)
+        let lapSum = 0;
+        let strongEdges = 0;
+        let samples = 0;
+        for (let y = 2; y < 158; y += 2) {
+          const row = y * 160;
+          for (let x = 2; x < 158; x += 2) {
+            const idx = row + x;
+            const c = gray[idx];
+            const lap = Math.abs(4 * c - gray[idx - 1] - gray[idx + 1] - gray[idx - 160] - gray[idx + 160]);
+            lapSum += lap;
+            if (lap > 36) strongEdges++;
+            samples++;
+          }
+        }
+        const rawSharp = lapSum / Math.max(1, samples);
+        const rawEdgeFrac = strongEdges / Math.max(1, samples);
+
+        emaSharp = emaSharp === 0 ? rawSharp : (emaSharp * 0.55 + rawSharp * 0.45);
+        emaEdge = emaEdge === 0 ? rawEdgeFrac : (emaEdge * 0.55 + rawEdgeFrac * 0.45);
+        if (emaSharp > peakSharp) peakSharp = Math.min(68, emaSharp);
+
+        // Give camera 650ms warm-up on initial open so user sees initial distance intimation clearly
+        if (Date.now() - startedAt < 650) {
+          const initIn = currentZoom >= 2.4 ? '5–6 in' : (currentZoom >= 1.8 ? '4–5 in' : '3.5–4.5 in');
+          updateDistanceHud('📏 Hold phone ~' + initIn + ' away from QR', 50, 'neutral');
+          return;
+        }
+
+        // Low-light detection
+        if (meanLuma < 46) {
+          updateDistanceHud('💡 Too dark • Tap Flashlight & hold ~4 in away', 50, 'warn');
+          return;
+        }
+
+        // Check if hardware lens focusDistance (in meters) is exposed by device
+        let hwInches = 0;
+        try {
+          const st = activeVideoTrack?.getSettings?.();
+          if (st && typeof st.focusDistance === 'number' && st.focusDistance > 0.02 && st.focusDistance < 2.0) {
+            hwInches = st.focusDistance * 39.3701;
+          }
+        } catch (_) {}
+
+        // Ideal distance scales gently with current zoom (1x -> ~3.5in, 1.5x -> ~4.5in, 2x -> ~5.5in, 3x -> ~7in)
+        const idealIn = clamp(2.5 + currentZoom * 1.35, 3.5, 7.5);
+        const idealMin = idealIn - 1.0;
+        const idealMax = idealIn + 1.5;
+
+        // If blank/uniform surface (no QR/tag inside box yet)
+        if (contrastSpan < 34) {
+          blurryTicks = 0;
+          updateDistanceHud('📏 Hold ~' + Math.round(idealIn) + ' in away • Point at tag QR', 50, 'neutral');
+          return;
+        }
+
+        // Path A: True hardware focusDistance available (accurate real-time inch countdown!)
+        if (hwInches > 0) {
+          if (hwInches < idealMin) {
+            const rem = clamp(Math.round((idealIn - hwInches) * 2) / 2, 0.5, 4.0);
+            const dotPos = clamp(42 - rem * 9, 10, 38);
+            updateDistanceHud('📏 Move back ~' + rem.toFixed(rem % 1 ? 1 : 0) + ' in' + (rem <= 0.5 ? ' (Almost OK!)' : ''), dotPos, 'warn');
+            blurryTicks++;
+          } else if (hwInches > idealMax) {
+            const rem = clamp(Math.round((hwInches - idealIn) * 2) / 2, 0.5, 4.5);
+            const dotPos = clamp(58 + rem * 8, 62, 90);
+            updateDistanceHud('📏 Move closer ~' + rem.toFixed(rem % 1 ? 1 : 0) + ' in' + (rem <= 0.5 ? ' (Almost OK!)' : ''), dotPos, 'warn');
+            blurryTicks = 0;
+          } else if (emaSharp < 11) {
+            blurryTicks++;
+            updateDistanceHud('📏 Hold steady • Focusing (~' + Math.round(hwInches) + ' in)…', 46, 'neutral');
+          } else {
+            blurryTicks = 0;
+            updateDistanceHud('✅ Perfect distance (~' + Math.round(hwInches) + ' in) — Hold steady!', 50, 'ok');
+          }
+        } else {
+          // Path B: Universal Optical Sharpness + Edge Density live inch countdown (works on ALL phones & laptops!)
+          const targetSharp = Math.max(20, peakSharp * 0.72);
+          const ratio = clamp(emaSharp / targetSharp, 0, 1.3);
+
+          if (ratio < 0.78) {
+            // Blurry / out of focus -> usually held too close; smoothly count down inches as focus sharpens!
+            blurryTicks++;
+            const remIn = clamp(Math.round(((0.82 - ratio) / 0.82) * 3.0 * 2) / 2, 0.5, 3.0);
+            const dotPos = clamp(40 - remIn * 10, 10, 38);
+            const remTxt = remIn % 1 ? remIn.toFixed(1) : String(remIn);
+            updateDistanceHud(
+              remIn <= 0.5
+                ? '📏 Move back ~0.5 in — Almost OK!'
+                : ('📏 Move back ~' + remTxt + ' in for sharp QR'),
+              dotPos,
+              'warn'
+            );
+          } else if (emaEdge < 0.038) {
+            // Sharp image, but QR/tag pattern is small / too far away
+            blurryTicks = 0;
+            const remIn = emaEdge < 0.015 ? 2.0 : (emaEdge < 0.026 ? 1.0 : 0.5);
+            const dotPos = clamp(58 + remIn * 14, 62, 88);
+            const remTxt = remIn % 1 ? remIn.toFixed(1) : String(remIn);
+            updateDistanceHud(
+              remIn <= 0.5
+                ? '📏 Move closer ~0.5 in — Almost OK!'
+                : ('📏 Move closer ~' + remTxt + ' in'),
+              dotPos,
+              'warn'
+            );
+          } else {
+            // Sharp edges AND strong QR/barcode detail right in the sweet spot!
+            blurryTicks = 0;
+            updateDistanceHud('✅ Perfect distance — Hold steady!', 50, 'ok');
+          }
+        }
+
+        // Gentle automatic autofocus nudge if camera stays blurry for ~2.6s (18 ticks)
+        if (blurryTicks >= 18) {
+          blurryTicks = 0;
+          triggerAutofocusPulse(0.5, 0.5);
+        }
+      } catch (_) {}
+    }, 140);
+  }
+
+  /**
+   * 60fps Zero-Lag Hardware BarcodeDetector (Google Barhopper) + 4-Pass C++ WebAssembly ZXing-C++ Loop
+   * Engineered for tiny 6mm–10mm thermal jewellery tag QRs, wide 1D Code128/Code39 barcodes, AND glossy gold glare!
    */
   function startInstantDecodeLoop(videoEl, myToken, onSuccess){
     stopEngines();
     ensureDecoders();
+    startDistanceGuidanceLoop(videoEl, myToken);
 
     let nativeBusy = false;
     let frameCount = 0;
@@ -659,22 +932,34 @@
 
       nativeBusy = true;
       frameCount++;
-      const pass = frameCount % 3;
+      const pass = frameCount % 4;
 
-      // Pass 0: Direct zero-copy GPU/ML-Kit detection on full-res 1080p <video> (~15ms)
-      // Pass 1: 2.0x center-ROI crop (50% of minDim -> 480x480) for standard jewellery tags
-      // Pass 2: 3.1x ULTRA-MICRO center-ROI crop (32% of minDim -> 480x480) for tiny 6-8mm rat-tail tag QRs!
+      // Pass 0: Full 1080p <video> zero-copy (normal & off-center QRs/barcodes)
+      // Pass 1: 0.58 center-ROI crop (480x480) for standard jewellery tags
+      // Pass 2: Wide horizontal strip (0.86W x 0.42H -> 640x280) specifically for 1D Code128 / Code39 barcodes!
+      // Pass 3: Ultra-micro center-ROI crop (0.32 -> 480x480) with contrast boost for tiny 6-8mm rat-tail tags!
       let targetSource = videoEl;
-      if ((pass === 1 || pass === 2) && roiCtx && roiCanvas) {
-        const vw = videoEl.videoWidth;
-        const vh = videoEl.videoHeight;
-        const frac = pass === 1 ? 0.50 : 0.32;
-        const cropSide = clamp(Math.floor(Math.min(vw, vh) * frac), 110, Math.min(vw, vh));
+      const vw = videoEl.videoWidth;
+      const vh = videoEl.videoHeight;
+      if (pass === 2 && wideCtx && wideCanvas) {
+        const cw = clamp(Math.floor(vw * 0.86), 160, vw);
+        const ch = clamp(Math.floor(vh * 0.42), 90, vh);
+        const sx = Math.floor((vw - cw) * 0.5);
+        const sy = Math.floor((vh - ch) * 0.5);
+        wideCtx.imageSmoothingEnabled = true;
+        wideCtx.imageSmoothingQuality = 'high';
+        wideCtx.drawImage(videoEl, sx, sy, cw, ch, 0, 0, 640, 280);
+        targetSource = wideCanvas;
+      } else if ((pass === 1 || pass === 3) && roiCtx && roiCanvas) {
+        const frac = pass === 1 ? 0.58 : 0.32;
+        const cropSide = clamp(Math.floor(Math.min(vw, vh) * frac), 100, Math.min(vw, vh));
         const sx = Math.floor((vw - cropSide) * 0.5);
         const sy = Math.floor((vh - cropSide) * 0.5);
         roiCtx.imageSmoothingEnabled = true;
         roiCtx.imageSmoothingQuality = 'high';
+        roiCtx.filter = pass === 3 ? 'contrast(1.3)' : 'none';
         roiCtx.drawImage(videoEl, sx, sy, cropSide, cropSide, 0, 0, 480, 480);
+        roiCtx.filter = 'none';
         targetSource = roiCanvas;
       }
 
@@ -691,9 +976,9 @@
 
     rafId = requestAnimationFrame(tick);
 
-    // Tier 2: High-Speed C++ WebAssembly ZXing-C++ Loop (5-15ms/frame!) tuned specifically for tiny/dense thermal tag prints!
-    // Uses LocalAverage binarizer (cuts through glossy gold/label glare) + alternating 2x & 3.3x micro-tag center crops!
-    const wasmInterval = nativeDetector ? 120 : 38;
+    // Tier 2: High-Speed C++ WebAssembly ZXing-C++ 4-Pass Loop (~8-15ms/frame across Android WebView, iOS & Desktop!)
+    // Pass 0: Full-frame 640x480 | Pass 1: Wide 1D barcode strip 640x280 | Pass 2: 0.56 tag crop | Pass 3: 0.30 micro-tag + contrast stretch + denoise
+    const wasmInterval = nativeDetector ? 90 : 35;
     let wasmBusy = false;
     let wasmPass = 0;
     wasmLoopTimer = setInterval(function(){
@@ -705,20 +990,45 @@
         const vw = videoEl.videoWidth;
         const vh = videoEl.videoHeight;
         const minDim = Math.min(vw, vh);
-        const mode = wasmPass++ % 3;
-        // Mode 0: 0.58 standard tag crop | Mode 1: 0.36 micro jewellery tag crop | Mode 2: 0.28 ultra-micro 6mm tag crop + tryHarder
-        const frac = mode === 0 ? 0.58 : (mode === 1 ? 0.36 : 0.28);
-        const cropSide = clamp(Math.floor(minDim * frac), 100, minDim);
-        const sx = Math.floor((vw - cropSide) * 0.5);
-        const sy = Math.floor((vh - cropSide) * 0.5);
+        const mode = wasmPass++ % 4;
+        let outW = 480, outH = 480, sx = 0, sy = 0, cw = vw, ch = vh;
+        if (mode === 0) {
+          // Full-frame capture (catches QR/barcodes anywhere in frame!)
+          outW = 640;
+          outH = Math.max(240, Math.min(480, Math.round(640 * (vh / Math.max(1, vw)))));
+        } else if (mode === 1) {
+          // Wide horizontal 1D barcode strip (Code128 / Code39 / EAN)
+          cw = clamp(Math.floor(vw * 0.88), 160, vw);
+          ch = clamp(Math.floor(vh * 0.44), 90, vh);
+          sx = Math.floor((vw - cw) * 0.5);
+          sy = Math.floor((vh - ch) * 0.5);
+          outW = 640;
+          outH = 280;
+        } else {
+          // Mode 2: 0.56 standard tag crop | Mode 3: 0.30 ultra-micro 6mm tag crop + contrast boost
+          const frac = mode === 2 ? 0.56 : 0.30;
+          const cropSide = clamp(Math.floor(minDim * frac), 96, minDim);
+          cw = cropSide;
+          ch = cropSide;
+          sx = Math.floor((vw - cropSide) * 0.5);
+          sy = Math.floor((vh - cropSide) * 0.5);
+          outW = 480;
+          outH = 480;
+        }
+        if (wasmCanvas.width !== outW || wasmCanvas.height !== outH) {
+          wasmCanvas.width = outW;
+          wasmCanvas.height = outH;
+        }
         wasmCtx.imageSmoothingEnabled = true;
         wasmCtx.imageSmoothingQuality = 'high';
-        wasmCtx.drawImage(videoEl, sx, sy, cropSide, cropSide, 0, 0, 480, 480);
-        const imgData = wasmCtx.getImageData(0, 0, 480, 480);
+        wasmCtx.drawImage(videoEl, sx, sy, cw, ch, 0, 0, outW, outH);
+        let imgData = wasmCtx.getImageData(0, 0, outW, outH);
+        if (mode === 3) imgData = enhanceContrastImageData(imgData);
         window.ZXingWASM.readBarcodesFromImageData(imgData, {
           formats: WASM_FORMATS,
           binarizer: 'LocalAverage',
-          tryHarder: mode === 2,
+          tryHarder: mode !== 0,
+          tryDenoise: mode >= 2,
           tryRotate: true,
           tryInvert: true,
           tryDownscale: true,
@@ -743,6 +1053,14 @@
     if (wasmLoopTimer) {
       clearInterval(wasmLoopTimer);
       wasmLoopTimer = null;
+    }
+    if (distGuideTimer) {
+      clearInterval(distGuideTimer);
+      distGuideTimer = null;
+    }
+    if (afPulseTimeout) {
+      clearTimeout(afPulseTimeout);
+      afPulseTimeout = null;
     }
   }
 

@@ -656,12 +656,15 @@
     return isTag ? 'escpos-label' : 'escpos';
   }
   function canvasToMonoRows(canvas, dotW, invertForTspl = false, threshold = 185) {
-    const dotH = Math.max(1, Math.round(canvas.height * (dotW / Math.max(1, canvas.width))));
+    const sameW = canvas.width === dotW;
+    const dotH = sameW ? canvas.height : Math.max(1, Math.round(canvas.height * (dotW / Math.max(1, canvas.width))));
     const tmp = document.createElement('canvas');
     tmp.width = dotW; tmp.height = dotH;
     const ctx = tmp.getContext('2d');
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, dotW, dotH);
+    ctx.imageSmoothingEnabled = !sameW;
+    if (!sameW) ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(canvas, 0, 0, dotW, dotH);
     const img = ctx.getImageData(0, 0, dotW, dotH).data;
     const rowBytes = Math.ceil(dotW / 8);
@@ -713,9 +716,23 @@
   function dotsPerMmFor(opts) {
     return Number(opts?.dpi) === 300 ? 12 : 8;
   }
-  function buildEscPosLabelBytes(canvas, wMm, hMm, opts = {}) {
+  function resolveLabelDotWidth(wMm, opts = {}) {
     const dpm = dotsPerMmFor(opts);
-    const dotW = Math.max(120, Math.floor((wMm * dpm) / 8) * 8);
+    const rawDotW = Math.max(120, Math.floor((wMm * dpm) / 8) * 8);
+    const rollW = Number(opts?.rollWidthMm || 0);
+    // Physical thermal print-head caps:
+    // 58mm (2-inch) printers have a 48mm thermal head (384 dots @ 203 DPI, 576 @ 300 DPI).
+    // 80mm (3-inch) printers have a 72mm thermal head (576 dots @ 203 DPI, 864 @ 300 DPI).
+    // 104mm (4-inch) printers have a 104mm thermal head (832 dots @ 203 DPI, 1248 @ 300 DPI).
+    // Proportionally fitting inside maxHeadDots prevents 2nd barcode & text from EVER clipping or wrapping on 58mm printers!
+    let maxHeadDots = 0;
+    if (rollW > 0 && rollW <= 60) maxHeadDots = dpm === 12 ? 576 : 384;
+    else if (rollW > 60 && rollW <= 82) maxHeadDots = dpm === 12 ? 864 : 576;
+    else if (rollW > 82 && rollW <= 110) maxHeadDots = dpm === 12 ? 1248 : 832;
+    return maxHeadDots > 0 ? Math.min(rawDotW, maxHeadDots) : rawDotW;
+  }
+  function buildEscPosLabelBytes(canvas, wMm, hMm, opts = {}) {
+    const dotW = resolveLabelDotWidth(wMm, opts);
     const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 185));
     const media = String(opts.mediaType || 'gap');
     const header = new Uint8Array([0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, rowBytes & 0xFF, (rowBytes >> 8) & 0xFF, dotH & 0xFF, (dotH >> 8) & 0xFF]);
@@ -742,8 +759,7 @@
     return packet;
   }
   function buildDetongBytes(canvas, wMm, hMm, opts = {}) {
-    const dpm = dotsPerMmFor(opts);
-    const dotW = Math.max(120, Math.floor((wMm * dpm) / 8) * 8);
+    const dotW = resolveLabelDotWidth(wMm, opts);
     const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 192));
     const media = String(opts.mediaType || 'gap');
     const paperType = media === 'continuous' ? 0 : (media === 'blackmark' ? 2 : 1);
@@ -763,7 +779,8 @@
       let offset = 0;
       while (offset < lastRow.length && lastRow[offset] === 0) offset++;
       const trimmed = lastRow.slice(offset);
-      cmds.push(...dtBuildCmd(0x21, [...dtEncodeShort(repeat - 1), ...dtEncodeShort(offset), ...trimmed]));
+      const safeOff = trimmed.length === 0 ? 0 : offset;
+      cmds.push(...dtBuildCmd(0x21, [...dtEncodeShort(repeat - 1), ...dtEncodeShort(safeOff), ...trimmed]));
     };
     for (let y = 0; y < dotH; y++) {
       const row = [];
@@ -784,8 +801,7 @@
     return new Uint8Array(cmds);
   }
   function buildTsplBytes(canvas, wMm, hMm, opts = {}) {
-    const dpm = dotsPerMmFor(opts);
-    const dotW = Math.max(120, Math.floor((wMm * dpm) / 8) * 8);
+    const dotW = resolveLabelDotWidth(wMm, opts);
     const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, true, darknessToThreshold(opts.darkness ?? 10, 185));
     const media = String(opts.mediaType || 'gap');
     const gapMm = Math.max(0, Math.min(10, Number(opts.gapMm ?? 2) || 2));
@@ -820,7 +836,7 @@
   function buildCpclBytes(canvas, wMm, hMm, opts = {}) {
     const dpm = dotsPerMmFor(opts);
     const dpiVal = dpm === 12 ? 300 : 200;
-    const dotW = Math.max(120, Math.floor((wMm * dpm) / 8) * 8);
+    const dotW = resolveLabelDotWidth(wMm, opts);
     const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 185));
     let hex = '';
     for (let i = 0; i < data.length; i++) hex += data[i].toString(16).padStart(2, '0').toUpperCase();
@@ -831,8 +847,7 @@
     return new TextEncoder().encode(cmd);
   }
   function buildZplBytes(canvas, wMm, hMm, opts = {}) {
-    const dpm = dotsPerMmFor(opts);
-    const dotW = Math.max(120, Math.floor((wMm * dpm) / 8) * 8);
+    const dotW = resolveLabelDotWidth(wMm, opts);
     const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 185));
     let hex = '';
     for (let i = 0; i < data.length; i++) hex += data[i].toString(16).padStart(2, '0').toUpperCase();
@@ -879,7 +894,7 @@
     if (proto === 'tspl') return buildTsplBytes(canvas, wMm, hMm, opts);
     if (proto === 'cpcl') return buildCpclBytes(canvas, wMm, hMm, opts);
     if (proto === 'zpl') return buildZplBytes(canvas, wMm, hMm, opts);
-    if (proto === 'escpos') return buildEscPosBytes(canvas, Math.max(120, Math.floor((wMm * 8) / 8) * 8), isLast, opts.darkness ?? 10);
+    if (proto === 'escpos') return buildEscPosBytes(canvas, resolveLabelDotWidth(wMm, opts), isLast, opts.darkness ?? 10);
     return buildEscPosLabelBytes(canvas, wMm, hMm, opts);
   }
   function resolveActiveBtTarget(explicitName, explicitPort) {
@@ -1234,13 +1249,49 @@
   }
   function drawCode128OnCanvas(ctx, rawText, x, y, maxW, barH, align = 'center') {
     const clean = String(rawText || 'GL-TAG').replace(/[^\x20-\x7E]/g, '').slice(0, 24) || 'GL-TAG';
-    const codes = [104]; // Start B
-    let checksum = 104;
-    for (let i = 0; i < clean.length; i++) {
-      const val = clean.charCodeAt(i) - 32;
-      codes.push(val);
-      checksum += val * (i + 1);
+    // Smart Auto Code128B / Code128C: compresses 4+ consecutive digits into double-density pairs so barcodes stay ultra-crisp on narrow 25mm tags!
+    const codes = [];
+    let mode = 'B';
+    let idx = 0;
+    const countDigitsAt = (pos) => {
+      let c = 0;
+      while (pos + c < clean.length && clean[pos + c] >= '0' && clean[pos + c] <= '9') c++;
+      return c;
+    };
+    const startDig = countDigitsAt(0);
+    if (startDig >= 4 && (startDig === clean.length || startDig >= 6)) {
+      mode = 'C';
+      codes.push(105); // Start C
+    } else {
+      codes.push(104); // Start B
     }
+    while (idx < clean.length) {
+      if (mode === 'C') {
+        const dLeft = countDigitsAt(idx);
+        if (dLeft >= 2) {
+          codes.push(parseInt(clean.slice(idx, idx + 2), 10));
+          idx += 2;
+        } else {
+          codes.push(100); // Switch to B
+          mode = 'B';
+        }
+      } else {
+        const dLeft = countDigitsAt(idx);
+        if (dLeft >= 4 && (dLeft % 2 === 0 || idx + dLeft < clean.length)) {
+          if (dLeft % 2 === 1) {
+            codes.push(clean.charCodeAt(idx) - 32);
+            idx += 1;
+          }
+          codes.push(99); // Switch to C
+          mode = 'C';
+        } else {
+          codes.push(clean.charCodeAt(idx) - 32);
+          idx += 1;
+        }
+      }
+    }
+    let checksum = codes[0];
+    for (let i = 1; i < codes.length; i++) checksum += codes[i] * i;
     codes.push(checksum % 103);
     codes.push(106); // Stop
     const widths = [];
@@ -1253,20 +1304,44 @@
         totalModules += w;
       }
     });
-    const modPx = Math.max(1, Math.floor((maxW - 4) / Math.max(1, totalModules)));
-    const actualW = totalModules * modPx;
-    let curX = align === 'left'
-      ? Math.round(x)
-      : align === 'right'
-        ? Math.round(x + Math.max(0, maxW - actualW))
-        : Math.round(x + Math.max(0, (maxW - actualW) / 2));
-    ctx.fillStyle = '#000000';
-    for (let i = 0; i < widths.length; i++) {
-      const wPx = widths[i] * modPx;
-      if (i % 2 === 0) ctx.fillRect(curX, y, wPx, barH);
-      curX += wPx;
+    const usableW = Math.max(24, Math.floor(maxW - 4));
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(maxW), Math.ceil(barH));
+    if (totalModules <= usableW) {
+      const modPx = Math.max(1, Math.floor(usableW / Math.max(1, totalModules)));
+      const actualW = totalModules * modPx;
+      let curX = align === 'left'
+        ? Math.round(x + 2)
+        : align === 'right'
+          ? Math.round(x + Math.max(2, maxW - actualW - 2))
+          : Math.round(x + Math.max(2, (maxW - actualW) / 2));
+      ctx.fillStyle = '#000000';
+      for (let i = 0; i < widths.length; i++) {
+        const wPx = widths[i] * modPx;
+        if (i % 2 === 0) ctx.fillRect(curX, Math.round(y), wPx, Math.round(barH));
+        curX += wPx;
+      }
+      ctx.restore();
+      return actualW;
     }
-    return actualW;
+    // Overflow guard on narrow 25mm tags: draw full barcode onto offscreen canvas and scale cleanly inside usableW so Stop bars NEVER clip!
+    const off = document.createElement('canvas');
+    off.width = totalModules;
+    off.height = Math.max(8, Math.round(barH));
+    const octx = off.getContext('2d');
+    octx.fillStyle = '#ffffff';
+    octx.fillRect(0, 0, off.width, off.height);
+    octx.fillStyle = '#000000';
+    let ox = 0;
+    for (let i = 0; i < widths.length; i++) {
+      if (i % 2 === 0) octx.fillRect(ox, 0, widths[i], off.height);
+      ox += widths[i];
+    }
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(off, Math.round(x + 2), Math.round(y), usableW, Math.round(barH));
+    ctx.restore();
+    return usableW;
   }
   const CODE39_MAP = {
     '0':'nnnwwnwnn','1':'wnnwnnnnw','2':'nnwwnnnnw','3':'wnwwnnnnn','4':'nnnwwnnnw','5':'wnnwwnnnn','6':'nnwwwnnnn','7':'nnnwnnwnw','8':'wnnwnnwnn','9':'nnwwnnwnn',
@@ -1288,16 +1363,39 @@
       }
       if (i < clean.length - 1) { widths.push({ bar: false, u: 1 }); totalUnits += 1; }
     }
-    const modPx = Math.max(1, Math.floor((maxW - 4) / Math.max(1, totalUnits)));
-    const actualW = totalUnits * modPx;
-    let curX = align === 'left' ? Math.round(x) : (align === 'right' ? Math.round(x + Math.max(0, maxW - actualW)) : Math.round(x + Math.max(0, (maxW - actualW) / 2)));
-    ctx.fillStyle = '#000000';
-    for (let i = 0; i < widths.length; i++) {
-      const wPx = widths[i].u * modPx;
-      if (widths[i].bar) ctx.fillRect(curX, y, wPx, barH);
-      curX += wPx;
+    const usableW = Math.max(24, Math.floor(maxW - 4));
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(maxW), Math.ceil(barH));
+    if (totalUnits <= usableW) {
+      const modPx = Math.max(1, Math.floor(usableW / Math.max(1, totalUnits)));
+      const actualW = totalUnits * modPx;
+      let curX = align === 'left' ? Math.round(x + 2) : (align === 'right' ? Math.round(x + Math.max(2, maxW - actualW - 2)) : Math.round(x + Math.max(2, (maxW - actualW) / 2)));
+      ctx.fillStyle = '#000000';
+      for (let i = 0; i < widths.length; i++) {
+        const wPx = widths[i].u * modPx;
+        if (widths[i].bar) ctx.fillRect(curX, Math.round(y), wPx, Math.round(barH));
+        curX += wPx;
+      }
+      ctx.restore();
+      return actualW;
     }
-    return actualW;
+    const off = document.createElement('canvas');
+    off.width = totalUnits;
+    off.height = Math.max(8, Math.round(barH));
+    const octx = off.getContext('2d');
+    octx.fillStyle = '#ffffff';
+    octx.fillRect(0, 0, off.width, off.height);
+    octx.fillStyle = '#000000';
+    let ox = 0;
+    for (let i = 0; i < widths.length; i++) {
+      if (widths[i].bar) octx.fillRect(ox, 0, widths[i].u, off.height);
+      ox += widths[i].u;
+    }
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(off, Math.round(x + 2), Math.round(y), usableW, Math.round(barH));
+    ctx.restore();
+    return usableW;
   }
   function draw1dBarcodeOnCanvas(ctx, rawText, x, y, maxW, barH, align = 'center', sym = 'code128') {
     if (sym === 'code39') return drawCode39OnCanvas(ctx, rawText, x, y, maxW, barH, align);
@@ -1320,21 +1418,47 @@
       const model = qr && qr._oQRCode;
       if (model) {
         const count = model.getModuleCount();
-        const padMods = 1;
-        const cell = sizePx / (count + padMods * 2);
+        // Exact integer module pixels (ZERO Math.ceil ink bloat!):
+        // Prefer 2-module quiet zone when module size stays >= 2px, else use 1-module quiet zone so small 54-60px thermal tag QRs get crisp 2px (4x area!) dots!
+        let padMods = 2;
+        let modPx = Math.floor(sizePx / (count + padMods * 2));
+        if (modPx < 2) {
+          const m1 = Math.floor(sizePx / (count + 2));
+          if (m1 > modPx) {
+            padMods = 1;
+            modPx = m1;
+          }
+        }
         ctx.save();
         ctx.beginPath();
-        ctx.rect(x, y, sizePx, sizePx);
+        ctx.rect(Math.floor(x), Math.floor(y), Math.ceil(sizePx), Math.ceil(sizePx));
         ctx.clip();
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x, y, sizePx, sizePx);
+        ctx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(sizePx), Math.ceil(sizePx));
         ctx.fillStyle = '#000000';
-        for (let r = 0; r < count; r++) {
-          for (let c = 0; c < count; c++) {
-            if (model.isDark(r, c)) {
-              const rx = Math.floor(x + (c + padMods) * cell);
-              const ry = Math.floor(y + (r + padMods) * cell);
-              ctx.fillRect(rx, ry, Math.ceil(cell), Math.ceil(cell));
+        if (modPx >= 1) {
+          const qrPx = count * modPx;
+          const x0 = Math.floor(x + (sizePx - qrPx) / 2);
+          const y0 = Math.floor(y + (sizePx - qrPx) / 2);
+          for (let r = 0; r < count; r++) {
+            for (let c = 0; c < count; c++) {
+              if (model.isDark(r, c)) {
+                ctx.fillRect(x0 + c * modPx, y0 + r * modPx, modPx, modPx);
+              }
+            }
+          }
+        } else {
+          // Ultra-small fallback (<23px): exact non-overlapping rounded edges
+          const cell = sizePx / (count + 2);
+          for (let r = 0; r < count; r++) {
+            for (let c = 0; c < count; c++) {
+              if (model.isDark(r, c)) {
+                const rx0 = Math.round(x + (c + 1) * cell);
+                const ry0 = Math.round(y + (r + 1) * cell);
+                const rx1 = Math.round(x + (c + 2) * cell);
+                const ry1 = Math.round(y + (r + 2) * cell);
+                ctx.fillRect(rx0, ry0, Math.max(1, rx1 - rx0), Math.max(1, ry1 - ry0));
+              }
             }
           }
         }
@@ -1342,14 +1466,21 @@
         return true;
       }
       const qCan = dummy.querySelector('canvas');
-      if (qCan) { ctx.drawImage(qCan, x, y, sizePx, sizePx); return true; }
+      if (qCan) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(qCan, x, y, sizePx, sizePx);
+        ctx.restore();
+        return true;
+      }
     } catch (_) {}
     return false;
   }
   function buildTagTextLines(t, cfg) {
     const f = cfg.fields || {};
     const lines = [];
-    const isPrev = !!t._isPreviewSample;
+    // Only inject dummy placeholder values on the synthetic fallback sample (NEVER on real stock tags!) -> 100% WYSIWYG Preview == Print!
+    const isDummy = !!t._isDummySample;
     const isSil = t.metalType === 'Silver' || /silver/i.test(String(t.product || ''));
     const tx = s => cfg.uppercase ? String(s || '').toUpperCase() : String(s || '');
     const pGw = cfg.prefixGw !== undefined ? cfg.prefixGw : 'GW:';
@@ -1370,27 +1501,27 @@
       }
     }
     const extraWt = [];
-    if (f.lessWeight && (Number(t.lessWeight) > 0 || isPrev)) extraWt.push({ id: 'lessWeight', text: tx('LW:' + (Number(t.lessWeight) || 0.15).toFixed(3) + 'g') });
-    if (f.wastage && (Number(t.wastage) > 0 || isPrev)) extraWt.push({ id: 'wastage', text: tx('VA:' + (Number(t.wastage) || 12) + (t.wastageMode === 'grams' ? 'g' : '%')) });
-    if (f.makingCharge && (Number(t.makingRate) > 0 || isPrev)) extraWt.push({ id: 'makingCharge', text: tx('MC:' + Math.round(Number(t.makingRate) || 450)) });
+    if (f.lessWeight && (Number(t.lessWeight) > 0 || isDummy)) extraWt.push({ id: 'lessWeight', text: tx('LW:' + (Number(t.lessWeight) || 0.15).toFixed(3) + 'g') });
+    if (f.wastage && (Number(t.wastage) > 0 || isDummy)) extraWt.push({ id: 'wastage', text: tx('VA:' + (Number(t.wastage) || 12) + (t.wastageMode === 'grams' ? 'g' : '%')) });
+    if (f.makingCharge && (Number(t.makingRate) > 0 || isDummy)) extraWt.push({ id: 'makingCharge', text: tx('MC:' + Math.round(Number(t.makingRate) || 450)) });
     if (extraWt.length) lines.push({ text: extraWt.map(p => p.text).join(' '), bold: false, sep: ' ', parts: extraWt });
     const meta = [];
     if (f.metalPurity) meta.push({ id: 'metalPurity', text: tx((t.metalType || 'Gold') + (isSil ? '' : (' ' + (Number(t.purity) || 91.6) + '%'))) });
-    if (f.pieces && (Number(t.pieces) > 0 || isPrev)) meta.push({ id: 'pieces', text: tx((Number(t.pieces) || 1) + 'pc') });
-    if (f.size && (t.size || isPrev)) meta.push({ id: 'size', text: tx('Sz:' + String(t.size || '14').trim()) });
+    if (f.pieces && (Number(t.pieces) > 0 || isDummy)) meta.push({ id: 'pieces', text: tx((Number(t.pieces) || 1) + 'pc') });
+    if (f.size && (t.size || isDummy)) meta.push({ id: 'size', text: tx('Sz:' + String(t.size || '14').trim()) });
     if (meta.length) lines.push({ text: meta.map(p => p.text).join(' · '), bold: false, sep: ' · ', parts: meta });
-    if (f.huid && (t.huid || isPrev)) {
+    if (f.huid && (t.huid || isDummy)) {
       const ht = tx(pHuid + String(t.huid || 'AB12CD').trim());
       lines.push({ text: ht, bold: true, sep: '', parts: [{ id: 'huid', text: ht }] });
     }
     const priceParts = [];
-    if (f.rate && (Number(t.rate) > 0 || isPrev)) priceParts.push({ id: 'rate', text: tx('Rs.' + Math.round(Number(t.rate) || 7850) + '/g') });
-    if (f.totalAmount && (Number(t.totalAmount) > 0 || isPrev)) priceParts.push({ id: 'totalAmount', text: tx('Amt:Rs.' + Math.round(Number(t.totalAmount) || 36800)) });
+    if (f.rate && (Number(t.rate) > 0 || isDummy)) priceParts.push({ id: 'rate', text: tx('Rs.' + Math.round(Number(t.rate) || 7850) + '/g') });
+    if (f.totalAmount && (Number(t.totalAmount) > 0 || isDummy)) priceParts.push({ id: 'totalAmount', text: tx('Amt:Rs.' + Math.round(Number(t.totalAmount) || 36800)) });
     if (priceParts.length) lines.push({ text: priceParts.map(p => p.text).join(' · '), bold: true, isTotal: true, sep: ' · ', parts: priceParts });
     const misc = [];
-    if (f.model && (t.model || t.reference1 || isPrev)) misc.push({ id: 'model', text: tx(String(t.model || t.reference1 || 'MOD-01').trim()) });
-    if (f.location && (t.counter || t.tray || t.location || isPrev)) misc.push({ id: 'location', text: tx(String(t.counter || t.tray || t.location || 'C-1').trim()) });
-    if (f.tagDate && (t.tagDate || isPrev)) misc.push({ id: 'tagDate', text: tx(String(t.tagDate || new Date().toISOString()).slice(0, 10)) });
+    if (f.model && (t.model || t.reference1 || isDummy)) misc.push({ id: 'model', text: tx(String(t.model || t.reference1 || 'MOD-01').trim()) });
+    if (f.location && (t.counter || t.tray || t.location || isDummy)) misc.push({ id: 'location', text: tx(String(t.counter || t.tray || t.location || 'C-1').trim()) });
+    if (f.tagDate && (t.tagDate || isDummy)) misc.push({ id: 'tagDate', text: tx(String(t.tagDate || new Date().toISOString()).slice(0, 10)) });
     if (misc.length) lines.push({ text: misc.map(p => p.text).join(' · '), bold: false, sep: ' · ', parts: misc });
     if (cfg.footerText) {
       const ft = tx(String(cfg.footerText).trim());
@@ -1407,7 +1538,7 @@
     const pGw = cfg.prefixGw !== undefined ? cfg.prefixGw : 'GW:';
     const pNw = cfg.prefixNw !== undefined ? cfg.prefixNw : 'NW:';
     const pHuid = cfg.prefixHuid !== undefined ? cfg.prefixHuid : 'HUID:';
-    const isPrev = !!t._isPreviewSample;
+    const isDummy = !!t._isDummySample;
     const cols = Number(cfg.columns) || 1;
     const els = [];
     if (f.shopName) els.push({ id: 'shopName', label: 'Shop Name', kind: 'text', text: shopRaw.toUpperCase(), bold: true, def: { x: 3, y: 4, size: cols > 1 ? 88 : 100, align: 'left' } });
@@ -1429,18 +1560,18 @@
     if (f.product) addTxt('product', 'Product Name', String(t.printName || t.product || 'Jewellery').trim(), true, false);
     if (f.grossWeight) addTxt('grossWeight', 'Gross Weight (GW)', pGw + (Number(t.grossWeight) || 0).toFixed(3) + 'g', true, false);
     if (f.netWeight) addTxt('netWeight', 'Net Weight (NW)', pNw + (Number(t.netWeight ?? t.grossWeight) || 0).toFixed(3) + 'g', true, false);
-    if (f.lessWeight && (Number(t.lessWeight) > 0 || isPrev)) addTxt('lessWeight', 'Less Wt', 'LW:' + (Number(t.lessWeight) || 0.15).toFixed(3) + 'g', false, false);
-    if (f.wastage && (Number(t.wastage) > 0 || isPrev)) addTxt('wastage', 'Wastage (VA)', 'VA:' + (Number(t.wastage) || 12) + (t.wastageMode === 'grams' ? 'g' : '%'), false, false);
-    if (f.makingCharge && (Number(t.makingRate) > 0 || isPrev)) addTxt('makingCharge', 'Making Charge', 'MC:Rs.' + Math.round(Number(t.makingRate) || 450), false, false);
+    if (f.lessWeight && (Number(t.lessWeight) > 0 || isDummy)) addTxt('lessWeight', 'Less Wt', 'LW:' + (Number(t.lessWeight) || 0.15).toFixed(3) + 'g', false, false);
+    if (f.wastage && (Number(t.wastage) > 0 || isDummy)) addTxt('wastage', 'Wastage (VA)', 'VA:' + (Number(t.wastage) || 12) + (t.wastageMode === 'grams' ? 'g' : '%'), false, false);
+    if (f.makingCharge && (Number(t.makingRate) > 0 || isDummy)) addTxt('makingCharge', 'Making Charge', 'MC:Rs.' + Math.round(Number(t.makingRate) || 450), false, false);
     if (f.metalPurity) addTxt('metalPurity', 'Metal & Purity', (t.metalType || 'Gold') + (isSil ? '' : (' ' + (Number(t.purity) || 91.6) + '%')), false, false);
-    if (f.pieces && (Number(t.pieces) > 0 || isPrev)) addTxt('pieces', 'Pieces', (Number(t.pieces) || 1) + ' pcs', false, false);
-    if (f.size && (t.size || isPrev)) addTxt('size', 'Size', 'Sz:' + String(t.size || '14').trim(), false, false);
-    if (f.huid && (t.huid || isPrev)) addTxt('huid', 'HUID Code', pHuid + String(t.huid || 'AB12CD').trim(), true, false);
-    if (f.rate && (Number(t.rate) > 0 || isPrev)) addTxt('rate', 'Rate /g', 'Rs.' + Math.round(Number(t.rate) || 7850) + '/g', true, true);
-    if (f.totalAmount && (Number(t.totalAmount) > 0 || isPrev)) addTxt('totalAmount', 'Total Amount', 'Amt:Rs.' + Math.round(Number(t.totalAmount) || 36800), true, true);
-    if (f.model && (t.model || t.reference1 || isPrev)) addTxt('model', 'Model / Ref', String(t.model || t.reference1 || 'MOD-01').trim(), false, false);
-    if (f.location && (t.counter || t.tray || t.location || isPrev)) addTxt('location', 'Counter / Loc', String(t.counter || t.tray || t.location || 'C-1').trim(), false, false);
-    if (f.tagDate && (t.tagDate || isPrev)) addTxt('tagDate', 'Tag Date', String(t.tagDate || new Date().toISOString()).slice(0, 10), false, false);
+    if (f.pieces && (Number(t.pieces) > 0 || isDummy)) addTxt('pieces', 'Pieces', (Number(t.pieces) || 1) + ' pcs', false, false);
+    if (f.size && (t.size || isDummy)) addTxt('size', 'Size', 'Sz:' + String(t.size || '14').trim(), false, false);
+    if (f.huid && (t.huid || isDummy)) addTxt('huid', 'HUID Code', pHuid + String(t.huid || 'AB12CD').trim(), true, false);
+    if (f.rate && (Number(t.rate) > 0 || isDummy)) addTxt('rate', 'Rate /g', 'Rs.' + Math.round(Number(t.rate) || 7850) + '/g', true, true);
+    if (f.totalAmount && (Number(t.totalAmount) > 0 || isDummy)) addTxt('totalAmount', 'Total Amount', 'Amt:Rs.' + Math.round(Number(t.totalAmount) || 36800), true, true);
+    if (f.model && (t.model || t.reference1 || isDummy)) addTxt('model', 'Model / Ref', String(t.model || t.reference1 || 'MOD-01').trim(), false, false);
+    if (f.location && (t.counter || t.tray || t.location || isDummy)) addTxt('location', 'Counter / Loc', String(t.counter || t.tray || t.location || 'C-1').trim(), false, false);
+    if (f.tagDate && (t.tagDate || isDummy)) addTxt('tagDate', 'Tag Date', String(t.tagDate || new Date().toISOString()).slice(0, 10), false, false);
     if (cfg.footerText) addTxt('footerText', 'Footer Note', String(cfg.footerText).trim(), false, false);
     return els;
   }
@@ -2138,12 +2269,16 @@
         if (rotSlot) {
           // Rotate each individual horizontal tag 90° CW into its vertical slot (e.g. 50×25mm -> 25w×50h inside 58mm roll!)
           ctx.save();
+          ctx.imageSmoothingEnabled = !(sticker.width === singleH && sticker.height === singleW);
           ctx.translate(x + singleW / 2, topPx + singleH / 2);
           ctx.rotate(Math.PI / 2);
           ctx.drawImage(sticker, -singleH / 2, -singleW / 2, singleH, singleW);
           ctx.restore();
         } else {
+          ctx.save();
+          ctx.imageSmoothingEnabled = !(sticker.width === singleW && sticker.height === singleH);
           ctx.drawImage(sticker, x, topPx, singleW, singleH);
+          ctx.restore();
         }
       }
       if (showPreviewGuides && (cols > 1 || leftPx > 0 || rightPx > 0 || topPx > 0 || bottomPx > 0)) {

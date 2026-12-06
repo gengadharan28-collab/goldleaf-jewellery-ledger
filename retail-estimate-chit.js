@@ -3717,7 +3717,26 @@ function rcRenderTagQr(container,text,size=70){
 window.rcDisplayTagBatch=function(){
   const items=rcTagReadRows();if(!items.some(t=>t.tagCode||t.productId))return say('Enter at least one product and tag first.');
   const old=document.querySelector('.rc-tag-preview');old?.remove();
+  const dp=window.goldleafDirectPrint;
+  const tagCfg=dp?.getTagLabelConfig?.()||{};
+  const useExactCanvas=typeof dp?.renderTagRowCanvas==='function'&&typeof dp?.groupItemsIntoLabelRows==='function';
   const box=document.createElement('div');box.className='retail-modal-backdrop rc-tag-preview';
+  if(useExactCanvas){
+    const rows=dp.groupItemsIntoLabelRows(items,tagCfg);
+    const cols=Math.max(1,Math.min(3,Number(tagCfg.columns)||1));
+    const rowHtml=rows.map((rowItems,rIdx)=>{
+      const rendered=dp.renderTagRowCanvas(rowItems,tagCfg,true);
+      const pngUrl=rendered.canvas.toDataURL('image/png');
+      const codes=rowItems.filter(Boolean).map(z=>z.tagCode||z.product||'Tag').join('  |  ');
+      return '<div style="display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px;border:1px solid #d9d3c7;border-radius:10px;background:#faf8f3">'
+        +'<div style="font-size:11px;font-weight:700;color:#475569">Row '+(rIdx+1)+' · '+rendered.totalWMm+'×'+rendered.totalHMm+' mm'+(cols>1?' ('+cols+'-Up)':'')+' · '+esc(codes)+'</div>'
+        +'<img src="'+pngUrl+'" alt="Tag Row '+(rIdx+1)+'" style="max-width:100%;height:auto;max-height:220px;border:1px dashed #94a3b8;border-radius:4px;background:#fff;image-rendering:pixelated">'
+        +'</div>';
+    }).join('');
+    box.innerHTML='<section class="retail-modal"><header class="retail-modal-head"><h2>Exact Tag Print Preview · '+items.length+' tag(s) ('+rows.length+' row'+(rows.length===1?'':'s')+')</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="primary" onclick="rcPrintTagBatch();this.closest(\'.retail-modal-backdrop\').remove()">🖨 Print tags</button><button type="button" onclick="this.closest(\'.retail-modal-backdrop\').remove()">Close</button></div></header><div class="retail-modal-scroll"><div style="font-size:11.5px;color:#0f4c32;margin-bottom:10px;font-weight:600">✓ 1:1 WYSIWYG Preview — Exact output that prints on your label printer (Roll: '+(tagCfg.rollWidthMm||58)+'mm).</div><div style="display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">'+rowHtml+'</div></div></section>';
+    document.body.append(box);
+    return;
+  }
   box.innerHTML='<section class="retail-modal"><header class="retail-modal-head"><h2>Tag preview · '+items.length+' item(s)</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="primary" onclick="rcPrintTagBatch();this.closest(\'.retail-modal-backdrop\').remove()">🖨 Print tags</button><button type="button" onclick="this.closest(\'.retail-modal-backdrop\').remove()">Close</button></div></header><div class="retail-modal-scroll"><div class="rc-tag-preview-grid">'+items.map((t,idx)=>{
     const isSil=(t.metalType==='Silver')||String(t.product||'').toLowerCase().includes('silver');
     const purText=isSil?'':(' · '+esc(t.purity)+'%');
@@ -3759,11 +3778,11 @@ window.rcPrintTagBatch=async function(items){
         const rows = typeof dp?.groupItemsIntoLabelRows==='function' ? dp.groupItemsIntoLabelRows(items, tagCfg) : items.map(x=>[x]);
         for(let rIdx=0; rIdx<rows.length; rIdx++){
           const rendered = dp.renderTagRowCanvas(rows[rIdx], tagCfg, false);
-          const pngBase64 = rendered.canvas.toDataURL('image/png').replace(/^data:image\/png;base64,/,'');
+          const imageDataUrl = rendered.canvas.toDataURL('image/png');
           const r = await fetch('http://127.0.0.1:17655/print', {
             method:'POST',
             headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({ printerName: lockName, pngBase64, paperWidthMm: rendered.totalWMm, paperHeightMm: rendered.totalHMm, docName: 'Goldleaf Tag Row ' + (rIdx + 1) })
+            body:JSON.stringify({ printer: lockName, channel: 'usb', isLabel: true, forceReprint: true, imageDataUrl, widthMm: rendered.totalWMm, heightMm: rendered.totalHMm, docName: 'Goldleaf Tag Row ' + (rIdx + 1) })
           });
           const j = await r.json().catch(()=>({}));
           if(!r.ok || j.ok === false) throw new Error(j.error || ('USB Printer "' + lockName + '" did not accept print job.'));

@@ -1251,9 +1251,101 @@ html body.rc-active,html body.rc-active .layout,html body.rc-active .main{height
   border-right-color: #d4af37 !important;
   border-bottom-right-radius: 28px !important;
 }
+.gl-gpay-cutout.is-optimal .gl-gpay-corner {
+  border-color: #34d399 !important;
+  filter: drop-shadow(0 0 10px rgba(52, 211, 153, 0.72)) !important;
+}
 .gl-gpay-cutout.is-locked .gl-gpay-corner {
   border-color: #10b981 !important;
   filter: drop-shadow(0 0 12px rgba(16, 185, 129, 0.85)) !important;
+}
+/* Subtle Live Camera Distance & Focus Guidance Overlay (light translucent glass above scan frame) */
+.gl-qr-dist-hud {
+  pointer-events: none !important;
+  width: min(296px, 84vw) !important;
+  padding: 7px 12px 8px !important;
+  border-radius: 14px !important;
+  background: rgba(15, 23, 20, 0.56) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+  transition: background 0.2s ease, border-color 0.2s ease !important;
+}
+.gl-qr-dist-hud.is-ok {
+  background: rgba(10, 58, 38, 0.72) !important;
+  border-color: rgba(52, 211, 153, 0.72) !important;
+}
+.gl-qr-dist-hud.is-warn {
+  background: rgba(52, 34, 12, 0.66) !important;
+  border-color: rgba(251, 191, 36, 0.55) !important;
+}
+.gl-qr-dist-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  color: #f8fafc !important;
+  font-size: 12.2px !important;
+  font-weight: 650 !important;
+  letter-spacing: 0.1px !important;
+  line-height: 1.25 !important;
+  text-align: center !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45) !important;
+}
+.gl-qr-dist-hud.is-ok .gl-qr-dist-row {
+  color: #a7f3d0 !important;
+}
+.gl-qr-dist-hud.is-warn .gl-qr-dist-row {
+  color: #fde68a !important;
+}
+.gl-qr-dist-bar {
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  font-size: 9.8px !important;
+  font-weight: 650 !important;
+  color: rgba(226, 232, 240, 0.78) !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.4px !important;
+}
+.gl-qr-dist-track {
+  position: relative !important;
+  flex: 1 !important;
+  height: 6px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.16) !important;
+  overflow: visible !important;
+}
+.gl-qr-dist-ok {
+  position: absolute !important;
+  left: 38% !important;
+  width: 24% !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  border-radius: 999px !important;
+  background: rgba(52, 211, 153, 0.45) !important;
+  border: 1px solid rgba(52, 211, 153, 0.75) !important;
+}
+.gl-qr-dist-dot {
+  position: absolute !important;
+  top: 50% !important;
+  left: 50% !important;
+  width: 11px !important;
+  height: 11px !important;
+  border-radius: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  background: #f59e0b !important;
+  border: 2px solid #ffffff !important;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.85) !important;
+  transition: left 0.16s ease-out, background 0.2s ease, box-shadow 0.2s ease !important;
+}
+.gl-qr-dist-hud.is-ok .gl-qr-dist-dot {
+  background: #10b981 !important;
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.95) !important;
 }
 .gl-gpay-gallery-btn {
   pointer-events: auto !important;

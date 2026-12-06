@@ -213,10 +213,10 @@ function pdfSettingsPanel(){
     +'<label class="gl-pr-sw-row"><span><b>📱 Send Mobile &amp; Other-Laptop Prints to Print Station</b><small>Any phone or secondary laptop logged into this shop sends 80mm slips straight to the connected printer PC.</small></span><span class="gl-pr-sw"><input type="checkbox" name="remotePrintFromMobile" '+(c.remotePrintFromMobile!==false?'checked':'')+'><span class="gl-pr-sw-track"></span></span></label>'
     +'<label class="gl-pr-sw-row"><span><b>💻 Allow THIS PC to Act as Print Station (Per-Device)</b><small>Turn OFF on laptops that do NOT have a printer attached (saved only on this device).</small></span><span class="gl-pr-sw"><input type="checkbox" id="glDeviceStationToggle" '+((window.goldleafDirectPrint?.getDeviceStationPref?.()!=='off')?'checked':'')+' onchange="window.goldleafDirectPrint?.setDeviceStationPref?.(this.checked?\'auto\':\'off\');say(this.checked?\'This PC can act as Print Station when printer is ONLINE.\':\'This PC set to Sender-Only mode (will forward prints to your Printer Laptop).\')"><span class="gl-pr-sw-track"></span></span></label>'
     +'<div style="margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(15,76,50,.28);background:rgba(15,76,50,.06)">'
-      +'<div style="font-weight:800;font-size:13px;color:#0f4c32;margin-bottom:4px">🛡️ '+esc(c.shopName||goldleafContext?.shop_name||'Shop')+' · Secured Universal Thermal Print Helper (v2.38.48 · USB + LAN + BT)</div>'
+      +'<div style="font-weight:800;font-size:13px;color:#0f4c32;margin-bottom:4px">🛡️ '+esc(c.shopName||goldleafContext?.shop_name||'Shop')+' · Secured Universal Thermal Print Helper (v2.38.49 · USB + LAN + BT)</div>'
       +'<p class="hint" style="margin:0 0 8px">Run this 1-click installer <b>once</b> on any counter PC connected to your 80mm / 58mm thermal printer (USB, Direct LAN Ethernet Port 9100, Wi-Fi, or Bluetooth COM). Prints your exact locked Option A format across all channels.</p>'
       +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
-      +'<a class="primary" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;text-decoration:none;font-size:12.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.48" download="Install-Goldleaf-Print-Helper.cmd">⬇ Download Secured Print Helper (v2.38.48)</a>'
+      +'<a class="primary" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;text-decoration:none;font-size:12.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.49" download="Install-Goldleaf-Print-Helper.cmd">⬇ Download Secured Print Helper (v2.38.49)</a>'
       +'<button type="button" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R 1-Line Setup</button>'
       +'<button type="button" onclick="window.glCheckLivePrinterStatus&&glCheckLivePrinterStatus()">🩺 Check This PC Printer Status</button>'
       +'<button type="button" onclick="window.goldleafDirectPrint?.connectBluetooth?.()">📶 Pair Bluetooth Printer</button>'
@@ -1808,6 +1808,7 @@ window.glTagDesignerFilterTab = function (query) {
 window.glTagDesignerBuildRowSamples = function (isPreview) {
   const d = window._glTagDesignerDraft || {};
   const cols = Math.max(1, Math.min(3, Number(d.columns) || 1));
+  const hasRealSample = !!window._glTagDesignerSample;
   const base = Object.assign({}, window._glTagDesignerSample || {
     tagCode: 'GL-1024', product: 'Gold Ring 916', printName: 'Gold Ring 916',
     metalType: 'Gold', purity: 91.6, grossWeight: 4.250, netWeight: 4.100, lessWeight: 0.150,
@@ -1821,8 +1822,11 @@ window.glTagDesignerBuildRowSamples = function (isPreview) {
     return /\d+$/.test(s) ? s.replace(/\d+$/, m => String(Number(m) + i).padStart(m.length, '0')) : (s + '-' + (i + 1));
   };
   // Always mirror the EXACT active sample product across all side-by-side columns so 1-Up, 2-Up & 3-Up stay 100% synced & straight!
+  // Only synthetic fallback items get _isDummySample (real stock items render identical fields in BOTH Display Preview & Physical Print!).
   return Array.from({ length: cols }, (_, i) => {
     const item = Object.assign({}, base, { tagCode: bumpCode(base.tagCode, i) });
+    if (!hasRealSample) item._isDummySample = true;
+    else delete item._isDummySample;
     if (isPreview) item._isPreviewSample = true;
     else delete item._isPreviewSample;
     return item;
@@ -2423,8 +2427,11 @@ window.glTagDesignerRenderPreview = function () {
     rollNote.style.background = fitsRoll ? 'rgba(15,76,50,.08)' : 'rgba(220,38,38,.1)';
     rollNote.style.color = fitsRoll ? '#0f4c32' : '#b91c1c';
     const suggestRoll = !fitsRoll ? (res.totalWMm <= 80 ? 80 : (res.totalWMm <= 104 ? 104 : 0)) : 0;
+    const headFitNote = (fitsRoll && rollW <= 60 && res.totalWMm > 48.1)
+      ? ' · Auto-fit 48mm head ✓'
+      : ((fitsRoll && rollW > 60 && rollW <= 82 && res.totalWMm > 72.1) ? ' · Auto-fit 72mm head ✓' : '');
     rollNote.innerHTML = '<span id="glTdRollNoteTxt">📏 ' + parts.join(' + ') + ' = <b>' + res.totalWMm + '×' + res.totalHMm + ' mm</b> / ' + rollW + 'mm '
-      + (fitsRoll ? '✓' : '⚠') + '</span>'
+      + (fitsRoll ? ('✓' + headFitNote) : '⚠') + '</span>'
       + '<span style="display:inline-flex;gap:3px;flex-wrap:wrap">'
       + (suggestRoll ? ('<button type="button" class="gl-td-pill is-on" onclick="glTagDesignerSetRollWidth(' + suggestRoll + ')" title="Switch paper roll width to ' + suggestRoll + 'mm">→ ' + suggestRoll + 'mm</button>') : '')
       + '<button type="button" class="gl-td-pill" onclick="glTagDesignerSwapWH()" title="Swap Each Tag Width & Height (Horizontal <-> Vertical)">⇄ Swap W/H</button>'
@@ -2687,16 +2694,45 @@ window.glTagDesignerTestOne = async function () {
   window._glTagDesignerDraft = JSON.parse(JSON.stringify(saved));
   const shop = goldleafContext?.shop_name || 'GOLDLEAF';
   const sr = typeof window.glGetEffectiveSizeRoutes === 'function' ? window.glGetEffectiveSizeRoutes() : {};
-  const tagR = sr['Tag'] && sr['Tag'].channel === 'bluetooth' ? sr['Tag'] : null;
-  const targetName = (saved.lockedPrinterChannel === 'bluetooth' && saved.lockedPrinterName) ? saved.lockedPrinterName : (tagR?.printerName || '');
-  const targetPort = (saved.lockedPrinterChannel === 'bluetooth' && saved.lockedPrinterPort) ? saved.lockedPrinterPort : (tagR?.port || '');
+  const tagR = sr['Tag'] || null;
+  const isUsbTarget = (saved.lockedPrinterChannel === 'usb' && saved.lockedPrinterName)
+    || (!saved.lockedPrinterName && tagR && tagR.channel === 'usb' && tagR.printerName);
   // Print the EXACT tag(s) currently shown in the Interactive Live Preview!
   const rowSamples = window.glTagDesignerBuildRowSamples(false);
+  if (isUsbTarget && typeof window.goldleafDirectPrint?.renderTagRowCanvas === 'function') {
+    const usbName = (saved.lockedPrinterChannel === 'usb' && saved.lockedPrinterName) ? saved.lockedPrinterName : tagR.printerName;
+    try {
+      const rendered = window.goldleafDirectPrint.renderTagRowCanvas(rowSamples, Object.assign({}, saved, { shopShortName: saved.shopShortName || shop || 'GOLDLEAF' }), false);
+      const r = await fetch('http://127.0.0.1:17655/print', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          printer: usbName,
+          channel: 'usb',
+          isLabel: true,
+          forceReprint: true,
+          widthMm: rendered.totalWMm,
+          heightMm: rendered.totalHMm,
+          imageDataUrl: rendered.canvas.toDataURL('image/png')
+        })
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || j.ok === false) throw new Error(j.error || ('USB Printer "' + usbName + '" did not accept label test row.'));
+      if (typeof say === 'function') say('✓ 1 Test Row (' + rendered.totalWMm + '×' + rendered.totalHMm + 'mm) printed on USB "' + usbName + '"!');
+      return;
+    } catch (e) {
+      if (typeof say === 'function') say(e?.message || 'USB Tag Printer offline. Check printer & Goldleaf Print Helper.', { forceModal: true, tone: 'danger', title: 'Test 1 Row (USB)' });
+      return;
+    }
+  }
+  const btTagR = tagR && tagR.channel === 'bluetooth' ? tagR : null;
+  const targetName = (saved.lockedPrinterChannel === 'bluetooth' && saved.lockedPrinterName) ? saved.lockedPrinterName : (btTagR?.printerName || '');
+  const targetPort = (saved.lockedPrinterChannel === 'bluetooth' && saved.lockedPrinterPort) ? saved.lockedPrinterPort : (btTagR?.port || '');
   const res = await window.goldleafDirectPrint?.testBluetooth?.(saved.widthMm || 50, shop, targetName, targetPort, saved, rowSamples);
   if (res?.ok) {
     if (typeof say === 'function') say('✓ ' + (res.message || '1 Test Row sent to Bluetooth printer!'));
   } else if (typeof say === 'function') {
-    say(res?.error || 'Could not print test row. Select or pair your Bluetooth printer in Section 0 above.', { forceModal: true, tone: 'danger', title: 'Test 1 Row' });
+    say(res?.error || 'Could not print test row. Select or pair your Bluetooth or USB label printer in Section 0 above.', { forceModal: true, tone: 'danger', title: 'Test 1 Row' });
   }
 };
 
@@ -3618,19 +3654,19 @@ window.glRefreshOnlinePrintersPanel = async function (manual = false) {
       const wifiCnt = allLive.filter(p => p.channel === 'wifi' && p.online).length;
       const btCnt = allLive.filter(p => p.channel === 'bluetooth' && p.online).length + (btStatus.connected && !allLive.some(p => p.name === btStatus.name) ? 1 : 0);
       if (info.lanSupport) {
-        nextBanner = '<div style="padding:7px 10px;border-radius:9px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-size:11.8px;font-weight:700">🟢 Print Helper v' + esc(info.version || '2.38.48') + ' Live — USB, LAN, Wi-Fi &amp; Bluetooth Ready.</div>';
+        nextBanner = '<div style="padding:7px 10px;border-radius:9px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-size:11.8px;font-weight:700">🟢 Print Helper v' + esc(info.version || '2.38.49') + ' Live — USB, LAN, Wi-Fi &amp; Bluetooth Ready.</div>';
         nextMeta = '✓ Scanned all 4 channels: ' + usbCnt + ' USB · ' + lanCnt + ' LAN · ' + wifiCnt + ' Wi-Fi · ' + btCnt + ' Bluetooth online.';
       } else {
-        nextBanner = '<div style="padding:8px 10px;border-radius:9px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;font-size:11.8px"><div style="font-weight:800;margin-bottom:4px">🟠 Older Print Helper (v' + esc(info.version || '2.34.0') + ') — Update to v2.38.48 for Direct LAN &amp; USB</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:7px;text-decoration:none;font-size:11.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.48" download="Install-Goldleaf-Print-Helper.cmd">⬇ Download Helper v2.38.48</a><button type="button" style="padding:4px 9px;font-size:11.5px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R Update</button></div></div>';
-        nextMeta = 'Scanned USB & Bluetooth: ' + usbCnt + ' USB · ' + btCnt + ' Bluetooth. Update Helper to v2.38.48 for LAN/Wi-Fi.';
+        nextBanner = '<div style="padding:8px 10px;border-radius:9px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;font-size:11.8px"><div style="font-weight:800;margin-bottom:4px">🟠 Older Print Helper (v' + esc(info.version || '2.34.0') + ') — Update to v2.38.49 for Direct LAN &amp; USB</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:7px;text-decoration:none;font-size:11.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.49" download="Install-Goldleaf-Print-Helper.cmd">⬇ Download Helper v2.38.49</a><button type="button" style="padding:4px 9px;font-size:11.5px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R Update</button></div></div>';
+        nextMeta = 'Scanned USB & Bluetooth: ' + usbCnt + ' USB · ' + btCnt + ' Bluetooth. Update Helper to v2.38.49 for LAN/Wi-Fi.';
       }
       if (manual) window._glPrinterToastMsg = nextMeta;
     } else if (!window._glHelperLastAliveAt || (Date.now() - window._glHelperLastAliveAt) > 20000 || manual) {
       // Never blink red on a single transient busy probe when helper was just alive!
-      nextBanner = '<div style="padding:8px 10px;border-radius:9px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;font-size:11.8px"><div style="font-weight:800;margin-bottom:4px">🔴 Print Helper v2.38.48 not running on this PC — start it once to detect USB, LAN &amp; Wi-Fi printers live</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:7px;text-decoration:none;font-size:11.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.48" download="Install-Goldleaf-Print-Helper.cmd">⬇ Download Helper v2.38.48</a><button type="button" style="padding:4px 9px;font-size:11.5px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R Setup</button></div></div>';
+      nextBanner = '<div style="padding:8px 10px;border-radius:9px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;font-size:11.8px"><div style="font-weight:800;margin-bottom:4px">🔴 Print Helper v2.38.49 not running on this PC — start it once to detect USB, LAN &amp; Wi-Fi printers live</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:7px;text-decoration:none;font-size:11.5px;font-weight:700;background:#0f4c32;color:#fff" href="./tools/Install-Goldleaf-Print-Helper.cmd?v=2.38.49" download="Install-Goldleaf-Print-Helper.cmd">⬇ Download Helper v2.38.49</a><button type="button" style="padding:4px 9px;font-size:11.5px;font-weight:700" onclick="window.glCopyCitizenInstallCmd&&glCopyCitizenInstallCmd()">📋 Copy Win+R Setup</button></div></div>';
       nextMeta = manual
         ? ('Helper not running on 127.0.0.1:17655 (Bluetooth: ' + (btStatus.connected ? btStatus.name : '0 paired') + '). Start Helper above to scan USB/LAN/Wi-Fi.')
-        : 'Start Print Helper v2.38.48 above to see live USB, LAN & Wi-Fi status.';
+        : 'Start Print Helper v2.38.49 above to see live USB, LAN & Wi-Fi status.';
     }
     window._glLastHelperBannerHtml = nextBanner;
     window._glLastHelperMetaText = nextMeta;
@@ -3710,8 +3746,8 @@ window.glClearCloudPrintQueue=async function(){
   else say('Could not clear print queue: '+(r?.error||'unknown'),{forceModal:true,tone:'danger'});
 };
 window.glCopyCitizenInstallCmd=async function(){
-  const cmd='powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=Join-Path $env:LOCALAPPDATA Goldleaf;New-Item -ItemType Directory -Force $d|Out-Null;$f=Join-Path $d Goldleaf-Citizen-Print-Helper.ps1;Get-NetTCPConnection -LocalPort 17655 -State Listen -EA SilentlyContinue|%{Stop-Process -Id $_.OwningProcess -Force -EA SilentlyContinue};iwr -UseBasicParsing https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/tools/Goldleaf-Citizen-Print-Helper.ps1?v=2.38.48 -OutFile $f;Start-Process powershell -WindowStyle Hidden -Args \'-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File\',(\'\\"\'+$f+\'\\"\');Start-Sleep 3;irm \'http://127.0.0.1:17655/lan-scan\';pause"';
-  try{await navigator.clipboard.writeText(cmd);say('Copied 1-line Secured USB + LAN Print Helper command (v2.38.48)! Press Win+R, paste (Ctrl+V), and press Enter.',{forceModal:true,tone:'ok',title:'Copied Secured Setup Command'});}
+  const cmd='powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=Join-Path $env:LOCALAPPDATA Goldleaf;New-Item -ItemType Directory -Force $d|Out-Null;$f=Join-Path $d Goldleaf-Citizen-Print-Helper.ps1;Get-NetTCPConnection -LocalPort 17655 -State Listen -EA SilentlyContinue|%{Stop-Process -Id $_.OwningProcess -Force -EA SilentlyContinue};iwr -UseBasicParsing https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/tools/Goldleaf-Citizen-Print-Helper.ps1?v=2.38.49 -OutFile $f;Start-Process powershell -WindowStyle Hidden -Args \'-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File\',(\'\\"\'+$f+\'\\"\');Start-Sleep 3;irm \'http://127.0.0.1:17655/lan-scan\';pause"';
+  try{await navigator.clipboard.writeText(cmd);say('Copied 1-line Secured USB + LAN Print Helper command (v2.38.49)! Press Win+R, paste (Ctrl+V), and press Enter.',{forceModal:true,tone:'ok',title:'Copied Secured Setup Command'});}
   catch(_){say(cmd,{forceModal:true,title:'Run on Printer PC (Win+R)'});}
 };
 window.savePdfSettings=function(event){
