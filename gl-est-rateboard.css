@@ -1,0 +1,335 @@
+/* =====================================================================
+   Goldleaf v2.38.76 · Estimation / Quotation "Rate Board" typography
+   Same visual language as the header Rate Board chip:
+   small gold-brown UPPERCASE heading on top + bold dark-green value below.
+   Approved weights: labels 600 · values / titles 700 · notes 400.
+   Loaded LAST (after ng-engine/styles.css) so it wins cleanly.
+   ===================================================================== */
+
+/* ---------- Section headings (Step 1 / 2 / 3) ---------- */
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head {
+  padding: 9px 12px !important;
+  min-height: 40px !important;
+  color: #143d2b !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.1px !important;
+  line-height: 1.25 !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head > span:first-child {
+  display: inline-flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 0 4px !important;
+  min-width: 0 !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  color: #143d2b !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head b {
+  color: #059669 !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-step {
+  display: inline-flex !important;
+  align-items: center !important;
+  font-style: normal !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase !important;
+  color: #7b5f24 !important;
+  background: #fbf3df !important;
+  border: 1px solid #e5d3a8 !important;
+  border-radius: 6px !important;
+  padding: 2px 6px !important;
+  margin-right: 6px !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-caret { color: #7b5f24 !important; }
+
+/* ---------- Shared "Rate Board" label (small gold-brown heading) ---------- */
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-quote-meta-lbl,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals .rc-tk,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-2box-stat small,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-2box-sub-lbl,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-og-label-text,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-pos-labels-row > span,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-excess-grid label > span,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table th {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase !important;
+  color: #7b5f24 !important;
+  line-height: 1.15 !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-adj-label {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase !important;
+  color: #7b5f24 !important;
+}
+
+/* ---------- Inputs / fields (value text) ---------- */
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-quote-meta-card input,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-quote-meta-card select,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-og-input,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-adj-input,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-pos-row input,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-pos-row select,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-excess-grid input,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-excess-grid select {
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  color: #143d2b !important;
+  font-variant-numeric: tabular-nums !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteCustInput,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTagInput {
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  color: #143d2b !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-notes-input {
+  font-size: 13.5px !important;
+  font-weight: 400 !important;
+  color: #13251c !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c ::placeholder {
+  color: #6b7a72 !important;
+  font-weight: 400 !important;
+  opacity: 1 !important;
+}
+
+/* ---------- Item entry mode tabs & table ---------- */
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-quote-mode-btn {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table td input:not([type="checkbox"]):not([type="radio"]),
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table td select {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: #143d2b !important;
+  font-variant-numeric: tabular-nums !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table .rc-q-lineamount {
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  color: #059669 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table tr.rc-quote-row > td::before,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table .rc-quote-tfoot td::before {
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase !important;
+  color: #7b5f24 !important;
+}
+
+/* ---------- Gross / Stn / Net + Items subtotal ribbon ---------- */
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-2box-stat {
+  align-items: baseline !important;
+  gap: 5px !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-2box-stat b,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-2box-sub-val {
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  color: #143d2b !important;
+  font-variant-numeric: tabular-nums !important;
+  letter-spacing: -0.2px !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-2box-net b,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-2box-sub-val { color: #059669 !important; }
+
+/* ---------- Adjustment pills, drawer titles ---------- */
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-pos-pill {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: #143d2b !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-pos-pill b { font-weight: 700 !important; }
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-og-head-title,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-adj-card-title,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-pos-payment-title,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-excess-head > span {
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  color: #143d2b !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-pos-payment-title b,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-excess-head > b {
+  font-weight: 700 !important;
+  color: #059669 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* ---------- Totals cards (Old Exchange … Balance Due) ---------- */
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div {
+  padding: 6px 9px !important;
+  gap: 3px !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b {
+  font-size: 17px !important;
+  font-weight: 700 !important;
+  line-height: 1.1 !important;
+  color: #143d2b !important;
+  font-variant-numeric: tabular-nums !important;
+  letter-spacing: -0.2px !important;
+  margin-top: 2px !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-em { color: #059669 !important; }
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-amber { color: #92400e !important; }
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-teal { color: #0f766e !important; }
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div:has(> #rcFinal),
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div:has(> #rcBalanceDue) {
+  background: #f2fbf6 !important;
+  border-color: #9fd8bf !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals .rc-tk-sub {
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+}
+
+/* ---------- Emerald Balance Due bar ---------- */
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-v2c-net-kicker,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-v2c-net-kicker span {
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase !important;
+  color: #f3d98b !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-v2c-net-amt {
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+  font-variant-numeric: tabular-nums !important;
+  letter-spacing: -0.2px !important;
+  line-height: 1.15 !important;
+}
+
+/* ---------- Quotation History ---------- */
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card .rc-v2c-hist-head > b {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  color: #143d2b !important;
+}
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card .rc-v2c-hist-head > span {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase !important;
+  color: #7b5f24 !important;
+}
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card table th,
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card table th * {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase !important;
+  color: #7b5f24 !important;
+}
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card table td {
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: #13251c !important;
+  font-variant-numeric: tabular-nums !important;
+}
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card table td b {
+  font-weight: 700 !important;
+  color: #143d2b !important;
+}
+
+/* ---------- Dark theme equivalents ---------- */
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head > span:first-child,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-quote-meta-card input,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-quote-meta-card select,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-og-input,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-adj-input,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-pos-row input,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-pos-row select,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteCustInput,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTagInput,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-notes-input,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table td input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table td select,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-2box-stat b,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-pos-pill,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-og-head-title,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-adj-card-title,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-pos-payment-title,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-excess-head > span,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b,
+html[data-theme="dark"] body[data-erp] .rc-quotation-history.rc-v2c-hist-card .rc-v2c-hist-head > b,
+html[data-theme="dark"] body[data-erp] .rc-quotation-history.rc-v2c-hist-card table td,
+html[data-theme="dark"] body[data-erp] .rc-quotation-history.rc-v2c-hist-card table td b {
+  color: #f6f2e8 !important;
+}
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-step {
+  color: #e0b95b !important;
+  background: #2b2616 !important;
+  border-color: #5b4a22 !important;
+}
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-caret,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-quote-meta-lbl,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals .rc-tk,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-2box-stat small,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-2box-sub-lbl,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-og-label-text,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-pos-labels-row > span,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-excess-grid label > span,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-adj-label,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table th,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table tr.rc-quote-row > td::before,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table .rc-quote-tfoot td::before,
+html[data-theme="dark"] body[data-erp] .rc-quotation-history.rc-v2c-hist-card .rc-v2c-hist-head > span,
+html[data-theme="dark"] body[data-erp] .rc-quotation-history.rc-v2c-hist-card table th,
+html[data-theme="dark"] body[data-erp] .rc-quotation-history.rc-v2c-hist-card table th * {
+  color: #e0b95b !important;
+}
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head b,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-2box-net b,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-2box-sub-val,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table .rc-q-lineamount,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-pos-payment-title b,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-excess-head > b,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-em {
+  color: #34d399 !important;
+}
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-amber { color: #fcd34d !important; }
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-teal { color: #5eead4 !important; }
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div:has(> #rcFinal),
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div:has(> #rcBalanceDue) {
+  background: #123327 !important;
+  border-color: #1f6b4c !important;
+}
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c ::placeholder { color: #8fa69a !important; }
+
+/* ---------- Phone / narrow screens ---------- */
+@media (max-width: 760px) {
+  html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head,
+  html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head > span:first-child { font-size: 14px !important; }
+  html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-step { font-size: 9.5px !important; padding: 1px 5px !important; }
+  html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-quote-meta-lbl,
+  html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals .rc-tk,
+  html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-2box-stat small,
+  html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-2box-sub-lbl,
+  html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-og-label-text,
+  html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-pos-labels-row > span,
+  html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table th { font-size: 10px !important; }
+  html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b { font-size: 15px !important; }
+  html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-2box-stat b,
+  html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-2box-sub-val { font-size: 14px !important; }
+  html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-v2c-net-amt { font-size: 18px !important; }
+  html body[data-erp] .rc-quotation-history.rc-v2c-hist-card table td { font-size: 12.5px !important; }
+}

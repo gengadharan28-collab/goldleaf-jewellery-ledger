@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.75';
-  const CURRENT_BUILD = 'goldleaf-shell-v2626';
+  const CURRENT_VERSION = '2.38.76';
+  const CURRENT_BUILD = 'goldleaf-shell-v2627';
   const CURRENT_DATE = '06 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.75',
+      version: '2.38.76',
       date: '06 Dec 2026',
       tag: 'Current',
+      category: 'Estimation Rate Board Typography',
+      title: 'Clear Rate Board-Style Fonts Across Estimation / Quotation',
+      notes: [
+        'Every Estimation / Quotation label now uses the header Rate Board style: small gold-brown uppercase heading on top with a bold dark-green value below (Customer & Quotation details, item table headers, Gross / Stn / Net, Old Exchange, Payment, totals cards, Balance Due bar and Quotation History).',
+        'Added Step 1 / Step 2 / Step 3 chips to section headings and highlighted Net Payable & Balance Due cards, with matching dark theme and phone sizes.'
+      ]
+    },
+    {
+      version: '2.38.75',
+      date: '06 Dec 2026',
+      tag: 'Previous',
       category: 'Continuous Zero-Stutter Seznik BLE + Official V2 Page Order',
       title: 'Zero Mid-Label Stop & Smooth Continuous Seznik Printing',
       notes: [

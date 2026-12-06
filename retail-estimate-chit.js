@@ -1478,7 +1478,7 @@ function rcQuoteForm(){
     +'<div class="rc-split-left">'
     +'<div class="rc-v2c-shell-card">'
     +(typeof rcQuoteTabsBarMarkup === 'function' ? rcQuoteTabsBarMarkup(q) : '')
-    +'<div class="rc-acc-head" onclick="rcToggleEstAcc(\'rcAccCust\')"><span>1 · Customer &amp; Quotation Details</span><span id="rcAccCust_caret" class="rc-acc-caret">▾</span></div>'
+    +'<div class="rc-acc-head" onclick="rcToggleEstAcc(\'rcAccCust\')"><span><i class="rc-acc-step">Step 1</i>Customer &amp; Quotation Details</span><span id="rcAccCust_caret" class="rc-acc-caret">▾</span></div>'
     +'<div id="rcAccCust" class="rc-acc-body rc-v2c-acc-cust">'
     +'<div class="rc-v2c-cust-row">'
     +'<div class="rc-v2c-cust-combo">'
@@ -1515,7 +1515,7 @@ function rcQuoteForm(){
     +'</div>'
     +'</div>'
 
-    +'<div class="rc-acc-head" onclick="rcToggleEstAcc(\'rcAccItems\')"><span>2 · Items &amp; Entry Mode · <span id="rcQuoteItemCount">'+items.length+' pcs</span> (<b id="rcAccItemsTotal">'+rateMoney(quoteSubtotal)+'</b>)</span><span id="rcAccItems_caret" class="rc-acc-caret">▾</span></div>'
+    +'<div class="rc-acc-head" onclick="rcToggleEstAcc(\'rcAccItems\')"><span><i class="rc-acc-step">Step 2</i>Items &amp; Entry Mode · <span id="rcQuoteItemCount">'+items.length+' pcs</span> (<b id="rcAccItemsTotal">'+rateMoney(quoteSubtotal)+'</b>)</span><span id="rcAccItems_caret" class="rc-acc-caret">▾</span></div>'
     +'<div id="rcAccItems" class="rc-acc-body">'
     +'<div class="rc-v2c-mode-strip">'
     +'<div class="rc-quote-mode-head rc-v2c-mode-head">'
@@ -1586,7 +1586,7 @@ function rcQuoteForm(){
     +'<div id="rcEstSplitBar" class="rc-split-bar" title="Drag left or right to resize" aria-label="Resize panels"><i></i><i></i><i></i><i></i><i></i></div>'
     +'<div class="rc-split-right">'
     +'<div class="rc-v2c-shell-card">'
-    +'<div class="rc-acc-head" onclick="rcToggleEstAcc(\'rcAccPay\')"><span>3 · Old Gold, Return, Chit, GST &amp; Discount</span><span id="rcAccPay_caret" class="rc-acc-caret">▾</span></div>'
+    +'<div class="rc-acc-head" onclick="rcToggleEstAcc(\'rcAccPay\')"><span><i class="rc-acc-step">Step 3</i>Old Gold, Return, Chit, GST &amp; Discount</span><span id="rcAccPay_caret" class="rc-acc-caret">▾</span></div>'
     +'<div id="rcAccPay" class="rc-acc-body rc-v2c-acc-pay rc-pos-strip-container">'
     +'<input type="hidden" name="collectedAmount" id="rcHiddenCollectedAmount" value="'+(q?.collectedAmount||0)+'">'
     +'<input type="hidden" name="collectedMethod" id="rcHiddenCollectedMethod" value="'+esc(q?.collectedMethod||'Cash')+'">'
