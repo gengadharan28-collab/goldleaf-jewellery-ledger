@@ -282,7 +282,7 @@
     modal.className = 'gl-qr-modal-backdrop gl-gpay-screen';
     modal.innerHTML = ''
       + '<div class="gl-gpay-container" role="dialog" aria-modal="true" aria-label="' + String(title).replace(/"/g, '&quot;') + '">'
-      + '  <video id="glGpayVideo" class="gl-gpay-video" autoplay playsinline muted></video>'
+      + '  <video id="glGpayVideo" class="gl-gpay-video" autoplay playsinline muted disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>'
       + '  <div class="gl-gpay-scrim">'
       + '    <header class="gl-gpay-topbar">'
       + '      <button type="button" class="gl-gpay-topbtn" id="glQrCloseBtn" aria-label="Close scanner">'
@@ -336,10 +336,7 @@
         if (typeof window.erpOpenPage === 'function') window.erpOpenPage('Settings');
         else if (typeof window.go === 'function') window.go('Settings');
         setTimeout(function(){
-          if (typeof window.rgaOpenSetting === 'function') window.rgaOpenSetting('App & Rules', 'App & Rules');
-          setTimeout(function(){
-            document.getElementById('glScannerCameraSettingsCard')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }, 140);
+          if (typeof window.rgaOpenSetting === 'function') window.rgaOpenSetting('Barcode Scanner', 'Barcode & QR Scanner (USB / BT)');
         }, 60);
       };
     }
@@ -854,10 +851,8 @@
     window.openQrScanner({
       title: 'Scan Tag QR / Barcode',
       onScan: function(code){
-        if (input) {
-          input.value = code;
-          input.dispatchEvent(new Event('input', { bubbles: true }));
-        }
+        if (window.glAcClose) window.glAcClose();
+        if (input) input.value = code;
         if (window.rbQuickTagScan) window.rbQuickTagScan(code);
       }
     });
@@ -868,10 +863,8 @@
     window.openQrScanner({
       title: 'Scan Tag QR / Barcode',
       onScan: function(code){
-        if (input) {
-          input.value = code;
-          input.dispatchEvent(new Event('input', { bubbles: true }));
-        }
+        if (window.glAcClose) window.glAcClose();
+        if (input) input.value = code;
         if (window.rcQuoteLoadTag) window.rcQuoteLoadTag();
       }
     });
@@ -945,4 +938,227 @@
   document.addEventListener('keydown', function(e){
     if (e.key === 'Escape') window.closeQrScanner();
   });
+
+  // =========================================================================
+  // UNIVERSAL HARDWARE BARCODE / QR SCANNER ENGINE (USB HID + BLUETOOTH HID + USB SERIAL)
+  // Plug & Scan support for Honeywell, Zebra, TVS, Rugtek, Pegasus, Symbol & Generic 2D QR Guns!
+  // =========================================================================
+  const HW_PREF_KEY = 'gl_hw_scanner_pref_v1';
+  let hwSerialPort = null;
+  let hwSerialReader = null;
+  let hwSerialActive = false;
+  let hwHidBuf = '';
+  let hwHidLastTs = 0;
+  let hwHidStartTs = 0;
+  let hwHidTimer = null;
+
+  function getHwPref(){
+    try {
+      const r = JSON.parse(localStorage.getItem(HW_PREF_KEY) || '{}') || {};
+      return {
+        enabled: r.enabled !== false,
+        beep: r.beep !== false,
+        suffix: ['enter', 'tab', 'both'].includes(r.suffix) ? r.suffix : 'both',
+        connectionMode: ['auto', 'usb-hid', 'bt-hid', 'usb-serial'].includes(r.connectionMode) ? r.connectionMode : 'auto',
+        deviceName: String(r.deviceName || ''),
+        lastCode: String(r.lastCode || ''),
+        lastAt: Number(r.lastAt) || 0
+      };
+    } catch (_) {
+      return { enabled: true, beep: true, suffix: 'both', connectionMode: 'auto', deviceName: '', lastCode: '', lastAt: 0 };
+    }
+  }
+  function setHwPref(patch){
+    const next = Object.assign(getHwPref(), patch || {});
+    try { localStorage.setItem(HW_PREF_KEY, JSON.stringify(next)); } catch (_) {}
+    return next;
+  }
+
+  function dispatchHardwareScan(rawCode, sourceLabel, elapsedMs){
+    const code = String(rawCode || '').replace(/[\r\n\t]/g, '').trim();
+    if (!code || code.length < 2) return;
+    const pref = getHwPref();
+    setHwPref({ lastCode: code, lastAt: Date.now() });
+    if (pref.beep) playScanBeep();
+    if (window.glAcClose) window.glAcClose();
+
+    // 1. If Settings Hardware Scanner Test box is open & focused (or visible on Settings), show instant verification!
+    const testEl = document.getElementById('glHwScannerTestInput');
+    const testRes = document.getElementById('glHwScannerTestResult');
+    if (testEl && (document.activeElement === testEl || testEl.offsetParent !== null)) {
+      testEl.value = code;
+      if (testRes) {
+        testRes.style.color = '#15803d';
+        testRes.textContent = '✓ Connected (' + (sourceLabel || 'USB/BT HID') + (elapsedMs ? (' · ' + elapsedMs + 'ms') : '') + ') — Scanned: ' + code;
+      }
+      return;
+    }
+
+    // 2. If a tag code input on the current page is focused, populate & trigger its exact handler
+    const act = document.activeElement;
+    if (act && act.tagName === 'INPUT') {
+      if (act.id === 'rbQuickTagInput') {
+        act.value = code;
+        if (window.rbQuickTagScan) window.rbQuickTagScan(code);
+        return;
+      }
+      if (act.id === 'rcQuoteTagInput') {
+        act.value = code;
+        if (window.rcQuoteLoadTag) window.rcQuoteLoadTag();
+        return;
+      }
+      if (act.id === 'svScanInput') {
+        act.value = code;
+        act.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        return;
+      }
+      if (act.dataset && act.dataset.item === 'tagCode') {
+        act.value = code;
+        if (typeof window.rbTagRowChanged === 'function') window.rbTagRowChanged(act);
+        else act.dispatchEvent(new Event('change', { bubbles: true }));
+        return;
+      }
+    }
+
+    // 3. Auto-route to active visible Sales / Estimation / Stock Verification scan box (Hands-Free POS Scan!)
+    const rbIn = document.getElementById('rbQuickTagInput');
+    if (rbIn && rbIn.offsetParent !== null) {
+      rbIn.value = code;
+      if (window.rbQuickTagScan) window.rbQuickTagScan(code);
+      return;
+    }
+    const rcIn = document.getElementById('rcQuoteTagInput');
+    if (rcIn && rcIn.offsetParent !== null) {
+      rcIn.value = code;
+      if (window.rcQuoteLoadTag) window.rcQuoteLoadTag();
+      return;
+    }
+    const svIn = document.getElementById('svScanInput');
+    if (svIn && svIn.offsetParent !== null) {
+      svIn.value = code;
+      svIn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      return;
+    }
+    if (window.say) window.say('✓ Hardware Scan (' + (sourceLabel || 'USB/BT') + '): ' + code);
+  }
+
+  // Global HID Keyboard-Wedge Capture (works with EVERY USB & Bluetooth 1D/2D Barcode & QR Scanner!)
+  document.addEventListener('keydown', function(e){
+    const pref = getHwPref();
+    if (!pref.enabled) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const now = performance.now();
+    const isEndKey = (e.key === 'Enter' && (pref.suffix === 'enter' || pref.suffix === 'both'))
+      || (e.key === 'Tab' && (pref.suffix === 'tab' || pref.suffix === 'both'));
+
+    if (isEndKey) {
+      const elapsed = Math.round(now - hwHidStartTs);
+      const isFastBurst = hwHidBuf.length >= 3 && (now - hwHidLastTs) < 120 && elapsed < Math.max(450, hwHidBuf.length * 70);
+      if (isFastBurst) {
+        const scanned = hwHidBuf;
+        hwHidBuf = '';
+        hwHidStartTs = 0;
+        if (hwHidTimer) { clearTimeout(hwHidTimer); hwHidTimer = null; }
+        const act = document.activeElement;
+        const isGenericTextInput = act && ['INPUT', 'TEXTAREA', 'SELECT'].includes(act.tagName)
+          && !['rbQuickTagInput', 'rcQuoteTagInput', 'svScanInput', 'glHwScannerTestInput'].includes(act.id)
+          && !(act.dataset && act.dataset.item === 'tagCode');
+        if (!isGenericTextInput) {
+          e.preventDefault();
+          e.stopPropagation();
+          dispatchHardwareScan(scanned, pref.connectionMode === 'bt-hid' ? 'Bluetooth HID' : 'USB/BT HID', elapsed);
+        }
+        return;
+      }
+      hwHidBuf = '';
+      return;
+    }
+
+    if (e.key && e.key.length === 1) {
+      if (!hwHidBuf || (now - hwHidLastTs) > 85) {
+        hwHidBuf = e.key;
+        hwHidStartTs = now;
+      } else {
+        hwHidBuf += e.key;
+      }
+      hwHidLastTs = now;
+      if (hwHidTimer) clearTimeout(hwHidTimer);
+      hwHidTimer = setTimeout(function(){ hwHidBuf = ''; }, 320);
+    }
+  }, true);
+
+  async function connectUsbSerialScanner(){
+    if (!('serial' in navigator)) {
+      if (window.say) window.say('Your USB / Bluetooth scanner works automatically in Plug & Scan (HID) mode! Just plug in USB or pair Bluetooth and scan any tag.');
+      return { ok: false, fallbackHid: true };
+    }
+    try {
+      const port = await navigator.serial.requestPort();
+      await port.open({ baudRate: 9600 });
+      hwSerialPort = port;
+      hwSerialActive = true;
+      const info = port.getInfo ? port.getInfo() : {};
+      const devLabel = info.usbVendorId ? ('USB Scanner (VID:' + info.usbVendorId.toString(16).toUpperCase() + ')') : 'USB Serial Scanner';
+      setHwPref({ enabled: true, connectionMode: 'usb-serial', deviceName: devLabel });
+      if (window.say) window.say('✓ Connected ' + devLabel + ' — ready to scan QR & Barcodes!');
+      const decoder = new TextDecoderStream();
+      port.readable.pipeTo(decoder.writable).catch(function(){});
+      hwSerialReader = decoder.readable.getReader();
+      let lineBuf = '';
+      (async function readLoop(){
+        try {
+          while (hwSerialActive) {
+            const res = await hwSerialReader.read();
+            if (res.done) break;
+            lineBuf += String(res.value || '');
+            const parts = lineBuf.split(/[\r\n]+/);
+            lineBuf = parts.pop() || '';
+            parts.forEach(function(p){ if (p.trim()) dispatchHardwareScan(p.trim(), 'USB Serial', 10); });
+          }
+        } catch (_) {}
+        hwSerialActive = false;
+      })();
+      return { ok: true, name: devLabel };
+    } catch (err) {
+      if (err && err.name === 'NotFoundError') return { ok: false, cancelled: true };
+      if (window.say) window.say('USB Serial not used — Plug & Scan USB HID mode is already active! Scan directly into any screen.');
+      return { ok: false, error: err?.message || 'Cancelled' };
+    }
+  }
+
+  async function pairBluetoothScanner(){
+    // Native Android Bluetooth settings shortcut OR Web Bluetooth pairing prompt + HID auto-ready!
+    if (window.GoldleafBluetooth && typeof window.GoldleafBluetooth.openBluetoothSettings === 'function') {
+      try {
+        window.GoldleafBluetooth.openBluetoothSettings();
+        setHwPref({ enabled: true, connectionMode: 'bt-hid' });
+        if (window.say) window.say('Pair your Bluetooth Barcode / QR Scanner in Phone Bluetooth Settings — once paired, Goldleaf catches scans automatically!');
+        return { ok: true, mode: 'android-bt-settings' };
+      } catch (_) {}
+    }
+    if (navigator.bluetooth && typeof navigator.bluetooth.requestDevice === 'function') {
+      try {
+        const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true });
+        if (dev && dev.name) {
+          setHwPref({ enabled: true, connectionMode: 'bt-hid', deviceName: dev.name });
+          if (window.say) window.say('✓ Bluetooth Scanner "' + dev.name + '" paired! Point & scan any jewellery tag.');
+          return { ok: true, name: dev.name };
+        }
+      } catch (err) {
+        if (err && err.name === 'NotFoundError') return { ok: false, cancelled: true };
+      }
+    }
+    setHwPref({ enabled: true, connectionMode: 'bt-hid' });
+    if (window.say) window.say('Pair your Bluetooth Barcode/QR Scanner in Windows/Phone Bluetooth Settings (HID mode) — Goldleaf automatically receives every scan!');
+    return { ok: true, mode: 'hid-ready' };
+  }
+
+  window.glHardwareScanner = {
+    getPref: getHwPref,
+    setPref: setHwPref,
+    connectUsbSerial: connectUsbSerialScanner,
+    pairBluetooth: pairBluetoothScanner,
+    isSerialConnected: function(){ return !!hwSerialActive; },
+    simulateTest: function(code){ dispatchHardwareScan(code || 'GL-TEST-01', 'Test Scan', 12); }
+  };
 })();

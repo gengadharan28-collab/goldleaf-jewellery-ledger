@@ -782,24 +782,7 @@
         + '<label class="rco-field"><span>Credit Days</span><input name="creditDays" type="number" value="' + esc(l?.creditDays || '') + '"></label>'
         + '<label class="rco-field"><span>Credit Limit ₹</span><input name="creditLimit" type="number" step=".01" value="' + (l?.creditLimit || 0) + '"></label>'
         + '<label class="rco-field wide"><span>Remarks</span><textarea name="remarks" rows="2">' + esc(l?.remarks || '') + '</textarea></label>'
-        + '<div class="rco-field wide" id="glScannerCameraSettingsCard" style="padding:10px 12px;border:1.5px solid rgba(15,76,50,.28);border-radius:10px;background:var(--paper,#faf8f3)">'
-        + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">'
-        + '<span style="font-weight:800;color:#0f4c32">📷 QR / Barcode Tag Scanner Camera (Auto Main Zoom Lens)</span>'
-        + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
-        + '<button type="button" onclick="rgaRefreshScannerCameras(true)" style="min-height:30px;padding:3px 9px;font-size:11.5px;font-weight:750">🔍 Detect Phone Cameras</button>'
-        + '<button type="button" onclick="window.openQrScanner&&openQrScanner({title:\'Test QR Scanner\',onScan:c=>say(\'✓ Instant Catch: \'+c)})" style="min-height:30px;padding:3px 9px;font-size:11.5px;font-weight:750">🧪 Test Scanner</button>'
-        + '</div></div>'
-        + '<div class="rco-grid" style="margin-bottom:4px">'
-        + '<label class="rco-field"><span>Scanner Rear Lens</span><select id="glSettingsScannerCamSel" onchange="rgaSaveScannerCameraPref({deviceId:this.value})"><option value="">Auto (Best Main Zoom Lens — Recommended)</option></select></label>'
-        + '<label class="rco-field"><span>Default Tag Scan Zoom</span><select onchange="rgaSaveScannerCameraPref({zoom:Number(this.value)||2.0})">'
-        + [[1.5, '1.5x (Medium Tags)'], [2, '2.0x (Recommended · 15×15 / 20×20mm Tags)'], [2.5, '2.5x (Small Tags)'], [3.5, '3.5x (Ultra-Small Tags)']].map(([zv, lbl]) => {
-            const curZ = Number(window.glQrScannerSettings?.getPref?.()?.zoom || 2.0);
-            return '<option value="' + zv + '" ' + (Math.abs(curZ - zv) < 0.2 ? 'selected' : '') + '>' + lbl + '</option>';
-          }).join('')
-        + '</select></label>'
-        + '</div>'
-        + '<small id="glSettingsScannerCamStatus" class="muted">Auto-selects your phone\'s primary zooming rear lens (skips secondary depth/macro sensors) and hides camera controls on the live scanner.</small>'
-        + '</div>'
+        + (typeof window.rgaBuildBarcodeScannerSetupHtml === 'function' ? window.rgaBuildBarcodeScannerSetupHtml(false) : '')
         + '<div class="rco-field wide"><div class="rco-check-row">'
         + '<label><input name="skipReceivedCashValidation" type="checkbox" ' + (l?.skipReceivedCashValidation ? 'checked' : '') + '> Skip Received Cash Validation</label>'
         + '<label><input name="mobileCatalogueEnabled" type="checkbox" ' + (l?.mobileCatalogueEnabled ? 'checked' : '') + '> Mobile Catalogue Enabled</label>'
@@ -2699,6 +2682,69 @@
     api.setPref(patch);
     if (typeof say === 'function') say('✓ QR Scanner camera preference saved.');
   };
+  window.rgaSaveHwScannerPref = function(patch) {
+    const hw = window.glHardwareScanner;
+    if (!hw) return;
+    hw.setPref(patch);
+    if (typeof say === 'function') say('✓ Hardware Barcode / QR Scanner setting saved.');
+  };
+  window.rgaBuildBarcodeScannerSetupHtml = function(standalone) {
+    const hw = window.glHardwareScanner?.getPref?.() || { enabled: true, beep: true, suffix: 'both', connectionMode: 'auto', deviceName: '', lastCode: '' };
+    const camZ = Number(window.glQrScannerSettings?.getPref?.()?.zoom || 2.0);
+    const serialOn = !!window.glHardwareScanner?.isSerialConnected?.();
+    const statusTxt = serialOn
+      ? ('🟢 Connected: ' + esc(hw.deviceName || 'USB Serial Scanner'))
+      : (hw.enabled
+          ? ('🟢 Ready: ' + esc(hw.deviceName ? (hw.deviceName + ' (USB / BT HID)') : 'USB & Bluetooth Plug-and-Scan Active'))
+          : '⚪ Hardware Auto-Scan Paused');
+    const card = ''
+      + '<div class="' + (standalone ? 'panel' : 'rco-field wide') + '" id="glScannerCameraSettingsCard" style="padding:12px 14px;border:1.5px solid rgba(15,76,50,.3);border-radius:12px;background:var(--paper,#faf8f3)">'
+      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
+      + '<div><b style="font-size:13.5px;color:#0f4c32">🔫 Hardware Barcode &amp; QR Scanner (USB + Bluetooth)</b><div style="font-size:11px;color:var(--muted,#5c6962);margin-top:2px">Works with Honeywell, Zebra, TVS, Rugtek, Pegasus &amp; all 1D/2D USB or Bluetooth QR guns.</div></div>'
+      + '<span id="glHwScannerBadge" style="font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;background:#ecfdf5;border:1px solid #0f4c32;color:#0f4c32">' + statusTxt + '</span>'
+      + '</div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">'
+      + '<button type="button" class="primary" onclick="window.glHardwareScanner&&glHardwareScanner.pairBluetooth().then(()=>render())" style="min-height:34px;padding:4px 12px;font-size:12px;font-weight:750;border-radius:8px">📶 Pair Bluetooth Scanner</button>'
+      + '<button type="button" onclick="window.glHardwareScanner&&glHardwareScanner.connectUsbSerial().then(()=>render())" style="min-height:34px;padding:4px 12px;font-size:12px;font-weight:750;border-radius:8px">🔌 Connect USB / Serial Scanner</button>'
+      + '<button type="button" onclick="document.getElementById(\'glHwScannerTestInput\')?.focus()" style="min-height:34px;padding:4px 11px;font-size:12px;font-weight:750;border-radius:8px">🧪 Test Hardware Scan</button>'
+      + '</div>'
+      + '<div class="rco-grid" style="margin-bottom:8px">'
+      + '<label class="rco-field"><span>Connection Mode</span><select onchange="rgaSaveHwScannerPref({connectionMode:this.value})">'
+      + [['auto', 'Auto (USB + Bluetooth HID Plug & Scan)'], ['usb-hid', 'USB Barcode / QR Scanner (HID)'], ['bt-hid', 'Bluetooth Barcode / QR Scanner (HID)'], ['usb-serial', 'USB Serial / Virtual COM (Web Serial)']].map(([v, l]) => '<option value="' + v + '" ' + (hw.connectionMode === v ? 'selected' : '') + '>' + l + '</option>').join('')
+      + '</select></label>'
+      + '<label class="rco-field"><span>Scanner Auto-Submit Key</span><select onchange="rgaSaveHwScannerPref({suffix:this.value})">'
+      + [['both', 'Enter or Tab (Universal — Recommended)'], ['enter', 'Enter Key Only (CR/LF)'], ['tab', 'Tab Key Only']].map(([v, l]) => '<option value="' + v + '" ' + (hw.suffix === v ? 'selected' : '') + '>' + l + '</option>').join('')
+      + '</select></label>'
+      + '</div>'
+      + '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:9px;font-size:12px;font-weight:650">'
+      + '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" ' + (hw.enabled ? 'checked' : '') + ' onchange="rgaSaveHwScannerPref({enabled:this.checked});render()"><span>Enable Hands-Free Auto-Entry on Sales, Estimation &amp; Stock Audit</span></label>'
+      + '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" ' + (hw.beep ? 'checked' : '') + ' onchange="rgaSaveHwScannerPref({beep:this.checked})"><span>Confirmation Beep on Scan</span></label>'
+      + '</div>'
+      + '<div style="padding:8px 10px;border-radius:9px;background:var(--white,#fff);border:1px dashed #b88728;margin-bottom:11px">'
+      + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'
+      + '<input id="glHwScannerTestInput" data-gl-no-ac="1" type="text" placeholder="Click here &amp; pull trigger on USB / Bluetooth scanner to test…" onkeydown="if(event.key===\'Enter\'){event.preventDefault();window.glHardwareScanner&&glHardwareScanner.simulateTest(this.value);}" style="flex:1 1 200px;min-height:34px;height:34px;padding:4px 9px;border-radius:8px;font-size:12px">'
+      + '<button type="button" onclick="const v=document.getElementById(\'glHwScannerTestInput\')?.value;window.glHardwareScanner&&glHardwareScanner.simulateTest(v||\'GL-1024\')" style="min-height:34px;height:34px;padding:0 11px;font-size:11.5px;font-weight:750;border-radius:8px">Verify</button>'
+      + '</div>'
+      + '<div id="glHwScannerTestResult" style="font-size:11.2px;font-weight:750;margin-top:5px;color:var(--muted,#5c6962)">'
+      + (hw.lastCode ? ('Last scanned tag: ' + esc(hw.lastCode)) : 'Plug in any USB scanner or pair a Bluetooth scanner (HID mode) — it works immediately with zero drivers!')
+      + '</div></div>'
+      + '<div style="padding-top:9px;border-top:1px solid var(--line,#ddd4c3)">'
+      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">'
+      + '<b style="font-size:12.5px;color:#0f4c32">📷 Phone / Laptop Camera QR Scanner (Auto Main Zoom Lens)</b>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
+      + '<button type="button" onclick="rgaRefreshScannerCameras(true)" style="min-height:30px;padding:3px 9px;font-size:11.5px;font-weight:750">🔍 Detect Cameras</button>'
+      + '<button type="button" onclick="window.openQrScanner&&openQrScanner({title:\'Test Camera QR Scanner\',onScan:c=>say(\'✓ Instant Catch: \'+c)})" style="min-height:30px;padding:3px 9px;font-size:11.5px;font-weight:750">🧪 Test Camera</button>'
+      + '</div></div>'
+      + '<div class="rco-grid" style="margin-bottom:4px">'
+      + '<label class="rco-field"><span>Scanner Rear Lens</span><select id="glSettingsScannerCamSel" onchange="rgaSaveScannerCameraPref({deviceId:this.value})"><option value="">Auto (Best Main Zoom Lens — Recommended)</option></select></label>'
+      + '<label class="rco-field"><span>Default Tag Scan Zoom</span><select onchange="rgaSaveScannerCameraPref({zoom:Number(this.value)||2.0})">'
+      + [[1.5, '1.5x (Medium Tags)'], [2, '2.0x (Recommended · 15×15 / 20×20mm Tags)'], [2.5, '2.5x (Small Tags)'], [3.5, '3.5x (Ultra-Small Tags)']].map(([zv, lbl]) => '<option value="' + zv + '" ' + (Math.abs(camZ - zv) < 0.2 ? 'selected' : '') + '>' + lbl + '</option>').join('')
+      + '</select></label>'
+      + '</div>'
+      + '<small id="glSettingsScannerCamStatus" class="muted">Auto-selects your phone\'s primary zooming rear lens for 15×15mm and 20×20mm jewellery tags.</small>'
+      + '</div></div>';
+    return card;
+  };
   function rgaMastersView() {
     const cat = rgaState.masterCat || 'Ornament Purity';
     const inSettingsRail = (typeof page !== 'undefined' && page === 'Settings' && !!rgaState.settingsActive);
@@ -2736,24 +2782,7 @@
         + '<label><input name="showSilverHeader" type="checkbox" ' + ((cfg.headerRatesCustomized ? cfg.showSilverHeader : true) ? 'checked' : '') + '> Show Silver Rate</label>'
         + '<label><input name="showDiamondRateHeader" type="checkbox" ' + (cfg.showDiamondRateHeader ? 'checked' : '') + '> Show Diamond Rate</label>'
         + '</div><small class="muted">Exactly the rates checked here are displayed in the top bar on both desktop &amp; mobile.</small></div>'
-        + '<div class="rco-field wide" id="glScannerCameraSettingsCard" style="padding:10px 12px;border:1.5px solid rgba(15,76,50,.28);border-radius:10px;background:var(--paper,#faf8f3)">'
-        + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">'
-        + '<span style="font-weight:800;color:#0f4c32">📷 QR / Barcode Tag Scanner Camera (Auto Main Zoom Lens)</span>'
-        + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
-        + '<button type="button" onclick="rgaRefreshScannerCameras(true)" style="min-height:30px;padding:3px 9px;font-size:11.5px;font-weight:750">🔍 Detect Phone Cameras</button>'
-        + '<button type="button" onclick="window.openQrScanner&&openQrScanner({title:\'Test QR Scanner\',onScan:c=>say(\'✓ Instant Catch: \'+c)})" style="min-height:30px;padding:3px 9px;font-size:11.5px;font-weight:750">🧪 Test Scanner</button>'
-        + '</div></div>'
-        + '<div class="rco-grid" style="margin-bottom:4px">'
-        + '<label class="rco-field"><span>Scanner Rear Lens</span><select id="glSettingsScannerCamSel" onchange="rgaSaveScannerCameraPref({deviceId:this.value})"><option value="">Auto (Best Main Zoom Lens — Recommended)</option></select></label>'
-        + '<label class="rco-field"><span>Default Tag Scan Zoom</span><select onchange="rgaSaveScannerCameraPref({zoom:Number(this.value)||2.0})">'
-        + [[1.5, '1.5x (Medium Tags)'], [2, '2.0x (Recommended · 15×15 / 20×20mm Tags)'], [2.5, '2.5x (Small Tags)'], [3.5, '3.5x (Ultra-Small Tags)']].map(([zv, lbl]) => {
-            const curZ = Number(window.glQrScannerSettings?.getPref?.()?.zoom || 2.0);
-            return '<option value="' + zv + '" ' + (Math.abs(curZ - zv) < 0.2 ? 'selected' : '') + '>' + lbl + '</option>';
-          }).join('')
-        + '</select></label>'
-        + '</div>'
-        + '<small id="glSettingsScannerCamStatus" class="muted">Auto-selects your phone\'s primary zooming rear lens (skips secondary depth/macro sensors) and hides camera controls on the live scanner.</small>'
-        + '</div>'
+        + (typeof window.rgaBuildBarcodeScannerSetupHtml === 'function' ? window.rgaBuildBarcodeScannerSetupHtml(false) : '')
         + '<div class="rco-field wide"><div class="rco-check-row">'
         + '<label><input name="considerReceiptInClosing" type="checkbox" ' + (cfg.considerReceiptInClosing ? 'checked' : '') + '> Consider Receipt Voucher in closing stock avg rate</label>'
         + '<label><input name="considerReceiptInOpening" type="checkbox" ' + (cfg.considerReceiptInOpening ? 'checked' : '') + '> Consider Receipt Voucher in opening stock avg rate</label>'
@@ -3086,6 +3115,7 @@
     ['Shop & App', [
       ['App', 'App & Rules', 'Top Rate Board (24K/22K/Silver/Diamond), limits, printing & auto-lock'],
       ['Printer', 'Printer', 'Live online printers (USB / Wi-Fi / Bluetooth), toggle & roll size'],
+      ['Barcode & QR Scanner (USB / BT)', 'Barcode Scanner', 'Connect Bluetooth & USB Barcode / QR Scanners, Phone Camera Lens & Live Test'],
       ['Print & Label Format Designer', 'Format Designer', 'Design Single & Side-by-Side Tag Labels (Fonts, Bold, QR/Barcode, Lines, Zoom) + A4 / A5 / 80mm / 58mm Bills'],
       ['Print & PDF Templates', 'PDF Templates', 'Bill & 80mm thermal formats, Citizen Helper, Mobile Bridge & online printers'],
       ['Lock Dates', 'Lock Dates', 'Lock accounting & voucher dates'],
@@ -3142,7 +3172,7 @@
     rgaState.settingsLabel = label || key;
     if (RGA_MASTER_TABS.includes(key)) { rgaState.masterCat = key; rgaState.masterEditId = ''; }
     render();
-    if (key === 'App & Rules') setTimeout(() => window.rgaRefreshScannerCameras?.(false), 60);
+    if (key === 'App & Rules' || key === 'Barcode Scanner') setTimeout(() => window.rgaRefreshScannerCameras?.(false), 60);
     window.scrollTo?.(0, 0);
   };
   // ======================== 10B. BACKUP & RESTORE (LOCAL + GOOGLE DRIVE) ========================
@@ -3413,6 +3443,11 @@
           ? window.glBuildPrintFormatDesignerPageHtml()
           : '<section class="panel"><p class="muted">Loading Print &amp; Label Format Designer…</p></section>';
         requestAnimationFrame(() => { if (typeof window.glInitPrintFormatDesignerPage === 'function') window.glInitPrintFormatDesignerPage(); });
+      } else if (active === 'Barcode Scanner') {
+        body = typeof window.rgaBuildBarcodeScannerSetupHtml === 'function'
+          ? window.rgaBuildBarcodeScannerSetupHtml(true)
+          : '<section class="panel"><p class="muted">Loading Barcode &amp; QR Scanner Setup…</p></section>';
+        requestAnimationFrame(() => { if (typeof window.rgaRefreshScannerCameras === 'function') window.rgaRefreshScannerCameras(false); });
       } else if (active === 'PDF Templates') {
         body = typeof window.pdfSettingsPanel === 'function'
           ? window.pdfSettingsPanel()

@@ -1168,23 +1168,40 @@ html body.rc-active,html body.rc-active .layout,html body.rc-active .main{height
   font-weight: 600 !important;
   box-shadow: 0 4px 14px rgba(0,0,0,0.35) !important;
 }
+.gl-gpay-video {
+  pointer-events: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+.gl-gpay-video::-webkit-media-controls,
+.gl-gpay-video::-webkit-media-controls-enclosure,
+.gl-gpay-video::-webkit-media-controls-panel,
+.gl-gpay-video::-webkit-media-controls-play-button,
+.gl-gpay-video::-webkit-media-controls-start-playback-button,
+.gl-gpay-video::-webkit-media-controls-overlay-play-button {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  -webkit-appearance: none !important;
+}
 .gl-gpay-status-chip.is-locked {
-  background: #34A853 !important;
-  border-color: #81c995 !important;
-  color: #ffffff !important;
+  background: #0f4c32 !important;
+  border-color: #d4af37 !important;
+  color: #f7eed6 !important;
 }
 .gl-gpay-status-dot {
   width: 8px !important;
   height: 8px !important;
   border-radius: 50% !important;
-  background: #34A853 !important;
-  box-shadow: 0 0 8px #34A853 !important;
+  background: #d4af37 !important;
+  box-shadow: 0 0 8px rgba(212, 175, 55, 0.85) !important;
 }
 .gl-gpay-cutout {
   position: relative !important;
   width: min(264px, 68vw) !important;
   height: min(264px, 68vw) !important;
-  border-radius: 34px !important;
+  border-radius: 30px !important;
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 .gl-gpay-cutout.is-zooming {
@@ -1195,47 +1212,48 @@ html body.rc-active,html body.rc-active .layout,html body.rc-active .main{height
 }
 .gl-gpay-corner {
   position: absolute !important;
-  width: 58px !important;
-  height: 58px !important;
+  width: 54px !important;
+  height: 54px !important;
   border-style: solid !important;
   border-color: transparent !important;
   transition: all 0.25s ease !important;
+  filter: drop-shadow(0 0 8px rgba(212, 175, 55, 0.45)) !important;
 }
 .gl-gpay-corner.c-blue {
   top: -2px !important;
   left: -2px !important;
-  border-width: 6px 0 0 6px !important;
-  border-top-color: #4285F4 !important;
-  border-left-color: #4285F4 !important;
-  border-top-left-radius: 32px !important;
+  border-width: 5px 0 0 5px !important;
+  border-top-color: #d4af37 !important;
+  border-left-color: #d4af37 !important;
+  border-top-left-radius: 28px !important;
 }
 .gl-gpay-corner.c-red {
   top: -2px !important;
   right: -2px !important;
-  border-width: 6px 6px 0 0 !important;
-  border-top-color: #EA4335 !important;
-  border-right-color: #EA4335 !important;
-  border-top-right-radius: 32px !important;
+  border-width: 5px 5px 0 0 !important;
+  border-top-color: #d4af37 !important;
+  border-right-color: #d4af37 !important;
+  border-top-right-radius: 28px !important;
 }
 .gl-gpay-corner.c-yellow {
   bottom: -2px !important;
   left: -2px !important;
-  border-width: 0 0 6px 6px !important;
-  border-bottom-color: #FBBC05 !important;
-  border-left-color: #FBBC05 !important;
-  border-bottom-left-radius: 32px !important;
+  border-width: 0 0 5px 5px !important;
+  border-bottom-color: #d4af37 !important;
+  border-left-color: #d4af37 !important;
+  border-bottom-left-radius: 28px !important;
 }
 .gl-gpay-corner.c-green {
   bottom: -2px !important;
   right: -2px !important;
-  border-width: 0 6px 6px 0 !important;
-  border-bottom-color: #34A853 !important;
-  border-right-color: #34A853 !important;
-  border-bottom-right-radius: 32px !important;
+  border-width: 0 5px 5px 0 !important;
+  border-bottom-color: #d4af37 !important;
+  border-right-color: #d4af37 !important;
+  border-bottom-right-radius: 28px !important;
 }
 .gl-gpay-cutout.is-locked .gl-gpay-corner {
-  border-color: #34A853 !important;
-  filter: drop-shadow(0 0 12px rgba(52, 168, 83, 0.85)) !important;
+  border-color: #10b981 !important;
+  filter: drop-shadow(0 0 12px rgba(16, 185, 129, 0.85)) !important;
 }
 .gl-gpay-gallery-btn {
   pointer-events: auto !important;

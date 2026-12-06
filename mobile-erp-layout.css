@@ -9,7 +9,8 @@
  body[data-erp] .erp-page-tab{min-height:38px!important;padding:6px 10px!important;font-size:12.5px!important}
  body[data-erp] .erp-shortcuts{display:none!important}
  body[data-erp] .erp-rate-chip{min-height:36px!important;padding:3px 7px!important}
- body[data-erp] .erp-user-badge,body[data-erp] #glProfileMenuBtn{display:inline-grid!important;place-items:center!important;width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;flex:0 0 30px!important;padding:0!important;border-radius:50%!important}
+ body[data-erp] .erp-user-badge,body[data-erp] #glProfileMenuBtn{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;max-width:30px!important;max-height:30px!important;flex:0 0 30px!important;padding:0!important;margin:0!important;border-radius:50%!important;box-sizing:border-box!important;overflow:hidden!important}
+ body[data-erp] #glProfileMenuBtn svg{width:15px!important;height:15px!important;display:block!important;flex-shrink:0!important}
  /* Left Side Navigation Bar Drawer on Mobile (No Downside Bottom Bar) */
  body[data-erp] .erp-mobile-backdrop{position:fixed!important;inset:0!important;z-index:9400!important;background:rgba(15,23,19,0.55)!important;backdrop-filter:blur(3px)!important;opacity:0;pointer-events:none;transition:opacity .24s ease;display:block!important}
  body[data-erp].erp-mobile-nav-open .erp-mobile-backdrop{opacity:1;pointer-events:auto}

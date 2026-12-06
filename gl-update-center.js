@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.39';
-  const CURRENT_BUILD = 'goldleaf-shell-v2589';
+  const CURRENT_VERSION = '2.38.40';
+  const CURRENT_BUILD = 'goldleaf-shell-v2590';
   const CURRENT_DATE = '06 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33';
 
@@ -59,9 +59,22 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.39',
+      version: '2.38.40',
       date: '06 Dec 2026',
       tag: 'Current',
+      category: 'Compact Tag Studio & UI Polish',
+      title: 'Compact Side-by-Side Tag Studio, Pixel-Exact Free Drag, Zero-Scroll Update Modal & Header Profile Fix',
+      notes: [
+        'Redesigned Tag / Barcode Label Designer into an ultra-compact single-screen side-by-side workspace with 4 tidy tabs (Size & Roll, Style & Lines, Fields, Printer) pinned right beside the Live Interactive Preview — zero horizontal overflow on Remove, Reset, or Font controls.',
+        'Fixed Enable Free Drag so it captures the exact live grid layout pixel-for-pixel with zero shift or double font scaling, and added a 1-click Header Line ON/OFF toggle right beside the preview.',
+        'Redesigned the Update Ready popup into a compact zero-scroll single-screen modal with Later and Update Now visible immediately.',
+        'Fixed the garbled checkmark text on the top "Update successful" banner (replaced with crisp vector SVG) and centered the top-right User Profile button with proper header breathing room.'
+      ]
+    },
+    {
+      version: '2.38.39',
+      date: '06 Dec 2026',
+      tag: 'Released',
       category: 'Universal Barcode Printer Suite',
       title: 'Full Global Barcode Printer Controls (203/300 DPI, Speed, Tear/Peel/Cut, Sensor Calibrate, QR Density, Code 39, Mirror) + Bill Multi-Page Break & Sample Test Print',
       notes: [
@@ -965,17 +978,11 @@
       @keyframes glFadeIn { from { opacity: 0; } to { opacity: 1; } }
       @keyframes glPopIn { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
       @keyframes glSpin { to { transform: rotate(360deg); } }
-      #glUpdateModal { animation: glFadeIn .18s ease-out; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
-      #glUpdateModal .gl-update-modal-card { animation: glPopIn .2s ease-out; max-height: 90dvh; display: flex; flex-direction: column; }
-      #glUpdateModal .gl-update-modal-body { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+      #glUpdateModal { animation: glFadeIn .16s ease-out; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); padding: 12px; box-sizing: border-box; }
+      #glUpdateModal .gl-update-modal-card { animation: glPopIn .18s ease-out; width: min(392px, calc(100vw - 24px)); max-width: 392px; max-height: calc(100dvh - 24px); display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; }
+      #glUpdateModal .gl-update-modal-body { overflow: hidden; }
       .gl-update-overlay { position: fixed; inset: 0; z-index: 20000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(10, 31, 21, 0.94); color: #f3ead9; font-family: system-ui, -apple-system, sans-serif; animation: glFadeIn .16s ease-out; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); padding: 24px; text-align: center; }
       .gl-update-spinner { width: 38px; height: 38px; border-radius: 50%; border: 3px solid rgba(243, 234, 217, 0.22); border-top-color: #10b981; animation: glSpin .75s linear infinite; }
-      @media (max-width: 560px) {
-        #glUpdateModal .gl-update-features-grid { grid-template-columns: 1fr !important; }
-        #glUpdateModal .gl-update-modal-actions { flex-direction: column-reverse !important; align-items: stretch !important; }
-        #glUpdateModal .gl-update-modal-actions > div { width: 100%; display: grid !important; grid-template-columns: 1fr 1fr; }
-        #glUpdateModal .gl-update-modal-actions > button { text-align: center; }
-      }
     `;
     document.head.appendChild(style);
   }
@@ -1018,44 +1025,38 @@
       existing.remove();
     }
 
-    const cards = info.highlights.slice(0, 4).map((text, idx) => {
-      const icons = ['📊', '📒', '🏷️', '🖨️'];
-      return '<div class="gl-update-feature-card" style="background:var(--paper,#fbf9f4);border:1px solid var(--line,#e2e8f0);border-radius:9px;padding:9px 11px">'
-        + '<div style="display:flex;align-items:flex-start;gap:7px">'
-        + '<span style="font-size:15px;line-height:1.2">' + (icons[idx] || '⚡') + '</span>'
-        + '<span style="font-size:11.5px;color:var(--ink,#1e293b);line-height:1.4">' + esc(text) + '</span>'
-        + '</div>'
+    const shortHighlights = (Array.isArray(info.highlights) ? info.highlights : []).slice(0, 2).map(text => {
+      const clean = String(text || '').replace(/\s+/g, ' ').trim();
+      return '<div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink,#1e293b);line-height:1.3;min-width:0">'
+        + '<span style="width:5px;height:5px;border-radius:50%;background:#10b981;flex:0 0 5px"></span>'
+        + '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1">' + esc(clean) + '</span>'
         + '</div>';
     }).join('');
 
     const html = '<div id="glUpdateModal" class="retail-modal-backdrop" data-version="' + esc(info.version) + '" data-reason="' + esc(reason) + '" role="dialog" aria-modal="true" style="z-index:10000;display:flex;align-items:center;justify-content:center">'
-      + '<section class="retail-modal gl-update-modal-card" style="max-width:540px;width:92%;padding:0;border-radius:14px;overflow:hidden;box-shadow:0 18px 45px rgba(0,0,0,0.4);border:1px solid #75603c">'
-      + '<div style="background:linear-gradient(135deg,#133726,#0a1f15);color:#fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(212,175,55,0.25)">'
-      + '<div style="display:flex;align-items:center;gap:12px">'
-      + '<span style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#10b981,#059669);display:inline-grid;place-items:center;font-size:20px;box-shadow:0 2px 10px rgba(16,185,129,0.35);flex-shrink:0" aria-hidden="true">🚀</span>'
-      + '<div>'
-      + '<h2 style="margin:0;font-size:16px;color:#f3ead9;font-weight:750;letter-spacing:-0.2px">' + (reason === 'waiting' || isRemoteNewer(updateState.remoteRelease) ? 'New Update Ready' : 'Goldleaf ERP Updated') + '</h2>'
-      + '<p style="margin:2px 0 0;font-size:11px;color:#c9c0b1">v' + esc(info.version) + ' · ' + esc(info.releasedAt) + '</p>'
+      + '<section class="retail-modal gl-update-modal-card" style="padding:0;border-radius:14px;box-shadow:0 18px 44px rgba(0,0,0,0.42);border:1px solid #8a7043">'
+      + '<div style="background:linear-gradient(135deg,#133726,#0a1f15);color:#fff;padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(212,175,55,0.28)">'
+      + '<div style="display:flex;align-items:center;gap:9px;min-width:0">'
+      + '<span style="width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#10b981,#059669);display:inline-grid;place-items:center;color:#fff;box-shadow:0 2px 8px rgba(16,185,129,0.35);flex-shrink:0" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><polyline points="5 12 12 5 19 12"/></svg></span>'
+      + '<div style="min-width:0">'
+      + '<h2 style="margin:0;font-size:14.5px;color:#f5edd9;font-weight:750;letter-spacing:-0.15px;line-height:1.2">' + (reason === 'waiting' || isRemoteNewer(updateState.remoteRelease) ? 'New Update Ready' : 'Goldleaf ERP Updated') + '</h2>'
+      + '<p style="margin:1px 0 0;font-size:10.8px;color:#c9c0b1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">v' + esc(info.version) + ' · ' + esc(info.releasedAt) + '</p>'
       + '</div>'
       + '</div>'
-      + '<button type="button" onclick="glDismissUpdate()" style="background:transparent;border:0;color:#f3ead9;font-size:20px;cursor:pointer;padding:4px 8px;line-height:1" aria-label="Close">✕</button>'
+      + '<button type="button" onclick="glDismissUpdate()" style="background:transparent;border:0;color:#f3ead9;font-size:18px;cursor:pointer;min-height:28px;height:28px;width:28px;padding:0;line-height:1;flex-shrink:0" aria-label="Close">✕</button>'
       + '</div>'
-      + '<div class="gl-update-modal-body" style="padding:18px 20px;font-size:12.5px;line-height:1.5;background:var(--white,#fff);color:var(--ink,#172a21)">'
-      + '<div class="gl-update-callout" style="background:linear-gradient(135deg,#f0fdf4,#e8f5e9);border:1px solid #bbf7d0;border-radius:10px;padding:12px 14px;margin-bottom:14px;display:flex;gap:12px;align-items:center">'
-      + '<span style="font-size:22px;flex-shrink:0" aria-hidden="true">⚡</span>'
-      + '<div>'
-      + '<b style="font-size:13px;color:#065f46;display:block">' + esc(info.title) + '</b>'
-      + '<span style="font-size:11.5px;color:#047857;line-height:1.4">Apply the latest build cleanly without losing your saved local or cloud records.</span>'
+      + '<div class="gl-update-modal-body" style="padding:12px 14px 11px;font-size:12px;line-height:1.4;background:var(--white,#fff);color:var(--ink,#172a21)">'
+      + '<div style="background:linear-gradient(135deg,#f0fdf4,#e8f5e9);border:1px solid #bbf7d0;border-radius:9px;padding:8px 10px;margin-bottom:9px">'
+      + '<b style="font-size:12px;color:#065f46;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3">' + esc(info.title) + '</b>'
+      + '<span style="display:block;margin-top:2px;font-size:10.8px;color:#047857">Updates cleanly — all local &amp; cloud records stay 100% safe.</span>'
       + '</div>'
+      + (shortHighlights ? '<div style="display:grid;gap:4px;margin-bottom:11px;padding:0 2px">' + shortHighlights + '</div>' : '')
+      + '<div class="gl-update-modal-actions" style="display:grid;grid-template-columns:1fr 1.35fr;gap:8px;align-items:center">'
+      + '<button type="button" class="gl-update-not-now-btn" onclick="glDismissUpdate()" style="min-height:36px;height:36px;padding:0 12px;font-size:12px;font-weight:650;border-radius:9px;border:1px solid var(--line,#cbd5e1);background:#f8fafc;color:var(--ink,#334155);cursor:pointer">Later</button>'
+      + '<button type="button" class="primary gl-update-now-btn" onclick="glApplyUpdate()" style="min-height:36px;height:36px;padding:0 14px;font-size:12.2px;font-weight:750;border-radius:9px;background:linear-gradient(135deg,#059669,#047857);border:1px solid #059669;color:#fff;cursor:pointer;box-shadow:0 3px 10px rgba(5,150,105,0.28)">⚡ Update Now</button>'
       + '</div>'
-      + '<div style="font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:0.5px;color:var(--muted,#64748b);margin-bottom:9px">Highlights in v' + esc(info.version) + '</div>'
-      + '<div class="gl-update-features-grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:18px">' + cards + '</div>'
-      + '<div class="gl-update-modal-actions" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:10px;border-top:1px solid var(--line,#edf0ed)">'
-      + '<button type="button" onclick="glCloseUpdatePrompt();go(\'Update History\')" style="background:transparent;border:0;color:var(--gold,#b89559);font-size:11.5px;font-weight:600;padding:4px 6px;cursor:pointer;text-decoration:underline">Open Update Center</button>'
-      + '<div style="display:flex;gap:8px">'
-      + '<button type="button" class="gl-update-not-now-btn" onclick="glDismissUpdate()" style="min-height:38px;padding:8px 18px;font-size:12.5px;font-weight:650;border-radius:8px;border:1px solid var(--line,#cbd5e1);background:#f8fafc;color:var(--ink,#334155);cursor:pointer">Later</button>'
-      + '<button type="button" class="primary gl-update-now-btn" onclick="glApplyUpdate()" style="min-height:38px;padding:8px 22px;font-size:12.5px;font-weight:750;border-radius:8px;background:linear-gradient(135deg,#059669,#047857);border:1px solid #059669;color:#fff;cursor:pointer;box-shadow:0 3px 12px rgba(5,150,105,0.3)">⚡ Update Now</button>'
-      + '</div>'
+      + '<div style="text-align:center;margin-top:7px">'
+      + '<button type="button" onclick="glCloseUpdatePrompt();go(\'Update History\')" style="background:transparent;border:0;color:var(--gold,#9a7432);font-size:10.8px;font-weight:650;min-height:22px;height:auto;padding:2px 6px;cursor:pointer;text-decoration:underline">View full details in Update History</button>'
       + '</div>'
       + '</div>'
       + '</section>'

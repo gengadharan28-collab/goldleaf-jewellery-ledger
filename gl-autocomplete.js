@@ -762,12 +762,17 @@
     let headerIcon = '🔎';
 
     if (cfg.kind === 'tag') {
+      // Suppress "Available Stock Tags" popup on tag scan/search boxes — scanned codes auto-enter cleanly!
+      if (!cfg.preferSold) {
+        window.glAcClose();
+        return;
+      }
       const alreadyPicked = cfg.multi
         ? String(inp.value || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, /,\s*$/.test(inp.value) ? undefined : -1)
         : [];
       res = window.glAcSearchTags(query, { preferSold: cfg.preferSold, excludeCodes: alreadyPicked });
       headerIcon = '🏷';
-      headerLabel = cfg.preferSold ? 'Sold Tags (Return)' : 'Available Stock Tags';
+      headerLabel = 'Sold Tags (Return)';
     } else if (cfg.kind === 'product') {
       res = window.glAcSearchProducts(query, cfg.listId);
       headerIcon = '💍';
