@@ -3697,6 +3697,9 @@
     }
     rgaNavigation();
     if (typeof window.glApplySavedAppearance === 'function') window.glApplySavedAppearance();
+    if (typeof window.glIconifyTableActions === 'function') {
+      requestAnimationFrame(() => window.glIconifyTableActions());
+    }
     return res;
   };
   render();

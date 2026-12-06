@@ -634,18 +634,24 @@ render();
     if(low.includes('ledger')||low.includes('statement')||low.includes('passbook'))return {key:'ledger',cls:'',label:stripped||text};
     if(low.includes('tag')||low.includes('label')||low.includes('import'))return {key:'tag',cls:'primary',label:stripped||text};
     if(low.includes('collect')||low.includes('pay')||low.includes('receive'))return {key:'collect',cls:'primary',label:stripped||text};
-    if(low.includes('approve')||low.includes('verify')||low.includes('settle'))return {key:'check',cls:'primary',label:stripped||text};
-    if(low.includes('view')||low.includes('detail'))return {key:'view',cls:'',label:stripped||text};
-    if(low.includes('call'))return {key:'call',cls:'',label:stripped||text};
-    if(low.includes('reset'))return {key:'reset',cls:'',label:stripped||text};
-    if(low.includes('cancel')||low.includes('reject'))return {key:'close',cls:'danger',label:stripped||text};
-    if(low.includes('disable')||low.includes('enable'))return {key:'toggle',cls:'',label:stripped||text};
-    if(low.includes('copy')||low.includes('duplicate'))return {key:'copy',cls:'',label:stripped||text};
+    if(low.includes('approve')||low.includes('verify')||low.includes('settle')||low.includes('deliver')||low.includes('redeem')||low.includes('release')||low.includes('complete'))return {key:'check',cls:'primary',label:stripped||text};
+    if(low.includes('view')||low.includes('detail')||low.includes('preview')||low.includes('open'))return {key:'view',cls:'',label:stripped||text};
+    if(low.includes('history')||low.includes('audit')||low.includes('log'))return {key:'history',cls:'',label:stripped||text};
+    if(low.includes('return')||low.includes('refund'))return {key:'ret',cls:'',label:stripped||text};
+    if(low.includes('qr')||low.includes('barcode'))return {key:'tag',cls:'primary',label:stripped||text};
+    if(low.includes('download')||low.includes('export')||low.includes('invoice')||low.includes('bill'))return {key:'pdf',cls:'',label:stripped||text};
+    if(low.includes('call')||low.includes('phone'))return {key:'call',cls:'',label:stripped||text};
+    if(low.includes('reset')||low.includes('restore')||low.includes('renew'))return {key:'reset',cls:'',label:stripped||text};
+    if(low.includes('cancel')||low.includes('reject')||low.includes('close'))return {key:'close',cls:'danger',label:stripped||text};
+    if(low.includes('disable')||low.includes('enable')||low.includes('toggle'))return {key:'toggle',cls:'',label:stripped||text};
+    if(low.includes('copy')||low.includes('duplicate')||low.includes('clone'))return {key:'copy',cls:'',label:stripped||text};
+    if(low.includes('note')||low.includes('feedback')||low.includes('remark'))return {key:'note',cls:'',label:stripped||text};
+    if(low.includes('interest')||low.includes('emi')||low.includes('due'))return {key:'collect',cls:'primary',label:stripped||text};
     return null;
   }
   function isActionHeader(th){
-    const t=(th?.textContent||'').trim().toLowerCase();
-    return t==='actions'||t==='action'||t==='receipt'||t==='';
+    const t=(th?.textContent||'').replace(/[⇅↑↓▲▼↕]/g,'').trim().toLowerCase();
+    return t==='actions'||t==='action'||t==='receipt'||t==='manage'||t==='options'||t==='controls'||t==='செயல்கள்'||t==='';
   }
   let busy=false;
   window.glIconifyTableActions=function(){
@@ -654,7 +660,8 @@ render();
     try{
       // 1. Upgrade any existing .gl-icon-act button that still has emoji text to solid filled SVG + color key
       document.querySelectorAll('button.gl-icon-act').forEach(btn=>{
-        if(btn.querySelector('svg')&&btn.dataset.glIco)return;
+        if(btn.closest('#pdfPrintArea,#rcTagPrintSheet,.gl-pdf'))return;
+        if(btn.querySelector('svg:not(.gl-ng-ico)')&&btn.dataset.glIco)return;
         const txt=(btn.textContent||'').trim();
         const key=EMOJI_MAP[txt]||btn.dataset.glIco;
         if(key&&ICONS[key]){
@@ -662,8 +669,10 @@ render();
           btn.innerHTML=ICONS[key];
         }
       });
-      // 2. Convert remaining text action buttons inside table Actions columns to solid circular SVG .gl-icon-act
-      document.querySelectorAll('table').forEach(tbl=>{
+      // 2. Convert ALL table Actions column text buttons across the entire platform to exact Quotation History circular SVG .gl-icon-act
+      document.querySelectorAll('#app table').forEach(tbl=>{
+        if(tbl.closest('#pdfPrintArea,#rcTagPrintSheet,.gl-pdf,.gl-ths-wrap'))return;
+        if(tbl.id==='rcQuoteTable'||tbl.id==='rbItemsTable'||tbl.id==='rpItemsTable')return;
         const ths=[...tbl.querySelectorAll('thead tr:last-child th')];
         if(!ths.length)return;
         const actionIdx=[];
@@ -674,10 +683,10 @@ render();
           for(const idx of actionIdx){
             const td=tds[idx];
             if(!td||td.tagName!=='TD')continue;
-            const btns=[...td.querySelectorAll('button:not(.gl-icon-act):not([data-gl-keep-text])')];
+            const btns=[...td.querySelectorAll('button:not(.gl-icon-act):not(.gl-drill-btn):not([data-gl-keep-text]):not(.gl-keep-text)')];
             if(!btns.length)continue;
             for(const btn of btns){
-              if(btn.querySelector('input,select,svg'))continue;
+              if(btn.querySelector('input,select,svg:not(.gl-ng-ico)'))continue;
               const origText=(btn.textContent||'').replace(/\s+/g,' ').trim();
               if(!origText||origText.length>36)continue;
               const mapped=matchIcon(origText);
@@ -687,12 +696,14 @@ render();
               btn.dataset.glIco=mapped.key;
               btn.innerHTML=ICONS[mapped.key];
               btn.classList.add('gl-icon-act');
+              btn.classList.remove('gl-ng-has-ico');
               if(mapped.cls)btn.classList.add(mapped.cls);
             }
             const wrap=td.querySelector(':scope > div, :scope > span');
             if(wrap&&wrap.querySelector('button.gl-icon-act')){
               wrap.classList.add('gl-icon-act-bar');
-            }else if(td.querySelectorAll(':scope > button.gl-icon-act').length>1){
+            }else if(td.querySelectorAll(':scope > button.gl-icon-act').length>=1){
+              td.classList.add('gl-act-td');
               td.style.whiteSpace='nowrap';
             }
           }

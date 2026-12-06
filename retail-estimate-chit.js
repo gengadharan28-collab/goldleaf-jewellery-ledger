@@ -684,7 +684,7 @@ window.rcApplyTag=function(select){const t=rcDocs('retail-tagging').find(x=>x.ta
 const rcPriorItemMarkup=window.rbItemMarkup;window.rbItemMarkup=function(item,index){const html=rcPriorItemMarkup(item,index);if(workspaceMode!=='retail')return html;const prods=typeof rbAllAvailableProducts==='function'?rbAllAvailableProducts(item.product):[...new Set([...db.products,...rcDocs('retail-product').map(p=>p.name),...(db.wholesaleLots||[]).map(l=>l.product),item.product].filter(Boolean))];const options=prods.map(p=>'<option value="'+esc(p)+'" '+(p===item.product?'selected':'')+'>'+esc(p)+'</option>').join('');return html.replace(/<td class="rb-product">[\s\S]*?<\/td>/,'<td class="rb-product"><select data-item="product" onchange="rcApplyProduct(this)"><option value="">Select product</option>'+options+'</select></td>')};
 window.rcApplyProduct=function(select){const form=select.closest('form'),row=select.closest('.rb-item'),p=rcDocs('retail-product').find(x=>x.name===select.value);if(!p)return;const metal=p.metalType||(String(p.name||'').toLowerCase().includes('silver')?'Silver':'Gold'),isSilver=metal==='Silver'||String(p.name||'').toLowerCase().includes('silver');row.dataset.metalType=metal;let mField=row.querySelector('[data-item="metalType"]');if(!mField){row.insertAdjacentHTML('beforeend','<input type="hidden" data-item="metalType">');mField=row.querySelector('[data-item="metalType"]');}if(mField)mField.value=metal;const grpEl=row.querySelector('[data-item="productGroup"]');if(grpEl)grpEl.value=p.group||(isSilver?'Silver':'Gold jewellery');const purity=row.querySelector('[data-item="purity"]'),purCell=row.querySelector('.rb-purity-cell')||purity?.closest('td');let naSpan=row.querySelector('.rb-purity-na');if(isSilver){if(purity){purity.style.display='none';if(![...purity.options].some(o=>Number(o.value)===n(p.purity||92.5)))purity.add(new Option((p.purity||92.5)+'%',p.purity||92.5));purity.value=p.purity||92.5;}if(!naSpan&&purCell){purCell.insertAdjacentHTML('afterbegin','<span class="rb-purity-na muted">—</span>');}else if(naSpan){naSpan.style.display='inline';}}else{if(naSpan)naSpan.style.display='none';if(purity){purity.style.display='';if(![...purity.options].some(o=>Number(o.value)===n(p.purity||22)))purity.add(new Option((p.purity||22)+'K',p.purity||22));purity.value=p.purity||22;}}for(const [key,value] of [['wastage',p.wastage],['wastageMode',p.wastageMode],['makingRate',p.makingRate],['makingMode',p.makingMode],['hsn',p.hsn],['description',p.printName]]){const field=row.querySelector('[data-item="'+key+'"]');if(!field||value===undefined||value===null)continue;if(typeof value==='string'){if(value!=='')field.value=value;}else if(n(value)>0){field.value=value;}}const rateVal=typeof window.rcRateForMetal==='function'?window.rcRateForMetal(metal,p.purity||(isSilver?92.5:22),p.rateType,p.manualRate):v2RateForPurity(p.purity||22);const rateIn=row.querySelector('[data-item="rate"]');if(rateIn&&rateVal>0)rateIn.value=Number(rateVal).toFixed(2);rbMarkDirty(form);rbRecalc(form);};
 window.rcRemoveItem=function(b){if(document.querySelectorAll('#rcQuoteTable tbody tr.rc-quote-row').length<2)return say('Keep at least one jewellery item.');b.closest('tr.rc-quote-row')?.remove();rcRecalc()};
-window.rcAddItem=function(item){document.querySelector('#rcQuoteTable tbody')?.insertAdjacentHTML('beforeend',rcQuoteItemRow(item||{},document.querySelectorAll('#rcQuoteTable tbody tr.rc-quote-row').length));rcRecalc()};
+window.rcAddItem=function(item){document.querySelector('#rcQuoteTable tbody')?.insertAdjacentHTML('beforeend',rcQuoteItemRow(item||{},document.querySelectorAll('#rcQuoteTable tbody tr.rc-quote-row').length));if(typeof window.glIconifyTableActions==='function')window.glIconifyTableActions();rcRecalc()};
 
 function rcChitSummary(mappingId, overrides = {}) {
   if (!mappingId) return null;
@@ -1207,6 +1207,7 @@ window.rcQuoteAddRow = function(item={}){
   if(!tbody) return;
   const count = tbody.querySelectorAll('tr.rc-quote-row').length;
   tbody.insertAdjacentHTML('beforeend', rcQuoteItemRow(item, count));
+  if(typeof window.glIconifyTableActions === 'function') window.glIconifyTableActions();
   rcRecalc();
 };
 
@@ -1225,6 +1226,7 @@ window.rcQuoteLoadTag = function(){
   // If the first row is empty, replace it, otherwise append
   if(existing.length === 1 && !existing[0].product && existing[0].grossWeight === 0){
     document.querySelector('#rcQuoteTable tbody').innerHTML = rcQuoteItemRow(tag, 0);
+    if(typeof window.glIconifyTableActions === 'function') window.glIconifyTableActions();
     rcRecalc();
   } else {
     rcQuoteAddRow(tag);
@@ -1283,6 +1285,7 @@ window.rcQuoteAddManualItem = function(){
   const existing = rcQuoteReadRows();
   if(existing.length === 1 && !existing[0].product && existing[0].grossWeight === 0){
     document.querySelector('#rcQuoteTable tbody').innerHTML = rcQuoteItemRow(item, 0);
+    if(typeof window.glIconifyTableActions === 'function') window.glIconifyTableActions();
     rcRecalc();
   } else {
     rcQuoteAddRow(item);
@@ -1367,6 +1370,7 @@ window.rcQuoteApplySelectedMultiTags = function(){
     const rate = n(t.rate)>0?n(t.rate):rcRateForMetal(t.metalType||product?.metalType||'Gold',purity,product?.rateType,product?.manualRate);
     tbody.insertAdjacentHTML('beforeend', rcQuoteItemRow(Object.assign({},t,{rate}), tbody.querySelectorAll('tr.rc-quote-row').length));
   });
+  if(typeof window.glIconifyTableActions === 'function') window.glIconifyTableActions();
 
   document.getElementById('rcMultiTagModal')?.remove();
   rcRecalc();

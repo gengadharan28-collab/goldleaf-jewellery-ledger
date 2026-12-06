@@ -7,7 +7,64 @@
   'use strict';
 
   const STORAGE_GLOBAL_KEY = 'goldleaf_ui_theme_studio_v1';
-  const CUSTOM_PRESETS_KEY = 'goldleaf_ui_theme_custom_presets_v1';
+  const STORAGE_DEVICE_PREFIX = 'goldleaf_ui_theme_device_v2';
+  const CUSTOM_PRESETS_KEY = 'goldleaf_ui_theme_custom_presets_v2';
+
+  function getShopId() {
+    try {
+      return String((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id) || window.goldleafContext?.shop_id || 'local').trim() || 'local';
+    } catch (_) { return 'local'; }
+  }
+
+  function getUserId() {
+    try {
+      const uid = (typeof session !== 'undefined' && (session?.user?.id || session?.user?.email))
+        || window.session?.user?.id || window.session?.user?.email
+        || (localStorage.getItem('goldleaf_demo_active') === '1' ? 'demo' : 'local');
+      return String(uid || 'local').trim().toLowerCase().replace(/[^a-z0-9._@-]/g, '_');
+    } catch (_) { return 'local'; }
+  }
+
+  function getUserDisplay() {
+    try {
+      const email = (typeof session !== 'undefined' && session?.user?.email) || window.session?.user?.email || '';
+      if (email) return email;
+      if (localStorage.getItem('goldleaf_demo_active') === '1') return 'Demo Admin';
+    } catch (_) {}
+    return 'Current User';
+  }
+
+  function getDeviceInfo() {
+    try {
+      const ua = String(navigator?.userAgent || '');
+      if (/GoldleafAPK\/|; wv\)/i.test(ua)) return { id: 'app', icon: '📱', label: 'This Mobile App' };
+      if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return { id: 'mobile', icon: '📱', label: 'This Mobile Device' };
+    } catch (_) {}
+    return { id: 'desktop', icon: '💻', label: 'This Desktop' };
+  }
+
+  function isAdminUser() {
+    try {
+      const ctx = (typeof goldleafContext !== 'undefined' && goldleafContext) || window.goldleafContext || null;
+      if (ctx) {
+        if (ctx.is_super_admin) return true;
+        const r = String(ctx.role || '').toLowerCase();
+        if (r === 'owner' || r === 'admin' || r === 'shop_admin') return true;
+        if (r === 'user' || r === 'staff') {
+          // Check if explicitly assigned an Admin role in retail-user docs
+          const email = String((typeof session !== 'undefined' && session?.user?.email) || '').toLowerCase();
+          if (email && typeof db !== 'undefined' && Array.isArray(db?.retailDocuments)) {
+            const uDoc = db.retailDocuments.find(x => x && x.kind === 'retail-user' && String(x.email || '').toLowerCase() === email);
+            if (uDoc && /admin/i.test(String(uDoc.role || ''))) return true;
+          }
+          return false;
+        }
+      }
+      if (localStorage.getItem('goldleaf_demo_active') === '1') return true;
+      if (typeof session === 'undefined' || !session) return true;
+    } catch (_) {}
+    return true;
+  }
 
   const FONT_OPTIONS = [
     { id: 'inter', group: 'Modern Sans', label: 'Inter / Segoe UI (Default)', stack: 'Inter, "Segoe UI", Arial, sans-serif' },
@@ -238,67 +295,76 @@
     };
   }
 
-  function shopStorageKey() {
-    try {
-      const sid = (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id) || window.goldleafContext?.shop_id || '';
-      return sid ? (STORAGE_GLOBAL_KEY + ':' + sid) : STORAGE_GLOBAL_KEY;
-    } catch (_) {
-      return STORAGE_GLOBAL_KEY;
-    }
+  function deviceStorageKey() {
+    return STORAGE_DEVICE_PREFIX + ':' + getShopId() + ':' + getUserId();
   }
 
   function customPresetsStorageKey() {
-    try {
-      const sid = (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id) || window.goldleafContext?.shop_id || '';
-      return sid ? (CUSTOM_PRESETS_KEY + ':' + sid) : CUSTOM_PRESETS_KEY;
-    } catch (_) {
-      return CUSTOM_PRESETS_KEY;
-    }
+    return CUSTOM_PRESETS_KEY + ':' + getShopId() + ':' + getUserId();
   }
 
   function getCustomPresets() {
-    let raw = null;
+    const uid = getUserId();
+    let userList = [];
+    let shopList = [];
     try {
-      if (typeof db !== 'undefined' && Array.isArray(db?.pdfSettings?.retail?.uiThemeCustomPresets)) {
-        raw = db.pdfSettings.retail.uiThemeCustomPresets;
+      const parsed = JSON.parse(localStorage.getItem(customPresetsStorageKey()) || 'null');
+      if (Array.isArray(parsed)) userList = parsed;
+    } catch (_) {}
+    try {
+      const retail = typeof db !== 'undefined' ? db?.pdfSettings?.retail : null;
+      if (retail && retail.uiThemeCustomPresetsByUser && Array.isArray(retail.uiThemeCustomPresetsByUser[uid])) {
+        if (!userList.length) userList = retail.uiThemeCustomPresetsByUser[uid];
+      }
+      if (retail && Array.isArray(retail.uiThemeCustomPresets)) {
+        shopList = retail.uiThemeCustomPresets;
       }
     } catch (_) {}
-    if (!Array.isArray(raw)) {
-      try {
-        const parsed = JSON.parse(localStorage.getItem(customPresetsStorageKey()) || localStorage.getItem(CUSTOM_PRESETS_KEY) || '[]');
-        if (Array.isArray(parsed)) raw = parsed;
-      } catch (_) {}
-    }
-    if (!Array.isArray(raw)) return [];
-    return raw
-      .filter(p => p && typeof p === 'object' && p.id && p.name && p.config)
-      .slice(0, 16)
-      .map(p => ({
-        id: String(p.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'p1',
+    const merged = [];
+    const seen = new Set();
+    const pushItem = (p, isShop) => {
+      if (!p || typeof p !== 'object' || !p.id || !p.name || !p.config) return;
+      const cleanId = String(p.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'p1';
+      if (seen.has(cleanId)) return;
+      seen.add(cleanId);
+      merged.push({
+        id: cleanId,
         name: String(p.name).trim().slice(0, 28) || 'My Preset',
+        scope: isShop ? 'shop' : (p.scope || 'user'),
         config: sanitizeAppearance(p.config)
-      }));
+      });
+    };
+    userList.forEach(p => pushItem(p, false));
+    shopList.forEach(p => pushItem(p, true));
+    return merged.slice(0, 16);
   }
 
-  function saveCustomPresets(list, syncCloud = true) {
+  function saveCustomPresets(list, syncCloud = true, scope = 'user') {
+    const uid = getUserId();
     const cleanList = (Array.isArray(list) ? list : []).slice(0, 16).map(p => ({
       id: String(p.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || ('p' + Date.now()),
       name: String(p.name).trim().slice(0, 28) || 'My Preset',
+      scope: p.scope || scope,
       config: sanitizeAppearance(p.config)
     }));
+    const personalList = cleanList.filter(p => p.scope !== 'shop');
     try {
-      const json = JSON.stringify(cleanList);
-      localStorage.setItem(CUSTOM_PRESETS_KEY, json);
-      localStorage.setItem(customPresetsStorageKey(), json);
+      localStorage.setItem(customPresetsStorageKey(), JSON.stringify(personalList));
     } catch (_) {}
     try {
       if (typeof db !== 'undefined' && db) {
         const curRetail = (typeof pdfConfig === 'function' ? pdfConfig('retail') : (db.pdfSettings?.retail || {}));
+        const byUser = Object.assign({}, curRetail?.uiThemeCustomPresetsByUser || {});
+        byUser[uid] = personalList;
+        const patch = {
+          uiThemeCustomPresetsByUser: byUser,
+          updatedAt: syncCloud ? new Date().toISOString() : (curRetail?.updatedAt || new Date().toISOString())
+        };
+        if (scope === 'shop' && isAdminUser()) {
+          patch.uiThemeCustomPresets = cleanList.filter(p => p.scope === 'shop');
+        }
         db.pdfSettings = Object.assign({}, db.pdfSettings || {}, {
-          retail: Object.assign({}, curRetail, {
-            uiThemeCustomPresets: cleanList,
-            updatedAt: syncCloud ? new Date().toISOString() : (curRetail?.updatedAt || new Date().toISOString())
-          })
+          retail: Object.assign({}, curRetail, patch)
         });
         if (syncCloud && typeof save === 'function') save();
       }
@@ -395,40 +461,116 @@
     };
   }
 
-  function getAppearanceConfig() {
-    let raw = null;
+  function readAppearanceResolution() {
+    const uid = getUserId();
+    let deviceEntry = null;
+    let userEntry = null;
+    let shopEntry = null;
+
     try {
-      if (typeof db !== 'undefined' && db?.pdfSettings?.retail?.uiThemeStudio) {
-        raw = db.pdfSettings.retail.uiThemeStudio;
+      const rawDev = JSON.parse(localStorage.getItem(deviceStorageKey()) || 'null');
+      if (rawDev && typeof rawDev === 'object') {
+        deviceEntry = rawDev.config ? rawDev : { config: rawDev, savedAt: Number(rawDev.savedAt) || 1, scope: 'device' };
       }
     } catch (_) {}
-    if (!raw) {
-      try {
-        raw = JSON.parse(localStorage.getItem(shopStorageKey()) || localStorage.getItem(STORAGE_GLOBAL_KEY) || 'null');
-      } catch (_) {}
+
+    try {
+      const retail = typeof db !== 'undefined' ? db?.pdfSettings?.retail : null;
+      if (retail) {
+        const uRaw = retail.uiThemeByUser && retail.uiThemeByUser[uid];
+        if (uRaw && typeof uRaw === 'object') {
+          userEntry = uRaw.config ? uRaw : { config: uRaw, savedAt: Number(uRaw.savedAt) || 1, scope: 'user' };
+        }
+        const sRaw = retail.uiThemeShopDefault || retail.uiThemeStudio;
+        if (sRaw && typeof sRaw === 'object') {
+          shopEntry = sRaw.config ? sRaw : { config: sRaw, savedAt: Number(sRaw.savedAt) || 1, shopBroadcastAt: Number(sRaw.shopBroadcastAt) || 0, scope: 'shop' };
+        }
+      }
+    } catch (_) {}
+
+    // Pick best personal entry: This Device / App takes priority over My User Account unless User Account was saved more recently
+    let personal = null;
+    let personalScope = 'default';
+    if (deviceEntry && userEntry) {
+      if ((Number(userEntry.savedAt) || 0) > (Number(deviceEntry.savedAt) || 0)) {
+        personal = userEntry;
+        personalScope = 'user';
+      } else {
+        personal = deviceEntry;
+        personalScope = 'device';
+      }
+    } else if (deviceEntry) {
+      personal = deviceEntry;
+      personalScope = 'device';
+    } else if (userEntry) {
+      personal = userEntry;
+      personalScope = 'user';
     }
-    return sanitizeAppearance(raw);
+
+    // If Admin explicitly pushed a Shop-Wide Broadcast AFTER this user's personal save, adopt the new Shop-Wide theme
+    const broadcastAt = Number(shopEntry?.shopBroadcastAt || 0);
+    const personalAt = Number(personal?.savedAt || 0);
+    if (shopEntry && (!personal || (broadcastAt > 0 && broadcastAt > personalAt))) {
+      return { config: sanitizeAppearance(shopEntry.config), scope: 'shop', savedAt: Number(shopEntry.savedAt) || 0 };
+    }
+    if (personal) {
+      return { config: sanitizeAppearance(personal.config), scope: personalScope, savedAt: personalAt };
+    }
+    // Fallback to legacy device-only storage if present
+    try {
+      const legacy = JSON.parse(localStorage.getItem(STORAGE_GLOBAL_KEY) || 'null');
+      if (legacy && typeof legacy === 'object') {
+        return { config: sanitizeAppearance(legacy), scope: 'device', savedAt: 0 };
+      }
+    } catch (_) {}
+    return { config: defaultAppearanceConfig(), scope: 'default', savedAt: 0 };
   }
 
-  function persistAppearanceConfig(cfg, syncCloud = false) {
+  function getAppearanceConfig() {
+    return readAppearanceResolution().config;
+  }
+
+  // Scope: 'device' (this desktop/phone/app only for this user) | 'user' (this user account only across their devices) | 'shop' (Admin only: entire shop)
+  function persistAppearanceConfig(cfg, scope = 'device', opts = {}) {
     const clean = sanitizeAppearance(cfg);
+    const now = Date.now();
+    const uid = getUserId();
+    const targetScope = (scope === 'shop' && !isAdminUser()) ? 'user' : (scope || 'device');
+
+    // Always update THIS device/app local cache for this user so UI renders immediately with zero flicker
     try {
-      const json = JSON.stringify(clean);
-      localStorage.setItem(STORAGE_GLOBAL_KEY, json);
-      localStorage.setItem(shopStorageKey(), json);
+      const devRec = { config: clean, savedAt: now, scope: targetScope, device: getDeviceInfo().id, userId: uid };
+      localStorage.setItem(deviceStorageKey(), JSON.stringify(devRec));
     } catch (_) {}
-    try {
-      if (typeof db !== 'undefined' && db) {
-        const curRetail = (typeof pdfConfig === 'function' ? pdfConfig('retail') : (db.pdfSettings?.retail || {}));
-        db.pdfSettings = Object.assign({}, db.pdfSettings || {}, {
-          retail: Object.assign({}, curRetail, {
-            uiThemeStudio: clean,
-            updatedAt: syncCloud ? new Date().toISOString() : (curRetail?.updatedAt || new Date().toISOString())
-          })
-        });
-        if (syncCloud && typeof save === 'function') save();
-      }
-    } catch (_) {}
+
+    // Persist to Cloud ONLY when saving to 'user' (strictly under this user's own slot) OR 'shop' (Admin shop-wide)
+    if (targetScope === 'user' || targetScope === 'shop') {
+      try {
+        if (typeof db !== 'undefined' && db) {
+          const curRetail = (typeof pdfConfig === 'function' ? pdfConfig('retail') : (db.pdfSettings?.retail || {}));
+          const patch = { updatedAt: new Date().toISOString() };
+          if (targetScope === 'user') {
+            const byUser = Object.assign({}, curRetail?.uiThemeByUser || {});
+            byUser[uid] = { config: clean, savedAt: now, scope: 'user', updatedBy: getUserDisplay() };
+            patch.uiThemeByUser = byUser;
+          } else if (targetScope === 'shop') {
+            const forceAll = opts.forceAll !== false;
+            patch.uiThemeShopDefault = {
+              config: clean,
+              savedAt: now,
+              shopBroadcastAt: forceAll ? now : (Number(curRetail?.uiThemeShopDefault?.shopBroadcastAt) || 0),
+              scope: 'shop',
+              updatedBy: getUserDisplay()
+            };
+          }
+          db.pdfSettings = Object.assign({}, db.pdfSettings || {}, {
+            retail: Object.assign({}, curRetail, patch)
+          });
+          if (typeof save === 'function') save();
+        }
+      } catch (_) {}
+    }
+
     applyAppearanceToDom(clean);
     return clean;
   }
@@ -728,6 +870,8 @@
       ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-v2c-shell-card,
       ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div,
       ${P} .retail-modal:not(${PRINT_EX}),
+      ${P} #rcMultiTagModal#rcMultiTagModal .rc-multitag-table tbody tr,
+      ${P} #rcMultiTagModal#rcMultiTagModal .rc-multitag-table tbody td,
       ${P} #glProfilePopover {
         background: ${cfg.cardBg} !important;
         border-color: ${cfg.borderColor} !important;
@@ -736,6 +880,8 @@
 
       /* Soft Header / Table Head / Toolbar / Pill Surfaces */
       ${P} #app#app :is(table thead th, .table thead th, .rc-acc-head, .rb-section-head, .rco-toolbar, .gl-dt-bar, .rc-v2c-hist-head, .gl-ths-sec, .rc-mtab-bar, .rc-quote-mode-tabs.rc-switch-pill-track, .rc-og-list-foot, .rb-collection-highlight-badge, #rbChitBenefitRow, #glSalesReturnPanel .gl-applied-sr-box):not(${PRINT_EX}),
+      ${P} #rcMultiTagModal#rcMultiTagModal .rc-multitag-table thead tr,
+      ${P} #rcMultiTagModal#rcMultiTagModal .rc-multitag-table thead th,
       ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head,
       ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-step,
       ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable#rcQuoteTable .rc-q-idx-badge,
@@ -767,14 +913,19 @@
         color: ${cfg.valueColor} !important;
       }
 
-      /* Input, Select & Textarea Surfaces across ALL Pages */
+      /* Input, Select & Textarea Surfaces across ALL Pages (incl. Tag/Manual/Multi & Modals) */
       ${P} #app#app :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea):not(${PRINT_EX}),
+      ${P} .retail-modal:not(${PRINT_EX}) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea),
+      ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-v2c-tag-searchbox,
       ${P} #customerSaleForm#customerSaleForm :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea),
       ${P} #rpDocumentForm#rpDocumentForm :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea),
       ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea) {
         background: ${cfg.inputBg} !important;
         border-color: ${cfg.borderColor} !important;
         color: ${cfg.valueColor} !important;
+      }
+      ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-v2c-tag-sico {
+        color: ${cfg.labelColor} !important;
       }
       ${P} #app#app :is(input, select, textarea):focus:not(${PRINT_EX}) {
         border-color: ${cfg.accentColor} !important;
@@ -784,8 +935,8 @@
         border-color: ${cfg.borderColor} !important;
         background: ${cfg.inputBg} !important;
       }
-      /* Primary Buttons, Active Tabs, Roof Pills, Scan QR, Modal Headers, Toast & Switches */
-      ${P} :is(button.primary, .primary, .gl-icon-act.primary, button.gl-icon-act[data-gl-ico="scan"], button.gl-icon-act[data-gl-ico="plus"], button.gl-icon-act[data-gl-ico="save"], .gl-set-rail-btn.active, .rc-quote-mode-btn.active, .rb-tabs > button.active, .rga-roof-cat-btn.active, .rga-roof-pills button.active, .gl-ng-scan-qr-pill, .gl-scan-btn, .gl-scan-btn-embedded, .rp-row-qr-btn, .business-mode button.active, .erp-side-mode-nav button.active, #glMyProfileNav button.is-active, #glProfilePopover .gl-pm-ico:hover, .retail-modal-backdrop > .retail-modal > .retail-modal-head, .gl-qrate-head, .gl-cust-add-head, #toast:not(:empty)):not(${PRINT_EX}) {
+      /* Primary Buttons, Active Tabs, Roof Pills, Scan QR, Modal Headers, Toast & Switches (preserve Quotation History circular .gl-icon-act semantic colors!) */
+      ${P} :is(button.primary:not(.gl-icon-act), .primary:not(.gl-icon-act), .gl-set-rail-btn.active, .rc-quote-mode-btn.active, .rb-tabs > button.active, .rga-roof-cat-btn.active, .rga-roof-pills button.active, .gl-ng-scan-qr-pill, .gl-scan-btn, .gl-scan-btn-embedded, .rp-row-qr-btn, .business-mode button.active, .erp-side-mode-nav button.active, #glMyProfileNav button.is-active, #glProfilePopover .gl-pm-ico:hover, .retail-modal-backdrop > .retail-modal > .retail-modal-head, .gl-qrate-head, .gl-cust-add-head, #toast:not(:empty)):not(${PRINT_EX}) {
         background: ${cfg.accentColor} !important;
         border-color: ${cfg.accentColor} !important;
         color: ${accentText} !important;
@@ -877,11 +1028,15 @@
           font-family: ${headStack} !important;
         }
 
-        /* 3. Universal Field Labels, Column Headers & Eyebrows across EVERY Page */
+        /* 3. Universal Field Labels, Column Headers & Eyebrows across EVERY Page (incl. Tag/Manual/Multi, #1/#2 mobile labels & Modals) */
         ${P} #app#app :is(.field > label, label.field > span:first-child, .rco-field > span:first-child, .rp-detail-field > span:first-child, .rb-field > span, .rb-field label, .rc-grid label, .rc-master-form > label, .gl-cust-add-field > span, .card > label, .eyebrow, .erp-metric > span, .erp-period-tag, .gl-dt-fitem, .gl-dt-pill, .gl-set-rail-cat-lbl, .rga-inline-kpi small, .table thead th, table thead th, .rc-quote-meta-lbl, .rc-v2c-manual-grid label > span, .rc-totals .rc-tk, .rc-2box-stat small, .rc-2box-sub-lbl, .rc-og-label-text, .rc-pos-labels-row > span, .rc-v2c-hist-head > span, .rc-hist-tot-lbl):not(${STUDIO_EX}),
+        ${P} .retail-modal:not(${PRINT_EX}) :is(th, .rc-multitag-tools label, .field > label),
+        ${P} #rcMultiTagModal#rcMultiTagModal .rc-multitag-table th,
         ${P} #customerSaleForm#customerSaleForm :is(.rb-field > span, .rb-field label, .rb-total-row > span, #rbItemsTable th, #saleBalanceLabel),
         ${P} #rpDocumentForm#rpDocumentForm :is(.rp-detail-field > span, #rpItemsTable th, #rpBalanceLabel),
-        ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c :is(.rc-quote-meta-lbl, .rc-v2c-manual-grid label > span, .rc-totals.rc-v2c-totals .rc-tk, .rc-2box-stat small, .rc-2box-sub-lbl, .rc-og-label-text, .rc-pos-labels-row > span, #rcQuoteTable th) {
+        ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c :is(.rc-quote-meta-lbl, .rc-v2c-manual-grid label > span, .rc-totals.rc-v2c-totals .rc-tk, .rc-2box-stat small, .rc-2box-sub-lbl, .rc-og-label-text, .rc-pos-labels-row > span, #rcQuoteTable th),
+        ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable#rcQuoteTable tr.rc-quote-row > td::before {
+          font-family: ${mainStack} !important;
           font-size: ${lblSz} !important;
           font-weight: ${cfg.labelWeight} !important;
           font-style: ${lblFontStyle} !important;
@@ -891,17 +1046,24 @@
           ${cfg.customColors ? `color: ${cfg.labelColor} !important;` : ''}
         }
 
-        /* 4. Universal Inputs, Dropdowns, Textareas & Table Body Cells across EVERY Page */
-        ${P} #app#app :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, .table tbody td, table tbody td, .rc-v2c-cust-opt):not(${STUDIO_EX}),
+        /* 4. Universal Inputs, Dropdowns, Textareas & Table Body Cells across EVERY Page (incl. Tag/Manual/Multi, #1/#2 items & Modals) */
+        ${P} #app#app :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, .table tbody td, table tbody td, .rc-v2c-cust-opt, .rc-v2c-multi-bar > span):not(${STUDIO_EX}),
+        ${P} .retail-modal:not(${PRINT_EX}) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, td),
+        ${P} #rcMultiTagModal#rcMultiTagModal .rc-multitag-table tbody td,
         ${P} #customerSaleForm#customerSaleForm :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, #rbItemsTable td),
         ${P} #rpDocumentForm#rpDocumentForm :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, #rpItemsTable td),
-        ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, #rcQuoteTable td) {
+        ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, .rc-v2c-multi-bar > span, #rcQuoteTable td, #rcQuoteTable .rc-q-ratetax, #rcQuoteTable .rc-q-purity-na),
+        ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable#rcQuoteTable .rc-q-lineamount {
+          font-family: ${mainStack} !important;
           font-size: ${bodySz} !important;
           font-weight: ${cfg.bodyWeight} !important;
           font-style: ${cfg.bodyStyle} !important;
           line-height: ${cfg.lineHeight} !important;
           font-variant-numeric: ${numVar} !important;
           ${cfg.customColors ? `color: ${cfg.valueColor} !important;` : ''}
+        }
+        ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable#rcQuoteTable .rc-q-lineamount {
+          font-weight: ${cfg.valueWeight} !important;
         }
 
         /* 5. Universal KPI Numbers, Card Totals & Financial Amounts across EVERY Page */
@@ -914,12 +1076,32 @@
           ${cfg.customColors ? `color: ${cfg.valueColor} !important;` : ''}
         }
 
-        /* 6. Universal Sidebar Menu, Submenu, Tabs & Button Text Size */
+        /* 6. Universal Sidebar Menu, Submenu, Tabs & Button Text Size (incl. Tag/Manual/Multi & Modals) */
         ${P} .side.side .nav > button:not(.more-button),
         ${P} .side.side .rga-sidebar-sub button,
         ${P} #erpWorkbar#erpWorkbar .erp-page-tab,
-        ${P} #app#app :is(button:not(.gl-icon-act), .gl-set-rail-btn, .gl-set-hub-tile b, .rb-tabs > button, .rc-mtab, .rc-quote-mode-btn, .rc-pos-pill, .rga-roof-cat-btn, .rga-roof-pills button, .gl-dt-btn):not(${STUDIO_EX}) {
+        ${P} .retail-modal:not(${PRINT_EX}) .retail-modal-actions button,
+        ${P} #app#app :is(button:not(.gl-icon-act), .gl-set-rail-btn, .gl-set-hub-tile b, .rb-tabs > button, .rc-mtab, .rc-quote-mode-btn, .rc-pos-pill, .rga-roof-cat-btn, .rga-roof-pills button, .gl-dt-btn):not(${STUDIO_EX}),
+        ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-quote-mode-tabs .rc-quote-mode-btn {
+          font-family: ${mainStack} !important;
           font-size: ${btnSz} !important;
+        }
+
+        /* 6B. Exact Uniform Quotation History Action Icon Size Across ENTIRE Platform (30px desktop / 28px mobile) */
+        ${P} #app#app table td button.gl-icon-act:not(${PRINT_EX}) {
+          width: 30px !important;
+          min-width: 30px !important;
+          max-width: 30px !important;
+          height: 30px !important;
+          min-height: 30px !important;
+          max-height: 30px !important;
+          flex: 0 0 30px !important;
+          border-radius: 999px !important;
+          padding: 0 !important;
+        }
+        ${P} #app#app table td button.gl-icon-act:not(${PRINT_EX}) svg {
+          width: 15px !important;
+          height: 15px !important;
         }
 
         /* 7. Equal Uniform Responsive Scale on Mobile (<= 760px) across ALL Pages */
@@ -944,7 +1126,12 @@
           ${P} .side.side .nav > button:not(.more-button),
           ${P} .side.side .rga-sidebar-sub button,
           ${P} #erpWorkbar#erpWorkbar .erp-page-tab,
-          ${P} #app#app :is(button:not(.gl-icon-act), .gl-set-rail-btn, .gl-set-hub-tile b, .rb-tabs > button, .rc-mtab, .rc-quote-mode-btn, .rc-pos-pill, .rga-roof-cat-btn, .rga-roof-pills button, .gl-dt-btn):not(${STUDIO_EX}) { font-size: ${mobBtnSz} !important; }
+          ${P} #app#app :is(button:not(.gl-icon-act), .gl-set-rail-btn, .gl-set-hub-tile b, .rb-tabs > button, .rc-mtab, .rc-quote-mode-btn, .rc-pos-pill, .rga-roof-cat-btn, .rga-roof-pills button, .gl-dt-btn):not(${STUDIO_EX}),
+          ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-quote-mode-tabs .rc-quote-mode-btn { font-size: ${mobBtnSz} !important; }
+          ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable#rcQuoteTable tr.rc-quote-row > td::before { font-size: ${mobLblSz} !important; }
+          ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable#rcQuoteTable :is(.rc-q-ratetax, .rc-q-lineamount) { font-size: ${mobBodySz} !important; }
+          ${P} #app#app table td button.gl-icon-act:not(${PRINT_EX}) { width: 28px !important; min-width: 28px !important; max-width: 28px !important; height: 28px !important; min-height: 28px !important; max-height: 28px !important; flex: 0 0 28px !important; }
+          ${P} #app#app table td button.gl-icon-act:not(${PRINT_EX}) svg { width: 14px !important; height: 14px !important; }
         }
 
         /* 7. Universal Corner Roundness & Card Shadow Depth */
@@ -1048,6 +1235,17 @@
     const pLblStyle = d.labelStyle === 'italic' ? 'italic' : 'normal';
     const pLblVar = d.labelStyle === 'small-caps' ? 'small-caps' : 'normal';
 
+    const resInfo = readAppearanceResolution();
+    const devInfo = getDeviceInfo();
+    const adminFlag = isAdminUser();
+    const activeScopeText = resInfo.scope === 'shop'
+      ? '🏢 Entire Shop Default'
+      : resInfo.scope === 'user'
+        ? '👤 My User Account'
+        : resInfo.scope === 'device'
+          ? (devInfo.icon + ' ' + devInfo.label + ' Only')
+          : '⭐ Goldleaf Default';
+
     return '<section class="panel gl-ths-wrap">'
       + '<style id="glThsScopedCss">'
       + '.gl-ths-wrap{display:grid;gap:10px;padding:12px!important;min-width:0;box-sizing:border-box}'
@@ -1117,15 +1315,20 @@
       + '#app .gl-ths-wrap .gl-ths-cpair input[type="color"]{width:24px!important;min-width:24px!important;flex:0 0 24px!important;height:25px!important;min-height:25px!important}'
       + '#app .gl-ths-wrap .gl-ths-cpair input[type="text"]{font-size:10.5px!important;height:25px!important;min-height:25px!important;padding:1px 4px!important}'
       + '}'
-      + '</style>'
-
+      + '.gl-ths-scope-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:6px 9px;border-radius:8px;background:var(--white,#fff);border:1px solid var(--line,#dfd8c8);font-size:11px;font-weight:600}'
+      + '.gl-ths-scope-bar .gl-ths-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:var(--erp-soft,#f3eee2);border:1px solid var(--line,#dfd8c8);font-size:10.5px;font-weight:700}'
       /* Header Bar */
+      + '</style>'
       + '<div class="gl-ths-top">'
-      + '<div><h3>🎨 Fonts, Styles, Sizes &amp; Colours Studio</h3><p>Compact software-wide visual controls — applies instantly to every ERP screen (Bills, PDFs &amp; Tags stay clean black-on-white).</p></div>'
+      + '<div><h3>🎨 Fonts, Styles, Sizes &amp; Colours Studio</h3><p>Live changes preview only on your device until you Save — choose Device / App Only, My User Only, or Entire Shop (Admin).</p></div>'
       + '<div class="gl-ths-acts gl-ths-ctrl">'
-      + '<button type="button" onclick="glAppearanceResetDefault()">↺ Reset Default</button>'
-      + '<button type="button" class="primary" onclick="glAppearanceSaveShop()">💾 Save Entire Software</button>'
+      + '<button type="button" onclick="glOpenAppearanceResetModal()">↺ Reset Default</button>'
+      + '<button type="button" class="primary" onclick="glOpenAppearanceSaveModal()">💾 Save Theme…</button>'
       + '</div></div>'
+      + '<div class="gl-ths-scope-bar">'
+      + '<span>👤 <b>' + escHtml(getUserDisplay()) + '</b>' + (adminFlag ? ' <small style="opacity:.75">(Admin)</small>' : ' <small style="opacity:.75">(Personal)</small>') + ' · ' + devInfo.icon + ' ' + escHtml(devInfo.label) + '</span>'
+      + '<span class="gl-ths-pill">Active: ' + escHtml(activeScopeText) + '</span>'
+      + '</div>'
 
       /* Section 1: Quick Theme Presets + Save My Custom Preset */
       + '<div class="gl-ths-sec"><div class="gl-ths-sec-head"><h4>1 · Quick Theme Presets (1-Click)</h4><span class="gl-ths-lbl">' + totalPresetCount + ' Presets' + (customPresets.length ? ' · ' + customPresets.length + ' Saved' : '') + '</span></div>'
@@ -1211,7 +1414,7 @@
     cur.enabled = true;
     cur[key] = val;
     _studioDraft = sanitizeAppearance(cur);
-    persistAppearanceConfig(_studioDraft, false);
+    persistAppearanceConfig(_studioDraft, 'device');
     if (rerenderPanel && typeof render === 'function') render();
   };
 
@@ -1238,18 +1441,19 @@
     cur.customColors = true;
     cur[key] = hex;
     _studioDraft = sanitizeAppearance(cur);
-    persistAppearanceConfig(_studioDraft, false);
+    persistAppearanceConfig(_studioDraft, 'device');
     if (typeof render === 'function') render();
   };
 
   window.glAppearanceApplyPreset = function (presetId) {
+    const dev = getDeviceInfo();
     if (typeof presetId === 'string' && presetId.startsWith('custom:')) {
       const cid = presetId.slice(7);
       const found = getCustomPresets().find(x => x.id === cid);
       if (!found) return;
       const next = sanitizeAppearance(Object.assign({}, found.config, { enabled: true, preset: presetId }));
-      _studioDraft = persistAppearanceConfig(next, true);
-      if (typeof say === 'function') say('Applied saved preset: ' + found.name);
+      _studioDraft = persistAppearanceConfig(next, 'device');
+      if (typeof say === 'function') say('Applied "' + found.name + '" on ' + dev.label + '. Click Save Theme to sync.');
       if (typeof render === 'function') render();
       return;
     }
@@ -1274,8 +1478,8 @@
       borderColor: p.borderColor
     });
     _studioDraft = sanitizeAppearance(cur);
-    persistAppearanceConfig(_studioDraft, true);
-    if (typeof say === 'function') say('Applied theme preset: ' + p.name);
+    persistAppearanceConfig(_studioDraft, 'device');
+    if (typeof say === 'function') say('Applied "' + p.name + '" on ' + dev.label + '. Click Save Theme to apply to Account / Shop.');
     if (typeof render === 'function') render();
   };
 
@@ -1290,14 +1494,14 @@
     let id;
     if (existingIdx >= 0) {
       id = list[existingIdx].id;
-      list[existingIdx] = { id, name, config: Object.assign({}, snap, { preset: 'custom:' + id }) };
+      list[existingIdx] = { id, name, scope: 'user', config: Object.assign({}, snap, { preset: 'custom:' + id }) };
     } else {
       id = 'my_' + Date.now().toString(36);
-      list.push({ id, name, config: Object.assign({}, snap, { preset: 'custom:' + id }) });
+      list.push({ id, name, scope: 'user', config: Object.assign({}, snap, { preset: 'custom:' + id }) });
     }
-    saveCustomPresets(list, true);
-    _studioDraft = persistAppearanceConfig(Object.assign({}, snap, { preset: 'custom:' + id }), true);
-    if (typeof say === 'function') say('✓ Saved preset "' + name + '" in Quick Theme Presets!');
+    saveCustomPresets(list, true, 'user');
+    _studioDraft = persistAppearanceConfig(Object.assign({}, snap, { preset: 'custom:' + id }), 'device');
+    if (typeof say === 'function') say('✓ Saved your personal preset "' + name + '"!');
     if (typeof render === 'function') render();
   };
 
@@ -1306,33 +1510,113 @@
     const list = getCustomPresets();
     const target = list.find(p => p.id === customId);
     const nextList = list.filter(p => p.id !== customId);
-    saveCustomPresets(nextList, true);
+    saveCustomPresets(nextList, true, target?.scope === 'shop' ? 'shop' : 'user');
     if (_studioDraft && _studioDraft.preset === 'custom:' + customId) {
       _studioDraft.preset = 'rateboard';
-      persistAppearanceConfig(_studioDraft, true);
+      persistAppearanceConfig(_studioDraft, 'device');
     }
     if (typeof say === 'function') say('Removed saved preset' + (target ? ': ' + target.name : '.'));
     if (typeof render === 'function') render();
   };
 
-  window.glAppearanceSaveShop = function () {
+  function closeScopeModal() {
+    document.getElementById('glAppearanceScopeModal')?.remove();
+  }
+
+  window.glOpenAppearanceSaveModal = function () {
+    closeScopeModal();
+    const dev = getDeviceInfo();
+    const admin = isAdminUser();
+    const userLbl = getUserDisplay();
+    const bd = document.createElement('div');
+    bd.id = 'glAppearanceScopeModal';
+    bd.className = 'retail-modal-backdrop';
+    bd.style.cssText = 'position:fixed;inset:0;z-index:2147482600;display:grid;place-items:center;padding:14px;background:rgba(10,20,16,.56);backdrop-filter:blur(3px)';
+    bd.onclick = (e) => { if (e.target === bd) closeScopeModal(); };
+    bd.innerHTML = '<div class="retail-modal" role="dialog" aria-modal="true" aria-label="Save Theme Scope" style="width:min(440px,100%);border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35)">'
+      + '<div class="retail-modal-head" style="display:flex;align-items:center;justify-content:space-between;padding:12px 15px"><div><h2 style="margin:0;font-size:15px">💾 Save Fonts, Sizes &amp; Theme</h2><p style="margin:2px 0 0;font-size:11.5px;opacity:.9">Choose who &amp; which device should receive these settings</p></div><button type="button" onclick="document.getElementById(\'glAppearanceScopeModal\')?.remove()" style="min-height:28px;height:28px;width:28px;padding:0;border-radius:8px;cursor:pointer">✕</button></div>'
+      + '<div style="padding:13px 15px;display:grid;gap:8px">'
+      + '<button type="button" onclick="glAppearanceSaveWithScope(\'device\')" style="display:grid;gap:2px;text-align:left;padding:10px 12px;border-radius:10px;cursor:pointer">'
+      + '<b style="font-size:13px">' + dev.icon + ' ' + escHtml(dev.label) + ' Only (Recommended for Personal Device)</b>'
+      + '<small style="font-size:11px;opacity:.8">Saves ONLY on this current desktop / phone / mobile app for ' + escHtml(userLbl) + '. Other users &amp; other devices stay untouched.</small>'
+      + '</button>'
+      + '<button type="button" onclick="glAppearanceSaveWithScope(\'user\')" style="display:grid;gap:2px;text-align:left;padding:10px 12px;border-radius:10px;cursor:pointer">'
+      + '<b style="font-size:13px">👤 Only My User Account (' + escHtml(userLbl) + ')</b>'
+      + '<small style="font-size:11px;opacity:.8">Saves to your personal login across your devices. No other staff member\'s theme is changed.</small>'
+      + '</button>'
+      + (admin
+        ? '<div style="border-top:1px dashed var(--line,#d8cfbe);margin:2px 0"></div>'
+          + '<label style="display:inline-flex;align-items:center;gap:7px;font-size:11.5px;font-weight:600;padding:2px 2px"><input id="glThsForceAllChk" type="checkbox" checked> <span>Apply immediately to ALL users &amp; devices (they can still customize their own device later)</span></label>'
+          + '<button type="button" class="primary" onclick="glAppearanceSaveWithScope(\'shop\')" style="display:grid;gap:2px;text-align:left;padding:10px 12px;border-radius:10px;cursor:pointer">'
+          + '<b style="font-size:13px">🏢 Entire Shop (All Users, Counters &amp; Apps)</b>'
+          + '<small style="font-size:11px;opacity:.92">Admin option: Updates the showroom-wide default font, size &amp; colour theme for everyone.</small>'
+          + '</button>'
+        : '')
+      + '</div></div>';
+    document.body.appendChild(bd);
+  };
+
+  window.glAppearanceSaveWithScope = function (scope) {
+    const forceAll = document.getElementById('glThsForceAllChk')?.checked !== false;
+    closeScopeModal();
     const cur = sanitizeAppearance(_studioDraft || getAppearanceConfig());
     cur.enabled = true;
-    _studioDraft = persistAppearanceConfig(cur, true);
-    if (typeof window.glRecordActivity === 'function') {
-      try { window.glRecordActivity('Appearance & Theme Updated', 'Font: ' + cur.fontId + ' / ' + cur.headingFontId + ' · Zoom: ' + cur.uiZoomPct + '% · Bg: ' + cur.pageBg); } catch (_) {}
+    const effScope = (scope === 'shop' && !isAdminUser()) ? 'user' : (scope || 'device');
+    _studioDraft = persistAppearanceConfig(cur, effScope, { forceAll });
+    const dev = getDeviceInfo();
+    const labelMap = {
+      device: dev.label + ' only (personal)',
+      user: 'your user account (' + getUserDisplay() + ') only',
+      shop: forceAll ? 'Entire Shop (all users & devices)' : 'Entire Shop default (new/uncustomized users)'
+    };
+    if (effScope === 'shop' && typeof window.glRecordActivity === 'function') {
+      try { window.glRecordActivity('Shop Appearance Updated', 'Scope: ' + labelMap[effScope] + ' · Font: ' + cur.fontId + ' · Zoom: ' + cur.uiZoomPct + '%'); } catch (_) {}
     }
-    if (typeof say === 'function') say('✓ Saved Fonts, Styles, Sizes & Colours across the entire software!');
+    if (typeof say === 'function') say('✓ Saved Fonts, Sizes & Colours for ' + (labelMap[effScope] || dev.label) + '!');
     if (typeof render === 'function') render();
   };
 
-  window.glAppearanceResetDefault = function () {
+  window.glOpenAppearanceResetModal = function () {
+    if (!isAdminUser()) {
+      window.glAppearanceResetDefault('device');
+      return;
+    }
+    closeScopeModal();
+    const dev = getDeviceInfo();
+    const bd = document.createElement('div');
+    bd.id = 'glAppearanceScopeModal';
+    bd.className = 'retail-modal-backdrop';
+    bd.style.cssText = 'position:fixed;inset:0;z-index:2147482600;display:grid;place-items:center;padding:14px;background:rgba(10,20,16,.56);backdrop-filter:blur(3px)';
+    bd.onclick = (e) => { if (e.target === bd) closeScopeModal(); };
+    bd.innerHTML = '<div class="retail-modal" role="dialog" aria-modal="true" aria-label="Reset Theme Scope" style="width:min(410px,100%);border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35)">'
+      + '<div class="retail-modal-head" style="display:flex;align-items:center;justify-content:space-between;padding:12px 15px"><div><h2 style="margin:0;font-size:15px">↺ Reset to Goldleaf Default</h2><p style="margin:2px 0 0;font-size:11.5px;opacity:.9">Choose whether to reset only this device or the entire shop</p></div><button type="button" onclick="document.getElementById(\'glAppearanceScopeModal\')?.remove()" style="min-height:28px;height:28px;width:28px;padding:0;border-radius:8px;cursor:pointer">✕</button></div>'
+      + '<div style="padding:13px 15px;display:grid;gap:8px">'
+      + '<button type="button" onclick="glAppearanceResetDefault(\'device\')" style="display:grid;gap:2px;text-align:left;padding:10px 12px;border-radius:10px;cursor:pointer"><b style="font-size:13px">' + dev.icon + ' Reset ' + escHtml(dev.label) + ' Only</b><small style="font-size:11px;opacity:.8">Restores default Goldleaf Rate Board look on this device only.</small></button>'
+      + '<button type="button" onclick="glAppearanceResetDefault(\'user\')" style="display:grid;gap:2px;text-align:left;padding:10px 12px;border-radius:10px;cursor:pointer"><b style="font-size:13px">👤 Reset Only My User Account</b><small style="font-size:11px;opacity:.8">Clears your personal user theme across your devices.</small></button>'
+      + '<button type="button" class="primary" onclick="glAppearanceResetDefault(\'shop\')" style="display:grid;gap:2px;text-align:left;padding:10px 12px;border-radius:10px;cursor:pointer"><b style="font-size:13px">🏢 Reset Entire Shop to Default</b><small style="font-size:11px;opacity:.92">Restores Goldleaf Default across all shop users &amp; devices.</small></button>'
+      + '</div></div>';
+    document.body.appendChild(bd);
+  };
+
+  window.glAppearanceSaveShop = function () {
+    window.glOpenAppearanceSaveModal();
+  };
+
+  window.glAppearanceResetDefault = function (scope) {
+    closeScopeModal();
+    const effScope = (scope === 'shop' && !isAdminUser()) ? 'device' : (scope || 'device');
     const def = defaultAppearanceConfig();
-    _studioDraft = persistAppearanceConfig(def, true);
+    _studioDraft = persistAppearanceConfig(def, effScope, { forceAll: effScope === 'shop' });
     if (document.documentElement.getAttribute('data-theme') === 'dark') {
       document.documentElement.setAttribute('data-theme', 'light');
     }
-    if (typeof say === 'function') say('Reset software fonts, styles, sizes & colours to Goldleaf Default.');
+    const dev = getDeviceInfo();
+    const msg = effScope === 'shop'
+      ? 'Reset Entire Shop fonts, styles, sizes & colours to Goldleaf Default.'
+      : effScope === 'user'
+        ? 'Reset your user account theme to Goldleaf Default.'
+        : ('Reset ' + dev.label + ' to Goldleaf Default (other users unchanged).');
+    if (typeof say === 'function') say(msg);
     if (typeof render === 'function') render();
   };
 

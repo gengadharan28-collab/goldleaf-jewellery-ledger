@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.81';
-  const CURRENT_BUILD = 'goldleaf-shell-v2632';
+  const CURRENT_VERSION = '2.38.82';
+  const CURRENT_BUILD = 'goldleaf-shell-v2633';
   const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.81',
+      version: '2.38.82',
       date: '07 Dec 2026',
       tag: 'Current',
+      category: 'Per-User / Per-Device Theme Scope + Uniform Quotation Action Icons Platform-Wide',
+      title: 'Per-User & Per-Device/App Fonts & Themes (With Admin Scope Choice) + Exact Same Action Icons Across All Pages',
+      notes: [
+        'Each user and each device/app (Desktop, Mobile Browser, Android APK) now saves its own independent Font, Size, Style & Theme without overwriting anyone else.',
+        'When Admin saves or resets a theme, a clear Save Scope popup asks whether to apply to: This Device / App Only, Only My User Account, or Entire Shop (All Users & Devices). Staff users automatically save strictly to their own device/app or personal account.',
+        'Unified table Actions columns across every single screen in Goldleaf ERP (Retail & Wholesale) to use the exact same circular Quotation History SVG action icons (32×32px desktop / 28×28px mobile, identical color-coded circles).'
+      ]
+    },
+    {
+      version: '2.38.81',
+      date: '07 Dec 2026',
+      tag: 'Previous',
       category: 'Save Custom Quick Theme Presets + 100% All-Element Theme Engine',
       title: 'Save Your Own Custom Quick Theme Presets + Complete End-to-End Quick Theme Coverage Across All 16+ Screens',
       notes: [

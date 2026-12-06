@@ -1107,11 +1107,15 @@ button.gl-icon-act {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  width: 32px !important;
-  min-width: 32px !important;
-  height: 32px !important;
-  min-height: 32px !important;
+  width: 30px !important;
+  min-width: 30px !important;
+  max-width: 30px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  max-height: 30px !important;
+  flex: 0 0 30px !important;
   padding: 0 !important;
+  margin: 0 !important;
   border-radius: 999px !important;
   border: 0 !important;
   background: linear-gradient(135deg, #3b82f6, #1d4ed8) !important;
@@ -1123,13 +1127,31 @@ button.gl-icon-act {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2) !important;
   transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
 }
+td.gl-act-td > button.gl-icon-act + button.gl-icon-act {
+  margin-left: 5px !important;
+}
 button.gl-icon-act svg {
-  width: 16px !important;
-  height: 16px !important;
+  width: 15px !important;
+  height: 15px !important;
   display: block !important;
   fill: currentColor !important;
   stroke: none !important;
   flex-shrink: 0;
+}
+@media (max-width: 680px) {
+  body[data-erp] #app table td button.gl-icon-act {
+    width: 28px !important;
+    min-width: 28px !important;
+    max-width: 28px !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    max-height: 28px !important;
+    flex: 0 0 28px !important;
+  }
+  body[data-erp] #app table td button.gl-icon-act svg {
+    width: 14px !important;
+    height: 14px !important;
+  }
 }
 button.gl-icon-act:hover {
   transform: translateY(-1px) scale(1.04);
