@@ -972,7 +972,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '</select></label>'
     + '</div>'
     + '<div class="gl-td-row-3">'
-    + '<label class="gl-td-f"><span id="glTdCodeScaleLbl">QR / Code (' + esc(d.codeScale || 100) + '%)</span><input id="glTdCodeScaleSlider" type="range" min="50" max="180" step="5" value="' + esc(d.codeScale || 100) + '" oninput="glTagDesignerSetQrSize(this.value)"></label>'
+    + '<label class="gl-td-f"><span id="glTdCodeScaleLbl">QR / Code (' + esc(d.codeScale || 100) + '%)</span><input id="glTdCodeScaleSlider" data-gl-qr-attached="1" type="range" min="50" max="180" step="5" value="' + esc(d.codeScale || 100) + '" oninput="glTagDesignerSetQrSize(this.value)"></label>'
     + '<label class="gl-td-f"><span>Header (' + esc(d.headerFontScale || 100) + '%)</span><input type="range" min="70" max="140" step="5" value="' + esc(d.headerFontScale || 100) + '" oninput="glTagDesignerUpdate(\'headerFontScale\',this.value);this.previousElementSibling.textContent=\'Header (\'+this.value+\'%)\'"></label>'
     + '<label class="gl-td-f"><span>Body (' + esc(d.fontScale || 100) + '%)</span><input type="range" min="70" max="140" step="5" value="' + esc(d.fontScale || 100) + '" oninput="glTagDesignerUpdate(\'fontScale\',this.value);this.previousElementSibling.textContent=\'Body (\'+this.value+\'%)\'"></label>'
     + '</div>'
@@ -1108,9 +1108,9 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<div class="gl-td-zoom-row" style="margin-top:4px;background:rgba(15,76,50,.06);border-color:rgba(15,76,50,.28)">'
     + '<span style="font-size:10.2px;font-weight:800;color:#0f4c32;white-space:nowrap">▣ QR Size</span>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerNudgeQrSize(-10)" title="Decrease ONLY QR code size">−</button>'
-    + '<input id="glTdQrSizeSlider" type="range" min="50" max="180" step="5" value="' + esc(d.codeScale || 100) + '" style="flex:1 1 60px;min-width:50px" oninput="glTagDesignerSetQrSize(this.value)">'
+    + '<input id="glTdCodeSzRange" data-gl-qr-attached="1" type="range" min="50" max="180" step="5" value="' + esc(d.codeScale || 100) + '" style="flex:1 1 60px;min-width:50px" oninput="glTagDesignerSetQrSize(this.value)">'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerNudgeQrSize(10)" title="Increase ONLY QR code size">+</button>'
-    + '<button type="button" class="gl-td-pill" id="glTdQrSizeVal" onclick="glTagDesignerSetQrSize(100)" title="Reset QR Size to 100%">' + esc(d.codeScale || 100) + '%</button>'
+    + '<button type="button" class="gl-td-pill" id="glTdCodeSzVal" onclick="glTagDesignerSetQrSize(100)" title="Reset QR Size to 100%">' + esc(d.codeScale || 100) + '%</button>'
     + '</div>'
     // Strictly Zero-Overflow Compact Field Inspector
     + '<div id="glTdFreeInspector" class="gl-td-inspector">'
@@ -1372,7 +1372,7 @@ window.glBuildPrintFormatDesignerPageHtml = function () {
     + 'html[data-theme="dark"] .gl-td-chk{background:#0f1814;border-color:#2d3d35;color:#e6f0ea}'
     + '.gl-td-preview-box{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px;border-radius:9px;border:1.5px dashed #b88728;background:#f5f2ea;min-height:112px;max-height:225px;text-align:center;overflow:hidden}'
     + 'html[data-theme="dark"] .gl-td-preview-box{background:#101915;border-color:#d4af37}'
-    + '#glTagDesignerCanvas{max-width:100%;max-height:185px;width:auto;height:auto;background:#fff;border:1.5px solid #1e293b;border-radius:5px;box-shadow:0 4px 14px rgba(0,0,0,.14);image-rendering:pixelated}'
+    + '#glTagDesignerCanvas{max-width:100%;max-height:185px;width:auto;height:auto;background:#fff;border:1.5px solid #1e293b;border-radius:5px;box-shadow:0 4px 14px rgba(0,0,0,.14);image-rendering:auto}'
     + '#glBillDesignerPreview{max-height:none!important;overflow:visible!important;justify-content:flex-start!important;text-align:left!important}'
     + '#glBillDesignerPreview .gl-est-optA-paper .gl-pdf,#glBillDesignerPreview .gl-est-optA-paper .gl-pdf-thermal,#glBillDesignerPreview .gl-est-optA-paper .pdf-thermal-ticket{width:100%!important;max-width:100%!important;margin:0 auto!important;padding:0!important;border:0!important;box-shadow:none!important;background:#fff!important}'
     + '#glBillDesignerPreview .gl-est-optA-paper .thermal-col-lbl,#glBillDesignerPreview .gl-est-optA-paper .thermal-col-val{font-size:10.5px!important;letter-spacing:-0.45px!important}'
@@ -1740,8 +1740,8 @@ window.glTagDesignerSetQrSize = function (val) {
     window.glTagDesignerSetSelectedIds(['qr']);
   }
   window._glTagDesignerDraft = d;
-  const s1 = document.getElementById('glTdQrSizeSlider'); if (s1 && document.activeElement !== s1) s1.value = pct;
-  const v1 = document.getElementById('glTdQrSizeVal'); if (v1) v1.textContent = pct + '%';
+  const s1 = document.getElementById('glTdCodeSzRange'); if (s1 && document.activeElement !== s1) s1.value = pct;
+  const v1 = document.getElementById('glTdCodeSzVal'); if (v1) v1.textContent = pct + '%';
   const s2 = document.getElementById('glTdCodeScaleSlider'); if (s2 && document.activeElement !== s2) s2.value = pct;
   const l2 = document.getElementById('glTdCodeScaleLbl'); if (l2) l2.textContent = 'QR / Code (' + pct + '%)';
   window.glTagDesignerRenderPreview();
@@ -2159,8 +2159,8 @@ window.glTagDesignerSetElSize = function (val) {
     entry.size = sz;
   });
   if (ids.length === 1 && ids[0] === 'qr') {
-    const s1 = document.getElementById('glTdQrSizeSlider'); if (s1) s1.value = Math.min(180, sz);
-    const v1 = document.getElementById('glTdQrSizeVal'); if (v1) v1.textContent = sz + '%';
+    const s1 = document.getElementById('glTdCodeSzRange'); if (s1) s1.value = Math.min(180, sz);
+    const v1 = document.getElementById('glTdCodeSzVal'); if (v1) v1.textContent = sz + '%';
   }
   const vl = document.getElementById('glTdElSizeVal'); if (vl) vl.textContent = sz + '%';
   const nm = document.getElementById('glTdElSizeNum'); if (nm && document.activeElement !== nm) nm.value = sz;
@@ -2513,8 +2513,8 @@ window.glTagDesignerRenderPreview = function () {
   const fBtn = document.getElementById('glTdFit100Btn');
   if (fBtn) fBtn.classList.toggle('is-on', !!draft.fit100);
   const qrVal = draft.freeLayout && draft.elementLayout?.qr?.size ? Number(draft.elementLayout.qr.size) : Number(draft.codeScale || 100);
-  const qrSl = document.getElementById('glTdQrSizeSlider'); if (qrSl && document.activeElement !== qrSl) qrSl.value = Math.min(180, Math.max(50, qrVal));
-  const qrVl = document.getElementById('glTdQrSizeVal'); if (qrVl) qrVl.textContent = qrVal + '%';
+  const qrSl = document.getElementById('glTdCodeSzRange'); if (qrSl && document.activeElement !== qrSl) qrSl.value = Math.min(180, Math.max(50, qrVal));
+  const qrVl = document.getElementById('glTdCodeSzVal'); if (qrVl) qrVl.textContent = qrVal + '%';
   const elSel = document.getElementById('glTdFreeElSel');
   const activeBoxes = (draft.freeLayout && Array.isArray(metaObj.boxes) && metaObj.boxes.length)
     ? metaObj.boxes
