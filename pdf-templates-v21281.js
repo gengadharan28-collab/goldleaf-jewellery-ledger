@@ -693,8 +693,12 @@ window.glEnsurePrintFormatDesignerDraft = function (sampleTagArg = null, forceRe
     window._glTagDesignerSample = sampleTagArg || stockTags[0] || defaultSample;
   }
   window._glTagDesignerStock = stockTags;
-  if (forceReset || !window._glTagDesignerDraft) {
+  const curPdfTag = pdfConfig('retail');
+  const cloudUpdatedAt = String(curPdfTag?.updatedAt || '');
+  const cloudChanged = !!cloudUpdatedAt && cloudUpdatedAt !== window._glTagDesignerCloudTs;
+  if (forceReset || !window._glTagDesignerDraft || cloudChanged) {
     window._glTagDesignerDraft = JSON.parse(JSON.stringify(dp.getTagLabelConfig()));
+    window._glTagDesignerCloudTs = cloudUpdatedAt;
   }
   if (forceReset || !window._glBillDesignerDraft) {
     const curPdf = pdfConfig('retail');
@@ -885,7 +889,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '</div>'
     + '<div id="glTdRollNote" style="display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;font-size:10.4px;font-weight:750;margin:-2px 0 6px;padding:4px 7px;border-radius:7px;background:rgba(15,76,50,.08);color:#0f4c32">'
     + '<span id="glTdRollNoteTxt">📏 Row: <b>' + totalRollW + '×' + esc(d.heightMm) + 'mm</b> / ' + rollW + 'mm</span>'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoFitRoll()">⚡ Auto-Fit</button>'
+    + '<button type="button" class="gl-td-pill ' + (d.fit100 ? 'is-on' : '') + '" onclick="glTagDesignerFit100()" title="Fill entire tag end-to-end leaving 1mm margin & fit 1:1 to print head">⚡ Fit 100% (1mm)</button>'
     + '</div>'
     + '<div class="gl-td-row-3">'
     + '<label class="gl-td-f"><span>⬅ Left (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'marginLeftMm\',-0.5)">−</button><input id="glTdML" type="number" min="0" max="20" step="0.5" value="' + esc(mLeft) + '" oninput="glTagDesignerUpdate(\'marginLeftMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'marginLeftMm\',0.5)">+</button></div></label>'
@@ -968,7 +972,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '</select></label>'
     + '</div>'
     + '<div class="gl-td-row-3">'
-    + '<label class="gl-td-f"><span>Code (' + esc(d.codeScale || 100) + '%)</span><input type="range" min="60" max="130" step="5" value="' + esc(d.codeScale || 100) + '" oninput="glTagDesignerUpdate(\'codeScale\',this.value);this.previousElementSibling.textContent=\'Code (\'+this.value+\'%)\'"></label>'
+    + '<label class="gl-td-f"><span id="glTdCodeScaleLbl">QR / Code (' + esc(d.codeScale || 100) + '%)</span><input id="glTdCodeScaleSlider" type="range" min="50" max="180" step="5" value="' + esc(d.codeScale || 100) + '" oninput="glTagDesignerSetQrSize(this.value)"></label>'
     + '<label class="gl-td-f"><span>Header (' + esc(d.headerFontScale || 100) + '%)</span><input type="range" min="70" max="140" step="5" value="' + esc(d.headerFontScale || 100) + '" oninput="glTagDesignerUpdate(\'headerFontScale\',this.value);this.previousElementSibling.textContent=\'Header (\'+this.value+\'%)\'"></label>'
     + '<label class="gl-td-f"><span>Body (' + esc(d.fontScale || 100) + '%)</span><input type="range" min="70" max="140" step="5" value="' + esc(d.fontScale || 100) + '" oninput="glTagDesignerUpdate(\'fontScale\',this.value);this.previousElementSibling.textContent=\'Body (\'+this.value+\'%)\'"></label>'
     + '</div>'
@@ -1091,13 +1095,22 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<canvas id="glTagDesignerCanvas" style="touch-action:none;cursor:' + (dragUnlocked ? 'grab' : 'pointer') + '"></canvas>'
     + '<div id="glTagDesignerMeta" class="muted" style="font-size:10px;font-weight:750;line-height:1.2"></div>'
     + '</div>'
-    // Single-line 1-Click Auto-Align + Multi-Select Quick Bar
+    // Single-line 1-Click Fit 100% (1mm) + Auto-Align + Multi-Select Quick Bar
     + '<div class="gl-td-pills" style="margin-top:5px;gap:3px">'
+    + '<button type="button" id="glTdFit100Btn" class="gl-td-pill ' + (d.fit100 ? 'is-on' : '') + '" onclick="glTagDesignerFit100()" title="Fill entire tag end-to-end with 1mm margin & 1:1 exact print head fit" style="border-color:#0f4c32;font-weight:800">⚡ Fit 100% (1mm)</button>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoAlignNeat(\'left\')" title="Auto-Align All Left">✨ L</button>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoAlignNeat(\'center\')" title="Auto-Align All Center">✨ C</button>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoAlignNeat(\'right\')" title="Auto-Align All Right">✨ R</button>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerSnapAboveProduct()" title="Place Tag Code directly above Product">📎 Tag↑</button>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerSelectAll()" title="Select All Fields">☑ All</button>'
+    + '</div>'
+    // Direct 1-Click QR Code Size Bar (always visible right below Live Preview!)
+    + '<div class="gl-td-zoom-row" style="margin-top:4px;background:rgba(15,76,50,.06);border-color:rgba(15,76,50,.28)">'
+    + '<span style="font-size:10.2px;font-weight:800;color:#0f4c32;white-space:nowrap">▣ QR Size</span>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerNudgeQrSize(-10)" title="Decrease ONLY QR code size">−</button>'
+    + '<input id="glTdQrSizeSlider" type="range" min="50" max="180" step="5" value="' + esc(d.codeScale || 100) + '" style="flex:1 1 60px;min-width:50px" oninput="glTagDesignerSetQrSize(this.value)">'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerNudgeQrSize(10)" title="Increase ONLY QR code size">+</button>'
+    + '<button type="button" class="gl-td-pill" id="glTdQrSizeVal" onclick="glTagDesignerSetQrSize(100)" title="Reset QR Size to 100%">' + esc(d.codeScale || 100) + '%</button>'
     + '</div>'
     // Strictly Zero-Overflow Compact Field Inspector
     + '<div id="glTdFreeInspector" class="gl-td-inspector">'
@@ -1124,9 +1137,9 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<div class="gl-td-xy-row">'
     + '<label><span>X</span><input id="glTdElXmm" type="number" step="0.5" min="0" max="100" value="1.5" oninput="glTagDesignerSetElXY(\'x\',this.value)"></label>'
     + '<label><span>Y</span><input id="glTdElYmm" type="number" step="0.5" min="0" max="100" value="1.0" oninput="glTagDesignerSetElXY(\'y\',this.value)"></label>'
-    + '<label><span>%</span><input id="glTdElSizeNum" type="number" step="5" min="55" max="180" value="100" oninput="glTagDesignerSetElSize(this.value)"></label>'
+    + '<label><span>%</span><input id="glTdElSizeNum" type="number" step="5" min="50" max="220" value="100" oninput="glTagDesignerSetElSize(this.value)"></label>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerScaleEl(-10)">A−</button>'
-    + '<input id="glTdElSizeSlider" type="range" min="55" max="180" step="5" value="100" style="flex:1 1 36px;min-width:34px" oninput="glTagDesignerSetElSize(this.value)">'
+    + '<input id="glTdElSizeSlider" type="range" min="50" max="220" step="5" value="100" style="flex:1 1 36px;min-width:34px" oninput="glTagDesignerSetElSize(this.value)">'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerScaleEl(10)">A+</button>'
     + '<span id="glTdElSizeVal" style="display:none">100%</span>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerToggleElBold()" title="Bold"><b>B</b></button>'
@@ -1670,29 +1683,76 @@ window.glTagDesignerSetRollWidth = function (rw) {
   window.glTagDesignerSyncDimInputs(d);
   window.glTagDesignerRenderPreview();
 };
-window.glTagDesignerAutoFitRoll = function () {
+window.glTagPrintableHeadMm = function (rollW) {
+  const rw = Number(rollW || 58);
+  if (rw <= 60) return 48;
+  if (rw <= 82) return 72;
+  return Math.min(104, rw);
+};
+window.glTagDesignerFit100 = function () {
   const d = window._glTagDesignerDraft || {};
+  window.glTagDesignerPushHistory();
   const cols = Math.max(1, Math.min(3, Number(d.columns) || 1));
   const rollW = Math.max(20, Math.min(110, Number(d.rollWidthMm) || 58));
-  const ml = Math.max(0, Number(d.marginLeftMm ?? 0));
-  const mr = Math.max(0, Number(d.marginRightMm ?? 0));
+  const headMm = window.glTagPrintableHeadMm(rollW);
   const gap = cols > 1 ? Math.max(0, Number(d.columnGapMm ?? 2)) : 0;
-  const prevPortrait = Number(d.heightMm || 25) > Number(d.widthMm || 50) * 1.15;
-  const fitSingle = Math.max(12, Math.min(100, Math.floor(((rollW - ml - mr - gap * (cols - 1)) / cols) * 2) / 2));
-  if (cols > 1 && d.rotateEachTag90) d.heightMm = fitSingle;
-  else d.widthMm = fitSingle;
-  const nextPortrait = Number(d.heightMm || 25) > Number(d.widthMm || 50) * 1.15;
-  if (d.freeLayout && prevPortrait !== nextPortrait) {
-    d.freeLayout = false;
-    d.elementLayout = {};
+  // Zero wasted outer roll margins & offsets; keep user's exact W/H if it fits the physical print head, else auto-fit cleanly to exact 1:1 print head (e.g. 2x23 + 2 = 48mm on 58mm roll!)
+  d.marginLeftMm = 0;
+  d.marginRightMm = 0;
+  d.marginTopMm = 0;
+  d.marginBottomMm = 0;
+  d.offsetXMm = 0;
+  d.offsetYMm = 0;
+  d.contentScale = 100;
+  d.fit100 = true;
+  d.lineSpacing = 1.05;
+  const curSlotW = (cols > 1 && d.rotateEachTag90) ? Number(d.heightMm || 25) : Number(d.widthMm || 50);
+  const curRowW = curSlotW * cols + gap * (cols - 1);
+  if (curRowW > headMm + 0.1) {
+    const fitSingle = Math.max(12, Math.min(100, Math.floor(((headMm - gap * (cols - 1)) / cols) * 2) / 2));
+    if (cols > 1 && d.rotateEachTag90) d.heightMm = fitSingle;
+    else d.widthMm = fitSingle;
   }
+  d.freeLayout = false;
+  d.elementLayout = {};
   d.preset = 'custom';
   d.savedProfileName = '';
   window._glTagDesignerDraft = d;
-  window.glTagDesignerSyncDimInputs(d);
+  ['glTdML', 'glTdMR', 'glTdMT', 'glTdMB', 'glTdOx', 'glTdOy'].forEach(id => { const el = document.getElementById(id); if (el) el.value = 0; });
+  const zSl = document.getElementById('glTdZoomSlider'); if (zSl) zSl.value = 100;
+  const zVl = document.getElementById('glTdZoomVal'); if (zVl) zVl.textContent = '100%';
   const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = 'custom';
+  const fBtn = document.getElementById('glTdFit100Btn'); if (fBtn) fBtn.classList.add('is-on');
+  window.glTagDesignerSyncDimInputs(d);
   window.glTagDesignerSyncFieldCheckboxes();
   window.glTagDesignerRenderPreview();
+  const rowW = window.glTagDesignerGetDisplayRowW(d);
+  if (typeof say === 'function') say('⚡ Fit 100% (1mm margin) applied: ' + rowW + '×' + (d.rotateEachTag90 && cols > 1 ? d.widthMm : d.heightMm) + 'mm (1:1 exact inside ' + headMm + 'mm print head).');
+};
+window.glTagDesignerSetQrSize = function (val) {
+  const d = window._glTagDesignerDraft || {};
+  const pct = Math.max(50, Math.min(180, Math.round(Number(val) || 100)));
+  d.codeScale = pct;
+  if (d.freeLayout) {
+    // Also scale ONLY the QR element directly in Free Drag mode!
+    const entry = window.glTagDesignerEnsureElEntry('qr');
+    entry.size = Math.max(50, Math.min(220, pct));
+    window.glTagDesignerSetSelectedIds(['qr']);
+  }
+  window._glTagDesignerDraft = d;
+  const s1 = document.getElementById('glTdQrSizeSlider'); if (s1 && document.activeElement !== s1) s1.value = pct;
+  const v1 = document.getElementById('glTdQrSizeVal'); if (v1) v1.textContent = pct + '%';
+  const s2 = document.getElementById('glTdCodeScaleSlider'); if (s2 && document.activeElement !== s2) s2.value = pct;
+  const l2 = document.getElementById('glTdCodeScaleLbl'); if (l2) l2.textContent = 'QR / Code (' + pct + '%)';
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerNudgeQrSize = function (delta) {
+  const d = window._glTagDesignerDraft || {};
+  const cur = d.freeLayout && d.elementLayout?.qr?.size ? Number(d.elementLayout.qr.size) : Number(d.codeScale || 100);
+  window.glTagDesignerSetQrSize(cur + delta);
+};
+window.glTagDesignerAutoFitRoll = function () {
+  window.glTagDesignerFit100();
 };
 window.glTagDesignerPillSelect = function (key, val, btnEl) {
   const d = window._glTagDesignerDraft || {};
@@ -2093,11 +2153,15 @@ window.glTagDesignerSetElXY = function (axis, mmVal) {
 };
 window.glTagDesignerSetElSize = function (val) {
   const ids = window.glTagDesignerGetSelectedIds();
-  const sz = Math.max(55, Math.min(180, Math.round(Number(val) || 100)));
+  const sz = Math.max(50, Math.min(220, Math.round(Number(val) || 100)));
   ids.forEach(id => {
     const entry = window.glTagDesignerEnsureElEntry(id);
     entry.size = sz;
   });
+  if (ids.length === 1 && ids[0] === 'qr') {
+    const s1 = document.getElementById('glTdQrSizeSlider'); if (s1) s1.value = Math.min(180, sz);
+    const v1 = document.getElementById('glTdQrSizeVal'); if (v1) v1.textContent = sz + '%';
+  }
   const vl = document.getElementById('glTdElSizeVal'); if (vl) vl.textContent = sz + '%';
   const nm = document.getElementById('glTdElSizeNum'); if (nm && document.activeElement !== nm) nm.value = sz;
   const sl = document.getElementById('glTdElSizeSlider'); if (sl && document.activeElement !== sl) sl.value = sz;
@@ -2229,7 +2293,7 @@ window.glTagDesignerScaleEl = function (delta) {
   window.glTagDesignerPushHistory();
   ids.forEach(id => {
     const entry = window.glTagDesignerEnsureElEntry(id);
-    entry.size = Math.max(55, Math.min(180, (Number(entry.size) || 100) + delta));
+    entry.size = Math.max(50, Math.min(220, (Number(entry.size) || 100) + delta));
   });
   window.glTagDesignerRenderPreview();
 };
@@ -2291,6 +2355,13 @@ window.glBindTagCanvasDrag = function (canvasEl) {
     }
     return { x: slotX, y: slotY };
   };
+  const pickTightHit = (boxes, lx, ly) => {
+    const pad = 2;
+    const matches = (boxes || []).filter(b => lx >= b.x - pad && lx <= b.x + b.w + pad && ly >= b.y - pad && ly <= b.y + b.h + pad);
+    if (!matches.length) return null;
+    matches.sort((a, b) => (a.w * a.h) - (b.w * b.h));
+    return matches[0];
+  };
   canvasEl.addEventListener('pointerdown', (ev) => {
     const d = window._glTagDesignerDraft || {};
     const meta = window._glTagInteractiveMeta;
@@ -2300,7 +2371,7 @@ window.glBindTagCanvasDrag = function (canvasEl) {
       // Layout is locked: clicking selects element cleanly without accidentally moving it!
       const ptL = toCanvasCoords(ev);
       const locL = toLocalStickerXY(ptL, meta);
-      const hitL = (meta.boxes || []).slice().reverse().find(b => locL.x >= b.x - 8 && locL.x <= b.x + b.w + 8 && locL.y >= b.y - 8 && locL.y <= b.y + b.h + 8);
+      const hitL = pickTightHit(meta.boxes, locL.x, locL.y);
       if (hitL) {
         window.glTagDesignerSetSelectedIds([hitL.id]);
         window.glTagDesignerRenderPreview();
@@ -2311,7 +2382,7 @@ window.glBindTagCanvasDrag = function (canvasEl) {
     const loc = toLocalStickerXY(pt, meta);
     const localX = loc.x;
     const localY = loc.y;
-    const hit = (meta.boxes || []).slice().reverse().find(b => localX >= b.x - 8 && localX <= b.x + b.w + 8 && localY >= b.y - 8 && localY <= b.y + b.h + 8);
+    const hit = pickTightHit(meta.boxes, localX, localY);
     if (!hit) return;
     let curIds = window.glTagDesignerGetSelectedIds();
     if (ev.shiftKey || ev.ctrlKey || ev.metaKey) {
@@ -2413,6 +2484,8 @@ window.glTagDesignerRenderPreview = function () {
   }
   const rollNote = document.getElementById('glTdRollNote');
   const rollW = Number(draft.rollWidthMm || 58);
+  const headMm = window.glTagPrintableHeadMm ? window.glTagPrintableHeadMm(rollW) : (rollW <= 60 ? 48 : (rollW <= 82 ? 72 : rollW));
+  const fitsHead = res.totalWMm <= headMm + 0.1;
   const fitsRoll = res.totalWMm <= rollW + 0.1;
   if (rollNote) {
     const ml = Number(draft.marginLeftMm ?? 0);
@@ -2424,19 +2497,24 @@ window.glTagDesignerRenderPreview = function () {
     parts.push(rotSlot ? (cols + '×(' + draft.widthMm + '×' + draft.heightMm + ' ↻90°)') : (cols + '×' + draft.widthMm + 'mm'));
     if (cols > 1 && gap > 0) parts.push('Gap:' + gap + 'mm');
     if (mr > 0) parts.push('R:' + mr + 'mm');
-    rollNote.style.background = fitsRoll ? 'rgba(15,76,50,.08)' : 'rgba(220,38,38,.1)';
-    rollNote.style.color = fitsRoll ? '#0f4c32' : '#b91c1c';
+    rollNote.style.background = fitsHead ? 'rgba(15,76,50,.08)' : (fitsRoll ? 'rgba(217,119,6,.11)' : 'rgba(220,38,38,.1)');
+    rollNote.style.color = fitsHead ? '#0f4c32' : (fitsRoll ? '#92400e' : '#b91c1c');
     const suggestRoll = !fitsRoll ? (res.totalWMm <= 80 ? 80 : (res.totalWMm <= 104 ? 104 : 0)) : 0;
-    const headFitNote = (fitsRoll && rollW <= 60 && res.totalWMm > 48.1)
-      ? ' · Auto-fit 48mm head ✓'
-      : ((fitsRoll && rollW > 60 && rollW <= 82 && res.totalWMm > 72.1) ? ' · Auto-fit 72mm head ✓' : '');
+    const headStatus = fitsHead
+      ? ('✓ 1:1 Exact (' + headMm + 'mm head)')
+      : (fitsRoll ? ('⚠ Head max ' + headMm + 'mm — tap Fit 100%') : '⚠ Exceeds roll');
     rollNote.innerHTML = '<span id="glTdRollNoteTxt">📏 ' + parts.join(' + ') + ' = <b>' + res.totalWMm + '×' + res.totalHMm + ' mm</b> / ' + rollW + 'mm '
-      + (fitsRoll ? ('✓' + headFitNote) : '⚠') + '</span>'
+      + headStatus + '</span>'
       + '<span style="display:inline-flex;gap:3px;flex-wrap:wrap">'
       + (suggestRoll ? ('<button type="button" class="gl-td-pill is-on" onclick="glTagDesignerSetRollWidth(' + suggestRoll + ')" title="Switch paper roll width to ' + suggestRoll + 'mm">→ ' + suggestRoll + 'mm</button>') : '')
       + '<button type="button" class="gl-td-pill" onclick="glTagDesignerSwapWH()" title="Swap Each Tag Width & Height (Horizontal <-> Vertical)">⇄ Swap W/H</button>'
-      + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoFitRoll()">⚡ Auto-Fit</button></span>';
+      + '<button type="button" class="gl-td-pill ' + (draft.fit100 ? 'is-on' : '') + '" onclick="glTagDesignerFit100()" title="Fill tag end-to-end with 1mm margin & exact 1:1 print head width">⚡ Fit 100% (1mm)</button></span>';
   }
+  const fBtn = document.getElementById('glTdFit100Btn');
+  if (fBtn) fBtn.classList.toggle('is-on', !!draft.fit100);
+  const qrVal = draft.freeLayout && draft.elementLayout?.qr?.size ? Number(draft.elementLayout.qr.size) : Number(draft.codeScale || 100);
+  const qrSl = document.getElementById('glTdQrSizeSlider'); if (qrSl && document.activeElement !== qrSl) qrSl.value = Math.min(180, Math.max(50, qrVal));
+  const qrVl = document.getElementById('glTdQrSizeVal'); if (qrVl) qrVl.textContent = qrVal + '%';
   const elSel = document.getElementById('glTdFreeElSel');
   const activeBoxes = (draft.freeLayout && Array.isArray(metaObj.boxes) && metaObj.boxes.length)
     ? metaObj.boxes
@@ -2596,6 +2674,7 @@ window.glTagDesignerCommitNamedSave = function (customName) {
   if (cleanName) d.savedProfileName = cleanName;
   const saved = window.goldleafDirectPrint?.saveTagLabelConfig?.(d, true) || d;
   if (saved) window._glTagDesignerDraft = JSON.parse(JSON.stringify(saved));
+  if (typeof pdfConfig === 'function') window._glTagDesignerCloudTs = String(pdfConfig('retail')?.updatedAt || '');
   if (cleanName) {
     const cur = pdfConfig('retail');
     const list = Array.isArray(cur.savedTagProfiles) ? cur.savedTagProfiles.filter(x => x && x.name !== cleanName) : [];

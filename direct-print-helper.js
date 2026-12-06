@@ -475,6 +475,7 @@
       barcodePos: 'bottom',
       tagCodePos: 'header',
       freeLayout: false,
+      fit100: false,
       elementLayout: {},
       fontFamily: 'Arial, Helvetica, sans-serif',
       fontScale: 100,
@@ -569,11 +570,12 @@
       offsetYMm: Math.max(-10, Math.min(10, Number(src.offsetYMm ?? 0) || 0)),
       codeType: ['qr', 'barcode', 'both', 'none'].includes(src.codeType) ? src.codeType : 'qr',
       codePos: ['left', 'right'].includes(src.codePos) ? src.codePos : 'left',
-      codeScale: Math.max(60, Math.min(130, Math.round(Number(src.codeScale ?? 100) || 100))),
+      codeScale: Math.max(50, Math.min(180, Math.round(Number(src.codeScale ?? 100) || 100))),
       barcodeAlign: ['left', 'center', 'right'].includes(src.barcodeAlign) ? src.barcodeAlign : 'center',
       barcodePos: ['bottom', 'top'].includes(src.barcodePos) ? src.barcodePos : 'bottom',
       tagCodePos: ['header', 'above-product', 'below-barcode', 'below-qr'].includes(src.tagCodePos) ? src.tagCodePos : 'header',
       freeLayout: !!src.freeLayout,
+      fit100: !!src.fit100,
       savedProfileName: String(src.savedProfileName || '').slice(0, 60),
       elementLayout: (src.elementLayout && typeof src.elementLayout === 'object') ? sanitizeElementLayout(src.elementLayout) : {},
       fontFamily: String(src.fontFamily || 'Arial, Helvetica, sans-serif').slice(0, 80),
@@ -655,16 +657,19 @@
     if (/tsc|xprinter|xp-|everycom|tvs|munbyn|rongta|honeywell|rugtek|shreyans|godex|argox|cl-s|cl-e|bar-?code|label/.test(nm)) return 'tspl';
     return isTag ? 'escpos-label' : 'escpos';
   }
-  function canvasToMonoRows(canvas, dotW, invertForTspl = false, threshold = 185) {
+  function canvasToMonoRows(canvas, dotW, invertForTspl = false, threshold = 185, forcedDotH = 0) {
     const sameW = canvas.width === dotW;
-    const dotH = sameW ? canvas.height : Math.max(1, Math.round(canvas.height * (dotW / Math.max(1, canvas.width))));
+    const dotH = forcedDotH > 0
+      ? Math.max(1, Math.round(forcedDotH))
+      : (sameW ? canvas.height : Math.max(1, Math.round(canvas.height * (dotW / Math.max(1, canvas.width)))));
+    const sameExact = sameW && canvas.height === dotH;
     const tmp = document.createElement('canvas');
     tmp.width = dotW; tmp.height = dotH;
     const ctx = tmp.getContext('2d');
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, dotW, dotH);
-    ctx.imageSmoothingEnabled = !sameW;
-    if (!sameW) ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingEnabled = !sameExact;
+    if (!sameExact) ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(canvas, 0, 0, dotW, dotH);
     const img = ctx.getImageData(0, 0, dotW, dotH).data;
     const rowBytes = Math.ceil(dotW / 8);
@@ -731,9 +736,19 @@
     else if (rollW > 82 && rollW <= 110) maxHeadDots = dpm === 12 ? 1248 : 832;
     return maxHeadDots > 0 ? Math.min(rawDotW, maxHeadDots) : rawDotW;
   }
-  function buildEscPosLabelBytes(canvas, wMm, hMm, opts = {}) {
+  function resolveLabelMonoDims(wMm, hMm, opts = {}) {
+    const dpm = dotsPerMmFor(opts);
+    const rawDotW = Math.max(120, Math.floor((wMm * dpm) / 8) * 8);
+    const rawDotH = Math.max(72, Math.round(hMm * dpm));
     const dotW = resolveLabelDotWidth(wMm, opts);
-    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 185));
+    // Keep 100% FULL physical sticker height when within 25% of head width (e.g. 50-58mm on 48mm head) so labels NEVER shrink to miniature!
+    const forcedDotH = (rawDotW <= dotW || (rawDotW / Math.max(1, dotW)) <= 1.25) ? rawDotH : 0;
+    const actualWMm = Number((dotW / dpm).toFixed(1));
+    return { dotW, forcedDotH, actualWMm, dpm };
+  }
+  function buildEscPosLabelBytes(canvas, wMm, hMm, opts = {}) {
+    const { dotW, forcedDotH } = resolveLabelMonoDims(wMm, hMm, opts);
+    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
     const media = String(opts.mediaType || 'gap');
     const header = new Uint8Array([0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, rowBytes & 0xFF, (rowBytes >> 8) & 0xFF, dotH & 0xFF, (dotH >> 8) & 0xFF]);
     // Gap/blackmark label mode uses GS FF (0x1D 0x0C) to stop cleanly at the next label gap; Auto-Cut adds GS V B 0!
@@ -759,8 +774,8 @@
     return packet;
   }
   function buildDetongBytes(canvas, wMm, hMm, opts = {}) {
-    const dotW = resolveLabelDotWidth(wMm, opts);
-    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 192));
+    const { dotW, forcedDotH } = resolveLabelMonoDims(wMm, hMm, opts);
+    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 192), forcedDotH);
     const media = String(opts.mediaType || 'gap');
     const paperType = media === 'continuous' ? 0 : (media === 'blackmark' ? 2 : 1);
     const density = Math.max(1, Math.min(15, Math.round(Number(opts.darkness ?? 10) || 10)));
@@ -801,8 +816,8 @@
     return new Uint8Array(cmds);
   }
   function buildTsplBytes(canvas, wMm, hMm, opts = {}) {
-    const dotW = resolveLabelDotWidth(wMm, opts);
-    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, true, darknessToThreshold(opts.darkness ?? 10, 185));
+    const { dotW, forcedDotH, actualWMm } = resolveLabelMonoDims(wMm, hMm, opts);
+    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, true, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
     const media = String(opts.mediaType || 'gap');
     const gapMm = Math.max(0, Math.min(10, Number(opts.gapMm ?? 2) || 2));
     const density = Math.max(1, Math.min(15, Math.round(Number(opts.darkness ?? 10) || 10)));
@@ -816,7 +831,7 @@
       : (media === 'blackmark' ? ('BLINE ' + gapMm + ' mm,0 mm\r\n') : ('GAP ' + gapMm + ' mm,0 mm\r\n'));
     const enc = new TextEncoder();
     const head = enc.encode(
-      'SIZE ' + wMm + ' mm,' + hMm + ' mm\r\n'
+      'SIZE ' + actualWMm + ' mm,' + hMm + ' mm\r\n'
       + gapCmd
       + 'SPEED ' + speed + '\r\n'
       + 'DENSITY ' + density + '\r\n'
@@ -834,10 +849,9 @@
     return out;
   }
   function buildCpclBytes(canvas, wMm, hMm, opts = {}) {
-    const dpm = dotsPerMmFor(opts);
+    const { dotW, forcedDotH, dpm } = resolveLabelMonoDims(wMm, hMm, opts);
     const dpiVal = dpm === 12 ? 300 : 200;
-    const dotW = resolveLabelDotWidth(wMm, opts);
-    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 185));
+    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
     let hex = '';
     for (let i = 0; i < data.length; i++) hex += data[i].toString(16).padStart(2, '0').toUpperCase();
     const media = String(opts.mediaType || 'gap');
@@ -847,8 +861,8 @@
     return new TextEncoder().encode(cmd);
   }
   function buildZplBytes(canvas, wMm, hMm, opts = {}) {
-    const dotW = resolveLabelDotWidth(wMm, opts);
-    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 185));
+    const { dotW, forcedDotH } = resolveLabelMonoDims(wMm, hMm, opts);
+    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
     let hex = '';
     for (let i = 0; i < data.length; i++) hex += data[i].toString(16).padStart(2, '0').toUpperCase();
     const total = data.length;
@@ -1239,7 +1253,7 @@
         basePx: v.basePx !== undefined ? Math.max(6, Math.min(180, Math.round(Number(v.basePx) * 10) / 10)) : undefined,
         refW: v.refW !== undefined ? Math.max(60, Math.min(1000, Math.round(Number(v.refW) || 400))) : undefined,
         refH: v.refH !== undefined ? Math.max(40, Math.min(800, Math.round(Number(v.refH) || 200))) : undefined,
-        size: v.size !== undefined ? Math.max(55, Math.min(180, Math.round(Number(v.size) || 100))) : 100,
+        size: v.size !== undefined ? Math.max(50, Math.min(220, Math.round(Number(v.size) || 100))) : 100,
         bold: v.bold !== undefined ? !!v.bold : undefined,
         fontFamily: v.fontFamily ? String(v.fontFamily).slice(0, 80) : undefined,
         align: ['left', 'center', 'right'].includes(v.align) ? v.align : 'left'
@@ -1402,7 +1416,7 @@
     return drawCode128OnCanvas(ctx, rawText, x, y, maxW, barH, align);
   }
   function drawQrDirectOnCanvas(ctx, text, x, y, sizePx, eccLevel = 'M') {
-    if (!text || typeof window.QRCode !== 'function') return false;
+    if (!text || typeof window.QRCode !== 'function') return null;
     try {
       const cl = window.QRCode.CorrectLevel;
       const lvl = eccLevel === 'L' ? cl.L : (eccLevel === 'H' ? cl.H : cl.M);
@@ -1418,17 +1432,10 @@
       const model = qr && qr._oQRCode;
       if (model) {
         const count = model.getModuleCount();
-        // Exact integer module pixels (ZERO Math.ceil ink bloat!):
-        // Prefer 2-module quiet zone when module size stays >= 2px, else use 1-module quiet zone so small 54-60px thermal tag QRs get crisp 2px (4x area!) dots!
-        let padMods = 2;
-        let modPx = Math.floor(sizePx / (count + padMods * 2));
-        if (modPx < 2) {
-          const m1 = Math.floor(sizePx / (count + 2));
-          if (m1 > modPx) {
-            padMods = 1;
-            modPx = m1;
-          }
-        }
+        // FULL-BOX CRISP QR (ZERO empty outer gap & ZERO Math.ceil ink bloat!):
+        // Use exact integer modPx whenever modules fill >= 84% of sizePx; otherwise use exact non-overlapping rounded cell boundaries filling 96% of box!
+        const innerMax = Math.max(count, Math.floor(sizePx) - 2);
+        const modPx = Math.floor(innerMax / count);
         ctx.save();
         ctx.beginPath();
         ctx.rect(Math.floor(x), Math.floor(y), Math.ceil(sizePx), Math.ceil(sizePx));
@@ -1436,34 +1443,42 @@
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(sizePx), Math.ceil(sizePx));
         ctx.fillStyle = '#000000';
-        if (modPx >= 1) {
+        let drawnX = Math.floor(x) + 1;
+        let drawnY = Math.floor(y) + 1;
+        let drawnW = innerMax;
+        if (modPx >= 1 && (count * modPx) >= sizePx * 0.84) {
           const qrPx = count * modPx;
-          const x0 = Math.floor(x + (sizePx - qrPx) / 2);
-          const y0 = Math.floor(y + (sizePx - qrPx) / 2);
+          drawnX = Math.floor(x + (sizePx - qrPx) / 2);
+          drawnY = Math.floor(y + (sizePx - qrPx) / 2);
+          drawnW = qrPx;
           for (let r = 0; r < count; r++) {
             for (let c = 0; c < count; c++) {
               if (model.isDark(r, c)) {
-                ctx.fillRect(x0 + c * modPx, y0 + r * modPx, modPx, modPx);
+                ctx.fillRect(drawnX + c * modPx, drawnY + r * modPx, modPx, modPx);
               }
             }
           }
         } else {
-          // Ultra-small fallback (<23px): exact non-overlapping rounded edges
-          const cell = sizePx / (count + 2);
+          // Exact shared-edge non-overlapping rendering: fills ~96% of sizePx cleanly with ZERO bloat and ZERO shrunken quiet-zone box!
+          const cell = innerMax / count;
+          drawnX = Math.floor(x + (sizePx - innerMax) / 2);
+          drawnY = Math.floor(y + (sizePx - innerMax) / 2);
+          drawnW = innerMax;
           for (let r = 0; r < count; r++) {
+            const ry0 = Math.round(drawnY + r * cell);
+            const ry1 = Math.round(drawnY + (r + 1) * cell);
+            const rh = Math.max(1, ry1 - ry0);
             for (let c = 0; c < count; c++) {
               if (model.isDark(r, c)) {
-                const rx0 = Math.round(x + (c + 1) * cell);
-                const ry0 = Math.round(y + (r + 1) * cell);
-                const rx1 = Math.round(x + (c + 2) * cell);
-                const ry1 = Math.round(y + (r + 2) * cell);
-                ctx.fillRect(rx0, ry0, Math.max(1, rx1 - rx0), Math.max(1, ry1 - ry0));
+                const rx0 = Math.round(drawnX + c * cell);
+                const rx1 = Math.round(drawnX + (c + 1) * cell);
+                ctx.fillRect(rx0, ry0, Math.max(1, rx1 - rx0), rh);
               }
             }
           }
         }
         ctx.restore();
-        return true;
+        return { x: drawnX, y: drawnY, w: drawnW, h: drawnW };
       }
       const qCan = dummy.querySelector('canvas');
       if (qCan) {
@@ -1471,10 +1486,10 @@
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(qCan, x, y, sizePx, sizePx);
         ctx.restore();
-        return true;
+        return { x: Math.floor(x), y: Math.floor(y), w: Math.ceil(sizePx), h: Math.ceil(sizePx) };
       }
     } catch (_) {}
-    return false;
+    return null;
   }
   function buildTagTextLines(t, cfg) {
     const f = cfg.fields || {};
@@ -1727,19 +1742,24 @@
         const elScale = hasBase ? ((pos.size || 100) / 100) : (((pos.size || 100) / 100) * scale);
         const scaleRatio = Math.min(dotW / Math.max(40, pos.refW || dotW), dotH / Math.max(40, pos.refH || dotH));
         if (el.kind === 'qr') {
-          const maxQrW = Math.round(dotW * (dotH > dotW * 1.22 ? 0.88 : (cfg.columns === 3 ? 0.42 : (cfg.columns === 2 ? 0.45 : 0.52))));
-          const maxQrH = Math.max(22, dotH - 4);
-          const maxQr = Math.max(22, Math.min(maxQrW, maxQrH));
-          const scaledBaseQr = hasBase ? Math.round(pos.basePx * scaleRatio) : Math.round(maxQr * codeScale);
+          const maxQrW = Math.round(dotW * 0.90);
+          const maxQrH = Math.max(24, dotH - 4);
+          const maxQr = Math.max(24, Math.min(maxQrW, maxQrH));
+          const defQrBase = Math.round(Math.min(dotW * 0.44, maxQrH) * codeScale);
+          const scaledBaseQr = hasBase ? Math.round(pos.basePx * scaleRatio) : Math.min(maxQr, defQrBase);
           const sz = Math.max(20, Math.min(maxQr, Math.round(scaledBaseQr * ((pos.size || 100) / 100))));
           const clampedX = Math.max(1, Math.min(dotW - sz - 1, px));
           const clampedY = Math.max(1, Math.min(dotH - sz - 1, py));
-          drawQrDirectOnCanvas(ctx, el.text, clampedX, clampedY, sz, cfg.qrEcc);
-          boxes.push({ id: el.id, label: el.label, kind: 'qr', x: clampedX, y: clampedY, w: sz, h: sz, size: pos.size || 100, basePx: scaledBaseQr, refW: dotW, refH: dotH });
+          const qrRect = drawQrDirectOnCanvas(ctx, el.text, clampedX, clampedY, sz, cfg.qrEcc);
+          const bx = qrRect ? qrRect.x : clampedX;
+          const by = qrRect ? qrRect.y : clampedY;
+          const bw = qrRect ? qrRect.w : sz;
+          const bh = qrRect ? qrRect.h : sz;
+          boxes.push({ id: el.id, label: el.label, kind: 'qr', x: bx, y: by, w: bw, h: bh, size: pos.size || 100, basePx: scaledBaseQr, refW: dotW, refH: dotH });
         } else if (el.kind === 'barcode') {
           const bw = Math.max(44, Math.min(dotW - 4, Math.round(((pos.w || 88) / 100) * dotW)));
           const scaledBaseBh = hasBase ? Math.round(pos.basePx * scaleRatio) : Math.round(((pos.h || 24) / 100) * dotH);
-          const bh = Math.max(14, Math.min(Math.round(dotH * 0.48), Math.round(scaledBaseBh * Math.min(1.5, (pos.size || 100) / 100))));
+          const bh = Math.max(14, Math.min(Math.round(dotH * 0.54), Math.round(scaledBaseBh * Math.min(1.8, (pos.size || 100) / 100))));
           const bx = Math.max(1, Math.min(dotW - bw - 1, px));
           const by = Math.max(1, Math.min(dotH - bh - 1, py));
           draw1dBarcodeOnCanvas(ctx, el.text, bx, by, bw, bh, pos.align || cfg.barcodeAlign || 'center', cfg.barcodeType);
@@ -1751,14 +1771,23 @@
           const isBold = pos.bold !== undefined ? !!pos.bold : el.bold;
           const activeFam = pos.fontFamily || fontFam;
           const cx = Math.max(0, Math.min(dotW - 10, px));
-          const availW = Math.max(16, dotW - cx);
+          let availW = Math.max(16, dotW - cx - 2);
+          // Prevent Shop Name from colliding with Tag Code when both sit on the top header row!
+          if (el.id === 'shopName' && f.tagCode) {
+            const tcDef = els.find(e2 => e2.id === 'tagCode');
+            const tcPosObj = tcDef ? Object.assign({}, tcDef.def, savedMap.tagCode || {}) : null;
+            if (tcPosObj && Math.abs((Number(tcPosObj.y) || 0) - (Number(pos.y) || 0)) < 12) {
+              const tcPx = Math.round(((Number(tcPosObj.x) || 56) / 100) * dotW);
+              if (tcPx > cx + 24) availW = Math.min(availW, tcPx - cx - 4);
+            }
+          }
           const fitRes = fitFontAndText(el.text, availW, wantSz, isBold, activeFam);
           const fSz = fitRes.sz;
           const cy = Math.max(0, Math.min(dotH - Math.ceil(fSz), py));
           ctx.fillStyle = '#000000';
           ctx.textAlign = 'left';
           ctx.fillText(fitRes.text, cx, cy);
-          boxes.push({ id: el.id, label: el.label, kind: 'text', x: cx, y: cy, w: Math.max(16, Math.min(availW, fitRes.width + 2)), h: Math.max(10, Math.round(fSz * 1.12)), size: pos.size || 100, fSz, basePx: scaledBaseF, refW: dotW, refH: dotH, fontFamily: pos.fontFamily || '' });
+          boxes.push({ id: el.id, label: el.label, kind: 'text', x: cx, y: cy, w: Math.max(12, Math.min(availW, fitRes.width)), h: Math.max(9, Math.round(fSz * 1.06)), size: pos.size || 100, fSz, basePx: scaledBaseF, refW: dotW, refH: dotH, fontFamily: pos.fontFamily || '' });
         }
       });
       // Draw header divider line in Free Mode ONLY when Header Line Style is 'line' or 'dashed' (never when 'none'!)
@@ -1801,7 +1830,7 @@
         });
         ctx.restore();
       }
-      // Draw Multi-Select & Primary Anchor selection frames (BarTender / NiceLabel style)
+      // Draw TIGHT selection frame hugging ONLY the exact drawn element (no loose outer square gap!)
       if (interactiveMeta) {
         const selIds = Array.isArray(interactiveMeta.selectedIds) && interactiveMeta.selectedIds.length
           ? interactiveMeta.selectedIds
@@ -1812,19 +1841,19 @@
           ctx.save();
           const isPrimary = sIdx === 0;
           ctx.strokeStyle = isPrimary ? '#0f766e' : '#d97706';
-          ctx.lineWidth = isPrimary ? 2 : 1.6;
-          ctx.setLineDash(isPrimary ? [] : [4, 2]);
-          const rx = Math.max(1, sel.x - 2);
-          const ry = Math.max(1, sel.y - 2);
-          const rw = Math.min(dotW - rx - 1, sel.w + 4);
-          const rh = Math.min(dotH - ry - 1, sel.h + 4);
+          ctx.lineWidth = isPrimary ? 1.5 : 1.2;
+          ctx.setLineDash(isPrimary ? [] : [3, 2]);
+          const rx = Math.max(0.5, sel.x);
+          const ry = Math.max(0.5, sel.y);
+          const rw = Math.min(dotW - rx - 0.5, Math.max(4, sel.w));
+          const rh = Math.min(dotH - ry - 0.5, Math.max(4, sel.h));
           ctx.strokeRect(rx, ry, rw, rh);
           if (isPrimary) {
             ctx.fillStyle = '#0f766e';
-            ctx.fillRect(rx - 2, ry - 2, 4, 4);
-            ctx.fillRect(rx + rw - 2, ry - 2, 4, 4);
-            ctx.fillRect(rx - 2, ry + rh - 2, 4, 4);
-            ctx.fillRect(rx + rw - 2, ry + rh - 2, 4, 4);
+            ctx.fillRect(rx - 1.5, ry - 1.5, 3, 3);
+            ctx.fillRect(rx + rw - 1.5, ry - 1.5, 3, 3);
+            ctx.fillRect(rx - 1.5, ry + rh - 1.5, 3, 3);
+            ctx.fillRect(rx + rw - 1.5, ry + rh - 1.5, 3, 3);
           }
           ctx.restore();
         });
@@ -1934,16 +1963,19 @@
         interactiveMeta.textZone = { left: pad, right: printW - 4, top: pad, bottom: dotH - pad };
       }
     } else {
-      // Standard Rectangular Label Layout (supports Landscape AND Portrait/Vertical tags cleanly, e.g. 25x50mm!)
+      // Standard Rectangular Label Layout (supports Landscape AND Portrait/Vertical tags + 100% Fit 1mm End-to-End mode!)
       const minDim = Math.min(dotW, dotH);
       const isPortrait = dotH > dotW * 1.22;
-      const pad = Math.max(3, Math.round(minDim * 0.032)) + bInset;
+      const isFit100 = !!cfg.fit100;
+      const effLineSp = isFit100 ? Math.min(lineSp, 1.06) : lineSp;
+      // Fit 100% (1mm): exact 1mm (8px @ 203 DPI, or 6px on tiny <16mm tags) edge-to-edge margin!
+      const pad = (isFit100 ? (minDim >= 128 ? 8 : 6) : Math.max(3, Math.round(minDim * 0.032))) + bInset;
       let bodyTop = pad + (cfg.topLine ? 3 : 0);
       const tcPos = cfg.tagCodePos || 'header';
       const showTcInHeader = f.tagCode && tcPos === 'header';
       if (f.shopName || showTcInHeader) {
-        const headFont = Math.max(9, Math.min(22, Math.round(minDim * 0.125 * headScale)));
-        const hBarH = headFont + 5;
+        const headFont = Math.max(9, Math.min(26, Math.round(minDim * (isFit100 ? 0.135 : 0.125) * headScale)));
+        const hBarH = headFont + (isFit100 ? 3 : 5);
         if (cfg.headerStyle === 'inverted') {
           ctx.fillStyle = '#000000';
           ctx.fillRect(bInset + 1, bodyTop - 1, dotW - (bInset + 1) * 2, hBarH + 2);
@@ -1954,43 +1986,45 @@
         ctx.font = mkFont(headFont, true);
         const hY = cfg.headerStyle === 'inverted' ? (bodyTop + 1) : bodyTop;
         if (f.shopName && showTcInHeader) {
-          ctx.textAlign = 'left';
-          const shTxt = fitText(shop, Math.round((dotW - pad * 2) * 0.56));
-          ctx.fillText(shTxt, pad, hY);
-          snapEl('shopName', pad, hY, Math.ceil(ctx.measureText(shTxt).width), headFont, { basePx: headFont, bold: true, align: 'left' });
+          const usableHeadW = dotW - pad * 2;
+          const tcFit = fitFontAndText(tagCode, Math.round(usableHeadW * 0.44), headFont, true);
+          const tcW = tcFit.width;
           ctx.textAlign = 'right';
-          const tcTxt = fitText(tagCode, Math.round((dotW - pad * 2) * 0.42));
-          const tcW = Math.ceil(ctx.measureText(tcTxt).width);
-          ctx.fillText(tcTxt, dotW - pad, hY);
-          snapEl('tagCode', dotW - pad - tcW, hY, tcW, headFont, { basePx: headFont, bold: true, align: 'right' });
+          ctx.fillText(tcFit.text, dotW - pad, hY);
+          snapEl('tagCode', dotW - pad - tcW, hY, tcW, tcFit.sz, { basePx: Math.round(tcFit.sz), bold: true, align: 'right' });
+          const shMaxW = Math.max(24, usableHeadW - tcW - 6);
+          const shFit = fitFontAndText(shop, shMaxW, headFont, true);
+          ctx.textAlign = 'left';
+          ctx.fillText(shFit.text, pad, hY);
+          snapEl('shopName', pad, hY, shFit.width, shFit.sz, { basePx: Math.round(shFit.sz), bold: true, align: 'left' });
         } else if (f.shopName) {
           ctx.textAlign = cfg.textAlign === 'center' ? 'center' : (cfg.textAlign === 'right' ? 'right' : 'left');
           const hx = cfg.textAlign === 'center' ? dotW / 2 : (cfg.textAlign === 'right' ? dotW - pad : pad);
-          const shTxt = fitText(shop, dotW - pad * 2);
-          const shW = Math.ceil(ctx.measureText(shTxt).width);
-          ctx.fillText(shTxt, hx, hY);
+          const shFit = fitFontAndText(shop, dotW - pad * 2, headFont, true);
+          const shW = shFit.width;
+          ctx.fillText(shFit.text, hx, hY);
           const lx = cfg.textAlign === 'center' ? (dotW - shW) / 2 : (cfg.textAlign === 'right' ? dotW - pad - shW : pad);
-          snapEl('shopName', lx, hY, shW, headFont, { basePx: headFont, bold: true, align: cfg.textAlign || 'left' });
+          snapEl('shopName', lx, hY, shW, shFit.sz, { basePx: Math.round(shFit.sz), bold: true, align: cfg.textAlign || 'left' });
         } else {
           ctx.textAlign = cfg.textAlign === 'center' ? 'center' : (cfg.textAlign === 'right' ? 'right' : 'left');
           const hx = cfg.textAlign === 'center' ? dotW / 2 : (cfg.textAlign === 'right' ? dotW - pad : pad);
-          const tcTxt = fitText(tagCode, dotW - pad * 2);
-          const tcW = Math.ceil(ctx.measureText(tcTxt).width);
-          ctx.fillText(tcTxt, hx, hY);
+          const tcFit = fitFontAndText(tagCode, dotW - pad * 2, headFont, true);
+          const tcW = tcFit.width;
+          ctx.fillText(tcFit.text, hx, hY);
           const lx = cfg.textAlign === 'center' ? (dotW - tcW) / 2 : (cfg.textAlign === 'right' ? dotW - pad - tcW : pad);
-          snapEl('tagCode', lx, hY, tcW, headFont, { basePx: headFont, bold: true, align: cfg.textAlign || 'left' });
+          snapEl('tagCode', lx, hY, tcW, tcFit.sz, { basePx: Math.round(tcFit.sz), bold: true, align: cfg.textAlign || 'left' });
         }
         ctx.fillStyle = '#000000';
         ctx.textAlign = 'left';
         if (cfg.headerStyle === 'inverted') {
-          bodyTop = bodyTop + hBarH + 4;
+          bodyTop = bodyTop + hBarH + (isFit100 ? 2 : 4);
         } else if (cfg.headerStyle === 'line') {
-          bodyTop = bodyTop + headFont + 3;
+          bodyTop = bodyTop + headFont + 2;
           ctx.fillRect(pad, bodyTop, dotW - pad * 2, 1.5);
           autoSnap._headerLine = { y: Number(((bodyTop / Math.max(1, dotH)) * 100).toFixed(2)), pad };
-          bodyTop += 3;
+          bodyTop += (isFit100 ? 2 : 3);
         } else if (cfg.headerStyle === 'dashed') {
-          bodyTop = bodyTop + headFont + 3;
+          bodyTop = bodyTop + headFont + 2;
           ctx.save();
           ctx.strokeStyle = '#000000';
           ctx.setLineDash([4, 3]);
@@ -1998,16 +2032,16 @@
           ctx.beginPath(); ctx.moveTo(pad, bodyTop + 0.5); ctx.lineTo(dotW - pad, bodyTop + 0.5); ctx.stroke();
           ctx.restore();
           autoSnap._headerLine = { y: Number(((bodyTop / Math.max(1, dotH)) * 100).toFixed(2)), pad };
-          bodyTop += 4;
+          bodyTop += (isFit100 ? 3 : 4);
         } else {
-          bodyTop = bodyTop + headFont + 3;
+          bodyTop = bodyTop + headFont + 2;
         }
       }
 
       let bodyBottom = dotH - pad - (cfg.bottomLine ? 3 : 0);
       const hasBarcode = cfg.codeType === 'barcode' || cfg.codeType === 'both';
       if (hasBarcode) {
-        const barH = Math.max(16, Math.round(Math.min(bodyBottom - bodyTop, minDim) * (cfg.codeType === 'both' ? 0.25 : 0.31) * Math.min(1.25, codeScale)));
+        const barH = Math.max(16, Math.round(Math.min(bodyBottom - bodyTop, minDim) * (cfg.codeType === 'both' ? 0.25 : (isFit100 ? 0.34 : 0.31)) * Math.min(1.5, codeScale)));
         const tcBelowBarH = (f.tagCode && tcPos === 'below-barcode') ? Math.max(10, Math.round(minDim * 0.1 * scale)) : 0;
         if (cfg.barcodePos === 'top') {
           draw1dBarcodeOnCanvas(ctx, tagCode, pad, bodyTop, dotW - pad * 2, barH, cfg.barcodeAlign || 'center', cfg.barcodeType);
@@ -2052,54 +2086,56 @@
       if (cfg.codeType === 'qr' || cfg.codeType === 'both') {
         const qrCapH = (f.tagCode && tcPos === 'below-qr') ? Math.max(10, Math.round(minDim * 0.095 * scale)) : 0;
         if (isPortrait) {
-          // Tall portrait tag (e.g. 25 x 50 mm): stack QR cleanly centered at top (or bottom if codePos==='right') & give FULL width to text!
-          const maxQrPort = Math.max(24, Math.min(dotW - pad * 2 - 10, Math.round(availH * 0.42)));
-          const qrSize = Math.max(22, Math.min(maxQrPort, Math.round(maxQrPort * Math.min(1.0, codeScale))));
+          // Tall portrait tag (e.g. 25 x 50 mm): QR scales cleanly with codeScale (50%..180%) up to full width!
+          const baseQrPort = Math.max(26, Math.min(dotW - pad * 2, Math.round(availH * (isFit100 ? 0.44 : 0.40))));
+          const hardPortMax = Math.max(26, Math.min(dotW - pad * 2, Math.round(availH * 0.68) - qrCapH));
+          const qrSize = Math.max(22, Math.min(hardPortMax, Math.round(baseQrPort * codeScale)));
           const qrX = Math.round((dotW - qrSize) / 2);
           if (cfg.codePos === 'right') {
-            const qrY = bodyBottom - qrSize - qrCapH - 2;
-            drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc);
-            snapEl('qr', qrX, qrY, qrSize, qrSize, { basePx: qrSize });
+            const qrY = bodyBottom - qrSize - qrCapH - 1;
+            const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc);
+            snapEl('qr', qrR ? qrR.x : qrX, qrR ? qrR.y : qrY, qrR ? qrR.w : qrSize, qrR ? qrR.h : qrSize, { basePx: qrSize });
             if (qrCapH) {
               ctx.font = mkFont(qrCapH, true);
               ctx.textAlign = 'center';
               const qt = fitText(tagCode, dotW - pad * 2);
               const qw = Math.ceil(ctx.measureText(qt).width);
-              ctx.fillText(qt, dotW / 2, qrY + qrSize + 2);
-              snapEl('tagCode', (dotW - qw) / 2, qrY + qrSize + 2, qw, qrCapH, { basePx: qrCapH, bold: true, align: 'center' });
+              ctx.fillText(qt, dotW / 2, qrY + qrSize + 1);
+              snapEl('tagCode', (dotW - qw) / 2, qrY + qrSize + 1, qw, qrCapH, { basePx: qrCapH, bold: true, align: 'center' });
               ctx.textAlign = 'left';
             }
-            if (cfg.showCodeDivider) ctx.fillRect(pad, qrY - 4, dotW - pad * 2, 1.5);
-            bodyBottom = qrY - (cfg.showCodeDivider ? 8 : 5);
+            if (cfg.showCodeDivider) ctx.fillRect(pad, qrY - 3, dotW - pad * 2, 1.5);
+            bodyBottom = qrY - (cfg.showCodeDivider ? 6 : 3);
           } else {
-            const qrY = bodyTop + 2;
-            drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc);
-            snapEl('qr', qrX, qrY, qrSize, qrSize, { basePx: qrSize });
+            const qrY = bodyTop + 1;
+            const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc);
+            snapEl('qr', qrR ? qrR.x : qrX, qrR ? qrR.y : qrY, qrR ? qrR.w : qrSize, qrR ? qrR.h : qrSize, { basePx: qrSize });
             if (qrCapH) {
               ctx.font = mkFont(qrCapH, true);
               ctx.textAlign = 'center';
               const qt = fitText(tagCode, dotW - pad * 2);
               const qw = Math.ceil(ctx.measureText(qt).width);
-              ctx.fillText(qt, dotW / 2, qrY + qrSize + 2);
-              snapEl('tagCode', (dotW - qw) / 2, qrY + qrSize + 2, qw, qrCapH, { basePx: qrCapH, bold: true, align: 'center' });
+              ctx.fillText(qt, dotW / 2, qrY + qrSize + 1);
+              snapEl('tagCode', (dotW - qw) / 2, qrY + qrSize + 1, qw, qrCapH, { basePx: qrCapH, bold: true, align: 'center' });
               ctx.textAlign = 'left';
             }
-            const nextY = qrY + qrSize + qrCapH + 4;
+            const nextY = qrY + qrSize + qrCapH + 3;
             if (cfg.showCodeDivider) ctx.fillRect(pad, nextY, dotW - pad * 2, 1.5);
-            bodyTop = nextY + (cfg.showCodeDivider ? 5 : 2);
+            bodyTop = nextY + (cfg.showCodeDivider ? 4 : 2);
           }
           availH = Math.max(20, bodyBottom - bodyTop);
         } else {
-          // Landscape / Square tag: side-by-side QR auto-fit for 1-Up, 2-Up and 3-Up stickers!
-          const maxQrByW = cfg.columns === 3 ? Math.round(dotW * 0.38) : (cfg.columns === 2 ? Math.round(dotW * 0.41) : Math.round(dotW * 0.36));
-          const maxQrByH = Math.max(20, availH - qrCapH - 2);
-          const hardMaxQr = Math.max(20, Math.min(maxQrByH, maxQrByW));
-          const qrSize = Math.max(20, Math.min(hardMaxQr, Math.round(hardMaxQr * Math.min(1.0, codeScale))));
+          // Landscape / Square tag: QR scales cleanly with codeScale (50%..180%) up to full height & 64% width!
+          const baseQrByW = Math.round(dotW * (isFit100 ? 0.44 : (cfg.columns === 3 ? 0.40 : (cfg.columns === 2 ? 0.43 : 0.38))));
+          const maxQrByH = Math.max(22, availH - qrCapH);
+          const hardQrByW = Math.round(dotW * 0.64);
+          const baseQr = Math.max(22, Math.min(maxQrByH, baseQrByW));
+          const qrSize = Math.max(20, Math.min(maxQrByH, hardQrByW, Math.round(baseQr * codeScale)));
           const qrY = bodyTop + Math.max(0, Math.floor((availH - qrSize - qrCapH) / 2));
           if (cfg.codePos === 'right') {
             const qrX = dotW - pad - qrSize;
-            drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc);
-            snapEl('qr', qrX, qrY, qrSize, qrSize, { basePx: qrSize });
+            const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc);
+            snapEl('qr', qrR ? qrR.x : qrX, qrR ? qrR.y : qrY, qrR ? qrR.w : qrSize, qrR ? qrR.h : qrSize, { basePx: qrSize });
             if (qrCapH) {
               ctx.font = mkFont(qrCapH, true);
               ctx.textAlign = 'center';
@@ -2110,10 +2146,10 @@
               ctx.textAlign = 'left';
             }
             if (cfg.showCodeDivider) ctx.fillRect(qrX - 3, bodyTop + 1, 1.5, availH - 2);
-            textRight = qrX - (cfg.showCodeDivider ? 7 : 5);
+            textRight = qrX - (cfg.showCodeDivider ? 6 : 4);
           } else {
-            drawQrDirectOnCanvas(ctx, tagCode, pad, qrY, qrSize, cfg.qrEcc);
-            snapEl('qr', pad, qrY, qrSize, qrSize, { basePx: qrSize });
+            const qrR = drawQrDirectOnCanvas(ctx, tagCode, pad, qrY, qrSize, cfg.qrEcc);
+            snapEl('qr', qrR ? qrR.x : pad, qrR ? qrR.y : qrY, qrR ? qrR.w : qrSize, qrR ? qrR.h : qrSize, { basePx: qrSize });
             if (qrCapH) {
               ctx.font = mkFont(qrCapH, true);
               ctx.textAlign = 'center';
@@ -2124,7 +2160,7 @@
               ctx.textAlign = 'left';
             }
             if (cfg.showCodeDivider) ctx.fillRect(pad + qrSize + 3, bodyTop + 1, 1.5, availH - 2);
-            textLeft = pad + qrSize + (cfg.showCodeDivider ? 8 : 5);
+            textLeft = pad + qrSize + (cfg.showCodeDivider ? 7 : 4);
           }
         }
       }
@@ -2132,19 +2168,23 @@
       const bodyLines = (f.tagCode && (tcPos === 'above-product' || (!hasBarcode && tcPos === 'below-barcode') || (cfg.codeType !== 'qr' && cfg.codeType !== 'both' && tcPos === 'below-qr')))
         ? [{ text: cfg.uppercase ? tagCode.toUpperCase() : tagCode, bold: true, lg: false, sep: '', parts: [{ id: 'tagCode', text: cfg.uppercase ? tagCode.toUpperCase() : tagCode }] }, ...lines]
         : lines;
-      const textMaxW = Math.max(30, textRight - textLeft);
+      const textMaxW = Math.max(26, textRight - textLeft);
       const lineCount = Math.max(1, bodyLines.length);
       const stepY = Math.floor(availH / lineCount);
-      const baseFont = Math.max(8, Math.min(22, Math.round(Math.min(stepY * 0.80, minDim * 0.138) * scale)));
+      const baseFont = isFit100
+        ? Math.max(9, Math.min(30, Math.round(Math.min(stepY * 0.88, minDim * 0.175) * scale)))
+        : Math.max(8, Math.min(22, Math.round(Math.min(stepY * 0.80, minDim * 0.138) * scale)));
       const totMult = (cfg.totalFontScale || 115) / 100;
-      let cy = bodyTop + Math.max(0, Math.floor((availH - lineCount * Math.round(baseFont * lineSp)) / 2));
+      let cy = isFit100
+        ? (bodyTop + Math.max(0, Math.floor((availH - lineCount * Math.round(baseFont * effLineSp)) / 2)))
+        : (bodyTop + Math.max(0, Math.floor((availH - lineCount * Math.round(baseFont * effLineSp)) / 2)));
       const drawX = cfg.textAlign === 'center' ? (textLeft + textMaxW / 2) : (cfg.textAlign === 'right' ? textRight : textLeft);
       ctx.textAlign = cfg.textAlign || 'left';
       bodyLines.forEach((l, li) => {
         if (cy + 7 > bodyBottom) return;
         const wantSz = l.isTotal
-          ? Math.max(9, Math.min(34, Math.round(baseFont * totMult)))
-          : (l.lg ? Math.min(30, Math.round(baseFont * 1.07)) : baseFont);
+          ? Math.max(9, Math.min(36, Math.round(baseFont * totMult)))
+          : (l.lg ? Math.min(32, Math.round(baseFont * 1.10)) : baseFont);
         const fitLine = fitFontAndText(l.text, textMaxW, wantSz, l.bold);
         const sz = fitLine.sz;
         const fitted = fitLine.text;
@@ -2161,7 +2201,7 @@
             curPartX += pw + (pi < l.parts.length - 1 ? sepW : 0);
           });
         }
-        cy += Math.round(sz * lineSp);
+        cy += Math.round(sz * effLineSp);
         if (cfg.rowDividers && li < bodyLines.length - 1 && cy < bodyBottom - 2) {
           ctx.fillRect(textLeft, cy - 1, textMaxW, 1);
           cy += 2;
@@ -2227,7 +2267,7 @@
     const slotHMm = rotSlot ? wMm : hMm;
     const totalWMm = Number((marginLeftMm + slotWMm * cols + colGapMm * (cols - 1) + marginRightMm).toFixed(1));
     const totalHMm = Number((marginTopMm + slotHMm + marginBottomMm).toFixed(1));
-    const singleW = Math.max(96, Math.floor((slotWMm * 8) / 8) * 8);
+    const singleW = Math.max(96, Math.round(slotWMm * 8));
     const singleH = Math.max(72, Math.round(slotHMm * 8));
     const leftPx = Math.round(marginLeftMm * 8);
     const rightPx = Math.round(marginRightMm * 8);
@@ -2287,6 +2327,22 @@
         ctx.setLineDash([4, 3]);
         ctx.lineWidth = 1;
         ctx.strokeRect(x + 0.5, topPx + 0.5, singleW - 1, singleH - 1);
+        ctx.restore();
+      }
+    }
+    // In Preview, show physical thermal print-head edge guide if row exceeds head width (e.g. >48mm on 58mm roll) so user sees exact 1:1 head boundary!
+    if (showPreviewGuides) {
+      const rw = Number(cfg.rollWidthMm || 58);
+      const maxHeadPx = rw <= 60 ? 384 : (rw <= 82 ? 576 : 832);
+      if (rowW > maxHeadPx + 2) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(217, 119, 6, 0.85)';
+        ctx.setLineDash([4, 2]);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(maxHeadPx - 0.5, 0);
+        ctx.lineTo(maxHeadPx - 0.5, rowH);
+        ctx.stroke();
         ctx.restore();
       }
     }
