@@ -1422,7 +1422,9 @@ function rcQuoteForm(){
       ? ('✎ Editing Item #' + activeOgIdx + ' (' + esc(activeOgTitle) + ') — Update fields & click "Save"')
       : ('🪙 Entering Old Gold Item #' + (rcOldGoldItems.length + 1) + (rcOldGoldItems.length > 0 ? ' (' + rcOldGoldItems.length + ' saved below)' : ''));
 
-  const quoteGstDefaults = typeof pdfConfig === 'function' ? pdfConfig('retail').gst : {enabled:true,rate:3};
+  const quoteGstRaw = typeof pdfConfig === 'function' ? pdfConfig('retail').gst : {enabled:false,rate:3};
+  const defaultEstGstOn = quoteGstRaw?.estimateEnabled !== undefined ? !!quoteGstRaw.estimateEnabled : !!quoteGstRaw?.enabled;
+  const quoteGstDefaults = { enabled: defaultEstGstOn, rate: n(quoteGstRaw?.rate) || 3 };
   const quoteDiscount = n(q?.discount||0),
         quoteGstOn = q?.gstEnabled !== undefined ? !!q.gstEnabled : !!quoteGstDefaults.enabled,
         quoteGstRate = n(q?.gstRate !== undefined ? q.gstRate : quoteGstDefaults.rate) || 3,
@@ -1596,6 +1598,7 @@ function rcQuoteForm(){
     +'<button type="button" class="rc-pos-pill '+(quoteSalesReturnAmt>0?'has-value':'')+'" aria-expanded="false" data-quote-return aria-controls="glSalesReturnPanel" onclick="rbOpenReturnPanel(this)">'+(quoteSalesReturnAmt>0?'↩ Return (−'+rateMoney(quoteSalesReturnAmt)+') ▾':'↩ Return ▾')+'</button>'
     +'<button type="button" id="rcPill_chit" class="rc-pos-pill '+(q?.chitMappingId?'has-value':'')+'" onclick="rcTogglePosDrawer(\'chit\')">'+(q?.chitMappingId?'💎 Chit (−'+rateMoney(initBill.chitAmount||0)+') ▾':'💎 Chit ▾')+'</button>'
     +'<button type="button" id="rcPill_gst" class="rc-pos-pill rc-gst-pill '+(quoteGstOn?'active':'')+'" onclick="rcToggleQuoteGST()" aria-pressed="'+quoteGstOn+'">GST '+quoteGstRate+'%: <b id="rcGstStateLbl">'+(quoteGstOn?'ON':'OFF')+'</b></button>'
+    +'<button type="button" id="rcPill_gstDefault" class="rc-pos-pill '+(defaultEstGstOn?'active':'')+'" onclick="rcToggleQuoteDefaultGST()" aria-pressed="'+defaultEstGstOn+'" title="Default GST for all new Estimations (manual GST ON/OFF still works per estimate)">⚙ Default GST: <b id="rcGstDefaultLbl">'+(defaultEstGstOn?'ON':'OFF')+'</b></button>'
     +'<button type="button" id="rcPill_advance" class="rc-pos-pill '+((q?.collectedAmount||0)>0?'has-value active':'')+'" onclick="rcTogglePosDrawer(\'advance\')">'+((q?.collectedAmount||0)>0?'💰 Paid ('+rateMoney(q.collectedAmount)+') ▾':'💰 Paid ▾')+'</button>'
     +'<button type="button" id="rcPill_discount" class="rc-pos-pill '+(q?.discount>0?'has-value':'')+'" onclick="rcTogglePosDrawer(\'discount\')">'+(q?.discount>0?'🏷️ Disc ('+rateMoney(q.discount)+') ▾':'🏷️ Disc ▾')+'</button>'
     +'</div>'
@@ -3060,6 +3063,30 @@ window.rcToggleQuoteGST = function(){
   if(!enabled) return;
   enabled.checked = !enabled.checked;
   rcRecalc();
+};
+
+window.rcToggleQuoteDefaultGST = function(){
+  if (!db.pdfSettings || typeof db.pdfSettings !== 'object') db.pdfSettings = {};
+  const curRetail = db.pdfSettings.retail || (typeof pdfConfig === 'function' ? pdfConfig('retail') : {});
+  const curGst = Object.assign({ enabled: false, rate: 3, mode: 'cgst_sgst', hsn: '' }, curRetail.gst || {});
+  const prevDef = curGst.estimateEnabled !== undefined ? !!curGst.estimateEnabled : !!curGst.enabled;
+  const nextDef = !prevDef;
+  curGst.estimateEnabled = nextDef;
+  db.pdfSettings.retail = Object.assign({}, curRetail, { gst: curGst });
+  try { if (typeof save === 'function') save(); } catch (_) {}
+  const btn = document.getElementById('rcPill_gstDefault');
+  const lbl = document.getElementById('rcGstDefaultLbl');
+  if (btn) {
+    btn.classList.toggle('active', nextDef);
+    btn.setAttribute('aria-pressed', String(nextDef));
+  }
+  if (lbl) lbl.textContent = nextDef ? 'ON' : 'OFF';
+  const form = document.getElementById('rcEstimateForm');
+  if (form && !rcEstimateEdit && form.elements.gstEnabled) {
+    form.elements.gstEnabled.checked = nextDef;
+    rcRecalc();
+  }
+  say('Estimation Default GST: ' + (nextDef ? 'ON' : 'OFF') + ' — all new estimations will start ' + (nextDef ? 'with GST ON' : 'with GST OFF') + ' (you can still toggle GST manually per estimate).');
 };
 
 window.rcFocusAdvance = function(){

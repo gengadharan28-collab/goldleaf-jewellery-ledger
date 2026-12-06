@@ -2098,6 +2098,7 @@
     };
 
     // Optional outer border frame + dynamic top/bottom lines — compactly inset inside the physical sticker so borders NEVER clip on portable/thermal printers!
+    const minDim = Math.min(dotW, dotH);
     const bEdge = minDim >= 120 ? 5 : 4;
     const bLineW = cfg.borderStyle === 'thick' ? 2.5 : 1.5;
     const bInset = cfg.borderStyle === 'none' ? 0 : (bEdge + (cfg.borderStyle === 'thick' ? 4 : 3));
@@ -2186,7 +2187,6 @@
           draw1dBarcodeOnCanvas(ctx, el.text, bx, by, bw, bh, pos.align || cfg.barcodeAlign || 'center', cfg.barcodeType);
           boxes.push({ id: el.id, label: el.label, kind: 'barcode', x: bx, y: by, w: bw, h: bh, size: pos.size || 100, basePx: scaledBaseBh, refW: dotW, refH: dotH });
         } else {
-          const minDim = Math.min(dotW, dotH);
           const scaledBaseF = hasBase ? (pos.basePx * scaleRatio) : Math.max(8, Math.min(22, Math.round(minDim * 0.125)));
           const reqSizePct = Number(pos.size) || 100;
           const explicitPt = Number(pos.fontPt) > 0 ? Math.max(3, Math.min(28, Number(pos.fontPt))) : 0;
@@ -2432,7 +2432,6 @@
       }
     } else {
       // Standard Rectangular Label Layout (supports Landscape 50x25 / 25x12.5 AND Portrait 25x50 / 12.5x25 + TRUE 100% Fit 1mm End-to-End!)
-      const minDim = Math.min(dotW, dotH);
       const isPortrait = dotH > dotW * 1.22;
       const isFit100 = !!cfg.fit100;
       const effLineSp = isFit100 ? Math.min(lineSp, 1.05) : Math.min(lineSp, 1.12);

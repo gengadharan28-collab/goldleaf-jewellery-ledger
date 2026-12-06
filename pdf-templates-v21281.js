@@ -250,7 +250,8 @@ function pdfSettingsPanel(){
     +'</fieldset>';
 
   // Optional Retail GST Settings
-  const gst=retail?'<fieldset class="pdf-gst-settings"><legend>Optional Retail GST</legend><label class="pdf-checkbox"><input type="checkbox" name="gstEnabled" '+(c.gst.enabled?'checked':'')+'> Enable GST by default for new Retail bills</label><p class="hint">GST can be switched on or off for each bill. It is calculated on the new sale after discount, before old gold credit and collection.</p><div class="grid">'+pdfSettingField('GST percentage','gstRate',c.gst.rate,'number','min="0" max="100" step=".01"')+'<label class="field">Tax split<select name="gstMode"><option value="cgst_sgst" '+(c.gst.mode!=='igst'?'selected':'')+'>CGST + SGST</option><option value="igst" '+(c.gst.mode==='igst'?'selected':'')+'>IGST</option></select></label>'+pdfSettingField('Default HSN · optional','hsn',c.gst.hsn)+'</div></fieldset>':'';
+  const estGstDef = c.gst.estimateEnabled !== undefined ? !!c.gst.estimateEnabled : !!c.gst.enabled;
+  const gst=retail?'<fieldset class="pdf-gst-settings"><legend>Optional Retail GST</legend><label class="pdf-checkbox"><input type="checkbox" name="gstEnabled" '+(c.gst.enabled?'checked':'')+'> Enable GST by default for new Retail Sales Bills</label><label class="pdf-checkbox"><input type="checkbox" name="estimateGstEnabled" '+(estGstDef?'checked':'')+'> Enable GST by default for new Estimations / Quotations (manual ON/OFF still works per estimate)</label><p class="hint">GST can still be switched ON or OFF manually for any individual bill or estimation.</p><div class="grid">'+pdfSettingField('GST percentage','gstRate',c.gst.rate,'number','min="0" max="100" step=".01"')+'<label class="field">Tax split<select name="gstMode"><option value="cgst_sgst" '+(c.gst.mode!=='igst'?'selected':'')+'>CGST + SGST</option><option value="igst" '+(c.gst.mode==='igst'?'selected':'')+'>IGST</option></select></label>'+pdfSettingField('Default HSN · optional','hsn',c.gst.hsn)+'</div></fieldset>':'';
 
   return '<section class="panel pdf-settings-panel">'
     +'<div class="pdf-settings-header">'
@@ -336,7 +337,7 @@ function pdfReadSettingsForm(){
     headerText: String(f.get('headerText')||'').trim(),
     footerText: String(f.get('footerText')||'').trim(),
     alignment: f.get('alignment')||'template',
-    gst: mode==='retail'?{enabled:f.has('gstEnabled'),rate:n(f.get('gstRate')),mode:f.get('gstMode')==='igst'?'igst':'cgst_sgst',hsn:String(f.get('hsn')||'').trim()}:c.gst
+    gst: mode==='retail'?{enabled:f.has('gstEnabled'),estimateEnabled:f.has('estimateGstEnabled'),rate:n(f.get('gstRate')),mode:f.get('gstMode')==='igst'?'igst':'cgst_sgst',hsn:String(f.get('hsn')||'').trim()}:c.gst
   });
 }
 
