@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.67';
-  const CURRENT_BUILD = 'goldleaf-shell-v2618';
+  const CURRENT_VERSION = '2.38.68';
+  const CURRENT_BUILD = 'goldleaf-shell-v2619';
   const CURRENT_DATE = '06 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.67',
+      version: '2.38.68',
       date: '06 Dec 2026',
       tag: 'Current',
+      category: 'Seznik BLE Print + Stock Tag Entry Sync',
+      title: 'Seznik BLE Non-Squashing Paced Printing, Full Gap Align & Stock/Tag Display Preview Sync',
+      notes: [
+        'Switched Seznik/DeTong BLE transfers to writeWithoutResponse (20B @ 5ms = ~4.0 KB/s) with ff03 flow-credit support, Speed 0x44=0, HeatControl 0x25, and 0-dot base Y bias — preventing top QR/text vertical crushing and Click-1 drops.',
+        'Fixed full-height Gap Alignment calibration, fixed missing cols ReferenceError in batch Bluetooth & USB/LAN/Wi-Fi tag printers, and synced Label Format Designer edits straight to Stock & Tag Entry Display/Print Preview.'
+      ]
+    },
+    {
+      version: '2.38.67',
+      date: '06 Dec 2026',
+      tag: 'Previous',
       category: 'Header Rate UI + Seznik Print Alignment',
       title: 'Compact Header Gold/Silver Rate Pill (Web & Mobile) & Seznik 25×15 Left/Right, Offset X & Top-Cutoff Fix',
       notes: [

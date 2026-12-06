@@ -2771,6 +2771,21 @@ window.glTagDesignerRenderPreview = function () {
   const draft = window._glTagDesignerDraft;
   const target = document.getElementById('glTagDesignerCanvas');
   if (!dp || !draft || !target) return;
+  // Real-time local + debounced Cloud sync so Stock & Tag Entry Display/Print Preview ALWAYS matches Label Format Designer!
+  try {
+    if (typeof dp.saveTagLabelConfig === 'function') {
+      dp.saveTagLabelConfig(draft, false);
+      clearTimeout(window._glTdAutoCloudTimer);
+      window._glTdAutoCloudTimer = setTimeout(() => {
+        try {
+          const curDraft = window._glTagDesignerDraft;
+          if (curDraft && typeof window.goldleafDirectPrint?.saveTagLabelConfig === 'function') {
+            window.goldleafDirectPrint.saveTagLabelConfig(curDraft, true);
+          }
+        } catch (_) {}
+      }, 900);
+    }
+  } catch (_) {}
   window.glBindTagCanvasDrag(target);
   const rowItems = window.glTagDesignerBuildRowSamples(true);
   const s1 = rowItems[0];
@@ -3182,9 +3197,21 @@ window.glTagDesignerSaveCloud = function () {
 window.glTagDesignerCalibrate = async function () {
   const draft = window._glTagDesignerDraft || {};
   const sr = typeof window.glGetEffectiveSizeRoutes === 'function' ? window.glGetEffectiveSizeRoutes() : {};
-  const tagR = sr['Tag'] && sr['Tag'].channel === 'bluetooth' ? sr['Tag'] : null;
-  const targetName = (draft.lockedPrinterChannel === 'bluetooth' && draft.lockedPrinterName) ? draft.lockedPrinterName : (tagR?.printerName || '');
-  const targetPort = (draft.lockedPrinterChannel === 'bluetooth' && draft.lockedPrinterPort) ? draft.lockedPrinterPort : (tagR?.port || '');
+  const tagR = sr['Tag'] || null;
+  const lockedCh = String(draft.lockedPrinterChannel || '').toLowerCase();
+  const routeCh = String(tagR?.channel || '').toLowerCase();
+  const effCh = (draft.lockedPrinterName && ['usb', 'lan', 'wifi'].includes(lockedCh))
+    ? lockedCh
+    : (!draft.lockedPrinterName && ['usb', 'lan', 'wifi'].includes(routeCh) && tagR?.printerName ? routeCh : '');
+  if (effCh && typeof window.goldleafDirectPrint?.printTagRowsChannel === 'function') {
+    const pName = (draft.lockedPrinterName && ['usb', 'lan', 'wifi'].includes(lockedCh)) ? draft.lockedPrinterName : (tagR?.printerName || '');
+    const resCh = await window.goldleafDirectPrint.printTagRowsChannel([[]], Object.assign({}, draft, { borderStyle: 'none', fields: {} }), { channel: effCh, printerName: pName, allowCloud: false });
+    if (resCh?.ok && typeof say === 'function') return say('📐 Gap Alignment feed sent via ' + (resCh.mode || effCh.toUpperCase()) + ' to "' + (resCh.printer || pName) + '"!');
+    if (typeof say === 'function') return say(resCh?.error || 'Could not calibrate ' + effCh.toUpperCase() + ' label printer.', { forceModal: true, tone: 'danger', title: 'Sensor Calibration' });
+  }
+  const btTagR = tagR && tagR.channel === 'bluetooth' ? tagR : null;
+  const targetName = (draft.lockedPrinterChannel === 'bluetooth' && draft.lockedPrinterName) ? draft.lockedPrinterName : (btTagR?.printerName || '');
+  const targetPort = (draft.lockedPrinterChannel === 'bluetooth' && draft.lockedPrinterPort) ? draft.lockedPrinterPort : (btTagR?.port || '');
   const res = await window.goldleafDirectPrint?.calibratePrinter?.(targetName, targetPort, draft);
   if (res?.ok) {
     if (typeof say === 'function') say(res.message || '📐 Sensor calibration sent to label printer!');

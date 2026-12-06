@@ -12,6 +12,9 @@
 
   let _btDevice = null;
   let _btChar = null;
+  let _btFlowNotifyActive = false;
+  let _btFlowInFlight = 0;
+  let _btFlowWaiters = [];
   const BT_LAST_BLE_KEY = 'goldleaf_bt_last_ble_v1';
   const BT_SERVICE_UUIDS = [
     '0000ff00-0000-1000-8000-00805f9b34fb',
@@ -653,7 +656,7 @@
       if (typeof pdfConfig === 'function') cloudRaw = pdfConfig('retail')?.tagLabelConfig || null;
       else if (typeof db !== 'undefined' && db?.pdfSettings?.retail?.tagLabelConfig) cloudRaw = db.pdfSettings.retail.tagLabelConfig;
     } catch (_) {}
-    return sanitizeTagLabelConfig(cloudRaw, dev);
+    return sanitizeTagLabelConfig(cloudRaw || dev?.tagLabelConfig || null, dev);
   }
   function saveTagLabelConfig(patch, syncCloud = true) {
     const cur = getTagLabelConfig();
@@ -666,21 +669,22 @@
       tagSizePreset: clean.preset,
       tagWidthMm: clean.widthMm,
       tagHeightMm: clean.heightMm,
-      btProtocol: clean.protocol
+      btProtocol: clean.protocol,
+      tagLabelConfig: clean
     });
+    try {
+      if (typeof db !== 'undefined' && db) {
+        const baseRetail = (typeof pdfConfig === 'function' ? pdfConfig('retail') : (db.pdfSettings?.retail || {}));
+        db.pdfSettings = Object.assign({}, db.pdfSettings || {}, {
+          retail: Object.assign({}, baseRetail, {
+            tagLabelConfig: clean,
+            updatedAt: syncCloud ? new Date().toISOString() : (baseRetail?.updatedAt || new Date().toISOString())
+          })
+        });
+        if (syncCloud && typeof save === 'function') save();
+      }
+    } catch (_) {}
     if (syncCloud) {
-      try {
-        if (typeof db !== 'undefined' && db) {
-          const baseRetail = (typeof pdfConfig === 'function' ? pdfConfig('retail') : (db.pdfSettings?.retail || {}));
-          db.pdfSettings = Object.assign({}, db.pdfSettings || {}, {
-            retail: Object.assign({}, baseRetail, {
-              tagLabelConfig: clean,
-              updatedAt: new Date().toISOString()
-            })
-          });
-          if (typeof save === 'function') save();
-        }
-      } catch (_) {}
       try {
         if (typeof window.glRecordActivity === 'function') {
           window.glRecordActivity('Tag Label Preferences', clean.widthMm + '×' + clean.heightMm + 'mm · ' + clean.protocol.toUpperCase() + ' (Cloud Synced)');
@@ -941,10 +945,12 @@
     const density = Math.max(0, Math.min(14, Math.round((Number(opts.darkness ?? 10) || 10) - 1)));
     // DothanTech V2 GapLength (0x45): units are 0.01mm (valid 50..4194303), so 2mm = 200!
     const gapHundredths = Math.max(50, Math.min(4194303, Math.round((Number(opts.gapMm ?? 2) || 2) * 100)));
-    // Seznik / DeTong gap sensor sits ~0.4mm (3 dots) below die-cut top edge: pull Y up 3 dots while keeping top border cleanly unclipped!
-    const gapSensorYBias = media === 'continuous' ? 0 : -3;
+    // Keep 0-dot base Y bias so Seznik die-cut top margins stay intact and symmetric (user Offset Y still shifts cleanly); use Speed=0 (Min/crispest) on BLE by default so motor never outruns UART!
+    const gapSensorYBias = 0;
     const offYDots = gapSensorYBias + Math.round((Number(opts.offsetYMm) || 0) * dpm);
-    const speedWire = Math.max(0, Math.min(4, Math.round(Number(opts.printSpeed ?? 1) || 1)));
+    const speedWire = (opts.printSpeed !== undefined && opts.printSpeed !== null && opts.printSpeed !== '')
+      ? Math.max(0, Math.min(4, Math.round(Number(opts.printSpeed) || 0)))
+      : 0;
     const cmds = [];
     const pageKey = nextDtPageKey();
     // Official DothanTech V2 StartPage sequence: Darkness (0x43) -> Speed (0x44) -> StartPage (0x20) -> PageWidth (0x27) -> GapType (0x42) -> GapLength (0x45) -> TotalLines (0x26)
@@ -956,9 +962,10 @@
     if (paperType !== 0) cmds.push(...dtBuildCmd(0x45, dtEncodeShort(gapHundredths)));
     cmds.push(...dtBuildCmd(0x26, dtEncodeShort(dotH)));
 
-    // Build exact dotH output rows with Offset Y applied (always totals dotH lines so sequential labels NEVER drift!)
+    // Build exact dotH output rows with Offset Y applied + track heat statistics for official 0x25 HeatControl!
     let pendingWhite = 0;
     let lastRow = null, lastKey = '', repeat = 0;
+    let maxDarkDots = 0, sumDarkDots = 0;
     const flushWhite = () => {
       if (pendingWhite <= 0) return;
       cmds.push(...dtBuildCmd(0x22, dtEncodeShort(pendingWhite - 1)));
@@ -991,7 +998,17 @@
         }
         if (!allWhite) {
           row = new Array(rowBytes);
-          for (let bx = 0; bx < rowBytes; bx++) row[bx] = data[base + bx];
+          let rowOnes = 0;
+          for (let bx = 0; bx < rowBytes; bx++) {
+            const v = data[base + bx];
+            row[bx] = v;
+            if (v) {
+              let x = v;
+              while (x) { rowOnes += (x & 1); x >>>= 1; }
+            }
+          }
+          if (rowOnes > maxDarkDots) maxDarkDots = rowOnes;
+          sumDarkDots += rowOnes;
         }
       }
       if (allWhite) {
@@ -1012,6 +1029,9 @@
     }
     flushDark();
     flushWhite();
+    const avgDarkDots = Math.min(16383, Math.round(sumDarkDots / Math.max(1, dotH)));
+    const maxClamped = Math.min(16383, maxDarkDots);
+    cmds.push(...dtBuildCmd(0x25, [0xC0 | ((maxClamped >> 8) & 0x3F), maxClamped & 0xFF, 0xC0 | ((avgDarkDots >> 8) & 0x3F), avgDarkDots & 0xFF]));
     cmds.push(...dtBuildCmd(0x28, []));
     return new Uint8Array(cmds);
   }
@@ -1106,17 +1126,25 @@
     } else if (proto === 'cpcl') {
       bytes = enc.encode('! 0 200 200 40 1\r\n' + (cfg.mediaType === 'blackmark' ? 'BAR-SENSE' : 'GAP-SENSE') + '\r\nFORM\r\nPRINT\r\n');
     } else if (proto === 'detong') {
+      const cols = Math.max(1, Math.min(3, Number(cfg.columns) || 1));
+      const rotSlot = cols > 1 && !!cfg.rotateEachTag90;
+      const slotH = rotSlot ? cfg.widthMm : cfg.heightMm;
+      const dpm = dotsPerMmFor(cfg);
+      const calLines = Math.max(40, Math.min(800, Math.round((Number(slotH) || 15) * dpm)));
       const paperType = cfg.mediaType === 'continuous' ? 0 : (cfg.mediaType === 'blackmark' ? 3 : 2);
       const gapHundredths = Math.max(50, Math.min(4194303, Math.round((Number(cfg.gapMm ?? 2) || 2) * 100)));
       const headW = resolveHeadDotCap(cfg, 'detong') || 384;
       const pageKey = nextDtPageKey();
+      // Feed 1 full physical sticker height (e.g. 120 lines for 15mm) so Seznik's optical gap sensor scans & locks onto the next die-cut label edge!
       bytes = new Uint8Array([
+        ...dtBuildCmd(0x43, [Math.max(0, Math.min(14, Math.round((Number(cfg.darkness ?? 10) || 10) - 1)))]),
+        ...dtBuildCmd(0x44, [0]),
         ...dtBuildCmd(0x20, [(pageKey >> 8) & 0xFF, pageKey & 0xFF, 0, 0, 0, 0, 0, 0]),
         ...dtBuildCmd(0x27, dtEncodeShort(Math.ceil(headW / 8))),
         ...dtBuildCmd(0x42, [paperType]),
         ...(paperType !== 0 ? dtBuildCmd(0x45, dtEncodeShort(gapHundredths)) : []),
-        ...dtBuildCmd(0x26, dtEncodeShort(1)),
-        ...dtBuildCmd(0x22, dtEncodeShort(0)),
+        ...dtBuildCmd(0x26, dtEncodeShort(calLines)),
+        ...dtBuildCmd(0x22, dtEncodeShort(calLines - 1)),
         ...dtBuildCmd(0x28, [])
       ]);
     } else {
@@ -1151,17 +1179,21 @@
     if (!device || !device.gatt) throw new Error('Bluetooth device does not support GATT.');
     const server = device.gatt.connected ? device.gatt : await device.gatt.connect();
     let writable = null;
+    let flowChar = null;
     const pickBestWriteChar = (chars) =>
       chars.find(c => /0000ff02|2af1|ffe1/i.test(String(c.uuid || '')) && (c.properties.write || c.properties.writeWithoutResponse))
-      || chars.find(c => c.properties.write)
       || chars.find(c => c.properties.writeWithoutResponse)
+      || chars.find(c => c.properties.write)
       || null;
     for (const suuid of BT_SERVICE_UUIDS) {
       try {
         const svc = await server.getPrimaryService(suuid);
         const chars = await svc.getCharacteristics();
         writable = pickBestWriteChar(chars);
-        if (writable) break;
+        if (writable) {
+          flowChar = chars.find(c => /0000ff03/i.test(String(c.uuid || '')) && (c.properties.notify || c.properties.indicate)) || null;
+          break;
+        }
       } catch (_) {}
     }
     if (!writable && typeof server.getPrimaryServices === 'function') {
@@ -1170,18 +1202,43 @@
         for (const svc of allSvcs) {
           const chars = await svc.getCharacteristics().catch(() => []);
           writable = pickBestWriteChar(chars);
-          if (writable) break;
+          if (writable) {
+            flowChar = chars.find(c => /0000ff03/i.test(String(c.uuid || '')) && (c.properties.notify || c.properties.indicate)) || null;
+            break;
+          }
         }
       } catch (_) {}
     }
     if (!writable) throw new Error('Device paired via BLE but no writable print service found — if this is a Classic Bluetooth SPP printer (e.g. Seznik LD0801), pair it once in Windows/Android Bluetooth Settings and click Scan All 4 Channels.');
     _btDevice = device;
     _btChar = writable;
+    _btFlowInFlight = 0;
+    _btFlowNotifyActive = false;
+    if (flowChar) {
+      try {
+        if (!flowChar.__glFlowBound) {
+          flowChar.__glFlowBound = true;
+          flowChar.addEventListener('characteristicvaluechanged', () => {
+            _btFlowNotifyActive = true;
+            _btFlowInFlight = Math.max(0, _btFlowInFlight - 1);
+            const w = _btFlowWaiters.splice(0, _btFlowWaiters.length);
+            w.forEach(fn => { try { fn(); } catch (_) {} });
+          });
+        }
+        await flowChar.startNotifications();
+      } catch (_) {}
+    }
     saveBleInfo(device);
     if (!device.__glDisconnBound) {
       device.__glDisconnBound = true;
-      device.addEventListener('gattserverdisconnected', () => { _btChar = null; });
+      device.addEventListener('gattserverdisconnected', () => {
+        _btChar = null;
+        _btFlowNotifyActive = false;
+        _btFlowInFlight = 0;
+      });
     }
+    // Brief GATT settle pause so the very first print job after wakeup never loses packet #0!
+    await new Promise(r => setTimeout(r, 55));
     return true;
   }
 
@@ -1324,23 +1381,34 @@
       if (/^COM\d{1,3}$/i.test(String(port || '').trim())) {
         return await printRawWindowsBtCom(port.trim().toUpperCase(), u8);
       }
-      // 3. Chrome Web Bluetooth BLE (adaptive MTU-safe chunking prevents silent packet drop / half-printed labels!)
+      // 3. Chrome Web Bluetooth BLE: prefer writeWithoutResponse (4.0 KB/s paced stream, matching DothanTech PDBT/Seznik UART consumption without synchronous 35ms response stalls that squash top print rows!)
       if (_btChar && _btDevice?.gatt?.connected) {
         const canResp = !!_btChar.properties.write;
         const canNoResp = !!_btChar.properties.writeWithoutResponse;
-        const useNoResp = canNoResp && !canResp;
-        // 20 bytes is guaranteed by every BLE 4.0+ GATT ATT MTU without truncation or Seznik UART FIFO overrun!
-        let chunkSz = 20;
-        const delayMs = useNoResp ? 12 : 8;
+        const useNoResp = canNoResp;
+        let chunkSz = useNoResp ? 20 : 128;
+        const delayMs = useNoResp ? 5 : 4;
+        _btFlowInFlight = 0;
         for (let off = 0; off < u8.length;) {
+          if (useNoResp && _btFlowNotifyActive && _btFlowInFlight >= 8) {
+            await new Promise(resolve => {
+              const t = setTimeout(resolve, 45);
+              _btFlowWaiters.push(() => { clearTimeout(t); resolve(); });
+            });
+          }
           const slice = u8.slice(off, Math.min(off + chunkSz, u8.length));
           try {
-            if (useNoResp) await _btChar.writeValueWithoutResponse(slice);
-            else await _btChar.writeValue(slice);
+            if (useNoResp) {
+              _btFlowInFlight++;
+              await _btChar.writeValueWithoutResponse(slice);
+            } else {
+              await _btChar.writeValue(slice);
+            }
             off += slice.length;
           } catch (writeErr) {
+            if (useNoResp) _btFlowInFlight = Math.max(0, _btFlowInFlight - 1);
             if (chunkSz > 20) {
-              chunkSz = 20;
+              chunkSz = chunkSz > 64 ? 64 : 20;
               await new Promise(r => setTimeout(r, 25));
               continue;
             }
@@ -1348,7 +1416,7 @@
           }
           if (off < u8.length) await new Promise(r => setTimeout(r, delayMs));
         }
-        await new Promise(r => setTimeout(r, 240));
+        await new Promise(r => setTimeout(r, 320));
         return { ok: true, message: 'Printed via Web Bluetooth (' + (_btDevice.name || 'BLE') + ')' };
       }
       return null;
@@ -3131,6 +3199,7 @@
     if (!readyTgt.ok) return { ok: false, error: 'Bluetooth printer not paired or disconnected. Connect once in Windows/Phone Bluetooth Settings or Settings -> Printer -> Bluetooth.' };
     const tgt = { name: readyTgt.name, port: readyTgt.port };
     const cfg = sanitizeTagLabelConfig(Object.assign({}, getTagLabelConfig(), tagOpts || {}), getDevicePrinterPref());
+    const cols = Math.max(1, Math.min(3, Number(cfg.columns) || 1));
     const rows = groupItemsIntoLabelRows(items, cfg);
     const proto = resolveBtProtocol(tgt.name, cfg.protocol, true);
     const modeLbl = cfg.columns > 1 ? (cfg.columns + '-Up Side-by-Side') : 'Single';
@@ -3433,7 +3502,7 @@
         const jobExtra = lblMetaMatch ? { isLabel: true, heightMm: Number(lblMetaMatch[2]) || 25 } : null;
         const jobW = lblMetaMatch ? (Number(lblMetaMatch[1]) || job.width_mm || 50) : (job.width_mm || 80);
         try {
-          let res = await sendToLocalHelper(pName, job.image_data_url, jobW, driverProf, false, !st.legacyHelper, '', jobExtra);
+          let res = await sendToLocalHelper(pName, job.image_data_url, jobW, driverProf, !!jobExtra?.isLabel, !st.legacyHelper, '', jobExtra);
           if (res && res.offline && pName !== onlinePrinter) {
             // If sender targeted an older USB printer name while LAN printer is online here, route cleanly!
             res = await sendToLocalHelper(onlinePrinter, job.image_data_url, jobW, driverProf, false, !st.legacyHelper, '', jobExtra);
@@ -3518,6 +3587,7 @@
   async function printTagRowsOverNetworkOrUsb(rows, tagCfg, target = {}) {
     if (!Array.isArray(rows) || !rows.length) return { ok: false, error: 'No label rows to print.' };
     const cfg = sanitizeTagLabelConfig(Object.assign({}, getTagLabelConfig(), tagCfg || {}), getDevicePrinterPref());
+    const cols = Math.max(1, Math.min(3, Number(cfg.columns) || 1));
     const ch = String(target.channel || '').toLowerCase();
     const pName = String(target.printerName || '').trim();
     const isLan = ch === 'lan' || ch === 'wifi';
