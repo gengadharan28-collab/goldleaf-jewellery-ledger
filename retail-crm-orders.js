@@ -1056,7 +1056,7 @@
         body += '<tr>'
           + '<td><button type="button" onclick="rcoToggleOrderExpand(\''+esc(o.id)+'\')">'+(exp?'−':'+')+'</button></td>'
           + '<td><b>'+esc(o.orderNo)+'</b></td>'
-          + '<td>'+esc(cust.name||'—')+(cust.phone?'<br><small>'+esc(cust.phone)+'</small>':'')+'</td>'
+          + '<td>'+esc(cust.name||'—')+(cust.phone?' <small>· '+esc(cust.phone)+'</small>':'')+'</td>'
           + '<td>'+esc(o.orderDate)+'</td>'
           + '<td>'+esc(o.deliveryDate||'—')+'</td>'
           + '<td>'+rateMoney(o.advanceAmount)+'</td>'

@@ -943,7 +943,7 @@
     const totCr = filtered.filter(i => i.side === 'CR').reduce((s, i) => s + i.amt, 0);
 
     const rowsHtml = filtered.map(it => '<tr data-ob-row data-ob-kind="' + esc(it.kind) + '" data-ob-id="' + esc(it.id) + '">'
-      + '<td><b>' + esc(it.name) + '</b>' + (it.mobile ? '<br><small class="muted">' + esc(it.mobile) + '</small>' : '') + '</td>'
+      + '<td><b>' + esc(it.name) + '</b>' + (it.mobile ? ' <small class="muted">· ' + esc(it.mobile) + '</small>' : '') + '</td>'
       + '<td><span class="pill">' + esc(it.group) + '</span></td>'
       + '<td><select data-ob-orn class="rga-ob-select" style="width:92px!important" ' + (it.kind !== 'ledger' ? 'disabled' : '') + '>' + opts(['None','GOLD','SILVER','DIAMOND'], it.orn) + '</select></td>'
       + '<td><input type="number" step=".01" min="0" data-ob-amt class="rga-ob-input" value="' + (it.amt || 0) + '"></td>'
@@ -2929,13 +2929,13 @@
         const isLocked = it.status === 'Locked';
         const pinBadge = it.userPin ? '<span class="pill">🔑 PIN Set</span>' : '<small class="muted">No PIN</small>';
         return [
-          '<b>' + esc(it.name) + '</b>' + (it.mobile ? '<br><small class="muted">' + esc(it.mobile) + '</small>' : ''),
+          '<b>' + esc(it.name) + '</b>' + (it.mobile ? ' <small class="muted">· ' + esc(it.mobile) + '</small>' : ''),
           esc(it.code || '—'),
           '<b>' + esc(it.extraText || 'Sales Executive') + '</b>',
           esc(it.metalType || 'Main Showroom'),
-          esc(it.loginHours || '09:00 - 21:00') + '<br>' + pinBadge,
+          esc(it.loginHours || '09:00 - 21:00') + ' · ' + pinBadge,
           '<span class="rco-badge ' + (isLocked ? 'rco-badge-cancel' : 'rco-badge-open') + '">' + esc(it.status || 'Active') + '</span>',
-          '<div style="display:flex;flex-wrap:wrap;gap:4px">'
+          '<div style="display:inline-flex;flex-wrap:nowrap;gap:4px">'
             + '<button type="button" title="Edit user" onclick="rgaUserAction(\'' + esc(it.id) + '\',\'edit\')">✎ Edit</button>'
             + '<button type="button" title="Set / Reset 4-digit PIN" onclick="rgaUserAction(\'' + esc(it.id) + '\',\'pin\')">🔑 PIN</button>'
             + '<button type="button" title="Reset Password" onclick="rgaUserAction(\'' + esc(it.id) + '\',\'password\')">🔐 Reset Pwd</button>'
@@ -3531,7 +3531,7 @@
                 esc(r.requestedBy || 'Staff'),
                 '<code>' + esc(r.otpCode || '') + '</code>',
                 '<span class="rco-badge ' + (r.status === 'Approved' ? 'rco-badge-open' : 'rco-badge-cancel') + '">' + esc(r.status) + '</span>',
-                esc(r.decidedBy || '—') + (r.decidedAt ? '<br><small class="muted">' + esc(String(r.decidedAt).slice(0, 16).replace('T', ' ')) + '</small>' : '')
+                esc(r.decidedBy || '—') + (r.decidedAt ? ' <small class="muted">· ' + esc(String(r.decidedAt).slice(0, 16).replace('T', ' ')) + '</small>' : '')
               ]))
             : '<p class="empty">No past OTP approval history recorded yet.</p>')
           + '</section>';

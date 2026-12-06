@@ -2023,7 +2023,7 @@
           +'<td style="text-align:right">'+(t.cPcs||'')+'</td><td style="text-align:right">'+(t.cWt?fmt(t.cWt):'')+'</td>'
           +'<td style="text-align:right"><b>'+runPcs+'</b></td><td style="text-align:right"><b>'+signW(runWt)+'</b></td></tr>';
       }).join('');
-      content = '<div class="table"><table style="min-width:1050px"><thead>'
+      content = '<div class="table"><table><thead>'
         + '<tr><th rowspan="2">Date</th><th rowspan="2">Txn No</th><th rowspan="2">Ledger Name</th><th rowspan="2">Reference</th><th rowspan="2">Product Name</th><th rowspan="2">Narration</th><th rowspan="2">Counter</th><th colspan="2" style="text-align:center">Debit</th><th colspan="2" style="text-align:center">Credit</th><th colspan="2" style="text-align:center">Closing</th></tr>'
         + '<tr><th style="text-align:right">Qty</th><th style="text-align:right">Wgt</th><th style="text-align:right">Qty</th><th style="text-align:right">Wgt</th><th style="text-align:right">Qty</th><th style="text-align:right">Wgt</th></tr>'
         + '</thead><tbody>'

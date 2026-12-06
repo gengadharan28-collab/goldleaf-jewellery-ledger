@@ -825,7 +825,7 @@
     const { dotH, rowBytes, data } = canvasToMonoRows(srcCanvas, outDotW, false, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
     const media = String(opts.mediaType || 'gap');
     const shiftDots = Math.round((Number(opts.offsetYMm) || 0) * dpm);
-    // Trim trailing completely-blank white rows on gap stickers so print NEVER overshoots past the bottom onto the next label!
+    // Preserve exact top margin at Offset Y = 0; only trim trailing dead blank rows so print NEVER spills onto next label!
     let effStartRow = 0;
     let effEndRow = dotH;
     const isBlankRow = (ry) => {
@@ -833,17 +833,26 @@
       for (let i = 0; i < rowBytes; i++) if (data[b + i] !== 0) return false;
       return true;
     };
+    let remRevDots = 0;
     if (media !== 'continuous') {
       while (effEndRow > 8 && isBlankRow(effEndRow - 1)) effEndRow--;
+      effEndRow = Math.min(dotH, effEndRow + 2);
       if (shiftDots < 0) {
-        while (effStartRow < effEndRow - 8 && isBlankRow(effStartRow)) effStartRow++;
+        const wantUp = Math.abs(shiftDots);
+        const maxSkip = Math.min(wantUp, Math.max(0, effEndRow - 8));
+        while (effStartRow < maxSkip && isBlankRow(effStartRow)) effStartRow++;
+        remRevDots = Math.max(0, wantUp - effStartRow);
+      } else if (shiftDots > 0) {
+        effEndRow = Math.min(effEndRow, Math.max(8, dotH - shiftDots));
       }
+    } else if (shiftDots < 0) {
+      remRevDots = Math.abs(shiftDots);
     }
     const trimH = Math.max(1, effEndRow - effStartRow);
     const trimData = (effStartRow === 0 && effEndRow === dotH) ? data : data.subarray(effStartRow * rowBytes, effEndRow * rowBytes);
-    // Hardware vertical start shift: negative Offset Y uses ESC K (reverse feed up); positive uses ESC J (feed down)
-    const feedPre = shiftDots < 0
-      ? [0x1B, 0x4B, Math.min(96, Math.abs(shiftDots))]
+    // Hardware vertical start shift: remaining negative Offset Y uses ESC K (reverse feed up); positive uses ESC J (feed down)
+    const feedPre = remRevDots > 0
+      ? [0x1B, 0x4B, Math.min(96, remRevDots)]
       : (shiftDots > 0 ? [0x1B, 0x4A, Math.min(96, shiftDots)] : []);
     const header = new Uint8Array([0x1B, 0x40, ...feedPre, 0x1D, 0x76, 0x30, 0x00, rowBytes & 0xFF, (rowBytes >> 8) & 0xFF, trimH & 0xFF, (trimH >> 8) & 0xFF]);
     // Gap/blackmark label mode uses GS FF (0x1D 0x0C) to stop cleanly at the next label gap; Auto-Cut adds GS V B 0!
@@ -869,17 +878,18 @@
     return packet;
   }
   function buildDetongBytes(canvas, wMm, hMm, opts = {}) {
-    const { dotW, forcedDotH, headDots } = resolveLabelMonoDims(wMm, hMm, opts, 'detong');
+    const { dotW, forcedDotH, dpm, headDots } = resolveLabelMonoDims(wMm, hMm, opts, 'detong');
     const { srcCanvas, outDotW } = applyRollCenterCanvas(canvas, dotW, forcedDotH, opts, headDots);
     const { dotH, rowBytes, data } = canvasToMonoRows(srcCanvas, outDotW, false, darknessToThreshold(opts.darkness ?? 10, 192), forcedDotH);
     const media = String(opts.mediaType || 'gap');
     const paperType = media === 'continuous' ? 0 : (media === 'blackmark' ? 2 : 1);
     const density = Math.max(1, Math.min(15, Math.round(Number(opts.darkness ?? 10) || 10)));
     const gapMm = Math.max(0, Math.min(10, Math.round(Number(opts.gapMm ?? 2) || 2)));
-    const offY = Number(opts.offsetYMm || 0);
-    // Trim dead blank rows on gap stickers (and leading white rows when pulling UP with negative Offset Y) so print NEVER spills onto next label!
+    const offYDots = Math.round((Number(opts.offsetYMm) || 0) * dpm);
+    // Preserve exact top margin at Offset Y = 0 (NEVER slam print into top edge!); support exact +/- mm vertical offset with zero bottom spillover!
     let startY = 0;
     let endY = dotH;
+    let leadBlank = 0;
     const isBlankRowDt = (ry) => {
       const b = ry * rowBytes;
       for (let i = 0; i < rowBytes; i++) if (data[b + i] !== 0) return false;
@@ -887,9 +897,16 @@
     };
     if (paperType !== 0) {
       while (endY > 8 && isBlankRowDt(endY - 1)) endY--;
-      if (offY <= 0) {
-        while (startY < endY - 8 && isBlankRowDt(startY)) startY++;
+      endY = Math.min(dotH, endY + 2);
+      if (offYDots < 0) {
+        const maxSkip = Math.min(Math.abs(offYDots), Math.max(0, endY - 8));
+        while (startY < maxSkip && isBlankRowDt(startY)) startY++;
+      } else if (offYDots > 0) {
+        leadBlank = Math.min(96, offYDots);
+        endY = Math.min(endY, startY + Math.max(8, dotH - leadBlank));
       }
+    } else if (offYDots > 0) {
+      leadBlank = Math.min(96, offYDots);
     }
     const cmds = [];
     // Configure media type, darkness & gap spacing per DothanTech / Seznik LD0801 LPAPI protocol
@@ -899,6 +916,9 @@
     const pageKey = (Date.now() & 0xFFFF);
     cmds.push(...dtBuildCmd(0x20, [(pageKey >> 8) & 0xFF, pageKey & 0xFF, 0, 0, 0, 0, 0, 0]));
     cmds.push(...dtBuildCmd(0x27, [...dtEncodeShort(rowBytes), 1]));
+    if (leadBlank > 0) {
+      cmds.push(...dtBuildCmd(0x21, [...dtEncodeShort(leadBlank - 1), ...dtEncodeShort(0)]));
+    }
     let lastRow = null, lastKey = '', repeat = 0;
     const flushRow = () => {
       if (!lastRow) return;
@@ -1341,25 +1361,32 @@
     return !!res?.ok;
   }
 
-  async function sendToLocalHelper(printer, imageDataUrl, widthMm, driverProfile, forceReprint = false, requireOnline = true, channel = '') {
+  async function sendToLocalHelper(printer, imageDataUrl, widthMm, driverProfile, forceReprint = false, requireOnline = true, channel = '', extraOpts = null) {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 12000);
     try {
+      const payload = {
+        printer: printer || '',
+        driverProfile: driverProfile || 'auto',
+        channel: channel || '',
+        imageDataUrl,
+        widthMm: widthMm || 80,
+        cut: !extraOpts?.isLabel,
+        forceReprint: !!forceReprint,
+        requireOnline: !!requireOnline
+      };
+      if (extraOpts?.isLabel) {
+        payload.isLabel = true;
+        if (Number(extraOpts.heightMm) > 0) payload.heightMm = Number(extraOpts.heightMm);
+        if (extraOpts.rawBase64) payload.rawBase64 = String(extraOpts.rawBase64);
+        if (extraOpts.docName) payload.docName = String(extraOpts.docName);
+      }
       const res = await fetch(HELPER + '/print', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         cache: 'no-store',
         signal: ctl.signal,
-        body: JSON.stringify({
-          printer: printer || '',
-          driverProfile: driverProfile || 'auto',
-          channel: channel || '',
-          imageDataUrl,
-          widthMm: widthMm || 80,
-          cut: true,
-          forceReprint: !!forceReprint,
-          requireOnline: !!requireOnline
-        })
+        body: JSON.stringify(payload)
       });
       const body = await res.text();
       let result = {};
@@ -1373,15 +1400,21 @@
     }
   }
 
-  // Proven plain INSERT (no .select().single() RLS traps!) — returns immediately in <300ms
-  async function queueRemotePrint(imageDataUrl, printerName, widthMm) {
+  // Proven plain INSERT (no .select().single() RLS traps!) — supports both Thermal Receipts & Exact 1:1 Label Jobs ([GL_LABEL:WxH])!
+  async function queueRemotePrint(imageDataUrl, printerName, widthMm, extraOpts = null) {
     const shopId = (typeof goldleafContext !== 'undefined' ? goldleafContext?.shop_id : window.goldleafContext?.shop_id) || (typeof session !== 'undefined' ? session?.user?.id : null);
     if (typeof client === 'undefined' || !client || typeof session === 'undefined' || !session || !shopId) {
       throw new Error('Sign in to send print jobs to your Shop Print Station.');
     }
+    let cleanPrinter = String(printerName || '').trim();
+    if (extraOpts?.isLabel) {
+      const lw = Number(extraOpts.widthMm || widthMm || 50).toFixed(1).replace(/\.0$/, '');
+      const lh = Number(extraOpts.heightMm || 25).toFixed(1).replace(/\.0$/, '');
+      cleanPrinter = (cleanPrinter ? (cleanPrinter + ' ') : '') + '[GL_LABEL:' + lw + 'x' + lh + ']';
+    }
     const { error } = await client.from('goldleaf_print_jobs').insert({
       shop_id: shopId,
-      printer: String(printerName || '').trim(),
+      printer: cleanPrinter,
       image_data_url: imageDataUrl,
       width_mm: widthMm || 80,
       status: 'pending'
@@ -2004,17 +2037,21 @@
       return { sz, text: fitted, width: Math.ceil(ctx.measureText(fitted).width) };
     };
 
-    // Optional outer border frame + dynamic top/bottom lines
-    const bInset = cfg.borderStyle === 'none' ? 0 : (cfg.borderStyle === 'thick' ? 4 : 2);
+    // Optional outer border frame + dynamic top/bottom lines — compactly inset inside the physical sticker so borders NEVER clip on portable/thermal printers!
+    const bEdge = minDim >= 120 ? 5 : 4;
+    const bLineW = cfg.borderStyle === 'thick' ? 2.5 : 1.5;
+    const bInset = cfg.borderStyle === 'none' ? 0 : (bEdge + (cfg.borderStyle === 'thick' ? 4 : 3));
     if (cfg.borderStyle !== 'none') {
       ctx.strokeStyle = '#000000';
-      ctx.lineWidth = cfg.borderStyle === 'thick' ? 3 : 1.5;
+      ctx.lineWidth = bLineW;
+      const bw = Math.max(12, dotW - bEdge * 2);
+      const bh = Math.max(12, dotH - bEdge * 2);
       if (cfg.borderStyle === 'rounded' && typeof ctx.roundRect === 'function') {
         ctx.beginPath();
-        ctx.roundRect(2, 2, dotW - 4, dotH - 4, 8);
+        ctx.roundRect(bEdge, bEdge, bw, bh, Math.min(7, Math.round(minDim * 0.08)));
         ctx.stroke();
       } else {
-        ctx.strokeRect(2, 2, dotW - 4, dotH - 4);
+        ctx.strokeRect(bEdge, bEdge, bw, bh);
       }
     }
     if (cfg.topLine) ctx.fillRect(bInset + 2, bInset + 2, dotW - (bInset + 2) * 2, 2);
@@ -2339,8 +2376,9 @@
       const isPortrait = dotH > dotW * 1.22;
       const isFit100 = !!cfg.fit100;
       const effLineSp = isFit100 ? Math.min(lineSp, 1.05) : Math.min(lineSp, 1.12);
-      // Fit 100% (1mm): exact 1mm (8px @ 203 DPI, or 4px on mini <16mm tags) edge-to-edge margin; standard mode also stays crisp & tight!
-      const pad = (isFit100 ? (minDim >= 128 ? 8 : 4) : Math.max(3, Math.min(8, Math.round(minDim * 0.03)))) + bInset;
+      // Safe balanced inner padding (minimum 5px / ~0.65mm on all 4 sides, or bInset + 3 when bordered) so text & outer border NEVER clip at physical sticker edges!
+      const basePad = isFit100 ? (minDim >= 128 ? 8 : 5) : Math.max(5, Math.min(9, Math.round(minDim * 0.045)));
+      const pad = bInset > 0 ? (bInset + 3) : basePad;
       let bodyTop = pad + (cfg.topLine ? 3 : 0);
       const tcPos = cfg.tagCodePos || 'header';
       const showTcInHeader = f.tagCode && tcPos === 'header';
@@ -2457,13 +2495,20 @@
       if (cfg.codeType === 'qr' || cfg.codeType === 'both') {
         const qrCapH = (f.tagCode && tcPos === 'below-qr') ? Math.max(10, Math.round(minDim * 0.095 * scale)) : 0;
         if (isPortrait) {
-          // Tall portrait tag (e.g. 25x50mm or 12.5x25mm): Fit 100% fills full width cleanly while reserving room for all text lines!
-          const baseQrPort = Math.max(24, Math.min(dotW - pad * 2, Math.round(availH * (isFit100 ? 0.50 : 0.42))));
-          const hardPortMax = Math.max(24, Math.min(dotW - pad * 2, Math.round(availH * 0.68) - qrCapH));
+          // Tall portrait tag (e.g. 25x50mm, 12.5x25mm, or 15x25mm rotated 90°/270° into 25x15mm):
+          // Symmetrically center the combined [QR + gap + text] stack so Left == Right margin when rotated 90°/270° (zero tight-left / big-right skew!)
+          const estLineCnt = Math.max(1, lines.length + ((f.tagCode && (tcPos === 'above-product' || (!hasBarcode && tcPos === 'below-barcode') || (cfg.codeType !== 'qr' && cfg.codeType !== 'both' && tcPos === 'below-qr'))) ? 1 : 0));
+          const baseQrPort = Math.max(24, Math.min(dotW - pad * 2, Math.round(availH * (isFit100 ? 0.46 : 0.41))));
+          const hardPortMax = Math.max(24, Math.min(dotW - pad * 2, Math.round(availH * 0.64) - qrCapH));
           const qrSize = Math.max(20, Math.min(hardPortMax, Math.round(baseQrPort * codeScale)));
           const qrX = Math.round((dotW - qrSize) / 2);
+          const estLineH = Math.max(10, Math.min(26, Math.round(dotW * 0.17 * scale)));
+          const estTextBlockH = Math.min(Math.max(24, availH - qrSize - qrCapH - 6), estLineCnt * Math.round(estLineH * effLineSp) + 4);
+          const qrGap = cfg.showCodeDivider ? 8 : 5;
+          const totalStackH = Math.min(availH, qrSize + qrCapH + qrGap + estTextBlockH);
+          const stackTop = bodyTop + Math.max(0, Math.floor((availH - totalStackH) / 2));
           if (cfg.codePos === 'right') {
-            const qrY = bodyBottom - qrSize - qrCapH - 1;
+            const qrY = Math.min(bodyBottom - qrSize - qrCapH, stackTop + estTextBlockH + qrGap);
             const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc, cfg.qrThickness);
             snapEl('qr', qrR ? qrR.x : qrX, qrR ? qrR.y : qrY, qrR ? qrR.w : qrSize, qrR ? qrR.h : qrSize, { basePx: qrSize });
             if (qrCapH) {
@@ -2475,10 +2520,11 @@
               snapEl('tagCode', (dotW - qw) / 2, qrY + qrSize + 1, qw, qrCapH, { basePx: qrCapH, bold: true, align: 'center' });
               ctx.textAlign = 'left';
             }
-            if (cfg.showCodeDivider) ctx.fillRect(pad, qrY - 3, dotW - pad * 2, 1.5);
-            bodyBottom = qrY - (cfg.showCodeDivider ? 6 : 3);
+            if (cfg.showCodeDivider) ctx.fillRect(pad, qrY - 4, dotW - pad * 2, 1.5);
+            bodyTop = stackTop;
+            bodyBottom = qrY - (cfg.showCodeDivider ? 6 : 4);
           } else {
-            const qrY = bodyTop + 1;
+            const qrY = stackTop;
             const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc, cfg.qrThickness);
             snapEl('qr', qrR ? qrR.x : qrX, qrR ? qrR.y : qrY, qrR ? qrR.w : qrSize, qrR ? qrR.h : qrSize, { basePx: qrSize });
             if (qrCapH) {
@@ -2492,7 +2538,8 @@
             }
             const nextY = qrY + qrSize + qrCapH + 3;
             if (cfg.showCodeDivider) ctx.fillRect(pad, nextY, dotW - pad * 2, 1.5);
-            bodyTop = nextY + (cfg.showCodeDivider ? 4 : 2);
+            bodyTop = nextY + (cfg.showCodeDivider ? 5 : 2);
+            bodyBottom = Math.min(bodyBottom, Math.max(bodyTop + 20, stackTop + totalStackH));
           }
           availH = Math.max(20, bodyBottom - bodyTop);
         } else {
@@ -2764,10 +2811,11 @@
       interactiveMeta.outH = swap ? rowW : rowH;
     }
 
-    // Hardware protocols (TSPL, ZPL, ESC/POS Label) handle Offset X/Y at hardware level (SHIFT / ^LT / ESC K) so negative Offset Y pulls print UP cleanly with ZERO image chopping!
-    const hwOffsetMode = !showPreviewGuides && !!cfg._useHardwareOffset;
-    const ox = hwOffsetMode ? 0 : Math.round((cfg.offsetXMm || 0) * 8);
-    const oy = hwOffsetMode ? 0 : Math.round((cfg.offsetYMm || 0) * 8);
+    // Hardware protocols handle Offset Y (and TSPL/ZPL handle Offset X too!) at hardware level so negative Offset Y pulls print UP cleanly with ZERO image chopping!
+    const hwOffX = !showPreviewGuides && !!cfg._useHardwareOffsetX;
+    const hwOffY = !showPreviewGuides && !!(cfg._useHardwareOffsetY || cfg._useHardwareOffset);
+    const ox = hwOffX ? 0 : Math.round((cfg.offsetXMm || 0) * 8);
+    const oy = hwOffY ? 0 : Math.round((cfg.offsetYMm || 0) * 8);
     const mir = !!cfg.mirrorPrint;
     if (ox === 0 && oy === 0 && rowRot === 0 && !mir) {
       return { canvas: base, totalWMm, totalHMm, columns: cols, colGapMm, marginLeftMm, marginRightMm, marginTopMm, marginBottomMm, rotateEachTag90: rotSlot, rotation: normRot, slotWMm, slotHMm };
@@ -2819,8 +2867,9 @@
     const modeLbl = cfg.columns > 1 ? (cfg.columns + '-Up Side-by-Side') : 'Single';
     try {
       notify('Printing ' + items.length + ' tag(s) (' + cfg.widthMm + '×' + cfg.heightMm + 'mm · ' + proto.toUpperCase() + ')…');
-      const useHwOff = proto === 'tspl' || proto === 'zpl' || proto === 'escpos-label' || proto === 'detong';
-      const renderCfg = useHwOff ? Object.assign({}, cfg, { _useHardwareOffset: true }) : cfg;
+      const useHwY = proto === 'tspl' || proto === 'zpl' || proto === 'escpos-label' || proto === 'detong';
+      const useHwX = proto === 'tspl' || proto === 'zpl';
+      const renderCfg = (useHwY || useHwX) ? Object.assign({}, cfg, { _useHardwareOffsetX: useHwX, _useHardwareOffsetY: useHwY }) : cfg;
       for (let i = 0; i < rows.length; i++) {
         const rendered = renderTagRowCanvas(rows[i], renderCfg, false);
         const bytes = buildTagProtocolBytes(proto, rendered.canvas, rendered.totalWMm, rendered.totalHMm, cfg, i === rows.length - 1);
@@ -2894,8 +2943,9 @@
       }
       const testedProduct = String(rowSamples[0]?.printName || rowSamples[0]?.product || 'Sample Tag').trim();
       const testedCode = String(rowSamples[0]?.tagCode || '').trim();
-      const useHwOff = proto === 'tspl' || proto === 'zpl' || proto === 'escpos-label' || proto === 'detong';
-      const rendered = renderTagRowCanvas(rowSamples, Object.assign({}, cfg, { shopShortName: cfg.shopShortName || shopName || 'GOLDLEAF', _useHardwareOffset: useHwOff }), false);
+      const useHwY = proto === 'tspl' || proto === 'zpl' || proto === 'escpos-label' || proto === 'detong';
+      const useHwX = proto === 'tspl' || proto === 'zpl';
+      const rendered = renderTagRowCanvas(rowSamples, Object.assign({}, cfg, { shopShortName: cfg.shopShortName || shopName || 'GOLDLEAF', _useHardwareOffsetX: useHwX, _useHardwareOffsetY: useHwY }), false);
       const bytes = buildTagProtocolBytes(proto, rendered.canvas, rendered.totalWMm, rendered.totalHMm, cfg, true);
       const res = await sendBytesToBluetoothTarget(bytes, tgt.name, tgt.port);
       const rowDesc = cols > 1
@@ -3108,12 +3158,16 @@
           continue;
         }
         markJobClaimedLocally(job.id);
-        const pName = job.printer || onlinePrinter;
+        const rawJobPrinter = String(job.printer || '');
+        const lblMetaMatch = rawJobPrinter.match(/\s*\[GL_LABEL:(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)\]\s*$/i);
+        const pName = (lblMetaMatch ? rawJobPrinter.replace(lblMetaMatch[0], '').trim() : rawJobPrinter) || onlinePrinter;
+        const jobExtra = lblMetaMatch ? { isLabel: true, heightMm: Number(lblMetaMatch[2]) || 25 } : null;
+        const jobW = lblMetaMatch ? (Number(lblMetaMatch[1]) || job.width_mm || 50) : (job.width_mm || 80);
         try {
-          let res = await sendToLocalHelper(pName, job.image_data_url, job.width_mm || 80, driverProf, false, !st.legacyHelper);
+          let res = await sendToLocalHelper(pName, job.image_data_url, jobW, driverProf, false, !st.legacyHelper, '', jobExtra);
           if (res && res.offline && pName !== onlinePrinter) {
             // If sender targeted an older USB printer name while LAN printer is online here, route cleanly!
-            res = await sendToLocalHelper(onlinePrinter, job.image_data_url, job.width_mm || 80, driverProf, false, !st.legacyHelper);
+            res = await sendToLocalHelper(onlinePrinter, job.image_data_url, jobW, driverProf, false, !st.legacyHelper, '', jobExtra);
           }
           if (res && res.offline) {
             // Printer went offline -> leave status='pending' for online laptop!
@@ -3192,6 +3246,60 @@
     }
   }
 
+  async function printTagRowsOverNetworkOrUsb(rows, tagCfg, target = {}) {
+    if (!Array.isArray(rows) || !rows.length) return { ok: false, error: 'No label rows to print.' };
+    const cfg = sanitizeTagLabelConfig(Object.assign({}, getTagLabelConfig(), tagCfg || {}), getDevicePrinterPref());
+    const ch = String(target.channel || '').toLowerCase();
+    const pName = String(target.printerName || '').trim();
+    const isLan = ch === 'lan' || ch === 'wifi';
+    const proto = resolveBtProtocol(pName, cfg.protocol, true);
+    const bytesToB64 = (u8) => {
+      let s = '';
+      for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]);
+      return btoa(s);
+    };
+    const st = await helperPrinterStatus(pName, false, isLan ? ch : (ch === 'usb' ? 'usb' : ''));
+    if (st.helperUp && st.online) {
+      for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+        const rendered = renderTagRowCanvas(rows[rIdx], cfg, false);
+        const imageDataUrl = rendered.canvas.toDataURL('image/png');
+        let rawBase64 = '';
+        if (isLan) {
+          const useHwY = proto === 'tspl' || proto === 'zpl' || proto === 'escpos-label' || proto === 'detong';
+          const useHwX = proto === 'tspl' || proto === 'zpl';
+          const rawRendered = (useHwY || useHwX)
+            ? renderTagRowCanvas(rows[rIdx], Object.assign({}, cfg, { _useHardwareOffsetX: useHwX, _useHardwareOffsetY: useHwY }), false)
+            : rendered;
+          rawBase64 = bytesToB64(buildTagProtocolBytes(proto, rawRendered.canvas, rawRendered.totalWMm, rawRendered.totalHMm, cfg, rIdx === rows.length - 1));
+        }
+        const res = await sendToLocalHelper(pName, imageDataUrl, rendered.totalWMm, 'auto', true, !st.legacyHelper, ch, {
+          isLabel: true,
+          heightMm: rendered.totalHMm,
+          rawBase64,
+          docName: 'Goldleaf Tag Row ' + (rIdx + 1)
+        });
+        if (res && res.offline) return { ok: false, offline: true, error: 'Printer "' + (pName || ch.toUpperCase()) + '" went offline.' };
+      }
+      return { ok: true, mode: isLan ? 'Wi-Fi / LAN' : 'USB', printer: pName || (st.printer || ch.toUpperCase()), rows: rows.length };
+    }
+    // Automatic Cloud Print Station Relay when printing from Phone/Tablet or secondary PC!
+    const cfgR = typeof pdfConfig === 'function' ? pdfConfig('retail') : {};
+    const signedIn = typeof client !== 'undefined' && !!client && typeof session !== 'undefined' && !!session;
+    if (target.allowCloud !== false && cfgR.remotePrintFromMobile !== false && signedIn) {
+      for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+        const rendered = renderTagRowCanvas(rows[rIdx], cfg, false);
+        const imageDataUrl = rendered.canvas.toDataURL('image/png');
+        await queueRemotePrint(imageDataUrl, pName, rendered.totalWMm, {
+          isLabel: true,
+          widthMm: rendered.totalWMm,
+          heightMm: rendered.totalHMm
+        });
+      }
+      return { ok: true, mode: 'Cloud Print Station', printer: pName || 'Shop Label Printer', rows: rows.length };
+    }
+    return { ok: false, offline: true, error: (isLan ? 'Wi-Fi / LAN' : 'USB') + ' Tag Printer "' + (pName || 'Label Printer') + '" is OFFLINE or Print Helper (127.0.0.1:17655) is not running.' };
+  }
+
   window.goldleafDirectPrint = {
     health: helperReady,
     status: helperPrinterStatus,
@@ -3211,6 +3319,8 @@
     testBluetooth: testBluetoothPrinter,
     calibratePrinter: calibrateLabelPrinter,
     printTagsBluetooth: printTagsOverBluetooth,
+    printTagRowsChannel: printTagRowsOverNetworkOrUsb,
+    queueRemotePrint,
     renderTagCanvas,
     renderTagRowCanvas,
     groupItemsIntoLabelRows,

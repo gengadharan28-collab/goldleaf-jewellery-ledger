@@ -1196,6 +1196,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     // Single-line 1-Click Fit 100% (1mm) + Gap Calibrate + Auto-Align + Wrap Quick Bar
     + '<div class="gl-td-pills" style="margin-top:5px;gap:3px">'
     + '<button type="button" id="glTdFit100Btn" class="gl-td-pill ' + (d.fit100 ? 'is-on' : '') + '" onclick="glTagDesignerFit100()" title="Fill entire tag end-to-end with 1mm margin & 1:1 exact print head fit" style="border-color:#0f4c32;font-weight:800">⚡ Fit 100% (1mm)</button>'
+    + '<button type="button" id="glTdCenterTagBtn" class="gl-td-pill" onclick="glTagDesignerCenterTagContent()" title="Center entire QR & text block horizontally and vertically dead-center inside each sticker" style="border-color:#b48a3c;font-weight:800">⌖ Center</button>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerCalibrate()" title="Calibrate physical gap sensor so print never straddles between top & bottom labels">📐 Gap Cal</button>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoAlignNeat(\'left\')" title="Auto-Align All Left">✨ L</button>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoAlignNeat(\'center\')" title="Auto-Align All Center">✨ C</button>'
@@ -2476,6 +2477,40 @@ window.glTagDesignerDistribute = function (dir) {
   }
   window.glTagDesignerRenderPreview();
 };
+window.glTagDesignerCenterTagContent = function () {
+  const d = window._glTagDesignerDraft || {};
+  const meta = window._glTagInteractiveMeta || {};
+  window.glTagDesignerPushHistory();
+  if (d.freeLayout && Array.isArray(meta.boxes) && meta.boxes.length && meta.dotW > 0 && meta.dotH > 0) {
+    const boxes = meta.boxes;
+    const minX = Math.min(...boxes.map(b => b.x));
+    const maxX = Math.max(...boxes.map(b => b.x + b.w));
+    const minY = Math.min(...boxes.map(b => b.y));
+    const maxY = Math.max(...boxes.map(b => b.y + b.h));
+    const shiftX = (meta.dotW - (maxX - minX)) / 2 - minX;
+    const shiftY = (meta.dotH - (maxY - minY)) / 2 - minY;
+    const dxPct = (shiftX / meta.dotW) * 100;
+    const dyPct = (shiftY / meta.dotH) * 100;
+    boxes.forEach(b => {
+      const entry = window.glTagDesignerEnsureElEntry(b.id);
+      entry.x = Number(Math.max(1, Math.min(96, (Number(entry.x) || 0) + dxPct)).toFixed(1));
+      entry.y = Number(Math.max(1, Math.min(96, (Number(entry.y) || 0) + dyPct)).toFixed(1));
+    });
+    window.glTagDesignerRenderPreview();
+    if (typeof say === 'function') say('⌖ Centered entire label design dead-center inside sticker!');
+    return;
+  }
+  d.textAlign = 'center';
+  d.barcodeAlign = 'center';
+  d.offsetXMm = 0;
+  d.offsetYMm = 0;
+  window._glTagDesignerDraft = d;
+  document.querySelectorAll('[data-pill-group="textAlign"] .gl-td-pill').forEach((b, i) => b.classList.toggle('is-on', i === 1));
+  const oxEl = document.getElementById('glTdOx'); if (oxEl) oxEl.value = 0;
+  const oyEl = document.getElementById('glTdOy'); if (oyEl) oyEl.value = 0;
+  window.glTagDesignerRenderPreview();
+  if (typeof say === 'function') say('⌖ Centered all tag content dead-center inside sticker!');
+};
 window.glTagDesignerAutoAlignNeat = function (alignMode) {
   // 1-CLICK NEAT ALIGN: Recomputes crisp, zero-overlap Auto layout with chosen alignment & snapshots pixel-exact into Free Drag!
   const d = window._glTagDesignerDraft || {};
@@ -3091,33 +3126,23 @@ window.glTagDesignerTestOne = async function () {
   const shop = goldleafContext?.shop_name || 'GOLDLEAF';
   const sr = typeof window.glGetEffectiveSizeRoutes === 'function' ? window.glGetEffectiveSizeRoutes() : {};
   const tagR = sr['Tag'] || null;
-  const isUsbTarget = (saved.lockedPrinterChannel === 'usb' && saved.lockedPrinterName)
-    || (!saved.lockedPrinterName && tagR && tagR.channel === 'usb' && tagR.printerName);
+  const lockedCh = String(saved.lockedPrinterChannel || '').toLowerCase();
+  const routeCh = String(tagR?.channel || '').toLowerCase();
+  const effCh = (saved.lockedPrinterName && ['usb', 'lan', 'wifi'].includes(lockedCh))
+    ? lockedCh
+    : (!saved.lockedPrinterName && ['usb', 'lan', 'wifi'].includes(routeCh) && tagR?.printerName ? routeCh : '');
   // Print the EXACT tag(s) currently shown in the Interactive Live Preview!
   const rowSamples = window.glTagDesignerBuildRowSamples(false);
-  if (isUsbTarget && typeof window.goldleafDirectPrint?.renderTagRowCanvas === 'function') {
-    const usbName = (saved.lockedPrinterChannel === 'usb' && saved.lockedPrinterName) ? saved.lockedPrinterName : tagR.printerName;
+  if (effCh && typeof window.goldleafDirectPrint?.printTagRowsChannel === 'function') {
+    const pName = (saved.lockedPrinterName && ['usb', 'lan', 'wifi'].includes(lockedCh)) ? saved.lockedPrinterName : (tagR?.printerName || '');
     try {
-      const rendered = window.goldleafDirectPrint.renderTagRowCanvas(rowSamples, Object.assign({}, saved, { shopShortName: saved.shopShortName || shop || 'GOLDLEAF' }), false);
-      const r = await fetch('http://127.0.0.1:17655/print', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          printer: usbName,
-          channel: 'usb',
-          isLabel: true,
-          forceReprint: true,
-          widthMm: rendered.totalWMm,
-          heightMm: rendered.totalHMm,
-          imageDataUrl: rendered.canvas.toDataURL('image/png')
-        })
-      });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok || j.ok === false) throw new Error(j.error || ('USB Printer "' + usbName + '" did not accept label test row.'));
-      if (typeof say === 'function') say('✓ 1 Test Row (' + rendered.totalWMm + '×' + rendered.totalHMm + 'mm) printed on USB "' + usbName + '"!');
+      const cfgRun = Object.assign({}, saved, { shopShortName: saved.shopShortName || shop || 'GOLDLEAF' });
+      const res = await window.goldleafDirectPrint.printTagRowsChannel([rowSamples], cfgRun, { channel: effCh, printerName: pName, allowCloud: true });
+      if (!res?.ok) throw new Error(res?.error || ('Printer "' + pName + '" did not accept label test row.'));
+      if (typeof say === 'function') say('✓ 1 Test Row printed via ' + res.mode + ' on "' + (res.printer || pName) + '"!');
       return;
     } catch (e) {
-      if (typeof say === 'function') say(e?.message || 'USB Tag Printer offline. Check printer & Goldleaf Print Helper.', { forceModal: true, tone: 'danger', title: 'Test 1 Row (USB)' });
+      if (typeof say === 'function') say(e?.message || 'Tag Printer offline. Check printer & Goldleaf Print Helper.', { forceModal: true, tone: 'danger', title: 'Test 1 Row (' + effCh.toUpperCase() + ')' });
       return;
     }
   }

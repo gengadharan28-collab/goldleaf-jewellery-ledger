@@ -486,13 +486,10 @@ html body[data-erp] #rpDocumentForm .rp-detail-field > span {
   font-weight: 600 !important;
   line-height: 1.15 !important;
 }
-@media screen and (max-width: 760px) {
-  html body[data-erp] #rpDocumentForm .rp-detail-field > span {
-    font-size: 11.5px !important;
-    white-space: normal !important;
-  }
-
-  /* v2.38.60: Unified Single-Line Row Layout on Mobile across ALL Histories, Stock & Tag, and Reports (matching Quotation History 1:1, overriding <=560px stacked-column card explosion!) */
+/* v2.38.61: UNIVERSAL End-to-End Single-Line Row & Numeric No-Wrap Standard (Phone + Tablet + Desktop)
+   Matches Estimation/Quotation History across ALL Reports, Stock Transactions, Opening Balance, Stock & Tagging,
+   Transactions, Ledgers, Registers & Histories — ZERO wrapped dates, ZERO wrapped numbers, ZERO vertical column explosion! */
+@media screen {
   html body[data-erp] #app .table,
   html body[data-erp] #app .rv-table-wrap,
   html body[data-erp] #app .gl-dt-wrap,
@@ -514,6 +511,8 @@ html body[data-erp] #rpDocumentForm .rp-detail-field > span {
     display: table !important;
     width: max-content !important;
     min-width: 100% !important;
+    max-width: none !important;
+    table-layout: auto !important;
     border-collapse: collapse !important;
     border-spacing: 0 !important;
     margin: 0 !important;
@@ -558,23 +557,22 @@ html body[data-erp] #rpDocumentForm .rp-detail-field > span {
   html body[data-erp] .retail-history-modal table td {
     display: table-cell !important;
     white-space: nowrap !important;
-    padding: 6px 8px !important;
-    font-size: 11.5px !important;
-    line-height: 1.25 !important;
-    text-align: left !important;
+    word-break: normal !important;
+    overflow-wrap: normal !important;
     vertical-align: middle !important;
     border: 0 !important;
     border-bottom: 1px solid var(--line, #e9e2d4) !important;
-    overflow-wrap: normal !important;
+    padding: 7px 10px !important;
+    line-height: 1.25 !important;
   }
 
-  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) th,
-  html body[data-erp] .retail-history-modal table th {
-    font-size: 10px !important;
-    font-weight: 750 !important;
-    letter-spacing: 0.35px !important;
-    text-transform: uppercase !important;
-    background: var(--erp-soft, #f7f4ed) !important;
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) th *,
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td *,
+  html body[data-erp] .retail-history-modal table th *,
+  html body[data-erp] .retail-history-modal table td * {
+    white-space: nowrap !important;
+    word-break: normal !important;
+    overflow-wrap: normal !important;
   }
 
   html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td:before,
@@ -588,17 +586,17 @@ html body[data-erp] #rpDocumentForm .rp-detail-field > span {
   html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td small {
     display: inline !important;
     margin: 0 0 0 5px !important;
-    font-size: 10.5px !important;
+    font-size: 11px !important;
     white-space: nowrap !important;
   }
 
   html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td .pill,
-  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td .rv-status {
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td .rv-status,
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td .rco-badge {
     display: inline-flex !important;
     align-items: center !important;
     padding: 2px 7px !important;
     margin: 0 !important;
-    font-size: 10.5px !important;
     line-height: 1.2 !important;
     white-space: nowrap !important;
   }
@@ -619,11 +617,11 @@ html body[data-erp] #rpDocumentForm .rp-detail-field > span {
     justify-content: center !important;
     width: auto !important;
     min-width: 0 !important;
-    min-height: 27px !important;
-    height: 27px !important;
+    min-height: 28px !important;
+    height: 28px !important;
     padding: 2px 8px !important;
-    margin: 0 2px 0 0 !important;
-    font-size: 11px !important;
+    margin: 0 3px 0 0 !important;
+    font-size: 11.5px !important;
     border-radius: 7px !important;
     white-space: nowrap !important;
     vertical-align: middle !important;
@@ -635,6 +633,91 @@ html body[data-erp] #rpDocumentForm .rp-detail-field > span {
     min-height: 16px !important;
     margin: 0 !important;
     vertical-align: middle !important;
+  }
+
+  /* Global Numeric No-Wrap Lock across Estimation, Quotation, Sales, Stock, Opening Balance & Reports (NEVER split numbers across 2 lines!) */
+  html body[data-erp] :is(
+    .card b,
+    .erp-metric > b,
+    .rv-stat b,
+    .rv-stat span,
+    .rga-kpi b,
+    .chit-detail-metric strong,
+    .rp-metrics b,
+    .rc-totals b,
+    .rc-totals strong,
+    .rc-v2c-totals b,
+    .rc-v2c-net-amt,
+    .rc-2box-v,
+    .rc-bal-item b,
+    .rc-q-ratetax,
+    .rc-q-lineamount,
+    .v2-ledger-stats b,
+    .v2-party-gold-card b,
+    .v2-party-amount-card b,
+    .v2-party-closing b,
+    .tag-report-totals span,
+    .rv-lot-totals span,
+    .rv-lot-totals b
+  ) {
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+  }
+}
+
+@media screen and (min-width: 761px) {
+  /* Tablet & Desktop Estimation Table: comfortable single-line numeric columns with smooth scroll (zero clipped/wrapped amounts!) */
+  html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table {
+    min-width: 1080px !important;
+  }
+  html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable col.rc-col-rate { width: 88px !important; }
+  html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable col.rc-col-tax { width: 92px !important; }
+  html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable col.rc-col-amt { width: 114px !important; }
+  html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table th,
+  html body[data-erp] #rcEstimateForm.rc-est-v2c #rcQuoteTable.rc-quote-table td {
+    white-space: nowrap !important;
+  }
+}
+
+@media screen and (max-width: 760px) {
+  html body[data-erp] #rpDocumentForm .rp-detail-field > span {
+    font-size: 11.5px !important;
+    white-space: normal !important;
+  }
+
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) th,
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td,
+  html body[data-erp] .retail-history-modal table th,
+  html body[data-erp] .retail-history-modal table td {
+    padding: 6px 8px !important;
+    font-size: 11.5px !important;
+  }
+
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) th,
+  html body[data-erp] .retail-history-modal table th {
+    font-size: 10px !important;
+    font-weight: 750 !important;
+    letter-spacing: 0.35px !important;
+    text-transform: uppercase !important;
+    background: var(--erp-soft, #f7f4ed) !important;
+  }
+
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td small {
+    font-size: 10.5px !important;
+  }
+
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td .pill,
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td .rv-status,
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td .rco-badge {
+    font-size: 10.5px !important;
+  }
+
+  html body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) td button:not(.gl-icon-act),
+  html body[data-erp] .retail-history-modal table td button:not(.gl-icon-act) {
+    min-height: 27px !important;
+    height: 27px !important;
+    font-size: 11px !important;
   }
 
   html[data-theme="dark"] body[data-erp] #app table:not(#rcQuoteTable):not(#rbItemsTable):not(.rc-multitag-table):not(.rc-og-items-table) th {

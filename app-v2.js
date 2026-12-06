@@ -278,18 +278,18 @@ window.ledgerPage=function(type){
     closing+=row.amount;
     if(money){
       if(row.type==='Sale'){
-        const purchase=v2SalePurchase(row),billPending=v2BillPending(row),old=row.exchangeAmount?fmt(v2OldGoldWeight(row))+' g · '+v2Money(row.exchangeAmount)+'<br><small>'+v2OldGoldDetails(row)+'</small>':'—';
+        const purchase=v2SalePurchase(row),billPending=v2BillPending(row),old=row.exchangeAmount?fmt(v2OldGoldWeight(row))+' g · '+v2Money(row.exchangeAmount)+' <small>('+v2OldGoldDetails(row)+')</small>':'—';
         let method='—';
         if(row.collections?.length){
-          method=row.collections.map(c=>esc(c.method)+': '+v2Money(c.amount)+(c.reference?' ('+esc(c.reference)+')':'')).join('<br>');
+          method=row.collections.map(c=>esc(c.method)+': '+v2Money(c.amount)+(c.reference?' ('+esc(c.reference)+')':'')).join(' · ');
         } else if(saleCollectionValue(row)){
           method=esc(row.collectedMethod||'Cash')+(row.collectedReference?' · '+esc(row.collectedReference):'');
         }
         let itemsPurchased='';
         if(row.invoiceItems?.length){
-          itemsPurchased=row.invoiceItems.map(i=>'<b>'+esc(i.product||'Item')+'</b> ('+fmt(i.netWeight||i.grossWeight)+'g, '+(i.purity||22)+(n(i.purity)>24?'%':'K')+')').join('<br>');
+          itemsPurchased=row.invoiceItems.map(i=>'<b>'+esc(i.product||'Item')+'</b> ('+fmt(i.netWeight||i.grossWeight)+'g, '+(i.purity||22)+(n(i.purity)>24?'%':'K')+')').join(', ');
         } else {
-          itemsPurchased='<b>'+esc(row.product||'Jewellery')+'</b><br><small>'+esc(v2RetailPurityText(row))+' · '+esc(row.wastageLabel||n(row.wastage)+'%')+' wastage</small>';
+          itemsPurchased='<b>'+esc(row.product||'Jewellery')+'</b> <small>· '+esc(v2RetailPurityText(row))+' · '+esc(row.wastageLabel||n(row.wastage)+'%')+' wastage</small>';
         }
         const billGross = row.invoiceItems?.length ? row.invoiceItems.reduce((s,i)=>s+n(i.grossWeight),0) : n(row.weight);
         const billNet = row.invoiceItems?.length ? row.invoiceItems.reduce((s,i)=>s+n(i.netWeight),0) : n(row.weight);
@@ -327,7 +327,7 @@ window.ledgerPage=function(type){
       ];
     }
     const sale=row.type==='Sale',grossPay=!sale&&row.kind!=='Cash'?fmt(row.weight)+' g':!sale?'₹ '+n(row.amount).toFixed(2):'—',purity=sale?n(row.purity).toFixed(2)+'%':row.kind==='Cash'?'24K ₹ '+n(row.rate).toFixed(2)+'/g':n(row.purity).toFixed(2)+'%',payCredit=sale?'—':fmt(-row.amount)+' g';
-    return [whenShow(row),esc(row.documentNo||(sale?'Sale':'Voucher')),sale?'<span class="pill">Sale</span>':'<span class="pill">Payment</span>',esc(sale?row.product:row.kind)+(sale?'<br><small>'+n(row.wastage)+'% wastage</small>':''),sale?fmt(row.weight)+' g':'—',purity,sale?n(row.wastage).toFixed(2)+'%':'—',sale?fmt(row.amount)+' g':'—',grossPay,sale?'—':(row.kind==='Cash'?'₹ '+n(row.rate).toFixed(2)+'/g':n(row.purity).toFixed(2)+'%'),payCredit,'<b>'+fmt(closing)+' g</b>'];
+    return [whenShow(row),esc(row.documentNo||(sale?'Sale':'Voucher')),sale?'<span class="pill">Sale</span>':'<span class="pill">Payment</span>',esc(sale?row.product:row.kind)+(sale?' <small>· '+n(row.wastage)+'% wastage</small>':''),sale?fmt(row.weight)+' g':'—',purity,sale?n(row.wastage).toFixed(2)+'%':'—',sale?fmt(row.amount)+' g':'—',grossPay,sale?'—':(row.kind==='Cash'?'₹ '+n(row.rate).toFixed(2)+'/g':n(row.purity).toFixed(2)+'%'),payCredit,'<b>'+fmt(closing)+' g</b>'];
   });
   const actions='<div class="v2-ledger-actions"><button type="button" onclick="viewLedgerPdf(\''+type+'\')">📄 View PDF / Print</button><button type="button" class="primary" onclick="shareLedgerWhatsApp(\''+type+'\')">📲 Share via WhatsApp</button></div>';
   const openingLabel=money?v2Money(opening):fmt(opening)+' g',closingLabel=money?v2Money(summaryClosing):fmt(summaryClosing)+' g';

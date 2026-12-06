@@ -3783,25 +3783,18 @@ window.rcPrintTagBatch=async function(items){
       say('🔒 Tag printing is locked exclusively to "' + lockName + '" (Bluetooth).\n' + (res?.error || 'Turn on / connect this printer in Settings -> Format Designer.'), { forceModal:true, tone:'danger', title:'Locked Tag Printer Offline' });
       return;
     }
-    if(lockCh === 'usb'){
+    if(lockCh === 'usb' || lockCh === 'lan' || lockCh === 'wifi'){
       try{
         const rows = typeof dp?.groupItemsIntoLabelRows==='function' ? dp.groupItemsIntoLabelRows(items, tagCfg) : items.map(x=>[x]);
-        for(let rIdx=0; rIdx<rows.length; rIdx++){
-          const rendered = dp.renderTagRowCanvas(rows[rIdx], tagCfg, false);
-          const imageDataUrl = rendered.canvas.toDataURL('image/png');
-          const r = await fetch('http://127.0.0.1:17655/print', {
-            method:'POST',
-            headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({ printer: lockName, channel: 'usb', isLabel: true, forceReprint: true, imageDataUrl, widthMm: rendered.totalWMm, heightMm: rendered.totalHMm, docName: 'Goldleaf Tag Row ' + (rIdx + 1) })
-          });
-          const j = await r.json().catch(()=>({}));
-          if(!r.ok || j.ok === false) throw new Error(j.error || ('USB Printer "' + lockName + '" did not accept print job.'));
-        }
-        try{if(typeof window.glRecordActivity==='function')window.glRecordActivity('Tag Printed (Locked USB)', items.length + ' tag(s) -> ' + lockName);}catch(_){}
-        say('✓ Printed ' + items.length + ' tag(s) strictly on locked printer "' + lockName + '".', { category:'print' });
+        const res = typeof dp?.printTagRowsChannel === 'function'
+          ? await dp.printTagRowsChannel(rows, tagCfg, { channel: lockCh, printerName: lockName, allowCloud: true })
+          : { ok: false, error: 'Print engine not ready.' };
+        if(!res || !res.ok) throw new Error(res?.error || ('Printer "' + lockName + '" did not accept print job.'));
+        try{if(typeof window.glRecordActivity==='function')window.glRecordActivity('Tag Printed (' + (res.mode || lockCh.toUpperCase()) + ')', items.length + ' tag(s) -> ' + lockName);}catch(_){}
+        say('✓ Printed ' + items.length + ' tag(s) via ' + (res.mode || lockCh.toUpperCase()) + ' on "' + lockName + '".', { category:'print' });
         return;
       }catch(e){
-        say('🔒 Tag printing is locked exclusively to USB printer "' + lockName + '".\n' + (e?.message || 'Ensure printer & Goldleaf Helper are online.'), { forceModal:true, tone:'danger', title:'Locked USB Tag Printer Offline' });
+        say('🔒 Tag printing is locked exclusively to "' + lockName + '" (' + lockCh.toUpperCase() + ').\n' + (e?.message || 'Ensure printer & Goldleaf Helper are online.'), { forceModal:true, tone:'danger', title:'Locked Tag Printer Offline' });
         return;
       }
     }
@@ -3813,6 +3806,18 @@ window.rcPrintTagBatch=async function(items){
     if(res&&res.ok)return;
     say(res?.error||'Bluetooth tag print failed. Check your printer in Settings -> Printer -> Bluetooth or open Tag Label Designer to verify protocol.',{forceModal:true,tone:'danger',title:'Bluetooth Tag Print'});
     return;
+  }
+  const routeCh = String(tagRoute?.channel || '').toLowerCase();
+  if((routeCh === 'usb' || routeCh === 'lan' || routeCh === 'wifi') && typeof dp?.printTagRowsChannel === 'function'){
+    try{
+      const rows = typeof dp?.groupItemsIntoLabelRows==='function' ? dp.groupItemsIntoLabelRows(items, tagCfg) : items.map(x=>[x]);
+      const res = await dp.printTagRowsChannel(rows, tagCfg, { channel: routeCh, printerName: tagRoute?.printerName || '', allowCloud: true });
+      if(res && res.ok){
+        try{if(typeof window.glRecordActivity==='function')window.glRecordActivity('Tag Printed (' + res.mode + ')', items.length + ' tag(s) -> ' + (res.printer || routeCh.toUpperCase()));}catch(_){}
+        say('✓ Printed ' + items.length + ' tag(s) via ' + res.mode + ' (' + (res.printer || routeCh.toUpperCase()) + ').', { category:'print' });
+        return;
+      }
+    }catch(_){}
   }
   const cols=Math.max(1,Math.min(3,Number(tagCfg.columns)||1));
   const colGap=cols>1?Math.max(0,Math.min(10,Number(tagCfg.columnGapMm??2)||0)):0;
@@ -4116,7 +4121,7 @@ function rcChitView(){
     esc(r.schemeName||r.chitNumber||'—')+(r.metal?' · '+esc(r.metal):''),
     '<b>'+rateMoney(r.amount)+'</b>',
     n(r.estimatedWeight)>0?fmt(r.estimatedWeight)+' g':'—',
-    esc(r.utrReference||r.nomineeName||'—')+(r.notes?'<br><small class="muted">'+esc(r.notes)+'</small>':''),
+    esc(r.utrReference||r.nomineeName||'—')+(r.notes?' <small class="muted">· '+esc(r.notes)+'</small>':''),
     '<span class="pill">'+esc(r.status||'Pending')+'</span>',
     r.status==='Pending'
       ?'<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act primary" title="Approve &amp; Post" aria-label="Approve and Post" onclick="rcDecideAppRequest(\''+esc(r.id)+'\',\'Approved\')">✓</button><button type="button" class="gl-icon-act danger" title="Reject Request" aria-label="Reject Request" onclick="rcDecideAppRequest(\''+esc(r.id)+'\',\'Rejected\')">✕</button></div>'
@@ -4143,7 +4148,7 @@ function rcChitView(){
  const actions=id=>'<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act" title="Edit" aria-label="Edit" onclick="rcEditChit(\''+esc(id)+'\')">✏️</button><button type="button" class="gl-icon-act danger" title="Delete" aria-label="Delete" onclick="rcDeleteChitDoc(\''+esc(id)+'\',\''+esc(rcChitTab.toLowerCase())+'\')">🗑️</button></div>';
  const mappingActions=r=>'<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act primary" onclick="rcChitCollectDue(\''+esc(r.id)+'\')" title="Collect Due" aria-label="Collect Due">💰</button><button type="button" class="gl-icon-act" title="Edit Passbook" aria-label="Edit Passbook" onclick="rcEditChit(\''+esc(r.id)+'\')">✏️</button><button type="button" class="gl-icon-act" onclick="rcPrintChitPassbook(\''+esc(r.id)+'\')" title="Print Passbook Statement" aria-label="Print Passbook Statement">📒</button><button type="button" class="gl-icon-act wa" onclick="rcShareChitWhatsApp(\''+esc(r.id)+'\')" title="Send WhatsApp Update" aria-label="Send WhatsApp Update">💬</button><button type="button" class="gl-icon-act rc-btn-settle" onclick="rcOpenSettleChit(\''+esc(r.id)+'\')" title="'+((r.status||'Active')==='Closed'?'Closed / View Settlement':'Settle &amp; Close Chit')+'" aria-label="Settle and Close Chit">'+((r.status||'Active')==='Closed'?'🔒':'✅')+'</button><button type="button" class="gl-icon-act danger" title="Delete Passbook" aria-label="Delete Passbook" onclick="rcDeleteChitDoc(\''+esc(r.id)+'\',\'passbook\')">🗑️</button></div>';
  const filteredAll=rcChitTab==='Mapping'&&rcChitStatusFilter!=='All'?all.filter(r=>(r.status||'Active')===rcChitStatusFilter):all;
- const rows=filteredAll.filter(r=>rcChitTab!=='Entry').map(r=>rcChitTab==='Group'?[esc(r.orderPosition||'—'),esc(r.name),esc(r.groupCode||'—'),esc([r.startDate,r.endDate].filter(Boolean).join(' – ')||'—'),esc(r.memberLimit||'—'),esc(r.status||'Active'),actions(r.id)]:rcChitTab==='Type'?[esc(r.name),esc(r.scheme||'Fixed'),esc(r.frequency),esc(r.mode||'Cash / Metal'),rateMoney(r.installmentAmount),esc(r.installments||'—'),esc((r.bonusType&&r.bonusType!=='None'?r.bonusType+' ':'')+(r.benefitPercent||r.bonusValue||0)+'%'+(r.wastageBenefitPercent?' · VA: '+r.wastageBenefitPercent+'%':'')+(r.noMakingChargeOnChit?' · Free MC':(r.mcBenefitRate?' · MC -₹'+r.mcBenefitRate+'/g':''))),actions(r.id)]:(()=>{let t=types.find(z=>z.id===r.typeId),s=rcChitSummary(r.id),totTarget=n(r.targetAmount)>0?n(r.targetAmount):n(r.installmentAmount||t?.installmentAmount||0)*n(r.totalDues||t?.installments||0);return [esc(r.chitNumber),esc(accountName(r.customerId,'customer')),esc(groups.find(g=>g.id===r.groupId)?.name||'—'),esc(t?.name||'—'),rateMoney(r.installmentAmount||t?.installmentAmount||0),rateMoney(s?.paid||0)+' / '+rateMoney(totTarget)+(s?.metalWeight>0?'<br><small style="color:#15803d;font-weight:700">'+fmt(s.metalWeight)+' g · Avg '+rateMoney(s.avgRate)+'/g</small>':''),esc(r.nomineeName?'Nom: '+r.nomineeName:r.pan?'PAN: '+r.pan:'—'),esc(r.status||'Active'),mappingActions(r)]})());
+ const rows=filteredAll.filter(r=>rcChitTab!=='Entry').map(r=>rcChitTab==='Group'?[esc(r.orderPosition||'—'),esc(r.name),esc(r.groupCode||'—'),esc([r.startDate,r.endDate].filter(Boolean).join(' – ')||'—'),esc(r.memberLimit||'—'),esc(r.status||'Active'),actions(r.id)]:rcChitTab==='Type'?[esc(r.name),esc(r.scheme||'Fixed'),esc(r.frequency),esc(r.mode||'Cash / Metal'),rateMoney(r.installmentAmount),esc(r.installments||'—'),esc((r.bonusType&&r.bonusType!=='None'?r.bonusType+' ':'')+(r.benefitPercent||r.bonusValue||0)+'%'+(r.wastageBenefitPercent?' · VA: '+r.wastageBenefitPercent+'%':'')+(r.noMakingChargeOnChit?' · Free MC':(r.mcBenefitRate?' · MC -₹'+r.mcBenefitRate+'/g':''))),actions(r.id)]:(()=>{let t=types.find(z=>z.id===r.typeId),s=rcChitSummary(r.id),totTarget=n(r.targetAmount)>0?n(r.targetAmount):n(r.installmentAmount||t?.installmentAmount||0)*n(r.totalDues||t?.installments||0);return [esc(r.chitNumber),esc(accountName(r.customerId,'customer')),esc(groups.find(g=>g.id===r.groupId)?.name||'—'),esc(t?.name||'—'),rateMoney(r.installmentAmount||t?.installmentAmount||0),rateMoney(s?.paid||0)+' / '+rateMoney(totTarget)+(s?.metalWeight>0?' <small style="color:#15803d;font-weight:700">· '+fmt(s.metalWeight)+' g @ '+rateMoney(s.avgRate)+'/g</small>':''),esc(r.nomineeName?'Nom: '+r.nomineeName:r.pan?'PAN: '+r.pan:'—'),esc(r.status||'Active'),mappingActions(r)]})());
  const entryRows=entries.sort(whenCmp).map(p=>{let m=maps.find(z=>z.id===p.mappingId);return [esc(whenShow(p)),esc(accountName(p.customerId,'customer')),esc(m?.chitNumber||'—'),esc(p.entryType||'Instalment'),p.installmentNo,rateMoney(p.amount),p.goldRate?rateMoney(p.goldRate):'—',fmt(p.metalWeight||0)+' g',esc(p.method||'—'),esc([p.drawerLedger,p.reference].filter(Boolean).join(' · ')||'—'),'<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act" title="Edit Entry" aria-label="Edit Entry" onclick="rcEditChit(\''+esc(p.id)+'\')">✏️</button><button type="button" class="gl-icon-act" title="Print Receipt" aria-label="Print Receipt" onclick="rcPrintChit(\''+esc(p.id)+'\')">🧾</button><button type="button" class="gl-icon-act wa" onclick="rcShareChitEntryWhatsApp(\''+esc(p.id)+'\')" title="WhatsApp Receipt" aria-label="WhatsApp Receipt">💬</button><button type="button" class="gl-icon-act danger" title="Delete Entry" aria-label="Delete Entry" onclick="rcDeleteChitDoc(\''+esc(p.id)+'\',\'entry\')">🗑️</button></div>']});
  const body=rcChitTab==='Entry'?entryForm:'<form class="rc-form rc-chit-definition-form rc-chit-'+rcChitTab.toLowerCase()+'-form" onsubmit="rcSaveChitDefinition(event)"><input type="hidden" name="id" value="'+esc(x?.id||'')+'">'+form+'<button class="primary">'+(x?'Save changes':'Save '+rcChitTab.toLowerCase())+'</button></form>';
  const payableEntries=entries.filter(p=>p.entryType!=='Closure');

@@ -1433,7 +1433,8 @@ function Print-Receipt($Payload){
   $script:LastPrintHash = $hash
   $script:LastPrintAt = [DateTime]::UtcNow
 
-  # Route 1: Direct LAN TCP/9100 Printing (100% Byte-Identical to USB Citizen Driver when driver is installed, else Native ESC * 33!)
+  # Route 1: Direct LAN / Wi-Fi TCP/9100 Printing (Exact Label Raw Protocol OR Citizen Driver OR Native ESC * 33!)
+  $isLabel = [bool]$Payload.isLabel
   if ($preHealth.isLan -and $preHealth.lanIp) {
     $targetIp = [string]$preHealth.lanIp
     $targetPort = if ($preHealth.lanPort) { [int]$preHealth.lanPort } else { 9100 }
@@ -1441,7 +1442,18 @@ function Print-Receipt($Payload){
     $usedCitizenDriver = $false
     $driverErr = ''
     $sentLen = 0
-    if (($widthMm -ne 58) -and ($driverProfile -ne 'universal-thermal')) {
+    if ($isLabel -and (-not [string]::IsNullOrWhiteSpace([string]$Payload.rawBase64))) {
+      $lblBytes = [Convert]::FromBase64String([string]$Payload.rawBase64)
+      [GoldleafLanPrinter]::SendRaw($targetIp, $targetPort, $lblBytes)
+      $sentLen = $lblBytes.Length
+      $lanMode = "Direct LAN Label Raw (${targetIp}:${targetPort})"
+      return @{
+        ok=$true; printer=$printer; width="$($Payload.widthMm)mm"; height="$($Payload.heightMm)mm";
+        mode=$lanMode; connectionType='LAN / Wi-Fi'; port="${targetIp}:${targetPort}";
+        offline=$false; jobCount=0; warning=''
+      }
+    }
+    if ((-not $isLabel) -and ($widthMm -ne 58) -and ($driverProfile -ne 'universal-thermal')) {
       $citDrv = @([System.Drawing.Printing.PrinterSettings]::InstalledPrinters) | Where-Object { $_ -match 'CITIZEN|CT-D150' } | Select-Object -First 1
       if ($citDrv -and (Test-CitizenForm $citDrv)) {
         try {
