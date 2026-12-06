@@ -41,10 +41,10 @@ html body.rc-active,html body.rc-active .layout,html body.rc-active .main{height
   body.goldleaf-tag-printing>*:not(#rcTagPrintSheet),
   body:not(.goldleaf-pdf-printing)>*:not(#rcTagPrintSheet):has(#rcTagPrintSheet){display:none!important}
   body.goldleaf-tag-printing,
-  body:has(#rcTagPrintSheet){height:auto!important;overflow:visible!important;background:#fff!important}
-  @page{margin:4mm}
-  #rcTagPrintSheet{display:grid!important;grid-template-columns:repeat(3,1fr);gap:4mm;padding:3mm;background:#fff!important;width:100%!important;box-sizing:border-box!important}
-  .rc-tag-print-item{box-sizing:border-box!important;page-break-inside:avoid!important;break-inside:avoid!important;display:flex!important;flex-direction:column!important;justify-content:space-between!important;min-height:28mm!important;padding:2.5mm 3mm!important;border:1px solid #000!important;border-radius:4px!important;background:#fff!important;color:#000!important;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  body:has(#rcTagPrintSheet){height:auto!important;margin:0!important;padding:0!important;overflow:visible!important;background:#fff!important}
+  #rcTagPrintSheet{display:block!important;margin:0!important;padding:0!important;background:#fff!important;width:auto!important;box-sizing:border-box!important}
+  #rcTagPrintSheet.rc-tag-legacy-grid{display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:4mm!important;padding:3mm!important;width:100%!important}
+  #rcTagPrintSheet.rc-tag-legacy-grid .rc-tag-print-item{box-sizing:border-box!important;page-break-inside:avoid!important;break-inside:avoid!important;display:flex!important;flex-direction:column!important;justify-content:space-between!important;min-height:28mm!important;padding:2.5mm 3mm!important;border:1px solid #000!important;border-radius:4px!important;background:#fff!important;color:#000!important;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
   .rc-tag-print-head{display:flex!important;justify-content:space-between!important;align-items:center!important;padding-bottom:1.5mm!important;border-bottom:0.5px solid #000!important;font-size:7pt!important;font-weight:800!important;letter-spacing:.5px!important;text-transform:uppercase!important}
   .rc-tag-brand{color:#000!important}
   .rc-tag-code-text{font-family:monospace!important;font-weight:800!important;font-size:8pt!important;color:#000!important}

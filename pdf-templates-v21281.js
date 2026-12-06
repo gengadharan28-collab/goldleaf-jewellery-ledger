@@ -2093,8 +2093,17 @@ window.glTagDesignerSelectEl = function (id) {
 };
 window.glTagDesignerToggleMultiChip = function (id, ev) {
   const d = window._glTagDesignerDraft || {};
+  const meta = window._glTagInteractiveMeta || {};
   if (!d.freeLayout) window.glTagDesignerToggleFreeMode(document.getElementById('glTdFreeToggleBtn'));
   const cur = window.glTagDesignerGetSelectedIds();
+  // On the very first chip click (when only default placeholder 'shopName' was pre-selected automatically), start clean with ONLY the clicked chip!
+  if (!meta._userSelectedAny && cur.length === 1 && cur[0] !== id) {
+    meta._userSelectedAny = true;
+    window.glTagDesignerSetSelectedIds([id]);
+    window.glTagDesignerRenderPreview();
+    return;
+  }
+  meta._userSelectedAny = true;
   if (ev && (ev.shiftKey || ev.ctrlKey || ev.metaKey)) {
     const next = cur.includes(id) ? (cur.length > 1 ? cur.filter(x => x !== id) : cur) : [...cur, id];
     window.glTagDesignerSetSelectedIds(next);
@@ -2290,11 +2299,18 @@ window.glTagDesignerAutoAlignNeat = function (alignMode) {
 };
 window.glTagDesignerScaleEl = function (delta) {
   const ids = window.glTagDesignerGetSelectedIds();
+  if (!ids.length) return;
   window.glTagDesignerPushHistory();
+  // Unified multi-select scaling: compute next target % from primary selected element so ALL selected fields move & scale TOGETHER cleanly!
+  const primary = window.glTagDesignerEnsureElEntry(ids[0]);
+  const nextPct = Math.max(50, Math.min(220, (Number(primary.size) || 100) + delta));
   ids.forEach(id => {
     const entry = window.glTagDesignerEnsureElEntry(id);
-    entry.size = Math.max(50, Math.min(220, (Number(entry.size) || 100) + delta));
+    entry.size = nextPct;
   });
+  const vl = document.getElementById('glTdElSizeVal'); if (vl) vl.textContent = nextPct + '%';
+  const nm = document.getElementById('glTdElSizeNum'); if (nm && document.activeElement !== nm) nm.value = nextPct;
+  const sl = document.getElementById('glTdElSizeSlider'); if (sl && document.activeElement !== sl) sl.value = nextPct;
   window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerToggleElBold = function () {

@@ -1,13 +1,15 @@
 {
-  "version": "2.38.52",
-  "build": "goldleaf-shell-v2603",
+  "version": "2.38.53",
+  "build": "goldleaf-shell-v2604",
   "releasedAt": "2026-12-06",
   "apkVersionCode": 8,
   "apkVersion": "2.38.44",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
-  "title": "Fix Multi-Select Field Resizing (GW, NW & Tag Code) + Fit 100% (1mm) & Direct QR Size Bar",
+  "title": "Zero Top/Bottom Margin in Tag Print Preview + Unified Multi-Select & Free-Mode Font Scaling",
   "highlights": [
+    "Eliminated Top & Bottom Blank White Space in Tag Print Preview: Removed legacy @page 4mm margin, 3-column print grid, 3mm padding, and min-height:28mm override on #rcTagPrintSheet so Browser Print Preview renders exact edge-to-edge pageW×pageH mm matching Tag Format Designer 1:1.",
+    "Unified Multi-Select & Free-Mode Font Scaling: Clicking a field chip starts cleanly without unrequested default Shop Name selection; A+/A- scales all selected fields together in sync; and Style tab Header (%)/Body (%) sliders now scale text live in both Auto Mode and Free Drag Mode.",
     "Fixed Multi-Select & Single Field Size Scaling (Gross Weight, Net Weight, Tag Code & all text fields) in Tag Label Designer: Enlarging right-edge fields (like Tag Code) now smoothly expands leftward and enlarging width-bound fields (like GW / NW beside QR on compact 58mm 2-Up tags) preserves the full requested font height cleanly instead of getting clamped back down to 100%.",
     "1-Click 'Fit 100% (1mm)' Tag Layout: Fills the entire tag end-to-end leaving exact 1mm margin on all 4 sides and auto-fits 1:1 cleanly inside the physical thermal print head (48mm/384-dot on 58mm rolls, 72mm on 80mm, 104mm on 104mm) with zero vertical shrinking — preserving full physical sticker height so Display Preview and Printed Sticker match 100%.",
     "Direct 'QR Size' Slider & −/+ Buttons (50%–180% / up to 220% in Free Drag) right below Live Preview: Removed the hidden 100% clamp that had blocked enlarging QR codes, eliminated the empty outer padding around QR codes so QR fills 96% of its box crisply and clicking QR/Product highlights ONLY that exact element tightly (no loose outer square), fixed Shop Name vs Tag Code overlap on narrow 2-Up tags, and ensured instant Cloud Sync draft refresh across devices.",

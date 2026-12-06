@@ -3813,11 +3813,12 @@ window.rcPrintTagBatch=async function(items){
   const sheet=document.createElement('div');sheet.id='rcTagPrintSheet';
   // Use exact unified 1:1 row canvas renderer (supporting Single 1-Up & Side-by-Side 2-Up/3-Up + Cloud Fonts/Lines/Zoom!)
   const useRowCanvas=typeof dp?.renderTagRowCanvas==='function'&&typeof dp?.groupItemsIntoLabelRows==='function';
+  if(!useRowCanvas)sheet.className='rc-tag-legacy-grid';
   const rowsToPrint=useRowCanvas?dp.groupItemsIntoLabelRows(items,tagCfg):items.map(x=>[x]);
   const firstRes=useRowCanvas&&rowsToPrint.length?dp.renderTagRowCanvas(rowsToPrint[0],tagCfg,false):null;
   const pageW=firstRes?firstRes.totalWMm:rowW;
   const pageH=firstRes?firstRes.totalHMm:tagH;
-  sheet.innerHTML='<style>@media print{@page{size:'+pageW+'mm '+pageH+'mm;margin:0}html,body{margin:0!important;padding:0!important}body.goldleaf-tag-printing .rc-tag-print-item{width:'+pageW+'mm!important;height:'+pageH+'mm!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important;box-sizing:border-box;page-break-after:always;break-after:page}body.goldleaf-tag-printing .rc-tag-print-item:last-child{page-break-after:auto;break-after:auto}body.goldleaf-tag-printing .rc-tag-print-img{display:block;width:'+pageW+'mm;height:'+pageH+'mm;object-fit:contain}}</style>'
+  sheet.innerHTML='<style>@media print{@page{size:'+pageW+'mm '+pageH+'mm;margin:0!important}html,body{margin:0!important;padding:0!important;width:'+pageW+'mm!important;height:auto!important;background:#fff!important}body.goldleaf-tag-printing #rcTagPrintSheet{display:block!important;width:'+pageW+'mm!important;margin:0!important;padding:0!important;border:0!important;gap:0!important}body.goldleaf-tag-printing .rc-tag-print-item{display:block!important;width:'+pageW+'mm!important;height:'+pageH+'mm!important;min-height:0!important;max-height:'+pageH+'mm!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:hidden!important;box-sizing:border-box!important;page-break-after:always;break-after:page;page-break-inside:avoid;break-inside:avoid}body.goldleaf-tag-printing .rc-tag-print-item:last-child{page-break-after:auto;break-after:auto}body.goldleaf-tag-printing .rc-tag-print-img{display:block!important;width:'+pageW+'mm!important;height:'+pageH+'mm!important;margin:0!important;padding:0!important;object-fit:fill!important}}</style>'
     +(useRowCanvas
       ? rowsToPrint.map((rowItems,rIdx)=>{
           const rendered=rIdx===0&&firstRes?firstRes:dp.renderTagRowCanvas(rowItems,tagCfg,false);

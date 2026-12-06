@@ -1739,7 +1739,8 @@
         const px = Math.round((pos.x / 100) * dotW);
         const py = Math.round((pos.y / 100) * dotH);
         const hasBase = pos.basePx !== undefined && pos.basePx !== null && Number(pos.basePx) > 0;
-        const elScale = hasBase ? ((pos.size || 100) / 100) : (((pos.size || 100) / 100) * scale);
+        const globalTextMult = (el.id === 'shopName' || el.id === 'tagCode') ? headScale : scale;
+        const elScale = ((pos.size || 100) / 100) * (el.kind === 'text' ? globalTextMult : 1);
         const scaleRatio = Math.min(dotW / Math.max(40, pos.refW || dotW), dotH / Math.max(40, pos.refH || dotH));
         if (el.kind === 'qr') {
           const maxQrW = Math.round(dotW * 0.90);
