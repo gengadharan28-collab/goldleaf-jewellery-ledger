@@ -31,6 +31,7 @@
   let muted = false;
   let callTimerId = null;
   let callStartedAt = 0;
+  let maxCallSeconds = 300; // Default 5 min auto-end limit (0 = Manual End)
   let ringToneTimer = null;
   let isDemoPreview = false;
 
@@ -39,9 +40,12 @@
   function getPref() {
     try {
       const r = JSON.parse(localStorage.getItem(PREF_KEY) || '{}') || {};
-      return { allowIncoming: r.allowIncoming !== false };
+      return {
+        allowIncoming: r.allowIncoming !== false,
+        defaultDurationSec: [0, 60, 300, 900, 1800, 3600].includes(Number(r.defaultDurationSec)) ? Number(r.defaultDurationSec) : 300
+      };
     } catch (_) {
-      return { allowIncoming: true };
+      return { allowIncoming: true, defaultDurationSec: 300 };
     }
   }
   function setPref(patch) {
@@ -222,8 +226,16 @@
     callStartedAt = Date.now();
     if (callTimerId) clearInterval(callTimerId);
     callTimerId = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - callStartedAt) / 1000);
       const el = document.getElementById('glVoiceCallTimer');
-      if (el) el.textContent = formatDuration((Date.now() - callStartedAt) / 1000) + (isDemoPreview ? ' · Preview Active' : ' · 2-Way Live');
+      if (el) {
+        const limitTxt = maxCallSeconds > 0 ? (' / ' + formatDuration(maxCallSeconds)) : '';
+        el.textContent = formatDuration(elapsed) + limitTxt + (isDemoPreview ? ' · Preview' : ' · 2-Way Live');
+      }
+      if (maxCallSeconds > 0 && elapsed >= maxCallSeconds) {
+        if (typeof window.say === 'function') window.say('Call duration limit (' + formatDuration(maxCallSeconds) + ') reached — call ended.');
+        endCall();
+      }
     }, 1000);
   }
 
@@ -261,6 +273,7 @@
       currentCallId = msg.callId;
       currentTargetShopId = msg.shopId || activeChannelShopId;
       currentRemoteLabel = msg.callerName || 'Goldleaf Support';
+      maxCallSeconds = [0, 60, 300, 900, 1800, 3600].includes(Number(msg.maxDurationSec)) ? Number(msg.maxDurationSec) : 300;
       pendingOffer = msg.sdp;
       pendingFromPeer = msg.fromPeer;
       callState = 'ringing';
@@ -294,7 +307,7 @@
     }
   }
 
-  async function startCall(shopId, shopLabel) {
+  async function startCall(shopId, shopLabel, durationSecArg) {
     const sid = String(shopId || currentShopId() || '').trim();
     if (!sid) {
       if (typeof window.say === 'function') window.say('Sign in to a shop first to start a live 2-way voice call.');
@@ -308,10 +321,12 @@
       if (typeof window.say === 'function') window.say('A call is already active.');
       return;
     }
+    const durVal = durationSecArg !== undefined ? Number(durationSecArg) : getPref().defaultDurationSec;
+    maxCallSeconds = [0, 60, 300, 900, 1800, 3600].includes(durVal) ? durVal : 300;
     try {
       localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false });
     } catch (err) {
-      if (typeof window.say === 'function') window.say('Microphone permission is required to speak on a live call.');
+      if (typeof window.say === 'function') window.say('Microphone permission is required — tap Allow when prompted (or update to Android APK v7).');
       return;
     }
     currentCallId = 'call-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
@@ -329,6 +344,7 @@
       callId: currentCallId,
       shopId: sid,
       callerName: currentUserLabel(),
+      maxDurationSec: maxCallSeconds,
       sdp: offer
     });
   }
@@ -390,8 +406,10 @@
     }
   }
 
-  function previewConsentFlow() {
+  function previewConsentFlow(durationSecArg) {
     cleanupCall(true);
+    const durVal = durationSecArg !== undefined ? Number(durationSecArg) : getPref().defaultDurationSec;
+    maxCallSeconds = [0, 60, 300, 900, 1800, 3600].includes(durVal) ? durVal : 300;
     currentCallId = 'demo-preview';
     currentRemoteLabel = 'Super Admin Support';
     callState = 'ringing';

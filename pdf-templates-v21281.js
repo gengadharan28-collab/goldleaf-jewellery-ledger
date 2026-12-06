@@ -1499,14 +1499,42 @@ window.glTagDesignerSetRowWidth = function (rowVal) {
   const d = window._glTagDesignerDraft || {};
   const cols = [1, 2, 3].includes(Number(d.columns)) ? Number(d.columns) : 1;
   const gap = cols > 1 ? Number(d.columnGapMm ?? 2) : 0;
+  const prevPortrait = Number(d.heightMm || 25) > Number(d.widthMm || 50) * 1.15;
   const totalW = Math.max(15, Math.min(110, Number(rowVal) || 50));
   d.widthMm = cols > 1
     ? Math.max(12, Math.min(100, Math.round(((totalW - gap * (cols - 1)) / cols) * 10) / 10))
     : Math.max(12, Math.min(100, totalW));
+  const nextPortrait = Number(d.heightMm || 25) > Number(d.widthMm || 50) * 1.15;
+  if (d.freeLayout && prevPortrait !== nextPortrait) {
+    d.freeLayout = false;
+    d.elementLayout = {};
+  }
   d.preset = 'custom';
   d.savedProfileName = '';
   window._glTagDesignerDraft = d;
   const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = 'custom';
+  window.glTagDesignerSyncFieldCheckboxes();
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerSwapWH = function () {
+  const d = window._glTagDesignerDraft || {};
+  const cols = [1, 2, 3].includes(Number(d.columns)) ? Number(d.columns) : 1;
+  const curRowW = window.glTagDesignerGetDisplayRowW(d);
+  const curH = Number(d.heightMm) || 25;
+  d.heightMm = Math.max(10, Math.min(100, curRowW));
+  const gap = cols > 1 ? Number(d.columnGapMm ?? 2) : 0;
+  d.widthMm = cols > 1
+    ? Math.max(12, Math.min(100, Math.round(((curH - gap * (cols - 1)) / cols) * 10) / 10))
+    : Math.max(12, Math.min(100, curH));
+  d.freeLayout = false;
+  d.elementLayout = {};
+  d.preset = 'custom';
+  d.savedProfileName = '';
+  window._glTagDesignerDraft = d;
+  const wEl = document.getElementById('glTdW'); if (wEl) wEl.value = window.glTagDesignerGetDisplayRowW(d);
+  const hEl = document.getElementById('glTdH'); if (hEl) hEl.value = d.heightMm;
+  const pEl = document.getElementById('glTdPreset'); if (pEl) pEl.value = 'custom';
+  window.glTagDesignerSyncFieldCheckboxes();
   window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerNudgeRowW = function (delta) {
@@ -2290,9 +2318,10 @@ window.glTagDesignerRenderPreview = function () {
     if (mr > 0) parts.push('R:' + mr + 'mm');
     rollNote.style.background = fitsRoll ? 'rgba(15,76,50,.08)' : 'rgba(220,38,38,.1)';
     rollNote.style.color = fitsRoll ? '#0f4c32' : '#b91c1c';
-    rollNote.innerHTML = '<span id="glTdRollNoteTxt">📏 ' + parts.join(' + ') + ' = <b>' + res.totalWMm + ' mm</b> / ' + rollW + 'mm Roll '
-      + (fitsRoll ? '✓ Fits' : '⚠ Exceeds Roll!') + '</span>'
-      + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoFitRoll()" style="min-height:24px;padding:2px 8px;font-size:10.8px">⚡ Auto-Fit to ' + rollW + 'mm</button>';
+    rollNote.innerHTML = '<span id="glTdRollNoteTxt">📏 ' + parts.join(' + ') + ' = <b>' + res.totalWMm + '×' + res.totalHMm + ' mm</b> / ' + rollW + 'mm '
+      + (fitsRoll ? '✓' : '⚠') + '</span>'
+      + '<span style="display:inline-flex;gap:3px"><button type="button" class="gl-td-pill" onclick="glTagDesignerSwapWH()" title="Swap Width & Height (Horizontal <-> Vertical)">⇄ Swap W/H</button>'
+      + '<button type="button" class="gl-td-pill" onclick="glTagDesignerAutoFitRoll()">⚡ Auto-Fit</button></span>';
   }
   const elSel = document.getElementById('glTdFreeElSel');
   const activeBoxes = (draft.freeLayout && Array.isArray(metaObj.boxes) && metaObj.boxes.length)
@@ -2397,12 +2426,21 @@ window.glTagDesignerPresetChanged = function (preset) {
 };
 window.glTagDesignerUpdate = function (key, val, markCustom) {
   const d = window._glTagDesignerDraft || {};
+  const prevPortrait = Number(d.heightMm || 25) > Number(d.widthMm || 50) * 1.15;
   if (['widthMm', 'heightMm', 'rollWidthMm', 'marginLeftMm', 'marginRightMm', 'marginTopMm', 'marginBottomMm', 'columns', 'columnGapMm', 'copiesPerTag', 'startColOffset', 'gapMm', 'darkness', 'dpi', 'printSpeed', 'feedDirection', 'rotation', 'offsetXMm', 'offsetYMm', 'fontScale', 'headerFontScale', 'totalFontScale', 'contentScale', 'codeScale', 'lineSpacing'].includes(key)) {
     d[key] = Number(val) || 0;
   } else if (['boldAll', 'italic', 'uppercase', 'topLine', 'bottomLine', 'showCodeDivider', 'rowDividers', 'singleTagFillRow', 'lockToPrinter', 'mirrorPrint'].includes(key)) {
     d[key] = !!val;
   } else {
     d[key] = String(val || '');
+  }
+  if (key === 'widthMm' || key === 'heightMm') {
+    const nextPortrait = Number(d.heightMm || 25) > Number(d.widthMm || 50) * 1.15;
+    if (d.freeLayout && prevPortrait !== nextPortrait) {
+      d.freeLayout = false;
+      d.elementLayout = {};
+      window.glTagDesignerSyncFieldCheckboxes();
+    }
   }
   if (markCustom) {
     d.preset = 'custom';

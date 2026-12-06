@@ -1,9 +1,9 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.41';
-  const CURRENT_BUILD = 'goldleaf-shell-v2591';
+  const CURRENT_VERSION = '2.38.42';
+  const CURRENT_BUILD = 'goldleaf-shell-v2592';
   const CURRENT_DATE = '06 Dec 2026';
-  const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33';
+  const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.42';
 
   function getInstalledApkCode() {
     try {
@@ -31,7 +31,7 @@
     const url = baseUrl.includes('?') ? baseUrl : (baseUrl + '?v=' + encodeURIComponent(updateState.remoteRelease?.apkVersion || CURRENT_VERSION));
     const isAndroidWebView = /GoldleafAPK\/|; wv\)/i.test(navigator.userAgent || '');
     if (typeof window.say === 'function') {
-      window.say('Opening download for Goldleaf Secure Android App v6… Tap the downloaded APK to update in-place.');
+      window.say('Opening download for Goldleaf Secure Android App v7… Tap the downloaded APK to update in-place.');
     }
     if (isAndroidWebView) {
       window.location.href = url;
@@ -59,9 +59,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.41',
+      version: '2.38.42',
       date: '06 Dec 2026',
       tag: 'Current',
+      category: 'Android APK v7 (Mic + Gallery) & Tag Orientation',
+      title: 'Android APK v7 (Microphone + Gallery QR Upload + Runtime Permissions), Call Auto-End Timer & 25x50mm Portrait Auto-Align',
+      notes: [
+        'Released Secure Android APK v7 (versionCode 7): added RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, READ_MEDIA_IMAGES & READ_EXTERNAL_STORAGE permissions, runtime WebChromeClient.onPermissionRequest audio/camera prompt, and native Gallery onShowFileChooser for QR photo uploads.',
+        'Enabled microphone=(self) in index.html Permissions-Policy so 2-Way Consented Support Voice Calls work seamlessly across Web & Android APK, with a configurable Call Auto-End Duration Timer (1m / 5m / 15m / 30m / 1h / Manual).',
+        'Added automatic Landscape <-> Portrait layout realignment + 1-click Swap W/H button in Tag Designer so switching to vertical 25x50mm tags aligns cleanly every time.'
+      ]
+    },
+    {
+      version: '2.38.41',
+      date: '06 Dec 2026',
+      tag: 'Released',
       category: '1-Click Direct Update & Tag Studio Polish',
       title: '1-Click Direct Header Update + Zero-Overflow Tag Studio Inspector + Zero Console Errors on Scanner',
       notes: [

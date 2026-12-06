@@ -27,12 +27,15 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.biometric.BiometricManager;
@@ -58,8 +61,12 @@ public class MainActivity extends AppCompatActivity {
     private static final String GOLDLEAF_URL = "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/index.html";
     private static final int REQ_PERMS = 101;
     private static final int REQ_BT_PERMS = 102;
+    private static final int REQ_WEB_PERM = 103;
     private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private WebView webView;
+    private PermissionRequest pendingWebPermissionRequest;
+    private ValueCallback<Uri[]> pendingFilePathCallback;
+    private ActivityResultLauncher<Intent> fileChooserLauncher;
     private View blackoutShield;
     private DisplayManager displayManager;
     private DisplayManager.DisplayListener displayListener;
@@ -80,6 +87,29 @@ public class MainActivity extends AppCompatActivity {
         // Works across Samsung One UI, Xiaomi HyperOS/MIUI, Vivo/iQOO, Oppo/Realme/OnePlus, Motorola, Pixel, Nothing
         applyNativeSecureFlags(true);
         super.onCreate(savedInstanceState);
+
+        fileChooserLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                ValueCallback<Uri[]> cb = pendingFilePathCallback;
+                pendingFilePathCallback = null;
+                if (cb == null) return;
+                Uri[] uris = null;
+                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                    Intent data = result.getData();
+                    if (data.getClipData() != null) {
+                        int count = data.getClipData().getItemCount();
+                        uris = new Uri[count];
+                        for (int i = 0; i < count; i++) {
+                            uris[i] = data.getClipData().getItemAt(i).getUri();
+                        }
+                    } else if (data.getData() != null) {
+                        uris = new Uri[]{ data.getData() };
+                    }
+                }
+                cb.onReceiveValue(uris);
+            }
+        );
 
         // Disable Chrome remote WebView DevTools inspection
         WebView.setWebContentsDebuggingEnabled(false);
@@ -132,7 +162,7 @@ public class MainActivity extends AppCompatActivity {
         s.setAllowContentAccess(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " GoldleafAPK/6");
+        s.setUserAgentString(s.getUserAgentString() + " GoldleafAPK/7");
         webView.addJavascriptInterface(new BiometricBridge(), "GoldleafBiometric");
         webView.addJavascriptInterface(new SecurityBridge(), "GoldleafSecurity");
         webView.addJavascriptInterface(new BluetoothBridge(), "GoldleafBluetooth");
@@ -160,7 +190,58 @@ public class MainActivity extends AppCompatActivity {
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
-                runOnUiThread(() -> request.grant(request.getResources()));
+                runOnUiThread(() -> {
+                    String[] res = request.getResources();
+                    List<String> needed = new ArrayList<>();
+                    if (res != null) {
+                        for (String r : res) {
+                            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)
+                                && ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                                needed.add(Manifest.permission.RECORD_AUDIO);
+                            }
+                            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)
+                                && ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                                needed.add(Manifest.permission.CAMERA);
+                            }
+                        }
+                    }
+                    if (needed.isEmpty()) {
+                        request.grant(res);
+                    } else {
+                        if (pendingWebPermissionRequest != null) {
+                            try { pendingWebPermissionRequest.deny(); } catch (Exception ignored) {}
+                        }
+                        pendingWebPermissionRequest = request;
+                        ActivityCompat.requestPermissions(MainActivity.this, needed.toArray(new String[0]), REQ_WEB_PERM);
+                    }
+                });
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
+                if (pendingFilePathCallback != null) {
+                    try { pendingFilePathCallback.onReceiveValue(null); } catch (Exception ignored) {}
+                    pendingFilePathCallback = null;
+                }
+                pendingFilePathCallback = filePathCallback;
+                try {
+                    String[] accepts = fileChooserParams != null ? fileChooserParams.getAcceptTypes() : null;
+                    String mime = "*/*";
+                    if (accepts != null && accepts.length > 0 && accepts[0] != null && !accepts[0].trim().isEmpty()) {
+                        mime = accepts[0].trim();
+                    }
+                    Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+                    pick.addCategory(Intent.CATEGORY_OPENABLE);
+                    pick.setType(mime);
+                    if (fileChooserParams != null && fileChooserParams.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) {
+                        pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                    }
+                    fileChooserLauncher.launch(Intent.createChooser(pick, mime.startsWith("image") ? "Choose QR / Photo from Gallery" : "Choose File"));
+                    return true;
+                } catch (Exception ex) {
+                    pendingFilePathCallback = null;
+                    return false;
+                }
             }
         });
 
@@ -376,15 +457,62 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void requestAppPermissions() {
+        List<String> req = new ArrayList<>();
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                ActivityCompat.requestPermissions(this, new String[]{
-                    Manifest.permission.CAMERA,
-                    Manifest.permission.POST_NOTIFICATIONS
-                }, REQ_PERMS);
-            } else {
-                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, REQ_PERMS);
+            req.add(Manifest.permission.CAMERA);
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            req.add(Manifest.permission.RECORD_AUDIO);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                req.add(Manifest.permission.POST_NOTIFICATIONS);
             }
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED) {
+                req.add(Manifest.permission.READ_MEDIA_IMAGES);
+            }
+        } else {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                req.add(Manifest.permission.READ_EXTERNAL_STORAGE);
+            }
+        }
+        if (!req.isEmpty()) {
+            ActivityCompat.requestPermissions(this, req.toArray(new String[0]), REQ_PERMS);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_WEB_PERM && pendingWebPermissionRequest != null) {
+            PermissionRequest pr = pendingWebPermissionRequest;
+            pendingWebPermissionRequest = null;
+            List<String> grantedResources = new ArrayList<>();
+            String[] wanted = pr.getResources();
+            if (wanted != null) {
+                for (String r : wanted) {
+                    if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) {
+                        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            grantedResources.add(r);
+                        }
+                    } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) {
+                        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                            grantedResources.add(r);
+                        }
+                    } else {
+                        grantedResources.add(r);
+                    }
+                }
+            }
+            runOnUiThread(() -> {
+                try {
+                    if (!grantedResources.isEmpty()) {
+                        pr.grant(grantedResources.toArray(new String[0]));
+                    } else {
+                        pr.deny();
+                    }
+                } catch (Exception ignored) {}
+            });
         }
     }
 

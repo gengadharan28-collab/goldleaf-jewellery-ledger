@@ -3450,14 +3450,16 @@
           : '<section class="panel"><p class="muted">Loading Barcode &amp; QR Scanner Setup…</p></section>';
         requestAnimationFrame(() => { if (typeof window.rgaRefreshScannerCameras === 'function') window.rgaRefreshScannerCameras(false); });
       } else if (active === 'Live Support Call') {
-        const vPref = window.glVoiceCall?.getPref?.() || { allowIncoming: true };
+        const vPref = window.glVoiceCall?.getPref?.() || { allowIncoming: true, defaultDurationSec: 300 };
+        const durSelOpts = [[60,'1 Minute'],[300,'5 Minutes'],[900,'15 Minutes'],[1800,'30 Minutes'],[3600,'1 Hour'],[0,'Manual End (No Auto-Timer)']].map(([s, l]) => '<option value="' + s + '" ' + (Number(vPref.defaultDurationSec) === s ? 'selected' : '') + '>' + l + '</option>').join('');
         body = '<section class="panel" style="max-width:620px">'
           + '<h3 style="margin:0 0 6px;color:#0f4c32">📞 2-Way Consented Live Support Voice Call</h3>'
           + '<p class="muted" style="margin:0 0 12px;font-size:12.5px">When Super Admin or Support calls your shop, an unmistakable <b>Incoming Call (Accept / Decline)</b> ring appears on your screen. Your microphone activates <b>only after you tap Accept</b>, and either side can Mute or End the call anytime.</p>'
-          + '<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1.5px solid #0f4c32;border-radius:10px;background:rgba(15,76,50,.06);margin-bottom:12px;cursor:pointer">'
+          + '<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1.5px solid #0f4c32;border-radius:10px;background:rgba(15,76,50,.06);margin-bottom:10px;cursor:pointer">'
           + '<span><b style="font-size:13px">Allow Incoming Support Voice Calls on This Device</b><br><small class="muted">Turn OFF anytime to automatically decline all incoming calls.</small></span>'
           + '<input type="checkbox" ' + (vPref.allowIncoming ? 'checked' : '') + ' onchange="window.glVoiceCall&&glVoiceCall.setPref({allowIncoming:this.checked});say(this.checked?\'Incoming 2-way support calls enabled.\':\'Incoming support calls disabled.\')">'
           + '</label>'
+          + '<label class="rco-field" style="margin-bottom:12px"><span>⏱ Auto-End Call Duration Limit</span><select onchange="window.glVoiceCall&&glVoiceCall.setPref({defaultDurationSec:Number(this.value)});say(\'Call duration limit updated.\')">' + durSelOpts + '</select></label>'
           + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
           + '<button type="button" class="primary" onclick="window.glVoiceCall&&glVoiceCall.startCall()" style="min-height:38px;padding:6px 14px;font-size:12.5px;font-weight:750">📞 Call Support / Counter</button>'
           + '<button type="button" onclick="window.glVoiceCall&&glVoiceCall.previewConsentFlow()" style="min-height:38px;padding:6px 14px;font-size:12.5px;font-weight:750">🧪 Preview Incoming Call Flow</button>'
