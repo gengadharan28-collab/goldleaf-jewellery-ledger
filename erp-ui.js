@@ -102,12 +102,15 @@ function erpBuildShell(){
   const wantSlv=appCfg.headerRatesCustomized?!!appCfg.showSilverHeader:true;
   const wantDia=!!appCfg.showDiamondRateHeader;
   const rateSpans=[];
-  if(want24)rateSpans.push('<span><small>24K</small><b>'+(g24>0?g24.toLocaleString('en-IN'):'—')+'</b></span>');
-  if(want22)rateSpans.push('<span><small>22K</small><b>'+(g22>0?g22.toLocaleString('en-IN'):'—')+'</b></span>');
-  if(wantSlv)rateSpans.push('<span><small>SILVER</small><b>'+(slv>0?slv.toLocaleString('en-IN'):'—')+'</b></span>');
-  if(wantDia)rateSpans.push('<span><small>DIA</small><b>'+(dia>0?dia.toLocaleString('en-IN'):'—')+'</b></span>');
-  if(!rateSpans.length)rateSpans.push('<span><small>22K</small><b>'+(g22>0?g22.toLocaleString('en-IN'):'—')+'</b></span><span><small>SILVER</small><b>'+(slv>0?slv.toLocaleString('en-IN'):'—')+'</b></span>');
-  const rateChipHtml=ready?'<button type="button" class="erp-rate-chip" aria-label="Open '+(admin?'shared rates':'Rate Book')+'" onclick="'+rateAction+'">'+rateSpans.join('')+'<small>₹/g</small></button>':'';
+  const mkRateSpan=(code,val,fieldKey)=>admin
+    ? ('<span><small>'+code+'</small><b>'+(val>0?val.toLocaleString('en-IN'):'—')+'</b></span>')
+    : ('<span onclick="event.stopPropagation();glOpenQuickRateModal(\''+fieldKey+'\')"><small>'+code+'</small><b>'+(val>0?val.toLocaleString('en-IN'):'—')+'</b></span>');
+  if(want24)rateSpans.push(mkRateSpan('24K',g24,'gold22'));
+  if(want22)rateSpans.push(mkRateSpan('22K',g22,'gold22'));
+  if(wantSlv)rateSpans.push(mkRateSpan('SILVER',slv,'silverBoard'));
+  if(wantDia)rateSpans.push(mkRateSpan('DIA',dia,'gold22'));
+  if(!rateSpans.length)rateSpans.push(mkRateSpan('22K',g22,'gold22'),mkRateSpan('SILVER',slv,'silverBoard'));
+  const rateChipHtml=ready?'<div role="group" class="erp-rate-chip" aria-label="Board rates · '+(admin?'shared rates':'click Gold or Silver to edit')+'"'+(admin?' onclick="platformOpen(\'Shared rates\')"':' onclick="glOpenQuickRateModal(\'gold22\')"')+'>'+rateSpans.join('')+'<small>₹/g</small></div>':'';
   const shortcuts=ready?(admin?[["Shops & access",'people'],['Users & seats','plans'],['Payments','payment'],['Shared rates','rates'],['Platform reports','estimate']]:[['Register','people'],['Sales Entry','sale'],...(workspaceMode==='retail'?[['Estimation / Quotation','estimate'],['Products','plans'],['Stock & Tagging','tagging'],['Chit','chit'],['Accounts','ledger']]:[['Payments','payment'],['Ledger','ledger']]),['Settings','settings']]):[];
   const updatePending=typeof window.glIsUpdatePending==='function'?window.glIsUpdatePending():false;
   const updateBtnHtml='<button id="erpUpdatePill" type="button" class="erp-update-pill'+(updatePending?'':' hidden')+'" style="'+(updatePending?'display:inline-flex!important':'display:none!important')+'" onclick="glApplyUpdate()" title="1-Click Direct Update · Applies latest Goldleaf version immediately" aria-label="Direct Update">⚡ <span class="erp-update-pill-text">Update</span></button>';
@@ -130,17 +133,17 @@ function erpBuildShell(){
   }
   const metrics=main.querySelector('.platform-metrics');if(admin&&platformPage==='Dashboard'&&metrics&&!metrics.closest('.erp-admin-overview')){const section=document.createElement('section');section.className='panel erp-admin-overview';section.innerHTML='<div class="erp-panel-heading"><h2>Platform overview</h2><span class="erp-period-tag">All shops</span></div>';metrics.before(section);section.append(metrics);}
 }
-window.glOpenQuickRateModal = function() {
+window.glOpenQuickRateModal = function(focusField) {
   const panelId = 'glQuickRateModal';
   document.getElementById(panelId)?.remove();
   const r = db.rates || {};
   const cur22 = n(r.gold22) || (n(r.gold24) > 0 ? Math.round(n(r.gold24) * 22 / 24) : '');
   const curSlv = n(r.silverBoard) || n(r.silver) || '';
   const updatedStr = r.updatedAt ? new Date(r.updatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' IST' : 'Not updated yet';
-  const html = '<div id="' + panelId + '" class="retail-modal-backdrop gl-qrate-backdrop" role="dialog" aria-modal="true" aria-label="Quick Board Rate Update" onclick="if(event.target===this)this.remove()">'
+  const html = '<div id="' + panelId + '" class="retail-modal-backdrop gl-qrate-backdrop" role="dialog" aria-modal="true" aria-label="Quick Board Rate Update">'
     + '<style>'
-    + '.gl-qrate-backdrop{position:fixed;inset:0;z-index:2147482510;background:rgba(12,22,18,.54);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto;box-sizing:border-box}'
-    + '.gl-qrate-card{display:flex;flex-direction:column;width:min(410px,100%);max-height:90dvh;margin:auto;background:var(--white,#fff);color:var(--ink,#13251c);border:1px solid rgba(182,137,40,.42);border-radius:16px;box-shadow:0 22px 54px rgba(10,20,15,.34);overflow:hidden;box-sizing:border-box}'
+    + '.gl-qrate-backdrop{position:fixed;inset:0;z-index:2147482510;background:rgba(12,22,18,.54);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto;box-sizing:border-box;-webkit-tap-highlight-color:transparent!important}'
+    + '.gl-qrate-card{display:flex;flex-direction:column;width:min(410px,100%);max-height:90dvh;margin:auto;background:var(--white,#fff);color:var(--ink,#13251c);border:1px solid rgba(182,137,40,.42);border-radius:16px;box-shadow:0 22px 54px rgba(10,20,15,.34);overflow:hidden;box-sizing:border-box;-webkit-tap-highlight-color:transparent!important}'
     + '.gl-qrate-head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 15px;background:linear-gradient(135deg,#0f3524 0%,#184d35 65%,#206144 100%);color:#fff}'
     + '.gl-qrate-head-l{display:flex;align-items:center;gap:10px;min-width:0}'
     + '.gl-qrate-ico{width:34px;height:34px;border-radius:10px;background:rgba(212,175,55,.22);border:1px solid rgba(212,175,55,.5);display:grid;place-items:center;font-size:17px;flex-shrink:0}'
@@ -148,10 +151,10 @@ window.glOpenQuickRateModal = function() {
     + '.gl-qrate-sub{font-size:11px;color:#bbf7d0;margin-top:2px}'
     + '.gl-qrate-x{width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border-radius:8px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);color:#fff;font-size:16px;display:grid;place-items:center;cursor:pointer}'
     + '.gl-qrate-form{flex:1 1 auto;min-height:0;overflow-y:auto;padding:15px 15px 13px;display:grid;gap:12px;box-sizing:border-box}'
-    + '.gl-qrate-field{display:flex;flex-direction:column;gap:4px;margin:0}'
-    + '.gl-qrate-field>span{font-size:11.5px;font-weight:750;color:var(--muted,#4b5e54)}'
-    + '.gl-qrate-field input{width:100%;box-sizing:border-box;height:42px;min-height:42px;padding:6px 12px;border-radius:10px;border:1.5px solid var(--line,#d8cfbe);background:var(--white,#fff);color:var(--ink,#13251c);font-size:16px;font-weight:800}'
-    + '.gl-qrate-field input:focus{outline:none;border-color:#0f4c32;box-shadow:0 0 0 3px rgba(15,76,50,.15)}'
+    + '.gl-qrate-field{display:flex;flex-direction:column;gap:4px;margin:0;-webkit-tap-highlight-color:transparent!important}'
+    + '.gl-qrate-field>label{font-size:11.5px;font-weight:750;color:var(--muted,#4b5e54);cursor:default;user-select:none}'
+    + '.gl-qrate-field input{width:100%;box-sizing:border-box;height:42px;min-height:42px;padding:6px 12px;border-radius:10px;border:1.5px solid var(--line,#d8cfbe);background:var(--white,#fff);color:var(--ink,#13251c);font-size:16px;font-weight:800;outline:none!important;box-shadow:none!important}'
+    + '.gl-qrate-field input:focus{outline:none!important;border-color:#0f4c32!important;box-shadow:none!important}'
     + '.gl-qrate-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px dashed var(--line,#e2d9c6);flex-wrap:wrap}'
     + '.gl-qrate-link{background:none;border:0;color:#0f4c32;font-size:11.8px;font-weight:750;cursor:pointer;padding:4px 2px;text-decoration:underline}'
     + '.gl-qrate-btns{display:flex;gap:8px}'
@@ -159,8 +162,9 @@ window.glOpenQuickRateModal = function() {
     + '.gl-qrate-cancel{border:1px solid var(--line,#d8cfbe);background:var(--paper,#faf8f3);color:var(--ink,#1f2622)}'
     + '.gl-qrate-save{border:0;background:linear-gradient(135deg,#0f4c32,#196846);color:#fff;box-shadow:0 4px 12px rgba(15,76,50,.25)}'
     + 'html[data-theme="dark"] .gl-qrate-card{background:#1b2420;color:#eef5f0;border-color:rgba(212,175,55,.35)}'
-    + 'html[data-theme="dark"] .gl-qrate-field>span{color:#a8beb1}'
+    + 'html[data-theme="dark"] .gl-qrate-field>label{color:#a8beb1}'
     + 'html[data-theme="dark"] .gl-qrate-field input{background:#131b18;color:#f3efe6;border-color:#35443d}'
+    + 'html[data-theme="dark"] .gl-qrate-field input:focus{border-color:#d4af37!important}'
     + 'html[data-theme="dark"] .gl-qrate-link{color:#86efac}'
     + 'html[data-theme="dark"] .gl-qrate-cancel{background:#25312c;color:#eef5f0;border-color:#3b4b43}'
     + '</style>'
@@ -170,8 +174,8 @@ window.glOpenQuickRateModal = function() {
     + '<button type="button" class="gl-qrate-x" aria-label="Close" onclick="document.getElementById(\'' + panelId + '\')?.remove()">×</button>'
     + '</header>'
     + '<form id="glQuickRateForm" class="gl-qrate-form" onsubmit="glSaveQuickRates(event)">'
-    + '<label class="gl-qrate-field"><span>🪙 22K Gold Board Rate (₹ / gram) *</span><input name="gold22" type="number" step="0.01" min="1" required placeholder="e.g. 11550" value="' + esc(cur22) + '"></label>'
-    + '<label class="gl-qrate-field"><span>⚪ Silver Board Rate (₹ / gram) *</span><input name="silverBoard" type="number" step="0.01" min="1" required placeholder="e.g. 175" value="' + esc(curSlv) + '"></label>'
+    + '<div class="gl-qrate-field"><label for="glQrGold22">🪙 22K Gold Board Rate (₹ / gram) *</label><input id="glQrGold22" name="gold22" type="number" step="0.01" min="1" required placeholder="e.g. 11550" value="' + esc(cur22) + '"></div>'
+    + '<div class="gl-qrate-field"><label for="glQrSilverBoard">⚪ Silver Board Rate (₹ / gram) *</label><input id="glQrSilverBoard" name="silverBoard" type="number" step="0.01" min="1" required placeholder="e.g. 175" value="' + esc(curSlv) + '"></div>'
     + '<div class="gl-qrate-foot">'
     + '<button type="button" class="gl-qrate-link" onclick="document.getElementById(\'' + panelId + '\')?.remove();go(\'Rate Book\')">Full Rate Book ↗</button>'
     + '<div class="gl-qrate-btns">'
@@ -180,7 +184,13 @@ window.glOpenQuickRateModal = function() {
     + '</div></div>'
     + '</form></section></div>';
   document.body.insertAdjacentHTML('beforeend', html);
-  setTimeout(() => document.querySelector('#glQuickRateForm input[name="gold22"]')?.select?.(), 40);
+  const modalEl = document.getElementById(panelId);
+  modalEl?.addEventListener('pointerdown', ev => { if (ev.target === modalEl) modalEl.remove(); });
+  const targetName = focusField === 'silverBoard' ? 'silverBoard' : 'gold22';
+  setTimeout(() => {
+    const inp = document.querySelector('#glQuickRateForm input[name="' + targetName + '"]');
+    if (inp) { inp.focus({ preventScroll: true }); inp.select?.(); }
+  }, 40);
 };
 window.glSaveQuickRates = function(e) {
   e.preventDefault();

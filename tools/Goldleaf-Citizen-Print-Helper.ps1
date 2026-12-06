@@ -604,7 +604,7 @@ public static class GoldleafExactReceiptPrinter {
   }
   public static void PrintLabelPng(string printer, byte[] png, double widthMm, double heightMm) {
     const double dipPerMm=96.0/25.4;
-    double safeW = Math.Max(15.0, Math.Min(110.0, widthMm > 0 ? widthMm : 50.0));
+    double safeW = Math.Max(10.0, Math.Min(110.0, widthMm > 0 ? widthMm : 50.0));
     BitmapImage bitmap=new BitmapImage();
     using(var stream=new MemoryStream(png)) {
       bitmap.BeginInit();
@@ -617,7 +617,7 @@ public static class GoldleafExactReceiptPrinter {
     double calcH = heightMm > 0 ? (heightMm*dipPerMm) : Math.Max(1, bitmap.PixelHeight*(paperWidth/Math.Max(1, bitmap.PixelWidth)));
     double paperHeight=Math.Max(10.0*dipPerMm, calcH);
     FixedPage page=new FixedPage { Width=paperWidth, Height=paperHeight };
-    Image image=new Image { Source=bitmap, Width=paperWidth, Height=paperHeight, Stretch=System.Windows.Media.Stretch.Uniform };
+    Image image=new Image { Source=bitmap, Width=paperWidth, Height=paperHeight, Stretch=System.Windows.Media.Stretch.Fill };
     System.Windows.Media.RenderOptions.SetBitmapScalingMode(image, System.Windows.Media.BitmapScalingMode.NearestNeighbor);
     FixedPage.SetLeft(image,0);
     FixedPage.SetTop(image,0);
@@ -642,7 +642,7 @@ public static class GoldleafExactReceiptPrinter {
 }
 "@ -ReferencedAssemblies $xpsRefs
 
-$script:HelperVersion = '2.38.49'
+$script:HelperVersion = '2.38.54'
 
 # Direct Hardware Windows Fingerprint Sensor Bridge (winbio.dll — WinBioIdentify + Foreground Focus Pill)
 # Windows Biometric Framework (WbioSrvc) only delivers fingerprint frames to the process that owns the foreground window.
@@ -1309,9 +1309,11 @@ function Discover-BluetoothComPrinters {
         $mac = $Matches[1].ToUpperInvariant()
         if ($mac -ne '000000000000' -and $btMap.ContainsKey($mac)) { $devName = $btMap[$mac] }
       }
-      # Skip obvious audio headsets & phones; include ALL Bluetooth printers & generic serial SPP devices
+      # Skip incoming-only COM ports (000000000000) when no paired MAC matches
+      if (-not $devName -and $sp.InstanceId -match '&000000000000_') { continue }
+      # Skip obvious audio headsets & phones; include ALL Bluetooth printers & paired outgoing SPP devices
       if ($devName -match 'Buds|Bullets|Headset|Audio|Probass|AirPods|Neckband|Watch|Reno|Xiaomi|Redmi|iPhone|Samsung|OnePlus|Vivo|Oppo|Realme') { continue }
-      if (-not $devName) { continue }
+      if (-not $devName) { $devName = 'Bluetooth Printer' }
       $out += @{
         name = "$devName (BT $comName)";
         port = $comName;
@@ -1332,22 +1334,27 @@ function Send-BluetoothComRaw([string]$ComPort, [string]$RawBase64) {
   if ($ComPort -notmatch '^COM\d{1,3}$') { throw "Invalid Bluetooth COM port: $ComPort" }
   $bytes = [Convert]::FromBase64String($RawBase64)
   if (-not $bytes -or $bytes.Length -eq 0 -or $bytes.Length -gt 2097152) { throw 'Invalid Bluetooth print payload size' }
-  $sp = New-Object System.IO.Ports.SerialPort($ComPort, 115200, [System.IO.Ports.Parity]::None, 8, [System.IO.Ports.StopBits]::One)
-  $sp.WriteTimeout = 8000
-  $sp.ReadTimeout = 2000
-  try {
-    $sp.Open()
-    $chunk = 512
-    for ($off = 0; $off -lt $bytes.Length; $off += $chunk) {
-      $len = [Math]::Min($chunk, $bytes.Length - $off)
-      $sp.Write($bytes, $off, $len)
-      Start-Sleep -Milliseconds 10
+  for ($attempt = 1; $attempt -le 2; $attempt++) {
+    $sp = New-Object System.IO.Ports.SerialPort($ComPort, 115200, [System.IO.Ports.Parity]::None, 8, [System.IO.Ports.StopBits]::One)
+    $sp.WriteTimeout = 8000
+    $sp.ReadTimeout = 2000
+    try {
+      $sp.Open()
+      $chunk = 512
+      for ($off = 0; $off -lt $bytes.Length; $off += $chunk) {
+        $len = [Math]::Min($chunk, $bytes.Length - $off)
+        $sp.Write($bytes, $off, $len)
+        Start-Sleep -Milliseconds 10
+      }
+      Start-Sleep -Milliseconds 180
+      return @{ ok=$true; port=$ComPort; sentBytes=$bytes.Length; mode='Bluetooth SPP COM' }
+    } catch {
+      if ($attempt -ge 2) { throw }
+      Start-Sleep -Milliseconds 450
+    } finally {
+      try { if ($sp.IsOpen) { $sp.Close() } } catch {}
+      try { $sp.Dispose() } catch {}
     }
-    Start-Sleep -Milliseconds 180
-    return @{ ok=$true; port=$ComPort; sentBytes=$bytes.Length; mode='Bluetooth SPP COM' }
-  } finally {
-    try { if ($sp.IsOpen) { $sp.Close() } } catch {}
-    try { $sp.Dispose() } catch {}
   }
 }
 

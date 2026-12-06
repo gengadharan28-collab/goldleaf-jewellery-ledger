@@ -19,7 +19,7 @@
   button,input,select,textarea{font-family:inherit;border-color:var(--line);border-radius:8px;background:var(--white);color:var(--ink)}
   button{font-size:12px;font-weight:600;min-height:40px;box-shadow:0 1px 2px rgba(20,40,65,.02)}button:hover{border-color:#b79a68;background:var(--mint)}
   .primary{background:var(--green);border-color:var(--green);color:#fff}.primary:hover{background:#1f2729;border-color:#1f2729;color:#fff}
-  input,select,textarea{font-size:13px;padding:10px 12px}input:focus,select:focus,textarea:focus{outline:3px solid #bd976122;border-color:#b79a68}
+  input,select,textarea{font-size:13px;padding:10px 12px}input:focus,select:focus,textarea:focus{outline:none!important;border-color:#0f4c32;box-shadow:none!important}
   input[readonly]{background:#f0f0e9;color:#7a786d}.field{gap:6px}.field label,label.field{font-size:11px;font-weight:650;color:var(--muted)}
   .grid{gap:14px}.panel{padding:18px;border-radius:13px;border-color:var(--line);box-shadow:0 3px 14px rgba(34,55,81,.025);margin-bottom:15px;background:var(--white)}
   .panel h2{font:700 16px/1.35 Inter,"Segoe UI",Arial,sans-serif!important;color:var(--ink)!important;letter-spacing:-.25px;margin-bottom:14px}.panel h3{font:650 14px/1.4 Inter,"Segoe UI",Arial,sans-serif}
@@ -2149,4 +2149,60 @@ html[data-theme="dark"] .retail-modal-backdrop > .retail-modal > .retail-modal-a
 html[data-theme="dark"] .retail-modal-backdrop > .retail-modal .exchange-line {
   background: #141d19 !important;
   border-color: #2f3e36 !important;
+}
+
+/* ======================== APP-WIDE A-TO-Z PRECISION CLICK & FOCUS BOUNDARIES (v2.38.54) ======================== */
+/* Eliminates giant Android/Chrome outer-layer tap highlight squares, outer focus gaps, and container focus-within halos */
+*, *::before, *::after {
+  -webkit-tap-highlight-color: transparent !important;
+}
+button, a, label, summary, select, input, textarea, [role="button"], [onclick], [tabindex] {
+  -webkit-tap-highlight-color: transparent !important;
+}
+button:focus, button:focus-visible, a:focus, a:focus-visible, label:focus, label:focus-within,
+summary:focus, summary:focus-visible, div:focus, div:focus-visible, section:focus, article:focus,
+canvas:focus, [role="button"]:focus, [tabindex]:focus {
+  outline: none !important;
+  outline-offset: 0 !important;
+}
+input:focus, input:focus-visible, select:focus, select:focus-visible, textarea:focus, textarea:focus-visible {
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+  border-color: #0f4c32 !important;
+}
+html[data-theme="dark"] input:focus, html[data-theme="dark"] select:focus, html[data-theme="dark"] textarea:focus {
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: #d4af37 !important;
+}
+/* Never highlight outer card/wrapper containers when tapping an inner input/number/QR control */
+.rc-quote-meta-card:focus-within,
+.rc-unified-search-field:focus-within,
+.rb-tag-field-unified:focus-within,
+.rco-photo-action:focus-within,
+#rcOldGoldDropdown label:focus-within,
+.field:focus-within,
+.gl-qrate-field:focus-within,
+.gl-td-f:focus-within {
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+}
+body[data-erp] .erp-rate-chip > span {
+  display: inline-flex !important;
+  align-items: baseline !important;
+  gap: 4px !important;
+  padding: 2px 5px !important;
+  border-radius: 6px !important;
+  cursor: pointer !important;
+  transition: background 0.12s ease !important;
+}
+body[data-erp] .erp-rate-chip > span:hover,
+body[data-erp] .erp-rate-chip > span:active {
+  background: rgba(15, 76, 50, 0.1) !important;
+}
+html[data-theme="dark"] body[data-erp] .erp-rate-chip > span:hover,
+html[data-theme="dark"] body[data-erp] .erp-rate-chip > span:active {
+  background: rgba(212, 175, 55, 0.16) !important;
 }

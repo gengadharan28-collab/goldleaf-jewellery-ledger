@@ -12,6 +12,34 @@
 
   let _btDevice = null;
   let _btChar = null;
+  const BT_LAST_BLE_KEY = 'goldleaf_bt_last_ble_v1';
+  const BT_SERVICE_UUIDS = [
+    '0000ff00-0000-1000-8000-00805f9b34fb',
+    '000018f0-0000-1000-8000-00805f9b34fb',
+    '0000ff01-0000-1000-8000-00805f9b34fb',
+    '0000fff0-0000-1000-8000-00805f9b34fb',
+    '0000fee7-0000-1000-8000-00805f9b34fb',
+    '0000ae30-0000-1000-8000-00805f9b34fb',
+    '0000af30-0000-1000-8000-00805f9b34fb',
+    '0000ffe0-0000-1000-8000-00805f9b34fb',
+    '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+    '49535343-fe7d-4ae5-8fa9-9fafd205e45a',
+    '49535343-8841-43f4-a8d4-ecbe34729bb3',
+    'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+    '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
+    'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f',
+    '00001101-0000-1000-8000-00805f9b34fb'
+  ];
+  let _btReconnectingPromise = null;
+  function loadSavedBleInfo() {
+    try { return JSON.parse(localStorage.getItem(BT_LAST_BLE_KEY) || 'null') || null; } catch (_) { return null; }
+  }
+  function saveBleInfo(dev) {
+    try {
+      if (!dev) return;
+      localStorage.setItem(BT_LAST_BLE_KEY, JSON.stringify({ id: String(dev.id || ''), name: String(dev.name || ''), updatedAt: Date.now() }));
+    } catch (_) {}
+  }
 
   function notify(message, opts) {
     if (typeof window.say === 'function') window.say(message, Object.assign({ category: 'print', icon: '🖨️' }, opts || {}));
@@ -389,6 +417,10 @@
     { id: '50x25_2up_58', label: '50×25 mm · 2 Tags ↻90° (2/row · 58mm)', w: 50, h: 25, layout: 'standard', columns: 2, colGap: 2, rollW: 58, rotateEachTag90: true },
     { id: '25x50_2up', label: '25×50 mm · 2 Tags Vertical (2/row · 58mm)', w: 25, h: 50, layout: 'standard', columns: 2, colGap: 2, rollW: 58, rotateEachTag90: false },
     { id: '25x50', label: '25 × 50 mm · Vertical Single (1/row · 58mm roll)', w: 25, h: 50, layout: 'standard', columns: 1, colGap: 2, rollW: 58, rotateEachTag90: false },
+    { id: '25x12_5', label: '25 × 12.5 mm · Jewellery Mini Single (1/row · 58mm)', w: 25, h: 12.5, layout: 'standard', columns: 1, colGap: 2, rollW: 58, rotateEachTag90: false },
+    { id: '12_5x25', label: '12.5 × 25 mm · Jewellery Mini Vertical (1/row · 58mm)', w: 12.5, h: 25, layout: 'standard', columns: 1, colGap: 2, rollW: 58, rotateEachTag90: false },
+    { id: '25x12_5_2up', label: '25 × 12.5 mm · Mini Side-by-Side (2/row · 58mm)', w: 25, h: 12.5, layout: 'standard', columns: 2, colGap: 2, rollW: 58, rotateEachTag90: false },
+    { id: '12_5x25_2up', label: '12.5 × 25 mm · Vertical Mini Double (2/row · 58mm)', w: 12.5, h: 25, layout: 'standard', columns: 2, colGap: 2, rollW: 58, rotateEachTag90: false },
     { id: '25x15_2up', label: '25 × 15 mm · Double Side-by-Side (2/row · 58mm roll)', w: 25, h: 15, layout: 'standard', columns: 2, colGap: 2, rollW: 58 },
     { id: '22x12_2up', label: '22 × 12 mm · Double Side-by-Side (2/row · 58mm roll)', w: 22, h: 12, layout: 'standard', columns: 2, colGap: 2, rollW: 58 },
     { id: '35x20_2up', label: '35 × 20 mm · Double Side-by-Side (2/row · 80mm roll)', w: 35, h: 20, layout: 'standard', columns: 2, colGap: 2, rollW: 80 },
@@ -476,6 +508,7 @@
       tagCodePos: 'header',
       freeLayout: false,
       fit100: false,
+      alignOnRoll: 'left',
       elementLayout: {},
       fontFamily: 'Arial, Helvetica, sans-serif',
       fontScale: 100,
@@ -517,7 +550,7 @@
     const dev = (fallbackDev && typeof fallbackDev === 'object') ? fallbackDev : {};
     const preset = String(src.preset || dev.tagSizePreset || base.preset);
     const pObj = TAG_LABEL_PRESETS.find(x => x.id === preset);
-    const wMm = Math.max(12, Math.min(100, Number(src.widthMm ?? (pObj ? pObj.w : dev.tagWidthMm)) || base.widthMm));
+    const wMm = Math.max(10, Math.min(100, Number(src.widthMm ?? (pObj ? pObj.w : dev.tagWidthMm)) || base.widthMm));
     const hMm = Math.max(10, Math.min(100, Number(src.heightMm ?? (pObj ? pObj.h : dev.tagHeightMm)) || base.heightMm));
     const validProtos = ['auto', 'detong', 'tspl', 'escpos-label', 'cpcl', 'zpl', 'escpos'];
     const rawProto = String(src.protocol || dev.btProtocol || 'auto').toLowerCase();
@@ -576,13 +609,14 @@
       tagCodePos: ['header', 'above-product', 'below-barcode', 'below-qr'].includes(src.tagCodePos) ? src.tagCodePos : 'header',
       freeLayout: !!src.freeLayout,
       fit100: !!src.fit100,
+      alignOnRoll: src.alignOnRoll === 'center' ? 'center' : 'left',
       savedProfileName: String(src.savedProfileName || '').slice(0, 60),
       elementLayout: (src.elementLayout && typeof src.elementLayout === 'object') ? sanitizeElementLayout(src.elementLayout) : {},
       fontFamily: String(src.fontFamily || 'Arial, Helvetica, sans-serif').slice(0, 80),
       fontScale: Math.max(70, Math.min(140, Math.round(Number(src.fontScale ?? 100) || 100))),
       headerFontScale: Math.max(70, Math.min(140, Math.round(Number(src.headerFontScale ?? 100) || 100))),
       totalFontScale: Math.max(80, Math.min(160, Math.round(Number(src.totalFontScale ?? 115) || 115))),
-      contentScale: Math.max(60, Math.min(130, Math.round(Number(src.contentScale ?? 100) || 100))),
+      contentScale: Math.max(60, Math.min(150, Math.round(Number(src.contentScale ?? 100) || 100))),
       lineSpacing: Math.max(0.95, Math.min(1.45, Number(src.lineSpacing ?? 1.15) || 1.15)),
       boldAll: !!src.boldAll,
       italic: !!src.italic,
@@ -654,7 +688,7 @@
     if (/seznik|ld08|ld-08|detong|dothan|dp2|dp3|dtp|weprint|newyes/.test(nm)) return 'detong';
     if (/zebra|zd\d|zq\d|gk\d|gx\d|zpl/.test(nm)) return 'zpl';
     if (/bixolon|hprt|urovo|cpcl/.test(nm)) return 'cpcl';
-    if (/tsc|xprinter|xp-|everycom|tvs|munbyn|rongta|honeywell|rugtek|shreyans|godex|argox|cl-s|cl-e|bar-?code|label/.test(nm)) return 'tspl';
+    if (/tsc|xprinter|xp-|everycom|tvs|munbyn|rongta|honeywell|rugtek|shreyans|godex|argox|cl-s|cl-e|gprinter|gp-|lp-|gainscha|hoin|bar-?code|label/.test(nm)) return 'tspl';
     return isTag ? 'escpos-label' : 'escpos';
   }
   function canvasToMonoRows(canvas, dotW, invertForTspl = false, threshold = 185, forcedDotH = 0) {
@@ -721,34 +755,53 @@
   function dotsPerMmFor(opts) {
     return Number(opts?.dpi) === 300 ? 12 : 8;
   }
+  function resolveHeadDotCap(opts = {}) {
+    const dpm = dotsPerMmFor(opts);
+    const rollW = Number(opts?.rollWidthMm || 0);
+    if (rollW > 0 && rollW <= 60) return dpm === 12 ? 576 : 384;
+    if (rollW > 60 && rollW <= 82) return dpm === 12 ? 864 : 576;
+    if (rollW > 82 && rollW <= 110) return dpm === 12 ? 1248 : 832;
+    return 0;
+  }
   function resolveLabelDotWidth(wMm, opts = {}) {
     const dpm = dotsPerMmFor(opts);
-    const rawDotW = Math.max(120, Math.floor((wMm * dpm) / 8) * 8);
-    const rollW = Number(opts?.rollWidthMm || 0);
-    // Physical thermal print-head caps:
-    // 58mm (2-inch) printers have a 48mm thermal head (384 dots @ 203 DPI, 576 @ 300 DPI).
-    // 80mm (3-inch) printers have a 72mm thermal head (576 dots @ 203 DPI, 864 @ 300 DPI).
-    // 104mm (4-inch) printers have a 104mm thermal head (832 dots @ 203 DPI, 1248 @ 300 DPI).
-    // Proportionally fitting inside maxHeadDots prevents 2nd barcode & text from EVER clipping or wrapping on 58mm printers!
-    let maxHeadDots = 0;
-    if (rollW > 0 && rollW <= 60) maxHeadDots = dpm === 12 ? 576 : 384;
-    else if (rollW > 60 && rollW <= 82) maxHeadDots = dpm === 12 ? 864 : 576;
-    else if (rollW > 82 && rollW <= 110) maxHeadDots = dpm === 12 ? 1248 : 832;
+    // Exact byte-aligned width (ceil so 12.5mm = 100 -> 104 dots never shrinks, min 80 dots = 10mm)
+    const rawDotW = Math.max(80, Math.ceil((wMm * dpm) / 8) * 8);
+    const maxHeadDots = resolveHeadDotCap(opts);
     return maxHeadDots > 0 ? Math.min(rawDotW, maxHeadDots) : rawDotW;
   }
   function resolveLabelMonoDims(wMm, hMm, opts = {}) {
     const dpm = dotsPerMmFor(opts);
-    const rawDotW = Math.max(120, Math.floor((wMm * dpm) / 8) * 8);
+    const rawDotW = Math.max(80, Math.ceil((wMm * dpm) / 8) * 8);
     const rawDotH = Math.max(72, Math.round(hMm * dpm));
     const dotW = resolveLabelDotWidth(wMm, opts);
+    const headDots = resolveHeadDotCap(opts);
     // Keep 100% FULL physical sticker height when within 25% of head width (e.g. 50-58mm on 48mm head) so labels NEVER shrink to miniature!
     const forcedDotH = (rawDotW <= dotW || (rawDotW / Math.max(1, dotW)) <= 1.25) ? rawDotH : 0;
-    const actualWMm = Number((dotW / dpm).toFixed(1));
-    return { dotW, forcedDotH, actualWMm, dpm };
+    const actualWMm = Number(Math.min(wMm, dotW / dpm).toFixed(1));
+    return { dotW, forcedDotH, actualWMm, dpm, headDots };
+  }
+  function applyRollCenterCanvas(canvas, dotW, forcedDotH, opts = {}, headDots = 0) {
+    if (opts?.alignOnRoll !== 'center' || !headDots || headDots <= dotW + 8) {
+      return { srcCanvas: canvas, outDotW: dotW };
+    }
+    const targetH = forcedDotH > 0 ? forcedDotH : Math.max(1, Math.round(canvas.height * (dotW / Math.max(1, canvas.width))));
+    const padL = Math.floor((headDots - dotW) / 2);
+    const centered = document.createElement('canvas');
+    centered.width = headDots;
+    centered.height = targetH;
+    const cctx = centered.getContext('2d');
+    cctx.fillStyle = '#ffffff';
+    cctx.fillRect(0, 0, headDots, targetH);
+    cctx.imageSmoothingEnabled = !(canvas.width === dotW && canvas.height === targetH);
+    if (cctx.imageSmoothingEnabled) cctx.imageSmoothingQuality = 'high';
+    cctx.drawImage(canvas, padL, 0, dotW, targetH);
+    return { srcCanvas: centered, outDotW: headDots };
   }
   function buildEscPosLabelBytes(canvas, wMm, hMm, opts = {}) {
-    const { dotW, forcedDotH } = resolveLabelMonoDims(wMm, hMm, opts);
-    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
+    const { dotW, forcedDotH, headDots } = resolveLabelMonoDims(wMm, hMm, opts);
+    const { srcCanvas, outDotW } = applyRollCenterCanvas(canvas, dotW, forcedDotH, opts, headDots);
+    const { dotH, rowBytes, data } = canvasToMonoRows(srcCanvas, outDotW, false, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
     const media = String(opts.mediaType || 'gap');
     const header = new Uint8Array([0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, rowBytes & 0xFF, (rowBytes >> 8) & 0xFF, dotH & 0xFF, (dotH >> 8) & 0xFF]);
     // Gap/blackmark label mode uses GS FF (0x1D 0x0C) to stop cleanly at the next label gap; Auto-Cut adds GS V B 0!
@@ -774,8 +827,9 @@
     return packet;
   }
   function buildDetongBytes(canvas, wMm, hMm, opts = {}) {
-    const { dotW, forcedDotH } = resolveLabelMonoDims(wMm, hMm, opts);
-    const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 192), forcedDotH);
+    const { dotW, forcedDotH, headDots } = resolveLabelMonoDims(wMm, hMm, opts);
+    const { srcCanvas, outDotW } = applyRollCenterCanvas(canvas, dotW, forcedDotH, opts, headDots);
+    const { dotH, rowBytes, data } = canvasToMonoRows(srcCanvas, outDotW, false, darknessToThreshold(opts.darkness ?? 10, 192), forcedDotH);
     const media = String(opts.mediaType || 'gap');
     const paperType = media === 'continuous' ? 0 : (media === 'blackmark' ? 2 : 1);
     const density = Math.max(1, Math.min(15, Math.round(Number(opts.darkness ?? 10) || 10)));
@@ -833,6 +887,8 @@
     const head = enc.encode(
       'SIZE ' + actualWMm + ' mm,' + hMm + ' mm\r\n'
       + gapCmd
+      + 'OFFSET 0 mm\r\n'
+      + 'SHIFT 0\r\n'
       + 'SPEED ' + speed + '\r\n'
       + 'DENSITY ' + density + '\r\n'
       + 'DIRECTION ' + dir + ',0\r\n'
@@ -875,14 +931,9 @@
   }
   async function calibrateLabelPrinter(explicitName = '', explicitPort = '', cfgOverride = null) {
     const cfg = sanitizeTagLabelConfig(Object.assign({}, getTagLabelConfig(), cfgOverride || {}), getDevicePrinterPref());
-    const tgt = resolveActiveBtTarget(explicitName, explicitPort);
-    const hasDirectTarget = (hasNativeAndroidBt() && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(String(tgt.port || '')))
-      || /^COM\d{1,3}$/i.test(String(tgt.port || ''))
-      || !!(_btChar && _btDevice?.gatt?.connected);
-    if (!hasDirectTarget) {
-      const ok = await connectBluetoothPrinter();
-      if (!ok) return { ok: false, error: 'Connect or pair your Bluetooth label printer first to calibrate its gap / black-mark sensor.' };
-    }
+    const readyTgt = await ensureBluetoothTargetReady(explicitName, explicitPort, true);
+    if (!readyTgt.ok) return { ok: false, error: 'Connect or pair your Bluetooth label printer first to calibrate its gap / black-mark sensor.' };
+    const tgt = { name: readyTgt.name, port: readyTgt.port };
     const proto = resolveBtProtocol(tgt.name, cfg.protocol, true);
     const enc = new TextEncoder();
     let bytes;
@@ -923,34 +974,221 @@
     const port = explicitPort || btRoute?.port || pref?.port || '';
     return { name, port, protocol: tagCfg.protocol || pref?.btProtocol || 'auto' };
   }
-  async function sendBytesToBluetoothTarget(u8, explicitName, explicitPort) {
-    const tgt = resolveActiveBtTarget(explicitName, explicitPort);
-    // 1. Native Android Classic Bluetooth SPP (MAC address AA:BB:CC:DD:EE:FF)
-    if (hasNativeAndroidBt() && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(String(tgt.port || '').trim())) {
-      return await printRawNativeAndroidBt(tgt.port.trim(), u8);
+  async function attachBleDeviceGatt(device) {
+    if (!device || !device.gatt) throw new Error('Bluetooth device does not support GATT.');
+    const server = device.gatt.connected ? device.gatt : await device.gatt.connect();
+    let writable = null;
+    const pickBestWriteChar = (chars) =>
+      chars.find(c => /0000ff02|2af1|ffe1/i.test(String(c.uuid || '')) && (c.properties.write || c.properties.writeWithoutResponse))
+      || chars.find(c => c.properties.write)
+      || chars.find(c => c.properties.writeWithoutResponse)
+      || null;
+    for (const suuid of BT_SERVICE_UUIDS) {
+      try {
+        const svc = await server.getPrimaryService(suuid);
+        const chars = await svc.getCharacteristics();
+        writable = pickBestWriteChar(chars);
+        if (writable) break;
+      } catch (_) {}
     }
-    // 2. Windows Helper Bluetooth Serial COM port (COMx)
-    if (/^COM\d{1,3}$/i.test(String(tgt.port || '').trim())) {
-      return await printRawWindowsBtCom(tgt.port.trim().toUpperCase(), u8);
+    if (!writable && typeof server.getPrimaryServices === 'function') {
+      try {
+        const allSvcs = await server.getPrimaryServices();
+        for (const svc of allSvcs) {
+          const chars = await svc.getCharacteristics().catch(() => []);
+          writable = pickBestWriteChar(chars);
+          if (writable) break;
+        }
+      } catch (_) {}
     }
-    // 3. Chrome Web Bluetooth BLE (safe paced chunking prevents buffer overflow & blank label waste!)
-    if (_btChar && _btDevice?.gatt?.connected) {
-      const useNoResp = !!_btChar.properties.writeWithoutResponse && !_btChar.properties.write;
-      const CHUNK = useNoResp ? 80 : 120;
-      const DELAY = useNoResp ? 14 : 8;
-      for (let off = 0; off < u8.length; off += CHUNK) {
-        const slice = u8.slice(off, Math.min(off + CHUNK, u8.length));
-        if (useNoResp) await _btChar.writeValueWithoutResponse(slice);
-        else await _btChar.writeValue(slice);
-        if (off + CHUNK < u8.length) await new Promise(r => setTimeout(r, DELAY));
-      }
-      await new Promise(r => setTimeout(r, 120));
-      return { ok: true, message: 'Printed via Web Bluetooth (' + (_btDevice.name || 'BLE') + ')' };
+    if (!writable) throw new Error('Device paired via BLE but no writable print service found — if this is a Classic Bluetooth SPP printer (e.g. Seznik LD0801), pair it once in Windows/Android Bluetooth Settings and click Scan All 4 Channels.');
+    _btDevice = device;
+    _btChar = writable;
+    saveBleInfo(device);
+    if (!device.__glDisconnBound) {
+      device.__glDisconnBound = true;
+      device.addEventListener('gattserverdisconnected', () => { _btChar = null; });
     }
-    return { ok: false, error: 'Bluetooth printer not connected. Pair your printer in Settings -> Printer -> Bluetooth.' };
+    return true;
   }
 
-  async function connectBluetoothPrinter() {
+  function persistAutoDiscoveredBtPort(printerName, portStr) {
+    try {
+      const p = String(portStr || '').trim();
+      if (!p) return;
+      const pref = getDevicePrinterPref();
+      const routes = Object.assign({}, pref.sizeRoutes || {});
+      let changed = false;
+      Object.keys(routes).forEach(sz => {
+        if (routes[sz] && routes[sz].channel === 'bluetooth' && (!routes[sz].port || /web bluetooth/i.test(routes[sz].port))) {
+          routes[sz] = Object.assign({}, routes[sz], { port: p, printerName: printerName || routes[sz].printerName });
+          changed = true;
+        }
+      });
+      if (changed || !pref.port || /web bluetooth/i.test(pref.port)) {
+        setDevicePrinterPref({ port: p, printerName: printerName || pref.printerName, sizeRoutes: routes });
+      }
+    } catch (_) {}
+  }
+
+  // Zero-popup seamless Bluetooth auto-reconnect across Android Native SPP, Windows Paired System BT COM, and Chrome Web Bluetooth getDevices()
+  async function trySilentReconnectBluetooth(preferredName = '', preferredPort = '') {
+    const tgt = resolveActiveBtTarget(preferredName, preferredPort);
+    const wantName = String(preferredName || tgt.name || loadSavedBleInfo()?.name || '').trim();
+    const wantPort = String(preferredPort || tgt.port || '').trim();
+    const cleanMatch = (a, b) => {
+      const na = String(a || '').toLowerCase().replace(/\s*\(bt\s+com\d+\)/g, '').trim();
+      const nb = String(b || '').toLowerCase().replace(/\s*\(bt\s+com\d+\)/g, '').trim();
+      return !!(na && nb && (na === nb || na.includes(nb) || nb.includes(na)));
+    };
+
+    // 1. Native Android Classic Bluetooth SPP (never asks to pair again!)
+    if (hasNativeAndroidBt()) {
+      if (/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(wantPort)) {
+        return { ok: true, mode: 'android', port: wantPort, name: wantName };
+      }
+      const nbt = listNativeAndroidBtDevices();
+      const devs = Array.isArray(nbt.devices) ? nbt.devices : [];
+      const match = devs.find(d => cleanMatch(d.name, wantName))
+        || (devs.length === 1 ? devs[0] : devs.find(d => /seznik|ld08|detong|printer|pos|mpt|mtp|rpp|xp-|tsc|tvs|everycom|rugtek|shreyans|label|thermal|bt-/i.test(String(d.name || ''))));
+      if (match && match.address) {
+        persistAutoDiscoveredBtPort(match.name || wantName, match.address);
+        return { ok: true, mode: 'android', port: match.address, name: match.name || wantName };
+      }
+    }
+
+    // 2. Windows PC Paired System Bluetooth Serial COM Bridge (ZERO Chrome pairing prompts forever!)
+    if (/^COM\d{1,3}$/i.test(wantPort)) {
+      return { ok: true, mode: 'wincom', port: wantPort.toUpperCase(), name: wantName };
+    }
+    if (!isMobileDevice()) {
+      try {
+        const info = await listLocalPrinters(false, true);
+        const btComs = (info?.details || []).filter(d => d && (d.isBtCom || /^COM\d{1,3}$/i.test(String(d.port || ''))));
+        if (btComs.length) {
+          const match = btComs.find(d => cleanMatch(d.name, wantName))
+            || (btComs.length === 1 ? btComs[0] : btComs.find(d => /seznik|ld08|detong|printer|pos|mpt|mtp|rpp|xp-|tsc|tvs|everycom|rugtek|shreyans|label|thermal|bt/i.test(String(d.name || ''))))
+            || btComs[0];
+          if (match && /^COM\d{1,3}$/i.test(String(match.port || ''))) {
+            const comPort = String(match.port).toUpperCase();
+            persistAutoDiscoveredBtPort(match.name || wantName, comPort);
+            return { ok: true, mode: 'wincom', port: comPort, name: match.name || wantName };
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 3. Chrome / Edge Web Bluetooth silent GATT reconnect via navigator.bluetooth.getDevices() (ZERO Pair picker!)
+    if (_btChar && _btDevice?.gatt?.connected) {
+      return { ok: true, mode: 'ble', port: 'Web Bluetooth (BLE)', name: _btDevice.name || wantName };
+    }
+    if (_btReconnectingPromise) return _btReconnectingPromise;
+    _btReconnectingPromise = (async () => {
+      try {
+        if (_btDevice?.gatt) {
+          await attachBleDeviceGatt(_btDevice);
+          return { ok: true, mode: 'ble', port: 'Web Bluetooth (BLE)', name: _btDevice.name || wantName };
+        }
+        if (navigator.bluetooth && typeof navigator.bluetooth.getDevices === 'function') {
+          const saved = loadSavedBleInfo();
+          const granted = await navigator.bluetooth.getDevices().catch(() => []);
+          if (Array.isArray(granted) && granted.length) {
+            const dev = (saved?.id && granted.find(d => d.id === saved.id))
+              || (wantName && granted.find(d => cleanMatch(d.name, wantName)))
+              || (saved?.name && granted.find(d => cleanMatch(d.name, saved.name)))
+              || (granted.length === 1 ? granted[0] : null);
+            if (dev) {
+              try {
+                await attachBleDeviceGatt(dev);
+                return { ok: true, mode: 'ble', port: 'Web Bluetooth (BLE)', name: dev.name || wantName };
+              } catch (_) {
+                // Retry once after brief BLE wake delay (printer may be waking from standby)
+                if (typeof dev.watchAdvertisements === 'function') {
+                  try {
+                    const ac = new AbortController();
+                    const wt = setTimeout(() => ac.abort(), 1600);
+                    await dev.watchAdvertisements({ signal: ac.signal }).catch(() => {});
+                    clearTimeout(wt);
+                  } catch (_) {}
+                }
+                await new Promise(r => setTimeout(r, 250));
+                try {
+                  await attachBleDeviceGatt(dev);
+                  return { ok: true, mode: 'ble', port: 'Web Bluetooth (BLE)', name: dev.name || wantName };
+                } catch (_) {}
+              }
+            }
+          }
+        }
+      } catch (_) {}
+      return { ok: false, mode: '', port: '', name: wantName };
+    })().finally(() => { _btReconnectingPromise = null; });
+    return _btReconnectingPromise;
+  }
+
+  async function ensureBluetoothTargetReady(explicitName = '', explicitPort = '', allowPickerPrompt = true) {
+    const tgt = resolveActiveBtTarget(explicitName, explicitPort);
+    // Try 100% silent zero-popup reconnect first (Android SPP -> Windows Paired BT COM -> Chrome BLE getDevices)
+    const silent = await trySilentReconnectBluetooth(tgt.name, tgt.port);
+    if (silent && silent.ok) {
+      return { ok: true, name: silent.name || tgt.name, port: silent.port || tgt.port, mode: silent.mode };
+    }
+    if (!allowPickerPrompt) return { ok: false, name: tgt.name, port: tgt.port, mode: '' };
+    const paired = await connectBluetoothPrinter({ forcePicker: true });
+    if (!paired) return { ok: false, name: tgt.name, port: tgt.port, mode: '' };
+    const after = resolveActiveBtTarget(explicitName || _btDevice?.name || '', explicitPort);
+    return { ok: true, name: _btDevice?.name || after.name, port: after.port, mode: 'ble' };
+  }
+
+  async function sendBytesToBluetoothTarget(u8, explicitName, explicitPort) {
+    let tgt = resolveActiveBtTarget(explicitName, explicitPort);
+    const trySendOnce = async (name, port) => {
+      // 1. Native Android Classic Bluetooth SPP (MAC address AA:BB:CC:DD:EE:FF)
+      if (hasNativeAndroidBt() && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(String(port || '').trim())) {
+        return await printRawNativeAndroidBt(port.trim(), u8);
+      }
+      // 2. Windows Helper Bluetooth Serial COM port (COMx)
+      if (/^COM\d{1,3}$/i.test(String(port || '').trim())) {
+        return await printRawWindowsBtCom(port.trim().toUpperCase(), u8);
+      }
+      // 3. Chrome Web Bluetooth BLE (safe paced chunking prevents buffer overflow & blank label waste!)
+      if (_btChar && _btDevice?.gatt?.connected) {
+        const useNoResp = !!_btChar.properties.writeWithoutResponse && !_btChar.properties.write;
+        const CHUNK = useNoResp ? 80 : 120;
+        const DELAY = useNoResp ? 14 : 8;
+        for (let off = 0; off < u8.length; off += CHUNK) {
+          const slice = u8.slice(off, Math.min(off + CHUNK, u8.length));
+          if (useNoResp) await _btChar.writeValueWithoutResponse(slice);
+          else await _btChar.writeValue(slice);
+          if (off + CHUNK < u8.length) await new Promise(r => setTimeout(r, DELAY));
+        }
+        await new Promise(r => setTimeout(r, 120));
+        return { ok: true, message: 'Printed via Web Bluetooth (' + (_btDevice.name || 'BLE') + ')' };
+      }
+      return null;
+    };
+
+    try {
+      const first = await trySendOnce(tgt.name, tgt.port);
+      if (first) return first;
+    } catch (_) {
+      _btChar = null;
+    }
+
+    // Seamless silent auto-reconnect (zero pairing dialog!) then send
+    const rec = await trySilentReconnectBluetooth(tgt.name, tgt.port);
+    if (rec && rec.ok) {
+      try {
+        const retry = await trySendOnce(rec.name || tgt.name, rec.port || tgt.port);
+        if (retry) return retry;
+      } catch (e) {
+        return { ok: false, error: String(e?.message || e) };
+      }
+    }
+    return { ok: false, error: 'Bluetooth printer not connected. Pair once in Windows/Phone Bluetooth Settings (recommended) or Settings -> Printer -> Bluetooth.' };
+  }
+
+  async function connectBluetoothPrinter(opts = {}) {
     if (hasNativeAndroidBt()) {
       if (!window.GoldleafBluetooth.hasPermission()) {
         window.GoldleafBluetooth.requestPermissions();
@@ -965,59 +1203,22 @@
       window.GoldleafBluetooth.startDiscovery();
       return true;
     }
+    // Unless user explicitly clicked "Scan & Pair New Printer", try seamless silent reconnect first (Windows BT COM / Chrome getDevices)!
+    if (!opts?.forcePicker) {
+      const silent = await trySilentReconnectBluetooth();
+      if (silent && silent.ok) {
+        if (!opts?.silent) notify('Bluetooth Auto-Connected: ' + (silent.name || silent.port || 'Thermal Printer'));
+        return true;
+      }
+    }
     if (!navigator.bluetooth) {
-      notify('Direct Web Bluetooth requires Chrome. On Android App update to v5 for all Classic Bluetooth printers (Seznik, Rugtek, Everycom, Xprinter, etc.).', { forceModal: true, tone: 'danger' });
+      notify('Direct Web Bluetooth requires Chrome. Pair your printer in Windows Bluetooth Settings + run Goldleaf Print Helper for zero-popup printing.', { forceModal: true, tone: 'danger' });
       return false;
     }
-    const SERVICE_UUIDS = [
-      '0000ff00-0000-1000-8000-00805f9b34fb',
-      '000018f0-0000-1000-8000-00805f9b34fb',
-      '0000ff01-0000-1000-8000-00805f9b34fb',
-      '0000fff0-0000-1000-8000-00805f9b34fb',
-      '0000fee7-0000-1000-8000-00805f9b34fb',
-      '0000ae30-0000-1000-8000-00805f9b34fb',
-      '0000af30-0000-1000-8000-00805f9b34fb',
-      '0000ffe0-0000-1000-8000-00805f9b34fb',
-      '49535343-fe7d-4ae5-8fa9-9fafd205e455',
-      '49535343-fe7d-4ae5-8fa9-9fafd205e45a',
-      '49535343-8841-43f4-a8d4-ecbe34729bb3',
-      'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
-      '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
-      'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f',
-      '00001101-0000-1000-8000-00805f9b34fb'
-    ];
     try {
-      const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICE_UUIDS });
-      const server = await device.gatt.connect();
-      let writable = null;
-      const pickBestWriteChar = (chars) =>
-        chars.find(c => /0000ff02|2af1|ffe1/i.test(String(c.uuid || '')) && (c.properties.write || c.properties.writeWithoutResponse))
-        || chars.find(c => c.properties.write)
-        || chars.find(c => c.properties.writeWithoutResponse)
-        || null;
-      for (const suuid of SERVICE_UUIDS) {
-        try {
-          const svc = await server.getPrimaryService(suuid);
-          const chars = await svc.getCharacteristics();
-          writable = pickBestWriteChar(chars);
-          if (writable) break;
-        } catch (_) {}
-      }
-      if (!writable && typeof server.getPrimaryServices === 'function') {
-        try {
-          const allSvcs = await server.getPrimaryServices();
-          for (const svc of allSvcs) {
-            const chars = await svc.getCharacteristics().catch(() => []);
-            writable = pickBestWriteChar(chars);
-            if (writable) break;
-          }
-        } catch (_) {}
-      }
-      if (!writable) throw new Error('Device paired via BLE but no writable print service found — if this is a Classic Bluetooth SPP printer (e.g. Seznik LD0801), pair it in Windows/Android Bluetooth Settings and use Scan All 4 Channels.');
-      _btDevice = device;
-      _btChar = writable;
-      device.addEventListener('gattserverdisconnected', () => { _btChar = null; });
-      notify('Bluetooth Printer Connected: ' + (device.name || 'Thermal Printer'));
+      const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BT_SERVICE_UUIDS });
+      await attachBleDeviceGatt(device);
+      notify('Bluetooth Connected (Auto-Reconnect Saved): ' + (device.name || 'Thermal Printer'));
       return true;
     } catch (err) {
       if (!/cancel/i.test(String(err?.message || ''))) {
@@ -1254,6 +1455,7 @@
         refW: v.refW !== undefined ? Math.max(60, Math.min(1000, Math.round(Number(v.refW) || 400))) : undefined,
         refH: v.refH !== undefined ? Math.max(40, Math.min(800, Math.round(Number(v.refH) || 200))) : undefined,
         size: v.size !== undefined ? Math.max(50, Math.min(220, Math.round(Number(v.size) || 100))) : 100,
+        fontPt: v.fontPt !== undefined && Number(v.fontPt) > 0 ? Math.max(3, Math.min(28, Math.round(Number(v.fontPt) * 2) / 2)) : undefined,
         bold: v.bold !== undefined ? !!v.bold : undefined,
         fontFamily: v.fontFamily ? String(v.fontFamily).slice(0, 80) : undefined,
         align: ['left', 'center', 'right'].includes(v.align) ? v.align : 'left'
@@ -1596,7 +1798,7 @@
     const t = item || {};
     const wMm = cfg.widthMm;
     const hMm = cfg.heightMm;
-    const dotW = Math.max(96, Math.floor((wMm * 8) / 8) * 8);
+    const dotW = Math.max(80, Math.round(wMm * 8));
     const dotH = Math.max(72, Math.round(hMm * 8));
     const base = document.createElement('canvas');
     base.width = dotW; base.height = dotH;
@@ -1769,17 +1971,21 @@
           const minDim = Math.min(dotW, dotH);
           const scaledBaseF = hasBase ? (pos.basePx * scaleRatio) : Math.max(8, Math.min(22, Math.round(minDim * 0.125)));
           const reqSizePct = Number(pos.size) || 100;
-          const wantSz = Math.max(6, Math.min(54, Math.round(scaledBaseF * elScale * 2) / 2));
+          const explicitPt = Number(pos.fontPt) > 0 ? Math.max(3, Math.min(28, Number(pos.fontPt))) : 0;
+          const wantSz = explicitPt > 0
+            ? Math.max(6, Math.min(80, Math.round(explicitPt * (203.2 / 72) * 2) / 2))
+            : Math.max(6, Math.min(54, Math.round(scaledBaseF * elScale * 2) / 2));
+          const isExplicitLarger = reqSizePct > 100 || (explicitPt > 0 && wantSz > scaledBaseF * 1.02);
           const isBold = pos.bold !== undefined ? !!pos.bold : el.bold;
           const activeFam = pos.fontFamily || fontFam;
           ctx.font = mkFont(wantSz, isBold, activeFam);
           const naturalW = Math.ceil(ctx.measureText(el.text).width);
           let cx = Math.max(0, Math.min(dotW - 10, px));
           // Right-aligned fields (like Tag Code on the top-right!) expand leftward smoothly when enlarged so they are NEVER trapped at the right edge!
-          if (pos.align === 'right' && reqSizePct > 100) {
+          if (pos.align === 'right' && isExplicitLarger) {
             const origRight = Math.min(dotW - 2, px + Math.max(16, Math.round(((pos.w || 36) / 100) * dotW)));
             cx = Math.max(2, Math.min(cx, origRight - naturalW));
-          } else if (pos.align === 'center' && reqSizePct > 100) {
+          } else if (pos.align === 'center' && isExplicitLarger) {
             const origCenter = px + Math.round(((pos.w || 40) / 100) * dotW * 0.5);
             cx = Math.max(2, Math.min(dotW - 12, Math.round(origCenter - naturalW / 2)));
           }
@@ -1798,8 +2004,8 @@
           let drawW = naturalW;
           let useMaxW = undefined;
           if (naturalW > availW) {
-            if (reqSizePct > 100) {
-              // User explicitly enlarged this field (e.g. GW, NW, Tag Code -> 130%/160%): preserve FULL requested font height cleanly using horizontal condensing down to 0.55x instead of crushing size back down!
+            if (isExplicitLarger) {
+              // User explicitly enlarged this field (e.g. GW, NW, Tag Code -> 130%/160% or explicit Font pt): preserve FULL requested font height cleanly using horizontal condensing down to 0.55x!
               const minCondenseW = naturalW * 0.55;
               if (minCondenseW > availW) {
                 fSz = Math.max(7.5, Math.round(wantSz * (availW / Math.max(1, minCondenseW)) * 2) / 2);
@@ -1819,7 +2025,7 @@
           ctx.textAlign = 'left';
           if (useMaxW !== undefined) ctx.fillText(drawTxt, cx, cy, useMaxW);
           else ctx.fillText(drawTxt, cx, cy);
-          boxes.push({ id: el.id, label: el.label, kind: 'text', x: cx, y: cy, w: Math.max(12, Math.min(availW, drawW)), h: Math.max(9, Math.round(fSz * 1.06)), size: reqSizePct, fSz, basePx: scaledBaseF, refW: dotW, refH: dotH, fontFamily: pos.fontFamily || '' });
+          boxes.push({ id: el.id, label: el.label, kind: 'text', x: cx, y: cy, w: Math.max(12, Math.min(availW, drawW)), h: Math.max(9, Math.round(fSz * 1.06)), size: reqSizePct, fontPt: explicitPt || undefined, fSz, basePx: scaledBaseF, refW: dotW, refH: dotH, fontFamily: pos.fontFamily || '' });
         }
       });
       // Draw header divider line in Free Mode ONLY when Header Line Style is 'line' or 'dashed' (never when 'none'!)
@@ -1995,19 +2201,19 @@
         interactiveMeta.textZone = { left: pad, right: printW - 4, top: pad, bottom: dotH - pad };
       }
     } else {
-      // Standard Rectangular Label Layout (supports Landscape AND Portrait/Vertical tags + 100% Fit 1mm End-to-End mode!)
+      // Standard Rectangular Label Layout (supports Landscape 50x25 / 25x12.5 AND Portrait 25x50 / 12.5x25 + TRUE 100% Fit 1mm End-to-End!)
       const minDim = Math.min(dotW, dotH);
       const isPortrait = dotH > dotW * 1.22;
       const isFit100 = !!cfg.fit100;
-      const effLineSp = isFit100 ? Math.min(lineSp, 1.06) : lineSp;
-      // Fit 100% (1mm): exact 1mm (8px @ 203 DPI, or 6px on tiny <16mm tags) edge-to-edge margin!
-      const pad = (isFit100 ? (minDim >= 128 ? 8 : 6) : Math.max(3, Math.round(minDim * 0.032))) + bInset;
+      const effLineSp = isFit100 ? Math.min(lineSp, 1.05) : Math.min(lineSp, 1.12);
+      // Fit 100% (1mm): exact 1mm (8px @ 203 DPI, or 4px on mini <16mm tags) edge-to-edge margin; standard mode also stays crisp & tight!
+      const pad = (isFit100 ? (minDim >= 128 ? 8 : 4) : Math.max(3, Math.min(8, Math.round(minDim * 0.03)))) + bInset;
       let bodyTop = pad + (cfg.topLine ? 3 : 0);
       const tcPos = cfg.tagCodePos || 'header';
       const showTcInHeader = f.tagCode && tcPos === 'header';
       if (f.shopName || showTcInHeader) {
-        const headFont = Math.max(9, Math.min(26, Math.round(minDim * (isFit100 ? 0.135 : 0.125) * headScale)));
-        const hBarH = headFont + (isFit100 ? 3 : 5);
+        const headFont = Math.max(8, Math.min(30, Math.round(minDim * (isFit100 ? 0.145 : 0.13) * headScale)));
+        const hBarH = headFont + (isFit100 ? 2 : 4);
         if (cfg.headerStyle === 'inverted') {
           ctx.fillStyle = '#000000';
           ctx.fillRect(bInset + 1, bodyTop - 1, dotW - (bInset + 1) * 2, hBarH + 2);
@@ -2118,10 +2324,10 @@
       if (cfg.codeType === 'qr' || cfg.codeType === 'both') {
         const qrCapH = (f.tagCode && tcPos === 'below-qr') ? Math.max(10, Math.round(minDim * 0.095 * scale)) : 0;
         if (isPortrait) {
-          // Tall portrait tag (e.g. 25 x 50 mm): QR scales cleanly with codeScale (50%..180%) up to full width!
-          const baseQrPort = Math.max(26, Math.min(dotW - pad * 2, Math.round(availH * (isFit100 ? 0.44 : 0.40))));
-          const hardPortMax = Math.max(26, Math.min(dotW - pad * 2, Math.round(availH * 0.68) - qrCapH));
-          const qrSize = Math.max(22, Math.min(hardPortMax, Math.round(baseQrPort * codeScale)));
+          // Tall portrait tag (e.g. 25x50mm or 12.5x25mm): Fit 100% fills full width cleanly while reserving room for all text lines!
+          const baseQrPort = Math.max(24, Math.min(dotW - pad * 2, Math.round(availH * (isFit100 ? 0.50 : 0.42))));
+          const hardPortMax = Math.max(24, Math.min(dotW - pad * 2, Math.round(availH * 0.68) - qrCapH));
+          const qrSize = Math.max(20, Math.min(hardPortMax, Math.round(baseQrPort * codeScale)));
           const qrX = Math.round((dotW - qrSize) / 2);
           if (cfg.codePos === 'right') {
             const qrY = bodyBottom - qrSize - qrCapH - 1;
@@ -2157,12 +2363,12 @@
           }
           availH = Math.max(20, bodyBottom - bodyTop);
         } else {
-          // Landscape / Square tag: QR scales cleanly with codeScale (50%..180%) up to full height & 64% width!
-          const baseQrByW = Math.round(dotW * (isFit100 ? 0.44 : (cfg.columns === 3 ? 0.40 : (cfg.columns === 2 ? 0.43 : 0.38))));
-          const maxQrByH = Math.max(22, availH - qrCapH);
+          // Landscape / Square tag (e.g. 50x25mm or 25x12.5mm): QR fills full body height up to 48% width (64% max with codeScale)!
+          const baseQrByW = Math.round(dotW * (isFit100 ? 0.46 : (cfg.columns === 3 ? 0.40 : (cfg.columns === 2 ? 0.43 : 0.39))));
+          const maxQrByH = Math.max(20, availH - qrCapH);
           const hardQrByW = Math.round(dotW * 0.64);
-          const baseQr = Math.max(22, Math.min(maxQrByH, baseQrByW));
-          const qrSize = Math.max(20, Math.min(maxQrByH, hardQrByW, Math.round(baseQr * codeScale)));
+          const baseQr = Math.max(20, Math.min(maxQrByH, baseQrByW));
+          const qrSize = Math.max(18, Math.min(maxQrByH, hardQrByW, Math.round(baseQr * codeScale)));
           const qrY = bodyTop + Math.max(0, Math.floor((availH - qrSize - qrCapH) / 2));
           if (cfg.codePos === 'right') {
             const qrX = dotW - pad - qrSize;
@@ -2200,27 +2406,32 @@
       const bodyLines = (f.tagCode && (tcPos === 'above-product' || (!hasBarcode && tcPos === 'below-barcode') || (cfg.codeType !== 'qr' && cfg.codeType !== 'both' && tcPos === 'below-qr')))
         ? [{ text: cfg.uppercase ? tagCode.toUpperCase() : tagCode, bold: true, lg: false, sep: '', parts: [{ id: 'tagCode', text: cfg.uppercase ? tagCode.toUpperCase() : tagCode }] }, ...lines]
         : lines;
-      const textMaxW = Math.max(26, textRight - textLeft);
+      const textMaxW = Math.max(24, textRight - textLeft);
       const lineCount = Math.max(1, bodyLines.length);
       const stepY = Math.floor(availH / lineCount);
       const baseFont = isFit100
-        ? Math.max(9, Math.min(30, Math.round(Math.min(stepY * 0.88, minDim * 0.175) * scale)))
-        : Math.max(8, Math.min(22, Math.round(Math.min(stepY * 0.80, minDim * 0.138) * scale)));
+        ? Math.max(8, Math.min(44, Math.round(Math.min(stepY * 0.90, (isPortrait ? dotW * 0.28 : minDim * 0.24)) * scale)))
+        : Math.max(8, Math.min(34, Math.round(Math.min(stepY * 0.84, minDim * 0.175) * scale)));
       const totMult = (cfg.totalFontScale || 115) / 100;
-      let cy = isFit100
-        ? (bodyTop + Math.max(0, Math.floor((availH - lineCount * Math.round(baseFont * effLineSp)) / 2)))
-        : (bodyTop + Math.max(0, Math.floor((availH - lineCount * Math.round(baseFont * effLineSp)) / 2)));
+      // Pre-measure lines so we can distribute them cleanly edge-to-edge across availH with ZERO huge top/bottom white gaps!
+      const measuredLines = bodyLines.map(l => {
+        const wantSz = l.isTotal
+          ? Math.max(8, Math.min(46, Math.round(baseFont * totMult)))
+          : (l.lg ? Math.min(42, Math.round(baseFont * 1.10)) : baseFont);
+        const fitLine = fitFontAndText(l.text, textMaxW, wantSz, l.bold);
+        return { l, sz: fitLine.sz, fitted: fitLine.text, lineW: fitLine.width };
+      });
+      const rawBlockH = measuredLines.reduce((acc, m, idx) => acc + Math.round(m.sz * effLineSp) + (cfg.rowDividers && idx < measuredLines.length - 1 ? 2 : 0), 0);
+      const extraPerGap = (lineCount > 1 && availH > rawBlockH)
+        ? Math.min(isFit100 ? Math.floor((availH - rawBlockH) / (lineCount - 1)) : Math.floor((availH - rawBlockH) / (lineCount + 1)), Math.round(baseFont * 0.75))
+        : 0;
+      const finalBlockH = rawBlockH + extraPerGap * Math.max(0, lineCount - 1);
+      let cy = bodyTop + Math.max(0, Math.floor((availH - finalBlockH) / 2));
       const drawX = cfg.textAlign === 'center' ? (textLeft + textMaxW / 2) : (cfg.textAlign === 'right' ? textRight : textLeft);
       ctx.textAlign = cfg.textAlign || 'left';
-      bodyLines.forEach((l, li) => {
-        if (cy + 7 > bodyBottom) return;
-        const wantSz = l.isTotal
-          ? Math.max(9, Math.min(36, Math.round(baseFont * totMult)))
-          : (l.lg ? Math.min(32, Math.round(baseFont * 1.10)) : baseFont);
-        const fitLine = fitFontAndText(l.text, textMaxW, wantSz, l.bold);
-        const sz = fitLine.sz;
-        const fitted = fitLine.text;
-        const lineW = fitLine.width;
+      measuredLines.forEach(({ l, sz, fitted, lineW }, li) => {
+        if (cy + 6 > bodyBottom) return;
+        ctx.font = mkFont(sz, l.bold);
         ctx.fillText(fitted, drawX, cy);
         // Record EXACT pixel snapshot of EVERY field on this line so Free Drag starts 100% pixel-identical!
         const lineStartX = cfg.textAlign === 'center' ? (textLeft + (textMaxW - lineW) / 2) : (cfg.textAlign === 'right' ? (textRight - lineW) : textLeft);
@@ -2233,7 +2444,7 @@
             curPartX += pw + (pi < l.parts.length - 1 ? sepW : 0);
           });
         }
-        cy += Math.round(sz * effLineSp);
+        cy += Math.round(sz * effLineSp) + (li < lineCount - 1 ? extraPerGap : 0);
         if (cfg.rowDividers && li < bodyLines.length - 1 && cy < bodyBottom - 2) {
           ctx.fillRect(textLeft, cy - 1, textMaxW, 1);
           cy += 2;
@@ -2298,8 +2509,11 @@
     const slotWMm = rotSlot ? hMm : wMm;
     const slotHMm = rotSlot ? wMm : hMm;
     const totalWMm = Number((marginLeftMm + slotWMm * cols + colGapMm * (cols - 1) + marginRightMm).toFixed(1));
-    const totalHMm = Number((marginTopMm + slotHMm + marginBottomMm).toFixed(1));
-    const singleW = Math.max(96, Math.round(slotWMm * 8));
+    // Keep physical sticker height strictly equal to slotHMm on Gap/Black-mark rolls so Top/Bottom margins NEVER push printing across the gap onto the next label!
+    const totalHMm = cfg.mediaType === 'continuous'
+      ? Number((marginTopMm + slotHMm + marginBottomMm).toFixed(1))
+      : Number(slotHMm.toFixed(1));
+    const singleW = Math.max(80, Math.round(slotWMm * 8));
     const singleH = Math.max(72, Math.round(slotHMm * 8));
     const leftPx = Math.round(marginLeftMm * 8);
     const rightPx = Math.round(marginRightMm * 8);
@@ -2307,8 +2521,9 @@
     const bottomPx = Math.round(marginBottomMm * 8);
     const gapPx = Math.round(colGapMm * 8);
     const contentW = leftPx + singleW * cols + gapPx * (cols - 1) + rightPx;
-    const rowW = Math.max(96, Math.floor((contentW + 7) / 8) * 8);
-    const rowH = topPx + singleH + bottomPx;
+    const rowW = Math.max(80, Math.ceil(contentW / 8) * 8);
+    const rowH = cfg.mediaType === 'continuous' ? (topPx + singleH + bottomPx) : singleH;
+    const drawH = cfg.mediaType === 'continuous' ? singleH : Math.max(40, singleH - topPx - bottomPx);
 
     const base = document.createElement('canvas');
     base.width = rowW; base.height = rowH;
@@ -2322,12 +2537,12 @@
       if (leftPx > 0) ctx.fillRect(0, 0, leftPx, rowH);
       if (rightPx > 0) ctx.fillRect(Math.max(0, contentW - rightPx), 0, rowW - Math.max(0, contentW - rightPx), rowH);
       if (topPx > 0) ctx.fillRect(0, 0, rowW, topPx);
-      if (bottomPx > 0) ctx.fillRect(0, topPx + singleH, rowW, bottomPx);
+      if (bottomPx > 0) ctx.fillRect(0, Math.max(0, rowH - bottomPx), rowW, bottomPx);
       if (cols > 1 && gapPx > 0) {
         ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
         for (let c = 0; c < cols - 1; c++) {
           const gx = leftPx + (c + 1) * singleW + c * gapPx;
-          ctx.fillRect(gx, topPx, gapPx, singleH);
+          ctx.fillRect(gx, topPx, gapPx, drawH);
         }
       }
     }
@@ -2341,15 +2556,15 @@
         if (rotSlot) {
           // Rotate each individual horizontal tag 90° CW into its vertical slot (e.g. 50×25mm -> 25w×50h inside 58mm roll!)
           ctx.save();
-          ctx.imageSmoothingEnabled = !(sticker.width === singleH && sticker.height === singleW);
-          ctx.translate(x + singleW / 2, topPx + singleH / 2);
+          ctx.imageSmoothingEnabled = !(sticker.width === drawH && sticker.height === singleW);
+          ctx.translate(x + singleW / 2, topPx + drawH / 2);
           ctx.rotate(Math.PI / 2);
-          ctx.drawImage(sticker, -singleH / 2, -singleW / 2, singleH, singleW);
+          ctx.drawImage(sticker, -drawH / 2, -singleW / 2, drawH, singleW);
           ctx.restore();
         } else {
           ctx.save();
-          ctx.imageSmoothingEnabled = !(sticker.width === singleW && sticker.height === singleH);
-          ctx.drawImage(sticker, x, topPx, singleW, singleH);
+          ctx.imageSmoothingEnabled = !(sticker.width === singleW && sticker.height === drawH);
+          ctx.drawImage(sticker, x, topPx, singleW, drawH);
           ctx.restore();
         }
       }
@@ -2358,7 +2573,7 @@
         ctx.strokeStyle = '#64748b';
         ctx.setLineDash([4, 3]);
         ctx.lineWidth = 1;
-        ctx.strokeRect(x + 0.5, topPx + 0.5, singleW - 1, singleH - 1);
+        ctx.strokeRect(x + 0.5, topPx + 0.5, singleW - 1, drawH - 1);
         ctx.restore();
       }
     }
@@ -2437,20 +2652,15 @@
 
   async function printTagsOverBluetooth(items, tagOpts = {}) {
     if (!Array.isArray(items) || !items.length) return { ok: false, error: 'No tags to print.' };
-    const tgt = resolveActiveBtTarget(tagOpts.printerName || '', tagOpts.port || '');
-    const hasDirectTarget = (hasNativeAndroidBt() && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(String(tgt.port || '')))
-      || /^COM\d{1,3}$/i.test(String(tgt.port || ''))
-      || !!(_btChar && _btDevice?.gatt?.connected);
-    if (!hasDirectTarget) {
-      const ok = await connectBluetoothPrinter();
-      if (!ok) return { ok: false, error: 'Bluetooth printer not paired or disconnected. Connect your printer in Label Setup or Settings -> Printer -> Bluetooth.' };
-    }
+    const readyTgt = await ensureBluetoothTargetReady(tagOpts.printerName || '', tagOpts.port || '', true);
+    if (!readyTgt.ok) return { ok: false, error: 'Bluetooth printer not paired or disconnected. Connect once in Windows/Phone Bluetooth Settings or Settings -> Printer -> Bluetooth.' };
+    const tgt = { name: readyTgt.name, port: readyTgt.port };
     const cfg = sanitizeTagLabelConfig(Object.assign({}, getTagLabelConfig(), tagOpts || {}), getDevicePrinterPref());
     const rows = groupItemsIntoLabelRows(items, cfg);
     const proto = resolveBtProtocol(tgt.name, cfg.protocol, true);
     const modeLbl = cfg.columns > 1 ? (cfg.columns + '-Up Side-by-Side') : 'Single';
     try {
-      notify('Printing ' + items.length + ' tag(s) in ' + rows.length + ' row(s) (' + cfg.widthMm + '×' + cfg.heightMm + 'mm · ' + modeLbl + ' · ' + proto.toUpperCase() + ') on ' + (tgt.name || 'Bluetooth Printer') + '…');
+      notify('Printing ' + items.length + ' tag(s) (' + cfg.widthMm + '×' + cfg.heightMm + 'mm · ' + proto.toUpperCase() + ')…');
       for (let i = 0; i < rows.length; i++) {
         const rendered = renderTagRowCanvas(rows[i], cfg, false);
         const bytes = buildTagProtocolBytes(proto, rendered.canvas, rendered.totalWMm, rendered.totalHMm, cfg, i === rows.length - 1);
@@ -2463,7 +2673,7 @@
           window.glRecordActivity('Tag Printed (Bluetooth)', items.length + ' tag(s) · ' + rows.length + ' row(s) · ' + cfg.widthMm + '×' + cfg.heightMm + 'mm (' + modeLbl + ') · ' + proto.toUpperCase() + ' on ' + (tgt.name || 'BT Printer'));
         }
       } catch (_) {}
-      notify('Printed ' + items.length + ' tag(s) (' + rows.length + ' row · ' + modeLbl + ' · ' + proto.toUpperCase() + ') on ' + (tgt.name || 'Bluetooth Printer') + '!');
+      notify('Printed ' + items.length + ' tag(s) (' + cfg.widthMm + '×' + cfg.heightMm + 'mm)');
       return { ok: true, count: items.length, rows: rows.length, protocol: proto };
     } catch (err) {
       return { ok: false, error: String(err?.message || err) };
@@ -2471,14 +2681,9 @@
   }
   async function testBluetoothPrinter(widthMm = 50, shopName = 'Goldleaf ERP', explicitName = '', explicitPort = '', cfgOverride = null, customSamples = null) {
     const cfg = sanitizeTagLabelConfig(Object.assign({}, getTagLabelConfig(), cfgOverride || {}), getDevicePrinterPref());
-    const tgt = resolveActiveBtTarget(explicitName, explicitPort);
-    const hasDirectTarget = (hasNativeAndroidBt() && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(String(tgt.port || '')))
-      || /^COM\d{1,3}$/i.test(String(tgt.port || ''))
-      || !!(_btChar && _btDevice?.gatt?.connected);
-    if (!hasDirectTarget) {
-      const ok = await connectBluetoothPrinter();
-      if (!ok) return { ok: false, error: 'Bluetooth printer not paired or disconnected.' };
-    }
+    const readyTgt = await ensureBluetoothTargetReady(explicitName, explicitPort, true);
+    if (!readyTgt.ok) return { ok: false, error: 'Bluetooth printer not paired or disconnected.' };
+    const tgt = { name: readyTgt.name, port: readyTgt.port };
     try {
       const proto = resolveBtProtocol(tgt.name, cfg.protocol, true);
       const cols = Math.max(1, Math.min(3, Number(cfg.columns) || 1));
@@ -2568,25 +2773,25 @@
     }
 
     try {
-      // 0A. EXCLUSIVE BLUETOOTH CHANNEL (Supports Android Native SPP, Windows BT COM & Chrome Web Bluetooth BLE!)
+      // 0A. EXCLUSIVE BLUETOOTH CHANNEL (Zero-Re-Pair Auto-Reconnect across Android SPP, Windows BT COM & Chrome Web Bluetooth!)
       if (activeChannel === 'bluetooth') {
-        const btPort = sizeRoute?.port || devPref?.port || '';
-        const hasTarget = (hasNativeAndroidBt() && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(String(btPort)))
-          || /^COM\d{1,3}$/i.test(String(btPort))
-          || !!(_btChar && _btDevice?.gatt?.connected);
-        if (!hasTarget) {
+        let btPort = sizeRoute?.port || devPref?.port || '';
+        const readyBt = await ensureBluetoothTargetReady(targetPrinter, btPort, false);
+        if (!readyBt.ok) {
           lastPrintAt = 0;
-          notify('Bluetooth printer (' + (targetPrinter || 'Portable Thermal') + ') is selected but not connected. Open Settings -> Printer -> Bluetooth to scan & pair.', { forceModal: true, tone: 'danger', title: 'Connect Bluetooth Printer' });
+          notify('Bluetooth printer (' + (targetPrinter || 'Portable Thermal') + ') is offline. Turn ON printer or pair once in Windows/Phone Bluetooth Settings.', { forceModal: true, tone: 'danger', title: 'Connect Bluetooth Printer' });
           return true;
         }
-        notify('Printing on Bluetooth printer (' + (targetPrinter || _btDevice?.name || 'Thermal') + ')…');
+        const resolvedName = readyBt.name || targetPrinter || _btDevice?.name || 'Thermal';
+        btPort = readyBt.port || btPort;
+        notify('Printing on Bluetooth (' + resolvedName + ')…');
         const canvas = await renderReceiptCanvas(model, mode, template, opts.widthMm);
-        if (await printOverBluetooth(canvas, opts.widthMm, targetPrinter, btPort)) {
-          notify('Printed on Bluetooth Printer (' + (targetPrinter || _btDevice?.name || 'Thermal') + ')!');
+        if (await printOverBluetooth(canvas, opts.widthMm, resolvedName, btPort)) {
+          notify('Printed on Bluetooth (' + resolvedName + ')!');
           return true;
         }
         lastPrintAt = 0;
-        notify('Bluetooth print failed. Check power/paper on ' + (targetPrinter || _btDevice?.name || 'Bluetooth printer') + ' and retry.', { forceModal: true, tone: 'danger', title: 'Bluetooth Print Error' });
+        notify('Bluetooth print failed. Check power/paper on ' + resolvedName + ' and retry.', { forceModal: true, tone: 'danger', title: 'Bluetooth Print Error' });
         return true;
       }
 
@@ -2767,9 +2972,17 @@
   }
 
   setInterval(() => pollRemotePrintJobs(false), 2000);
-  window.addEventListener('load', () => setTimeout(() => pollRemotePrintJobs(false), 1200));
+  window.addEventListener('load', () => {
+    setTimeout(() => pollRemotePrintJobs(false), 1200);
+    setTimeout(() => trySilentReconnectBluetooth().catch(() => {}), 1800);
+  });
   window.addEventListener('goldleaf-v2-ready', () => setTimeout(() => pollRemotePrintJobs(false), 700));
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pollRemotePrintJobs(false); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      pollRemotePrintJobs(false);
+      if (!_btChar || !_btDevice?.gatt?.connected) trySilentReconnectBluetooth().catch(() => {});
+    }
+  });
 
   async function listRecentCloudJobs(limit = 8) {
     const shopId = (typeof goldleafContext !== 'undefined' ? goldleafContext?.shop_id : window.goldleafContext?.shop_id) || (typeof session !== 'undefined' ? session?.user?.id : null);
@@ -2831,6 +3044,7 @@
     renderReceiptCanvas,
     pollRemote: pollRemotePrintJobs,
     connectBluetooth: connectBluetoothPrinter,
+    reconnectBluetooth: trySilentReconnectBluetooth,
     listNativeBluetooth: listNativeAndroidBtDevices,
     hasNativeBluetooth: hasNativeAndroidBt,
     testBluetooth: testBluetoothPrinter,
@@ -2845,7 +3059,21 @@
     TAG_LABEL_PRESETS,
     TAG_FIELD_DEFS,
     TAG_FONT_FAMILIES,
-    bluetoothStatus: () => ({ connected: !!(_btChar && _btDevice?.gatt?.connected), name: _btDevice?.name || '', nativeAndroid: hasNativeAndroidBt() }),
+    bluetoothStatus: () => {
+      const saved = loadSavedBleInfo();
+      const pref = getDevicePrinterPref();
+      const tagR = pref?.sizeRoutes?.Tag;
+      const winCom = /^COM\d{1,3}$/i.test(String(tagR?.port || pref?.port || ''));
+      const bleConn = !!(_btChar && _btDevice?.gatt?.connected);
+      return {
+        connected: bleConn || winCom,
+        name: _btDevice?.name || (winCom ? (tagR?.printerName || pref?.printerName || '') : (saved?.name || '')),
+        savedName: saved?.name || '',
+        port: winCom ? String(tagR?.port || pref?.port || '').toUpperCase() : (bleConn ? 'Web Bluetooth (BLE)' : ''),
+        autoReconnect: !!(saved?.id || winCom || hasNativeAndroidBt()),
+        nativeAndroid: hasNativeAndroidBt()
+      };
+    },
     getDevicePrinterPref,
     setDevicePrinterPref,
     getDeviceStationPref,

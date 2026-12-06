@@ -674,7 +674,7 @@ function rcSeedSampleChits(force = false){
   });
 }
 window.rcSeedSampleChits = rcSeedSampleChits;
-async function rcSaveStatus(promise,label){const show=()=>{const status=document.getElementById('cloudState')?.textContent||'';say(/^Cloud(?: sync)? ·/.test(status)?label+' saved to cloud.':(status.startsWith('Sync issue')||status.startsWith('Entry saved here'))?'Saved on this device only. Cloud sync failed: '+(window.v2LastSyncError||'check Settings → Cloud account.'):label+' saved on this device. Sign in to sync across devices.')};try{if(promise&&typeof promise.then==='function')await promise;show();return true}catch(err){window.v2LastSyncError=err?.message||String(err||'Cloud save failed');say(label+' is kept on this device. Cloud sync failed: '+window.v2LastSyncError);return false}}
+async function rcSaveStatus(promise,label){const show=()=>{const status=document.getElementById('cloudState')?.textContent||'';const isTag=/tag/i.test(String(label||''));if(status.startsWith('Sync issue')||status.startsWith('Entry saved here')){say('Saved locally · Sync retry pending');return;}say(isTag?(String(label).replace(/^Retail\s+/i,'').replace(/\bbatch\b/i,'').trim()||'Tag')+' added':(label+' saved'))};try{if(promise&&typeof promise.then==='function')await promise;show();return true}catch(err){window.v2LastSyncError=err?.message||String(err||'Cloud save failed');say('Saved locally · Sync error');return false}}
 function rcAllDocs(kind){rcEnsure();return db.retailDocuments.filter(x=>x&&(x.kind||x.type)===kind)}
 window.rcAllDocs=rcAllDocs;
 function rcDocs(kind){const list=rcAllDocs(kind);return typeof window.glFilterByBranch==='function'?window.glFilterByBranch(list,kind):list;}
@@ -3657,7 +3657,7 @@ window.rcSaveTagBatch=async function(e,printAfter=false){
     if(i<0)db.retailDocuments.push(tag);else db.retailDocuments[i]=tag;
   }
   const printed=items.map(t=>Object.assign({},t,rcDocs('retail-tagging').find(z=>z.tagCode===t.tagCode)||{}));
-  rcTagEdit='';const pending=save();render();rcSaveStatus(pending,'Retail tag batch');
+  rcTagEdit='';const pending=save();render();rcSaveStatus(pending,items.length>1?(items.length+' Tags'):'Tag');
   if(printAfter)rcPrintTagBatch(printed);
 };
 
@@ -3806,7 +3806,7 @@ window.rcPrintTagBatch=async function(items){
   }
   const cols=Math.max(1,Math.min(3,Number(tagCfg.columns)||1));
   const colGap=cols>1?Math.max(0,Math.min(10,Number(tagCfg.columnGapMm??2)||0)):0;
-  const tagW=Math.max(15,Math.min(100,Number(tagCfg.widthMm)||50));
+  const tagW=Math.max(10,Math.min(100,Number(tagCfg.widthMm)||50));
   const tagH=Math.max(10,Math.min(100,Number(tagCfg.heightMm)||25));
   const rowW=Number((tagW*cols+colGap*(cols-1)).toFixed(1));
   const old=document.getElementById('rcTagPrintSheet');old?.remove();
