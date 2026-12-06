@@ -1767,10 +1767,21 @@
         } else {
           const minDim = Math.min(dotW, dotH);
           const scaledBaseF = hasBase ? (pos.basePx * scaleRatio) : Math.max(8, Math.min(22, Math.round(minDim * 0.125)));
-          const wantSz = Math.max(6.5, Math.min(40, Math.round(scaledBaseF * elScale * 2) / 2));
+          const reqSizePct = Number(pos.size) || 100;
+          const wantSz = Math.max(6, Math.min(54, Math.round(scaledBaseF * elScale * 2) / 2));
           const isBold = pos.bold !== undefined ? !!pos.bold : el.bold;
           const activeFam = pos.fontFamily || fontFam;
-          const cx = Math.max(0, Math.min(dotW - 10, px));
+          ctx.font = mkFont(wantSz, isBold, activeFam);
+          const naturalW = Math.ceil(ctx.measureText(el.text).width);
+          let cx = Math.max(0, Math.min(dotW - 10, px));
+          // Right-aligned fields (like Tag Code on the top-right!) expand leftward smoothly when enlarged so they are NEVER trapped at the right edge!
+          if (pos.align === 'right' && reqSizePct > 100) {
+            const origRight = Math.min(dotW - 2, px + Math.max(16, Math.round(((pos.w || 36) / 100) * dotW)));
+            cx = Math.max(2, Math.min(cx, origRight - naturalW));
+          } else if (pos.align === 'center' && reqSizePct > 100) {
+            const origCenter = px + Math.round(((pos.w || 40) / 100) * dotW * 0.5);
+            cx = Math.max(2, Math.min(dotW - 12, Math.round(origCenter - naturalW / 2)));
+          }
           let availW = Math.max(16, dotW - cx - 2);
           // Prevent Shop Name from colliding with Tag Code when both sit on the top header row!
           if (el.id === 'shopName' && f.tagCode) {
@@ -1781,13 +1792,33 @@
               if (tcPx > cx + 24) availW = Math.min(availW, tcPx - cx - 4);
             }
           }
-          const fitRes = fitFontAndText(el.text, availW, wantSz, isBold, activeFam);
-          const fSz = fitRes.sz;
+          let fSz = wantSz;
+          let drawTxt = el.text;
+          let drawW = naturalW;
+          let useMaxW = undefined;
+          if (naturalW > availW) {
+            if (reqSizePct > 100) {
+              // User explicitly enlarged this field (e.g. GW, NW, Tag Code -> 130%/160%): preserve FULL requested font height cleanly using horizontal condensing down to 0.55x instead of crushing size back down!
+              const minCondenseW = naturalW * 0.55;
+              if (minCondenseW > availW) {
+                fSz = Math.max(7.5, Math.round(wantSz * (availW / Math.max(1, minCondenseW)) * 2) / 2);
+                ctx.font = mkFont(fSz, isBold, activeFam);
+              }
+              useMaxW = availW;
+              drawW = availW;
+            } else {
+              const fitRes = fitFontAndText(el.text, availW, wantSz, isBold, activeFam);
+              fSz = fitRes.sz;
+              drawTxt = fitRes.text;
+              drawW = fitRes.width;
+            }
+          }
           const cy = Math.max(0, Math.min(dotH - Math.ceil(fSz), py));
           ctx.fillStyle = '#000000';
           ctx.textAlign = 'left';
-          ctx.fillText(fitRes.text, cx, cy);
-          boxes.push({ id: el.id, label: el.label, kind: 'text', x: cx, y: cy, w: Math.max(12, Math.min(availW, fitRes.width)), h: Math.max(9, Math.round(fSz * 1.06)), size: pos.size || 100, fSz, basePx: scaledBaseF, refW: dotW, refH: dotH, fontFamily: pos.fontFamily || '' });
+          if (useMaxW !== undefined) ctx.fillText(drawTxt, cx, cy, useMaxW);
+          else ctx.fillText(drawTxt, cx, cy);
+          boxes.push({ id: el.id, label: el.label, kind: 'text', x: cx, y: cy, w: Math.max(12, Math.min(availW, drawW)), h: Math.max(9, Math.round(fSz * 1.06)), size: reqSizePct, fSz, basePx: scaledBaseF, refW: dotW, refH: dotH, fontFamily: pos.fontFamily || '' });
         }
       });
       // Draw header divider line in Free Mode ONLY when Header Line Style is 'line' or 'dashed' (never when 'none'!)

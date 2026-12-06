@@ -1,13 +1,14 @@
 {
-  "version": "2.38.51",
-  "build": "goldleaf-shell-v2602",
+  "version": "2.38.52",
+  "build": "goldleaf-shell-v2603",
   "releasedAt": "2026-12-06",
   "apkVersionCode": 8,
   "apkVersion": "2.38.44",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
-  "title": "1-Click Fit 100% (1mm Margin), Full-Size 58mm Print & Direct QR Size Control + Tight Selection Bounds",
+  "title": "Fix Multi-Select Field Resizing (GW, NW & Tag Code) + Fit 100% (1mm) & Direct QR Size Bar",
   "highlights": [
+    "Fixed Multi-Select & Single Field Size Scaling (Gross Weight, Net Weight, Tag Code & all text fields) in Tag Label Designer: Enlarging right-edge fields (like Tag Code) now smoothly expands leftward and enlarging width-bound fields (like GW / NW beside QR on compact 58mm 2-Up tags) preserves the full requested font height cleanly instead of getting clamped back down to 100%.",
     "1-Click 'Fit 100% (1mm)' Tag Layout: Fills the entire tag end-to-end leaving exact 1mm margin on all 4 sides and auto-fits 1:1 cleanly inside the physical thermal print head (48mm/384-dot on 58mm rolls, 72mm on 80mm, 104mm on 104mm) with zero vertical shrinking — preserving full physical sticker height so Display Preview and Printed Sticker match 100%.",
     "Direct 'QR Size' Slider & −/+ Buttons (50%–180% / up to 220% in Free Drag) right below Live Preview: Removed the hidden 100% clamp that had blocked enlarging QR codes, eliminated the empty outer padding around QR codes so QR fills 96% of its box crisply and clicking QR/Product highlights ONLY that exact element tightly (no loose outer square), fixed Shop Name vs Tag Code overlap on narrow 2-Up tags, and ensured instant Cloud Sync draft refresh across devices.",
     "58mm & All-Format 100% WYSIWYG Tag Print Parity: Fixed 58mm label printer right-edge cutoff on 2-Up tags by capping output width cleanly to the physical 48mm (384-dot) thermal print head across DeTong/Seznik, ESC/POS, TSPL, CPCL & ZPL so the 2nd barcode and text NEVER disappear; eliminated preview-only ghost placeholder fields on real stock items (Display Preview == Test 1 Row == Stock Print 1:1); upgraded printed QR codes to exact integer module pixels + 2-module quiet zone (zero ink bloat) and auto-Code128C overflow protection on narrow 25mm tags; upgraded Stock & Tagging Tag Preview to exact 1:1 row canvas; and fixed Locked USB Tag Printing + Print Helper v2.38.49 Exact Label XPS output.",
