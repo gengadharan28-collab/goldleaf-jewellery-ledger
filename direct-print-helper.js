@@ -470,6 +470,7 @@
     return {
       preset: '50x25',
       rollWidthMm: 58,
+      headWidthMm: 0,
       widthMm: 50,
       heightMm: 25,
       columns: 1,
@@ -494,6 +495,7 @@
       feedDirection: 1,
       mirrorPrint: false,
       qrEcc: 'M',
+      qrThickness: 0,
       barcodeType: 'code128',
       mediaType: 'gap',
       gapMm: 2,
@@ -569,9 +571,11 @@
     const marginTopMm = Math.max(0, Math.min(15, Number(src.marginTopMm ?? 0) || 0));
     const marginBottomMm = Math.max(0, Math.min(15, Number(src.marginBottomMm ?? 0) || 0));
     const rollWidthMm = Math.max(20, Math.min(110, Number(src.rollWidthMm ?? 58) || 58));
+    const headWidthMm = [0, 48, 56, 72, 80, 104].includes(Number(src.headWidthMm)) ? Number(src.headWidthMm) : 0;
     return {
       preset,
       rollWidthMm,
+      headWidthMm,
       widthMm: wMm,
       heightMm: hMm,
       columns: cols,
@@ -596,6 +600,7 @@
       feedDirection: Number(src.feedDirection) === 0 ? 0 : 1,
       mirrorPrint: !!src.mirrorPrint,
       qrEcc: ['L', 'M', 'H'].includes(String(src.qrEcc || '').toUpperCase()) ? String(src.qrEcc).toUpperCase() : 'M',
+      qrThickness: Math.max(-2, Math.min(2, Math.round(Number(src.qrThickness ?? 0) || 0))),
       barcodeType: ['code128', 'code39'].includes(src.barcodeType) ? src.barcodeType : 'code128',
       mediaType: ['gap', 'continuous', 'blackmark'].includes(src.mediaType) ? src.mediaType : 'gap',
       gapMm: Math.max(0, Math.min(10, Number(src.gapMm ?? 2) || 0)),
@@ -758,27 +763,40 @@
   function dotsPerMmFor(opts) {
     return Number(opts?.dpi) === 300 ? 12 : 8;
   }
-  function resolveHeadDotCap(opts = {}) {
+  function resolveHeadDotCap(opts = {}, proto = '') {
     const dpm = dotsPerMmFor(opts);
+    const explicitHead = Number(opts?.headWidthMm || 0);
+    if (explicitHead >= 32 && explicitHead <= 110) {
+      return Math.floor((explicitHead * dpm) / 8) * 8;
+    }
     const rollW = Number(opts?.rollWidthMm || 0);
-    if (rollW > 0 && rollW <= 60) return dpm === 12 ? 576 : 384;
-    if (rollW > 60 && rollW <= 82) return dpm === 12 ? 864 : 576;
+    const isLabelHead = proto === 'tspl' || proto === 'zpl' || proto === 'cpcl';
+    // 58mm TSPL/ZPL/CPCL label printers (Xprinter XP-235B, Everycom, Rugtek, TVS, TSC) have a 56mm (448-dot) thermal head so 25+2+25 = 52mm prints 100% FULL!
+    // 58mm DeTong (Seznik LD0801) & 2" ESC/POS receipt printers have a 48mm (384-dot) thermal head!
+    if (rollW > 0 && rollW <= 60) {
+      if (isLabelHead) return dpm === 12 ? 672 : 448; // 56mm full 58mm label head
+      return dpm === 12 ? 576 : 384; // 48mm 2-inch mini head
+    }
+    if (rollW > 60 && rollW <= 82) {
+      if (isLabelHead) return dpm === 12 ? 960 : 640; // 80mm label head
+      return dpm === 12 ? 864 : 576; // 72mm 3-inch head
+    }
     if (rollW > 82 && rollW <= 110) return dpm === 12 ? 1248 : 832;
     return 0;
   }
-  function resolveLabelDotWidth(wMm, opts = {}) {
+  function resolveLabelDotWidth(wMm, opts = {}, proto = '') {
     const dpm = dotsPerMmFor(opts);
     // Exact byte-aligned width (ceil so 12.5mm = 100 -> 104 dots never shrinks, min 80 dots = 10mm)
     const rawDotW = Math.max(80, Math.ceil((wMm * dpm) / 8) * 8);
-    const maxHeadDots = resolveHeadDotCap(opts);
+    const maxHeadDots = resolveHeadDotCap(opts, proto);
     return maxHeadDots > 0 ? Math.min(rawDotW, maxHeadDots) : rawDotW;
   }
-  function resolveLabelMonoDims(wMm, hMm, opts = {}) {
+  function resolveLabelMonoDims(wMm, hMm, opts = {}, proto = '') {
     const dpm = dotsPerMmFor(opts);
     const rawDotW = Math.max(80, Math.ceil((wMm * dpm) / 8) * 8);
     const rawDotH = Math.max(72, Math.round(hMm * dpm));
-    const dotW = resolveLabelDotWidth(wMm, opts);
-    const headDots = resolveHeadDotCap(opts);
+    const dotW = resolveLabelDotWidth(wMm, opts, proto);
+    const headDots = resolveHeadDotCap(opts, proto);
     // Keep 100% FULL physical sticker height when within 25% of head width (e.g. 50-58mm on 48mm head) so labels NEVER shrink to miniature!
     const forcedDotH = (rawDotW <= dotW || (rawDotW / Math.max(1, dotW)) <= 1.25) ? rawDotH : 0;
     const actualWMm = Number(Math.min(wMm, dotW / dpm).toFixed(1));
@@ -802,7 +820,7 @@
     return { srcCanvas: centered, outDotW: headDots };
   }
   function buildEscPosLabelBytes(canvas, wMm, hMm, opts = {}) {
-    const { dotW, forcedDotH, headDots } = resolveLabelMonoDims(wMm, hMm, opts);
+    const { dotW, forcedDotH, headDots } = resolveLabelMonoDims(wMm, hMm, opts, 'escpos-label');
     const { srcCanvas, outDotW } = applyRollCenterCanvas(canvas, dotW, forcedDotH, opts, headDots);
     const { dotH, rowBytes, data } = canvasToMonoRows(srcCanvas, outDotW, false, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
     const media = String(opts.mediaType || 'gap');
@@ -830,7 +848,7 @@
     return packet;
   }
   function buildDetongBytes(canvas, wMm, hMm, opts = {}) {
-    const { dotW, forcedDotH, headDots } = resolveLabelMonoDims(wMm, hMm, opts);
+    const { dotW, forcedDotH, headDots } = resolveLabelMonoDims(wMm, hMm, opts, 'detong');
     const { srcCanvas, outDotW } = applyRollCenterCanvas(canvas, dotW, forcedDotH, opts, headDots);
     const { dotH, rowBytes, data } = canvasToMonoRows(srcCanvas, outDotW, false, darknessToThreshold(opts.darkness ?? 10, 192), forcedDotH);
     const media = String(opts.mediaType || 'gap');
@@ -873,7 +891,7 @@
     return new Uint8Array(cmds);
   }
   function buildTsplBytes(canvas, wMm, hMm, opts = {}) {
-    const { dotW, forcedDotH, actualWMm } = resolveLabelMonoDims(wMm, hMm, opts);
+    const { dotW, forcedDotH, actualWMm } = resolveLabelMonoDims(wMm, hMm, opts, 'tspl');
     const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, true, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
     const media = String(opts.mediaType || 'gap');
     const gapMm = Math.max(0, Math.min(10, Number(opts.gapMm ?? 2) || 2));
@@ -908,7 +926,7 @@
     return out;
   }
   function buildCpclBytes(canvas, wMm, hMm, opts = {}) {
-    const { dotW, forcedDotH, dpm } = resolveLabelMonoDims(wMm, hMm, opts);
+    const { dotW, forcedDotH, dpm } = resolveLabelMonoDims(wMm, hMm, opts, 'cpcl');
     const dpiVal = dpm === 12 ? 300 : 200;
     const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
     let hex = '';
@@ -920,7 +938,7 @@
     return new TextEncoder().encode(cmd);
   }
   function buildZplBytes(canvas, wMm, hMm, opts = {}) {
-    const { dotW, forcedDotH } = resolveLabelMonoDims(wMm, hMm, opts);
+    const { dotW, forcedDotH } = resolveLabelMonoDims(wMm, hMm, opts, 'zpl');
     const { dotH, rowBytes, data } = canvasToMonoRows(canvas, dotW, false, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
     let hex = '';
     for (let i = 0; i < data.length; i++) hex += data[i].toString(16).padStart(2, '0').toUpperCase();
@@ -1154,18 +1172,31 @@
       if (/^COM\d{1,3}$/i.test(String(port || '').trim())) {
         return await printRawWindowsBtCom(port.trim().toUpperCase(), u8);
       }
-      // 3. Chrome Web Bluetooth BLE (safe paced chunking prevents buffer overflow & blank label waste!)
+      // 3. Chrome Web Bluetooth BLE (adaptive MTU-safe chunking prevents silent packet drop / half-printed labels!)
       if (_btChar && _btDevice?.gatt?.connected) {
-        const useNoResp = !!_btChar.properties.writeWithoutResponse && !_btChar.properties.write;
-        const CHUNK = useNoResp ? 80 : 120;
-        const DELAY = useNoResp ? 14 : 8;
-        for (let off = 0; off < u8.length; off += CHUNK) {
-          const slice = u8.slice(off, Math.min(off + CHUNK, u8.length));
-          if (useNoResp) await _btChar.writeValueWithoutResponse(slice);
-          else await _btChar.writeValue(slice);
-          if (off + CHUNK < u8.length) await new Promise(r => setTimeout(r, DELAY));
+        const canResp = !!_btChar.properties.write;
+        const canNoResp = !!_btChar.properties.writeWithoutResponse;
+        const useNoResp = canNoResp && !canResp;
+        // 20 bytes is universally safe on ALL BLE 4.0+ printers for writeWithoutResponse; with-response starts at 64B and auto-falls back to 20B on MTU error!
+        let chunkSz = useNoResp ? 20 : 64;
+        const delayMs = useNoResp ? 12 : 6;
+        for (let off = 0; off < u8.length;) {
+          const slice = u8.slice(off, Math.min(off + chunkSz, u8.length));
+          try {
+            if (useNoResp) await _btChar.writeValueWithoutResponse(slice);
+            else await _btChar.writeValue(slice);
+            off += slice.length;
+          } catch (writeErr) {
+            if (chunkSz > 20) {
+              chunkSz = 20;
+              await new Promise(r => setTimeout(r, 25));
+              continue;
+            }
+            throw writeErr;
+          }
+          if (off < u8.length) await new Promise(r => setTimeout(r, delayMs));
         }
-        await new Promise(r => setTimeout(r, 120));
+        await new Promise(r => setTimeout(r, 240));
         return { ok: true, message: 'Printed via Web Bluetooth (' + (_btDevice.name || 'BLE') + ')' };
       }
       return null;
@@ -1620,11 +1651,12 @@
     if (sym === 'code39') return drawCode39OnCanvas(ctx, rawText, x, y, maxW, barH, align);
     return drawCode128OnCanvas(ctx, rawText, x, y, maxW, barH, align);
   }
-  function drawQrDirectOnCanvas(ctx, text, x, y, sizePx, eccLevel = 'M') {
+  function drawQrDirectOnCanvas(ctx, text, x, y, sizePx, eccLevel = 'M', qrThickness = 0) {
     if (!text || typeof window.QRCode !== 'function') return null;
     try {
       const cl = window.QRCode.CorrectLevel;
       const lvl = eccLevel === 'L' ? cl.L : (eccLevel === 'H' ? cl.H : cl.M);
+      const thick = Math.max(-2, Math.min(2, Math.round(Number(qrThickness) || 0)));
       const dummy = document.createElement('div');
       const qr = new window.QRCode(dummy, {
         text: String(text).trim(),
@@ -1637,8 +1669,7 @@
       const model = qr && qr._oQRCode;
       if (model) {
         const count = model.getModuleCount();
-        // FULL-BOX CRISP QR (ZERO empty outer gap & ZERO Math.ceil ink bloat!):
-        // Use exact integer modPx whenever modules fill >= 84% of sizePx; otherwise use exact non-overlapping rounded cell boundaries filling 96% of box!
+        // FULL-BOX CRISP QR with independent Light (-2/-1) <-> Standard (0) <-> Bold/Thick (+1/+2) module weight!
         const innerMax = Math.max(count, Math.floor(sizePx) - 2);
         const modPx = Math.floor(innerMax / count);
         ctx.save();
@@ -1647,10 +1678,25 @@
         ctx.clip();
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(sizePx), Math.ceil(sizePx));
-        ctx.fillStyle = '#000000';
+        ctx.fillStyle = thick === -2 ? '#27272a' : (thick === -1 ? '#18181b' : '#000000');
         let drawnX = Math.floor(x) + 1;
         let drawnY = Math.floor(y) + 1;
         let drawnW = innerMax;
+        const isFinder = (r, c) => (r < 7 && c < 7) || (r < 7 && c >= count - 7) || (r >= count - 7 && c < 7);
+        const drawCell = (cx0, cy0, cw, ch, r, c) => {
+          if (thick === 0 || (thick < 0 && cw <= 1.2)) {
+            ctx.fillRect(cx0, cy0, cw, ch);
+            return;
+          }
+          const delta = thick < 0
+            ? -Math.min(Math.min(cw, ch) * (isFinder(r, c) ? 0.12 : 0.24), Math.abs(thick) * 0.32)
+            : Math.min(Math.min(cw, ch) * 0.16, thick * 0.26);
+          const nx = cx0 - delta;
+          const ny = cy0 - delta;
+          const nw = Math.max(1, cw + delta * 2);
+          const nh = Math.max(1, ch + delta * 2);
+          ctx.fillRect(nx, ny, nw, nh);
+        };
         if (modPx >= 1 && (count * modPx) >= sizePx * 0.84) {
           const qrPx = count * modPx;
           drawnX = Math.floor(x + (sizePx - qrPx) / 2);
@@ -1659,7 +1705,7 @@
           for (let r = 0; r < count; r++) {
             for (let c = 0; c < count; c++) {
               if (model.isDark(r, c)) {
-                ctx.fillRect(drawnX + c * modPx, drawnY + r * modPx, modPx, modPx);
+                drawCell(drawnX + c * modPx, drawnY + r * modPx, modPx, modPx, r, c);
               }
             }
           }
@@ -1677,7 +1723,7 @@
               if (model.isDark(r, c)) {
                 const rx0 = Math.round(drawnX + c * cell);
                 const rx1 = Math.round(drawnX + (c + 1) * cell);
-                ctx.fillRect(rx0, ry0, Math.max(1, rx1 - rx0), rh);
+                drawCell(rx0, ry0, Math.max(1, rx1 - rx0), rh, r, c);
               }
             }
           }
@@ -1979,7 +2025,7 @@
           const sz = Math.max(20, Math.min(maxQr, Math.round(scaledBaseQr * ((pos.size || 100) / 100))));
           const clampedX = Math.max(1, Math.min(dotW - sz - 1, px));
           const clampedY = Math.max(1, Math.min(dotH - sz - 1, py));
-          const qrRect = drawQrDirectOnCanvas(ctx, el.text, clampedX, clampedY, sz, cfg.qrEcc);
+          const qrRect = drawQrDirectOnCanvas(ctx, el.text, clampedX, clampedY, sz, cfg.qrEcc, cfg.qrThickness);
           const bx = qrRect ? qrRect.x : clampedX;
           const by = qrRect ? qrRect.y : clampedY;
           const bw = qrRect ? qrRect.w : sz;
@@ -2182,7 +2228,7 @@
       if (cfg.codeType === 'qr' || cfg.codeType === 'both') {
         const qSz = Math.max(24, Math.min(dotH - 8, Math.round(faceW * 0.44 * codeScale)));
         const qy = Math.max(4, Math.floor((dotH - qSz) / 2));
-        drawQrDirectOnCanvas(ctx, tagCode, x2, qy, qSz, cfg.qrEcc);
+        drawQrDirectOnCanvas(ctx, tagCode, x2, qy, qSz, cfg.qrEcc, cfg.qrThickness);
         snapEl('qr', x2, qy, qSz, qSz, { basePx: qSz });
         const tx2 = x2 + qSz + 4;
         const maxTx2 = Math.max(24, faceW - qSz - 8);
@@ -2369,7 +2415,7 @@
           const qrX = Math.round((dotW - qrSize) / 2);
           if (cfg.codePos === 'right') {
             const qrY = bodyBottom - qrSize - qrCapH - 1;
-            const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc);
+            const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc, cfg.qrThickness);
             snapEl('qr', qrR ? qrR.x : qrX, qrR ? qrR.y : qrY, qrR ? qrR.w : qrSize, qrR ? qrR.h : qrSize, { basePx: qrSize });
             if (qrCapH) {
               ctx.font = mkFont(qrCapH, true);
@@ -2384,7 +2430,7 @@
             bodyBottom = qrY - (cfg.showCodeDivider ? 6 : 3);
           } else {
             const qrY = bodyTop + 1;
-            const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc);
+            const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc, cfg.qrThickness);
             snapEl('qr', qrR ? qrR.x : qrX, qrR ? qrR.y : qrY, qrR ? qrR.w : qrSize, qrR ? qrR.h : qrSize, { basePx: qrSize });
             if (qrCapH) {
               ctx.font = mkFont(qrCapH, true);
@@ -2410,7 +2456,7 @@
           const qrY = bodyTop + Math.max(0, Math.floor((availH - qrSize - qrCapH) / 2));
           if (cfg.codePos === 'right') {
             const qrX = dotW - pad - qrSize;
-            const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc);
+            const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc, cfg.qrThickness);
             snapEl('qr', qrR ? qrR.x : qrX, qrR ? qrR.y : qrY, qrR ? qrR.w : qrSize, qrR ? qrR.h : qrSize, { basePx: qrSize });
             if (qrCapH) {
               ctx.font = mkFont(qrCapH, true);
@@ -2424,7 +2470,7 @@
             if (cfg.showCodeDivider) ctx.fillRect(qrX - 3, bodyTop + 1, 1.5, availH - 2);
             textRight = qrX - (cfg.showCodeDivider ? 6 : 4);
           } else {
-            const qrR = drawQrDirectOnCanvas(ctx, tagCode, pad, qrY, qrSize, cfg.qrEcc);
+            const qrR = drawQrDirectOnCanvas(ctx, tagCode, pad, qrY, qrSize, cfg.qrEcc, cfg.qrThickness);
             snapEl('qr', qrR ? qrR.x : pad, qrR ? qrR.y : qrY, qrR ? qrR.w : qrSize, qrR ? qrR.h : qrSize, { basePx: qrSize });
             if (qrCapH) {
               ctx.font = mkFont(qrCapH, true);

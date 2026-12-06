@@ -1072,9 +1072,12 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<option value="H" ' + (d.qrEcc === 'H' ? 'selected' : '') + '>H · Max ECC</option>'
     + '</select></label>'
     + '</div>'
-    + '<div class="gl-td-row">'
+    + '<div class="gl-td-row-3">'
     + '<label class="gl-td-f"><span>1D Barcode</span><select id="glTdBarType" onchange="glTagDesignerUpdate(\'barcodeType\',this.value)"><option value="code128" ' + ((d.barcodeType || 'code128') === 'code128' ? 'selected' : '') + '>Code 128</option><option value="code39" ' + (d.barcodeType === 'code39' ? 'selected' : '') + '>Code 39</option></select></label>'
     + '<label class="gl-td-f"><span>Feed Dir</span><select id="glTdFeedDir" onchange="glTagDesignerUpdate(\'feedDirection\',this.value)"><option value="1" ' + (Number(d.feedDirection ?? 1) !== 0 ? 'selected' : '') + '>Normal</option><option value="0" ' + (Number(d.feedDirection) === 0 ? 'selected' : '') + '>Reverse 180°</option></select></label>'
+    + '<label class="gl-td-f"><span>Print Head Width</span><select id="glTdHeadW" onchange="glTagDesignerUpdate(\'headWidthMm\',this.value)">'
+    + [[0, 'Auto (By Protocol)'], [48, '48mm (2" Mini / Seznik)'], [56, '56mm (58mm Label Full)'], [72, '72mm (3" 80mm)'], [80, '80mm Label Full'], [104, '104mm (4" Barcode)']].map(([v, l]) => '<option value="' + v + '" ' + (Number(d.headWidthMm || 0) === v ? 'selected' : '') + '>' + l + '</option>').join('')
+    + '</select></label>'
     + '</div>'
     + '<div class="gl-td-inline-bar" style="margin-bottom:6px">'
     + '<label class="gl-td-chk" style="flex:1;min-width:0"><input type="checkbox" ' + (d.mirrorPrint ? 'checked' : '') + ' onchange="glTagDesignerUpdate(\'mirrorPrint\',this.checked)"><span>🪞 Mirror Print</span></label>'
@@ -1197,13 +1200,21 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerSelectAll()" title="Select All Fields">☑ All</button>'
     + '<button type="button" id="glTdWrapQuickBtn" class="gl-td-pill ' + (d.wrapText ? 'is-on' : '') + '" onclick="glTagDesignerPillToggle(\'wrapText\',this)" title="Toggle Wrap Long Text vs Single Line">' + (d.wrapText ? '↩ Wrap' : '━ 1-Line') + '</button>'
     + '</div>'
-    // Direct 1-Click QR Code Size Bar (zero horizontal overflow!)
+    // Direct 1-Click QR Code Size & Light/Thick Weight Bar (zero horizontal overflow!)
     + '<div class="gl-td-zoom-row" style="margin-top:4px;background:rgba(15,76,50,.06);border-color:rgba(15,76,50,.28)">'
     + '<span style="font-size:10px;font-weight:800;color:#0f4c32;white-space:nowrap">▣ QR</span>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerNudgeQrSize(-10)" title="Decrease ONLY QR code size">−</button>'
     + '<input id="glTdCodeSzRange" data-gl-qr-attached="1" type="range" min="50" max="180" step="5" value="' + esc(d.codeScale || 100) + '" style="flex:1 1 28px;min-width:24px" oninput="glTagDesignerSetQrSize(this.value)">'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerNudgeQrSize(10)" title="Increase ONLY QR code size">+</button>'
     + '<button type="button" class="gl-td-pill" id="glTdCodeSzVal" onclick="glTagDesignerSetQrSize(100)" title="Reset QR Size to 100%">' + esc(d.codeScale || 100) + '%</button>'
+    + '</div>'
+    + '<div class="gl-td-zoom-row" style="margin-top:4px;background:rgba(15,76,50,.04);border-color:rgba(15,76,50,.22);gap:3px;flex-wrap:wrap">'
+    + '<span style="font-size:9.8px;font-weight:800;color:#0f4c32;white-space:nowrap">▣ QR Ink</span>'
+    + '<div class="gl-td-pills" data-pill-group="qrThickness" style="gap:2.5px">'
+    + [[-2, 'X-Light'], [-1, 'Light'], [0, 'Std'], [1, 'Bold'], [2, 'Thick']].map(([v, lbl]) =>
+        '<button type="button" class="gl-td-pill ' + (Math.round(Number(d.qrThickness || 0)) === v ? 'is-on' : '') + '" onclick="glTagDesignerSetQrThickness(' + v + ',this)" title="Set QR module lightness / thickness">' + lbl + '</button>'
+      ).join('')
+    + '</div>'
     + '</div>'
     // Single-line Overall Zoom + Sample Tag Switcher
     + '<div class="gl-td-zoom-row">'
@@ -1739,11 +1750,25 @@ window.glTagDesignerSetRollWidth = function (rw) {
   window.glTagDesignerSyncDimInputs(d);
   window.glTagDesignerRenderPreview();
 };
-window.glTagPrintableHeadMm = function (rollW) {
+window.glTagPrintableHeadMm = function (rollW, draftOverride) {
+  const d = draftOverride || window._glTagDesignerDraft || {};
+  const explicit = Number(d.headWidthMm || 0);
+  if (explicit >= 32 && explicit <= 110) return explicit;
+  const proto = String(d.protocol || 'auto').toLowerCase();
+  const isLabelHead = proto === 'tspl' || proto === 'zpl' || proto === 'cpcl';
   const rw = Number(rollW || 58);
-  if (rw <= 60) return 48;
-  if (rw <= 82) return 72;
+  if (rw <= 60) return isLabelHead ? 56 : 48;
+  if (rw <= 82) return isLabelHead ? 80 : 72;
   return Math.min(104, rw);
+};
+window.glTagDesignerSetQrThickness = function (val, btnEl) {
+  const d = window._glTagDesignerDraft || {};
+  d.qrThickness = Math.max(-2, Math.min(2, Math.round(Number(val) || 0)));
+  window._glTagDesignerDraft = d;
+  if (btnEl && btnEl.parentElement) {
+    btnEl.parentElement.querySelectorAll('.gl-td-pill').forEach(b => b.classList.toggle('is-on', b === btnEl));
+  }
+  window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerFit100 = function () {
   const d = window._glTagDesignerDraft || {};
@@ -2870,7 +2895,7 @@ window.glTagDesignerPresetChanged = function (preset) {
 window.glTagDesignerUpdate = function (key, val, markCustom) {
   const d = window._glTagDesignerDraft || {};
   const prevPortrait = Number(d.heightMm || 25) > Number(d.widthMm || 50) * 1.15;
-  if (['widthMm', 'heightMm', 'rollWidthMm', 'marginLeftMm', 'marginRightMm', 'marginTopMm', 'marginBottomMm', 'columns', 'columnGapMm', 'copiesPerTag', 'startColOffset', 'gapMm', 'darkness', 'dpi', 'printSpeed', 'feedDirection', 'rotation', 'offsetXMm', 'offsetYMm', 'fontScale', 'headerFontScale', 'totalFontScale', 'contentScale', 'codeScale', 'lineSpacing'].includes(key)) {
+  if (['widthMm', 'heightMm', 'rollWidthMm', 'headWidthMm', 'qrThickness', 'marginLeftMm', 'marginRightMm', 'marginTopMm', 'marginBottomMm', 'columns', 'columnGapMm', 'copiesPerTag', 'startColOffset', 'gapMm', 'darkness', 'dpi', 'printSpeed', 'feedDirection', 'rotation', 'offsetXMm', 'offsetYMm', 'fontScale', 'headerFontScale', 'totalFontScale', 'contentScale', 'codeScale', 'lineSpacing'].includes(key)) {
     d[key] = Number(val) || 0;
   } else if (['boldAll', 'italic', 'uppercase', 'topLine', 'bottomLine', 'showCodeDivider', 'rowDividers', 'singleTagFillRow', 'lockToPrinter', 'mirrorPrint'].includes(key)) {
     d[key] = !!val;
