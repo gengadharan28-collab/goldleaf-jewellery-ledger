@@ -272,8 +272,8 @@
     const w = canvas.width, h = canvas.height;
     const image = context.getImageData(0, 0, w, h);
     const pixels = image.data;
-    // Crisp 148 threshold at default darkness 10 preserves exact Modal View Consolas 400 stroke weight without thickening/bloating letters!
-    const thresh = darknessToThreshold(darkness, 148);
+    // +1 point darker crisp threshold (165 at default darkness 10) matching semi-bold 600 Modal View 1:1 without ink bleed!
+    const thresh = darknessToThreshold(darkness, 165);
     for (let i = 0; i < pixels.length; i += 4) {
       const luminance = (299 * pixels[i] + 587 * pixels[i + 1] + 114 * pixels[i + 2]) / 1000;
       const val = luminance < thresh ? 0 : 255;
@@ -294,15 +294,15 @@
     const effTemplate = sharpEstimate ? (is58 ? 'thermal-estimate-58' : 'thermal-estimate-80') : template;
     const cfg = sharpEstimate ? Object.assign({}, rawCfg, { estimateTemplate: effTemplate }) : rawCfg;
     const billDark = Math.max(1, Math.min(15, Math.round(Number(cfg?.billDesign?.printDarkness ?? 10) || 10)));
-    // Locked Option A Estimation ALWAYS renders at exact Modal View 1:1 proportions (330px inner width -> 560 dots = 70.0mm centered symmetrically in 576-dot head!)
+    // Locked Option A Estimation ALWAYS renders at exact +1 Darker (+1 Size) Modal View 1:1 proportions -> 560 dots (70.0mm centered symmetrically in 576-dot head!)
     const fontScale = sharpEstimate ? 1 : (Math.max(75, Math.min(125, Number(cfg?.billDesign?.fontScale) || 100)) / 100);
-    // Zero artificial text-stroke bloat at default darkness (1..10) so printed Consolas strokes match Modal View 1:1!
-    const thermalStrokePx = billDark <= 10 ? '0px' : ((billDark - 10) * 0.08).toFixed(2) + 'px';
-    const thermalExtraWt = billDark >= 13 ? 'font-weight:600!important;' : '';
+    // +1 point darker crisp stroke (0.25px at default darkness 10) matching Modal View 1:1!
+    const thermalStrokePx = billDark <= 6 ? '0.10px' : (billDark <= 10 ? (0.15 + (billDark - 6) * 0.025).toFixed(2) + 'px' : (0.25 + (billDark - 10) * 0.065).toFixed(2) + 'px');
+    const thermalExtraWt = billDark >= 13 ? 'font-weight:700!important;' : 'font-weight:600!important;';
     // Exact 1:1 203-DPI print-head dot width: 560 dots (70.0mm symmetrically centered inside 576-dot 72mm head) / 384 dots (48.0mm on 58mm roll).
-    // Modal View inner text width is 329px (348px - 2*9.45px padding); cssW=330px matches Modal View font-size-to-width ratio 1:1!
+    // cssW=344px gives generous breathing room for +1px larger 14px 6-column grid (GROSS|LESS|NET|WST|RATE|MC) with ZERO overlap!
     const targetDots = is58 ? 384 : 560;
-    const cssW = sharpEstimate ? (is58 ? 248 : 330) : (is58 ? 192 : 280);
+    const cssW = sharpEstimate ? (is58 ? 248 : 344) : (is58 ? 192 : 280);
     const renderScale = targetDots / cssW;
     const frame = document.createElement('iframe');
     frame.setAttribute('aria-hidden', 'true');
@@ -327,8 +327,8 @@
       + '.thermal-total-highlight,.grid80-top,.grid80-product-total,.grid80-summary-row.grid80-highlight,.est-plain-head,.est-plain-highlight{border-top-width:1.3px!important;border-bottom-width:1.3px!important;border-color:#000!important}'
       + '.grid80-meta,.grid80-plain-item,.grid80-sec-label,.est-plain-item,.est-plain-section{border-color:#000!important;border-width:1.3px!important}'
       + (sharpEstimate
-        ? '.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-lbl,.thermal-col-val,.thermal-col-sub,.thermal-item-amt-bottom,.thermal-row,.thermal-rate-row,.thermal-bold,.thermal-total-highlight,.thermal-footer-text{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:' + (billDark >= 13 ? '600' : '400') + '!important;-webkit-text-stroke:' + thermalStrokePx + ' #000!important;text-shadow:none!important;text-rendering:geometricPrecision!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}'
-          + (Math.abs(fontScale - 1) > 0.01 ? '.pdf-thermal-estimate-80 .pdf-thermal-80,.pdf-thermal-estimate-58 .pdf-thermal-58{font-size:' + (13.5 * fontScale).toFixed(1) + 'px!important}.thermal-col-lbl,.thermal-col-val{font-size:' + (13 * fontScale).toFixed(1) + 'px!important}.thermal-col-sub{font-size:' + (11.5 * fontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom{font-size:' + (14 * fontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom .thermal-right,.thermal-row .thermal-right,.thermal-item-main .thermal-right{font-size:' + (14.5 * fontScale).toFixed(1) + 'px!important}.thermal-rate-row,.thermal-rate-row span,.thermal-rate-row .thermal-right{font-size:' + (12.5 * fontScale).toFixed(1) + 'px!important}' : '')
+        ? '.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-lbl,.thermal-col-val,.thermal-col-sub,.thermal-item-amt-bottom,.thermal-row,.thermal-rate-row,.thermal-bold,.thermal-total-highlight,.thermal-footer-text{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:' + (billDark >= 13 ? '700' : '600') + '!important;-webkit-text-stroke:' + thermalStrokePx + ' #000!important;text-shadow:none!important;text-rendering:geometricPrecision!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}'
+          + (Math.abs(fontScale - 1) > 0.01 ? '.pdf-thermal-estimate-80 .pdf-thermal-80,.pdf-thermal-estimate-58 .pdf-thermal-58{font-size:' + (14.5 * fontScale).toFixed(1) + 'px!important}.thermal-col-lbl,.thermal-col-val{font-size:' + (14 * fontScale).toFixed(1) + 'px!important}.thermal-col-sub{font-size:' + (12 * fontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom,.thermal-total-highlight{font-size:' + (15 * fontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom .thermal-right,.thermal-row .thermal-right,.thermal-item-main .thermal-right{font-size:' + (15.5 * fontScale).toFixed(1) + 'px!important}.thermal-rate-row,.thermal-rate-row span,.thermal-rate-row .thermal-right{font-size:' + (13.5 * fontScale).toFixed(1) + 'px!important}' : '')
           + (is58 ? '.thermal-col-lbl,.thermal-col-val{font-size:' + (10.2 * fontScale).toFixed(1) + 'px!important}.thermal-col-sub{font-size:' + (9.2 * fontScale).toFixed(1) + 'px!important}.thermal-rate-row,.thermal-rate-row span,.thermal-rate-row .thermal-right{font-size:' + (10.5 * fontScale).toFixed(1) + 'px!important}' : '')
         : '.gl-pdf b,.gl-pdf strong,.thermal-title,.thermal-doc-title,.thermal-bold,.thermal-total-highlight{font-weight:700!important;-webkit-text-stroke:' + thermalStrokePx + ' #000!important}')
       + '</style></head><body>' + pdfDocument(model, cfg, effTemplate) + '</body></html>');

@@ -1,5 +1,5 @@
 {
-  "version": "2.38.95",
+  "version": "2.38.96",
   "releaseDate": "07 Dec 2026",
-  "notes": "1:1 Modal View Font Stroke & Flush Left/Right Alignment on 80mm Print (Zero GDI Distortion, Symmetric Paper Margins, Right-Aligned MC) + Instant <200ms Cross-Platform Realtime Board Rate Sync"
+  "notes": "+1 Point Darker Ink (font-weight 600 · threshold 165) & +1 Size Larger Font (14.5px/14px/15px) Across All Option A 80mm Views, Connectors & Live Before-vs-After Sample Preview"
 }

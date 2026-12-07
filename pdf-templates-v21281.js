@@ -1745,10 +1745,10 @@ window.glBuildPrintFormatDesignerPageHtml = function () {
     + 'html[data-theme="dark"] .gl-td-edge-in input{color:#a7f3d0!important}'
     + '#glBillDesignerPreview{max-height:78dvh!important;min-height:260px;overflow:auto!important;justify-content:flex-start!important;text-align:left!important}'
     + '#glBillDesignerPreview .gl-est-optA-paper .gl-pdf,#glBillDesignerPreview .gl-est-optA-paper .gl-pdf-thermal,#glBillDesignerPreview .gl-est-optA-paper .pdf-thermal-ticket{width:100%!important;max-width:100%!important;margin:0 auto!important;padding:0!important;border:0!important;box-shadow:none!important;background:#fff!important}'
-    + '#glBillDesignerPreview .gl-est-optA-paper .thermal-col-lbl,#glBillDesignerPreview .gl-est-optA-paper .thermal-col-val{font-size:10.5px!important;letter-spacing:-0.45px!important}'
-    + '#glBillDesignerPreview .gl-est-optA-paper .thermal-col-sub{font-size:9.5px!important}'
-    + '#glBillDesignerPreview .gl-est-optA-paper .thermal-item-amt-bottom,#glBillDesignerPreview .gl-est-optA-paper .thermal-row .thermal-right,#glBillDesignerPreview .gl-est-optA-paper .thermal-item-main .thermal-right{font-size:11.8px!important}'
-    + '#glBillDesignerPreview .gl-est-optA-paper .thermal-row,#glBillDesignerPreview .gl-est-optA-paper .thermal-item-main,#glBillDesignerPreview .gl-est-optA-paper .thermal-rate-row,#glBillDesignerPreview .gl-est-optA-paper .thermal-rate-row span{font-size:11px!important}'
+    + '#glBillDesignerPreview .gl-est-optA-paper .thermal-col-lbl,#glBillDesignerPreview .gl-est-optA-paper .thermal-col-val{font-size:11.5px!important;font-weight:600!important;letter-spacing:-0.45px!important}'
+    + '#glBillDesignerPreview .gl-est-optA-paper .thermal-col-sub{font-size:10px!important;font-weight:600!important}'
+    + '#glBillDesignerPreview .gl-est-optA-paper .thermal-item-amt-bottom,#glBillDesignerPreview .gl-est-optA-paper .thermal-row .thermal-right,#glBillDesignerPreview .gl-est-optA-paper .thermal-item-main .thermal-right,#glBillDesignerPreview .gl-est-optA-paper .thermal-total-highlight{font-size:12.8px!important;font-weight:600!important}'
+    + '#glBillDesignerPreview .gl-est-optA-paper .thermal-row,#glBillDesignerPreview .gl-est-optA-paper .thermal-item-main,#glBillDesignerPreview .gl-est-optA-paper .thermal-rate-row,#glBillDesignerPreview .gl-est-optA-paper .thermal-rate-row span,#glBillDesignerPreview .gl-est-optA-paper .thermal-doc-title{font-size:12px!important;font-weight:600!important}'
     + '#glBillDesignerPreview .gl-bd-sheet-wrap{position:relative;margin:0 auto;flex:0 0 auto}'
     + '#glBillDesignerPreview .gl-bd-sheet{background:#ffffff;box-shadow:0 8px 28px rgba(15,23,42,.18);border:1px solid #cbd5e1;border-radius:3px;box-sizing:border-box!important;position:relative;user-select:none;-webkit-user-select:none}'
     + '#glBillDesignerPreview [data-bd-drag],#glBillDesignerPreview [data-bd-drag-sec]{touch-action:none}'
@@ -6665,10 +6665,10 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
   // Locked Option A Estimation NEVER shrinks below 100% native Citizen CT-D150 sizes even if A4 fontScale was reduced!
   const estFontScale = 1;
   const estDark = Math.max(1, Math.min(15, Math.round(Number(bdPrint?.printDarkness ?? 10) || 10)));
-  const estStroke = estDark <= 6 ? '0px' : (estDark <= 10 ? (0.06 + (estDark - 6) * 0.025).toFixed(2) + 'px' : (0.16 + (estDark - 10) * 0.065).toFixed(2) + 'px');
+  const estStroke = estDark <= 6 ? '0.10px' : (estDark <= 10 ? (0.15 + (estDark - 6) * 0.025).toFixed(2) + 'px' : (0.25 + (estDark - 10) * 0.065).toFixed(2) + 'px');
   const estZoomCss = isEstimate && thermalWidth
-    ? ('.gl-pdf-thermal,.pdf-thermal-estimate-80,.pdf-thermal-estimate-58{width:' + (thermalWidth === 58 ? '248px' : '330px') + '!important;max-width:' + (thermalWidth === 58 ? '248px' : '330px') + '!important;padding:0!important;zoom:' + (thermalWidth === 58 ? '0.731' : '0.803') + '!important}'
-      + (Math.abs(estFontScale - 1) > 0.01 ? '.pdf-thermal-estimate-80 .pdf-thermal-80,.pdf-thermal-estimate-58 .pdf-thermal-58{font-size:' + (13.5 * estFontScale).toFixed(1) + 'px!important}.thermal-col-lbl,.thermal-col-val{font-size:' + (13 * estFontScale).toFixed(1) + 'px!important}.thermal-col-sub{font-size:' + (11.5 * estFontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom{font-size:' + (14 * estFontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom .thermal-right,.thermal-row .thermal-right,.thermal-item-main .thermal-right{font-size:' + (14.5 * estFontScale).toFixed(1) + 'px!important}' : ''))
+    ? ('.gl-pdf-thermal,.pdf-thermal-estimate-80,.pdf-thermal-estimate-58{width:' + (thermalWidth === 58 ? '248px' : '344px') + '!important;max-width:' + (thermalWidth === 58 ? '248px' : '344px') + '!important;padding:0!important;zoom:' + (thermalWidth === 58 ? '0.731' : '0.770') + '!important}'
+      + (Math.abs(estFontScale - 1) > 0.01 ? '.pdf-thermal-estimate-80 .pdf-thermal-80,.pdf-thermal-estimate-58 .pdf-thermal-58{font-size:' + (14.5 * estFontScale).toFixed(1) + 'px!important}.thermal-col-lbl,.thermal-col-val{font-size:' + (14 * estFontScale).toFixed(1) + 'px!important}.thermal-col-sub{font-size:' + (12 * estFontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom,.thermal-total-highlight{font-size:' + (15 * estFontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom .thermal-right,.thermal-row .thermal-right,.thermal-item-main .thermal-right{font-size:' + (15.5 * estFontScale).toFixed(1) + 'px!important}' : ''))
     : '';
   // NEVER allow A4/A5 Bill Designer CSS to mutate the Locked 80mm/58mm Option A Estimation layout!
   const customBillPrintCss = (!isEstimate && bdPrint) ? glBuildBillFormatCssString(bdPrint, !!thermalWidth) : '';
@@ -6683,7 +6683,7 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
       +'.thermal-items-head{border-bottom:1.3px solid #000!important}'
       +'.grid80-top,.grid80-product-total,.grid80-summary-row.grid80-highlight,.est-plain-head,.est-plain-highlight,.thermal-total-highlight{border-top-width:1.3px!important;border-bottom-width:1.3px!important;border-color:#000!important}'
       +'.grid80-meta,.grid80-plain-item,.grid80-sec-label,.est-plain-item,.est-plain-section{border-color:#000!important;border-width:1.3px!important}'
-      +(isEstimate?'.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-lbl,.thermal-col-val,.thermal-col-sub,.thermal-item-amt-bottom,.thermal-row,.thermal-rate-row,.thermal-bold,.thermal-total-highlight,.thermal-footer-text{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:'+(estDark>=13?'600':'400')+'!important;-webkit-text-stroke:'+estStroke+' #000!important;text-shadow:none!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}':'')
+      +(isEstimate?'.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-lbl,.thermal-col-val,.thermal-col-sub,.thermal-item-amt-bottom,.thermal-row,.thermal-rate-row,.thermal-bold,.thermal-total-highlight,.thermal-footer-text{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:'+(estDark>=13?'700':'600')+'!important;-webkit-text-stroke:'+estStroke+' #000!important;text-shadow:none!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}':'')
       + estZoomCss
       + customBillPrintCss)
     : customBillPrintCss;
@@ -7056,33 +7056,33 @@ const PDF_DOCUMENT_CSS=`
 .thermal-bold{font-weight:800;color:#000}
 .thermal-title{font-size:15px;font-weight:800;letter-spacing:.3px;margin-bottom:2px;color:#000}
 .thermal-addr{font-size:9.5px;font-weight:600;margin-bottom:3px;color:#000}
-.thermal-doc-title{font-size:13.5px;margin:0 0 4px 0;font-weight:400!important;letter-spacing:.8px;color:#000}
-.thermal-divider{overflow:hidden;white-space:nowrap;margin:4px 0;font-family:Consolas,ui-monospace,monospace;letter-spacing:-1px;color:#000;font-weight:400}
-.thermal-divider.is-single{width:100%;height:0;font-size:0;line-height:0;border-top:1.25px dashed #000;margin:4px 0}
-.thermal-divider.is-double{width:100%;height:0;font-size:0;line-height:0;border-top:3.5px double #000;margin:5px 0}
-.thermal-item-cols{display:grid;grid-template-columns:1.05fr 0.90fr 1.05fr 1.00fr 1.05fr 0.95fr;gap:2px;width:100%;box-sizing:border-box;margin-top:4px;padding:4px 0;border-top:1.25px dashed #000;border-bottom:1.25px dashed #000}
+.thermal-doc-title{font-size:14.5px;margin:0 0 4px 0;font-weight:600!important;letter-spacing:.7px;color:#000}
+.thermal-divider{overflow:hidden;white-space:nowrap;margin:4px 0;font-family:Consolas,ui-monospace,monospace;letter-spacing:-1px;color:#000;font-weight:600}
+.thermal-divider.is-single{width:100%;height:0;font-size:0;line-height:0;border-top:1.4px dashed #000;margin:4px 0}
+.thermal-divider.is-double{width:100%;height:0;font-size:0;line-height:0;border-top:3.8px double #000;margin:5px 0}
+.thermal-item-cols{display:grid;grid-template-columns:1.05fr 0.90fr 1.05fr 1.00fr 1.05fr 0.95fr;gap:2px;width:100%;box-sizing:border-box;margin-top:4px;padding:4px 0;border-top:1.4px dashed #000;border-bottom:1.4px dashed #000}
 .thermal-col{display:flex;flex-direction:column;align-items:flex-start;min-width:0;overflow:visible}
 .thermal-item-cols .thermal-col:last-child{align-items:flex-end;text-align:right}
-.thermal-col-lbl{font-size:13px!important;text-transform:uppercase;line-height:1.25;font-weight:400!important;letter-spacing:-0.55px;white-space:nowrap;color:#000!important}
-.thermal-col-val{font-size:13px!important;line-height:1.25;white-space:nowrap;font-weight:400!important;letter-spacing:-0.55px;color:#000!important}
-.thermal-col-sub{font-size:11.5px!important;line-height:1.15;white-space:nowrap;font-weight:400!important;letter-spacing:-0.55px;color:#000!important}
-.thermal-item-amt-bottom{display:flex;justify-content:space-between;align-items:baseline;width:100%;padding:3px 0;font-size:14px!important;font-weight:400!important;color:#000!important}
-.thermal-item-amt-bottom .thermal-right,.thermal-row .thermal-right,.thermal-item-main .thermal-right{font-size:14.5px!important;white-space:nowrap!important;flex-shrink:0!important}
-.thermal-rate-row,.thermal-rate-row span,.thermal-rate-row .thermal-right{font-size:12.5px!important;white-space:nowrap!important;gap:4px}
-.thermal-row{display:flex;justify-content:space-between;align-items:baseline;gap:4px;margin:2px 0;color:#000;font-weight:400}
-.thermal-items-head{display:flex;justify-content:space-between;font-weight:400;margin:4px 0 2px;border-bottom:1.3px solid #000;padding-bottom:2px;color:#000}
+.thermal-col-lbl{font-size:14px!important;text-transform:uppercase;line-height:1.25;font-weight:600!important;letter-spacing:-0.65px;white-space:nowrap;color:#000!important}
+.thermal-col-val{font-size:14px!important;line-height:1.25;white-space:nowrap;font-weight:600!important;letter-spacing:-0.65px;color:#000!important}
+.thermal-col-sub{font-size:12px!important;line-height:1.15;white-space:nowrap;font-weight:600!important;letter-spacing:-0.55px;color:#000!important}
+.thermal-item-amt-bottom{display:flex;justify-content:space-between;align-items:baseline;width:100%;padding:3px 0;font-size:15px!important;font-weight:600!important;color:#000!important}
+.thermal-item-amt-bottom .thermal-right,.thermal-row .thermal-right,.thermal-item-main .thermal-right{font-size:15.5px!important;white-space:nowrap!important;flex-shrink:0!important}
+.thermal-rate-row,.thermal-rate-row span,.thermal-rate-row .thermal-right{font-size:13.5px!important;white-space:nowrap!important;gap:4px}
+.thermal-row{display:flex;justify-content:space-between;align-items:baseline;gap:4px;margin:2px 0;color:#000;font-weight:600}
+.thermal-items-head{display:flex;justify-content:space-between;font-weight:600;margin:4px 0 2px;border-bottom:1.5px solid #000;padding-bottom:2px;color:#000}
 .thermal-item-entry{margin:4px 0;color:#000}
-.thermal-item-main{display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-weight:400;color:#000}
-.thermal-item-meta{font-size:11.5px;font-weight:400;color:#000;margin-top:2px;line-height:1.25}
-.thermal-total-highlight{font-size:14px;font-weight:400;border-top:1.3px solid #000;border-bottom:1.3px solid #000;padding:4px 0;margin:4px 0;color:#000}
+.thermal-item-main{display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-weight:600;color:#000}
+.thermal-item-meta{font-size:12px;font-weight:600;color:#000;margin-top:2px;line-height:1.25}
+.thermal-total-highlight{font-size:15px;font-weight:600;border-top:1.5px solid #000;border-bottom:1.5px solid #000;padding:4px 0;margin:4px 0;color:#000}
 .thermal-qr{margin:8px 0}
 .thermal-qr img{display:block;margin:0 auto 2px;background:#fff;padding:2px}
 .thermal-qr div{font-size:8.5px;font-weight:bold;color:#000}
-.thermal-footer-text{font-size:9.5px;font-weight:400;margin-top:6px;line-height:1.3;color:#000}
-.pdf-thermal-estimate-grid-80{width:72mm;max-width:72mm;box-sizing:border-box;border:0!important;box-shadow:none!important;padding:0;font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums;font-size:13.5px;line-height:1.34;margin:0;color:#000!important;font-weight:400!important;background:#fff!important;overflow:hidden;text-rendering:geometricPrecision}
+.thermal-footer-text{font-size:10.5px;font-weight:600;margin-top:6px;line-height:1.3;color:#000}
+.pdf-thermal-estimate-grid-80{width:72mm;max-width:72mm;box-sizing:border-box;border:0!important;box-shadow:none!important;padding:0;font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums;font-size:14.5px;line-height:1.34;margin:0;color:#000!important;font-weight:600!important;background:#fff!important;overflow:hidden;text-rendering:geometricPrecision}
 .pdf-thermal-estimate-80,.pdf-thermal-estimate-58{border:0!important;box-shadow:none!important;background:#fff!important}
-.pdf-thermal-estimate-80 .pdf-thermal-80{width:100%!important;max-width:100%!important;padding:0!important;margin:0!important;font-size:13.5px!important;line-height:1.32!important}
-.gl-pdf-thermal,.gl-pdf-thermal *,.pdf-thermal-estimate-grid-80 *,.pdf-thermal-estimate-80,.pdf-thermal-estimate-80 *,.pdf-thermal-estimate-58,.pdf-thermal-estimate-58 *,.gl-pdf.pdf-estimate,.gl-pdf.pdf-estimate *{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:400!important;-webkit-text-stroke:0.16px #000!important;text-shadow:none!important;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;background:transparent}
+.pdf-thermal-estimate-80 .pdf-thermal-80{width:100%!important;max-width:100%!important;padding:0!important;margin:0!important;font-size:14.5px!important;line-height:1.32!important}
+.gl-pdf-thermal,.gl-pdf-thermal *,.pdf-thermal-estimate-grid-80 *,.pdf-thermal-estimate-80,.pdf-thermal-estimate-80 *,.pdf-thermal-estimate-58,.pdf-thermal-estimate-58 *,.gl-pdf.pdf-estimate,.gl-pdf.pdf-estimate *{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:600!important;-webkit-text-stroke:0.25px #000!important;text-shadow:none!important;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;background:transparent}
 .gl-pdf.pdf-estimate{background:#fff!important;font-size:12.5px!important;line-height:1.4!important;color:#000!important}
 .gl-pdf.pdf-estimate .pdf-brand{border:0!important;border-bottom:1px solid #000!important;background:#fff!important;padding:8px 0!important;margin-bottom:8px!important}
 .gl-pdf.pdf-estimate .pdf-brand h1{font-size:20px!important;color:#000!important}
