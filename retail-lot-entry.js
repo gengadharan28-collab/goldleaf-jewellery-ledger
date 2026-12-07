@@ -199,10 +199,14 @@ window.rvGenerateTagsFromLot = async function(lotId) {
       const bulkLess = Number((totalLineLess * shareRatio).toFixed(3));
       const bulkNet = Number(Math.max(0, baseWt - bulkLess).toFixed(3));
       const slab = typeof window.rcsLookupSlab === 'function' ? window.rcsLookupSlab(effProdName, baseWt) : null;
-      const wstVal = rvLotNumber(it.wastage) || rvLotNumber(slab?.wastageVal) || rvLotNumber(p?.wastage) || 0;
-      const wstMode = it.wastageMode || (slab?.wastageType === 'grams' ? 'grams' : '') || p?.wastageMode || 'percent';
-      const mcVal = rvLotNumber(it.mc) || rvLotNumber(slab?.mcVal) || rvLotNumber(p?.makingRate) || 0;
-      const mcMode = it.makingMode || slab?.mcType || p?.makingMode || (mcVal > 0 ? 'piece' : 'fixed');
+      const slabWst = rvLotNumber(slab?.wst ?? slab?.wastageVal);
+      const slabWstMode = slab ? ((slab.wstType === 'GM' || slab.wastageType === 'grams') ? 'grams' : 'percent') : '';
+      const slabMc = rvLotNumber(slab?.mc ?? slab?.mcVal);
+      const slabMcMode = slab ? (slab.mcType === 'Per Gram' ? 'gram' : slab.mcType === '%' ? 'percent' : slab.mcType === '% Per Gram' ? 'percent-gram' : (slab.mcType ? 'fixed' : (slab.mcType || ''))) : '';
+      const wstVal = rvLotNumber(it.wastage) || slabWst || rvLotNumber(p?.wastage) || 0;
+      const wstMode = it.wastageMode || slabWstMode || p?.wastageMode || 'percent';
+      const mcVal = rvLotNumber(it.mc) || slabMc || rvLotNumber(p?.makingRate) || 0;
+      const mcMode = it.makingMode || slabMcMode || p?.makingMode || (mcVal > 0 ? 'piece' : 'fixed');
       tagItems.push(Object.assign({}, baseCommon, {
         pieces: remLineQty,
         grossWeight: Number(baseWt.toFixed(3)),
@@ -235,14 +239,18 @@ window.rvGenerateTagsFromLot = async function(lotId) {
       const lss = Number(Math.min(wt, perPieceLess).toFixed(3));
       const nt = Number(Math.max(0, wt - lss).toFixed(3));
       const slab = typeof window.rcsLookupSlab === 'function' ? window.rcsLookupSlab(effProdName, wt) : null;
-      const wstVal = rvLotNumber(it.wastage) || rvLotNumber(slab?.wastageVal) || rvLotNumber(p?.wastage) || rvLotNumber(mdl?.maxWastage || mdl?.minWastage) || 0;
-      const wstMode = it.wastageMode || (slab?.wastageType === 'grams' ? 'grams' : '') || p?.wastageMode || 'percent';
+      const slabWst = rvLotNumber(slab?.wst ?? slab?.wastageVal);
+      const slabWstMode = slab ? ((slab.wstType === 'GM' || slab.wastageType === 'grams') ? 'grams' : 'percent') : '';
+      const slabMc = rvLotNumber(slab?.mc ?? slab?.mcVal);
+      const slabMcMode = slab ? (slab.mcType === 'Per Gram' ? 'gram' : slab.mcType === '%' ? 'percent' : slab.mcType === '% Per Gram' ? 'percent-gram' : (slab.mcType ? 'fixed' : '')) : '';
+      const wstVal = rvLotNumber(it.wastage) || slabWst || rvLotNumber(p?.wastage) || rvLotNumber(mdl?.maxWastage || mdl?.minWastage) || 0;
+      const wstMode = it.wastageMode || slabWstMode || p?.wastageMode || 'percent';
       const rawItMc = rvLotNumber(it.mc);
       const itMcPerRow = (rawItMc > 0 && (it.makingMode === 'fixed' || (!it.makingMode && !p?.makingMode)) && totalLineQty > 1)
         ? Number((rawItMc / totalLineQty).toFixed(2))
         : rawItMc;
-      const mcVal = itMcPerRow || rvLotNumber(slab?.mcVal) || rvLotNumber(p?.makingRate) || rvLotNumber(mdl?.makingRate) || 0;
-      const mcMode = it.makingMode || slab?.mcType || p?.makingMode || mdl?.makingMode || (mcVal > 0 ? 'piece' : 'fixed');
+      const mcVal = itMcPerRow || slabMc || rvLotNumber(p?.makingRate) || rvLotNumber(mdl?.makingRate) || 0;
+      const mcMode = it.makingMode || slabMcMode || p?.makingMode || mdl?.makingMode || (mcVal > 0 ? 'piece' : 'fixed');
       tagItems.push(Object.assign({}, baseCommon, {
         pieces: 1,
         grossWeight: wt,

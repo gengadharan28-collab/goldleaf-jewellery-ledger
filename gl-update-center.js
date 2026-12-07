@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.89';
-  const CURRENT_BUILD = 'goldleaf-shell-v2640';
+  const CURRENT_VERSION = '2.38.90';
+  const CURRENT_BUILD = 'goldleaf-shell-v2641';
   const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.89',
+      version: '2.38.90',
       date: '07 Dec 2026',
       tag: 'Current',
+      category: 'Step-by-Step Illustrated Tamil + English PDF Guide, 4-Card Product/Model/Cost-Structure Bar & Sample Slabs',
+      title: 'Added Illustrated Step-by-Step PDF User Manual (Product, Model, Code, Cost Structure, Settings & Purchase) + 4-Card Workflow Bar',
+      notes: [
+        'Generated and embedded a complete bilingual (தமிழ் + English) A4 PDF User Guide with live screenshots and filled sample entries covering Settings & Rate Book, Product Group, Product Master & SKU, Model & Code, Cost Structure Weight Slabs, Supplier & Purchase Inward Entry, and Lot -> Tag -> Estimation.',
+        'Added 4. Cost Structure directly into the Products top workflow bar alongside 1-click Download Step-by-Step PDF Guide buttons and seeded matching sample Model (MDL-DR101) & Cost Structure weight slabs.'
+      ]
+    },
+    {
+      version: '2.38.89',
+      date: '07 Dec 2026',
+      tag: 'Previous',
       category: 'Tag Scanner & Load Bar, Lot-to-Tag Auto-Fill, Tag Edit Sync, Diamond Ring Sample & Photo-to-Format Designer',
       title: 'Restored Tag Scanner + Load Tag Bar, Full Lot Auto-Load, Tag Edit Persistence, Sample Diamond Ring Workflow & Upload Sample Photo for Bills & Barcode Labels',
       notes: [

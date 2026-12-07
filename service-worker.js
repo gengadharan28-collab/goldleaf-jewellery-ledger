@@ -1,4 +1,4 @@
-const CACHE = 'goldleaf-shell-v2640';
+const CACHE = 'goldleaf-shell-v2641';
 const CORE_SHELL = [
   './',
   './index.html',
@@ -21,11 +21,11 @@ const CORE_SHELL = [
   './erp-ui.js?v=2.38.89&clean=9&tamil=5',
   './retail-sales.js?v=2.38.88&termsfilter=1&srfull=4&customersearch=1&cashchange=1',
   './retail-purchases.js?v=2.38.84&rcmhistory=1&payment=38',
-  './retail-estimate-chit.js?v=2.38.89&chitfull=1&srfull=4&digitalterms=1&customersearch=1&quoteround=1&cashchange=1&oldlabel=1&sharedlayout=1',
+  './retail-estimate-chit.js?v=2.38.90&chitfull=1&srfull=4&digitalterms=1&customersearch=1&quoteround=1&cashchange=1&oldlabel=1&sharedlayout=1',
   './retail-crm-orders.js?v=2.38.84&repairfull=1',
-  './retail-product-workflow.js?v=2.38.18',
+  './retail-product-workflow.js?v=2.38.90',
   './retail-stock-verification.js?v=2.38.89&stockroof=2',
-  './retail-lot-entry.js?v=2.38.89&detaillists=1',
+  './retail-lot-entry.js?v=2.38.90&detaillists=1',
   './retail-groups-accounts.js?v=2.38.88&compactroof=1&srfull=2&supplierledger=35',
   './retail-tag-reports.js?v=2.38.11',
   './retail-all-reports.js?v=2.38.61&reportsroof=2&srfull=1',

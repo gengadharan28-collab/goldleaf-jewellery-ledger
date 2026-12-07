@@ -558,6 +558,78 @@ window.glEnsureSampleDiamondRingWorkflow = function(force = false) {
       db.retailDocuments.push(prod);
     }
 
+    // 4B. Model Master: Solitaire Cluster 18K (MDL-DR101) & Cost Structure Slabs
+    const mdlId = 'mdl-sample-diamond-ring-101';
+    if (!delSet.has(mdlId) && !db.retailDocuments.some(d => d && (d.id === mdlId || d.code === 'MDL-DR101'))) {
+      db.retailDocuments.push({
+        id: mdlId,
+        kind: 'retail-model',
+        type: 'retail-model',
+        accountType: 'customer',
+        group: prod?.group || 'Diamond Jewellery',
+        productId: prod?.id || 'prod-sample-diamond-ring-18k',
+        productName: prod?.name || 'Diamond Ring 18K',
+        name: 'Solitaire Cluster 18K',
+        printName: '18K Solitaire Ring',
+        code: 'MDL-DR101',
+        metalType: 'Diamond',
+        purity: 75,
+        defaultWeight: 3.850,
+        minWastage: 12,
+        minWastageType: 'percent',
+        maxWastage: 16,
+        maxWastageType: 'percent',
+        makingMode: 'piece',
+        makingRate: 3500,
+        tagPrefix: 'GL-DIA-',
+        tagNextNumber: 2,
+        isShownInPrint: true,
+        status: 'Active',
+        remarks: 'Sample Model linked to Diamond Ring 18K',
+        createdAt: now,
+        updatedAt: now
+      });
+    }
+    const csSlabs = [
+      { id: 'rcs-sample-dia-1', fromWeight: 0.001, toWeight: 2.500, wst: 16, mc: 2800, minWst: 14, maxWst: 18 },
+      { id: 'rcs-sample-dia-2', fromWeight: 2.501, toWeight: 5.000, wst: 14, mc: 3500, minWst: 12, maxWst: 16 },
+      { id: 'rcs-sample-dia-3', fromWeight: 5.001, toWeight: 15.000, wst: 12, mc: 4500, minWst: 10, maxWst: 14 }
+    ];
+    for (const sl of csSlabs) {
+      if (!delSet.has(sl.id) && !db.retailDocuments.some(d => d && d.id === sl.id)) {
+        db.retailDocuments.push({
+          id: sl.id,
+          type: 'retail-cost-structure',
+          accountType: 'customer',
+          productGroup: prod?.group || 'Diamond Jewellery',
+          product: prod?.name || 'Diamond Ring 18K',
+          model: 'Solitaire Cluster 18K',
+          fromWeight: sl.fromWeight,
+          toWeight: sl.toWeight,
+          va: 0,
+          mcType: 'Fixed',
+          mc: sl.mc,
+          wstType: '%',
+          wst: sl.wst,
+          rate: 0,
+          ratePerGm: 0,
+          rateWithTax: 0,
+          gstPct: '3',
+          estChargePerGm: 0,
+          minMcType: 'Fixed',
+          minMc: sl.mc - 500,
+          maxMcType: 'Fixed',
+          maxMc: sl.mc + 500,
+          minWstType: '%',
+          minWst: sl.minWst,
+          maxWstType: '%',
+          maxWst: sl.maxWst,
+          createdAt: now,
+          updatedAt: now
+        });
+      }
+    }
+
     const base24 = n(db?.rates?.gold24) || 12800;
     const rate18 = (typeof window.rcRateForMetal === 'function' ? n(window.rcRateForMetal('Diamond', 75)) : 0) || n(db?.rates?.gold18) || rbRound(base24 * 0.75);
     const costPureRate = base24;
