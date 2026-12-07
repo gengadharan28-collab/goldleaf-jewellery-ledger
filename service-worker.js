@@ -1,7 +1,8 @@
-const CACHE = 'goldleaf-shell-v2658';
+const CACHE = 'goldleaf-shell-v2659';
 const CORE_SHELL = [
   './',
   './index.html',
+  './super-admin.html',
   './erp-theme.css?v=2.38.84',
   './mobile-erp-layout.css?v=2.38.67',
   './retail-sales.css?v=2.38.91&purchasefields=31',
@@ -14,14 +15,14 @@ const CORE_SHELL = [
   './qrcode.min.js?v=2.10.54',
   './gl-modal-system.js?v=2.38.54',
   './gl-autocomplete.js?v=2.38.40',
-  './app-v2.js?v=2.38.95&delpay=1&sr=2',
-  './admin-panel.js?v=2.38.95&cloudfix=9&loanaccess=6&customerapp=3',
+  './app-v2.js?v=2.39.08',
+  './admin-panel.js?v=2.39.08',
   './pdf-templates-v21281.js?v=2.39.04&mono=51&notable=1&dark=2&sharedlayout=4&download=1&voucherLayer=1',
   './direct-print-helper.js?v=2.39.04&crisp=39&native560=3',
-  './erp-ui.js?v=2.39.05&clean=10&tamil=5&hodash=1&ratebar=2',
-  './retail-sales.js?v=2.39.02&termsfilter=1&srfull=5&customersearch=1&cashchange=1',
+  './erp-ui.js?v=2.39.08&clean=10&tamil=5&hodash=1&ratebar=2',
+  './retail-sales.js?v=2.39.08&termsfilter=1&srfull=5&customersearch=1&cashchange=1',
   './retail-purchases.js?v=2.38.84&rcmhistory=1&payment=38',
-  './retail-estimate-chit.js?v=2.39.07&chitfull=1&srfull=5&qret=5&digitalterms=1&customersearch=1&quoteround=1&cashchange=1&oldlabel=1&sharedlayout=3&sizematrix=3',
+  './retail-estimate-chit.js?v=2.39.08&chitfull=1&srfull=5&qret=6&digitalterms=1&customersearch=1&quoteround=1&cashchange=1&oldlabel=1&sharedlayout=3&sizematrix=3',
   './retail-crm-orders.js?v=2.38.84&repairfull=1',
   './retail-product-workflow.js?v=2.39.00',
   './retail-stock-verification.js?v=2.38.93&stockroof=2',
@@ -32,14 +33,14 @@ const CORE_SHELL = [
   './retail-jewel-loan.js?v=2.38.12&loanfix=5',
   './gl-datatable-drill.js?v=2.25.0',
   './gl-ui-theme-studio.js?v=2.38.97',
-  './gl-update-center.js?v=2.39.07',
+  './gl-update-center.js?v=2.39.08',
   './gl-voice-call.js?v=2.38.48',
   './qr-scanner.js?v=2.38.60&turbo=3',
   './vendor/zxing-wasm/zxing-reader.iife.js?v=2.2.1',
   './vendor/zxing-wasm/zxing_reader.wasm?v=2.2.1',
   './vue.global.prod.js?v=3.5.13',
   './gl-vue-shell.js?v=2.38.84',
-  './gl-security-shield.js?v=2.38.35',
+  './gl-security-shield.js?v=2.39.08',
   './ng-engine/main.js?v=2431',
   './ng-engine/styles.css?v=2429'
 ];
@@ -115,15 +116,22 @@ self.addEventListener('fetch', event => {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);
       const forceFresh = reqUrl.searchParams.has('gl_fresh') || reqUrl.searchParams.has('_upd');
-      const cached = (await cache.match('./index.html')) || (await cache.match('./'));
+      const isSuperAdminHtml = reqUrl.pathname.endsWith('/super-admin.html');
+      const cached = isSuperAdminHtml
+        ? ((await cache.match('./super-admin.html')) || (await cache.match('./index.html')) || (await cache.match('./')))
+        : ((await cache.match('./index.html')) || (await cache.match('./')));
       if (cached && !forceFresh) return cached;
       try {
         const ctl = new AbortController();
         const timer = setTimeout(() => ctl.abort(), 3200);
         const response = await fetch(event.request, { cache: 'no-store', signal: ctl.signal }).finally(() => clearTimeout(timer));
         if (response && response.ok) {
-          await cache.put('./', response.clone()).catch(() => {});
-          await cache.put('./index.html', response.clone()).catch(() => {});
+          if (isSuperAdminHtml) {
+            await cache.put('./super-admin.html', response.clone()).catch(() => {});
+          } else {
+            await cache.put('./', response.clone()).catch(() => {});
+            await cache.put('./index.html', response.clone()).catch(() => {});
+          }
           return response;
         }
       } catch (_) {}

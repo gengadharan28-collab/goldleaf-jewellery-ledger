@@ -1,9 +1,9 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.07';
-  const CURRENT_BUILD = 'goldleaf-shell-v2658';
+  const CURRENT_VERSION = '2.39.08';
+  const CURRENT_BUILD = 'goldleaf-shell-v2659';
   const CURRENT_DATE = '07 Dec 2026';
-  const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
+  const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.08-apk9';
 
   function getInstalledApkCode() {
     try {
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.39.07',
+      version: '2.39.08',
       date: '07 Dec 2026',
       tag: 'Current',
+      category: 'Platform & Security',
+      title: 'Platform-Wide Zero Refresh Auto-Update, High Alert + Per-Admin Screen Protection, Per-Shop Update Control, Software Sales Suite & Android APK v9 Breach Push Alerts',
+      notes: [
+        'Frozen automatic updates on browser Refresh across Shop ERP, Admin & Super Admin: passive polls only read version.json without calling reg.update(), super-admin.html is cached cleanly, and per-shop Software Updates OFF hides & blocks updates for disabled shops.',
+        'Added High Alert Master Screen Protection + per-admin/shop default-ON Screen Protection toggles, Software Sales Lite preset / Lock Sales Delete / Trial Watermark / Daily Offer Image Popup, Quotation Return Collected-vs-Bill share cap, and Android Notification Bar + 15s background Breach Alert service (APK v9).'
+      ]
+    },
+    {
+      version: '2.39.07',
+      date: '07 Dec 2026',
+      tag: 'Previous',
       category: '1-Click Customer Quotation Auto-Expand for Return',
       title: 'Auto-Expanded Single Customer Quotation Items in Quotation Return + Guided Step 1 Customer Focus Button',
       notes: [
@@ -1391,13 +1402,23 @@
     }
   };
 
+  window.glIsShopUpdatesEnabled = function () {
+    try {
+      if (typeof goldleafContext !== 'undefined' && goldleafContext?.is_super_admin) return true;
+      if (typeof window.glShopHasFeature === 'function') return window.glShopHasFeature('app_updates') !== false;
+    } catch (_) {}
+    return true;
+  };
+
   window.glIsUpdatePending = function () {
+    if (!window.glIsShopUpdatesEnabled()) return false;
     if (isRemoteNewer(updateState.remoteRelease)) return true;
     if (!updateState.remoteRelease && hasPendingServiceWorker()) return true;
     return false;
   };
 
   window.glShouldShowUpdatePill = function () {
+    if (!window.glIsShopUpdatesEnabled()) return false;
     return window.glIsUpdatePending() && !window.glIsUpdateDeferred(updateState.remoteRelease);
   };
 
@@ -1473,6 +1494,10 @@
   };
 
   window.glShowUpdatePrompt = function (reason = 'loaded') {
+    if (!window.glIsShopUpdatesEnabled()) {
+      if (typeof window.say === 'function') window.say('Software updates are paused for this shop by Super Admin.');
+      return;
+    }
     ensureUpdateStyles();
     const info = getActiveReleaseBannerData();
     const existing = document.getElementById('glUpdateModal');
@@ -1523,6 +1548,10 @@
   };
 
   window.glApplyUpdate = async function () {
+    if (!window.glIsShopUpdatesEnabled()) {
+      if (typeof window.say === 'function') window.say('Updates are paused for this shop by Super Admin.');
+      return;
+    }
     const targetVer = updateState.remoteRelease?.version || CURRENT_VERSION;
     try {
       localStorage.setItem('gl_last_promoted_version', targetVer);
@@ -1538,7 +1567,7 @@
 
     showApplyingOverlay('Updating to v' + targetVer + '…', 'Clearing old cached files and loading the latest version cleanly.');
 
-    // Always purge stale shell caches & activate any waiting Service Worker (bounded by 1.8s so it NEVER hangs on APK/Web!)
+    // Always purge stale shell caches & register/update/activate Service Worker ONLY on explicit Update Now
     try {
       await Promise.race([
         (async () => {
@@ -1547,11 +1576,15 @@
             await Promise.all(keys.filter(k => k.startsWith('goldleaf-shell-')).map(k => caches.delete(k).catch(() => {})));
           }
           if ('serviceWorker' in navigator) {
-            const reg = window.glSwRegistration || await navigator.serviceWorker.getRegistration().catch(() => null);
+            let reg = window.glSwRegistration || await navigator.serviceWorker.getRegistration('./').catch(() => null);
+            if (!reg) {
+              reg = await navigator.serviceWorker.register('./service-worker.js', { scope: './', updateViaCache: 'none' }).catch(() => null);
+            }
             const w = waitingWorker || reg?.waiting;
             if (reg?.active) { try { reg.active.postMessage({ type: 'CLEAR_CACHES' }); } catch (_) {} }
             if (w) { try { w.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {} }
             if (reg) await reg.update().catch(() => {});
+            if (reg?.waiting) { try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {} }
           }
         })(),
         new Promise(r => setTimeout(r, 1800))
@@ -1565,6 +1598,10 @@
   };
 
   window.glForceHardRefresh = async function () {
+    if (!window.glIsShopUpdatesEnabled()) {
+      if (typeof window.say === 'function') window.say('Updates are paused for this shop by Super Admin.');
+      return;
+    }
     try { localStorage.removeItem('gl_deferred_update_version'); } catch (_) {}
     showApplyingOverlay('Refreshing Goldleaf ERP…', 'Clearing cached files and loading the latest build.');
     try {
@@ -1575,7 +1612,7 @@
             await Promise.all(keys.filter(k => k.startsWith('goldleaf-shell-')).map(k => caches.delete(k).catch(() => {})));
           }
           if ('serviceWorker' in navigator) {
-            const reg = await navigator.serviceWorker.getRegistration().catch(() => null);
+            const reg = await navigator.serviceWorker.getRegistration('./').catch(() => null);
             if (reg?.active) { try { reg.active.postMessage({ type: 'CLEAR_CACHES' }); } catch (_) {} }
             if (reg?.waiting) { try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {} }
             await reg?.update().catch(() => {});
@@ -1614,6 +1651,15 @@
   }
 
   window.glCheckForUpdate = async function (manual = false) {
+    if (!window.glIsShopUpdatesEnabled()) {
+      window.glUpdateAvailable = false;
+      window.glPendingWorker = null;
+      updateState.status = 'up-to-date';
+      if (typeof window.erpSyncUpdatePill === 'function') window.erpSyncUpdatePill();
+      if (manual && typeof window.say === 'function') window.say('Software updates are currently managed by Super Admin.');
+      if (isUpdateHistoryPage()) render();
+      return;
+    }
     if (updateState.status === 'checking') return;
     if (!navigator.onLine) {
       updateState.status = 'offline';
@@ -1627,18 +1673,6 @@
     if (manual && isUpdateHistoryPage()) render();
 
     try {
-      if ('serviceWorker' in navigator) {
-        const reg = await navigator.serviceWorker.getRegistration();
-        if (reg) {
-          window.glSwRegistration = reg;
-          await reg.update().catch(() => {});
-          if (reg.waiting) {
-            window.glPendingWorker = reg.waiting;
-            window.glUpdateAvailable = true;
-          }
-        }
-      }
-
       const res = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
@@ -1646,7 +1680,6 @@
         if (isRemoteNewer(data)) {
           window.glUpdateAvailable = true;
           updateState.status = 'update-available';
-          // Do not dispatch gl:update-detected prewarm automatically so active shell stays pinned until Update Now.
         } else {
           window.glUpdateAvailable = false;
           window.glPendingWorker = null;
@@ -1718,15 +1751,18 @@
   }
 
   window.updateHistoryView = function () {
-    const updateReady = window.glIsUpdatePending();
-    const statusText = updateState.status === 'checking'
-      ? 'Checking server for updates...'
-      : updateReady
-        ? 'Update available (v' + esc(updateState.remoteRelease?.version || CURRENT_VERSION) + ')'
-        : updateState.status === 'offline'
-          ? 'Offline mode'
-          : 'Up to date · Running latest release';
-    const statusBadgeColor = updateReady ? '#b45309' : updateState.status === 'offline' ? '#64748b' : '#059669';
+    const shopUpdatesOn = window.glIsShopUpdatesEnabled();
+    const updateReady = shopUpdatesOn && window.glIsUpdatePending();
+    const statusText = !shopUpdatesOn
+      ? 'Updates Managed by Super Admin'
+      : updateState.status === 'checking'
+        ? 'Checking server for updates...'
+        : updateReady
+          ? 'Update available (v' + esc(updateState.remoteRelease?.version || CURRENT_VERSION) + ')'
+          : updateState.status === 'offline'
+            ? 'Offline mode'
+            : 'Up to date · Running latest release';
+    const statusBadgeColor = !shopUpdatesOn ? '#475569' : updateReady ? '#b45309' : updateState.status === 'offline' ? '#64748b' : '#059669';
 
     return header('Software Update Center & complete release timeline.')
       + '<section class="panel gl-update-hero" style="border:1px solid var(--line)">'
@@ -1741,9 +1777,9 @@
       + '</div>'
       + '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">'
       + (updateReady ? '<button type="button" class="primary" onclick="glShowUpdatePrompt(\'waiting\')">⚡ Install Update Now (v' + esc(updateState.remoteRelease?.version || CURRENT_VERSION) + ')</button>' : '')
-      + '<button type="button" class="' + (updateReady ? '' : 'primary') + '" onclick="glCheckForUpdate(true)" ' + (updateState.status === 'checking' ? 'disabled' : '') + '>' + (updateState.status === 'checking' ? 'Checking…' : '↻ Check for Updates') + '</button>'
-      + '<button type="button" onclick="glForceHardRefresh()" title="Clears cached shell files and reloads fresh from server">⚡ Force Refresh App</button>'
-      + '<button type="button" onclick="glDownloadApkUpdate()" title="Download Latest Secure Android APK (v' + esc(updateState.remoteRelease?.apkVersion || '2.38.33') + ' · Build ' + esc(updateState.remoteRelease?.apkVersionCode || 6) + ')" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#0f3d28,#196846);color:#fdf2d0;border:1.5px solid #d4af37;font-weight:800">📲 Latest Android APK (v' + esc(updateState.remoteRelease?.apkVersionCode || 6) + ')</button>'
+      + (shopUpdatesOn ? '<button type="button" class="' + (updateReady ? '' : 'primary') + '" onclick="glCheckForUpdate(true)" ' + (updateState.status === 'checking' ? 'disabled' : '') + '>' + (updateState.status === 'checking' ? 'Checking…' : '↻ Check for Updates') + '</button>' : '')
+      + (shopUpdatesOn ? '<button type="button" onclick="glForceHardRefresh()" title="Clears cached shell files and reloads fresh from server">⚡ Force Refresh App</button>' : '')
+      + '<button type="button" onclick="glDownloadApkUpdate()" title="Download Latest Secure Android APK (v' + esc(updateState.remoteRelease?.apkVersion || CURRENT_VERSION) + ' · Build ' + esc(updateState.remoteRelease?.apkVersionCode || 9) + ')" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#0f3d28,#196846);color:#fdf2d0;border:1.5px solid #d4af37;font-weight:800">📲 Latest Android APK (v' + esc(updateState.remoteRelease?.apkVersionCode || 9) + ')</button>'
       + '</div>'
       + '</div>'
       + '</section>'

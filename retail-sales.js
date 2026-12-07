@@ -1013,6 +1013,7 @@ rbDeleteBtnStyle.textContent='.rb-delete-btn:not(.gl-icon-act){background:#fff2e
 document.head.append(rbDeleteBtnStyle);
 window.rbDeleteSale=async function(id){
   if(!session||!goldleafContext?.has_access)return say('Please sign in first.');
+  if(!goldleafContext?.is_super_admin&&typeof window.glShopHasFeature==='function'&&window.glShopHasFeature('lock_sales_delete')===true)return say('Sales bill deletion is locked by Super Admin.');
   const sale=rbCustomerSales().find(x=>x.id===id);
   if(!sale)return say('Sales bill not found.');
   const docLabel=sale.documentNo||String(sale.id).slice(0,8);

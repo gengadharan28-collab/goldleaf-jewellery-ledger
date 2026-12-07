@@ -4088,6 +4088,9 @@ function rcRenderQRetSourceItems(srcQ, form){
   const staged = rcGetQuotationReturnItems(f);
   const custName = accountName(srcQ.customerId, 'customer') || 'Walk-in';
   const gstBanner = srcQ.gstEnabled ? ('GST ' + (n(srcQ.gstRate)||3) + '% ON (Return includes GST)') : 'GST OFF on source quote';
+  const srcCol = n(srcQ.collectedAmount), srcTot = n(srcQ.amount);
+  const hasUnderCol = srcCol > 0 && srcTot > 0 && srcCol < srcTot - 0.5;
+  const colRatio = hasUnderCol ? Math.min(1, srcCol / srcTot) : 1;
   const srcItems = Array.isArray(srcQ.items) ? srcQ.items : [];
   if(!srcItems.length){
     box.innerHTML = '<div class="rc-qret-empty">No items found inside quotation ' + esc(srcQ.documentNo || '') + '.</div>';
@@ -4128,12 +4131,13 @@ function rcRenderQRetSourceItems(srcQ, form){
       + '<label class="rc-og-field"><span class="rc-og-label-text">Pcs</span><input type="number" class="rc-og-input" data-qr-pcs min="0" step="1" max="' + Math.max(1, lim.remPieces) + '" value="' + (lim.remPieces || 1) + '" oninput="rcQRetRecalcRow(this,\'pcs\')"></label>'
       + '<label class="rc-og-field"><span class="rc-og-label-text">Return Credit ₹</span><input type="number" class="rc-og-input" data-qr-amt min="0.01" step="0.01" value="' + defaultAmt.toFixed(2) + '" oninput="rcQRetRecalcRow(this,\'amt\')"></label>'
       + '<div class="rc-qret-item-acts"><label class="rc-qret-gst-chk"><input type="checkbox" data-qr-gst ' + (defaultGstOn ? 'checked' : '') + ' onchange="rcQRetRecalcRow(this,\'gst\')"><span>Incl. ' + lim.srcGstRate + '% GST</span></label>'
+      + (hasUnderCol ? '<button type="button" class="rc-qret-cap-btn" style="min-height:26px;padding:2px 7px;font-size:10.5px;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:6px;font-weight:700" onclick="rcQRetCapToCollected(this,' + colRatio.toFixed(6) + ')" title="Scale return credit to actual collected amount">Use Collected (' + rateMoney(rbRound(defaultAmt * colRatio)) + ')</button>' : '')
       + '<button type="button" class="rc-qret-add-btn" onclick="rcQRetAddItem(\'' + esc(srcQ.id) + '\',' + idx + ',this)">＋ Return</button></div>'
       + '</div>'
       + '<div class="rc-qret-tax-info" data-qr-tax-info>' + taxPreview + '</div>'
       + '</div>';
   }).join('');
-  box.innerHTML = '<div class="rc-qret-src-head"><b>' + esc(srcQ.documentNo || srcQ.id.slice(0,8)) + '</b> · ' + esc(custName) + ' · ' + srcItems.length + ' item' + (srcItems.length > 1 ? 's' : '') + ' · <span class="rc-qret-src-gst">' + esc(gstBanner) + '</span></div>' + cards;
+  box.innerHTML = '<div class="rc-qret-src-head"><b>' + esc(srcQ.documentNo || srcQ.id.slice(0,8)) + '</b> · ' + esc(custName) + ' · ' + srcItems.length + ' item' + (srcItems.length > 1 ? 's' : '') + ' · <span class="rc-qret-src-gst">' + esc(gstBanner) + '</span>' + (hasUnderCol ? ' <span class="rc-qret-warn-pill" style="background:#fef3c7;color:#92400e;padding:2px 6px;border-radius:6px;font-size:10.5px;font-weight:750">⚠️ Collected ' + rateMoney(srcCol) + ' of ' + rateMoney(srcTot) + '</span>' : '') + '</div>' + cards;
   document.getElementById('rcPosDrawer_qreturn')?.classList.add('has-src-quote');
 }
 
@@ -4245,6 +4249,17 @@ window.rcQRetRecalcRow = function(el, source='wt'){
       ? (inclGst ? ('Taxable ' + rateMoney(taxable) + ' + CGST ' + rateMoney(cgst) + ' + SGST ' + rateMoney(sgst)) : ('Taxable ' + rateMoney(taxable) + ' · No GST'))
       : 'Enter return weight or credit amount.';
   }
+};
+
+window.rcQRetCapToCollected = function(btn, ratio){
+  const card = btn?.closest?.('.rc-qret-item-card');
+  const amtEl = card?.querySelector?.('[data-qr-amt]');
+  if(!card || !amtEl) return;
+  const r = Math.min(1, Math.max(0.01, Number(ratio) || 1));
+  const cur = n(amtEl.value);
+  if(cur <= 0) return;
+  amtEl.value = rbRound(cur * r).toFixed(2);
+  window.rcQRetRecalcRow(amtEl, 'amt');
 };
 
 window.rcQRetAddItem = function(srcQuoteId, itemIdx, btn){

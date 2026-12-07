@@ -926,6 +926,21 @@ const goldleafTenantStyle=document.createElement('style');goldleafTenantStyle.te
 /* Mobile & Desktop PWA Push Notification Engine (Rate Pop-ups, Live Rate Updates & Critical Alerts) */
 (function(){
   const NOTIF_LAST_RATE_KEY='goldleaf-last-notified-rate-ts';
+  window.glSyncNativeAndroidAlerts=function(){
+    try{
+      if(!window.GoldleafNotifications||typeof window.GoldleafNotifications.syncSessionForAlerts!=='function')return;
+      const url=String(client?.supabaseUrl||db?.cloud?.url||'').trim();
+      const key=String(client?.supabaseKey||db?.cloud?.key||'').trim();
+      const tok=String(session?.access_token||'').trim();
+      const isSuper=!!(typeof goldleafContext!=='undefined'&&goldleafContext?.is_super_admin);
+      const email=String(session?.user?.email||'').trim();
+      if(isSuper&&url&&key&&tok){
+        window.GoldleafNotifications.syncSessionForAlerts(url,key,tok,true,email);
+      }else if(typeof window.GoldleafNotifications.clearSessionForAlerts==='function'){
+        window.GoldleafNotifications.clearSessionForAlerts();
+      }
+    }catch(_){}
+  };
   window.glNotifyDevice=async function(title,body,tag='goldleaf-alert',route='Rate Book',critical=false){
     try{
       if(typeof window.glPushNotification==='function'){
@@ -933,6 +948,12 @@ const goldleafTenantStyle=document.createElement('style');goldleafTenantStyle.te
       }
       if(critical&&document.visibilityState==='visible'&&typeof window.glModalAlert==='function'&&!document.getElementById('glUniversalNotice')){
         window.glModalAlert(String(body||''),{title:String(title||'Goldleaf ERP'),icon:'🚨',tone:'danger',okText:'OK'});
+      }
+      if(window.GoldleafNotifications&&typeof window.GoldleafNotifications.showNotification==='function'){
+        try{
+          window.GoldleafNotifications.showNotification(String(title||'Goldleaf ERP'),String(body||''),String(tag||'goldleaf-alert'),String(route||'Rate Book'),!!critical);
+          return true;
+        }catch(_){}
       }
       if(typeof Notification==='undefined'||Notification.permission!=='granted')return false;
       const opts={
@@ -957,6 +978,14 @@ const goldleafTenantStyle=document.createElement('style');goldleafTenantStyle.te
     }catch(_){return false;}
   };
   window.glEnableMobileNotifications=async function(){
+    if(window.GoldleafNotifications&&typeof window.GoldleafNotifications.requestPermission==='function'){
+      window.GoldleafNotifications.requestPermission();
+      window.glSyncNativeAndroidAlerts?.();
+      await window.glNotifyDevice('Goldleaf ERP · Alerts Enabled','Breach Alerts & Rate updates will appear in Android Notification Bar even when using other apps.','goldleaf-enabled','Audit & security',true);
+      render();
+      say('✓ Android push notifications enabled!');
+      return;
+    }
     if(typeof Notification==='undefined')return say('Notifications are not supported in this browser. Install Goldleaf to your Home Screen first.');
     const perm=Notification.permission==='granted'?'granted':await Notification.requestPermission();
     if(perm!=='granted')return say('Notification permission was blocked. Please allow notifications in browser/app settings.');

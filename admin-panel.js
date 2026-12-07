@@ -88,6 +88,7 @@ window.platformSignOut = async function() {
   }
   try {
     if (typeof window.glReleaseScreenSlot === 'function') await window.glReleaseScreenSlot();
+    try { window.GoldleafNotifications?.clearSessionForAlerts?.(); } catch (_) {}
     const result = await client.auth.signOut();
     if (result.error) throw result.error;
     window.glResetTenantRuntimeState();
@@ -187,6 +188,10 @@ window.platformSetLoanAccess=async function(input){
   }
 };
 const PLATFORM_MODULE_LIST = [
+  ['app_updates', 'Software Updates', 'Allow this shop to receive ERP version updates', true],
+  ['screen_protection', 'Screen Protection', 'Block screenshots, recording & DevTools for this shop (default ON)', true],
+  ['lock_sales_delete', 'Lock Sales Delete', 'Prevent shop users from deleting saved sales bills', false],
+  ['trial_watermark', 'Trial Watermark', 'Show Free Trial watermark overlay (Super Admin manual toggle)', false],
   ['multi_branch', 'Multi-Branch Access', 'Branch switcher, separate branch data, HO overview & transfers', false],
   ['theme_studio', 'Fonts, Sizes & Colours', 'Allow Shop Admin to customize fonts, sizes & colours', false],
   ['format_designer', 'Print & Label Format Designer', 'Allow Shop Admin to customize Barcode/Tag & A4/A5/POS Bill formats', false],
@@ -237,10 +242,15 @@ function platformGetModulePrefs(shopId) {
     const rec = all[shopId];
     if (rec && typeof rec === 'object') {
       const mergedMods = Object.assign({}, baseMods, rec.modules || {});
-      // Multi-branch, Theme Studio & Format Designer are strictly opt-in: must be explicitly true
+      // Multi-branch, Theme Studio, Format Designer, Lock Sales Delete & Trial Watermark are strictly opt-in
       mergedMods.multi_branch = rec.modules?.multi_branch === true;
       mergedMods.theme_studio = rec.modules?.theme_studio === true;
       mergedMods.format_designer = rec.modules?.format_designer === true;
+      mergedMods.lock_sales_delete = rec.modules?.lock_sales_delete === true;
+      mergedMods.trial_watermark = rec.modules?.trial_watermark === true;
+      // Software Updates & Screen Protection default ON unless explicitly disabled
+      mergedMods.app_updates = rec.modules?.app_updates !== false;
+      mergedMods.screen_protection = rec.modules?.screen_protection !== false;
       const mergedMb = Object.assign({}, baseMb, rec.multiBranch || {}, {
         branchLimit: Math.max(1, Number(rec.branchLimit ?? rec.multiBranch?.branchLimit) || (mergedMods.multi_branch ? 2 : 1))
       });
@@ -257,6 +267,10 @@ function platformSaveModulePrefs(shopId, branchLimit, modules, multiBranch) {
     mergedMods.multi_branch = mergedMods.multi_branch === true;
     mergedMods.theme_studio = mergedMods.theme_studio === true;
     mergedMods.format_designer = mergedMods.format_designer === true;
+    mergedMods.lock_sales_delete = mergedMods.lock_sales_delete === true;
+    mergedMods.trial_watermark = mergedMods.trial_watermark === true;
+    mergedMods.app_updates = mergedMods.app_updates !== false;
+    mergedMods.screen_protection = mergedMods.screen_protection !== false;
     const lim = Math.max(mergedMods.multi_branch ? 2 : 1, Number(branchLimit) || (mergedMods.multi_branch ? 2 : 1));
     const mb = Object.assign({}, PLATFORM_DEFAULT_MB_CFG, multiBranch || {}, { branchLimit: lim });
     all[shopId] = { branchLimit: lim, modules: mergedMods, multiBranch: mb, updatedAt: new Date().toISOString() };
@@ -270,6 +284,60 @@ function platformSaveModulePrefs(shopId, branchLimit, modules, multiBranch) {
   } catch {}
 }
 window.platformSaveModulePrefs = platformSaveModulePrefs;
+function platformGetPlatformSecurityMeta() {
+  try {
+    const localAll = JSON.parse(localStorage.getItem('goldleaf_admin_shop_modules') || '{}');
+    const sharedRec = (typeof db === 'object' && db?.sharedRates?._shopModulePrefs?.__platformSecurity) || null;
+    const localRec = localAll.__platformSecurity || null;
+    const r = (Date.parse(sharedRec?.updatedAt || '') || 0) > (Date.parse(localRec?.updatedAt || '') || 0) ? sharedRec : (localRec || sharedRec);
+    return { highAlert: !!(r && r.highAlert === true), superAdmin: r ? (r.superAdmin !== false) : true, updatedAt: r?.updatedAt || '' };
+  } catch {}
+  return { highAlert: false, superAdmin: true, updatedAt: '' };
+}
+window.platformGetPlatformSecurityMeta = platformGetPlatformSecurityMeta;
+function platformSavePlatformSecurityMeta(patch) {
+  try {
+    const all = JSON.parse(localStorage.getItem('goldleaf_admin_shop_modules') || '{}');
+    const cur = platformGetPlatformSecurityMeta();
+    all.__platformSecurity = {
+      highAlert: patch && 'highAlert' in patch ? !!patch.highAlert : !!cur.highAlert,
+      superAdmin: patch && 'superAdmin' in patch ? !!patch.superAdmin : cur.superAdmin !== false,
+      updatedAt: new Date().toISOString()
+    };
+    localStorage.setItem('goldleaf_admin_shop_modules', JSON.stringify(all));
+    return all.__platformSecurity;
+  } catch {}
+  return { highAlert: false, superAdmin: true, updatedAt: new Date().toISOString() };
+}
+window.platformGetTrialOfferPopup = function() {
+  try {
+    const localAll = JSON.parse(localStorage.getItem('goldleaf_admin_shop_modules') || '{}');
+    const sharedRec = (typeof db === 'object' && db?.sharedRates?._shopModulePrefs?.__trialOfferPopup) || null;
+    const localRec = localAll.__trialOfferPopup || null;
+    const r = (Date.parse(sharedRec?.updatedAt || '') || 0) > (Date.parse(localRec?.updatedAt || '') || 0) ? sharedRec : (localRec || sharedRec);
+    if (r && typeof r === 'object') {
+      return {
+        active: !!r.active,
+        title: String(r.title || ''),
+        message: String(r.message || ''),
+        imageData: String(r.imageData || ''),
+        ctaLabel: String(r.ctaLabel || 'Subscribe Now'),
+        whatsapp: String(r.whatsapp || ''),
+        updatedAt: r.updatedAt || ''
+      };
+    }
+  } catch {}
+  return { active: false, title: '', message: '', imageData: '', ctaLabel: 'Subscribe Now', whatsapp: '', updatedAt: '' };
+};
+function platformSaveTrialOfferPopupMeta(cfg) {
+  try {
+    const all = JSON.parse(localStorage.getItem('goldleaf_admin_shop_modules') || '{}');
+    all.__trialOfferPopup = Object.assign({}, cfg, { updatedAt: new Date().toISOString() });
+    localStorage.setItem('goldleaf_admin_shop_modules', JSON.stringify(all));
+    return all.__trialOfferPopup;
+  } catch {}
+  return cfg;
+}
 window.platformIngestCloudModulePrefs = function(cloudMap) {
   let changed = false;
   try {
@@ -280,7 +348,7 @@ window.platformIngestCloudModulePrefs = function(cloudMap) {
         const lRec = localAll[sid];
         const cTs = Date.parse(cRec.updatedAt || '') || 0;
         const lTs = Date.parse(lRec?.updatedAt || '') || 0;
-        if (!lRec || cTs > lTs || (cTs === lTs && JSON.stringify(cRec.modules || {}) !== JSON.stringify(lRec.modules || {}))) {
+        if (!lRec || cTs > lTs || (cTs === lTs && JSON.stringify(cRec) !== JSON.stringify(lRec))) {
           localAll[sid] = cRec;
           changed = true;
         }
@@ -335,6 +403,15 @@ window.setupGlobalEntitlementsRealtime = function() {
     window._glGlobalEntChannel = client.channel('public:goldleaf_global_entitlements', { config: { broadcast: { self: false } } })
       .on('broadcast', { event: 'entitlements_updated' }, () => {
         if (session) window.v2CheckCloudForChanges?.(true);
+        setTimeout(() => {
+          window.glApplyEffectiveScreenProtectionNow?.();
+          window.glRefreshScreenProtectionControl?.();
+          window.erpSyncUpdatePill?.();
+          window.glApplyTrialWatermark?.();
+          if (typeof window.glIsShopUpdatesEnabled === 'function' && !window.glIsShopUpdatesEnabled()) {
+            window.glCloseUpdatePrompt?.();
+          }
+        }, 250);
       })
       .on('broadcast', { event: 'shared_rates_updated' }, (msg) => {
         const sr = msg?.payload?.sharedRates || msg?.sharedRates;
@@ -418,7 +495,7 @@ window.glShopHasFeature = function(key) {
     }
     return false;
   }
-  if (key === 'theme_studio' || key === 'format_designer') {
+  if (key === 'theme_studio' || key === 'format_designer' || key === 'lock_sales_delete' || key === 'trial_watermark') {
     if (ctx?.shop_modules && typeof ctx.shop_modules[key] === 'boolean') return ctx.shop_modules[key] === true;
     const sid = ctx?.shop_id;
     if (sid) {
@@ -462,14 +539,89 @@ window.platformToggleMultiBranchCard = function(cb) {
 window.platformBulkModules = function(btn, mode) {
   const form = btn?.closest?.('form');
   if (!form) return;
+  const liteKeys = new Set(['sales_billing', 'estimation', 'whatsapp_print', 'announcements', 'app_updates', 'screen_protection']);
   PLATFORM_MODULE_LIST.forEach(([k, , , def]) => {
     const el = form.querySelector('input[name="mod_' + k + '"]');
     if (!el) return;
     if (mode === 'all') el.checked = true;
     else if (mode === 'defaults') el.checked = def !== false;
+    else if (mode === 'lite') el.checked = liteKeys.has(k);
   });
   const mbCb = form.querySelector('input[name="mod_multi_branch"]');
   if (mbCb) window.platformToggleMultiBranchCard(mbCb);
+  else {
+    const sumEl = form.querySelector('.platform-mod-summary');
+    if (sumEl) {
+      const cbs = [...form.querySelectorAll('input[name^="mod_"]')];
+      sumEl.textContent = cbs.filter(x => x.checked).length + '/' + cbs.length + ' modules enabled';
+    }
+  }
+};
+async function platformToggleShopPrefFlag(input, modKey, label, auditAction) {
+  const shopId = input?.dataset?.shopId;
+  const enabled = !!input?.checked;
+  if (!shopId || !goldleafContext?.is_super_admin) return;
+  if (modKey === 'screen_protection' && !enabled && typeof window.glModalConfirm === 'function') {
+    const ok = await window.glModalConfirm('Turn off Screen Protection for this shop admin (only takes effect when High Alert is OFF)?', { title: 'Turn Off Shop Screen Protection', confirmText: 'Turn Off', danger: true });
+    if (!ok) { input.checked = true; return; }
+  }
+  input.disabled = true;
+  try {
+    const cur = platformGetModulePrefs(shopId);
+    const nextMods = Object.assign({}, cur.modules, { [modKey]: enabled });
+    platformSaveModulePrefs(shopId, cur.branchLimit, nextMods, cur.multiBranch);
+    if (!platformIsDemo()) {
+      const err = await window.platformSyncModulePrefsToCloud();
+      if (err) throw err;
+    }
+    const shop = (typeof goldleafAdminShops !== 'undefined' && Array.isArray(goldleafAdminShops)) ? goldleafAdminShops.find(s => s.id === shopId) : null;
+    platformLogAudit(auditAction || label, shop?.shop_name || shopId, enabled ? 'Enabled' : 'Disabled');
+    window.glApplyEffectiveScreenProtectionNow?.();
+    if (typeof window.erpSyncUpdatePill === 'function') window.erpSyncUpdatePill();
+    window.glApplyTrialWatermark?.();
+    say(label + ' ' + (enabled ? 'enabled' : 'disabled') + (shop?.shop_name ? ' for ' + shop.shop_name : '') + '.');
+    if (platformPage === 'Audit & security' && modKey === 'screen_protection') render();
+  } catch (error) {
+    input.checked = !enabled;
+    say(error?.message || ('Could not save ' + label + '.'));
+  } finally {
+    input.disabled = false;
+  }
+}
+window.platformSetShopUpdatesAccess = input => platformToggleShopPrefFlag(input, 'app_updates', 'Software Updates', 'Shop Software Updates');
+window.platformSetShopScreenProtection = input => platformToggleShopPrefFlag(input, 'screen_protection', 'Screen Protection', 'Shop Screen Protection');
+window.platformSetShopLockSalesDelete = input => platformToggleShopPrefFlag(input, 'lock_sales_delete', 'Lock Sales Delete', 'Lock Sales Delete');
+window.platformSetShopTrialWatermark = input => platformToggleShopPrefFlag(input, 'trial_watermark', 'Trial Watermark', 'Free Trial Watermark');
+window.platformSetHighAlertScreenProtection = async function(enabled) {
+  if (!goldleafContext?.is_super_admin) return;
+  if (!enabled && typeof window.glModalConfirm === 'function') {
+    const ok = await window.glModalConfirm('Turn OFF High Alert Global Lock? Per-admin Screen Protection switches (all ON by default) will control each shop.', { title: 'Disable High Alert Global Lock', confirmText: 'Use Per-Admin Controls' });
+    if (!ok) { render(); return; }
+  }
+  const meta = platformSavePlatformSecurityMeta({ highAlert: !!enabled });
+  try {
+    if (!platformIsDemo() && client) {
+      if (enabled) await client.rpc('goldleaf_set_screen_protection', { p_enabled: true }).catch(() => {});
+      await window.platformSyncModulePrefsToCloud?.();
+    }
+  } catch (_) {}
+  platformLogAudit('High Alert Screen Protection', 'Entire Platform', meta.highAlert ? 'HIGH ALERT ON (All Software Locked)' : 'High Alert OFF (Per-Admin Controls Active)');
+  window.glApplyEffectiveScreenProtectionNow?.();
+  if (typeof window.glRefreshScreenProtectionControl === 'function') window.glRefreshScreenProtectionControl();
+  say(meta.highAlert ? '🚨 HIGH ALERT ON · Screen Protection forced ON across the entire software!' : 'High Alert OFF · Using per-admin Screen Protection switches (default ON).');
+  render();
+};
+window.platformSetSuperAdminScreenProtection = async function(enabled) {
+  if (!goldleafContext?.is_super_admin) return;
+  const meta = platformSavePlatformSecurityMeta({ superAdmin: !!enabled });
+  try {
+    if (!platformIsDemo() && client) await window.platformSyncModulePrefsToCloud?.();
+  } catch (_) {}
+  platformLogAudit('Super Admin Screen Protection', 'Super Admin Console', meta.superAdmin ? 'ON' : 'OFF');
+  window.glApplyEffectiveScreenProtectionNow?.();
+  if (typeof window.glRefreshScreenProtectionControl === 'function') window.glRefreshScreenProtectionControl();
+  say('Super Admin Screen Protection turned ' + (meta.superAdmin ? 'ON.' : 'OFF.'));
+  render();
 };
 function platformLogAudit(action, target, details = '') {
   try {
@@ -625,6 +777,9 @@ window.platformSetupSecurityRealtime = function() {
 
 function platformAuditView() {
   const pol = platformGetSecurityPolicy();
+  const secMeta = platformGetPlatformSecurityMeta();
+  const highAlertOn = !!secMeta.highAlert;
+  const superAdminOn = highAlertOn || secMeta.superAdmin !== false;
   if (goldleafContext?.is_super_admin) {
     platformSetupSecurityRealtime();
     setTimeout(() => window.glRefreshScreenProtectionControl?.(), 0);
@@ -635,7 +790,7 @@ function platformAuditView() {
   const q = platformAuditSearch.trim().toLowerCase();
   const filtered = q ? logs.filter(l => [l.actor, l.action, l.target, l.details].join(' ').toLowerCase().includes(q)) : logs;
   const openBreaches = platformSecurityAlerts.filter(a => !a.acknowledged).length;
-  const breachPanel = `<section class="panel" style="border-left:4px solid #dc2626"><div class="goldleaf-admin-head"><div><h2>🚨 Real-Time Security Breach &amp; Anti-Mirror Alerts (${openBreaches} unacknowledged · ${platformSecurityAlerts.length} total)</h2><p class="muted">Instant cloud telemetry for Screenshot attempts, DevTools inspection, View Source, Save Page, AI Scraper bots &amp; Unauthorized Mirror domains.</p></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" onclick="if(window.glEnableMobileNotifications)glEnableMobileNotifications()">🔔 Enable Breach Push Alerts</button><button type="button" onclick="platformRefreshSecurityAlerts(false)">↻ Refresh Feed</button></div></div>`
+  const breachPanel = `<section class="panel" style="border-left:4px solid #dc2626"><div class="goldleaf-admin-head"><div><h2>🚨 Real-Time Security Breach &amp; Anti-Mirror Alerts (${openBreaches} unacknowledged · ${platformSecurityAlerts.length} total)</h2><p class="muted">Instant cloud telemetry for Screenshot attempts, DevTools inspection, View Source, Save Page, AI Scraper bots &amp; Unauthorized Mirror domains.</p></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" onclick="if(window.glEnableMobileNotifications)glEnableMobileNotifications()">🔔 Enable Breach Push Alerts</button><button type="button" onclick="window.glNotifyDevice&&glNotifyDevice('🚨 Test Security Breach Alert','Goldleaf Android Notification Panel test alert active!','gl-test-alert','Audit & security',true)">📲 Test Notification Bar</button><button type="button" onclick="platformRefreshSecurityAlerts(false)">↻ Refresh Feed</button></div></div>`
     + (platformSecurityAlerts.length
       ? table(['Time','Severity','Event','Shop / User','Page / Host','Details','Status'], platformSecurityAlerts.map(a => [
           platformDateTime(a.created_at),
@@ -648,26 +803,50 @@ function platformAuditView() {
         ]))
       : '<div class="empty">No security breach alerts recorded yet. All shops are clean.</div>')
     + `</section>`;
-  return platformTop('Audit & security', 'Monitor real-time security breach alerts, manage login policies, and inspect Super Admin activity logs.')
-    + `<section class="panel"><h2>Screen protection</h2>
-      <div id="glScreenProtectionButtons" role="group" aria-label="Screen protection for all Goldleaf ERP shops" style="display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap">
-        <label class="platform-access-toggle" style="min-width:260px">
-          <input id="glScreenProtectionSwitch" type="checkbox" role="switch" disabled onchange="glSaveScreenProtection(this.checked)">
-          <span class="platform-toggle-track" aria-hidden="true"><span></span></span>
-          <span><b>Screen Protection</b><small><output id="glScreenProtectionStatus" aria-live="polite">Loading…</output></small></span>
-        </label>
-      </div>
-      <p class="muted">When turned ON, any tab switch, blur, screenshot shortcut, or inspection attempt displays a pure blank black screen (no text/letters) across signed-in ERP sessions. Changes sync within 30 seconds.</p></section>`
+  const shopProtRows = [
+    [
+      '<b>👑 Super Admin Console</b>',
+      esc(session?.user?.email || 'Super Admin'),
+      highAlertOn ? '<span class="pill platform-pill-expired">🚨 Locked ON (High Alert)</span>' : (superAdminOn ? '<span class="pill platform-pill-ok">🛡️ ON (Default)</span>' : '<span class="pill platform-pill-warn">OFF</span>'),
+      `<label class="platform-access-toggle" style="margin:0"><input id="glSuperAdminSecSwitch" type="checkbox" role="switch" ${superAdminOn ? 'checked' : ''} ${highAlertOn ? 'disabled' : ''} onchange="platformSetSuperAdminScreenProtection(this.checked)"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><small>${highAlertOn ? 'Locked ON' : (superAdminOn ? 'Protected' : 'Disabled')}</small></span></label>`
+    ],
+    ...goldleafAdminShops.map(s => {
+      const shopMod = platformGetModulePrefs(s.id).modules;
+      const shopOwnOn = shopMod.screen_protection !== false;
+      const effOn = highAlertOn || shopOwnOn;
+      return [
+        '<b>' + esc(s.shop_name) + '</b>',
+        esc(s.email || '—'),
+        highAlertOn ? '<span class="pill platform-pill-expired">🚨 Locked ON (High Alert)</span>' : (shopOwnOn ? '<span class="pill platform-pill-ok">🛡️ ON (Default)</span>' : '<span class="pill platform-pill-warn">OFF by Super Admin</span>'),
+        `<label class="platform-access-toggle" style="margin:0"><input class="gl-per-shop-sec-switch" type="checkbox" role="switch" data-shop-id="${esc(s.id)}" ${effOn ? 'checked' : ''} ${highAlertOn ? 'disabled' : ''} onchange="platformSetShopScreenProtection(this)"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><small>${highAlertOn ? 'Locked ON' : (shopOwnOn ? 'Protected' : 'Disabled')}</small></span></label>`
+      ];
+    })
+  ];
+  const protPanel = `<section class="panel" ${highAlertOn ? 'style="border-left:4px solid #dc2626"' : ''}>
+    <div class="goldleaf-admin-head"><div><h2>🛡️ Screen Protection Controls</h2><p class="muted"><b>High Alert</b> locks Screen Protection ON across the entire software. When High Alert is OFF, each shop admin stays ON by default until you turn it OFF individually.</p></div></div>
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 12px;margin:8px 0 12px;border-radius:10px;border:1.5px solid ${highAlertOn ? '#dc2626' : 'var(--line,#ddd)'};background:${highAlertOn ? 'rgba(220,38,38,0.08)' : 'rgba(15,61,40,0.04)'}">
+      <label class="platform-access-toggle" style="min-width:290px">
+        <input id="glHighAlertSwitch" type="checkbox" role="switch" ${highAlertOn ? 'checked' : ''} onchange="platformSetHighAlertScreenProtection(this.checked)">
+        <span class="platform-toggle-track" aria-hidden="true"><span></span></span>
+        <span><b>🚨 High Alert — Lock Entire Software</b><small>${highAlertOn ? 'ACTIVE · All admins & shops forced ON' : 'OFF · Individual shop switches active (Default ON)'}</small></span>
+      </label>
+      <output id="glScreenProtectionStatus" class="muted" aria-live="polite" style="font-size:12px">${highAlertOn ? 'HIGH ALERT ACTIVE · Blank black screen forced everywhere' : 'Per-Admin Mode · New admins start ON by default'}</output>
+    </div>
+    <h3 style="margin:6px 0 8px;font-size:14px">Per-Admin Screen Protection (${goldleafAdminShops.length + 1} accounts)</h3>
+    ${table(['Admin / Shop','Email','Effective Status','Toggle Switch'], shopProtRows)}
+  </section>`;
+  return platformTop('Audit & security', 'Monitor real-time security breach alerts, manage High Alert & per-admin screen protection, and inspect audit logs.')
+    + protPanel
     + breachPanel
-    + `<section class="panel"><h2>Platform Security &amp; Session Policy</h2><form onsubmit="platformSaveSecurityPolicy(event)"><div class="grid">`
+    + `<details class="panel gl-sa-collapse"><summary class="gl-sa-collapse-sum"><b>⚙️ Platform Security &amp; Session Policy</b><small class="muted">Lockout ${pol.maxWrongLogins} · Idle ${pol.idleLockMins}m · Min Pwd ${pol.minPasswordLen}</small></summary><form onsubmit="platformSaveSecurityPolicy(event)" style="margin-top:10px"><div class="grid">`
     + platformInput('Wrong login lockout limit', 'maxWrongLogins', 'number', pol.maxWrongLogins, 'min="3" max="20" required')
     + platformInput('Auto-lock idle timeout (mins)', 'idleLockMins', 'number', pol.idleLockMins, 'min="5" max="120" required')
     + platformInput('Minimum password length', 'minPasswordLen', 'number', pol.minPasswordLen, 'min="8" max="32" required')
-    + `<div class="field wide" style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:14px"><label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" name="otpHighValue" ${pol.otpHighValue ? 'checked' : ''}> Require OTP on high-value bill edits / deletions / chit settlement</label><label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" name="singleDeviceLogin" ${pol.singleDeviceLogin ? 'checked' : ''}> Enforce single active device per staff login</label></div>`
-    + `</div><div class="right" style="margin-top:10px"><button type="submit" class="primary">Save security policy</button></div></form></section>`
-    + `<section class="panel"><div class="goldleaf-admin-head"><h2>Admin Activity Audit Log (${filtered.length})</h2><div style="display:flex;gap:6px;flex-wrap:wrap"><input type="search" placeholder="Search action, shop, actor..." value="${esc(platformAuditSearch)}" oninput="platformAuditSearch=this.value;render()" style="min-height:34px;padding:4px 10px"><button type="button" onclick="platformExportAuditCsv()">Export CSV</button></div></div>`
+    + `<div class="field wide" style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;font-size:12px"><label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" name="otpHighValue" ${pol.otpHighValue ? 'checked' : ''}> Require OTP on high-value bill edits / deletions / chit settlement</label><label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" name="singleDeviceLogin" ${pol.singleDeviceLogin ? 'checked' : ''}> Enforce single active device per staff login</label></div>`
+    + `</div><div class="right" style="margin-top:8px"><button type="submit" class="primary">Save security policy</button></div></form></details>`
+    + `<details class="panel gl-sa-collapse"><summary class="gl-sa-collapse-sum"><b>📜 Admin Activity Audit Log (${filtered.length})</b><small class="muted">Click to inspect &amp; export Super Admin audit trail</small></summary><div class="goldleaf-admin-head" style="margin-top:10px"><input type="search" placeholder="Search action, shop, actor..." value="${esc(platformAuditSearch)}" oninput="platformAuditSearch=this.value;render()" style="min-height:32px;padding:4px 10px"><button type="button" onclick="platformExportAuditCsv()">Export CSV</button></div>`
     + (filtered.length ? table(['Timestamp','Actor','Action','Target','Details'], filtered.map(l => [platformDateTime(l.at), esc(l.actor), '<b>' + esc(l.action) + '</b>', esc(l.target), esc(l.details || '—')])) : '<div class="empty">No admin activity logged yet. Changes to shop access, renewals, roles, and security policies appear here automatically.</div>')
-    + `</section>`;
+    + `</details>`;
 }
 window.platformExportAuditCsv = function() {
   let logs = []; try { logs = JSON.parse(localStorage.getItem('goldleaf_admin_audit_logs') || '[]'); } catch {}
@@ -684,9 +863,14 @@ function platformAccessFields(shop = {}) {
   const mbOn = modPrefs.modules.multi_branch === true;
   const themeStudioOn = modPrefs.modules.theme_studio === true;
   const formatDesignerOn = modPrefs.modules.format_designer === true;
+  const appUpdatesOn = modPrefs.modules.app_updates !== false;
+  const screenProtOn = modPrefs.modules.screen_protection !== false;
+  const lockSalesDelOn = modPrefs.modules.lock_sales_delete === true;
+  const trialWatermarkOn = modPrefs.modules.trial_watermark === true;
   const mb = modPrefs.multiBranch || PLATFORM_DEFAULT_MB_CFG;
-  const enabledCount = PLATFORM_MODULE_LIST.filter(([k]) => (k === 'multi_branch' || k === 'theme_studio' || k === 'format_designer') ? modPrefs.modules[k] === true : modPrefs.modules[k] !== false).length;
-  const otherMods = PLATFORM_MODULE_LIST.filter(([k]) => k !== 'multi_branch' && k !== 'theme_studio' && k !== 'format_designer');
+  const optInKeys = new Set(['multi_branch', 'theme_studio', 'format_designer', 'lock_sales_delete', 'trial_watermark']);
+  const enabledCount = PLATFORM_MODULE_LIST.filter(([k]) => optInKeys.has(k) ? modPrefs.modules[k] === true : modPrefs.modules[k] !== false).length;
+  const otherMods = PLATFORM_MODULE_LIST.filter(([k]) => !['multi_branch', 'theme_studio', 'format_designer', 'app_updates', 'screen_protection', 'lock_sales_delete', 'trial_watermark'].includes(k));
   const mbConfigBox = `<div class="platform-mb-config" ${mbOn ? '' : 'hidden'} style="grid-column:1/-1;margin-top:8px;padding:12px;border:1.5px solid #d4af37;border-radius:11px;background:rgba(212,175,55,0.06)">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px">
       <b style="font-size:13px">🏢 Multi-Branch &amp; Head Office Access Controls</b>
@@ -705,11 +889,12 @@ function platformAccessFields(shop = {}) {
       <label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" name="mb_branch_user_lock" ${mb.branchUserLock !== false ? 'checked' : ''}> Lock Staff Users to Assigned Branch Only</label>
     </div>
   </div>`;
-  const granularHtml = `<details open style="grid-column:1/-1;margin-top:8px;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px">
+  const granularHtml = `<details style="grid-column:1/-1;margin-top:6px;padding:8px 10px;border:1px solid var(--line,#ddd);border-radius:9px">
     <summary style="cursor:pointer;font-weight:750;font-size:12.5px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px">
       <span>⚙ Granular ERP Module Switches (<span class="platform-mod-summary">${enabledCount}/${PLATFORM_MODULE_LIST.length} modules enabled</span>)</span>
       <span style="display:inline-flex;gap:5px" onclick="event.preventDefault();event.stopPropagation()">
         <button type="button" style="min-height:24px;padding:2px 8px;font-size:11px" onclick="platformBulkModules(this,'all')">Enable All</button>
+        <button type="button" style="min-height:24px;padding:2px 8px;font-size:11px;background:#fef3c7;color:#92400e;border-color:#f59e0b" onclick="platformBulkModules(this,'lite')">⚡ Lite Preset</button>
         <button type="button" style="min-height:24px;padding:2px 8px;font-size:11px" onclick="platformBulkModules(this,'defaults')">Reset Defaults</button>
       </span>
     </summary>
@@ -717,7 +902,11 @@ function platformAccessFields(shop = {}) {
   </details>`;
   const themeStudioToggle = `<label class="platform-access-toggle"><input type="checkbox" name="mod_theme_studio" data-shop-id="${esc(shop.id || '')}" ${themeStudioOn ? 'checked' : ''} onchange="${shop.id ? 'platformSetThemeStudioAccess(this)' : 'platformToggleMultiBranchCard(this.form?.querySelector(\'input[name=mod_multi_branch]\'))'}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Fonts, Sizes &amp; Colours</b><small>Admin-only theme, font &amp; size studio</small></span></label>`;
   const formatDesignerToggle = `<label class="platform-access-toggle"><input type="checkbox" name="mod_format_designer" data-shop-id="${esc(shop.id || '')}" ${formatDesignerOn ? 'checked' : ''} onchange="${shop.id ? 'platformSetFormatDesignerAccess(this)' : 'platformToggleMultiBranchCard(this.form?.querySelector(\'input[name=mod_multi_branch]\'))'}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Print &amp; Label Format Designer</b><small>Admin-only Tag Barcode &amp; A4/A5/POS Bill Designer</small></span></label>`;
-  return `<div class="platform-checks">${toggle('retail','Retail',!!shop.retail_enabled,'Customer workspace')}${toggle('wholesale','Wholesale',!!shop.wholesale_enabled,'Party workspace')}${toggle('shared_rates','Live shared rate',shop.shared_rates_enabled!==false,'Auto-update from Super Admin')}${toggle('mod_multi_branch','Multi-Branch Access',mbOn,'Off by default · Show Branch Switcher & HO Overview','onchange="platformToggleMultiBranchCard(this)"')}${themeStudioToggle}${formatDesignerToggle}${shop.id?`<label class="platform-access-toggle"><input type="checkbox" name="jewel_loan" data-shop-id="${esc(shop.id)}" ${loanChecked?'checked':''} onchange="platformSetLoanAccess(this)"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Jewel Loan &amp; Auction</b><small>Allow Jewel Loan &amp; Auction module</small></span></label>`:''}${customerApp}</div>${mbConfigBox}${granularHtml}`;
+  const appUpdatesToggle = `<label class="platform-access-toggle"><input type="checkbox" name="mod_app_updates" data-shop-id="${esc(shop.id || '')}" ${appUpdatesOn ? 'checked' : ''} onchange="${shop.id ? 'platformSetShopUpdatesAccess(this)' : ''}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Software Updates</b><small>Turn OFF to pause all updates for this shop</small></span></label>`;
+  const screenProtToggle = `<label class="platform-access-toggle"><input type="checkbox" name="mod_screen_protection" data-shop-id="${esc(shop.id || '')}" ${screenProtOn ? 'checked' : ''} onchange="${shop.id ? 'platformSetShopScreenProtection(this)' : ''}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Screen Protection</b><small>Default ON · Can turn OFF when High Alert is OFF</small></span></label>`;
+  const lockSalesDelToggle = `<label class="platform-access-toggle"><input type="checkbox" name="mod_lock_sales_delete" data-shop-id="${esc(shop.id || '')}" ${lockSalesDelOn ? 'checked' : ''} onchange="${shop.id ? 'platformSetShopLockSalesDelete(this)' : ''}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Lock Sales Delete</b><small>Block users from deleting sales bills</small></span></label>`;
+  const trialWatermarkToggle = `<label class="platform-access-toggle"><input type="checkbox" name="mod_trial_watermark" data-shop-id="${esc(shop.id || '')}" ${trialWatermarkOn ? 'checked' : ''} onchange="${shop.id ? 'platformSetShopTrialWatermark(this)' : ''}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Free Trial Watermark</b><small>Manual ON/OFF trial watermark overlay</small></span></label>`;
+  return `<div class="platform-checks">${toggle('retail','Retail',!!shop.retail_enabled,'Customer workspace')}${toggle('wholesale','Wholesale',!!shop.wholesale_enabled,'Party workspace')}${toggle('shared_rates','Live shared rate',shop.shared_rates_enabled!==false,'Auto-update from Super Admin')}${appUpdatesToggle}${screenProtToggle}${lockSalesDelToggle}${trialWatermarkToggle}${toggle('mod_multi_branch','Multi-Branch Access',mbOn,'Off by default · Show Branch Switcher & HO Overview','onchange="platformToggleMultiBranchCard(this)"')}${themeStudioToggle}${formatDesignerToggle}${shop.id?`<label class="platform-access-toggle"><input type="checkbox" name="jewel_loan" data-shop-id="${esc(shop.id)}" ${loanChecked?'checked':''} onchange="platformSetLoanAccess(this)"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Jewel Loan &amp; Auction</b><small>Allow Jewel Loan &amp; Auction module</small></span></label>`:''}${customerApp}</div>${mbConfigBox}${granularHtml}`;
 }
 function platformDashboard() {
   const shops = goldleafAdminShops, paid = shops.filter(s => s.payment_count > 0), active = shops.filter(s => ['active','trial'].includes(s.subscription_status) && Date.parse(s.expires_at) > Date.now());
@@ -765,11 +954,83 @@ window.platformDeleteAnnouncement = function(id) {
   localStorage.setItem('goldleaf_platform_announcements', JSON.stringify(list));
   render();
 };
+window._platformPendingTrialImg = null;
+window.platformUploadTrialOfferImage = function(input) {
+  const file = input?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const maxW = 720;
+        const scale = img.width > maxW ? (maxW / img.width) : 1;
+        const cw = Math.max(1, Math.round(img.width * scale));
+        const ch = Math.max(1, Math.round(img.height * scale));
+        const c = document.createElement('canvas');
+        c.width = cw; c.height = ch;
+        c.getContext('2d').drawImage(img, 0, 0, cw, ch);
+        window._platformPendingTrialImg = c.toDataURL('image/jpeg', 0.74);
+        const prev = document.getElementById('glTrialOfferImgPreview');
+        if (prev) { prev.src = window._platformPendingTrialImg; prev.hidden = false; }
+      } catch (_) {}
+    };
+    img.src = String(reader.result || '');
+  };
+  reader.readAsDataURL(file);
+};
+window.platformClearTrialOfferImage = function() {
+  window._platformPendingTrialImg = '';
+  const prev = document.getElementById('glTrialOfferImgPreview');
+  if (prev) { prev.src = ''; prev.hidden = true; }
+};
+window.platformSaveTrialOfferPopup = async function(e) {
+  e.preventDefault();
+  const f = e.target;
+  const cur = window.platformGetTrialOfferPopup();
+  const imgData = window._platformPendingTrialImg !== null ? window._platformPendingTrialImg : cur.imageData;
+  const cfg = {
+    active: !!f.elements.active?.checked,
+    title: String(f.elements.title?.value || '').trim(),
+    message: String(f.elements.message?.value || '').trim(),
+    ctaLabel: String(f.elements.ctaLabel?.value || 'Subscribe Now').trim() || 'Subscribe Now',
+    whatsapp: String(f.elements.whatsapp?.value || '').trim(),
+    imageData: imgData || ''
+  };
+  platformSaveTrialOfferPopupMeta(cfg);
+  window._platformPendingTrialImg = null;
+  if (!platformIsDemo() && typeof window.platformSyncModulePrefsToCloud === 'function') {
+    const err = await window.platformSyncModulePrefsToCloud();
+    if (err) { say(err.message || 'Could not sync trial offer popup.'); return; }
+  }
+  platformLogAudit('Daily Trial Offer Popup Updated', cfg.active ? 'Active' : 'Paused', cfg.title || 'Graphic Offer');
+  say('Daily Free-Trial Offer Popup saved' + (cfg.active ? ' & published!' : ' (paused).'));
+  render();
+};
 function platformAnnouncementsView() {
   const list = platformGetAnnouncements();
+  const offer = window.platformGetTrialOfferPopup();
+  const imgSrc = window._platformPendingTrialImg !== null ? window._platformPendingTrialImg : offer.imageData;
   const shopOpts = '<option value="ALL">All Shops (Global Broadcast)</option>' + goldleafAdminShops.map(s => `<option value="${esc(s.id)}">${esc(s.shop_name)}</option>`).join('');
-  return platformTop('Announcements & Broadcasts', 'Publish release notices, maintenance alerts, or billing reminders to every shop header bell.')
-    + `<section class="panel"><h2>Publish New Announcement</h2><form onsubmit="platformSaveAnnouncement(event)" class="grid">${platformInput('Title *','title','text','','required maxlength="120" placeholder="e.g. GST Update / Maintenance Window"')}<div class="field"><label>Severity<select name="severity"><option value="info">Info / Release</option><option value="urgent">Urgent Alert</option></select></label></div><div class="field"><label>Audience<select name="targetShop">${shopOpts}</select></label></div><div class="field wide"><label>Message *<textarea name="message" required rows="2" placeholder="Visible inside every shop header 🔔 Announcements bell..."></textarea></label></div><div class="right" style="grid-column:1/-1"><button type="submit" class="primary">🔔 Publish Announcement</button></div></form></section>`
+  return platformTop('Announcements & Broadcasts', 'Publish release notices, daily free-trial graphic popups, or billing reminders to every shop.')
+    + `<section class="panel" style="border-left:4px solid #d4af37">
+      <div class="goldleaf-admin-head"><div><h2>🎁 Daily Free-Trial Offer Popup (Graphic Image + Subscribe)</h2><p class="muted">Upload an offer graphic shown once daily to Trial/Demo shops with a Subscribe button and Close (✕) control.</p></div></div>
+      <form onsubmit="platformSaveTrialOfferPopup(event)" class="grid">
+        <div class="field wide" style="grid-column:1/-1"><label class="platform-access-toggle"><input type="checkbox" name="active" ${offer.active ? 'checked' : ''}><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Enable Daily Trial Offer Popup</b><small>Shows once per day on Trial &amp; Demo accounts</small></span></label></div>
+        ${platformInput('Offer Headline', 'title', 'text', offer.title || 'Special Goldleaf Offer — Upgrade Today!', 'maxlength="120" placeholder="e.g. Limited-Time Yearly Plan Offer!"')}
+        ${platformInput('Subscribe Button Text', 'ctaLabel', 'text', offer.ctaLabel || 'Subscribe Now', 'maxlength="40"')}
+        ${platformInput('WhatsApp / Contact No.', 'whatsapp', 'tel', offer.whatsapp || '', 'maxlength="20" placeholder="e.g. 919876543210"')}
+        <div class="field"><label>Upload Offer Graphic Image<input type="file" accept="image/*" onchange="platformUploadTrialOfferImage(this)"></label></div>
+        <div class="field wide"><label>Offer Message<textarea name="message" rows="2" placeholder="Highlight plan discounts, GST filing, thermal tag print, etc.">${esc(offer.message || '')}</textarea></label></div>
+        <div class="field wide" style="grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <img id="glTrialOfferImgPreview" src="${esc(imgSrc)}" ${imgSrc ? '' : 'hidden'} alt="Offer preview" style="max-height:110px;max-width:240px;border-radius:10px;border:1px solid var(--line);object-fit:contain">
+          <button type="button" onclick="platformClearTrialOfferImage()">✕ Remove Image</button>
+          <button type="button" onclick="window.glMaybeShowDailyTrialOfferPopup&&glMaybeShowDailyTrialOfferPopup(true)">👁️ Preview Popup</button>
+          <button type="submit" class="primary">💾 Save Offer Popup</button>
+        </div>
+      </form>
+    </section>
+    <section class="panel"><h2>Publish New Announcement</h2><form onsubmit="platformSaveAnnouncement(event)" class="grid">${platformInput('Title *','title','text','','required maxlength="120" placeholder="e.g. GST Update / Maintenance Window"')}<div class="field"><label>Severity<select name="severity"><option value="info">Info / Release</option><option value="urgent">Urgent Alert</option></select></label></div><div class="field"><label>Audience<select name="targetShop">${shopOpts}</select></label></div><div class="field wide"><label>Message *<textarea name="message" required rows="2" placeholder="Visible inside every shop header 🔔 Announcements bell..."></textarea></label></div><div class="right" style="grid-column:1/-1"><button type="submit" class="primary">🔔 Publish Announcement</button></div></form></section>`
     + `<section class="panel"><h2>Published Announcements (${list.length})</h2>${list.length ? table(['Date','Title','Severity','Audience','Status','Actions'], list.map(a => [platformDate(a.createdAt), '<b>'+esc(a.title)+'</b><br><small class="muted">'+esc(a.message)+'</small>', esc(a.severity||'info'), esc(a.targetShop==='ALL'?'All Shops':(goldleafAdminShops.find(s=>s.id===a.targetShop)?.shop_name||a.targetShop)), a.active!==false?'<span class="pill platform-pill-ok">Active</span>':'<span class="pill">Paused</span>', `<button type="button" onclick="platformToggleAnnouncement('${esc(a.id)}')">${a.active!==false?'Pause':'Activate'}</button> <button type="button" class="rb-delete-btn" onclick="platformDeleteAnnouncement('${esc(a.id)}')">×</button>`])) : '<div class="empty">No announcements published yet.</div>'}</section>`;
 }
 window.platformExportShopJson = function(shopId) {
@@ -827,8 +1088,8 @@ function platformShops() {
           : '';
     const liveShopScreens = (Array.isArray(window.platformActiveScreens) ? window.platformActiveScreens : []).filter(sc => sc.shop_id === s.id);
     const maxShopScreens = Math.max(1, n(s.user_seats) > 0 ? n(s.user_seats) : n(s.owner_seats));
-    const screenBadge = `<span class="pill ${liveShopScreens.length >= maxShopScreens ? 'platform-pill-warn' : 'platform-pill-ok'}" style="font-size:11px">🖥️ Live Screens: ${liveShopScreens.length} / ${maxShopScreens}</span> <button type="button" style="min-height:26px;padding:2px 9px;font-size:11px;background:#0f4c32;color:#fff;border-color:#0f4c32;font-weight:750" onclick="window.glVoiceCall&&glVoiceCall.startCall('${esc(s.id)}','${esc(s.shop_name)}')" title="Start 2-way consented live support voice call (rings on shop device for Accept/Decline)">📞 Live Call</button>${liveShopScreens.length > 0 ? ` <button type="button" style="min-height:26px;padding:2px 8px;font-size:11px" onclick="platformKickShopScreens('${s.id}','${esc(s.shop_name)}')">Disconnect screens</button>` : ''} <button type="button" style="min-height:26px;padding:2px 8px;font-size:11px" onclick="platformExportShopJson('${esc(s.id)}')">⬇ Export JSON</button>`;
-    return `<section class="panel platform-shop"><div class="goldleaf-admin-head"><div><h2>${esc(s.shop_name)}</h2><div>${esc(s.email)} · ${esc(s.phone)}</div><div class="muted">GST ${esc(s.gst_number)} · ${esc(s.address)}</div></div><span class="pill ${pillClass}">${esc(pillLabel)}</span></div><p>Registered ${platformDate(s.created_at)} · Expires <b>${platformDateTime(s.expires_at)}</b>${st.isExpired ? ' (EXPIRED)' : ''} · ${platformModules(s)} · ${s.payment_count > 0 ? 'Paid ' + rateMoney(s.total_paid) : 'No payment recorded'} · ${screenBadge}</p>${alertHtml}<form onsubmit="platformSaveAccess(event)"><input type="hidden" name="shop_id" value="${s.id}"><div class="grid"><div class="field wide" style="grid-column:1/-1"><label>Allowed workspaces &amp; modules</label>${platformAccessFields(s)}</div><div class="field"><label>Account status<select name="status">${['trial','active','expired','suspended'].map(v=>`<option ${v===s.subscription_status?'selected':''}>${v}</option>`).join('')}</select></label></div>${platformExtendSelectHtml(s, st.isExpired)}${platformInput('Max Users / Active Screens','user_seats','number',s.user_seats,'min="1" step="1" required title="Maximum simultaneous screens (web or mobile app) allowed for this shop; extra screens show Subscription Needed"')}${platformInput('Owner seats','owner_seats','number',s.owner_seats,'min="1" step="1" required')}</div><div class="right"><button class="primary">Save access &amp; seats</button></div></form><div class="platform-shop-actions"><form onsubmit="platformRenew(event)"><input type="hidden" name="shop_id" value="${s.id}"><label>Quick renew subscription<select name="plan">${platformPlanOptions(s.plan)}</select></label><button>Apply renewal</button></form><form onsubmit="platformRecordPayment(event)"><input type="hidden" name="shop_id" value="${s.id}"><label>Received payment · ₹<input name="amount" type="number" min=".01" step=".01" required></label><label>Receipt / reference<input name="reference" maxlength="160" required></label><button>Record received payment</button></form></div></section>`;
+    const screenBadge = `<span class="pill ${liveShopScreens.length >= maxShopScreens ? 'platform-pill-warn' : 'platform-pill-ok'}" style="font-size:10.5px">🖥️ ${liveShopScreens.length}/${maxShopScreens}</span> <button type="button" style="min-height:24px;padding:2px 8px;font-size:10.5px;background:#0f4c32;color:#fff;border-color:#0f4c32;font-weight:750" onclick="event.stopPropagation();window.glVoiceCall&&glVoiceCall.startCall('${esc(s.id)}','${esc(s.shop_name)}')" title="Start 2-way consented live support voice call">📞 Call</button>${liveShopScreens.length > 0 ? ` <button type="button" style="min-height:24px;padding:2px 7px;font-size:10.5px" onclick="event.stopPropagation();platformKickShopScreens('${s.id}','${esc(s.shop_name)}')">Kick</button>` : ''} <button type="button" style="min-height:24px;padding:2px 7px;font-size:10.5px" onclick="event.stopPropagation();platformExportShopJson('${esc(s.id)}')">⬇ JSON</button>`;
+    return `<details class="panel platform-shop gl-sa-shop-card" ${filtered.length <= 2 ? 'open' : ''}><summary class="gl-sa-shop-summary"><div class="gl-sa-shop-title"><b>${esc(s.shop_name)}</b><small>${esc(s.email)} · ${esc(s.phone)} · Exp <b>${platformDate(s.expires_at)}</b></small></div><div class="gl-sa-shop-badges"><span class="pill ${pillClass}">${esc(pillLabel)}</span>${screenBadge}</div></summary><div class="gl-sa-shop-body"><p class="muted" style="margin:4px 0 8px;font-size:11.5px">GST ${esc(s.gst_number)} · ${esc(s.address)} · Registered ${platformDate(s.created_at)} · ${platformModules(s)} · ${s.payment_count > 0 ? 'Paid ' + rateMoney(s.total_paid) : 'Unpaid'}</p>${alertHtml}<form onsubmit="platformSaveAccess(event)"><input type="hidden" name="shop_id" value="${s.id}"><div class="grid"><div class="field wide" style="grid-column:1/-1">${platformAccessFields(s)}</div><div class="field"><label>Account status<select name="status">${['trial','active','expired','suspended'].map(v=>`<option ${v===s.subscription_status?'selected':''}>${v}</option>`).join('')}</select></label></div>${platformExtendSelectHtml(s, st.isExpired)}${platformInput('Max Users / Active Screens','user_seats','number',s.user_seats,'min="1" step="1" required title="Maximum simultaneous screens (web or mobile app) allowed for this shop; extra screens show Subscription Needed"')}${platformInput('Owner seats','owner_seats','number',s.owner_seats,'min="1" step="1" required')}</div><div class="right" style="margin-top:10px"><button class="primary">💾 Save access &amp; seats</button></div></form><div class="platform-shop-actions"><form onsubmit="platformRenew(event)"><input type="hidden" name="shop_id" value="${s.id}"><label>Quick renew<select name="plan">${platformPlanOptions(s.plan)}</select></label><button>Apply renewal</button></form><form onsubmit="platformRecordPayment(event)"><input type="hidden" name="shop_id" value="${s.id}"><label>Payment · ₹<input name="amount" type="number" min=".01" step=".01" required></label><label>Receipt / ref<input name="reference" maxlength="160" required></label><button>Record payment</button></form></div></div></details>`;
   }).join('') || '<section class="panel empty">No shop registrations yet. Share the signup link from your Dashboard.</section>');
 }
 async function platformMutation(name, args, message) {
@@ -902,7 +1163,7 @@ window.platformCreateInvite = async function(event) {
   if(error)return say(error.message); const output=document.getElementById('platformInviteOutput'); output.hidden=false; output.innerHTML='<p>Share this invitation privately with the shop owner. It expires in 7 days.</p><input readonly aria-label="New shop invitation" value="'+esc(platformLink()+'?shop_invite='+encodeURIComponent(data))+'">'; say('Shop invitation created.');
 };
 function platformPlansView() {
-  return platformTop('Subscription plans','These plan details also appear on each shop’s account dashboard.') + platformPlans.map(p=>`<section class="panel"><form onsubmit="platformSavePlan(event)"><input type="hidden" name="code" value="${esc(p.code)}"><h2>${esc(p.name)}</h2><div class="grid">${platformInput('Plan name','name','text',p.name,'required')}${platformInput('Price · ₹ (blank = contact admin)','price','number',p.price??'','min="0" step=".01"')}<div class="field wide"><label>Description<textarea name="description" maxlength="500">${esc(p.description)}</textarea></label></div></div><div class="right"><button class="primary">Save plan</button></div></form></section>`).join('');
+  return platformTop('Subscription plans','These plan details also appear on each shop’s account dashboard.') + '<div class="gl-sa-plans-grid">' + platformPlans.map(p=>`<section class="panel" style="margin-bottom:0;padding:14px"><form onsubmit="platformSavePlan(event)"><input type="hidden" name="code" value="${esc(p.code)}"><h2 style="margin-bottom:10px;font-size:15.5px">${esc(p.name)}</h2><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">${platformInput('Plan name','name','text',p.name,'required')}${platformInput('Price · ₹ (blank = contact)','price','number',p.price??'','min="0" step=".01"')}<div class="field wide" style="grid-column:1/-1"><label>Description<textarea name="description" rows="2" maxlength="500" style="width:100%">${esc(p.description)}</textarea></label></div></div><div class="right" style="margin-top:8px"><button class="primary" style="min-height:34px;padding:4px 12px;font-size:12px">💾 Save plan</button></div></form></section>`).join('') + '</div>';
 }
 window.platformSavePlan=async function(event){event.preventDefault();const f=new FormData(event.target);await platformMutation('goldleaf_admin_save_plan',{p_code:f.get('code'),p_name:f.get('name'),p_price:f.get('price')===''?null:n(f.get('price')),p_description:f.get('description')},'Plan details saved.');};
 window.glLoginRole = window.glLoginRole || 'admin';
@@ -1335,6 +1596,7 @@ window.pullCloud=async function(){
     ]);
     if(adminResponses){
       platformSetupSecurityRealtime();
+      setTimeout(()=>window.glSyncNativeAndroidAlerts?.(),150);
       const [shops,onboarding,plans,loanAccess,customerAccess,activeScreensRes]=adminResponses;
       if(!activeScreensRes?.error && Array.isArray(activeScreensRes?.data)) window.platformActiveScreens = activeScreensRes.data;
       if(!platformCustomerAppSaving&&typeof customerAccess?.data?.enabled==='boolean')platformCustomerAppEnabled=customerAccess.data.enabled;
@@ -1440,7 +1702,7 @@ const subscriptionFooterHistory=window.updateHistoryView;
 window.updateHistoryView=function(){return subscriptionFooterHistory().replace('v2.4.2 · 6 Nov 2026 · Current','v2.4.2 · 6 Nov 2026').replace('<h2>Update history</h2>','<h2>Update history</h2><article class="release-note"><h3>v2.4.3 · 6 Nov 2026 · Current</h3><ul><li>Moved shop, plan, expiry and access information from the top panels to a small running line at the bottom of each shop dashboard.</li></ul></article>');};
 const subscriptionFooterStyle=document.createElement('style');subscriptionFooterStyle.textContent='.platform-subscription-runner{max-width:100%;margin:18px 0 0;padding:7px 0;border-top:1px solid #d9d5cb;overflow:hidden;color:#686c64;font-size:10px;line-height:1.5;white-space:nowrap}.subscription-ticker{display:flex;width:max-content;animation:subscription-scroll var(--ticker-duration,40s) linear infinite}.subscription-ticker>span{flex-shrink:0;padding-right:60px}.platform-subscription-runner:hover .subscription-ticker,.platform-subscription-runner:focus .subscription-ticker{animation-play-state:paused}.subscription-readable{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}html[data-theme="dark"] .platform-subscription-runner{color:#b5b9b1;border-color:#454b45}@keyframes subscription-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}@media(prefers-reduced-motion:reduce){.platform-subscription-runner{overflow-x:auto}.subscription-ticker{animation:none}.subscription-ticker>span+span{display:none}}';document.head.append(subscriptionFooterStyle);
 const registrationActionStyle=document.createElement('style');registrationActionStyle.textContent='.platform-row-actions{display:flex;align-items:center;gap:6px;white-space:nowrap}.platform-icon-action{width:32px!important;height:32px!important;min-height:32px!important;padding:0!important;border-radius:9px!important;font-size:17px!important;display:inline-grid!important;place-items:center;background:#f7f3e9;color:#72562a;border-color:#dfd2b8}.platform-icon-action.danger{background:#fff2ef;color:#a23b32;border-color:#e4b8b2}.platform-dialog-backdrop{position:fixed;inset:0;z-index:500;background:rgba(15,25,21,.62);display:grid;place-items:center;padding:16px}.platform-dialog{width:min(680px,100%);max-height:90dvh;overflow:auto;background:var(--white);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 24px 80px rgba(0,0,0,.32)}.platform-dialog textarea{width:100%;min-height:88px;margin-top:6px}html[data-theme="dark"] .platform-icon-action{background:#302d25;color:#f1dca9;border-color:#5b523f}html[data-theme="dark"] .platform-icon-action.danger{background:#402523;color:#ffc2b9;border-color:#744943}@media(max-width:760px){.platform-row-actions{gap:4px}.platform-icon-action{width:29px!important;height:29px!important;min-height:29px!important;font-size:15px!important}.platform-dialog{padding:13px;border-radius:13px}}';document.head.append(registrationActionStyle);
-const platformLayoutStyle=document.createElement('style');platformLayoutStyle.textContent='.platform-metrics{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(145px,1fr))!important;gap:10px!important;margin:0 0 14px!important}.platform-metrics .card{min-width:0!important;min-height:74px!important;padding:12px 13px!important;border-radius:10px!important;overflow:hidden}.platform-metrics .card label{min-height:0!important;font-size:9px!important;line-height:1.25!important;letter-spacing:.035em!important;white-space:normal!important}.platform-metrics .card b,.platform-metrics .card:last-child b{font-size:18px!important;line-height:1.15!important;white-space:normal!important;overflow-wrap:anywhere}.platform-shop{padding:15px!important}.platform-shop .goldleaf-admin-head{gap:10px;align-items:flex-start}.platform-shop .goldleaf-admin-head h2{font-size:17px!important;margin:0 0 3px}.platform-shop>p{margin:8px 0;font-size:12px;line-height:1.45}.platform-shop .grid{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))!important;gap:9px!important}.platform-shop .field{min-width:0}.platform-shop .field label{font-size:10px}.platform-shop .field input,.platform-shop .field select{min-height:36px!important;font-size:12px!important}.platform-shop-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px!important;margin-top:12px!important;padding-top:12px!important}.platform-shop-actions form{display:grid!important;grid-template-columns:minmax(130px,1fr) auto;gap:8px!important;align-items:end}.platform-shop-actions label{min-width:0}.platform-shop-actions input,.platform-shop-actions select{width:100%;min-width:0}.platform-shop-actions button{white-space:nowrap}.platform-link{align-items:center}.platform-link input{min-height:38px}.main>.panel>.table,.main>.panel .table{max-width:100%;overflow-x:auto}.main>.panel table{width:100%}.main>.panel th,.main>.panel td{vertical-align:middle}.top{align-items:center}.top .header-actions{align-items:center}@media(min-width:1180px){.platform-metrics{grid-template-columns:repeat(6,minmax(0,1fr))!important}}@media(max-width:900px){.platform-metrics{grid-template-columns:repeat(3,minmax(0,1fr))!important}.platform-shop-actions{grid-template-columns:1fr!important}}@media(max-width:760px){.platform-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}.platform-metrics .card{min-height:72px!important;padding:10px!important}.platform-metrics .card label{font-size:8px!important}.platform-metrics .card b,.platform-metrics .card:last-child b{font-size:16px!important}.platform-shop{padding:11px!important}.platform-shop .goldleaf-admin-head{display:grid!important;grid-template-columns:minmax(0,1fr) auto}.platform-shop .goldleaf-admin-head>div{min-width:0;overflow-wrap:anywhere}.platform-shop .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}.platform-shop .field.wide{grid-column:1/-1}.platform-shop-actions form{grid-template-columns:1fr!important}.platform-shop-actions button{width:100%}.platform-checks{padding:6px 0!important;gap:10px!important;flex-wrap:wrap}.platform-checks input{width:17px!important;height:17px!important}.platform-expiry-alert{font-size:10px!important;padding:8px!important}.platform-link{display:grid!important;grid-template-columns:1fr 1fr!important}.platform-link input{grid-column:1/-1;min-width:0!important;width:100%}.platform-link button{width:100%!important}.top{padding:9px 10px!important;margin-bottom:9px!important}.top h1{font-size:17px!important}.top .muted{font-size:9px!important}.top .header-actions button{min-height:33px!important;padding:5px 8px!important;font-size:9px!important}}@media(max-width:390px){.platform-shop .grid{grid-template-columns:1fr!important}.platform-shop .field.wide{grid-column:auto}.platform-metrics .card b,.platform-metrics .card:last-child b{font-size:14px!important}}';document.head.append(platformLayoutStyle);
+const platformLayoutStyle=document.createElement('style');platformLayoutStyle.textContent='.platform-metrics{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(145px,1fr))!important;gap:10px!important;margin:0 0 14px!important}.platform-metrics .card{min-width:0!important;min-height:74px!important;padding:12px 13px!important;border-radius:10px!important;overflow:hidden}.platform-metrics .card label{min-height:0!important;font-size:9px!important;line-height:1.25!important;letter-spacing:.035em!important;white-space:normal!important}.platform-metrics .card b,.platform-metrics .card:last-child b{font-size:18px!important;line-height:1.15!important;white-space:normal!important;overflow-wrap:anywhere}.platform-shop{padding:12px 14px!important;margin-bottom:10px!important}.gl-sa-shop-summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.gl-sa-shop-summary::-webkit-details-marker{display:none}.gl-sa-shop-title{display:grid;gap:2px;min-width:0}.gl-sa-shop-title b{font-size:15px;color:var(--ink)}.gl-sa-shop-title small{font-size:11.5px;color:var(--muted)}.gl-sa-shop-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.gl-sa-shop-body{margin-top:10px;padding-top:10px;border-top:1px solid var(--line,#e4e9e2)}.platform-checks{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))!important;gap:6px!important;padding:4px 0!important}.platform-access-toggle{display:inline-flex;align-items:center;gap:7px;padding:6px 8px!important;border:1px solid var(--line,#e4e9e2);border-radius:8px;min-height:36px!important;font-size:11.5px;line-height:1.25;background:var(--white)}.platform-access-toggle b{display:block;font-size:11.5px}.platform-access-toggle small{display:block;font-size:10px;color:var(--muted)}.gl-sa-plans-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px}.gl-sa-collapse{padding:11px 14px!important}.gl-sa-collapse-sum{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px}.gl-sa-collapse-sum::-webkit-details-marker{display:none}.platform-shop .grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))!important;gap:8px!important}.platform-shop .field{min-width:0;gap:4px}.platform-shop .field label{font-size:10.5px}.platform-shop .field input,.platform-shop .field select,.gl-sa-collapse input,.gl-sa-collapse select,.gl-sa-collapse button{min-height:34px!important;padding:5px 9px!important;font-size:12px!important}.platform-shop-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px!important;margin-top:10px!important;padding-top:10px!important}.platform-shop-actions form{display:grid!important;grid-template-columns:minmax(130px,1fr) auto;gap:8px!important;align-items:end}.platform-shop-actions label{min-width:0;font-size:11px}.platform-shop-actions input,.platform-shop-actions select,.platform-shop-actions button{width:100%;min-width:0;min-height:34px!important;padding:4px 10px!important;font-size:12px!important}.platform-shop-actions button{white-space:nowrap}.platform-link{align-items:center}.platform-link input{min-height:36px}.main>.panel>.table,.main>.panel .table{max-width:100%;overflow-x:auto}.main>.panel table{width:100%}.main>.panel th,.main>.panel td{vertical-align:middle;padding:7px 10px!important;font-size:12px!important}.top{align-items:center}.top .header-actions{align-items:center}@media(min-width:1180px){.platform-metrics{grid-template-columns:repeat(6,minmax(0,1fr))!important}}@media(max-width:900px){.platform-metrics{grid-template-columns:repeat(3,minmax(0,1fr))!important}.platform-shop-actions{grid-template-columns:1fr!important}}@media(max-width:760px){.platform-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}.platform-metrics .card{min-height:72px!important;padding:10px!important}.platform-metrics .card label{font-size:8px!important}.platform-metrics .card b,.platform-metrics .card:last-child b{font-size:16px!important}.platform-shop{padding:11px!important}.platform-shop .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}.platform-shop .field.wide{grid-column:1/-1}.platform-shop-actions form{grid-template-columns:1fr!important}.platform-shop-actions button{width:100%}.platform-checks{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important}.platform-expiry-alert{font-size:10px!important;padding:8px!important}.platform-link{display:grid!important;grid-template-columns:1fr 1fr!important}.platform-link input{grid-column:1/-1;min-width:0!important;width:100%}.platform-link button{width:100%!important}.top{padding:9px 10px!important;margin-bottom:9px!important}.top h1{font-size:17px!important}.top .muted{font-size:9px!important}.top .header-actions button{min-height:33px!important;padding:5px 8px!important;font-size:9px!important}}@media(max-width:390px){.platform-shop .grid,.platform-checks,.gl-sa-plans-grid{grid-template-columns:1fr!important}.platform-shop .field.wide{grid-column:auto}.platform-metrics .card b,.platform-metrics .card:last-child b{font-size:14px!important}}';document.head.append(platformLayoutStyle);
 
 // --- Concurrent Active Screen / Device Limit Enforcement (v2.20.4) ---
 window.platformActiveScreens = window.platformActiveScreens || [];

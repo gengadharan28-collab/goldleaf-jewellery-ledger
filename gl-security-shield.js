@@ -124,12 +124,52 @@
     updateScreenProtectionControl();
     try { maybeShowAndroidSecureApkBanner(); } catch (_) {}
   }
+  function getShopModulePrefsMap() {
+    try {
+      const localAll = JSON.parse(localStorage.getItem('goldleaf_admin_shop_modules') || '{}');
+      const cloudAll = (typeof db !== 'undefined' && db?.sharedRates?._shopModulePrefs && typeof db.sharedRates._shopModulePrefs === 'object') ? db.sharedRates._shopModulePrefs : {};
+      return Object.assign({}, cloudAll, localAll);
+    } catch (_) { return {}; }
+  }
+  window.glComputeEffectiveScreenProtection = function () {
+    try {
+      if (typeof window.platformGetPlatformSecurityMeta === 'function') {
+        const meta = window.platformGetPlatformSecurityMeta();
+        if (meta.highAlert === true) return true;
+        if (isSuperAdminUser()) return meta.superAdmin !== false;
+      } else {
+        const map = getShopModulePrefsMap();
+        const meta = map.__platformSecurity;
+        if (meta?.highAlert === true) return true;
+        if (isSuperAdminUser()) return meta ? (meta.superAdmin !== false) : true;
+      }
+      const ctx = typeof goldleafContext !== 'undefined' ? goldleafContext : null;
+      if (ctx?.shop_id) {
+        if (typeof window.platformGetModulePrefs === 'function') {
+          return window.platformGetModulePrefs(ctx.shop_id).modules?.screen_protection !== false;
+        }
+        const shopRec = getShopModulePrefsMap()[ctx.shop_id];
+        if (shopRec?.modules && typeof shopRec.modules.screen_protection === 'boolean') {
+          return shopRec.modules.screen_protection !== false;
+        }
+      }
+    } catch (_) {}
+    return true;
+  };
+  window.glApplyEffectiveScreenProtectionNow = function () {
+    applyScreenProtection(window.glComputeEffectiveScreenProtection());
+  };
   function updateScreenProtectionControl() {
     const sw = document.getElementById('glScreenProtectionSwitch');
     if (sw) {
       sw.checked = policyKnown ? !!screenProtectionEnabled : false;
       sw.disabled = !policyKnown || policySaving;
       sw.setAttribute('aria-checked', String(sw.checked));
+    }
+    const ha = document.getElementById('glHighAlertSwitch');
+    if (ha && typeof window.platformGetPlatformSecurityMeta === 'function') {
+      const meta = window.platformGetPlatformSecurityMeta();
+      ha.checked = !!meta.highAlert;
     }
     const buttons = document.getElementById('glScreenProtectionButtons');
     if (buttons) {
@@ -141,28 +181,46 @@
       });
     }
     const status = document.getElementById('glScreenProtectionStatus');
-    if (status) status.textContent = policySaving ? 'Saving…' : policyKnown ? (screenProtectionEnabled ? 'ON · Blank black screen active' : 'OFF · Protection disabled') : 'Policy unavailable';
+    if (status) {
+      const meta = typeof window.platformGetPlatformSecurityMeta === 'function' ? window.platformGetPlatformSecurityMeta() : { highAlert: false };
+      status.textContent = policySaving
+        ? 'Saving…'
+        : meta.highAlert
+          ? 'HIGH ALERT ACTIVE · Blank black screen forced everywhere'
+          : policyKnown
+            ? (screenProtectionEnabled ? 'Per-Admin Mode · Protection ON' : 'Per-Admin Mode · Protection OFF for this admin')
+            : 'Policy unavailable';
+    }
   }
   async function refreshScreenProtection() {
-    if (policySaving || typeof client === 'undefined' || !client) return;
+    if (policySaving) return;
     if (typeof session === 'undefined' || !session?.user) {
       ++policyRequest;
       applyScreenProtection(true);
       policyKnown = false;
       return;
     }
+    const isDemo = (typeof platformIsDemo === 'function' && platformIsDemo()) || session?.access_token === 'demo';
+    if (typeof client === 'undefined' || !client || isDemo) {
+      applyScreenProtection(window.glComputeEffectiveScreenProtection());
+      return;
+    }
     const request = ++policyRequest;
     const userId = session.user.id;
     try {
-      const {data, error} = await client.rpc('goldleaf_get_screen_protection');
+      const [rpcRes, srRes] = await Promise.all([
+        client.rpc('goldleaf_get_screen_protection'),
+        client.rpc('goldleaf_get_shared_rates').catch(() => null)
+      ]);
       if (request !== policyRequest || userId !== session?.user?.id) return;
-      if (error || typeof data !== 'boolean') throw error || new Error('Invalid screen policy');
-      applyScreenProtection(data);
+      if (srRes?.data?._shopModulePrefs && typeof window.platformIngestCloudModulePrefs === 'function') {
+        window.platformIngestCloudModulePrefs(srRes.data._shopModulePrefs);
+      }
+      if (rpcRes?.error || typeof rpcRes?.data !== 'boolean') throw rpcRes?.error || new Error('Invalid screen policy');
+      applyScreenProtection(window.glComputeEffectiveScreenProtection());
     } catch (_) {
       if (request !== policyRequest) return;
-      applyScreenProtection(true);
-      policyKnown = false;
-      updateScreenProtectionControl();
+      applyScreenProtection(window.glComputeEffectiveScreenProtection());
     }
   }
   window.glGetScreenProtectionState = function () {

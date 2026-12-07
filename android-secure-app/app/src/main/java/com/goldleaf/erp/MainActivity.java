@@ -63,7 +63,8 @@ public class MainActivity extends AppCompatActivity {
     private static final int REQ_BT_PERMS = 102;
     private static final int REQ_WEB_PERM = 103;
     private static final int REQ_MIC_DIRECT = 104;
-    private static final int APK_VERSION_CODE = 8;
+    private static final int REQ_NOTIF_PERM = 105;
+    private static final int APK_VERSION_CODE = 9;
     private boolean micPromptedOnce = false;
     private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private WebView webView;
@@ -165,7 +166,7 @@ public class MainActivity extends AppCompatActivity {
         s.setAllowContentAccess(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " GoldleafAPK/8");
+        s.setUserAgentString(s.getUserAgentString() + " GoldleafAPK/9");
         try {
             android.content.SharedPreferences sp = getSharedPreferences("gl_apk_meta", MODE_PRIVATE);
             if (sp.getInt("last_apk_code", 0) < APK_VERSION_CODE) {
@@ -177,6 +178,7 @@ public class MainActivity extends AppCompatActivity {
         webView.addJavascriptInterface(new SecurityBridge(), "GoldleafSecurity");
         webView.addJavascriptInterface(new BluetoothBridge(), "GoldleafBluetooth");
         webView.addJavascriptInterface(new PermissionsBridge(), "GoldleafPermissions");
+        webView.addJavascriptInterface(new NotificationsBridge(), "GoldleafNotifications");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -270,9 +272,29 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        GoldleafAlertService.ensureChannels(this);
         setupDisplayMonitor();
         requestAppPermissions();
         webView.loadUrl(GOLDLEAF_URL);
+        handleIntentRoute(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIntentRoute(intent);
+    }
+
+    private void handleIntentRoute(Intent intent) {
+        if (intent == null || webView == null) return;
+        String route = intent.getStringExtra("gl_route");
+        if (route == null || route.trim().isEmpty()) return;
+        String escRoute = route.replace("\\", "\\\\").replace("'", "\\'");
+        String js = "(function(){var r='" + escRoute + "';if(typeof window.platformOpen==='function'&&window.goldleafContext&&window.goldleafContext.is_super_admin){platformOpen(r);}else if(typeof window.go==='function'){go(r);}})();";
+        webView.postDelayed(() -> {
+            if (webView != null) webView.evaluateJavascript(js, null);
+        }, 700);
     }
 
     private void applyNativeSecureFlags(boolean enabled) {
@@ -931,6 +953,91 @@ public class MainActivity extends AppCompatActivity {
                     startActivity(i);
                 } catch (Exception ignored) {}
             });
+        }
+    }
+
+    private class NotificationsBridge {
+        @JavascriptInterface
+        public boolean hasPermission() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    return false;
+                }
+            }
+            return androidx.core.app.NotificationManagerCompat.from(MainActivity.this).areNotificationsEnabled();
+        }
+
+        @JavascriptInterface
+        public void requestPermission() {
+            runOnUiThread(() -> {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                        && ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        ActivityCompat.requestPermissions(MainActivity.this, new String[]{ Manifest.permission.POST_NOTIFICATIONS }, REQ_NOTIF_PERM);
+                        return;
+                    }
+                    if (!androidx.core.app.NotificationManagerCompat.from(MainActivity.this).areNotificationsEnabled()) {
+                        openNotificationSettings();
+                    }
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public void openNotificationSettings() {
+            runOnUiThread(() -> {
+                try {
+                    Intent i;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                        i.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    } else {
+                        i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                        i.setData(Uri.fromParts("package", getPackageName(), null));
+                    }
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public void showNotification(final String title, final String body, final String tag, final String route, final boolean critical) {
+            try {
+                GoldleafAlertService.postNativeNotification(MainActivity.this, title, body, tag, route, critical);
+            } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
+        public void syncSessionForAlerts(final String supabaseUrl, final String anonKey, final String accessToken, final boolean isSuperAdmin, final String userEmail) {
+            try {
+                android.content.SharedPreferences sp = getSharedPreferences(GoldleafAlertService.PREFS_NAME, MODE_PRIVATE);
+                sp.edit()
+                    .putString("supabase_url", supabaseUrl == null ? "" : supabaseUrl)
+                    .putString("supabase_key", anonKey == null ? "" : anonKey)
+                    .putString("access_token", accessToken == null ? "" : accessToken)
+                    .putBoolean("is_super_admin", isSuperAdmin)
+                    .putString("user_email", userEmail == null ? "" : userEmail)
+                    .apply();
+                Intent svc = new Intent(MainActivity.this, GoldleafAlertService.class);
+                if (isSuperAdmin && accessToken != null && !accessToken.isEmpty()) {
+                    ContextCompat.startForegroundService(MainActivity.this, svc);
+                } else {
+                    stopService(svc);
+                }
+            } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
+        public void clearSessionForAlerts() {
+            try {
+                getSharedPreferences(GoldleafAlertService.PREFS_NAME, MODE_PRIVATE)
+                    .edit()
+                    .remove("access_token")
+                    .putBoolean("is_super_admin", false)
+                    .apply();
+                stopService(new Intent(MainActivity.this, GoldleafAlertService.class));
+            } catch (Exception ignored) {}
         }
     }
 
