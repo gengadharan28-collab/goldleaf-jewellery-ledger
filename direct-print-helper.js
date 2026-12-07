@@ -818,10 +818,54 @@
     const rawDotH = Math.max(72, Math.round(hMm * dpm));
     const dotW = resolveLabelDotWidth(wMm, opts, proto);
     const headDots = resolveHeadDotCap(opts, proto);
-    // Keep 100% FULL physical sticker height when within 25% of head width (e.g. 50-58mm on 48mm head) so labels NEVER shrink to miniature!
-    const forcedDotH = (rawDotW <= dotW || (rawDotW / Math.max(1, dotW)) <= 1.25) ? rawDotH : 0;
+    const cols = Math.max(1, Math.min(3, Number(opts?.columns) || 1));
+    const isCont = String(opts?.mediaType || 'gap') === 'continuous';
+    // Keep 100% FULL physical sticker height for all die-cut gap/blackmark labels & multi-column rows so labels NEVER squash vertically!
+    const forcedDotH = (!isCont || cols > 1 || rawDotW <= dotW || (rawDotW / Math.max(1, dotW)) <= 1.6) ? rawDotH : 0;
     const actualWMm = Number(Math.min(wMm, dotW / dpm).toFixed(1));
     return { dotW, forcedDotH, actualWMm, dpm, headDots };
+  }
+  function scanCanvasDarkXBounds(canvas) {
+    const w = canvas?.width || 0, h = canvas?.height || 0;
+    if (!w || !h) return null;
+    try {
+      const ctx = canvas.getContext('2d');
+      const data = ctx.getImageData(0, 0, w, h).data;
+      let minX = w, maxX = -1;
+      for (let y = 0; y < h; y++) {
+        const rowOff = y * w * 4;
+        for (let x = 0; x < w; x++) {
+          const p = rowOff + x * 4;
+          if (data[p] < 130 && data[p + 1] < 130 && data[p + 2] < 135) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+          }
+        }
+      }
+      return maxX >= minX ? { minX, maxX, span: maxX - minX + 1 } : null;
+    } catch (_) { return null; }
+  }
+  function computeHeadCropWindow(canvas, dotW, opts = {}) {
+    const dpm = Math.max(4, Number(opts?.printDpi) || 203) / 25.4;
+    const isCont = String(opts?.mediaType || 'gap') === 'continuous';
+    const marginLeftPx = isCont ? Math.round((Number(opts?.marginLeftMm) || 0) * dpm) : 0;
+    const marginRightPx = isCont ? Math.round((Number(opts?.marginRightMm) || 0) * dpm) : 0;
+    const matrixW = Math.max(dotW, (canvas?.width || dotW) - marginLeftPx - marginRightPx);
+    const centerCropX = marginLeftPx + Math.round((matrixW - dotW) / 2);
+    if (opts?.alignOnRoll === 'center') {
+      return { baseCropX: centerCropX, centerCropX, mode: 'center', bounds: null };
+    }
+    const bounds = scanCanvasDarkXBounds(canvas);
+    if (!bounds) {
+      return { baseCropX: marginLeftPx, centerCropX, mode: 'left', bounds: null };
+    }
+    const cols = Math.max(1, Math.min(3, Number(opts?.columns) || 1));
+    // Auto multi-column rows have symmetric safe padding around centerCropX; keep them centered symmetrically across head
+    if (cols > 1 && bounds.minX >= centerCropX + 2 && bounds.maxX < centerCropX + dotW - 2) {
+      return { baseCropX: centerCropX, centerCropX, mode: 'auto-centered', bounds };
+    }
+    // Free / 1-Up layouts starting inside left head edge keep exact 1:1 left-to-right mapping (zero silent left chop!)
+    return { baseCropX: marginLeftPx, centerCropX, mode: bounds.maxX < marginLeftPx + dotW ? 'left-exact' : 'left-overhang', bounds };
   }
   function applyRollCenterCanvas(canvas, dotW, forcedDotH, opts = {}, headDots = 0) {
     if (opts?.alignOnRoll !== 'center' || !headDots || headDots <= dotW + 8) {
@@ -840,22 +884,21 @@
     cctx.drawImage(canvas, padL, 0, dotW, targetH);
     return { srcCanvas: centered, outDotW: headDots };
   }
-  function prepareLabelCanvasForHead(canvas, dotW, forcedDotH, opts = {}, headDots = 0) {
+  function prepareLabelCanvasForHead(canvas, dotW, forcedDotH, opts = {}, headDots = 0, explicitProto = '') {
     const cols = Math.max(1, Math.min(3, Number(opts?.columns) || 1));
+    const proto = String(explicitProto || opts?.protocol || '').toLowerCase();
+    const dpm = Math.max(4, Number(opts?.printDpi) || 203) / 25.4;
     const targetH = forcedDotH > 0 ? Math.max(1, Math.round(forcedDotH)) : canvas.height;
-    // Never horizontally squash multi-column 2-Up/3-Up rows (e.g. 52mm/416px -> 48mm/384px): center-crop 1:1 with Seznik 384-dot centering & true hardware Offset X!
-    if (cols > 1 && canvas.width > dotW && canvas.height === targetH) {
-      const proto = String(opts?.protocol || '').toLowerCase();
-      const dpm = Math.max(4, Number(opts?.printDpi) || 203) / 25.4;
-      const headBias = (proto === 'detong' || headDots === 384) ? -5 : 0;
-      const isCont = String(opts?.mediaType || 'gap') === 'continuous';
-      const marginLeftPx = isCont ? Math.round((Number(opts?.marginLeftMm) || 0) * dpm) : 0;
-      const marginRightPx = isCont ? Math.round((Number(opts?.marginRightMm) || 0) * dpm) : 0;
-      const matrixW = Math.max(dotW, canvas.width - marginLeftPx - marginRightPx);
-      const baseCropX = marginLeftPx + Math.round((matrixW - dotW) / 2) + headBias;
-      const offXDots = Math.round((Number(opts?.offsetXMm) || 0) * dpm);
-      // Positive Offset X shifts printed content RIGHT -> sample window moves LEFT (-offXDots) cleanly inside 0..dotW
-      const cropX = baseCropX - offXDots;
+    const offXDots = Math.round((Number(opts?.offsetXMm) || 0) * dpm);
+    // Hardware Offset X applies via crop/shift here for DeTong/ESC-POS/CPCL on multi-col rows, while 1-Up DeTong uses canvas ox
+    const applyOffXHere = (cols > 1 && (proto === 'detong' || proto === 'escpos-label' || proto === 'cpcl'));
+    const effOffXDots = applyOffXHere ? offXDots : 0;
+
+    // 1:1 Horizontal Head Crop when ANY row/label (1-Up or 2/3-Up) exceeds physical printhead width -> NEVER horizontally squashes labels!
+    if (canvas.width > dotW && canvas.height === targetH) {
+      const { baseCropX } = computeHeadCropWindow(canvas, dotW, opts);
+      // Positive Offset X shifts printed content RIGHT -> sample window moves LEFT (-effOffXDots)
+      const cropX = baseCropX - effOffXDots;
       const cropped = document.createElement('canvas');
       cropped.width = dotW;
       cropped.height = targetH;
@@ -870,11 +913,24 @@
       if (copyW > 0) cctx.drawImage(canvas, srcX, 0, copyW, targetH, dstX, 0, copyW, targetH);
       return { srcCanvas: cropped, outDotW: dotW };
     }
-    return applyRollCenterCanvas(canvas, dotW, forcedDotH, opts, headDots);
+    const baseOut = applyRollCenterCanvas(canvas, dotW, forcedDotH, opts, headDots);
+    // Also honor Offset X when cols > 1 row fits inside head width (e.g. 20x15 2-Up on 48mm, or 25x15 2-Up on 56mm)!
+    if (effOffXDots !== 0 && baseOut.srcCanvas && baseOut.srcCanvas.height === targetH) {
+      const shifted = document.createElement('canvas');
+      shifted.width = baseOut.outDotW;
+      shifted.height = targetH;
+      const sctx = shifted.getContext('2d');
+      sctx.fillStyle = '#ffffff';
+      sctx.fillRect(0, 0, baseOut.outDotW, targetH);
+      sctx.imageSmoothingEnabled = false;
+      sctx.drawImage(baseOut.srcCanvas, effOffXDots, 0);
+      return { srcCanvas: shifted, outDotW: baseOut.outDotW };
+    }
+    return baseOut;
   }
   function buildEscPosLabelBytes(canvas, wMm, hMm, opts = {}) {
     const { dotW, forcedDotH, dpm, headDots } = resolveLabelMonoDims(wMm, hMm, opts, 'escpos-label');
-    const { srcCanvas, outDotW } = prepareLabelCanvasForHead(canvas, dotW, forcedDotH, opts, headDots);
+    const { srcCanvas, outDotW } = prepareLabelCanvasForHead(canvas, dotW, forcedDotH, opts, headDots, 'escpos-label');
     const { dotH, rowBytes, data } = canvasToMonoRows(srcCanvas, outDotW, false, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
     const media = String(opts.mediaType || 'gap');
     const shiftDots = Math.round((Number(opts.offsetYMm) || 0) * dpm);
@@ -939,7 +995,7 @@
   }
   function buildDetongBytes(canvas, wMm, hMm, opts = {}) {
     const { dotW, forcedDotH, dpm, headDots } = resolveLabelMonoDims(wMm, hMm, opts, 'detong');
-    const { srcCanvas, outDotW } = prepareLabelCanvasForHead(canvas, dotW, forcedDotH, opts, headDots);
+    const { srcCanvas, outDotW } = prepareLabelCanvasForHead(canvas, dotW, forcedDotH, opts, headDots, 'detong');
     const { dotH, rowBytes, data } = canvasToMonoRows(srcCanvas, outDotW, false, darknessToThreshold(opts.darkness ?? 10, 192), forcedDotH);
     const media = String(opts.mediaType || 'gap');
     // Official DothanTech / Seznik LPAPI GapType (0x42): 0=Continuous, 2=Die-cut Gap, 3=Black Mark!
@@ -948,8 +1004,16 @@
     const density = Math.max(0, Math.min(14, Math.round((Number(opts.darkness ?? 10) || 10) - 1)));
     // DothanTech V2 GapLength (0x45): units are 0.01mm (valid 50..4194303), so 2mm = 200!
     const gapHundredths = Math.max(50, Math.min(4194303, Math.round((Number(opts.gapMm ?? 2) || 2) * 100)));
-    // Keep 0-dot base Y bias so Seznik die-cut top margins stay intact and symmetric (user Offset Y still shifts cleanly); use Speed=0 (Min/crispest) on BLE by default so motor never outruns UART!
-    const gapSensorYBias = 0;
+    // Measure leading blank white rows so die-cut Gap/Black-mark pulls up cleanly to counter Seznik's ~0.5mm (+4 dot) optical stop without EVER eating top ink!
+    let leadWhite = 0;
+    while (leadWhite < dotH) {
+      const base = leadWhite * rowBytes;
+      let any = false;
+      for (let bx = 0; bx < rowBytes; bx++) { if (data[base + bx] !== 0) { any = true; break; } }
+      if (any) break;
+      leadWhite++;
+    }
+    const gapSensorYBias = media === 'continuous' ? 0 : -Math.min(4, Math.max(0, leadWhite - 2));
     const offYDots = gapSensorYBias + Math.round((Number(opts.offsetYMm) || 0) * dpm);
     const speedRaw = (opts.printSpeed !== undefined && opts.printSpeed !== null && opts.printSpeed !== '')
       ? Math.round(Number(opts.printSpeed) || 0)
@@ -1044,7 +1108,7 @@
   }
   function buildTsplBytes(canvas, wMm, hMm, opts = {}) {
     const { dotW, forcedDotH, actualWMm, dpm, headDots } = resolveLabelMonoDims(wMm, hMm, opts, 'tspl');
-    const { srcCanvas, outDotW } = prepareLabelCanvasForHead(canvas, dotW, forcedDotH, opts, headDots);
+    const { srcCanvas, outDotW } = prepareLabelCanvasForHead(canvas, dotW, forcedDotH, opts, headDots, 'tspl');
     const { dotH, rowBytes, data } = canvasToMonoRows(srcCanvas, outDotW, true, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
     const media = String(opts.mediaType || 'gap');
     const gapMm = Math.max(0, Math.min(10, Number(opts.gapMm ?? 2) || 2));
@@ -1084,7 +1148,7 @@
   function buildCpclBytes(canvas, wMm, hMm, opts = {}) {
     const { dotW, forcedDotH, dpm, headDots } = resolveLabelMonoDims(wMm, hMm, opts, 'cpcl');
     const dpiVal = dpm === 12 ? 300 : 200;
-    const { srcCanvas, outDotW } = prepareLabelCanvasForHead(canvas, dotW, forcedDotH, opts, headDots);
+    const { srcCanvas, outDotW } = prepareLabelCanvasForHead(canvas, dotW, forcedDotH, opts, headDots, 'cpcl');
     const { dotH, rowBytes, data } = canvasToMonoRows(srcCanvas, outDotW, false, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
     let hex = '';
     for (let i = 0; i < data.length; i++) hex += data[i].toString(16).padStart(2, '0').toUpperCase();
@@ -1096,7 +1160,7 @@
   }
   function buildZplBytes(canvas, wMm, hMm, opts = {}) {
     const { dotW, forcedDotH, dpm, headDots } = resolveLabelMonoDims(wMm, hMm, opts, 'zpl');
-    const { srcCanvas, outDotW } = prepareLabelCanvasForHead(canvas, dotW, forcedDotH, opts, headDots);
+    const { srcCanvas, outDotW } = prepareLabelCanvasForHead(canvas, dotW, forcedDotH, opts, headDots, 'zpl');
     const { dotH, rowBytes, data } = canvasToMonoRows(srcCanvas, outDotW, false, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
     let hex = '';
     for (let i = 0; i < data.length; i++) hex += data[i].toString(16).padStart(2, '0').toUpperCase();
@@ -3094,11 +3158,13 @@
     const slotWMm = rotSlot ? hMm : wMm;
     const slotHMm = rotSlot ? wMm : hMm;
     const isContMedia = cfg.mediaType === 'continuous';
-    // On multi-column Gap/Black-mark rolls, keep fixed physical pitch width (slotWMm*cols + gaps) so Left/Right margins adjust cleanly inside each die-cut sticker instead of distorting center crop!
-    const totalWMm = (cols === 1 || isContMedia)
+    const rawRot = Number(cfg.rotation) || 0;
+    const normRot = [0, 90, 180, 270].includes(rawRot) ? rawRot : (((Math.round(rawRot / 90) * 90) % 360) + 360) % 360;
+    const rowRot = cols > 1 ? 0 : normRot;
+    // Only continuous rolls expand physical media with outer margins; die-cut Gap/Black-mark labels ALWAYS keep exact physical slotWMm×slotHMm and inset margins inside!
+    const totalWMm = isContMedia
       ? Number((marginLeftMm + slotWMm * cols + colGapMm * (cols - 1) + marginRightMm).toFixed(1))
       : Number((slotWMm * cols + colGapMm * (cols - 1)).toFixed(1));
-    // Keep physical sticker height strictly equal to slotHMm on Gap/Black-mark rolls so Top/Bottom margins NEVER push printing across the gap onto the next label!
     const totalHMm = isContMedia
       ? Number((marginTopMm + slotHMm + marginBottomMm).toFixed(1))
       : Number(slotHMm.toFixed(1));
@@ -3108,16 +3174,28 @@
     const rightPx = Math.round(marginRightMm * 8);
     const topPx = Math.round(marginTopMm * 8);
     const bottomPx = Math.round(marginBottomMm * 8);
-    const sheetLeftPx = (cols === 1 || isContMedia) ? leftPx : 0;
-    const sheetRightPx = (cols === 1 || isContMedia) ? rightPx : 0;
-    const innerLeftPx = (cols > 1 && !isContMedia) ? leftPx : 0;
-    const innerRightPx = (cols > 1 && !isContMedia) ? rightPx : 0;
+    const sheetLeftPx = isContMedia ? leftPx : 0;
+    const sheetRightPx = isContMedia ? rightPx : 0;
+    // Map visual Top/Right/Bottom/Left margins inversely through rowRot for 1-Up die-cut labels so Top/Left/Right/Bot always stay true after 90/180/270° rotation!
+    const prePads1Up = isContMedia
+      ? { l: 0, r: 0, t: 0, b: 0 }
+      : (rowRot === 90
+          ? { l: topPx, r: bottomPx, t: rightPx, b: leftPx }
+          : (rowRot === 180
+              ? { l: rightPx, r: leftPx, t: bottomPx, b: topPx }
+              : (rowRot === 270
+                  ? { l: bottomPx, r: topPx, t: leftPx, b: rightPx }
+                  : { l: leftPx, r: rightPx, t: topPx, b: bottomPx })));
+    const innerLeftPx = (!isContMedia && cols > 1) ? leftPx : prePads1Up.l;
+    const innerRightPx = (!isContMedia && cols > 1) ? rightPx : prePads1Up.r;
+    const innerTopPx = isContMedia ? topPx : (cols > 1 ? topPx : prePads1Up.t);
+    const innerBottomPx = isContMedia ? 0 : (cols > 1 ? bottomPx : prePads1Up.b);
     const gapPx = Math.round(colGapMm * 8);
     const contentW = sheetLeftPx + singleW * cols + gapPx * (cols - 1) + sheetRightPx;
     const rowW = Math.max(80, Math.ceil(contentW / 8) * 8);
     const rowH = isContMedia ? (topPx + singleH + bottomPx) : singleH;
-    const drawW = (cols > 1 && !isContMedia) ? Math.max(48, singleW - innerLeftPx - innerRightPx) : singleW;
-    const drawH = isContMedia ? singleH : Math.max(40, singleH - topPx - bottomPx);
+    const drawW = isContMedia ? singleW : Math.max(48, singleW - innerLeftPx - innerRightPx);
+    const drawH = isContMedia ? singleH : Math.max(40, singleH - innerTopPx - innerBottomPx);
 
     const base = document.createElement('canvas');
     base.width = rowW; base.height = rowH;
@@ -3125,42 +3203,47 @@
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, rowW, rowH);
 
-    // Physical printhead-aware safe padding so 2-Up/3-Up rows wider than the 48mm (384 dot) thermal head NEVER get squashed & preserve true 27.0mm pitch & crisp borders in BOTH Live Preview and Print!
+    // Physical printhead-aware safe padding so 1-Up/2-Up rows wider than the 48mm (384 dot) thermal head keep clean printable borders
     const effHeadDotsRaw = resolveEffectiveTagHeadDots(cfg, getDevicePrinterPref());
     const effHeadDots = effHeadDotsRaw > 0 ? Math.round(effHeadDotsRaw * (8 / dotsPerMmFor(cfg))) : 0;
-    const overhangPx = (cols > 1 && effHeadDots > 0 && rowW > effHeadDots) ? Math.ceil((rowW - effHeadDots) / 2) : 0;
-    const slotSafeX = overhangPx > 0 ? Math.min(Math.floor(singleW * 0.22), Math.max(overhangPx + 4, 24)) : (singleW >= 120 ? 5 : 4);
+    const overhangPx = (effHeadDots > 0 && rowW > effHeadDots) ? Math.ceil((rowW - effHeadDots) / 2) : 0;
+    const slotSafeX = overhangPx > 0
+      ? (cols > 1 ? Math.min(Math.floor(singleW * 0.22), Math.max(overhangPx + 4, 24)) : Math.min(20, Math.max(overhangPx + 4, 10)))
+      : (singleW >= 120 ? 5 : 4);
     const slotSafeY = drawH <= 144 ? 9 : 6;
 
-    // Subtle visual preview guides for Left/Right/Top/Bottom Outer Space & Middle Barcode Gap (preview only!)
+    // Subtle visual preview guides for Left/Right/Top/Bottom Margins & Middle Barcode Gap (preview only!)
     if (showPreviewGuides) {
-      if (overhangPx > 0) {
-        ctx.fillStyle = 'rgba(100, 116, 139, 0.11)';
-        ctx.fillRect(0, 0, overhangPx, rowH);
-        ctx.fillRect(rowW - overhangPx, 0, overhangPx, rowH);
-      }
       ctx.fillStyle = 'rgba(14, 165, 233, 0.13)';
-      if (sheetLeftPx > 0) ctx.fillRect(0, 0, sheetLeftPx, rowH);
-      if (sheetRightPx > 0) ctx.fillRect(Math.max(0, contentW - sheetRightPx), 0, rowW - Math.max(0, contentW - sheetRightPx), rowH);
-      if (topPx > 0) ctx.fillRect(0, 0, rowW, topPx);
-      if (bottomPx > 0) ctx.fillRect(0, Math.max(0, rowH - bottomPx), rowW, bottomPx);
+      if (isContMedia) {
+        if (sheetLeftPx > 0) ctx.fillRect(0, 0, sheetLeftPx, rowH);
+        if (sheetRightPx > 0) ctx.fillRect(Math.max(0, contentW - sheetRightPx), 0, rowW - Math.max(0, contentW - sheetRightPx), rowH);
+        if (topPx > 0) ctx.fillRect(0, 0, rowW, topPx);
+        if (bottomPx > 0) ctx.fillRect(0, Math.max(0, rowH - bottomPx), rowW, bottomPx);
+      } else {
+        for (let c = 0; c < cols; c++) {
+          const sx = c * (singleW + gapPx);
+          if (innerLeftPx > 0) ctx.fillRect(sx, 0, innerLeftPx, rowH);
+          if (innerRightPx > 0) ctx.fillRect(sx + singleW - innerRightPx, 0, innerRightPx, rowH);
+          if (innerTopPx > 0) ctx.fillRect(sx, 0, singleW, innerTopPx);
+          if (innerBottomPx > 0) ctx.fillRect(sx, rowH - innerBottomPx, singleW, innerBottomPx);
+        }
+      }
       if (cols > 1 && gapPx > 0) {
         ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
         for (let c = 0; c < cols - 1; c++) {
           const gx = sheetLeftPx + (c + 1) * singleW + c * gapPx;
-          ctx.fillRect(gx, topPx, gapPx, drawH);
+          ctx.fillRect(gx, innerTopPx, gapPx, drawH);
         }
       }
     }
 
-    const rawRot = Number(cfg.rotation) || 0;
-    const normRot = [0, 90, 180, 270].includes(rawRot) ? rawRot : (((Math.round(rawRot / 90) * 90) % 360) + 360) % 360;
     const slotRot = cols > 1 ? (((rotSlot ? 90 : 0) + normRot) % 360) : 0;
     const needSwapSticker = cols > 1 && (slotRot === 90 || slotRot === 270);
-    const effSlotWMm = cols > 1 ? (drawW / 8) : wMm;
-    const effSlotHMm = (cols > 1 && !isContMedia) ? (drawH / 8) : (cols > 1 ? slotHMm : hMm);
-    const stickerWMm = cols > 1 ? (needSwapSticker ? effSlotHMm : effSlotWMm) : wMm;
-    const stickerHMm = cols > 1 ? (needSwapSticker ? effSlotWMm : effSlotHMm) : hMm;
+    const effSlotWMm = (!isContMedia) ? (drawW / 8) : (cols > 1 ? (drawW / 8) : wMm);
+    const effSlotHMm = (!isContMedia) ? (drawH / 8) : (cols > 1 ? slotHMm : hMm);
+    const stickerWMm = cols > 1 ? (needSwapSticker ? effSlotHMm : effSlotWMm) : effSlotWMm;
+    const stickerHMm = cols > 1 ? (needSwapSticker ? effSlotWMm : effSlotHMm) : effSlotHMm;
     const stickerCfg = Object.assign({}, cfg, {
       widthMm: stickerWMm,
       heightMm: stickerHMm,
@@ -3181,19 +3264,18 @@
           const dh = needSwapSticker ? drawW : drawH;
           ctx.save();
           ctx.imageSmoothingEnabled = !(sticker.width === dw && sticker.height === dh);
-          ctx.translate(x + drawW / 2, topPx + drawH / 2);
+          ctx.translate(x + drawW / 2, innerTopPx + drawH / 2);
           ctx.rotate((slotRot * Math.PI) / 180);
           ctx.drawImage(sticker, -dw / 2, -dh / 2, dw, dh);
           ctx.restore();
         } else {
           ctx.save();
           ctx.imageSmoothingEnabled = !(sticker.width === drawW && sticker.height === drawH);
-          ctx.drawImage(sticker, x, topPx, drawW, drawH);
+          ctx.drawImage(sticker, x, innerTopPx, drawW, drawH);
           ctx.restore();
         }
       }
     }
-    const rowRot = cols > 1 ? 0 : normRot;
     const swap = rowRot === 90 || rowRot === 270;
     const hwOffX = !showPreviewGuides && !!cfgOverride?._useHardwareOffsetX;
     const hwOffY = !showPreviewGuides && !!(cfgOverride?._useHardwareOffsetY || cfgOverride?._useHardwareOffset);
@@ -3242,7 +3324,7 @@
       interactiveMeta.outW = finalCanvas.width;
       interactiveMeta.outH = finalCanvas.height;
 
-      // Pixel-exact 4-side edge whitespace scan on Sticker 0 BEFORE dashed border overlay
+      // Pixel-exact 4-side edge whitespace scan on Sticker 0 BEFORE overlays
       const scanW = cols > 1 ? singleW : finalCanvas.width;
       const scanH = cols > 1 ? singleH : finalCanvas.height;
       const scanX0 = cols > 1 ? sheetLeftPx : 0;
@@ -3279,23 +3361,95 @@
       } else {
         interactiveMeta.inkSpace = { leftMm: Number((scanW / 16).toFixed(1)), rightMm: Number((scanW / 16).toFixed(1)), topMm: Number((scanH / 16).toFixed(1)), bottomMm: Number((scanH / 16).toFixed(1)), usedWMm: 0, usedHMm: 0, slotWMm: Number((scanW / 8).toFixed(1)), slotHMm: Number((scanH / 8).toFixed(1)) };
       }
+
+      // Compute exact printable head crop window (e.g. 48mm / 384-dot thermal head) on oversized rows so Live Preview matches physical print 1:1
+      if (effHeadDots > 0 && finalCanvas.width > effHeadDots) {
+        const hw = computeHeadCropWindow(finalCanvas, effHeadDots, cfg);
+        const hCropX = hw.baseCropX - ox;
+        const hEndX = hCropX + effHeadDots;
+        let leftClipDark = 0, rightClipDark = 0;
+        let leftClipPx = 0, rightClipPx = 0;
+        if (hw.bounds) {
+          if (hw.bounds.minX < hCropX) leftClipPx = hCropX - hw.bounds.minX;
+          if (hw.bounds.maxX >= hEndX) rightClipPx = hw.bounds.maxX - (hEndX - 1);
+          try {
+            const fctx = finalCanvas.getContext('2d');
+            const fullD = fctx.getImageData(0, 0, finalCanvas.width, finalCanvas.height).data;
+            for (let yy = 0; yy < finalCanvas.height; yy++) {
+              const rowOff = yy * finalCanvas.width * 4;
+              for (let xx = 0; xx < finalCanvas.width; xx++) {
+                if (xx >= hCropX && xx < hEndX) continue;
+                const p = rowOff + xx * 4;
+                if (fullD[p] < 130 && fullD[p + 1] < 130 && fullD[p + 2] < 135) {
+                  if (xx < hCropX) leftClipDark++;
+                  else rightClipDark++;
+                }
+              }
+            }
+          } catch (_) {}
+        }
+        interactiveMeta.headClip = {
+          headDots: effHeadDots,
+          headMm: Number((effHeadDots / 8).toFixed(1)),
+          rowMm: Number((finalCanvas.width / 8).toFixed(1)),
+          cropX: hCropX,
+          endX: hEndX,
+          mode: hw.mode,
+          leftDeadMm: Number((Math.max(0, hCropX) / 8).toFixed(1)),
+          rightDeadMm: Number((Math.max(0, finalCanvas.width - hEndX) / 8).toFixed(1)),
+          leftClipMm: Number((leftClipPx / 8).toFixed(1)),
+          rightClipMm: Number((rightClipPx / 8).toFixed(1)),
+          leftClipInk: leftClipDark,
+          rightClipInk: rightClipDark,
+          anyClipInk: leftClipDark > 0 || rightClipDark > 0
+        };
+      } else {
+        interactiveMeta.headClip = null;
+      }
     }
 
-    if (showPreviewGuides && (cols > 1 || leftPx > 0 || rightPx > 0 || topPx > 0 || bottomPx > 0)) {
-      const gctx = finalCanvas.getContext('2d');
-      gctx.save();
-      gctx.strokeStyle = '#64748b';
-      gctx.setLineDash([4, 3]);
-      gctx.lineWidth = 1;
-      for (let c = 0; c < cols; c++) {
-        const slotX = sheetLeftPx + c * (singleW + gapPx);
-        if (cols === 1 && rowRot !== 0) {
-          gctx.strokeRect(0.5, 0.5, finalCanvas.width - 1, finalCanvas.height - 1);
-        } else {
-          gctx.strokeRect(slotX + 0.5, 0.5, singleW - 1, singleH - 1);
+    if (showPreviewGuides) {
+      const hc = interactiveMeta?.headClip;
+      if (hc && finalCanvas.width > hc.headDots) {
+        const hctx = finalCanvas.getContext('2d');
+        hctx.save();
+        const lClipW = Math.max(0, Math.min(finalCanvas.width, hc.cropX));
+        const rClipX = Math.max(0, Math.min(finalCanvas.width, hc.endX));
+        const rClipW = Math.max(0, finalCanvas.width - rClipX);
+        if (lClipW > 0) {
+          hctx.fillStyle = hc.leftClipInk > 0 ? 'rgba(220, 38, 38, 0.16)' : 'rgba(100, 116, 139, 0.10)';
+          hctx.fillRect(0, 0, lClipW, finalCanvas.height);
+          hctx.strokeStyle = hc.leftClipInk > 0 ? 'rgba(220, 38, 38, 0.78)' : 'rgba(100, 116, 139, 0.5)';
+          hctx.setLineDash([3, 2]);
+          hctx.lineWidth = 1;
+          hctx.beginPath(); hctx.moveTo(lClipW + 0.5, 0); hctx.lineTo(lClipW + 0.5, finalCanvas.height); hctx.stroke();
         }
+        if (rClipW > 0) {
+          hctx.fillStyle = hc.rightClipInk > 0 ? 'rgba(220, 38, 38, 0.16)' : 'rgba(100, 116, 139, 0.10)';
+          hctx.fillRect(rClipX, 0, rClipW, finalCanvas.height);
+          hctx.strokeStyle = hc.rightClipInk > 0 ? 'rgba(220, 38, 38, 0.78)' : 'rgba(100, 116, 139, 0.5)';
+          hctx.setLineDash([3, 2]);
+          hctx.lineWidth = 1;
+          hctx.beginPath(); hctx.moveTo(rClipX - 0.5, 0); hctx.lineTo(rClipX - 0.5, finalCanvas.height); hctx.stroke();
+        }
+        hctx.restore();
       }
-      gctx.restore();
+      if (cols > 1 || leftPx > 0 || rightPx > 0 || topPx > 0 || bottomPx > 0) {
+        const gctx = finalCanvas.getContext('2d');
+        gctx.save();
+        gctx.strokeStyle = '#64748b';
+        gctx.setLineDash([4, 3]);
+        gctx.lineWidth = 1;
+        for (let c = 0; c < cols; c++) {
+          const slotX = sheetLeftPx + c * (singleW + gapPx);
+          if (cols === 1 && rowRot !== 0) {
+            gctx.strokeRect(0.5, 0.5, finalCanvas.width - 1, finalCanvas.height - 1);
+          } else {
+            gctx.strokeRect(slotX + 0.5, 0.5, singleW - 1, singleH - 1);
+          }
+        }
+        gctx.restore();
+      }
     }
 
     return {
@@ -3336,20 +3490,27 @@
     return rows;
   }
 
+  function resolveTagHwOffsetFlags(proto, cfg = {}) {
+    const p = String(proto || '').toLowerCase();
+    const cols = Math.max(1, Math.min(3, Number(cfg?.columns) || 1));
+    const offX = Number(cfg?.offsetXMm) || 0;
+    const useHwY = p === 'tspl' || p === 'zpl' || p === 'escpos-label' || p === 'detong';
+    const useHwX = p === 'zpl' || (p === 'tspl' && offX >= 0) || (cols > 1 && (p === 'detong' || p === 'escpos-label' || p === 'cpcl'));
+    return { useHwX, useHwY };
+  }
+
   async function printTagsOverBluetooth(items, tagOpts = {}) {
     if (!Array.isArray(items) || !items.length) return { ok: false, error: 'No tags to print.' };
     const readyTgt = await ensureBluetoothTargetReady(tagOpts.printerName || '', tagOpts.port || '', true);
     if (!readyTgt.ok) return { ok: false, error: 'Bluetooth printer not paired or disconnected. Connect once in Windows/Phone Bluetooth Settings or Settings -> Printer -> Bluetooth.' };
     const tgt = { name: readyTgt.name, port: readyTgt.port };
     const cfg = sanitizeTagLabelConfig(Object.assign({}, getTagLabelConfig(), tagOpts || {}), getDevicePrinterPref());
-    const cols = Math.max(1, Math.min(3, Number(cfg.columns) || 1));
     const rows = groupItemsIntoLabelRows(items, cfg);
     const proto = resolveBtProtocol(tgt.name, cfg.protocol, true);
     const modeLbl = cfg.columns > 1 ? (cfg.columns + '-Up Side-by-Side') : 'Single';
     try {
       notify('Printing ' + items.length + ' tag(s) (' + cfg.widthMm + '×' + cfg.heightMm + 'mm · ' + proto.toUpperCase() + ')…');
-      const useHwY = proto === 'tspl' || proto === 'zpl' || proto === 'escpos-label' || proto === 'detong';
-      const useHwX = proto === 'tspl' || proto === 'zpl' || (cols > 1 && (proto === 'detong' || proto === 'escpos-label'));
+      const { useHwX, useHwY } = resolveTagHwOffsetFlags(proto, cfg);
       const renderCfg = (useHwY || useHwX) ? Object.assign({}, cfg, { _useHardwareOffsetX: useHwX, _useHardwareOffsetY: useHwY }) : cfg;
       for (let i = 0; i < rows.length; i++) {
         const rendered = renderTagRowCanvas(rows[i], renderCfg, false);
@@ -3438,8 +3599,7 @@
       }
       const testedProduct = String(rowSamples[0]?.printName || rowSamples[0]?.product || 'Sample Tag').trim();
       const testedCode = String(rowSamples[0]?.tagCode || '').trim();
-      const useHwY = proto === 'tspl' || proto === 'zpl' || proto === 'escpos-label' || proto === 'detong';
-      const useHwX = proto === 'tspl' || proto === 'zpl' || (cols > 1 && (proto === 'detong' || proto === 'escpos-label'));
+      const { useHwX, useHwY } = resolveTagHwOffsetFlags(proto, cfg);
       const renderCfg = (useHwY || useHwX) ? Object.assign({}, cfg, { _useHardwareOffsetX: useHwX, _useHardwareOffsetY: useHwY }) : cfg;
       const rendered = renderTagRowCanvas(rowSamples, renderCfg, false);
       const bytes = buildTagProtocolBytes(proto, rendered.canvas, rendered.totalWMm, rendered.totalHMm, cfg, true);
@@ -3762,8 +3922,7 @@
         const imageDataUrl = rendered.canvas.toDataURL('image/png');
         let rawBase64 = '';
         if (isLan) {
-          const useHwY = proto === 'tspl' || proto === 'zpl' || proto === 'escpos-label' || proto === 'detong';
-          const useHwX = proto === 'tspl' || proto === 'zpl' || (cols > 1 && (proto === 'detong' || proto === 'escpos-label'));
+          const { useHwX, useHwY } = resolveTagHwOffsetFlags(proto, cfg);
           const rawRendered = (useHwY || useHwX)
             ? renderTagRowCanvas(rows[rIdx], Object.assign({}, cfg, { _useHardwareOffsetX: useHwX, _useHardwareOffsetY: useHwY }), false)
             : rendered;
@@ -3820,6 +3979,7 @@
     queueRemotePrint,
     renderTagCanvas,
     renderTagRowCanvas,
+    computeHeadCropWindow,
     buildTagProtocolBytes,
     resolveBtProtocol,
     groupItemsIntoLabelRows,

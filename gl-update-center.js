@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.84';
-  const CURRENT_BUILD = 'goldleaf-shell-v2635';
+  const CURRENT_VERSION = '2.38.85';
+  const CURRENT_BUILD = 'goldleaf-shell-v2636';
   const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.84',
+      version: '2.38.85',
       date: '07 Dec 2026',
       tag: 'Current',
+      category: '1:1 Tag Preview ↔ Print 4-Side Space Parity Across All Label Sizes',
+      title: 'Eliminated Seznik Left/Top Print Drift, 1-Up Gap Margin Overflow & Head-Width Mismatches Across All Rotations',
+      notes: [
+        'Removed the asymmetric -5 dot Seznik head crop shift so Left-aligned / Free Layout stickers map 1:1 from Nozzle 0 without cramping Sticker 1 Left margins, and added safe -4 dot optical gap Y-stop compensation so printed Top/Bottom whitespace matches Live 1:1 Preview across 1-Up and 2/3-Up labels.',
+        'Fixed 1-Up Gap/Black-mark labels so Left/Right/Top/Bottom margins stay fixed inside physical die-cut dimensions across 0°/90°/180°/270°, prevented 1:1 horizontal/vertical squashing on wide 1-Up stickers (e.g. 50×25) over 48mm heads, fixed Offset X on narrow multi-column labels, and added a Live 48mm Printhead Overhang warning + 1-click Fit in Head action inside Tag Designer.'
+      ]
+    },
+    {
+      version: '2.38.84',
+      date: '07 Dec 2026',
+      tag: 'Previous',
       category: '100% Complete Platform-Wide Quotation History Action Icon Parity',
       title: 'All 5 Sales History Action Icons + 100% Exact Quotation History Icon Size, Shape & Semantic Colours Across Every Screen (Desktop & Mobile)',
       notes: [

@@ -1128,6 +1128,10 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<div class="gl-td-preview-box">'
     + '<canvas id="glTagDesignerCanvas" style="touch-action:none;user-select:none;-webkit-user-select:none;cursor:' + (dragUnlocked ? 'grab' : 'pointer') + '"></canvas>'
     + '<div id="glTagDesignerMeta" class="muted" style="font-size:10px;font-weight:750;line-height:1.2"></div>'
+    + '<div id="glTdHeadClipWarn" style="display:none;margin-top:4px;padding:4px 7px;border-radius:6px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-size:10px;font-weight:800;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">'
+    + '<span id="glTdHeadClipTxt"></span>'
+    + '<button type="button" onclick="glTagDesignerFitHeadWidth()" style="border:1px solid #b91c1c;background:#fff;color:#991b1b;border-radius:5px;padding:2px 7px;font-size:9.8px;font-weight:800;cursor:pointer;white-space:nowrap">⚡ Fit in Head</button>'
+    + '</div>'
     + '</div>'
     // Live 4-Side Sticker Edge Space Readout + Auto-Shift Bar (measures exact mm free space at Top/Bot/Left/Right!)
     + '<div id="glTdEdgeSpaceBar">'
@@ -1881,6 +1885,62 @@ window.glTagDesignerFit100 = function () {
   window.glTagDesignerRenderPreview();
   const rowW = window.glTagDesignerGetDisplayRowW(d);
   if (typeof say === 'function') say('⚡ Fit 100% (1mm margin) applied: ' + rowW + '×' + (d.rotateEachTag90 && cols > 1 ? d.widthMm : d.heightMm) + 'mm (1:1 exact inside ' + headMm + 'mm print head).');
+};
+window.glTagDesignerFitHeadWidth = function () {
+  const d = window._glTagDesignerDraft || {};
+  const meta = window._glTagInteractiveMeta || {};
+  const hc = meta.headClip;
+  window.glTagDesignerPushHistory();
+  if (!d.freeLayout || !hc) {
+    window.glTagDesignerFit100();
+    return;
+  }
+  const cols = Math.max(1, Math.min(3, Number(d.columns) || 1));
+  const dotW = Math.max(40, Number(meta.dotW) || 200);
+  const gapPx = Number(meta.gapPx) || 0;
+  const singleW = Number(meta.singleW) || dotW;
+  const boxes = meta.boxes || [];
+  if (!boxes.length) { window.glTagDesignerFit100(); return; }
+  // Max allowed rightmost pixel on Slot 0 so Slot (cols-1) stays cleanly inside physical thermal head width
+  const pitchOffset = (cols - 1) * (singleW + gapPx);
+  const maxAllowedRightInSlot0 = Math.max(40, (hc.headDots - 3) - pitchOffset);
+  let curMinX = dotW, curMaxX = 0;
+  boxes.forEach(b => { curMinX = Math.min(curMinX, b.x); curMaxX = Math.max(curMaxX, b.x + b.w); });
+  const curSpan = Math.max(20, curMaxX - curMinX);
+  const availSpan = Math.max(36, maxAllowedRightInSlot0 - 4);
+  const scaleRatio = curSpan > availSpan ? Math.max(0.72, availSpan / curSpan) : 1;
+  const rot = Number(cols > 1 ? meta.slotRot : (meta.slotRot || meta.rowRot)) || 0;
+  d.elementLayout = d.elementLayout || {};
+  if (rot === 0) {
+    // Shift left up to safe 1.0mm edge (or compress mildly if span > head width)
+    const targetLeft = Math.max(4, Math.min(curMinX, maxAllowedRightInSlot0 - Math.round(curSpan * scaleRatio)));
+    boxes.forEach(b => {
+      const entry = window.glTagDesignerEnsureElEntry(b.id);
+      const newX = targetLeft + (b.x - curMinX) * scaleRatio;
+      entry.x = Number(Math.max(0.5, Math.min(97, (newX / dotW) * 100)).toFixed(1));
+      if (scaleRatio < 0.995) {
+        entry.size = Math.max(50, Math.round((Number(entry.size) || 100) * scaleRatio));
+        if (entry.fontPt) entry.fontPt = Math.max(3, Number((entry.fontPt * scaleRatio).toFixed(1)));
+      }
+    });
+  } else {
+    // Handles 90/180/270° rotated slot content proportionally across sticker width
+    const overMm = Math.max(0.5, Number(hc.rightClipMm || 0) - Number(hc.leftClipMm || 0));
+    boxes.forEach(b => {
+      const entry = window.glTagDesignerEnsureElEntry(b.id);
+      if (scaleRatio < 0.995) {
+        entry.size = Math.max(50, Math.round((Number(entry.size) || 100) * scaleRatio));
+        if (entry.fontPt) entry.fontPt = Math.max(3, Number((entry.fontPt * scaleRatio).toFixed(1)));
+      }
+    });
+    if (d.offsetXMm && d.offsetXMm > 0) d.offsetXMm = 0;
+    if (scaleRatio >= 0.995 && curMinX > 6) {
+      window.glTagDesignerSetEdgeSpace('left', Math.max(0.5, Number(((curMinX - overMm * 8) / 8).toFixed(1))));
+    }
+  }
+  window._glTagDesignerDraft = d;
+  window.glTagDesignerRenderPreview();
+  if (typeof say === 'function') say('⚡ Adjusted inside ' + hc.headMm + 'mm printhead — zero left/right clipping!');
 };
 window.glTagDesignerSetQrSize = function (val) {
   const d = window._glTagDesignerDraft || {};
@@ -3208,6 +3268,20 @@ window.glTagDesignerRenderPreview = function () {
       syncEdge('glTdEdgeBot', ink.bottomMm, 'glTdLiveMB');
       syncEdge('glTdEdgeLeft', ink.leftMm, 'glTdLiveML');
       syncEdge('glTdEdgeRight', ink.rightMm, 'glTdLiveMR');
+    }
+    const hcWarn = document.getElementById('glTdHeadClipWarn');
+    const hcTxt = document.getElementById('glTdHeadClipTxt');
+    const hc = metaObj.headClip;
+    if (hcWarn && hcTxt) {
+      if (hc && hc.anyClipInk) {
+        const parts = [];
+        if (hc.leftClipInk > 0) parts.push('Left ' + hc.leftClipMm + 'mm');
+        if (hc.rightClipInk > 0) parts.push('Right ' + hc.rightClipMm + 'mm' + (cols > 1 ? ' (Tag ' + cols + ')' : ''));
+        hcTxt.textContent = '⚠️ ' + hc.rowMm + 'mm row exceeds ' + hc.headMm + 'mm printhead — ' + parts.join(' & ') + ' cut off on red zone';
+        hcWarn.style.display = 'flex';
+      } else {
+        hcWarn.style.display = 'none';
+      }
     }
     document.querySelectorAll('#glTdFieldGrid [data-field-chip]').forEach(el => {
       el.classList.toggle('is-editing', draft.freeLayout && selIds.includes(el.dataset.fieldChip));
