@@ -3840,7 +3840,7 @@ window.rcQRetRenderPicker = function(form, resetToAuto = false){
 
   if(!scope.active && !rawQ){
     tabsEl.innerHTML = '';
-    listEl.innerHTML = '<div class="rc-qret-empty">Select a customer in <b>Step 1</b> above to view their quotations — or search customer name, mobile, tag or Quote # above.</div>';
+    listEl.innerHTML = '<div class="rc-qret-empty">Select the customer in <b>Step 1</b> first to see their previous quotations for return.<div style="margin-top:8px"><button type="button" class="rc-qret-add-btn" onclick="var el=document.getElementById(\'rcQuoteCustInput\');if(el){el.scrollIntoView({behavior:\'smooth\',block:\'center\'});el.focus();}">↑ Select Customer in Step 1</button></div></div>';
     return;
   }
 
@@ -3874,6 +3874,8 @@ window.rcQRetRenderPicker = function(form, resetToAuto = false){
   }
 
   const activeSrcId = document.getElementById('rcQRetSourceItems')?.dataset?.srcQuoteId || document.getElementById('rcQRetSelectQuote')?.value || '';
+  const shouldAutoExpand = scope.active && !rawQ && baseQuotes.length === 1 && activeSrcId !== baseQuotes[0].id;
+  const effectiveSrcId = shouldAutoExpand ? baseQuotes[0].id : activeSrcId;
   if(!shown.length){
     if(scope.active && !rawQ && baseQuotes.length === 0){
       const curDoc = excludeId ? rcDocs('retail-estimate').find(x => x && x.id === excludeId) : null;
@@ -3916,7 +3918,7 @@ window.rcQRetRenderPicker = function(form, resetToAuto = false){
     const doneBadge = items.length > 0 && remCount === 0
       ? '<span class="rc-qret-done-badge">✓ Returned</span>'
       : (remCount < items.length ? '<span class="rc-qret-rem-pill">Partial</span>' : '');
-    const isSel = activeSrcId && activeSrcId === q.id;
+    const isSel = effectiveSrcId && effectiveSrcId === q.id;
     return '<button type="button" data-gl-keep-text="1" class="gl-keep-text rc-qret-pick-card' + (isSel ? ' is-selected' : '') + '" data-qid="' + esc(q.id) + '" onclick="rcQRetSelectChanged(\'' + esc(q.id) + '\')">'
       + '<div class="rc-qret-pick-top">'
       + '<span class="rc-qret-pick-cust"><b>' + esc(cName) + '</b> <span class="rc-qret-pick-qno">' + esc(qNo) + '</span>' + (cMob ? ' <small class="rc-qret-pick-mob">' + esc(cMob) + '</small>' : '') + ' ' + doneBadge + '</span>'
@@ -3929,6 +3931,11 @@ window.rcQRetRenderPicker = function(form, resetToAuto = false){
       + '</button>';
   }).join('')
   + (shown.length > maxShow ? '<div class="rc-qret-more-note">Showing top ' + maxShow + ' of ' + shown.length + ' · type name, item or tag to narrow</div>' : '');
+  if(shouldAutoExpand){
+    const selEl = document.getElementById('rcQRetSelectQuote');
+    if(selEl && [...selEl.options].some(o => o.value === baseQuotes[0].id)) selEl.value = baseQuotes[0].id;
+    rcRenderQRetSourceItems(baseQuotes[0], f);
+  }
 };
 
 window.rcQRetSetFilter = function(key){

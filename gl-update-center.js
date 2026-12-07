@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.06';
-  const CURRENT_BUILD = 'goldleaf-shell-v2657';
+  const CURRENT_VERSION = '2.39.07';
+  const CURRENT_BUILD = 'goldleaf-shell-v2658';
   const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.39.06',
+      version: '2.39.07',
       date: '07 Dec 2026',
       tag: 'Current',
+      category: '1-Click Customer Quotation Auto-Expand for Return',
+      title: 'Auto-Expanded Single Customer Quotation Items in Quotation Return + Guided Step 1 Customer Focus Button',
+      notes: [
+        'When a Step 1 customer has 1 previous saved quotation, opening ↩ Q.Return now automatically expands its original items ready for 1-tap return without an extra card click.',
+        'When Step 1 customer is left blank, added a 1-click "↑ Select Customer in Step 1" button inside Quotation Return so staff never accidentally browses unrelated customers\' bills.'
+      ]
+    },
+    {
+      version: '2.39.06',
+      date: '07 Dec 2026',
+      tag: 'Previous',
       category: 'Strict Customer-Scoped Quotation Return Picker',
       title: 'Scoped Quotation Return Strictly to the Selected Step 1 Customer (Zero Cross-Customer Leakage)',
       notes: [

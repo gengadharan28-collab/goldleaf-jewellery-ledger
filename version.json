@@ -1,5 +1,5 @@
 {
-  "version": "2.39.06",
+  "version": "2.39.07",
   "releaseDate": "07 Dec 2026",
-  "notes": "Strict customer-scoped Quotation Return picker (shows only selected Step 1 customer's quotations across all bills, prevents cross-customer bill leaks on 0-quote or blank states, and offers 1-click self-edit return)"
+  "notes": "Auto-expanded single customer quotation items in Quotation Return + added 1-click Select Customer in Step 1 prompt when Step 1 is blank"
 }
