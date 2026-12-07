@@ -501,9 +501,9 @@
       valueSizePx: Number(clampNum(s.valueSizePx, 14, 26, d.valueSizePx).toFixed(1)),
       headingSizePx: Number(clampNum(s.headingSizePx, 16, 28, d.headingSizePx).toFixed(1)),
       btnSizePx: Number(clampNum(s.btnSizePx, 11, 16, d.btnSizePx).toFixed(1)),
-      step3PillSizePx: Number(clampNum(s.step3PillSizePx, 10, 18, d.step3PillSizePx).toFixed(1)),
-      step3HeadingSizePx: Number(clampNum(s.step3HeadingSizePx, 10.5, 20, d.step3HeadingSizePx).toFixed(1)),
-      step3InputSizePx: Number(clampNum(s.step3InputSizePx, 11, 19, d.step3InputSizePx).toFixed(1)),
+      step3PillSizePx: Number(clampNum(s.step3PillSizePx, 10, 24, d.step3PillSizePx).toFixed(1)),
+      step3HeadingSizePx: Number(clampNum(s.step3HeadingSizePx, 10.5, 24, d.step3HeadingSizePx).toFixed(1)),
+      step3InputSizePx: Number(clampNum(s.step3InputSizePx, 11, 22, d.step3InputSizePx).toFixed(1)),
       labelWeight: allowedWeights.includes(lw) ? lw : d.labelWeight,
       bodyWeight: allowedWeights.includes(bw) ? bw : d.bodyWeight,
       valueWeight: allowedWeights.includes(vw) ? vw : d.valueWeight,
@@ -792,7 +792,7 @@
     const step3PillSz = (cfg.step3PillSizePx * scale).toFixed(2) + 'px';
     const step3HeadSz = (cfg.step3HeadingSizePx * scale).toFixed(2) + 'px';
     const step3InputSz = (cfg.step3InputSizePx * scale).toFixed(2) + 'px';
-    const step3LblSz = Math.max(9.5, cfg.step3InputSizePx * 0.82 * scale).toFixed(2) + 'px';
+    const step3LblSz = Math.max(10, cfg.step3HeadingSizePx * 0.86 * scale).toFixed(2) + 'px';
     // On Mobile / Android APK ('app'), apply the APK's own slider sizes 1:1 directly (no Desktop 0.92x carryover!)
     const mobScale = isAppPlat ? scale : (scale * 0.94);
     const mobLblSz = Math.max(9.5, cfg.labelSizePx * mobScale).toFixed(2) + 'px';
@@ -804,7 +804,7 @@
     const mobStep3PillSz = Math.max(10, cfg.step3PillSizePx * mobScale).toFixed(2) + 'px';
     const mobStep3HeadSz = Math.max(10.5, cfg.step3HeadingSizePx * mobScale).toFixed(2) + 'px';
     const mobStep3InputSz = Math.max(11, cfg.step3InputSizePx * mobScale).toFixed(2) + 'px';
-    const mobStep3LblSz = Math.max(9.5, cfg.step3InputSizePx * 0.82 * mobScale).toFixed(2) + 'px';
+    const mobStep3LblSz = Math.max(10, cfg.step3HeadingSizePx * 0.86 * mobScale).toFixed(2) + 'px';
     const numVar = cfg.tabularNums ? 'tabular-nums' : 'normal';
     const lblFontStyle = cfg.labelStyle === 'italic' ? 'italic' : 'normal';
     const lblFontVariant = cfg.labelStyle === 'small-caps' ? 'small-caps' : 'normal';
@@ -1363,29 +1363,54 @@
           fill: #ffffff !important;
         }
 
-        /* 6C. Dedicated Billing & Estimation Step 3 (Old Gold · Return · Chit · Paid · Discount) Buttons, Dropdown Headings & Drawer Fields */
-        ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay .rc-pos-pills-bar .rc-pos-pill,
-        ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm .rb-settlement .rb-adjustment-grid > button {
+        /* 6C. Dedicated Billing & Estimation Step 3 (Old Gold · Return · Chit · Paid · Discount) Buttons, Accordion Header, Dropdown Headings & Drawer Fields (6-ID specificity beats universal btn/label rules!) */
+        ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay .rc-pos-pills-bar .rc-pos-pill,
+        ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay .rc-pos-pills-bar .rc-pos-pill :is(span, b, strong),
+        ${A} #customerSaleForm#customerSaleForm .rb-settlement .rb-adjustment-grid > button,
+        ${A} #customerSaleForm#customerSaleForm .rb-settlement .rb-adjustment-grid > button :is(span, b, strong) {
           font-family: ${mainStack} !important;
           font-size: ${step3PillSz} !important;
-          min-height: max(27px, calc(${step3PillSz} * 2.15)) !important;
-          height: auto !important;
-          padding: 4px 10px !important;
+          line-height: 1.25 !important;
         }
-        ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay :is(#rcPosDrawer_oldgold, #rcOldGoldDropdown, #glSalesReturnPanel, #rcPosDrawer_chit, #rcPosDrawer_advance, #rcPosDrawer_discount) :is(.rc-og-head-title, .rc-old-gold-credit-pill, .rc-old-gold-credit-pill b, .rc-adj-card-title, .rc-pos-payment-title, .rc-pos-payment-title b, .rb-return-head, .rb-return-title, .gl-sr-head, h3, h4),
-        ${P} #glSalesReturnPanel#glSalesReturnPanel :is(.rb-return-head, .rb-return-title, .gl-sr-head, h3, h4, header b),
-        ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm .rb-settlement :is(h3, h4, .rb-panel-title, #rbOldGoldSummaryBanner b) {
+        ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay .rc-pos-pills-bar .rc-pos-pill,
+        ${A} #customerSaleForm#customerSaleForm .rb-settlement .rb-adjustment-grid > button {
+          min-height: max(28px, calc(${step3PillSz} * 2.15)) !important;
+          height: auto !important;
+          padding: 4px 11px !important;
+        }
+        ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay :is(.rc-og-new-type-btn, #rcUseRemainingDiscount, #glSalesReturnPanel .rb-quote-return-actions button) {
+          font-family: ${mainStack} !important;
+          font-size: max(10.5px, calc(${step3PillSz} * 0.84)) !important;
+          min-height: max(22px, calc(${step3PillSz} * 1.55)) !important;
+          height: auto !important;
+          padding: 2px 8px !important;
+        }
+        ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-split-right .rc-acc-head,
+        ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-split-right .rc-acc-head > span:first-child,
+        ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head:has(+ #rcAccPay),
+        ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head:has(+ #rcAccPay) > span:first-child,
+        ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay :is(#rcPosDrawer_oldgold, #rcOldGoldDropdown, #glSalesReturnPanel, #rcPosDrawer_chit, #rcPosDrawer_advance, #rcPosDrawer_discount) :is(.rc-og-head-title, .rc-old-gold-credit-pill, .rc-old-gold-credit-pill b, .rc-adj-card-title, .rc-pos-payment-title, .rc-pos-payment-title b, .rc-old-gold-dropdown-head strong, .rc-old-gold-dropdown-head b, .rc-v2c-disc-foot, .rc-v2c-disc-foot b, .rb-return-head, .rb-return-title, .gl-sr-head, h3, h4),
+        ${A} #glSalesReturnPanel#glSalesReturnPanel :is(.rc-old-gold-dropdown-head strong, .rc-old-gold-dropdown-head b, .rb-return-head, .rb-return-title, .gl-sr-head, h3, h4, header b),
+        ${A} #customerSaleForm#customerSaleForm .rb-settlement :is(h2, h3, h4, .rb-section-head h2, .rb-panel-title, .rc-old-gold-dropdown-head strong, #rbOldGoldSummaryBanner b) {
           font-family: ${headStack} !important;
           font-size: ${step3HeadSz} !important;
           font-weight: 700 !important;
         }
-        ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay :is(#rcPosDrawer_oldgold, #rcOldGoldDropdown, #glSalesReturnPanel, #rcPosDrawer_chit, #rcPosDrawer_advance, #rcPosDrawer_discount) :is(.rc-og-label-text, .rc-adj-label, .rc-pos-labels-row > span, label > span, th),
-        ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm .rb-settlement :is(.rb-direct-collection-panel .rb-field > span, .rb-discount-controls .rb-field > span) {
+        ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay :is(#rcPosDrawer_oldgold, #rcOldGoldDropdown, #glSalesReturnPanel, #rcPosDrawer_chit, #rcPosDrawer_advance, #rcPosDrawer_discount) :is(.rc-og-label-text, .rc-adj-label, .rc-pos-labels-row > span, .rb-field > span, label > span, th),
+        ${A} #glSalesReturnPanel#glSalesReturnPanel :is(.rb-field > span, label > span, th),
+        ${A} #customerSaleForm#customerSaleForm .rb-settlement :is(.rb-field > span, .rb-direct-collection-panel .rb-field > span, .rb-discount-controls .rb-field > span) {
           font-size: ${step3LblSz} !important;
+          line-height: 1.2 !important;
         }
-        ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay :is(#rcPosDrawer_oldgold, #rcOldGoldDropdown, #glSalesReturnPanel, #rcPosDrawer_chit, #rcPosDrawer_advance, #rcPosDrawer_discount) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, output, .rc-og-input, .rc-adj-input, #rcUseRemainingDiscount, td),
-        ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm .rb-settlement :is(.rb-direct-collection-panel input, .rb-direct-collection-panel select, .rb-direct-collection-panel b, .rb-discount-controls input, .rb-discount-controls select, #rbOldGoldSummaryBanner span),
-        ${P} :is(#oldGoldPanel#oldGoldPanel, #rbChitPanel#rbChitPanel, #rbCollectionsPanel#rbCollectionsPanel, #rbAdvancesPanel#rbAdvancesPanel) :is(input:not([type="checkbox"]):not([type="radio"]), select, output, .exchange-total b) {
+        ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay .rc-og-ratebook-tag {
+          font-size: max(10px, calc(${step3LblSz} * 0.9)) !important;
+          min-height: 22px !important;
+          height: auto !important;
+          padding: 1px 5px !important;
+        }
+        ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay :is(#rcPosDrawer_oldgold, #rcOldGoldDropdown, #glSalesReturnPanel, #rcPosDrawer_chit, #rcPosDrawer_advance, #rcPosDrawer_discount) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select:not(.rc-og-ratebook-tag), output, .rc-og-input:not(.rc-og-ratebook-tag), .rc-adj-input, td),
+        ${A} #customerSaleForm#customerSaleForm .rb-settlement :is(.rb-direct-collection-panel input, .rb-direct-collection-panel select, .rb-direct-collection-panel b, .rb-discount-controls input, .rb-discount-controls select, #rbOldGoldSummaryBanner span),
+        ${A} :is(#oldGoldPanel#oldGoldPanel, #rbChitPanel#rbChitPanel, #rbCollectionsPanel#rbCollectionsPanel, #rbAdvancesPanel#rbAdvancesPanel) :is(input:not([type="checkbox"]):not([type="radio"]), select, output, .exchange-total b) {
           font-family: ${mainStack} !important;
           font-size: ${step3InputSz} !important;
           min-height: max(30px, calc(${step3InputSz} * 1.9 + 4px)) !important;
@@ -1451,22 +1476,43 @@
           ${M}:not(${PRINT_EX}) :is(button:not(.gl-icon-act), .gl-dt-btn),
           ${A} :is(button:not(.gl-icon-act), .gl-set-rail-btn, .gl-set-hub-tile b, .rb-tabs > button, .rc-mtab, .rc-quote-mode-btn, .rc-pos-pill, .rga-roof-cat-btn, .rga-roof-pills button, .gl-dt-btn):not(${STUDIO_EX}),
           ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-quote-mode-tabs .rc-quote-mode-btn { font-size: ${mobBtnSz} !important; }
-          ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay .rc-pos-pills-bar .rc-pos-pill,
-          ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm .rb-settlement .rb-adjustment-grid > button {
+          ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay .rc-pos-pills-bar .rc-pos-pill,
+          ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay .rc-pos-pills-bar .rc-pos-pill :is(span, b, strong),
+          ${A} #customerSaleForm#customerSaleForm .rb-settlement .rb-adjustment-grid > button,
+          ${A} #customerSaleForm#customerSaleForm .rb-settlement .rb-adjustment-grid > button :is(span, b, strong) {
             font-size: ${mobStep3PillSz} !important;
+          }
+          ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay .rc-pos-pills-bar .rc-pos-pill,
+          ${A} #customerSaleForm#customerSaleForm .rb-settlement .rb-adjustment-grid > button {
             min-height: max(28px, calc(${mobStep3PillSz} * 2.2)) !important;
             height: auto !important;
           }
-          ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay :is(#rcPosDrawer_oldgold, #rcOldGoldDropdown, #glSalesReturnPanel, #rcPosDrawer_chit, #rcPosDrawer_advance, #rcPosDrawer_discount) :is(.rc-og-head-title, .rc-old-gold-credit-pill, .rc-old-gold-credit-pill b, .rc-adj-card-title, .rc-pos-payment-title, .rc-pos-payment-title b, .rb-return-head, .rb-return-title, .gl-sr-head, h3, h4),
-          ${P} #glSalesReturnPanel#glSalesReturnPanel :is(.rb-return-head, .rb-return-title, .gl-sr-head, h3, h4, header b),
-          ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm .rb-settlement :is(h3, h4, .rb-panel-title, #rbOldGoldSummaryBanner b) {
+          ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay :is(.rc-og-new-type-btn, #rcUseRemainingDiscount, #glSalesReturnPanel .rb-quote-return-actions button) {
+            font-size: max(10px, calc(${mobStep3PillSz} * 0.84)) !important;
+            min-height: max(22px, calc(${mobStep3PillSz} * 1.55)) !important;
+            height: auto !important;
+          }
+          ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-split-right .rc-acc-head,
+          ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-split-right .rc-acc-head > span:first-child,
+          ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head:has(+ #rcAccPay),
+          ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head:has(+ #rcAccPay) > span:first-child,
+          ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay :is(#rcPosDrawer_oldgold, #rcOldGoldDropdown, #glSalesReturnPanel, #rcPosDrawer_chit, #rcPosDrawer_advance, #rcPosDrawer_discount) :is(.rc-og-head-title, .rc-old-gold-credit-pill, .rc-old-gold-credit-pill b, .rc-adj-card-title, .rc-pos-payment-title, .rc-pos-payment-title b, .rc-old-gold-dropdown-head strong, .rc-old-gold-dropdown-head b, .rc-v2c-disc-foot, .rc-v2c-disc-foot b, .rb-return-head, .rb-return-title, .gl-sr-head, h3, h4),
+          ${A} #glSalesReturnPanel#glSalesReturnPanel :is(.rc-old-gold-dropdown-head strong, .rc-old-gold-dropdown-head b, .rb-return-head, .rb-return-title, .gl-sr-head, h3, h4, header b),
+          ${A} #customerSaleForm#customerSaleForm .rb-settlement :is(h2, h3, h4, .rb-section-head h2, .rb-panel-title, .rc-old-gold-dropdown-head strong, #rbOldGoldSummaryBanner b) {
             font-size: ${mobStep3HeadSz} !important;
           }
-          ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay :is(#rcPosDrawer_oldgold, #rcOldGoldDropdown, #glSalesReturnPanel, #rcPosDrawer_chit, #rcPosDrawer_advance, #rcPosDrawer_discount) :is(.rc-og-label-text, .rc-adj-label, .rc-pos-labels-row > span, label > span, th) {
+          ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay :is(#rcPosDrawer_oldgold, #rcOldGoldDropdown, #glSalesReturnPanel, #rcPosDrawer_chit, #rcPosDrawer_advance, #rcPosDrawer_discount) :is(.rc-og-label-text, .rc-adj-label, .rc-pos-labels-row > span, .rb-field > span, label > span, th),
+          ${A} #glSalesReturnPanel#glSalesReturnPanel :is(.rb-field > span, label > span, th),
+          ${A} #customerSaleForm#customerSaleForm .rb-settlement :is(.rb-field > span, .rb-direct-collection-panel .rb-field > span, .rb-discount-controls .rb-field > span) {
             font-size: ${mobStep3LblSz} !important;
           }
-          ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay :is(#rcPosDrawer_oldgold, #rcOldGoldDropdown, #glSalesReturnPanel, #rcPosDrawer_chit, #rcPosDrawer_advance, #rcPosDrawer_discount) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, output, .rc-og-input, .rc-adj-input, #rcUseRemainingDiscount, td),
-          ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm .rb-settlement :is(.rb-direct-collection-panel input, .rb-direct-collection-panel select, .rb-direct-collection-panel b, .rb-discount-controls input, .rb-discount-controls select) {
+          ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay .rc-og-ratebook-tag {
+            font-size: max(10px, calc(${mobStep3LblSz} * 0.9)) !important;
+            min-height: 22px !important;
+            height: auto !important;
+          }
+          ${A} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay :is(#rcPosDrawer_oldgold, #rcOldGoldDropdown, #glSalesReturnPanel, #rcPosDrawer_chit, #rcPosDrawer_advance, #rcPosDrawer_discount) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select:not(.rc-og-ratebook-tag), output, .rc-og-input:not(.rc-og-ratebook-tag), .rc-adj-input, td),
+          ${A} #customerSaleForm#customerSaleForm .rb-settlement :is(.rb-direct-collection-panel input, .rb-direct-collection-panel select, .rb-direct-collection-panel b, .rb-discount-controls input, .rb-discount-controls select) {
             font-size: ${mobStep3InputSz} !important;
             min-height: max(32px, calc(${mobStep3InputSz} * 1.95 + 4px)) !important;
             height: auto !important;
@@ -1526,8 +1572,8 @@
     return '<div class="gl-ths-f gl-ths-ctrl">'
       + '<span class="gl-ths-lbl">' + escHtml(label) + '</span>'
       + '<div class="gl-ths-range">'
-      + '<input type="range" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '" aria-label="' + escHtml(label) + ' Slider" oninput="if(this.nextElementSibling)this.nextElementSibling.value=this.value;glAppearanceUpdate(\'' + key + '\', this.value, false)" onchange="if(this.nextElementSibling)this.nextElementSibling.value=this.value;glAppearanceUpdate(\'' + key + '\', this.value, true)">'
-      + '<input type="number" class="gl-ths-num" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '" inputmode="decimal" aria-label="' + escHtml(label) + ' Value" oninput="glAppearanceSetNum(\'' + key + '\', this.value, ' + min + ', ' + max + ', this, false)" onchange="glAppearanceSetNum(\'' + key + '\', this.value, ' + min + ', ' + max + ', this, true)">'
+      + '<input type="range" data-gl-ths-key="' + escHtml(key) + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '" aria-label="' + escHtml(label) + ' Slider" oninput="if(this.nextElementSibling)this.nextElementSibling.value=this.value;glAppearanceUpdate(\'' + key + '\', this.value, false)" onchange="if(this.nextElementSibling)this.nextElementSibling.value=this.value;glAppearanceUpdate(\'' + key + '\', this.value, true)">'
+      + '<input type="number" data-gl-ths-key="' + escHtml(key) + '" class="gl-ths-num" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '" inputmode="decimal" aria-label="' + escHtml(label) + ' Value" oninput="glAppearanceSetNum(\'' + key + '\', this.value, ' + min + ', ' + max + ', this, false)" onchange="glAppearanceSetNum(\'' + key + '\', this.value, ' + min + ', ' + max + ', this, true)">'
       + '<span class="gl-ths-unit">' + escHtml(suffix) + '</span>'
       + '</div></div>';
   }
@@ -1659,6 +1705,7 @@
       + '#app .gl-ths-wrap .gl-ths-cgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;min-width:0}'
       + '#app .gl-ths-wrap .gl-ths-f{display:flex;flex-direction:column;gap:3px;min-width:0;padding:5px 7px;border-radius:8px;background:var(--white,#fff);border:1px solid var(--line,#e4ded0)}'
       + '#app .gl-ths-wrap .gl-ths-lbl{font-size:10px!important;font-weight:700!important;letter-spacing:.04em!important;text-transform:uppercase!important;color:var(--muted,#7b5f24);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+      + '#app .gl-ths-wrap #glThsBillingStep3Sec .gl-ths-lbl,#app .gl-ths-wrap .gl-ths-step3-box .gl-ths-lbl{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.25!important}'
       + '#app .gl-ths-wrap .gl-ths-f select{width:100%!important;min-width:0!important;height:31px!important;min-height:31px!important;max-height:31px!important;padding:2px 22px 2px 7px!important;font-size:11.5px!important;font-weight:600!important;line-height:1.2!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;border-radius:6px!important}'
       + '#app .gl-ths-wrap .gl-ths-range{display:flex;align-items:center;gap:4px;min-height:31px;min-width:0}'
       + '#app .gl-ths-wrap .gl-ths-range input[type="range"]{flex:1;min-width:0;padding:0!important;height:5px!important;min-height:5px!important;border:0!important;background:transparent!important;accent-color:var(--green,#0f4c32);cursor:pointer}'
@@ -1745,9 +1792,9 @@
       + '<div id="glThsBillingStep3Sec" class="gl-ths-sec" style="border:1.5px solid #d4af37;background:linear-gradient(135deg,rgba(212,175,55,0.08),rgba(15,76,50,0.04))">'
       + '<div class="gl-ths-sec-head"><h4 style="color:#8a5a19">🧾 Billing &amp; Estimation (Step 3) · Old Gold, Return, Chit, Paid &amp; Discount Dropdown Sizes</h4><span class="gl-ths-lbl">Billing / Quotation Step 3</span></div>'
       + '<div class="gl-ths-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">'
-      + rangeFieldHtml('step3PillSizePx', 'Step 3 Buttons (Old ▾ / Return ▾ / Chit ▾ / Paid ▾ / Disc ▾)', 10, 18, 0.5, d.step3PillSizePx, 'px')
-      + rangeFieldHtml('step3HeadingSizePx', 'Dropdown Headings (Old Exchange / Return / Chit / Payment / Disc)', 10.5, 20, 0.5, d.step3HeadingSizePx, 'px')
-      + rangeFieldHtml('step3InputSizePx', 'Dropdown Field Labels & Values (Weight / Rate / Paid ₹ / Disc ₹)', 11, 19, 0.5, d.step3InputSizePx, 'px')
+      + rangeFieldHtml('step3PillSizePx', 'Step 3 Buttons (Old ▾ / Return ▾ / Chit ▾ / Paid ▾ / Disc ▾)', 10, 24, 0.5, d.step3PillSizePx, 'px')
+      + rangeFieldHtml('step3HeadingSizePx', 'Step 3 & Dropdown Headings (Old Exchange / Return / Chit / Paid / Disc)', 10.5, 24, 0.5, d.step3HeadingSizePx, 'px')
+      + rangeFieldHtml('step3InputSizePx', 'Dropdown Values & Inputs (Weight / Touch / Rate / Paid ₹ / Disc ₹)', 11, 22, 0.5, d.step3InputSizePx, 'px')
       + '</div></div>'
 
       /* Section 1: Quick Theme Presets + Save My Custom Preset */
@@ -1792,9 +1839,9 @@
       + '<div class="gl-ths-step3-box">'
       + '<div class="gl-ths-sec-head"><h4 style="color:#8a5a19">Billing / Step 3 · Old Gold, Return, Chit, Paid &amp; Discount (Quick Mirror)</h4><span class="gl-ths-lbl">Synced with Billing Section above</span></div>'
       + '<div class="gl-ths-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">'
-      + rangeFieldHtml('step3PillSizePx', 'Step 3 Buttons (Old / Return / Chit / Paid / Disc)', 10, 18, 0.5, d.step3PillSizePx, 'px')
-      + rangeFieldHtml('step3HeadingSizePx', 'Dropdown Headings (Old / Return / Chit / Paid / Disc)', 10.5, 20, 0.5, d.step3HeadingSizePx, 'px')
-      + rangeFieldHtml('step3InputSizePx', 'Dropdown Inputs & Fields (Old / Paid / Disc)', 11, 19, 0.5, d.step3InputSizePx, 'px')
+      + rangeFieldHtml('step3PillSizePx', 'Step 3 Buttons (Old ▾ / Return ▾ / Chit ▾ / Paid ▾ / Disc ▾)', 10, 24, 0.5, d.step3PillSizePx, 'px')
+      + rangeFieldHtml('step3HeadingSizePx', 'Step 3 & Dropdown Headings (Old Exchange / Return / Chit / Paid / Disc)', 10.5, 24, 0.5, d.step3HeadingSizePx, 'px')
+      + rangeFieldHtml('step3InputSizePx', 'Dropdown Values & Inputs (Weight / Touch / Rate / Paid ₹ / Disc ₹)', 11, 22, 0.5, d.step3InputSizePx, 'px')
       + '</div></div>'
       + '</div>'
 
@@ -1847,6 +1894,12 @@
     cur[key] = val;
     _studioDraft = sanitizeAppearance(cur);
     persistAppearanceConfig(_studioDraft, 'device');
+    try {
+      const synced = String(_studioDraft[key] ?? '');
+      document.querySelectorAll('.gl-ths-wrap [data-gl-ths-key="' + key + '"]').forEach(el => {
+        if (el !== document.activeElement && String(el.value) !== synced) el.value = synced;
+      });
+    } catch (_) {}
     if (rerenderPanel) rerenderStudioPreservingScroll();
   };
 
