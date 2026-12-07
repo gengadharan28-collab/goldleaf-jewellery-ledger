@@ -278,19 +278,69 @@ function glModelRows(){return glDocs('retail-model')}
 function glOption(items,value){return items.map(x=>'<option value="'+esc(x[0])+'" '+(String(x[0])===String(value)?'selected':'')+'>'+esc(x[1])+'</option>').join('')}
 function glSaveDoc(kind,row,label){const i=db.retailDocuments.findIndex(x=>x.id===row.id);if(i<0)db.retailDocuments.push(row);else db.retailDocuments[i]=row;const pending=save();render();rcSaveStatus(pending,label)}
 function glCsvExport(filename,headers,rows){const q=v=>'"'+String(v??'').replaceAll('"','""')+'"';const csv=[headers,...rows].map(r=>r.map(q).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+window.glMasterDocUsageSummary=function(kind,row){
+  if(!row)return {blocked:false,reasons:[]};
+  const norm=v=>String(v||'').trim().toLowerCase();
+  const nm=norm(row.name),id=String(row.id||'');
+  const reasons=[];
+  const tags=glDocs('retail-tagging');
+  const lots=glDocs('retail-lot');
+  const costs=glDocs('retail-cost-structure');
+  const quotes=glDocs('retail-estimate');
+  const purchases=glDocs('purchase');
+  const sales=(db.sales||[]).filter(Boolean);
+  const itemsOf=doc=>Array.isArray(doc?.items)&&doc.items.length?doc.items:(Array.isArray(doc?.invoiceItems)&&doc.invoiceItems.length?doc.invoiceItems:[doc]);
+  if(kind==='retail-product-group'){
+    const childGroups=glGroupRows().filter(g=>g.id!==id&&norm(g.parentGroup)===nm);
+    const prods=glProductRows().filter(p=>norm(p.group)===nm||String(p.groupId||'')===id);
+    const prodIds=new Set(prods.map(p=>String(p.id||'')));
+    const prodNames=new Set(prods.map(p=>norm(p.name)).filter(Boolean));
+    const models=glModelRows().filter(m=>norm(m.group)===nm||prodIds.has(String(m.productId||'')));
+    const usedTags=tags.filter(t=>norm(t.group)===nm||norm(t.productGroup)===nm||String(t.groupId||'')===id||(t.productId&&prodIds.has(String(t.productId)))||(t.product&&prodNames.has(norm(t.product))));
+    const usedLots=lots.filter(l=>norm(l.group)===nm||norm(l.productGroup)===nm||itemsOf(l).some(it=>norm(it.group)===nm||norm(it.productGroup)===nm||(it.product&&prodNames.has(norm(it.product)))));
+    const usedCosts=costs.filter(c=>norm(c.group)===nm||norm(c.productGroup)===nm);
+    const usedTx=[...quotes,...purchases,...sales].filter(doc=>itemsOf(doc).some(it=>norm(it.group)===nm||norm(it.productGroup)===nm));
+    if(usedTags.length)reasons.push(usedTags.length+' stock tag(s)');
+    if(prods.length)reasons.push(prods.length+' product(s)');
+    if(models.length)reasons.push(models.length+' model(s)');
+    if(childGroups.length)reasons.push(childGroups.length+' sub-group(s)');
+    if(usedLots.length)reasons.push(usedLots.length+' lot entry(s)');
+    if(usedCosts.length)reasons.push(usedCosts.length+' cost structure rule(s)');
+    if(usedTx.length)reasons.push(usedTx.length+' bill / quotation(s)');
+  }else if(kind==='retail-product'){
+    const usedTags=tags.filter(t=>String(t.productId||'')===id||norm(t.product)===nm);
+    const usedModels=glModelRows().filter(m=>String(m.productId||'')===id||norm(m.productName)===nm);
+    const usedLots=lots.filter(l=>String(l.productId||'')===id||norm(l.product)===nm||itemsOf(l).some(it=>String(it.productId||'')===id||norm(it.product)===nm));
+    const usedCosts=costs.filter(c=>String(c.productId||'')===id||norm(c.product)===nm||norm(c.productName)===nm);
+    const usedTx=[...quotes,...purchases,...sales].filter(doc=>itemsOf(doc).some(it=>String(it.productId||'')===id||norm(it.product)===nm));
+    const hasOpening=n(row.openingPieces)>0||n(row.openingGross)>0||n(row.openingNet)>0;
+    if(usedTags.length)reasons.push(usedTags.length+' stock tag(s)');
+    if(usedModels.length)reasons.push(usedModels.length+' model(s)');
+    if(usedLots.length)reasons.push(usedLots.length+' lot entry(s)');
+    if(usedCosts.length)reasons.push(usedCosts.length+' cost structure rule(s)');
+    if(usedTx.length)reasons.push(usedTx.length+' bill / quotation(s)');
+    if(hasOpening)reasons.push('opening stock balance');
+  }else if(kind==='retail-model'){
+    const usedTags=tags.filter(t=>String(t.modelId||'')===id||norm(t.model)===nm);
+    const usedLots=lots.filter(l=>norm(l.model)===nm||itemsOf(l).some(it=>norm(it.model)===nm));
+    const usedCosts=costs.filter(c=>String(c.modelId||'')===id||norm(c.model)===nm);
+    const usedTx=[...quotes,...purchases,...sales].filter(doc=>itemsOf(doc).some(it=>norm(it.model)===nm));
+    if(usedTags.length)reasons.push(usedTags.length+' stock tag(s)');
+    if(usedLots.length)reasons.push(usedLots.length+' lot entry(s)');
+    if(usedCosts.length)reasons.push(usedCosts.length+' cost structure rule(s)');
+    if(usedTx.length)reasons.push(usedTx.length+' bill / quotation(s)');
+  }
+  return {blocked:reasons.length>0,reasons};
+};
 window.glDeleteMasterDoc=async function(kind,id,label){
   const row=(db.retailDocuments||[]).find(x=>x&&x.id===id);
   if(!row)return;
-  if(kind==='retail-product-group'){
-    const usedByProd=glProductRows().some(p=>String(p.group||'').toLowerCase()===String(row.name||'').toLowerCase());
-    if(usedByProd)return say('Cannot delete group "'+row.name+'" while products are assigned to it.');
-  }else if(kind==='retail-product'){
-    const usedByTag=glDocs('retail-tagging').some(t=>t.productId===id||String(t.product||'').toLowerCase()===String(row.name||'').toLowerCase());
-    const usedByModel=glModelRows().some(m=>m.productId===id);
-    if(usedByTag||usedByModel)return say('Cannot delete product "'+row.name+'" while tags or models reference it.');
-  }else if(kind==='retail-model'){
-    const usedByTag=glDocs('retail-tagging').some(t=>String(t.model||'').toLowerCase()===String(row.name||'').toLowerCase());
-    if(usedByTag)return say('Cannot delete model "'+row.name+'" while tags reference it.');
+  const usage=window.glMasterDocUsageSummary(kind,row);
+  if(usage.blocked){
+    const msg='Cannot delete '+label+' "'+row.name+'" because it is still linked to '+usage.reasons.join(', ')+'. Remove or reassign those records first.';
+    say(msg);
+    if(typeof glModalAlert==='function')await glModalAlert(msg,'Delete Blocked · Stock & Master Protected');
+    return;
   }
   if(!(await glModalConfirm('Delete '+label+' "'+row.name+'"? This cannot be undone.')))return;
   if(!Array.isArray(db.deletedRetailDocumentIds))db.deletedRetailDocumentIds=[];

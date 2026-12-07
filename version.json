@@ -1,5 +1,5 @@
 {
-  "version": "2.38.97",
+  "version": "2.38.98",
   "releaseDate": "07 Dec 2026",
-  "notes": "Fix Billing & Estimation Step 3 (Old / Return / Chit / Paid / Disc) Button Text, Accordion Header & Dropdown Heading Font Sizes (10–24px) Across Desktop & Mobile/APK"
+  "notes": "Strict Stock-Tag/Lot/Model/Bill Delete Protection for Product Groups, Products & Models + Step 3 (Old/Return/Chit/Paid/Disc) Font Size Controls"
 }
