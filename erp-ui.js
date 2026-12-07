@@ -255,12 +255,16 @@ window.glSaveQuickRates = async function(e) {
   db.rateHistory.unshift({ id: crypto.randomUUID(), date: parts.date, time: parts.time, slot: timeSlot, createdAt: isoNow, updatedBy: actor, rates: Object.assign({}, rates) });
   db.rateHistory = db.rateHistory.slice(0, 100);
   document.getElementById('glQuickRateModal')?.remove();
+  window.glRefreshLiveRateBar?.();
+  // Instant <200ms cross-device broadcast BEFORE full-ledger DB push finishes, plus post-push confirmation!
+  window.glBroadcastShopRates?.(db.shopRates, db.rates);
   await save();
   if (window.v2PushPromise) await window.v2PushPromise;
   else if (typeof window.pushCloud === 'function') await window.pushCloud();
+  window.glBroadcastShopRates?.(db.shopRates, db.rates);
   window.glRefreshLiveRateBar?.();
   render();
-  say('✓ Board rates updated for all shop devices: 22K ₹' + g22.toLocaleString('en-IN') + '/g · Silver ₹' + slvBoard.toLocaleString('en-IN') + '/g');
+  say('✓ Board rates synced instantly across all shop devices: 22K ₹' + g22.toLocaleString('en-IN') + '/g · Silver ₹' + slvBoard.toLocaleString('en-IN') + '/g');
 };
 function erpMetric(label,value,target,tone=''){return '<button type="button" class="erp-metric '+tone+'" onclick="go(\''+target+'\')"><span>'+esc(label)+'</span><b>'+esc(value)+'</b>'+erpIcon('arrow')+'</button>';}
 window.erpApplyModuleEntitlements=function(){

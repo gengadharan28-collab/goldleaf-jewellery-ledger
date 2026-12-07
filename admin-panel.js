@@ -332,9 +332,19 @@ window.platformSyncModulePrefsToCloud = async function() {
 window.setupGlobalEntitlementsRealtime = function() {
   if (!client || window._glGlobalEntChannel) return;
   try {
-    window._glGlobalEntChannel = client.channel('public:goldleaf_global_entitlements')
+    window._glGlobalEntChannel = client.channel('public:goldleaf_global_entitlements', { config: { broadcast: { self: false } } })
       .on('broadcast', { event: 'entitlements_updated' }, () => {
         if (session) window.v2CheckCloudForChanges?.(true);
+      })
+      .on('broadcast', { event: 'shared_rates_updated' }, (msg) => {
+        const sr = msg?.payload?.sharedRates || msg?.sharedRates;
+        if (session && sr && Number(sr.gold24) > 0) {
+          db.sharedRates = Object.assign({}, sr);
+          if (typeof glApplySharedOrShopRates === 'function') glApplySharedOrShopRates(db.sharedRates);
+          try { if (goldleafContext?.shared_rates_enabled !== false) localStorage.setItem('goldleaf-cached-public-rates', JSON.stringify(sr)); } catch {}
+          window.glRefreshLiveRateBar?.();
+          if (typeof v2HasFocusedEdit === 'function' && !v2HasFocusedEdit()) render();
+        }
       })
       .subscribe();
   } catch (_) {}
@@ -1352,7 +1362,7 @@ window.pullCloud=async function(){
       platformLedgerShop=shop;if(JSON.stringify(db)!==JSON.stringify(remote.payload||{}))localStorage.setItem(V2_CLOUD_PENDING_KEY,'1');
     }else if(previous?.retail_enabled!==goldleafContext.retail_enabled||previous?.wholesale_enabled!==goldleafContext.wholesale_enabled){db=Object.assign(init(),remote.payload||{});localStorage.removeItem(V2_CLOUD_PENDING_KEY);}
     else if(!unchangedHydrated){const pending=localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1';db=v2MergeCloudLedgers(remote.payload,db,pending);if(JSON.stringify(db.retailDocuments||[])!==JSON.stringify(remote.payload?.retailDocuments||[])||JSON.stringify(db.retailSuppliers||[])!==JSON.stringify(remote.payload?.retailSuppliers||[])||JSON.stringify(db.wholesaleLots||[])!==JSON.stringify(remote.payload?.wholesaleLots||[])||JSON.stringify(db.wholesalePacketSales||[])!==JSON.stringify(remote.payload?.wholesalePacketSales||[])||JSON.stringify(db.shopRates||null)!==JSON.stringify(remote.payload?.shopRates||null)||JSON.stringify(db.pdfSettings?.retail?.uiThemeShopDefault||null)!==JSON.stringify(remote.payload?.pdfSettings?.retail?.uiThemeShopDefault||null))localStorage.setItem(V2_CLOUD_PENDING_KEY,'1');}
-    ensureExtendedData();window.glIndexExistingRecordIds?.();window.glApplyCustomBillFormatCss?.();window.glApplySavedAppearance?.();db.sharedRates=shared.data||{};if(typeof glApplySharedOrShopRates==='function')glApplySharedOrShopRates(db.sharedRates);else db.rates=goldleafContext?.shared_rates_enabled!==false?Object.assign({},db.sharedRates):(db.shopRates?.enabled?Object.assign({},db.shopRates):db.rates);if(goldleafContext?.shared_rates_enabled===false && db.shopRates?.enabled && Number(db.shopRates.gold24)>0){try{localStorage.setItem('goldleaf-cached-public-rates',JSON.stringify(Object.assign({},db.shopRates,shared.data?._shopModulePrefs?{_shopModulePrefs:shared.data._shopModulePrefs}:{})));}catch{}}v2LastCloudUpdatedAt=remote.updated_at||'';window.glLastContextSyncAt=Date.now();platformStoreLedger();platformWriteContextCache();platformError='';
+    ensureExtendedData();window.glIndexExistingRecordIds?.();window.glApplyCustomBillFormatCss?.();window.glApplySavedAppearance?.();db.sharedRates=shared.data||{};if(typeof glApplySharedOrShopRates==='function')glApplySharedOrShopRates(db.sharedRates);else db.rates=goldleafContext?.shared_rates_enabled!==false?Object.assign({},db.sharedRates):(db.shopRates?.enabled?Object.assign({},db.shopRates):db.rates);window.glRefreshLiveRateBar?.();if(goldleafContext?.shared_rates_enabled===false && db.shopRates?.enabled && Number(db.shopRates.gold24)>0){try{localStorage.setItem('goldleaf-cached-public-rates',JSON.stringify(Object.assign({},db.shopRates,shared.data?._shopModulePrefs?{_shopModulePrefs:shared.data._shopModulePrefs}:{})));}catch{}}v2LastCloudUpdatedAt=remote.updated_at||'';window.glLastContextSyncAt=Date.now();platformStoreLedger();platformWriteContextCache();platformError='';
     if (!goldleafContext.is_super_admin && typeof window.glClaimScreenSlot === 'function') await window.glClaimScreenSlot(false);
     if (typeof window.setupGoldleafRealtimeSync === 'function') window.setupGoldleafRealtimeSync();
     setCloudStatus(localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1'?'Entry saved here · waiting to sync':'Cloud · '+goldleafContext.shop_name);
@@ -1383,7 +1393,7 @@ window.pushCloud=async function(){
         }
       }
       if(!written)throw new Error('Records changed on another device. Your entry is saved here and will retry.');
-      platformStoreLedger();platformWriteContextCache();localStorage.removeItem(V2_CLOUD_PENDING_KEY);window.v2LastSyncError='';const cloudEl=document.getElementById('cloudState');if(cloudEl)cloudEl.title='';setCloudStatus('Cloud · '+goldleafContext.shop_name);
+      platformStoreLedger();platformWriteContextCache();localStorage.removeItem(V2_CLOUD_PENDING_KEY);window.v2LastSyncError='';const cloudEl=document.getElementById('cloudState');if(cloudEl)cloudEl.title='';setCloudStatus('Cloud · '+goldleafContext.shop_name);window.glNotifyShopRealtime?.();
     }while(v2CloudQueuedPush);
   }catch(error){const rawMsg=String(error?.message||'');const needsSql=/Retail supplier is missing/i.test(rawMsg)&&(db.retailDocuments||[]).some(d=>d?.kind==='retail-product-group'||d?.kind==='retail-model');platformError=needsSql?'Cloud Retail schema needs supabase_retail_features.sql update to sync Product Group / Model records.':rawMsg;window.v2LastSyncError=platformError;const cloudEl=document.getElementById('cloudState');if(cloudEl)cloudEl.title=platformError;setCloudStatus('Entry saved here · waiting to sync');}
   finally{v2CloudBusy=false;if(resolvePush)resolvePush();window.v2PushPromise=null;}
@@ -1396,7 +1406,7 @@ window.v2CheckCloudForChanges=async function(forceNow = false){
     const deniedKey=goldleafContext?.shop_id?'gl_direct_ledger_denied_'+goldleafContext.shop_id:'';
     if(deniedKey&&!window.__glDirectLedgerSelectDenied){try{if(sessionStorage.getItem(deniedKey)==='1')window.__glDirectLedgerSelectDenied=true;}catch(_){}}
     if(!forceNow&&!hasPending&&goldleafContext?.shop_id&&v2LastCloudUpdatedAt){
-      const pollWait=(window.__glDirectLedgerSelectDenied||window.goldleafRealtimeActive)?120000:45000;
+      const pollWait=(window.__glDirectLedgerSelectDenied||window.goldleafRealtimeActive)?15000:8000;
       if((Date.now()-(window.glLastContextSyncAt||0))<pollWait)return;
       if(!window.__glDirectLedgerSelectDenied){
         const {data,error}=await client.from('goldleaf_shop_ledgers').select('updated_at').eq('shop_id',goldleafContext.shop_id).maybeSingle();

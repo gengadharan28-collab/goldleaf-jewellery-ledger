@@ -6667,7 +6667,7 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
   const estDark = Math.max(1, Math.min(15, Math.round(Number(bdPrint?.printDarkness ?? 10) || 10)));
   const estStroke = estDark <= 6 ? '0px' : (estDark <= 10 ? (0.06 + (estDark - 6) * 0.025).toFixed(2) + 'px' : (0.16 + (estDark - 10) * 0.065).toFixed(2) + 'px');
   const estZoomCss = isEstimate && thermalWidth
-    ? ('.gl-pdf-thermal,.pdf-thermal-estimate-80,.pdf-thermal-estimate-58{width:' + (thermalWidth === 58 ? '248px' : '348px') + '!important;max-width:' + (thermalWidth === 58 ? '248px' : '348px') + '!important;padding:0!important;zoom:' + (thermalWidth === 58 ? '0.731' : '0.782') + '!important}'
+    ? ('.gl-pdf-thermal,.pdf-thermal-estimate-80,.pdf-thermal-estimate-58{width:' + (thermalWidth === 58 ? '248px' : '330px') + '!important;max-width:' + (thermalWidth === 58 ? '248px' : '330px') + '!important;padding:0!important;zoom:' + (thermalWidth === 58 ? '0.731' : '0.803') + '!important}'
       + (Math.abs(estFontScale - 1) > 0.01 ? '.pdf-thermal-estimate-80 .pdf-thermal-80,.pdf-thermal-estimate-58 .pdf-thermal-58{font-size:' + (13.5 * estFontScale).toFixed(1) + 'px!important}.thermal-col-lbl,.thermal-col-val{font-size:' + (13 * estFontScale).toFixed(1) + 'px!important}.thermal-col-sub{font-size:' + (11.5 * estFontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom{font-size:' + (14 * estFontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom .thermal-right,.thermal-row .thermal-right,.thermal-item-main .thermal-right{font-size:' + (14.5 * estFontScale).toFixed(1) + 'px!important}' : ''))
     : '';
   // NEVER allow A4/A5 Bill Designer CSS to mutate the Locked 80mm/58mm Option A Estimation layout!
@@ -7062,6 +7062,7 @@ const PDF_DOCUMENT_CSS=`
 .thermal-divider.is-double{width:100%;height:0;font-size:0;line-height:0;border-top:3.5px double #000;margin:5px 0}
 .thermal-item-cols{display:grid;grid-template-columns:1.05fr 0.90fr 1.05fr 1.00fr 1.05fr 0.95fr;gap:2px;width:100%;box-sizing:border-box;margin-top:4px;padding:4px 0;border-top:1.25px dashed #000;border-bottom:1.25px dashed #000}
 .thermal-col{display:flex;flex-direction:column;align-items:flex-start;min-width:0;overflow:visible}
+.thermal-item-cols .thermal-col:last-child{align-items:flex-end;text-align:right}
 .thermal-col-lbl{font-size:13px!important;text-transform:uppercase;line-height:1.25;font-weight:400!important;letter-spacing:-0.55px;white-space:nowrap;color:#000!important}
 .thermal-col-val{font-size:13px!important;line-height:1.25;white-space:nowrap;font-weight:400!important;letter-spacing:-0.55px;color:#000!important}
 .thermal-col-sub{font-size:11.5px!important;line-height:1.15;white-space:nowrap;font-weight:400!important;letter-spacing:-0.55px;color:#000!important}
@@ -7073,7 +7074,7 @@ const PDF_DOCUMENT_CSS=`
 .thermal-item-entry{margin:4px 0;color:#000}
 .thermal-item-main{display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-weight:400;color:#000}
 .thermal-item-meta{font-size:11.5px;font-weight:400;color:#000;margin-top:2px;line-height:1.25}
-.thermal-total-highlight{font-size:13px;font-weight:400;border-top:1.3px solid #000;border-bottom:1.3px solid #000;padding:4px 0;margin:4px 0;color:#000}
+.thermal-total-highlight{font-size:14px;font-weight:400;border-top:1.3px solid #000;border-bottom:1.3px solid #000;padding:4px 0;margin:4px 0;color:#000}
 .thermal-qr{margin:8px 0}
 .thermal-qr img{display:block;margin:0 auto 2px;background:#fff;padding:2px}
 .thermal-qr div{font-size:8.5px;font-weight:bold;color:#000}

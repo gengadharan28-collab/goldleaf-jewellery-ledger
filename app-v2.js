@@ -526,16 +526,42 @@ async function v2CheckCloudForChanges(){
   }
 }
 
-// Supabase Realtime subscription for instant cross-device updates (strictly scoped per shop_id!)
+// Supabase Realtime subscription for instant cross-device updates (<200ms Broadcast + DB sync, strictly scoped per shop_id!)
 window.teardownGoldleafRealtimeSync = function(){
   try {
     if(client && window._glRealtimeChannel && typeof client.removeChannel === 'function'){
       client.removeChannel(window._glRealtimeChannel);
     }
   } catch(_){}
+  try { window._glTabSyncChannel?.close?.(); } catch(_){}
+  window._glTabSyncChannel = null;
   window._glRealtimeChannel = null;
   window.goldleafRealtimeActive = false;
   window.goldleafRealtimeShopId = '';
+};
+window.glApplyIncomingShopRates = function(msg){
+  try {
+    const p = msg && msg.payload ? msg.payload : msg;
+    const activeShop = goldleafContext?.shop_id || '';
+    if(!p || !p.rates || !Number(p.rates.gold22)) return false;
+    if(activeShop && p.shopId && String(p.shopId) !== String(activeShop)) return false; // Strict tenant isolation
+    const incTs = Date.parse(p.updatedAt || p.rates?.updatedAt || p.shopRates?.updatedAt || '') || Date.now();
+    const curTs = Math.max(Date.parse(db.shopRates?.updatedAt || '') || 0, Date.parse(db.rates?.updatedAt || '') || 0);
+    if(incTs < curTs) return false;
+    if(p.shopRates) db.shopRates = Object.assign({}, p.shopRates);
+    db.rates = Object.assign({}, db.rates || {}, p.rates);
+    try { localStorage.setItem('goldleaf-cached-public-rates', JSON.stringify(db.rates)); } catch(_){}
+    try { if(typeof platformWriteShopCache === 'function') platformWriteShopCache(); else localStorage.setItem(dbkey, JSON.stringify(db)); } catch(_){}
+    window.glRefreshLiveRateBar?.();
+    const rf = document.getElementById('rateBookForm');
+    if(rf && !rf.dataset.dirty){
+      ['gold24','gold24Cash','gold22','gold18','gold14','silver','silverBoard','diamond'].forEach(k => {
+        if(rf.elements[k] && Number(db.rates[k]) > 0) rf.elements[k].value = db.rates[k];
+      });
+    }
+    if(typeof v2HasFocusedEdit === 'function' && !v2HasFocusedEdit()) render();
+    return true;
+  } catch(_) { return false; }
 };
 window.setupGoldleafRealtimeSync = function(){
   const shopId = goldleafContext?.shop_id;
@@ -545,30 +571,67 @@ window.setupGoldleafRealtimeSync = function(){
   window.goldleafRealtimeActive = true;
   window.goldleafRealtimeShopId = shopId;
   try {
-    window._glRealtimeChannel = client.channel('public:goldleaf_shop_ledgers:' + shopId)
+    if(typeof BroadcastChannel === 'function'){
+      window._glTabSyncChannel = new BroadcastChannel('goldleaf_shop_sync_' + shopId);
+      window._glTabSyncChannel.onmessage = (ev) => {
+        const d = ev?.data;
+        if(!d || d.shopId !== shopId) return;
+        if(d.event === 'rates_updated') window.glApplyIncomingShopRates(d);
+        else if(d.event === 'ledger_updated') window.v2CheckCloudForChanges?.(true);
+      };
+    }
+  } catch(_){}
+  try {
+    window._glRealtimeChannel = client.channel('public:goldleaf_shop_ledgers:' + shopId, { config: { broadcast: { self: false } } })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'goldleaf_shop_ledgers', filter: 'shop_id=eq.' + shopId }, payload => {
         if(goldleafContext?.shop_id === shopId && !v2CloudBusy && localStorage.getItem(V2_CLOUD_PENDING_KEY) !== '1'){
           window.pullCloud();
         }
       })
-      .on('broadcast', { event: 'theme_or_access_updated' }, () => {
+      .on('broadcast', { event: 'rates_updated' }, msg => {
         if(goldleafContext?.shop_id === shopId){
-          window.v2CheckCloudForChanges(true);
+          const applied = window.glApplyIncomingShopRates(msg);
+          if(applied && typeof say === 'function'){
+            const r = msg?.payload?.rates || msg?.rates || {};
+            if(Number(r.gold22) > 0) say('⚡ Live Board Rate synced: 22K ₹' + Number(r.gold22).toLocaleString('en-IN') + '/g · Silver ₹' + Number(r.silverBoard || r.silver || 0).toLocaleString('en-IN') + '/g');
+          }
+          setTimeout(() => { if(goldleafContext?.shop_id === shopId) window.v2CheckCloudForChanges?.(true); }, 700);
         }
+      })
+      .on('broadcast', { event: 'ledger_updated' }, () => {
+        if(goldleafContext?.shop_id === shopId) window.v2CheckCloudForChanges?.(true);
+      })
+      .on('broadcast', { event: 'theme_or_access_updated' }, () => {
+        if(goldleafContext?.shop_id === shopId) window.v2CheckCloudForChanges?.(true);
       })
       .subscribe();
   } catch(e){ window.goldleafRealtimeActive = false; window.goldleafRealtimeShopId = ''; }
 };
-window.glNotifyShopRealtime = function(){
+window.glBroadcastShopRates = function(shopRates, rates){
+  const shopId = goldleafContext?.shop_id;
+  if(!shopId) return;
+  if(!window._glRealtimeChannel && typeof window.setupGoldleafRealtimeSync === 'function') window.setupGoldleafRealtimeSync();
+  const payload = { shopId, shopRates: Object.assign({}, shopRates || db.shopRates || {}), rates: Object.assign({}, rates || db.rates || {}), updatedAt: (shopRates?.updatedAt || rates?.updatedAt || new Date().toISOString()), at: Date.now() };
+  try { window._glTabSyncChannel?.postMessage?.(Object.assign({ event: 'rates_updated' }, payload)); } catch(_){}
   try {
     if (window._glRealtimeChannel && typeof window._glRealtimeChannel.send === 'function') {
-      window._glRealtimeChannel.send({ type: 'broadcast', event: 'theme_or_access_updated', payload: { at: Date.now() } });
+      window._glRealtimeChannel.send({ type: 'broadcast', event: 'rates_updated', payload });
+    }
+  } catch(_){}
+};
+window.glNotifyShopRealtime = function(){
+  const shopId = goldleafContext?.shop_id || '';
+  try { if(shopId) window._glTabSyncChannel?.postMessage?.({ event: 'ledger_updated', shopId, at: Date.now() }); } catch(_){}
+  try {
+    if (window._glRealtimeChannel && typeof window._glRealtimeChannel.send === 'function') {
+      window._glRealtimeChannel.send({ type: 'broadcast', event: 'ledger_updated', payload: { shopId, at: Date.now() } });
+      window._glRealtimeChannel.send({ type: 'broadcast', event: 'theme_or_access_updated', payload: { shopId, at: Date.now() } });
     }
   } catch(_){}
 };
 window.settingsView=(function(previous){return function(){const html=previous(),end=html.indexOf('</header>');if(end<0)return html;const status=session?'Signed in · '+esc(session.user.email):'Not signed in · data stays on this device';const syncPanel='<section class="panel v2-cloud-guide"><h2>Always sync and merge phone and laptop</h2><p><b>'+status+'</b></p><ol><li>Sign in to the same Goldleaf cloud account with the same email on both devices.</li><li>Phone and laptop records merge automatically on save; the other device refreshes while the app is open.</li><li>Updates are sent immediately when saved. The other active device checks about every 10 seconds; reopen the app to sync when a device was closed.</li></ol><p class="hint">Sync and merge combines records from this device and the cloud. Existing cloud records are kept; no device copy is used to replace the other.</p>'+(session?'':'<button class="primary" type="button" onclick="document.getElementById(\'auth\')?.classList.remove(\'hidden\')">Sign in to cloud</button>')+'</section>';return html.slice(0,end+9)+syncPanel+html.slice(end+9)}})(window.settingsView);
 window.addEventListener('online',()=>{if(session)window.v2CheckCloudForChanges(true)});window.addEventListener('focus',()=>{if(session)window.v2CheckCloudForChanges(true)});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&session)window.v2CheckCloudForChanges(true)});
-window.setInterval(()=>window.v2CheckCloudForChanges(),10000);
+window.setInterval(()=>window.v2CheckCloudForChanges(),5000);
 
 const v2Style=document.createElement('style');v2Style.textContent=`
 .rate-mode-switch{display:flex;gap:8px;margin:4px 0 7px}.rate-mode-switch button{flex:1;background:var(--mint);font-weight:700}.rate-mode-switch button.active{background:var(--green);border-color:var(--green);color:#fff}.v2-erp-card{border-top:3px solid var(--gold)!important}.v2-section-head{display:flex;align-items:center;gap:8px;margin:0 0 8px}.v2-section-head>span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#e6dbc7;color:#5b4b34;font-size:10px;font-weight:800}.v2-section-head h2{margin:0!important;flex:1}.v2-section-head>b{color:var(--muted);font-size:9px;letter-spacing:.8px}.v2-applied-rate{align-self:end;padding:5px 7px;border:1px solid var(--line);border-radius:8px;background:#f5f3ed}.v2-applied-rate span{font-size:12px;font-weight:700;color:var(--green)}.v2-method select,.v2-reference input{height:31px;min-height:31px;padding:3px 6px;font-size:12px}.v2-bill-totals .v2-balance{background:#174e3b;border:2px solid #c6a269;color:#fff}.v2-bill-totals .v2-balance span,.v2-bill-totals .v2-balance b{color:#fff}.v2-bill-totals .v2-balance b{font-size:18px;font-weight:850}.v2-rate-note{margin:5px 0 0;font-size:10px}.v2-history-card{margin-top:9px}.v2-ledger-actions{display:flex;gap:8px;justify-content:flex-end}.v2-ledger-panel .filters{margin-bottom:14px}.v2-ledger-title{margin-bottom:8px}.v2-ledger-title h2{margin:0}.v2-ledger-stats{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0}.v2-ledger-report{color:var(--ink)}.v2-ledger-report-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin:12px 0}.v2-ledger-report-head h2{margin:0}.v2-ledger-report-head p{margin:3px 0;color:var(--muted)}.v2-ledger-report .table{overflow:auto}.v2-ledger-report table{min-width:1450px}.v2-ledger-closing{text-align:right;padding:12px 3px;font-size:17px;font-weight:750}.v2-party-balance-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}.v2-party-gold-card,.v2-party-amount-card{display:flex;flex-direction:column;gap:8px;padding:16px 18px;border-radius:14px;box-shadow:0 6px 18px #172b2412}.v2-party-gold-card{background:#124532;border:2px solid #c4a166;color:#fff}.v2-party-amount-card{background:#fff2cf;border:2px solid #cfaa5d;color:#3b2b13}.v2-party-gold-card span,.v2-party-amount-card span{font-size:12px;font-weight:700;letter-spacing:.3px}.v2-party-gold-card b,.v2-party-amount-card b{font-size:24px;font-weight:850}.v2-party-closing{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.v2-party-closing span{padding:10px 12px;border-radius:10px;background:#f3f0e7}.v2-party-closing span:first-child{background:#124532;color:#fff}.v2-party-closing span b{display:block;margin-top:4px;font-size:16px}.v2-hallmark-total{border:1px solid var(--gold);border-radius:10px;padding:9px;background:var(--cream)}.v2-hallmark-total b{display:block;font-size:17px;color:var(--green)}.v2-hallmark-total small{display:block;margin-top:4px;color:var(--muted)}.v2-cloud-guide{border-left:4px solid var(--gold)}.v2-cloud-guide ol{line-height:1.8;padding-left:22px}.v2-cloud-guide button{min-height:38px}.v2-cloud-actions{display:flex;flex-wrap:wrap;gap:8px}.v2-cloud-actions button{flex:1 1 190px}.v2-payment-panel .v2-panel-head{display:flex;justify-content:space-between;align-items:center}.v2-payment-panel .v2-panel-head h2{margin:0 0 12px}.v2-ledger-stats .card{min-height:75px}.v2-ledger-stats .card b{font-size:16px;overflow-wrap:anywhere}
@@ -765,19 +828,22 @@ window.saveRateBook=async function(event){
     if(!live){try{localStorage.setItem('goldleaf-cached-public-rates',JSON.stringify(rates));}catch{}}
     db.rateHistory.unshift({id:crypto.randomUUID(),date:rates.entryDate,time:istDateTime(new Date()).time,slot:rates.entrySlot,createdAt:rates.updatedAt,rates:Object.assign({},rates)});
     db.rateHistory=db.rateHistory.slice(0,100);
+    window.glRefreshLiveRateBar?.();
+    window.glBroadcastShopRates?.(db.shopRates, db.rates);
     await save();
     if(window.v2PushPromise)await window.v2PushPromise;
     else if(typeof pushCloud==='function')await pushCloud();
+    window.glBroadcastShopRates?.(db.shopRates, db.rates);
     render();
     if(window.v2LastSyncError)say('Saved on this device, but cloud sync failed: '+window.v2LastSyncError);
-    else say(live?'✓ Manual shop rate override saved & synced to cloud.':'✓ Shop manual rates saved & synced to cloud.');
+    else say(live?'✓ Manual shop rate override saved & synced instantly to all devices.':'✓ Shop manual rates saved & synced instantly to all devices.');
     return;
   }
   let existingMeta=db.sharedRates&&db.sharedRates._shopModulePrefs?{_shopModulePrefs:db.sharedRates._shopModulePrefs}:{};
   try{if(!existingMeta._shopModulePrefs){const curSr=await client.rpc('goldleaf_get_shared_rates');if(curSr?.data?._shopModulePrefs)existingMeta={_shopModulePrefs:curSr.data._shopModulePrefs};}}catch{}
   const fullShared=Object.assign({},existingMeta,rates);
   const {error}=await client.rpc('goldleaf_admin_set_shared_rates',{p_rates:fullShared});if(error)return say('Could not update shared rates: '+error.message);
-  db.sharedRates=Object.assign({},fullShared);db.rates=rates;db.rateHistory.unshift({id:crypto.randomUUID(),date:rates.entryDate,time:istDateTime(new Date()).time,slot:rates.entrySlot,createdAt:rates.updatedAt,rates:Object.assign({},rates)});db.rateHistory=db.rateHistory.slice(0,100);localStorage.setItem(dbkey,JSON.stringify(db));try{localStorage.setItem('goldleaf-cached-public-rates',JSON.stringify(fullShared));}catch{}await pushCloud();render();say('Shared rates (including Cash Rate) updated for all enabled shops.');
+  db.sharedRates=Object.assign({},fullShared);db.rates=rates;db.rateHistory.unshift({id:crypto.randomUUID(),date:rates.entryDate,time:istDateTime(new Date()).time,slot:rates.entrySlot,createdAt:rates.updatedAt,rates:Object.assign({},rates)});db.rateHistory=db.rateHistory.slice(0,100);localStorage.setItem(dbkey,JSON.stringify(db));try{localStorage.setItem('goldleaf-cached-public-rates',JSON.stringify(fullShared));}catch{}window.glRefreshLiveRateBar?.();try{window._glGlobalEntChannel?.send?.({type:'broadcast',event:'shared_rates_updated',payload:{sharedRates:fullShared,updatedAt:fullShared.updatedAt,at:Date.now()}});}catch{}await pushCloud();render();say('Shared rates (including Cash Rate) updated instantly for all enabled shops.');
 };
 const glPrevFocusedEdit=window.v2HasFocusedEdit;
 window.v2HasFocusedEdit=function(){

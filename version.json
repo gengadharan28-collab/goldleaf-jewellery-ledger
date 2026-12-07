@@ -1,5 +1,5 @@
 {
-  "version": "2.38.94",
+  "version": "2.38.95",
   "releaseDate": "07 Dec 2026",
-  "notes": "True 100% Full-72mm (576-Dot) Edge-to-Edge Option A Print Across USB, Bluetooth, LAN/Wi-Fi & Browser (Zero Left/Right Gap), Prominent Single-Tag Size Picker, and Clean No-Screenshot Step-by-Step PDF Guide"
+  "notes": "1:1 Modal View Font Stroke & Flush Left/Right Alignment on 80mm Print (Zero GDI Distortion, Symmetric Paper Margins, Right-Aligned MC) + Instant <200ms Cross-Platform Realtime Board Rate Sync"
 }

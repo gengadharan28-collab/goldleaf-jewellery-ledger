@@ -240,10 +240,10 @@ public static class GoldleafRawPrinter {
 }
 
 public static class GoldleafDriverPrinter {
-  public static Bitmap ToSharpMonochrome(Image source, int targetW = 576) {
-    // 1:1 full 72.0mm native 203-DPI print head mapping (576 dots = full 72mm @ 203 DPI; 384 dots = full 48mm for 58mm).
-    // When source is already exact targetW, copy 1:1 with NearestNeighbor (zero resampling blur).
-    // Balanced threshold (170) keeps every letter & double-line divider razor-sharp without ink bloating.
+  public static Bitmap ToSharpMonochrome(Image source, int targetW = 560) {
+    // Exact 1:1 native 203-DPI print head mapping (560 dots = 70.0mm centered symmetrically in 576-dot 72mm head; 384 dots = 48.0mm for 58mm).
+    // When source is already exact targetW, copy 1:1 with NearestNeighbor (zero resampling distortion).
+    // Balanced threshold (160) keeps Modal View Consolas 400 strokes razor-sharp without ink bloating.
     bool sameW = (source.Width == targetW);
     int targetH = sameW ? source.Height : Math.Max(1, (int)Math.Ceiling(source.Height * (targetW / (double)Math.Max(1, source.Width))));
     Bitmap bitmap=new Bitmap(targetW,targetH,PixelFormat.Format24bppRgb);
@@ -296,13 +296,13 @@ public static class GoldleafDriverPrinter {
   public static void PrintPng(string printer, byte[] png) {
     using(var ms=new MemoryStream(png))
     using(var source=Image.FromStream(ms))
-    using(var image=ToSharpMonochrome(source, 576))
+    using(var image=ToSharpMonochrome(source, 560))
     using(var doc=new PrintDocument()) {
       doc.PrinterSettings.PrinterName=printer;
       if(!doc.PrinterSettings.IsValid) throw new InvalidOperationException("Printer not available: "+printer);
       doc.PrintController=new StandardPrintController();
-      const int paperWidth=283; // Full 72.0 mm (576 dots @ 203 DPI, HardMarginX=0)
-      const int maxImageWidth=283; // Full 72.0 mm edge-to-edge (ZERO artificial left/right gap!)
+      const int paperWidth=283; // 72.0 mm (576 dots @ 203 DPI, HardMarginX=0)
+      const int maxImageWidth=276; // 70.0 mm (560 dots @ 203 DPI -> exact 1:1 pixel ratio, symmetric left & right margins on 80mm roll!)
       int desiredHeight=Math.Max(1,(int)Math.Ceiling(image.Height*(maxImageWidth/(double)Math.Max(1,image.Width))));
       PaperSize paper=ResolveFull72Paper(doc.PrinterSettings, desiredHeight);
       if(paper==null) throw new InvalidOperationException("Citizen 80(72) form is unavailable");
@@ -313,7 +313,8 @@ public static class GoldleafDriverPrinter {
       doc.DefaultPageSettings.PaperSize=paper;
       doc.DefaultPageSettings.Margins=new Margins(0,0,0,0);
       doc.OriginAtMargins=false;
-      int left=Math.Max(0,(paperWidth-imageWidth)/2);
+      // Citizen CT-D150 head sits ~1.5mm left of 80mm paper center -> shift right by 7 hundredths (1.8mm) so Left == Right margin on physical 80mm paper!
+      int left=Math.Max(0,paperWidth-imageWidth);
       doc.PrintPage+=(sender,e)=>{
         e.Graphics.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
         e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.None;
@@ -328,15 +329,15 @@ public static class GoldleafDriverPrinter {
     try {
       using(var ms=new MemoryStream(png))
       using(var source=Image.FromStream(ms))
-      using(var image=ToSharpMonochrome(source, 576))
+      using(var image=ToSharpMonochrome(source, 560))
       using(var doc=new PrintDocument()) {
         doc.PrinterSettings.PrinterName=driverPrinter;
         if(!doc.PrinterSettings.IsValid) throw new InvalidOperationException("Citizen driver not available: "+driverPrinter);
         doc.PrinterSettings.PrintToFile=true;
         doc.PrinterSettings.PrintFileName=tmpFile;
         doc.PrintController=new StandardPrintController();
-        const int paperWidth=283; // Full 72.0 mm (576 dots @ 203 DPI, HardMarginX=0)
-        const int maxImageWidth=283; // Full 72.0 mm edge-to-edge (ZERO artificial left/right gap!)
+        const int paperWidth=283; // 72.0 mm (576 dots @ 203 DPI, HardMarginX=0)
+        const int maxImageWidth=276; // 70.0 mm (560 dots -> symmetric margins on 80mm roll!)
         int desiredHeight=Math.Max(1,(int)Math.Ceiling(image.Height*(maxImageWidth/(double)Math.Max(1,image.Width))));
         PaperSize paper=ResolveFull72Paper(doc.PrinterSettings, desiredHeight);
         if(paper==null) throw new InvalidOperationException("Citizen 80(72) form is unavailable");
@@ -347,7 +348,7 @@ public static class GoldleafDriverPrinter {
         doc.DefaultPageSettings.PaperSize=paper;
         doc.DefaultPageSettings.Margins=new Margins(0,0,0,0);
         doc.OriginAtMargins=false;
-        int left=Math.Max(0,(paperWidth-imageWidth)/2);
+        int left=Math.Max(0,paperWidth-imageWidth);
         doc.PrintPage+=(sender,e)=>{
           e.Graphics.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
           e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.None;
@@ -453,11 +454,12 @@ public static class GoldleafLanPrinter {
     }
   }
 
-  public static byte[] BuildEscPosRaster(byte[] png, int widthMm = 80) {
-    // Full 100% printhead width 24-dot double-density bit-image (ESC * 33): 576 dots = full 72.0mm (80mm) / 384 dots = full 48.0mm (58mm)
-    int headDots = widthMm == 58 ? 384 : 576;   // Full 48.0mm or 72.0mm @ 203 DPI
-    int drawDots = headDots;                    // Zero artificial left/right padding gap!
-    int leftPad = 0;
+  public static byte[] BuildEscPosRaster(byte[] png, int widthMm = 80, bool isCitizenOffset = false) {
+    // Exact 1:1 native 203-DPI bit-image (ESC * 33) — ZERO Windows GDI resampling distortion!
+    // 560 dots (70.0mm) inside 576-dot head: Citizen offset shifts +16 dots right (cols 16..575) to match physical 80mm paper center; universal centers (+8 dots left/right)!
+    int headDots = widthMm == 58 ? 384 : 576;
+    int drawDots = widthMm == 58 ? 384 : 560;
+    int leftPad = widthMm == 58 ? 0 : (isCitizenOffset ? (headDots - drawDots) : ((headDots - drawDots) / 2));
 
     using (var ms = new MemoryStream(png))
     using (var source = Image.FromStream(ms))
@@ -577,7 +579,7 @@ public static class GoldleafExactReceiptPrinter {
   public static void PrintPng(string printer, byte[] png, int widthMm = 80) {
     const double dipPerMm=96.0/25.4;
     double rollWidthMm = widthMm == 58 ? 48.0 : 72.0;
-    double imgWidthMm = rollWidthMm; // Full 72.0mm (80mm) / 48.0mm (58mm) edge-to-edge, zero artificial left/right gap!
+    double imgWidthMm = widthMm == 58 ? 48.0 : 70.0; // Exact 1:1 70.0mm (560 dots) symmetrically centered inside 72mm head!
     double paperWidth=rollWidthMm*dipPerMm;
     double imageWidth=imgWidthMm*dipPerMm;
     BitmapImage bitmap=new BitmapImage();
@@ -652,7 +654,7 @@ public static class GoldleafExactReceiptPrinter {
 }
 "@ -ReferencedAssemblies $xpsRefs
 
-$script:HelperVersion = '2.38.94'
+$script:HelperVersion = '2.38.95'
 
 # Direct Hardware Windows Fingerprint Sensor Bridge (winbio.dll — WinBioIdentify + Foreground Focus Pill)
 # Windows Biometric Framework (WbioSrvc) only delivers fingerprint frames to the process that owns the foreground window.
@@ -1463,27 +1465,12 @@ function Print-Receipt($Payload){
         offline=$false; jobCount=0; warning=''
       }
     }
-    if ((-not $isLabel) -and ($widthMm -ne 58) -and ($driverProfile -ne 'universal-thermal')) {
-      $citDrv = @([System.Drawing.Printing.PrinterSettings]::InstalledPrinters) | Where-Object { $_ -match 'CITIZEN|CT-D150' } | Select-Object -First 1
-      if ($citDrv -and (Test-CitizenForm $citDrv)) {
-        try {
-          $prnBytes = [GoldleafDriverPrinter]::RenderCitizenDriverBytes($citDrv, $raw)
-          if ($prnBytes -and $prnBytes.Length -gt 64) {
-            [GoldleafLanPrinter]::SendRaw($targetIp, $targetPort, $prnBytes)
-            $usedCitizenDriver = $true
-            $sentLen = $prnBytes.Length
-            $lanMode = "Citizen Driver PRN -> Direct LAN (${targetIp}:${targetPort})"
-          }
-        } catch {
-          $driverErr = $_.Exception.Message
-        }
-      }
-    }
-    if (-not $usedCitizenDriver) {
-      $escBytes = [GoldleafLanPrinter]::BuildEscPosRaster($raw, $widthMm)
-      [GoldleafLanPrinter]::SendRaw($targetIp, $targetPort, $escBytes)
-      $sentLen = $escBytes.Length
-    }
+    # Use pure 1:1 native ESC * 33 203-DPI raster on LAN/Wi-Fi TCP 9100 (ZERO Windows GDI 576->574 NearestNeighbor letter distortion & exact Left==Right paper centering!)
+    $isCitizenLan = ($printer -match 'CITIZEN|CT-D150') -or ($driverProfile -match 'citizen')
+    $escBytes = [GoldleafLanPrinter]::BuildEscPosRaster($raw, $widthMm, $isCitizenLan)
+    [GoldleafLanPrinter]::SendRaw($targetIp, $targetPort, $escBytes)
+    $sentLen = $escBytes.Length
+    $lanMode = if ($isCitizenLan) { "Direct LAN 1:1 Native 560-Dot Centered (${targetIp}:${targetPort})" } else { "Direct LAN 1:1 ESC*33 (${targetIp}:${targetPort})" }
     try {
       $logDir = Join-Path $env:LOCALAPPDATA 'Goldleaf'
       if (Test-Path $logDir) {

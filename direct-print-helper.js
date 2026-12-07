@@ -272,7 +272,8 @@
     const w = canvas.width, h = canvas.height;
     const image = context.getImageData(0, 0, w, h);
     const pixels = image.data;
-    const thresh = darknessToThreshold(darkness, 185);
+    // Crisp 148 threshold at default darkness 10 preserves exact Modal View Consolas 400 stroke weight without thickening/bloating letters!
+    const thresh = darknessToThreshold(darkness, 148);
     for (let i = 0; i < pixels.length; i += 4) {
       const luminance = (299 * pixels[i] + 587 * pixels[i + 1] + 114 * pixels[i + 2]) / 1000;
       const val = luminance < thresh ? 0 : 255;
@@ -293,14 +294,15 @@
     const effTemplate = sharpEstimate ? (is58 ? 'thermal-estimate-58' : 'thermal-estimate-80') : template;
     const cfg = sharpEstimate ? Object.assign({}, rawCfg, { estimateTemplate: effTemplate }) : rawCfg;
     const billDark = Math.max(1, Math.min(15, Math.round(Number(cfg?.billDesign?.printDarkness ?? 10) || 10)));
-    // Locked Option A Estimation ALWAYS renders at 100% native Citizen CT-D150 sizes (348px -> 544 dots, zero shrinking!)
+    // Locked Option A Estimation ALWAYS renders at exact Modal View 1:1 proportions (330px inner width -> 560 dots = 70.0mm centered symmetrically in 576-dot head!)
     const fontScale = sharpEstimate ? 1 : (Math.max(75, Math.min(125, Number(cfg?.billDesign?.fontScale) || 100)) / 100);
-    const thermalStrokePx = billDark <= 6 ? '0px' : (billDark <= 10 ? (0.06 + (billDark - 6) * 0.025).toFixed(2) + 'px' : (0.16 + (billDark - 10) * 0.065).toFixed(2) + 'px');
+    // Zero artificial text-stroke bloat at default darkness (1..10) so printed Consolas strokes match Modal View 1:1!
+    const thermalStrokePx = billDark <= 10 ? '0px' : ((billDark - 10) * 0.08).toFixed(2) + 'px';
     const thermalExtraWt = billDark >= 13 ? 'font-weight:600!important;' : '';
-    // Exact native 203-DPI print-head full dot width: 576 dots (full 72.0mm on 80mm roll) / 384 dots (full 48.0mm on 58mm roll).
-    // Option A Estimates render at exact 348px Modal View geometry scaled directly by html2canvas to full 576 dots -> ZERO left/right software gap & ZERO column overlap!
-    const targetDots = is58 ? 384 : 576;
-    const cssW = sharpEstimate ? (is58 ? 248 : 348) : (is58 ? 192 : 288);
+    // Exact 1:1 203-DPI print-head dot width: 560 dots (70.0mm symmetrically centered inside 576-dot 72mm head) / 384 dots (48.0mm on 58mm roll).
+    // Modal View inner text width is 329px (348px - 2*9.45px padding); cssW=330px matches Modal View font-size-to-width ratio 1:1!
+    const targetDots = is58 ? 384 : 560;
+    const cssW = sharpEstimate ? (is58 ? 248 : 330) : (is58 ? 192 : 280);
     const renderScale = targetDots / cssW;
     const frame = document.createElement('iframe');
     frame.setAttribute('aria-hidden', 'true');
