@@ -61,7 +61,9 @@ function erpSyncToolbarTheme(){
 window.erpSyncUpdatePill=function(){
   const pill=document.getElementById('erpUpdatePill');
   if(pill){
-    const isPending=typeof window.glIsUpdatePending==='function'?window.glIsUpdatePending():false;
+    const isPending=typeof window.glShouldShowUpdatePill==='function'
+      ? window.glShouldShowUpdatePill()
+      : (typeof window.glIsUpdatePending==='function'?window.glIsUpdatePending():false);
     pill.classList.toggle('hidden',!isPending);
     pill.style.setProperty('display',isPending?'inline-flex':'none','important');
   }
@@ -112,8 +114,10 @@ function erpBuildShell(){
   if(!rateSpans.length)rateSpans.push(mkRateSpan('22K',g22,'gold22'),mkRateSpan('SILVER',slv,'silverBoard'));
   const rateChipHtml=ready?'<div role="group" class="erp-rate-chip" aria-label="Board rates · '+(admin?'shared rates':'click Gold or Silver to edit')+'"'+(admin?' onclick="platformOpen(\'Shared rates\')"':' onclick="glOpenQuickRateModal(\'gold22\')"')+'>'+rateSpans.join('')+'<small>₹/g</small></div>':'';
   const shortcuts=ready?(admin?[["Shops & access",'people'],['Users & seats','plans'],['Payments','payment'],['Shared rates','rates'],['Platform reports','estimate']]:[['Register','people'],['Sales Entry','sale'],...(workspaceMode==='retail'?[['Estimation / Quotation','estimate'],['Products','plans'],['Stock & Tagging','tagging'],['Chit','chit'],['Accounts','ledger']]:[['Payments','payment'],['Ledger','ledger']]),['Settings','settings']]):[];
-  const updatePending=typeof window.glIsUpdatePending==='function'?window.glIsUpdatePending():false;
-  const updateBtnHtml='<button id="erpUpdatePill" type="button" class="erp-update-pill'+(updatePending?'':' hidden')+'" style="'+(updatePending?'display:inline-flex!important':'display:none!important')+'" onclick="glApplyUpdate()" title="1-Click Direct Update · Applies latest Goldleaf version immediately" aria-label="Direct Update">⚡ <span class="erp-update-pill-text">Update</span></button>';
+  const updatePending=typeof window.glShouldShowUpdatePill==='function'
+    ? window.glShouldShowUpdatePill()
+    : (typeof window.glIsUpdatePending==='function'?window.glIsUpdatePending():false);
+  const updateBtnHtml='<button id="erpUpdatePill" type="button" class="erp-update-pill'+(updatePending?'':' hidden')+'" style="'+(updatePending?'display:inline-flex!important':'display:none!important')+'" onclick="glShowUpdatePrompt(\'waiting\')" title="New Update Available · Choose Update Now or Update Later" aria-label="Update Available">⚡ <span class="erp-update-pill-text">Update</span></button>';
   const navExpanded=isMob?document.body.classList.contains('erp-mobile-nav-open'):!document.body.classList.contains('erp-sidebar-collapsed');
   const humanSvg='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>';
   const nextBarHtml='<div class="erp-bar-left"><button id="erpSidebarToggle" type="button" class="erp-icon-button erp-sidebar-toggle" aria-label="Toggle menu" title="Toggle menu" aria-expanded="'+navExpanded+'" onclick="erpToggleSidebar()">'+erpIcon('menu')+'</button><button type="button" class="erp-page-tab" onclick="'+(admin?"platformOpen('Dashboard')":"go('Dashboard')")+'">'+erpIcon('home')+'<span>'+esc(title)+'</span></button><nav class="erp-shortcuts" aria-label="Quick navigation">'+shortcuts.map(([label,icon])=>'<button type="button" class="erp-icon-button" aria-label="'+esc(label)+'" title="'+esc(label)+'" onclick="'+(admin?'platformOpen(\''+label+'\')':(['Estimation / Quotation','Products','Stock & Tagging','Tagging','Chit'].includes(label)?'rcOpenStandalone(\''+label+'\')':'go(\''+label+'\')'))+'">'+erpIcon(icon)+'</button>').join('')+'</nav></div><div class="erp-bar-right">'+rateChipHtml+updateBtnHtml+(ready&&!(typeof isAppInstalled==='function'&&isAppInstalled())?'<button type="button" class="erp-icon-button erp-install-shortcut" onclick="installApp()" title="Install Desktop App" aria-label="Install Desktop App">'+erpIcon('install')+'</button>':'')+(session?'<button id="glProfileMenuBtn" type="button" class="erp-user-badge" style="cursor:pointer" aria-label="User Profile Menu" title="My Profile · Lock · Theme · Sign out" onclick="event.stopPropagation();glToggleProfileMenu()">'+humanSvg+'</button>':'')+'</div>';

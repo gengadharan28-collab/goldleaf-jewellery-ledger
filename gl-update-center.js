@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.04';
-  const CURRENT_BUILD = 'goldleaf-shell-v2655';
+  const CURRENT_VERSION = '2.39.05';
+  const CURRENT_BUILD = 'goldleaf-shell-v2656';
   const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.39.04',
+      version: '2.39.05',
       date: '07 Dec 2026',
       tag: 'Current',
+      category: 'Manual Update Control & Zero Auto-Update on Screen Refresh',
+      title: 'Prevented Automatic Updates on Screen Refresh + Added Update Now / Update Later Prompt That Hides Top-Bar Indicator on Defer',
+      notes: [
+        'Locked the Service Worker to strict cache-first waiting mode so hitting browser Refresh (F5 / Reload) keeps users cleanly on their active version without silently pulling or activating newer releases.',
+        'Changed the top-bar Update pill and Update Center install button to always open the Update Now / Update Later dialog instead of updating on a single click; selecting Update Later stays on the current version and hides the top-bar Update indicator across reloads.'
+      ]
+    },
+    {
+      version: '2.39.04',
+      date: '07 Dec 2026',
+      tag: 'Previous',
       category: 'Tag Label Alignment Fix & Quotation Return Card Layout Polish',
       title: 'Fixed Product Name Left-Alignment Under QR/Barcode on Portrait/Multi-Column Tags & Fixed Quotation Return Drawer Card Overlap',
       notes: [
@@ -1342,8 +1353,30 @@
     return false;
   }
 
+  function getPendingTargetVersion() {
+    return String(updateState.remoteRelease?.version || '').trim();
+  }
+
+  window.glIsUpdateDeferred = function (remote) {
+    try {
+      const deferredVer = String(localStorage.getItem('gl_deferred_update_version') || '').trim();
+      if (!deferredVer) return false;
+      const targetVer = String((remote || updateState.remoteRelease)?.version || '').trim();
+      if (targetVer) return deferredVer === targetVer;
+      return deferredVer === '__pending__' || compareVersions(deferredVer, CURRENT_VERSION) >= 0;
+    } catch (_) {
+      return false;
+    }
+  };
+
   window.glIsUpdatePending = function () {
-    return !!isRemoteNewer(updateState.remoteRelease);
+    if (isRemoteNewer(updateState.remoteRelease)) return true;
+    if (!updateState.remoteRelease && hasPendingServiceWorker()) return true;
+    return false;
+  };
+
+  window.glShouldShowUpdatePill = function () {
+    return window.glIsUpdatePending() && !window.glIsUpdateDeferred(updateState.remoteRelease);
   };
 
   function getActiveReleaseBannerData() {
@@ -1406,10 +1439,15 @@
   };
 
   window.glDismissUpdate = function () {
-    try { localStorage.setItem('gl_update_snooze', String(Date.now())); } catch (_) {}
+    try {
+      const deferVer = getPendingTargetVersion() || '__pending__';
+      localStorage.setItem('gl_deferred_update_version', deferVer);
+      localStorage.setItem('gl_update_snooze', String(Date.now()));
+    } catch (_) {}
     window.glCloseUpdatePrompt();
-    if (typeof window.glUpdatePillVisibility === 'function') window.glUpdatePillVisibility(window.glIsUpdatePending());
-    if (typeof window.say === 'function') window.say('Update postponed · Tap "Update" in the top bar anytime.');
+    if (typeof window.glUpdatePillVisibility === 'function') window.glUpdatePillVisibility(false);
+    if (typeof window.erpSyncUpdatePill === 'function') window.erpSyncUpdatePill();
+    if (typeof window.say === 'function') window.say('Update Later selected · Staying on v' + CURRENT_VERSION + '.');
   };
 
   window.glShowUpdatePrompt = function (reason = 'loaded') {
@@ -1449,7 +1487,7 @@
       + '</div>'
       + (shortHighlights ? '<div style="display:grid;gap:4px;margin-bottom:11px;padding:0 2px">' + shortHighlights + '</div>' : '')
       + '<div class="gl-update-modal-actions" style="display:grid;grid-template-columns:1fr 1.35fr;gap:8px;align-items:center">'
-      + '<button type="button" class="gl-update-not-now-btn" onclick="glDismissUpdate()" style="min-height:36px;height:36px;padding:0 12px;font-size:12px;font-weight:650;border-radius:9px;border:1px solid var(--line,#cbd5e1);background:#f8fafc;color:var(--ink,#334155);cursor:pointer">Later</button>'
+      + '<button type="button" class="gl-update-not-now-btn" onclick="glDismissUpdate()" style="min-height:36px;height:36px;padding:0 12px;font-size:12px;font-weight:650;border-radius:9px;border:1px solid var(--line,#cbd5e1);background:#f8fafc;color:var(--ink,#334155);cursor:pointer">Update Later</button>'
       + '<button type="button" class="primary gl-update-now-btn" onclick="glApplyUpdate()" style="min-height:36px;height:36px;padding:0 14px;font-size:12.2px;font-weight:750;border-radius:9px;background:linear-gradient(135deg,#059669,#047857);border:1px solid #059669;color:#fff;cursor:pointer;box-shadow:0 3px 10px rgba(5,150,105,0.28)">⚡ Update Now</button>'
       + '</div>'
       + '<div style="text-align:center;margin-top:7px">'
@@ -1459,13 +1497,14 @@
       + '</section>'
       + '</div>';
     document.body.insertAdjacentHTML('beforeend', html);
-    if (typeof window.glUpdatePillVisibility === 'function') window.glUpdatePillVisibility(true);
+    if (typeof window.erpSyncUpdatePill === 'function') window.erpSyncUpdatePill();
   };
 
   window.glApplyUpdate = async function () {
     const targetVer = updateState.remoteRelease?.version || CURRENT_VERSION;
     try {
       localStorage.setItem('gl_last_promoted_version', targetVer);
+      localStorage.removeItem('gl_deferred_update_version');
       localStorage.removeItem('gl_update_snooze');
       sessionStorage.setItem('gl_update_success_banner', targetVer);
     } catch (_) {}
@@ -1504,6 +1543,7 @@
   };
 
   window.glForceHardRefresh = async function () {
+    try { localStorage.removeItem('gl_deferred_update_version'); } catch (_) {}
     showApplyingOverlay('Refreshing Goldleaf ERP…', 'Clearing cached files and loading the latest build.');
     try {
       await Promise.race([
@@ -1584,11 +1624,12 @@
         if (isRemoteNewer(data)) {
           window.glUpdateAvailable = true;
           updateState.status = 'update-available';
-          try { window.dispatchEvent(new CustomEvent('gl:update-detected', { detail: { version: data.version || '' } })); } catch (_) {}
+          // Do not dispatch gl:update-detected prewarm automatically so active shell stays pinned until Update Now.
         } else {
           window.glUpdateAvailable = false;
           window.glPendingWorker = null;
           updateState.status = 'up-to-date';
+          try { localStorage.removeItem('gl_deferred_update_version'); } catch (_) {}
         }
       } else {
         window.glUpdateAvailable = false;
@@ -1677,7 +1718,7 @@
       + '<p class="muted" style="margin:0">Build <code>' + esc(CURRENT_BUILD) + '</code> · Released ' + esc(CURRENT_DATE) + ' · Angular <code>v' + esc(window.glAngularVersion || '22.3') + '</code> · SW: ' + esc(updateState.swState) + '</p>'
       + '</div>'
       + '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">'
-      + (updateReady ? '<button type="button" class="primary" onclick="glApplyUpdate()">⚡ Install Update Now (v' + esc(updateState.remoteRelease?.version || CURRENT_VERSION) + ')</button>' : '')
+      + (updateReady ? '<button type="button" class="primary" onclick="glShowUpdatePrompt(\'waiting\')">⚡ Install Update Now (v' + esc(updateState.remoteRelease?.version || CURRENT_VERSION) + ')</button>' : '')
       + '<button type="button" class="' + (updateReady ? '' : 'primary') + '" onclick="glCheckForUpdate(true)" ' + (updateState.status === 'checking' ? 'disabled' : '') + '>' + (updateState.status === 'checking' ? 'Checking…' : '↻ Check for Updates') + '</button>'
       + '<button type="button" onclick="glForceHardRefresh()" title="Clears cached shell files and reloads fresh from server">⚡ Force Refresh App</button>'
       + '<button type="button" onclick="glDownloadApkUpdate()" title="Download Latest Secure Android APK (v' + esc(updateState.remoteRelease?.apkVersion || '2.38.33') + ' · Build ' + esc(updateState.remoteRelease?.apkVersionCode || 6) + ')" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#0f3d28,#196846);color:#fdf2d0;border:1.5px solid #d4af37;font-weight:800">📲 Latest Android APK (v' + esc(updateState.remoteRelease?.apkVersionCode || 6) + ')</button>'

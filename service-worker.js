@@ -1,4 +1,4 @@
-const CACHE = 'goldleaf-shell-v2655';
+const CACHE = 'goldleaf-shell-v2656';
 const CORE_SHELL = [
   './',
   './index.html',
@@ -18,7 +18,7 @@ const CORE_SHELL = [
   './admin-panel.js?v=2.38.95&cloudfix=9&loanaccess=6&customerapp=3',
   './pdf-templates-v21281.js?v=2.39.04&mono=51&notable=1&dark=2&sharedlayout=4&download=1&voucherLayer=1',
   './direct-print-helper.js?v=2.39.04&crisp=39&native560=3',
-  './erp-ui.js?v=2.38.95&clean=10&tamil=5&hodash=1&ratebar=2',
+  './erp-ui.js?v=2.39.05&clean=10&tamil=5&hodash=1&ratebar=2',
   './retail-sales.js?v=2.39.02&termsfilter=1&srfull=5&customersearch=1&cashchange=1',
   './retail-purchases.js?v=2.38.84&rcmhistory=1&payment=38',
   './retail-estimate-chit.js?v=2.39.04&chitfull=1&srfull=5&qret=3&digitalterms=1&customersearch=1&quoteround=1&cashchange=1&oldlabel=1&sharedlayout=3&sizematrix=3',
@@ -32,7 +32,7 @@ const CORE_SHELL = [
   './retail-jewel-loan.js?v=2.38.12&loanfix=5',
   './gl-datatable-drill.js?v=2.25.0',
   './gl-ui-theme-studio.js?v=2.38.97',
-  './gl-update-center.js?v=2.39.04',
+  './gl-update-center.js?v=2.39.05',
   './gl-voice-call.js?v=2.38.48',
   './qr-scanner.js?v=2.38.60&turbo=3',
   './vendor/zxing-wasm/zxing-reader.iife.js?v=2.2.1',
@@ -50,11 +50,23 @@ self.addEventListener('install', event => {
       const cache = await caches.open(CACHE);
       await Promise.allSettled(
         CORE_SHELL.map(url =>
-          fetch(url, { cache: 'no-cache' }).then(res => (res.ok ? cache.put(url, res) : null))
+          fetch(url, { cache: 'no-cache' }).then(res => {
+            if (!res.ok) return null;
+            if (url === './' || url === './index.html') {
+              return Promise.all([
+                cache.put('./', res.clone()),
+                cache.put('./index.html', res)
+              ]);
+            }
+            return cache.put(url, res);
+          })
         )
       );
     } catch (_) {}
-    await self.skipWaiting();
+    // Only auto-activate on initial install; never skipWaiting over an active session on refresh!
+    if (!self.registration || !self.registration.active) {
+      await self.skipWaiting();
+    }
   })());
 });
 
@@ -82,23 +94,9 @@ self.addEventListener('message', event => {
       const keys = await caches.keys();
       await Promise.all(keys.filter(k => k.startsWith('goldleaf-shell-')).map(k => caches.delete(k)));
     })());
-  } else if (event.data?.type === 'PREWARM_URLS' && Array.isArray(event.data.urls)) {
-    event.waitUntil((async () => {
-      const cache = await caches.open(CACHE);
-      await Promise.allSettled(
-        event.data.urls.map(async u => {
-          const res = await fetch(u, { cache: 'no-cache' });
-          if (res.ok) {
-            if (u === './' || u === './index.html') {
-              await cache.put('./', res.clone());
-              await cache.put('./index.html', res);
-            } else {
-              await cache.put(u, res);
-            }
-          }
-        })
-      );
-    })());
+  } else if (event.data?.type === 'PREWARM_URLS') {
+    // Keep active shell cache immutable until user explicitly accepts "Update Now".
+    return;
   }
 });
 
@@ -116,7 +114,9 @@ self.addEventListener('fetch', event => {
   if (event.request.mode === 'navigate') {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);
-      const cached = (await cache.match('./index.html')) || (await cache.match('./')) || (await caches.match('./'));
+      const forceFresh = reqUrl.searchParams.has('gl_fresh') || reqUrl.searchParams.has('_upd');
+      const cached = (await cache.match('./index.html')) || (await cache.match('./'));
+      if (cached && !forceFresh) return cached;
       try {
         const ctl = new AbortController();
         const timer = setTimeout(() => ctl.abort(), 3200);
@@ -134,20 +134,16 @@ self.addEventListener('fetch', event => {
   }
 
   if (/\.(?:js|css)$/.test(reqUrl.pathname)) {
-    event.respondWith(
-      caches.match(event.request).then(cached => {
-        const refresh = fetch(event.request, { cache: 'no-cache' })
-          .then(response => {
-            if (response.ok) {
-              const copy = response.clone();
-              caches.open(CACHE).then(cache => cache.put(event.request, copy));
-            }
-            return response;
-          })
-          .catch(() => cached);
-        return cached || refresh;
-      })
-    );
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const cached = await cache.match(event.request);
+      if (cached) return cached;
+      const response = await fetch(event.request, { cache: 'no-cache' });
+      if (response && response.ok) {
+        cache.put(event.request, response.clone()).catch(() => {});
+      }
+      return response;
+    })());
     return;
   }
 
