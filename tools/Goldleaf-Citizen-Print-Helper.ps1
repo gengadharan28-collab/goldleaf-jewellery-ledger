@@ -240,8 +240,8 @@ public static class GoldleafRawPrinter {
 }
 
 public static class GoldleafDriverPrinter {
-  public static Bitmap ToSharpMonochrome(Image source, int targetW = 544) {
-    // 1:1 native 203-DPI Citizen CT-D150 print head mapping (544 dots = 68mm @ 203 DPI; 368 dots for 58mm).
+  public static Bitmap ToSharpMonochrome(Image source, int targetW = 576) {
+    // 1:1 full 72.0mm native 203-DPI print head mapping (576 dots = full 72mm @ 203 DPI; 384 dots = full 48mm for 58mm).
     // When source is already exact targetW, copy 1:1 with NearestNeighbor (zero resampling blur).
     // Balanced threshold (170) keeps every letter & double-line divider razor-sharp without ink bloating.
     bool sameW = (source.Width == targetW);
@@ -279,29 +279,41 @@ public static class GoldleafDriverPrinter {
     } finally { bitmap.UnlockBits(data); }
     return bitmap;
   }
+  public static PaperSize ResolveFull72Paper(PrinterSettings settings, int neededHeightHundredths) {
+    PaperSize p279 = null, p550 = null, p3276 = null;
+    foreach(PaperSize candidate in settings.PaperSizes) {
+      if(candidate.PaperName=="80(72) x 279mm") p279 = candidate;
+      else if(candidate.PaperName=="80(72) x 550mm") p550 = candidate;
+      else if(candidate.PaperName=="80(72) x 3276mm") p3276 = candidate;
+    }
+    if(neededHeightHundredths > 1085) {
+      if(neededHeightHundredths <= 2150 && p550 != null) return p550;
+      if(p3276 != null) return p3276;
+      if(p550 != null) return p550;
+    }
+    return p279 ?? p550 ?? p3276;
+  }
   public static void PrintPng(string printer, byte[] png) {
     using(var ms=new MemoryStream(png))
     using(var source=Image.FromStream(ms))
-    using(var image=ToSharpMonochrome(source, 544))
+    using(var image=ToSharpMonochrome(source, 576))
     using(var doc=new PrintDocument()) {
       doc.PrinterSettings.PrinterName=printer;
       if(!doc.PrinterSettings.IsValid) throw new InvalidOperationException("Printer not available: "+printer);
       doc.PrintController=new StandardPrintController();
-      const int paperWidth=283; // 72 mm CT-D150 imageable width
-      const int maxImageWidth=268; // Citizen CT-D150 driver-safe printable width
-      PaperSize paper=null;
-      foreach(PaperSize candidate in doc.PrinterSettings.PaperSizes) {
-        if(candidate.PaperName=="80(72) x 279mm") { paper=candidate; break; }
-      }
-      if(paper==null) throw new InvalidOperationException("Citizen 80(72) x 279mm form is unavailable");
-      int maxImageHeight=Math.Max(1,paper.Height-6);
+      const int paperWidth=283; // Full 72.0 mm (576 dots @ 203 DPI, HardMarginX=0)
+      const int maxImageWidth=283; // Full 72.0 mm edge-to-edge (ZERO artificial left/right gap!)
+      int desiredHeight=Math.Max(1,(int)Math.Ceiling(image.Height*(maxImageWidth/(double)Math.Max(1,image.Width))));
+      PaperSize paper=ResolveFull72Paper(doc.PrinterSettings, desiredHeight);
+      if(paper==null) throw new InvalidOperationException("Citizen 80(72) form is unavailable");
+      int maxImageHeight=Math.Max(1,paper.Height-4);
       int imageWidth=Math.Min(maxImageWidth,(int)Math.Floor(image.Width*(maxImageHeight/(double)image.Height)));
       imageWidth=Math.Max(1,imageWidth);
       int imageHeight=Math.Max(1,(int)Math.Ceiling(image.Height*(imageWidth/(double)image.Width)));
       doc.DefaultPageSettings.PaperSize=paper;
       doc.DefaultPageSettings.Margins=new Margins(0,0,0,0);
       doc.OriginAtMargins=false;
-      int left=(paperWidth-imageWidth)/2;
+      int left=Math.Max(0,(paperWidth-imageWidth)/2);
       doc.PrintPage+=(sender,e)=>{
         e.Graphics.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
         e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.None;
@@ -316,28 +328,26 @@ public static class GoldleafDriverPrinter {
     try {
       using(var ms=new MemoryStream(png))
       using(var source=Image.FromStream(ms))
-      using(var image=ToSharpMonochrome(source, 544))
+      using(var image=ToSharpMonochrome(source, 576))
       using(var doc=new PrintDocument()) {
         doc.PrinterSettings.PrinterName=driverPrinter;
         if(!doc.PrinterSettings.IsValid) throw new InvalidOperationException("Citizen driver not available: "+driverPrinter);
         doc.PrinterSettings.PrintToFile=true;
         doc.PrinterSettings.PrintFileName=tmpFile;
         doc.PrintController=new StandardPrintController();
-        const int paperWidth=283; // 72 mm CT-D150 imageable width
-        const int maxImageWidth=268; // Exact same Citizen USB printable width
-        PaperSize paper=null;
-        foreach(PaperSize candidate in doc.PrinterSettings.PaperSizes) {
-          if(candidate.PaperName=="80(72) x 279mm") { paper=candidate; break; }
-        }
-        if(paper==null) throw new InvalidOperationException("Citizen 80(72) x 279mm form is unavailable");
-        int maxImageHeight=Math.Max(1,paper.Height-6);
+        const int paperWidth=283; // Full 72.0 mm (576 dots @ 203 DPI, HardMarginX=0)
+        const int maxImageWidth=283; // Full 72.0 mm edge-to-edge (ZERO artificial left/right gap!)
+        int desiredHeight=Math.Max(1,(int)Math.Ceiling(image.Height*(maxImageWidth/(double)Math.Max(1,image.Width))));
+        PaperSize paper=ResolveFull72Paper(doc.PrinterSettings, desiredHeight);
+        if(paper==null) throw new InvalidOperationException("Citizen 80(72) form is unavailable");
+        int maxImageHeight=Math.Max(1,paper.Height-4);
         int imageWidth=Math.Min(maxImageWidth,(int)Math.Floor(image.Width*(maxImageHeight/(double)image.Height)));
         imageWidth=Math.Max(1,imageWidth);
         int imageHeight=Math.Max(1,(int)Math.Ceiling(image.Height*(imageWidth/(double)image.Width)));
         doc.DefaultPageSettings.PaperSize=paper;
         doc.DefaultPageSettings.Margins=new Margins(0,0,0,0);
         doc.OriginAtMargins=false;
-        int left=(paperWidth-imageWidth)/2;
+        int left=Math.Max(0,(paperWidth-imageWidth)/2);
         doc.PrintPage+=(sender,e)=>{
           e.Graphics.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
           e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.None;
@@ -444,10 +454,10 @@ public static class GoldleafLanPrinter {
   }
 
   public static byte[] BuildEscPosRaster(byte[] png, int widthMm = 80) {
-    // Native Citizen CT-D150 24-dot double-density bit-image (ESC * 33) matching Citizen Windows Driver output!
-    int headDots = widthMm == 58 ? 384 : 576;   // 48mm or 72mm @ 203 DPI
-    int drawDots = widthMm == 58 ? 368 : 544;   // 46mm or 68mm exact match to USB Citizen driver
-    int leftPad = (headDots - drawDots) / 2;    // 8 dots (58mm) or 16 dots (80mm) centered
+    // Full 100% printhead width 24-dot double-density bit-image (ESC * 33): 576 dots = full 72.0mm (80mm) / 384 dots = full 48.0mm (58mm)
+    int headDots = widthMm == 58 ? 384 : 576;   // Full 48.0mm or 72.0mm @ 203 DPI
+    int drawDots = headDots;                    // Zero artificial left/right padding gap!
+    int leftPad = 0;
 
     using (var ms = new MemoryStream(png))
     using (var source = Image.FromStream(ms))
@@ -566,8 +576,8 @@ using System.Windows.Xps;
 public static class GoldleafExactReceiptPrinter {
   public static void PrintPng(string printer, byte[] png, int widthMm = 80) {
     const double dipPerMm=96.0/25.4;
-    double rollWidthMm = widthMm == 58 ? 50.0 : 72.0;
-    double imgWidthMm = widthMm == 58 ? 48.0 : 68.0;
+    double rollWidthMm = widthMm == 58 ? 48.0 : 72.0;
+    double imgWidthMm = rollWidthMm; // Full 72.0mm (80mm) / 48.0mm (58mm) edge-to-edge, zero artificial left/right gap!
     double paperWidth=rollWidthMm*dipPerMm;
     double imageWidth=imgWidthMm*dipPerMm;
     BitmapImage bitmap=new BitmapImage();
@@ -642,7 +652,7 @@ public static class GoldleafExactReceiptPrinter {
 }
 "@ -ReferencedAssemblies $xpsRefs
 
-$script:HelperVersion = '2.38.54'
+$script:HelperVersion = '2.38.94'
 
 # Direct Hardware Windows Fingerprint Sensor Bridge (winbio.dll — WinBioIdentify + Foreground Focus Pill)
 # Windows Biometric Framework (WbioSrvc) only delivers fingerprint frames to the process that owns the foreground window.

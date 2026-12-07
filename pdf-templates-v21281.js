@@ -6643,7 +6643,7 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
     pageSize = thermalWidth + 'mm auto';
   }
 
-  const printBoxW = isGrid80 ? 72 : (thermalWidth === 80 ? 72 : 56);
+  const printBoxW = isGrid80 ? 72 : (thermalWidth === 80 ? 72 : 48);
   const printPadCss = '0';
 
   // Fallback DOM root
@@ -6667,7 +6667,7 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
   const estDark = Math.max(1, Math.min(15, Math.round(Number(bdPrint?.printDarkness ?? 10) || 10)));
   const estStroke = estDark <= 6 ? '0px' : (estDark <= 10 ? (0.06 + (estDark - 6) * 0.025).toFixed(2) + 'px' : (0.16 + (estDark - 10) * 0.065).toFixed(2) + 'px');
   const estZoomCss = isEstimate && thermalWidth
-    ? ('.gl-pdf-thermal,.pdf-thermal-estimate-80,.pdf-thermal-estimate-58{width:' + (thermalWidth === 58 ? '248px' : '348px') + '!important;max-width:' + (thermalWidth === 58 ? '248px' : '348px') + '!important;zoom:' + (thermalWidth === 58 ? '0.73' : '0.781') + '!important}'
+    ? ('.gl-pdf-thermal,.pdf-thermal-estimate-80,.pdf-thermal-estimate-58{width:' + (thermalWidth === 58 ? '248px' : '348px') + '!important;max-width:' + (thermalWidth === 58 ? '248px' : '348px') + '!important;padding:0!important;zoom:' + (thermalWidth === 58 ? '0.731' : '0.782') + '!important}'
       + (Math.abs(estFontScale - 1) > 0.01 ? '.pdf-thermal-estimate-80 .pdf-thermal-80,.pdf-thermal-estimate-58 .pdf-thermal-58{font-size:' + (13.5 * estFontScale).toFixed(1) + 'px!important}.thermal-col-lbl,.thermal-col-val{font-size:' + (13 * estFontScale).toFixed(1) + 'px!important}.thermal-col-sub{font-size:' + (11.5 * estFontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom{font-size:' + (14 * estFontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom .thermal-right,.thermal-row .thermal-right,.thermal-item-main .thermal-right{font-size:' + (14.5 * estFontScale).toFixed(1) + 'px!important}' : ''))
     : '';
   // NEVER allow A4/A5 Bill Designer CSS to mutate the Locked 80mm/58mm Option A Estimation layout!

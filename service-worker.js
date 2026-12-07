@@ -1,4 +1,4 @@
-const CACHE = 'goldleaf-shell-v2644';
+const CACHE = 'goldleaf-shell-v2645';
 const CORE_SHELL = [
   './',
   './index.html',
@@ -14,25 +14,25 @@ const CORE_SHELL = [
   './qrcode.min.js?v=2.10.54',
   './gl-modal-system.js?v=2.38.54',
   './gl-autocomplete.js?v=2.38.40',
-  './app-v2.js?v=2.38.86&delpay=1&sr=1',
-  './admin-panel.js?v=2.38.88&cloudfix=8&loanaccess=6&customerapp=3',
-  './pdf-templates-v21281.js?v=2.38.91&mono=42&notable=1&dark=1&sharedlayout=1&download=1&voucherLayer=1',
-  './direct-print-helper.js?v=2.38.91&crisp=30&native544=1',
-  './erp-ui.js?v=2.38.91&clean=9&tamil=5',
+  './app-v2.js?v=2.38.92&delpay=1&sr=1',
+  './admin-panel.js?v=2.38.92&cloudfix=8&loanaccess=6&customerapp=3',
+  './pdf-templates-v21281.js?v=2.38.94&mono=46&notable=1&dark=1&sharedlayout=4&download=1&voucherLayer=1',
+  './direct-print-helper.js?v=2.38.94&crisp=33&native576=1',
+  './erp-ui.js?v=2.38.92&clean=10&tamil=5&hodash=1&ratebar=1',
   './retail-sales.js?v=2.38.88&termsfilter=1&srfull=4&customersearch=1&cashchange=1',
   './retail-purchases.js?v=2.38.84&rcmhistory=1&payment=38',
-  './retail-estimate-chit.js?v=2.38.90&chitfull=1&srfull=4&digitalterms=1&customersearch=1&quoteround=1&cashchange=1&oldlabel=1&sharedlayout=1',
+  './retail-estimate-chit.js?v=2.38.94&chitfull=1&srfull=4&digitalterms=1&customersearch=1&quoteround=1&cashchange=1&oldlabel=1&sharedlayout=3&sizematrix=2',
   './retail-crm-orders.js?v=2.38.84&repairfull=1',
-  './retail-product-workflow.js?v=2.38.90',
-  './retail-stock-verification.js?v=2.38.89&stockroof=2',
+  './retail-product-workflow.js?v=2.38.94',
+  './retail-stock-verification.js?v=2.38.93&stockroof=2',
   './retail-lot-entry.js?v=2.38.90&detaillists=1',
   './retail-groups-accounts.js?v=2.38.91&compactroof=1&srfull=2&supplierledger=35',
   './retail-tag-reports.js?v=2.38.11',
   './retail-all-reports.js?v=2.38.61&reportsroof=2&srfull=1',
   './retail-jewel-loan.js?v=2.38.12&loanfix=5',
   './gl-datatable-drill.js?v=2.25.0',
-  './gl-ui-theme-studio.js?v=2.38.91',
-  './gl-update-center.js?v=2.38.91',
+  './gl-ui-theme-studio.js?v=2.38.92',
+  './gl-update-center.js?v=2.38.94',
   './gl-voice-call.js?v=2.38.48',
   './qr-scanner.js?v=2.38.60&turbo=3',
   './vendor/zxing-wasm/zxing-reader.iife.js?v=2.2.1',
@@ -114,23 +114,21 @@ self.addEventListener('fetch', event => {
   }
 
   if (event.request.mode === 'navigate') {
-    const revalidate = (async () => {
-      const response = await fetch(event.request, { cache: 'reload' });
-      if (response.ok) {
-        const cache = await caches.open(CACHE);
-        await cache.put('./', response.clone()).catch(() => {});
-        await cache.put('./index.html', response.clone()).catch(() => {});
-      }
-      return response;
-    })();
-    event.waitUntil(revalidate.catch(() => {}));
-
-    const forceNet = reqUrl.searchParams.has('gl_fresh') || reqUrl.searchParams.has('_upd');
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);
       const cached = (await cache.match('./index.html')) || (await cache.match('./')) || (await caches.match('./'));
-      if (!cached || forceNet) return revalidate.catch(() => cached);
-      return cached;
+      try {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 3200);
+        const response = await fetch(event.request, { cache: 'no-store', signal: ctl.signal }).finally(() => clearTimeout(timer));
+        if (response && response.ok) {
+          await cache.put('./', response.clone()).catch(() => {});
+          await cache.put('./index.html', response.clone()).catch(() => {});
+          return response;
+        }
+      } catch (_) {}
+      if (cached) return cached;
+      return fetch(event.request);
     })());
     return;
   }

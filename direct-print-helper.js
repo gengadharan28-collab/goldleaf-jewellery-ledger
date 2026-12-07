@@ -297,10 +297,10 @@
     const fontScale = sharpEstimate ? 1 : (Math.max(75, Math.min(125, Number(cfg?.billDesign?.fontScale) || 100)) / 100);
     const thermalStrokePx = billDark <= 6 ? '0px' : (billDark <= 10 ? (0.06 + (billDark - 6) * 0.025).toFixed(2) + 'px' : (0.16 + (billDark - 10) * 0.065).toFixed(2) + 'px');
     const thermalExtraWt = billDark >= 13 ? 'font-weight:600!important;' : '';
-    // Exact native 203-DPI print-head dot width: 544 dots (68mm on 80mm roll) / 368 dots (46mm on 58mm roll).
-    // Option A Estimates render at exact 348px Modal View geometry scaled directly by html2canvas to 544 dots -> ZERO column overlap on GROSS|LESS|NET|WST|RATE|MC!
-    const targetDots = is58 ? 368 : 544;
-    const cssW = sharpEstimate ? (is58 ? 248 : 348) : (is58 ? 184 : 272);
+    // Exact native 203-DPI print-head full dot width: 576 dots (full 72.0mm on 80mm roll) / 384 dots (full 48.0mm on 58mm roll).
+    // Option A Estimates render at exact 348px Modal View geometry scaled directly by html2canvas to full 576 dots -> ZERO left/right software gap & ZERO column overlap!
+    const targetDots = is58 ? 384 : 576;
+    const cssW = sharpEstimate ? (is58 ? 248 : 348) : (is58 ? 192 : 288);
     const renderScale = targetDots / cssW;
     const frame = document.createElement('iframe');
     frame.setAttribute('aria-hidden', 'true');

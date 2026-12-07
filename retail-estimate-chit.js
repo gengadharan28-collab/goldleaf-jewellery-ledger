@@ -3950,14 +3950,14 @@ window.rcCalcTagTotal=function(o){
 
 let rcTagMode='gram',rcTagBatch=[];
 function rcTagSelect(options,current){return options.map(([v,l])=>'<option value="'+esc(v)+'" '+(String(v)===String(current)?'selected':'')+'>'+esc(l)+'</option>').join('')}
-function rcTagSizeListFor(grpName='', prodObj=null){
+function rcTagSizeListFor(grpName='', prodObj=null, metalHint=''){
   const rawParts = [];
   const grpDoc = rcDocs('retail-product-group').find(g => String(g.name||'').toLowerCase() === String(grpName||prodObj?.group||'').toLowerCase());
   [grpDoc?.size, grpDoc?.productSize, prodObj?.size].forEach(s => {
     if (!s) return;
     String(s).split(/[,;/|]+/).map(v => v.trim()).filter(Boolean).forEach(v => rawParts.push(v));
   });
-  const hint = [grpName, grpDoc?.name, prodObj?.name, prodObj?.category].join(' ').toLowerCase();
+  const hint = [grpName, grpDoc?.name, prodObj?.name, prodObj?.category, metalHint, prodObj?.metalType, grpDoc?.metalType].join(' ').toLowerCase();
   if (/kolusu|anklet|golusu|payal|metti/i.test(hint)) {
     ['5','5.5','6','6.5','7','7.5','8','8.5','9','9.5','10','10.5','11','11.5','12'].forEach(v => rawParts.push(v));
   } else if (/chain|haram|mala|necklace/i.test(hint)) {
@@ -3966,20 +3966,25 @@ function rcTagSizeListFor(grpName='', prodObj=null){
     ['2.2','2.4','2.6','2.8','2.10','2.12'].forEach(v => rawParts.push(v));
   } else if (/ring/i.test(hint)) {
     ['10','12','14','16','18','20','22','24'].forEach(v => rawParts.push(v));
+  } else if (!rawParts.length && /silver/i.test(hint)) {
+    ['5','5.5','6','6.5','7','7.5','8','8.5','9','9.5','10','10.5','11','11.5','12'].forEach(v => rawParts.push(v));
+  } else if (!rawParts.length) {
+    ['5','5.5','6','6.5','7','7.5','8','8.5','9','9.5','10','10.5','11','11.5','12','16 in','18 in','20 in','22 in','24 in'].forEach(v => rawParts.push(v));
   }
   return [...new Set(rawParts)];
 }
 function rcRefreshTagRowSizeSelect(row){
   if (!row) return;
   const grpVal = row.querySelector('[data-tag="group"]')?.value || '';
+  const metalVal = row.querySelector('[data-tag="metalType"]')?.value || '';
   const p = rcDocs('retail-product').find(z => z.id === row.querySelector('[data-tag="productId"]')?.value);
-  const sizes = rcTagSizeListFor(grpVal, p);
+  const sizes = rcTagSizeListFor(grpVal, p, metalVal);
   const sel = row.querySelector('.rc-tag-size-pick');
   const dl = row.querySelector('datalist.rc-tag-size-dl');
   const curVal = row.querySelector('[data-tag="size"]')?.value || '';
   if (dl) dl.innerHTML = sizes.map(s => '<option value="'+esc(s)+'">').join('');
   if (sel) {
-    sel.style.display = sizes.length ? '' : 'none';
+    sel.style.display = '';
     sel.innerHTML = '<option value="">▾ Size</option>' + sizes.map(s => '<option value="'+esc(s)+'" '+(String(s)===String(curVal)?'selected':'')+'>'+esc(s)+'</option>').join('');
   }
 }
@@ -4012,6 +4017,19 @@ function rcTagRow(x={},i=0){
     +'<label>Product group<select data-tag="group" onchange="rcTagGroupChanged(this)"><option value="">Select group</option>'+allGroups.map(g=>'<option value="'+esc(g)+'" '+(String(g).toLowerCase()===String(grpVal||'').toLowerCase()?'selected':'')+'>'+esc(g)+'</option>').join('')+'</select></label>'
     +'<label>Product name *<select data-tag="productId" required onchange="rcTagProductChanged(this)">'+rcTagProductOptions(p?.id||'',grpVal)+'</select></label>'
     +'<label>Model / design<select data-tag="model" onchange="rcTagModelChanged(this)"><option value="">Select model</option>'+rcDocs('retail-model').map(m=>'<option value="'+esc(m.name)+'" '+(m.name===(x.model||'')?'selected':'')+'>'+esc(m.name)+(m.productName?' · '+esc(m.productName):'')+'</option>').join('')+'</select></label>'
+    +(function(){
+      const sizes = rcTagSizeListFor(grpVal, p, metalType);
+      const cleanSize = String(x.size || (p?.size && !String(p.size).includes(',') ? p.size : '') || '').trim();
+      const dlId = 'rcTagSzDl_' + i + '_' + Math.random().toString(36).slice(2,6);
+      return '<label>Product size (அளவு)<span style="display:flex;gap:4px;align-items:center">'
+        + '<input data-tag="size" list="'+dlId+'" value="'+esc(cleanSize)+'" placeholder="Select or type size" style="flex:1 1 auto;min-width:0">'
+        + '<select class="rc-tag-size-pick" aria-label="Quick select product size" style="width:82px;flex:0 0 82px;padding:0 4px" onchange="const inp=this.previousElementSibling;if(inp&&this.value){inp.value=this.value;}">'
+        + '<option value="">▾ Size</option>'
+        + sizes.map(s => '<option value="'+esc(s)+'" '+(String(s)===cleanSize?'selected':'')+'>'+esc(s)+'</option>').join('')
+        + '</select>'
+        + '<datalist id="'+dlId+'" class="rc-tag-size-dl">'+sizes.map(s => '<option value="'+esc(s)+'">').join('')+'</datalist>'
+        + '</span></label>';
+    })()
     +'<label>Print name<input data-tag="printName" value="'+esc(x.printName||p?.printName||p?.name||x.product||'')+'"></label>'
     +'<label>Pieces<input data-tag="pieces" type="number" min="1" step="1" oninput="rcTagItemRecalc(this)" value="'+(x.pieces||1)+'"></label>'
     +'<label>Gross weight · g '+(rcTagMode==='gram'?'*':'')+'<input data-tag="grossWeight" type="number" min="0" step=".001" oninput="rcTagWeight(this)" '+(rcTagMode==='gram'?'required':'')+' value="'+(x.grossWeight??'')+'"></label>'
@@ -4031,19 +4049,6 @@ function rcTagRow(x={},i=0){
     +'<label>Diamond / stone carat<input data-tag="stoneCarat" type="number" min="0" step=".001" value="'+(x.stoneCarat??p?.stoneCarat??0)+'"></label>'
     +'<label>Diamond certificate / CC · ₹<input data-tag="stoneCharge" type="number" min="0" step=".01" oninput="rcTagItemRecalc(this)" value="'+(x.stoneCharge??p?.stoneCharge??0)+'"></label>'
     +'<label>Ornament purity / touch<input data-tag="ornamentPurity" type="number" min="0" max="100" step=".01" value="'+(x.ornamentPurity??'')+'"></label>'
-    +(function(){
-      const sizes = rcTagSizeListFor(grpVal, p);
-      const cleanSize = String(x.size || (p?.size && !String(p.size).includes(',') ? p.size : '') || '').trim();
-      const dlId = 'rcTagSzDl_' + i + '_' + Math.random().toString(36).slice(2,6);
-      return '<label>Product size<span style="display:flex;gap:4px;align-items:center">'
-        + '<input data-tag="size" list="'+dlId+'" value="'+esc(cleanSize)+'" placeholder="Select or type size" style="flex:1 1 auto;min-width:0">'
-        + '<select class="rc-tag-size-pick" aria-label="Quick select product size" style="'+(sizes.length?'':'display:none;')+'width:78px;flex:0 0 78px;padding:0 4px" onchange="const inp=this.previousElementSibling;if(inp&&this.value){inp.value=this.value;}">'
-        + '<option value="">▾ Size</option>'
-        + sizes.map(s => '<option value="'+esc(s)+'" '+(String(s)===cleanSize?'selected':'')+'>'+esc(s)+'</option>').join('')
-        + '</select>'
-        + '<datalist id="'+dlId+'" class="rc-tag-size-dl">'+sizes.map(s => '<option value="'+esc(s)+'">').join('')+'</datalist>'
-        + '</span></label>';
-    })()
     +'<label>Color / finish<input data-tag="color" value="'+esc(x.color||'')+'" placeholder="Yellow, Rose, Antique"></label>'
     +'<label>Section<input data-tag="section" value="'+esc(x.section||'')+'" placeholder="Bridal, Daily wear"></label>'
     +'<label>Purchase rate / g · ₹<input data-tag="purchaseRate" type="number" min="0" step=".01" value="'+(x.purchaseRate??'')+'" placeholder="Cost rate"></label>'
@@ -4136,6 +4141,7 @@ window.rcTagMetalChanged=function(select){
   const rate=rcRateForMetal(metal,purityIn?.value||(isSilver?92.5:92),p?.rateType,p?.manualRate);
   const rateIn=row.querySelector('[data-tag="rate"]');
   if(rateIn)rateIn.value=rate>0?rate.toFixed(2):'';
+  rcRefreshTagRowSizeSelect(row);
   rcTagCalcRow(row);
 };
 
