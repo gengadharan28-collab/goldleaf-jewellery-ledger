@@ -886,7 +886,8 @@ window.glEnsurePrintFormatDesignerDraft = function (sampleTagArg = null, forceRe
       sectionOffsets: {},
       previewZoomMode: 'fit'
     }, curPdf.billDesign || {}, {
-      docType: (/thermal/i.test(curPdf.billDesign?.paperFormat || 'thermal-80') ? 'estimate' : (curPdf.billDesign?.docType || 'estimate')),
+      docType: 'estimate',
+      paperFormat: curPdf.estimateTemplate === 'thermal-estimate-58' ? 'thermal-58' : 'thermal-80',
       shopName: curPdf.shopName || goldleafContext?.shop_name || 'GOLDLEAF JEWELLERY',
       headerText: curPdf.headerText || '',
       footerText: curPdf.estimateBottomMargin || curPdf.footerText || '',
@@ -6925,6 +6926,7 @@ function pdfSampleModel(mode,kind,template){
     title: isEstimate ? 'ESTIMATION / QUOTATION' : (retail ? 'JEWELLERY TAX INVOICE' : 'WHOLESALE PARTY SALES BILL'),
     entityLabel: retail ? 'Customer' : 'Party',
     entityName: 'Smt. Priya Sundaram',
+    customerPhone: '9842100000',
     entityDetails: '12 South Car Street, Madurai · 9842100000',
     reference: isEstimate ? 'EST-2026-0042' : 'BILL-2026-0189',
     date: '12/11/2026 05:30 PM',
@@ -7077,7 +7079,8 @@ const PDF_DOCUMENT_CSS=`
 .thermal-qr div{font-size:8.5px;font-weight:bold;color:#000}
 .thermal-footer-text{font-size:9.5px;font-weight:400;margin-top:6px;line-height:1.3;color:#000}
 .pdf-thermal-estimate-grid-80{width:72mm;max-width:72mm;box-sizing:border-box;border:0!important;box-shadow:none!important;padding:0;font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums;font-size:13.5px;line-height:1.34;margin:0;color:#000!important;font-weight:400!important;background:#fff!important;overflow:hidden;text-rendering:geometricPrecision}
-.pdf-thermal-estimate-80,.pdf-thermal-estimate-58{border:0!important;box-shadow:none!important;background:#fff!important}
+.pdf-thermal-estimate-80,.gl-pdf.pdf-thermal-estimate-80{width:348px!important;max-width:100%!important;margin:0 auto!important;padding:10px 12px!important;border:0!important;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.12)!important;background:#fff!important}
+.pdf-thermal-estimate-58,.gl-pdf.pdf-thermal-estimate-58{width:248px!important;max-width:100%!important;margin:0 auto!important;padding:8px 10px!important;border:0!important;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.12)!important;background:#fff!important}
 .pdf-thermal-estimate-80 .pdf-thermal-80{width:100%!important;max-width:100%!important;padding:0!important;margin:0!important;font-size:13.5px!important;line-height:1.32!important}
 .gl-pdf-thermal,.gl-pdf-thermal *,.pdf-thermal-estimate-grid-80 *,.pdf-thermal-estimate-80,.pdf-thermal-estimate-80 *,.pdf-thermal-estimate-58,.pdf-thermal-estimate-58 *,.gl-pdf.pdf-estimate,.gl-pdf.pdf-estimate *{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:400!important;-webkit-text-stroke:0.16px #000!important;text-shadow:none!important;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;background:transparent}
 .gl-pdf.pdf-estimate{background:#fff!important;font-size:12.5px!important;line-height:1.4!important;color:#000!important}

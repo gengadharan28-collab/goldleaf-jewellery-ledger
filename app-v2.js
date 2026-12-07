@@ -685,18 +685,27 @@ function goldleafSuperAdminPanel(){
 function glApplySharedOrShopRates(sharedRates){
   const shared=sharedRates||{};
   const live=goldleafContext?.shared_rates_enabled!==false;
+  const ratesTs=Date.parse(db.rates?.updatedAt||'')||0;
+  let shopTs=Date.parse(db.shopRates?.updatedAt||'')||0;
+  const sharedTs=Date.parse(shared.updatedAt||'')||0;
+  // Promote newer db.rates into db.shopRates so Quick Rate Modal or Staff Rate updates never get overwritten
+  if(ratesTs>shopTs && Number(db.rates?.gold22)>0 && (!live || ratesTs>sharedTs)){
+    db.shopRates=Object.assign({enabled:true,sharedUpdatedAt:live?String(shared.updatedAt||''):''},db.rates);
+    shopTs=ratesTs;
+  }
   if(!live){
     if(db.shopRates?.enabled){db.rates=Object.assign({},db.shopRates);}
+    window.glRefreshLiveRateBar?.();
     return;
   }
-  const shopTs=Date.parse(db.shopRates?.updatedAt||'')||0;
-  const sharedTs=Date.parse(shared.updatedAt||'')||0;
   const hasManualOverride=!!(db.shopRates?.enabled && (
     (shared.updatedAt && String(db.shopRates.sharedUpdatedAt||'')===String(shared.updatedAt||'')) ||
-    (shopTs>0 && shopTs>sharedTs)
+    (shopTs>0 && shopTs>=sharedTs)
   ));
   if(hasManualOverride){
     db.rates=Object.assign({},db.shopRates);
+    if(Number(db.rates.gold24)>0){try{localStorage.setItem('goldleaf-cached-public-rates',JSON.stringify(db.rates));}catch{}}
+    window.glRefreshLiveRateBar?.();
     return;
   }
   const merged=Object.assign({},shared);
@@ -706,6 +715,7 @@ function glApplySharedOrShopRates(sharedRates){
   }
   db.rates=merged;
   if(Number(merged.gold24)>0){try{localStorage.setItem('goldleaf-cached-public-rates',JSON.stringify(merged));}catch{}}
+  window.glRefreshLiveRateBar?.();
 }
 window.glApplySharedOrShopRates=glApplySharedOrShopRates;
 const goldleafPreviousRateBookView=window.rateBookView,goldleafPreviousSaveRateBook=window.saveRateBook;

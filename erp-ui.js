@@ -192,7 +192,27 @@ window.glOpenQuickRateModal = function(focusField) {
     if (inp) { inp.focus({ preventScroll: true }); inp.select?.(); }
   }, 40);
 };
-window.glSaveQuickRates = function(e) {
+window.glRefreshLiveRateBar = function() {
+  try {
+    const chip = document.querySelector('#erpWorkbar .erp-rate-chip');
+    if (!chip || typeof db === 'undefined' || !db) return;
+    const r = db.rates || {};
+    const g24 = n(r.gold24);
+    const g22 = n(r.gold22) || (g24 > 0 ? Math.round(g24 * 22 / 24) : 0);
+    const slv = n(r.silverBoard) || n(r.silver);
+    const dia = n(r.diamond) || n(r.diamondRate);
+    chip.querySelectorAll('span').forEach(sp => {
+      const code = (sp.querySelector('small')?.textContent || '').trim().toUpperCase();
+      const b = sp.querySelector('b');
+      if (!b) return;
+      if (code === '24K') b.textContent = g24 > 0 ? g24.toLocaleString('en-IN') : '—';
+      else if (code === '22K') b.textContent = g22 > 0 ? g22.toLocaleString('en-IN') : '—';
+      else if (code === 'SILVER') b.textContent = slv > 0 ? slv.toLocaleString('en-IN') : '—';
+      else if (code === 'DIA') b.textContent = dia > 0 ? dia.toLocaleString('en-IN') : '—';
+    });
+  } catch (_) {}
+};
+window.glSaveQuickRates = async function(e) {
   e.preventDefault();
   const f = new FormData(e.target);
   const g22 = n(f.get('gold22')), slvBoard = n(f.get('silverBoard'));
@@ -202,25 +222,45 @@ window.glSaveQuickRates = function(e) {
   const g18 = Math.round((g24 * 18 / 24) * 100) / 100;
   const g14 = Math.round((g24 * 14 / 24) * 100) / 100;
   const now = new Date();
-  const parts = typeof istDateTime === 'function' ? istDateTime(now) : { date: now.toISOString().slice(0, 10), time: now.toTimeString().slice(0, 5) };
+  const isoNow = now.toISOString();
+  const parts = typeof istDateTime === 'function' ? istDateTime(now) : { date: isoNow.slice(0, 10), time: now.toTimeString().slice(0, 5) };
   const hr = Number(String(parts.time || '12:00').slice(0, 2));
   const timeSlot = hr < 14 ? 'AM' : 'PM';
+  const live = typeof goldleafContext !== 'undefined' ? (goldleafContext?.shared_rates_enabled !== false) : false;
+  const actor = String((typeof session !== 'undefined' && session?.user?.email) || (typeof goldleafContext !== 'undefined' && goldleafContext?.role) || 'shop');
   const rates = Object.assign({}, prev, {
-    gold24: g24, gold22: g22, gold18: g18, gold14: g14,
+    gold24: g24,
+    gold24Cash: n(prev.gold24Cash) > 0 ? n(prev.gold24Cash) : g24,
+    gold22: g22,
+    gold18: g18,
+    gold14: g14,
     oldGold: n(prev.oldGold) > 0 && n(prev.oldGold) !== n(prev.gold22) ? n(prev.oldGold) : g22,
     silver: n(prev.silver) > 0 && n(prev.silver) !== n(prev.silverBoard) ? n(prev.silver) : slvBoard,
     silverBoard: slvBoard,
     diamond: n(prev.diamond) || 0,
-    oldSilver: n(prev.oldSilver) || slvBoard
+    oldSilver: n(prev.oldSilver) || slvBoard,
+    entryDate: parts.date,
+    entrySlot: timeSlot,
+    updatedAt: isoNow,
+    updatedBy: actor
   });
-  db.rates = Object.assign({}, rates, { entryDate: parts.date, entrySlot: timeSlot, updatedAt: now.toISOString() });
+  // Persist into BOTH db.shopRates AND db.rates so Admin, Staff, or ANY user updating Board Rate syncs across ALL laptops, desktops & mobiles!
+  db.shopRates = Object.assign({
+    enabled: true,
+    sharedUpdatedAt: live ? String(db.sharedRates?.updatedAt || '') : ''
+  }, rates);
+  db.rates = Object.assign({}, rates);
+  try { localStorage.setItem('goldleaf-cached-public-rates', JSON.stringify(rates)); } catch (_) {}
   if (!Array.isArray(db.rateHistory)) db.rateHistory = [];
-  db.rateHistory.unshift({ id: crypto.randomUUID(), date: parts.date, time: parts.time, slot: timeSlot, rates: Object.assign({}, rates) });
+  db.rateHistory.unshift({ id: crypto.randomUUID(), date: parts.date, time: parts.time, slot: timeSlot, createdAt: isoNow, updatedBy: actor, rates: Object.assign({}, rates) });
   db.rateHistory = db.rateHistory.slice(0, 100);
   document.getElementById('glQuickRateModal')?.remove();
-  save();
+  await save();
+  if (window.v2PushPromise) await window.v2PushPromise;
+  else if (typeof window.pushCloud === 'function') await window.pushCloud();
+  window.glRefreshLiveRateBar?.();
   render();
-  say('Board rates updated: 22K ₹' + g22.toLocaleString('en-IN') + '/g · Silver ₹' + slvBoard.toLocaleString('en-IN') + '/g (History saved).');
+  say('✓ Board rates updated for all shop devices: 22K ₹' + g22.toLocaleString('en-IN') + '/g · Silver ₹' + slvBoard.toLocaleString('en-IN') + '/g');
 };
 function erpMetric(label,value,target,tone=''){return '<button type="button" class="erp-metric '+tone+'" onclick="go(\''+target+'\')"><span>'+esc(label)+'</span><b>'+esc(value)+'</b>'+erpIcon('arrow')+'</button>';}
 window.erpApplyModuleEntitlements=function(){

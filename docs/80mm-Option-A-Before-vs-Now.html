@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>80mm Option A — முன்பு vs இப்போது (Before vs Now) &amp; Universal Print / Board Rate</title>
+<script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+<style>
+  :root {
+    --bg-primary: #ffffff;
+    --bg-secondary: #f5f2ea;
+    --text-primary: #13251c;
+    --text-secondary: #4e5e56;
+    --border: rgba(15, 76, 50, 0.18);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg-primary: #161b19;
+      --bg-secondary: #1f2623;
+      --text-primary: #f2efe8;
+      --text-secondary: #b7c2bc;
+      --border: rgba(212, 175, 55, 0.26);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 8px 10px;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Nirmala UI", sans-serif;
+  }
+  .shell {
+    max-width: 840px;
+    margin: 0 auto;
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 11px;
+    background: #0f3d29;
+    color: #f8f3e3;
+    flex-wrap: wrap;
+  }
+  .tabs {
+    display: inline-flex;
+    gap: 4px;
+    background: rgba(0, 0, 0, 0.25);
+    padding: 3px;
+    border-radius: 8px;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    border: 0;
+    background: transparent;
+    color: #d7e5dd;
+    font-size: 11.2px;
+    font-weight: 700;
+    padding: 5px 9px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .tab-btn.active {
+    background: #e3b94c;
+    color: #0e241a;
+  }
+  .badge-lock {
+    font-size: 10.3px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.22);
+    border: 1px solid rgba(110, 231, 183, 0.45);
+    color: #a7f3d0;
+  }
+  .pane {
+    padding: 10px 12px;
+    max-height: 395px;
+    overflow-y: auto;
+  }
+  .cmp-grid {
+    display: grid;
+    grid-template-columns: 0.92fr 1.08fr;
+    gap: 12px;
+    align-items: start;
+  }
+  @media (max-width: 680px) {
+    .cmp-grid { grid-template-columns: 1fr; }
+  }
+  .cmp-col {
+    border-radius: 10px;
+    padding: 9px;
+    border: 1.5px solid var(--border);
+    background: var(--bg-secondary);
+  }
+  .cmp-col.is-before {
+    border-color: rgba(220, 38, 38, 0.45);
+    background: rgba(254, 242, 242, 0.55);
+  }
+  .cmp-col.is-now {
+    border-color: #059669;
+    background: rgba(236, 253, 245, 0.48);
+  }
+  .cmp-head {
+    font-size: 11.5px;
+    font-weight: 800;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  /* BEFORE broken preview box */
+  .before-paper {
+    background: #ffffff;
+    color: #111;
+    border: 1px solid #fca5a5;
+    border-radius: 6px;
+    padding: 8px;
+    font-family: Consolas, monospace;
+    font-size: 9.4px;
+    line-height: 1.28;
+    opacity: 0.92;
+  }
+  .before-grid6 {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    border: 1px dashed #666;
+    text-align: center;
+    margin: 4px 0;
+    font-size: 8.5px;
+  }
+  .before-grid6 > div { border-right: 1px dashed #666; padding: 2px 1px; }
+  .before-grid6 > div:last-child { border-right: 0; }
+  .issue-list {
+    margin: 7px 0 0;
+    padding-left: 16px;
+    font-size: 10.8px;
+    line-height: 1.38;
+    color: #991b1b;
+  }
+  @media (prefers-color-scheme: dark) {
+    .issue-list { color: #fca5a5; }
+  }
+
+  /* NOW EXACT 1:1 LOCKED OPTION A (348px / 544-dot Universal All-Brand) */
+  .now-paper-wrap {
+    width: 100%;
+    max-width: 368px;
+    margin: 0 auto;
+    background: #ffffff;
+    border: 1.5px solid #059669;
+    border-radius: 9px;
+    padding: 9px 10px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.11);
+  }
+  .gl-pdf-thermal, .gl-pdf-thermal * {
+    font-family: Consolas, "Lucida Console", ui-monospace, SFMono-Regular, Menlo, monospace !important;
+    font-variant-numeric: tabular-nums !important;
+    color: #000000 !important;
+    -webkit-text-fill-color: #000000 !important;
+    font-weight: 400 !important;
+    -webkit-text-stroke: 0.16px #000000 !important;
+  }
+  .pdf-thermal-80 { font-size: 12.8px !important; line-height: 1.32 !important; }
+  .thermal-center { text-align: center; }
+  .thermal-right { text-align: right; white-space: nowrap; }
+  .thermal-doc-title { font-size: 13.5px; letter-spacing: 0.8px; margin-bottom: 3px; }
+  .thermal-divider.is-single { border-top: 1.3px dashed #000; margin: 4px 0; }
+  .thermal-divider.is-double { border-top: 3.5px double #000; margin: 5px 0; }
+  .thermal-row { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; margin: 2px 0; }
+  .thermal-items-head { display: flex; justify-content: space-between; border-bottom: 1.3px solid #000; padding-bottom: 2px; margin: 4px 0 2px; }
+  .thermal-item-cols {
+    display: grid;
+    grid-template-columns: 1.05fr 0.90fr 1.05fr 1.00fr 1.05fr 0.95fr;
+    gap: 2px;
+    margin-top: 3px;
+    padding: 3.5px 0;
+    border-top: 1.3px dashed #000;
+    border-bottom: 1.3px dashed #000;
+  }
+  .thermal-col { display: flex; flex-direction: column; align-items: flex-start; }
+  .thermal-col-lbl { font-size: 12.2px !important; text-transform: uppercase; letter-spacing: -0.5px; }
+  .thermal-col-val { font-size: 12.2px !important; letter-spacing: -0.5px; }
+  .thermal-col-sub { font-size: 11px !important; letter-spacing: -0.5px; }
+  .thermal-item-amt-bottom { display: flex; justify-content: space-between; padding: 3px 0; font-size: 13.5px !important; }
+  .thermal-total-highlight { border-top: 1.3px solid #000; border-bottom: 1.3px solid #000; padding: 3.5px 0; margin: 4px 0; font-size: 13px; }
+  .fix-list {
+    margin: 7px 0 0;
+    padding-left: 16px;
+    font-size: 10.8px;
+    line-height: 1.38;
+    color: #065f46;
+  }
+  @media (prefers-color-scheme: dark) {
+    .fix-list { color: #a7f3d0; }
+  }
+  .info-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    background: var(--bg-secondary);
+    font-size: 12px;
+    line-height: 1.48;
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="topbar">
+    <div class="tabs">
+      <button id="t1" class="tab-btn active" onclick="sw(1)">🔍 முன்பு vs இப்போது (Before vs Now 80mm)</button>
+      <button id="t2" class="tab-btn" onclick="sw(2)">₹ Board Rate Sync (Admin + Staff)</button>
+      <button id="t3" class="tab-btn" onclick="sw(3)">🧾 Billing / Step 3 Font Studio</button>
+    </div>
+    <span class="badge-lock">v2.38.92 · Universal All-Brand 80mm</span>
+  </div>
+
+  <!-- TAB 1: BEFORE VS NOW SIDE-BY-SIDE -->
+  <div id="p1" class="pane">
+    <div class="cmp-grid">
+      <!-- BEFORE -->
+      <div class="cmp-col is-before">
+        <div class="cmp-head">
+          <span style="color:#b91c1c">❌ முன்பு Preview-ல் வந்த வேறுபாடு (Before)</span>
+          <span style="font-size:10px;background:#fee2e2;color:#991b1b;padding:1px 6px;border-radius:99px">Fixed</span>
+        </div>
+        <div class="before-paper">
+          <div style="text-align:center;font-size:10.5px">ESTIMATION / QUOTATION</div>
+          <div style="border-top:1px dashed #666;margin:3px 0"></div>
+          <div style="text-align:center">Gold: ₹12,100/g | Silver: ₹174/g</div>
+          <div style="display:flex;justify-content:space-between"><span>Date: 07/12/2026</span><span>Quotation: Q-DIA-001</span></div>
+          <div class="before-grid6">
+            <div>Gross<br>3.850</div><div>Less<br>0.048</div><div>Net<br>3.802</div><div>Wst<br>14%</div><div>Rate<br>9600</div><div>MC<br>3500</div>
+          </div>
+          <div style="display:flex;justify-content:space-between"><span>NET ESTIMATE PAYABLE</span><span>₹63,766.36</span></div>
+        </div>
+        <ul class="issue-list">
+          <li><b>Print &amp; PDF Templates → Preview:</b> <code>348px</code> அளவுக்குப் பதில் <code>960px</code> அகலத்திற்கு விரிந்து தெரிந்தது.</li>
+          <li><b>POS Bill Designer:</b> பழைய A4 செட்டிங் இருந்தால் A4 அட்டவணை தெரிந்தது &amp; <code>fontScale</code>-ஆல் எழுத்து சுருங்கியது.</li>
+          <li><b>முந்தைய சாம்பிள்:</b> செங்குத்து கட்டங்கள் (box grid) &amp; சிறிய <code>9.7px</code> எழுத்தில் இருந்தது.</li>
+        </ul>
+      </div>
+
+      <!-- NOW -->
+      <div class="cmp-col is-now">
+        <div class="cmp-head">
+          <span style="color:#047857">✅ இப்போது 1:1 பூட்டப்பட்ட வடிவம் (Now · v2.38.92)</span>
+          <span style="font-size:10px;background:#d1fae5;color:#065f46;padding:1px 6px;border-radius:99px">100% Locked</span>
+        </div>
+        <div class="now-paper-wrap">
+          <article class="gl-pdf-thermal">
+            <div class="pdf-thermal-80">
+              <div class="thermal-center thermal-doc-title">ESTIMATION / QUOTATION</div>
+              <div class="thermal-divider is-single"></div>
+              <div class="thermal-row" style="font-size:12px"><span>Gold: ₹9,600/g</span><span class="thermal-right">Silver: ₹174/g</span></div>
+              <div class="thermal-row"><span>Date: 7/12/2026, 11:53:00 am</span></div>
+              <div class="thermal-row"><span>Quotation No: Q-DIA-001</span></div>
+              <div class="thermal-row"><span>Ananya Sharma</span><span class="thermal-right">9840123456</span></div>
+              <div class="thermal-divider is-single"></div>
+              <div class="thermal-items-head"><span>Item / Description</span><span class="thermal-right">Amount (₹)</span></div>
+              <div>Item 1 · Diamond Ring 18K</div>
+              <div class="thermal-item-cols">
+                <div class="thermal-col"><span class="thermal-col-lbl">GROSS</span><span class="thermal-col-val">3.850</span></div>
+                <div class="thermal-col"><span class="thermal-col-lbl">LESS</span><span class="thermal-col-val">0.048</span></div>
+                <div class="thermal-col"><span class="thermal-col-lbl">NET</span><span class="thermal-col-val">3.802</span></div>
+                <div class="thermal-col"><span class="thermal-col-lbl">WST</span><span class="thermal-col-val">14%</span><span class="thermal-col-sub">₹5,110</span></div>
+                <div class="thermal-col"><span class="thermal-col-lbl">RATE</span><span class="thermal-col-val">₹9,600</span></div>
+                <div class="thermal-col"><span class="thermal-col-lbl">MC</span><span class="thermal-col-val">₹3,500</span></div>
+              </div>
+              <div class="thermal-row" style="font-size:11.8px"><span>Stone Charges (0.048g)</span><span class="thermal-right">₹ 16,800.00</span></div>
+              <div class="thermal-item-amt-bottom"><span>Item Amount</span><span class="thermal-right">₹ 61,909.09</span></div>
+              <div class="thermal-divider is-double"></div>
+              <div class="thermal-row"><span>Items total</span><span class="thermal-right">₹ 61,909.09</span></div>
+              <div class="thermal-row"><span>GST 3%</span><span class="thermal-right">₹ 1,857.27</span></div>
+              <div class="thermal-row"><span>Purchase value</span><span class="thermal-right">₹ 63,766.36</span></div>
+              <div class="thermal-row thermal-total-highlight"><span>NET ESTIMATE PAYABLE</span><span class="thermal-right">₹ 63,766.36</span></div>
+              <div class="thermal-divider is-double"></div>
+              <div class="thermal-center" style="font-size:9.5px">Estimate Validity: 10/12/2026</div>
+            </div>
+          </article>
+        </div>
+        <ul class="fix-list">
+          <li><b>4 இடங்களிலும் 100% ஒரே வடிவம்:</b> 1) Quotation History <code>👁️</code> Modal View, 2) Print &amp; PDF Templates → <code>Preview</code>, 3) POS Bill Designer (<code>80mm POS</code>), 4) 80mm Print.</li>
+          <li><b>Universal All-Brand 80mm:</b> Citizen, Epson, Rugtek, Everycom, TVSE, Xprinter, Posiflex, Bixolon என <b>எந்த பிராண்ட் / எந்த மாடல்</b> 80mm பிரிண்டரில் கொடுத்தாலும் எழுத்து சுருங்காமல் (<code>13.5px / 13px / 14px</code>) அப்படியே பிரிண்ட் ஆகும்.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: UNIVERSAL BOARD RATE SYNC -->
+  <div id="p2" class="pane" style="display:none">
+    <div class="info-card">
+      <div style="font-weight:800;font-size:13.5px;margin-bottom:6px">✅ Board Rate — Admin, Staff அல்லது யார் மாற்றினாலும் அனைத்து சாதனங்களிலும் உடனே மாறும்!</div>
+      <ul style="margin:0;padding-left:18px">
+        <li><b>யார் வேண்டுமானாலும் அப்டேட் செய்யலாம்:</b> <b>Admin, Staff, Cashier</b> என உங்கள் கடையின் எந்த லாகினில் இருந்தும் மேலே உள்ள <b>Top Bar Rate Chip (<code>24K · 22K · SILVER</code>)</b> கிளிக் செய்தோ அல்லது <b>Left Menu → Rate Book</b> வழியாகவோ ரேட் மாற்றலாம்.</li>
+        <li><b>கண்டுபிடித்து சரிசெய்யப்பட்ட முக்கியப் பிழை:</b> முன்பு Top Bar Quick Rate பெட்டியில் ரேட் மாற்றும்போது <code>db.rates</code> மட்டும் மாறி <code>db.shopRates</code> Cloud-ல் அப்டேட் ஆகாமல் இருந்தது. இப்போது இரண்டும் உடனே Cloud-க்குச் சென்று <b>அனைத்து Laptop, Desktop மற்றும் Mobile APK</b> திரைகளிலும் (பில் போட்டுக்கொண்டிருக்கும் போதே Top Bar-லும்!) உடனடியாக ஒரே ரேட்டாக மாறிவிடும்.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- TAB 3: BILLING / STEP 3 DROPDOWN HEADING SIZES -->
+  <div id="p3" class="pane" style="display:none">
+    <div class="info-card">
+      <div style="font-weight:800;font-size:13.5px;margin-bottom:6px">🧾 Settings → Fonts, Sizes &amp; Colours → Billing &amp; Estimation (Step 3)</div>
+      <p style="margin:0 0 6px">Sticky Live Preview-க்கு நேர் கீழே தங்க நிற பார்டருடன் உள்ள <b>Billing &amp; Estimation (Step 3)</b> பெட்டியில் 3 தனித்தனி ஸ்லைடர்கள் உள்ளன:</p>
+      <ol style="margin:0;padding-left:18px">
+        <li><b>Step 3 Buttons:</b> <code>🪙 Old ▾</code>, <code>↩ Return ▾</code>, <code>💎 Chit ▾</code>, <code>💰 Paid ▾</code>, <code>🏷️ Disc ▾</code></li>
+        <li><b>Dropdown Headings:</b> <code>Old Exchange</code>, <code>Sales Return</code>, <code>Customer Chit Plan</code>, <code>Payment Received</code>, <code>Discount</code> தலைப்பு அளவு</li>
+        <li><b>Dropdown Field Labels &amp; Values:</b> எடை மற்றும் தொகை கட்டங்களின் அளவு (Desktop &amp; Android APK தனித்தனியாக சேமிக்கப்படும்).</li>
+      </ol>
+    </div>
+  </div>
+</div>
+<script>
+  function sw(n) {
+    [1, 2, 3].forEach(i => {
+      document.getElementById('p' + i).style.display = i === n ? 'block' : 'none';
+      document.getElementById('t' + i).classList.toggle('active', i === n);
+    });
+  }
+</script>
+</body>
+</html>

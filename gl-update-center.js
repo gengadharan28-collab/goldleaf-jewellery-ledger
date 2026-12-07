@@ -1,6 +1,6 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.91';
+  const CURRENT_VERSION = '2.38.92';
   const CURRENT_BUILD = 'goldleaf-shell-v2642';
   const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
@@ -59,9 +59,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.91',
+      version: '2.38.92',
       date: '07 Dec 2026',
       tag: 'Current',
+      category: '1:1 80mm Option A Preview & All-Brand Print, Universal Staff+Admin Board Rate Sync & Silver Kolusu PDF Guide',
+      title: 'Fixed 348px 1:1 Option A Preview in Print & PDF Templates + Bill Designer, Universal All-Brand 80mm Print, Staff+Admin Real-Time Board Rate Sync & Silver Kolusu Manual Guidance',
+      notes: [
+        'Locked 348px Option A 80mm slip geometry across Quotation History Eye Icon Modal View, Print & PDF Templates Preview, POS Bill Designer and Universal All-Brand 80mm Thermal Printers (Citizen, Epson, Rugtek, Everycom, TVSE, Xprinter, Browser Print) with zero shrinking.',
+        'Enabled universal Board Rate updates across Admin, Staff and all shop logins (Top Bar Quick Rate Modal + Rate Book) with immediate Cloud shopRates sync and live top-bar refresh across every open laptop, desktop and Android APK.',
+        'Completed Sample C (Silver Kolusu / Multi-Piece Single Barcode Partial Sales) written step-by-step guidance across Product Master, Model, Cost Structure, Purchase and Tagging in the Step-by-Step PDF User Manual.'
+      ]
+    },
+    {
+      version: '2.38.91',
+      date: '07 Dec 2026',
+      tag: 'Previous',
       category: 'Locked 80mm Option A Parity, Separate Desktop vs Mobile/APK Fonts (Sticky Preview + Step 3), Head Office Dashboard & Full Purchase/PDF',
       title: '1:1 Locked 80mm Option A Across Modal + POS Designer + Print, Independent Desktop vs Mobile/APK Fonts with Sticky Preview & Step 3 Sliders, Head Office All-Branch Dashboard & Full-Page Purchase/PDF',
       notes: [
