@@ -1,5 +1,5 @@
 {
-  "version": "2.39.02",
+  "version": "2.39.03",
   "releaseDate": "07 Dec 2026",
-  "notes": "Added Dedicated Quotation Return in Estimation (JewelGrow-matched GST calculation & partial/full item credit) + Sales Return End-to-End Audit across Sales, Ledger, Stock & GSTR Reports"
+  "notes": "Zero-Typing Visual Quotation Return Picker inside Estimation (Auto Customer Filter, Today/7 Days/All Chips, Live Multi-Field Search, Tag/QR Scan, 1-Click Quotation History Return Button)"
 }

@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.02';
-  const CURRENT_BUILD = 'goldleaf-shell-v2653';
+  const CURRENT_VERSION = '2.39.03';
+  const CURRENT_BUILD = 'goldleaf-shell-v2654';
   const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.39.02',
+      version: '2.39.03',
       date: '07 Dec 2026',
       tag: 'Current',
+      category: 'Zero-Typing Visual Quotation Return Picker & 1-Click History Return',
+      title: 'Upgraded Quotation Return with Clickable Quotation Cards, Auto Customer Filter, Today/7-Day Chips, Live Multi-Field Search, QR Scan & History Row ↩ Shortcut',
+      notes: [
+        'Eliminated the need to look up or type Quotation Numbers (Q-...) in Quotation Return: opening ↩ Q.Return immediately displays clickable recent Quotation cards with Customer name, Mobile, Quote #, Item names/weights/tags, Amount, Date, and Partial/Returned status badges.',
+        'Added automatic Step 1 Customer filtering, 1-tap Today / 7 Days / All filter chips, instant multi-field search (Customer, Mobile, Product, Tag Code, HUID, or Quote #), Tag/Quote QR scanner trigger, and a 1-click ↩ Return button directly on every Quotation History row.'
+      ]
+    },
+    {
+      version: '2.39.02',
+      date: '07 Dec 2026',
+      tag: 'Previous',
       category: 'Dedicated Quotation Return (JewelGrow GST Model) + Full Sales Return End-to-End Audit',
       title: 'Added Dedicated Quotation Return Inside Estimation/Quotation (Separate from Sales Return) + Complete Sales Return Workflow & GSTR/Accounts Audit',
       notes: [

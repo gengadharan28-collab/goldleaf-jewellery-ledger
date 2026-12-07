@@ -1347,6 +1347,10 @@ window.rcEstimateCustomerChanged = function(sel) {
   }
   if (typeof rcRecalc === 'function') rcRecalc(form);
   else if (typeof rcSyncPosPills === 'function') rcSyncPosPills(form);
+  const qretDrawer = document.getElementById('rcPosDrawer_qreturn');
+  if (qretDrawer && qretDrawer.classList.contains('rc-drawer-open') && typeof window.rcQRetRenderPicker === 'function') {
+    window.rcQRetRenderPicker(form, false);
+  }
 };
 
 let rcQuoteMode = 'tag';
@@ -2146,16 +2150,19 @@ function rcQuoteForm(){
     +'</div>'
     +'<input name="gstRate" type="hidden" value="'+quoteGstRate+'">'
 
-    // Quotation Return Drawer (Dedicated Estimation Return matching JewelGrow GST model)
+    // Quotation Return Drawer (Zero-Typing Visual Picker + JewelGrow GST Return Model)
     +'<div id="rcPosDrawer_qreturn" class="rc-adj-card rc-qret-drawer rc-pos-drawer">'
     +'<div class="rc-pos-drawer-head">'
     +'<div class="rc-qret-head-left"><span class="rc-adj-card-title">↩ Quotation Return</span> <span class="rc-old-gold-credit-pill"><b id="rcQRetHeaderAmt">'+(quoteTotalReturnAmt>0?'− '+rateMoney(quoteTotalReturnAmt):rateMoney(0))+'</b></span></div>'
     +'<button type="button" class="gl-icon-act danger" data-gl-ico="close" onclick="rcTogglePosDrawer(\'qreturn\')" title="Close Quotation Return" aria-label="Close Quotation Return">✕</button>'
     +'</div>'
     +'<div class="rc-qret-lookup-row" oninput="event.stopPropagation()" onchange="event.stopPropagation()">'
-    +'<input id="rcQRetSearchNo" type="search" autocomplete="off" placeholder="Enter Quotation No (e.g. Q-...) or customer" aria-label="Search Quotation No for return" onkeydown="if(event.key===\'Enter\'){event.preventDefault();event.stopPropagation();rcQRetLookupByNo(this.value);}">'
-    +'<button type="button" class="rc-qret-load-btn" onclick="rcQRetLookupByNo(document.getElementById(\'rcQRetSearchNo\')?.value)">🔍 Load</button>'
+    +'<input id="rcQRetSearchNo" type="search" autocomplete="off" placeholder="Search customer, mobile, item, tag or Quote #" aria-label="Filter previous quotations without typing Quote No" oninput="rcQRetFilterQuotes(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();event.stopPropagation();rcQRetLookupByNo(this.value);}">'
+    +'<button type="button" id="rcQRetScanBtn" class="gl-scan-btn rc-qret-scan-btn" onclick="rcQRetScanTagOrQuote()" title="Scan Tag / Quote QR" aria-label="Scan Tag or Quote QR">'+(window.glScanIconSvg||'<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M2 4a2 2 0 0 1 2-2h4v2H4v4H2V4zm14-2h4a2 2 0 0 1 2 2v4h-2V4h-4V2zM2 16h2v4h4v2H4a2 2 0 0 1-2-2v-4zm18 4h-4v2h4a2 2 0 0 0 2-2v-4h-2v4zM5 8h4v4H5V8zm8 0h4v4h-4V8zm-6 6h4v4H7v-4zm6-2h4v1h-4v-1zm0 3h2v1h-2v-1z"/></svg>')+'</button>'
+    +'<button type="button" class="rc-qret-load-btn" onclick="rcQRetLookupByNo(document.getElementById(\'rcQRetSearchNo\')?.value)">🔍 Find</button>'
     +'</div>'
+    +'<div id="rcQRetFilterTabs" class="rc-qret-filter-tabs" oninput="event.stopPropagation()" onchange="event.stopPropagation()"></div>'
+    +'<div id="rcQRetMatchesList" class="rc-qret-matches-list" oninput="event.stopPropagation()" onchange="event.stopPropagation()"></div>'
     +'<div class="rc-qret-select-row" oninput="event.stopPropagation()" onchange="event.stopPropagation()">'
     +'<select id="rcQRetSelectQuote" aria-label="Select previous quotation" onchange="rcQRetSelectChanged(this.value)">'+rcQRetQuoteOptions(q?.id||'')+'</select>'
     +'</div>'
@@ -2327,6 +2334,7 @@ function rcEstimateHistory(){
     +'<button type="button" class="gl-icon-act" data-gl-ico="view" title="View Quotation Slip" aria-label="View Quotation Slip" onclick="rcViewSavedEstimate(\''+esc(q.id)+'\')">👁️</button>'
     +'<button type="button" class="gl-icon-act" data-gl-ico="print" title="Print / PDF" aria-label="Print or Save PDF" onclick="rcPrintSavedEstimate(\''+esc(q.id)+'\')">🖨️</button>'
     +'<button type="button" class="gl-icon-act wa" data-gl-ico="wa" title="WhatsApp Customer" aria-label="WhatsApp Customer" onclick="rcShareQuoteWhatsApp(\''+esc(q.id)+'\')">💬</button>'
+    +'<button type="button" class="gl-icon-act qreturn" data-gl-ico="return" title="Return Items from this Quotation" aria-label="Return Items from this Quotation" onclick="rcStartReturnFromQuote(\''+esc(q.id)+'\')">↩</button>'
     +'<button type="button" class="gl-icon-act convert" data-gl-ico="convert" title="Convert to Sales Bill" aria-label="Convert to Sales Bill" onclick="rcConvert(\''+esc(q.id)+'\')">⚡</button>'
     +'<button type="button" class="gl-icon-act danger rc-history-delete" data-gl-ico="del" title="Delete Quotation" aria-label="Delete Quotation" onclick="rcDeleteEstimate(\''+esc(q.id)+'\')">🗑️</button>'
     +'</div>'
@@ -3649,8 +3657,191 @@ function rcSetQuotationReturnItems(form, items){
     const srcQ = rcDocs('retail-estimate').find(x => x.id === srcBox.dataset.srcQuoteId);
     if(srcQ) rcRenderQRetSourceItems(srcQ, f);
   }
+  if(typeof window.rcQRetRenderPicker === 'function') window.rcQRetRenderPicker(f, false);
   rcRecalc();
 }
+
+let rcQRetActiveFilter = 'auto';
+
+function rcQRetDatePart(q){
+  return String(q?.when || q?.createdAt || '').slice(0, 10);
+}
+
+function rcQRetTodayStr(){
+  if(typeof rbNow === 'function') return String(rbNow()).slice(0, 10);
+  const d = new Date();
+  return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
+}
+
+function rcQRetDaysAgoStr(days){
+  const base = rcQRetTodayStr();
+  const dt = new Date(base + 'T00:00:00');
+  dt.setDate(dt.getDate() - (days || 0));
+  return [dt.getFullYear(), String(dt.getMonth()+1).padStart(2,'0'), String(dt.getDate()).padStart(2,'0')].join('-');
+}
+
+function rcQRetSearchBlob(q){
+  const cust = (db.customers || []).find(c => c.id === q.customerId);
+  const custName = cust?.name || accountName(q.customerId, 'customer') || '';
+  const itemBits = (Array.isArray(q.items) ? q.items : []).map(it => [
+    it.product, it.tagCode, it.huid, it.metalType, it.netWeight != null ? fmt(it.netWeight) : ''
+  ].filter(Boolean).join(' ')).join(' ');
+  return [
+    q.documentNo, q.id, custName, cust?.mobile, cust?.phone, cust?.alternatePhone, cust?.city,
+    itemBits, q.amount
+  ].filter(Boolean).join(' ').toLowerCase();
+}
+
+window.rcQRetRenderPicker = function(form, resetToAuto = false){
+  const f = form || document.getElementById('rcEstimateForm');
+  const tabsEl = document.getElementById('rcQRetFilterTabs');
+  const listEl = document.getElementById('rcQRetMatchesList');
+  if(!f || !tabsEl || !listEl) return;
+  const excludeId = f.elements?.id?.value || '';
+  const all = rcDocs('retail-estimate')
+    .filter(x => x && x.id !== excludeId)
+    .sort((a,b) => String(b.when || b.createdAt || '').localeCompare(String(a.when || a.createdAt || '')));
+  const selCustId = String(f.elements?.customerId?.value || '').trim();
+  const custQuotes = selCustId ? all.filter(q => String(q.customerId || '') === selCustId) : [];
+  const todayStr = rcQRetTodayStr();
+  const weekAgoStr = rcQRetDaysAgoStr(6);
+  const todayQuotes = all.filter(q => rcQRetDatePart(q) === todayStr);
+  const weekQuotes = all.filter(q => { const d = rcQRetDatePart(q); return d && d >= weekAgoStr; });
+  if(resetToAuto) rcQRetActiveFilter = 'auto';
+
+  let mode = rcQRetActiveFilter;
+  if(mode === 'auto'){
+    mode = (selCustId && custQuotes.length > 0) ? 'customer' : 'all';
+  } else if(mode === 'customer' && !selCustId){
+    mode = 'all';
+  }
+
+  const rawQ = String(document.getElementById('rcQRetSearchNo')?.value || '').trim().toLowerCase();
+  const selCustName = selCustId ? (accountName(selCustId, 'customer') || 'Customer') : '';
+
+  const chips = [];
+  if(selCustId){
+    chips.push({ key: 'customer', label: '👤 ' + (selCustName.split(' ')[0] || 'Customer') + ' (' + custQuotes.length + ')' });
+  }
+  chips.push({ key: 'today', label: '📅 Today (' + todayQuotes.length + ')' });
+  chips.push({ key: 'week', label: '🗓️ 7 Days (' + weekQuotes.length + ')' });
+  chips.push({ key: 'all', label: '📋 All (' + all.length + ')' });
+  tabsEl.innerHTML = chips.map(ch =>
+    '<button type="button" class="rc-qret-filter-chip' + (!rawQ && mode === ch.key ? ' active' : '') + '" onclick="rcQRetSetFilter(\'' + ch.key + '\')">' + esc(ch.label) + '</button>'
+  ).join('');
+
+  let shown = all;
+  if(rawQ){
+    const tokens = rawQ.split(/\s+/).filter(Boolean);
+    shown = all.filter(q => {
+      const hay = rcQRetSearchBlob(q);
+      return tokens.every(tok => hay.includes(tok));
+    });
+  } else if(mode === 'customer'){
+    shown = custQuotes;
+  } else if(mode === 'today'){
+    shown = todayQuotes;
+  } else if(mode === 'week'){
+    shown = weekQuotes;
+  }
+
+  const activeSrcId = document.getElementById('rcQRetSourceItems')?.dataset?.srcQuoteId || document.getElementById('rcQRetSelectQuote')?.value || '';
+  if(!all.length){
+    listEl.innerHTML = '<div class="rc-qret-empty">No previous saved quotations found yet.</div>';
+    return;
+  }
+  if(!shown.length){
+    const hint = rawQ
+      ? ('No quotations matching "' + esc(rawQ) + '".')
+      : (mode === 'today' ? 'No quotations saved today. Tap <b>7 Days</b> or <b>All</b> above.' : 'No quotations in this filter. Tap <b>All</b> above.');
+    listEl.innerHTML = '<div class="rc-qret-empty">' + hint + '</div>';
+    return;
+  }
+  const maxShow = rawQ ? 12 : 8;
+  const slice = shown.slice(0, maxShow);
+  const staged = rcGetQuotationReturnItems(f);
+  listEl.innerHTML = slice.map(q => {
+    const c = (db.customers || []).find(x => x.id === q.customerId);
+    const cName = c?.name || accountName(q.customerId, 'customer') || 'Walk-in';
+    const cMob = c?.mobile || c?.phone || '';
+    const qNo = q.documentNo || q.id.slice(0, 8);
+    const dtRaw = rcQRetDatePart(q);
+    const dtLbl = dtRaw === todayStr ? 'Today' : (dtRaw || 'Saved');
+    const items = Array.isArray(q.items) ? q.items : [];
+    const itemSummary = items.length
+      ? items.slice(0, 2).map(it => esc(it.product || 'Item') + (n(it.netWeight) > 0 ? ' ' + fmt(it.netWeight) + 'g' : '') + (it.tagCode ? ' [' + esc(it.tagCode) + ']' : '')).join(', ')
+        + (items.length > 2 ? (' +' + (items.length - 2) + ' more') : '')
+      : 'No items';
+    let remCount = 0;
+    items.forEach((_, idx) => {
+      const lim = rcCalcSourceQuoteItemReturnLimit(q, idx, excludeId, staged);
+      if(!(lim.remAmount <= 0.05 || (lim.origNetWeight > 0 && lim.remWeight <= 0.0005))) remCount++;
+    });
+    const doneBadge = items.length > 0 && remCount === 0
+      ? '<span class="rc-qret-done-badge">✓ Returned</span>'
+      : (remCount < items.length ? '<span class="rc-qret-rem-pill">Partial</span>' : '');
+    const isSel = activeSrcId && activeSrcId === q.id;
+    return '<button type="button" class="rc-qret-pick-card' + (isSel ? ' is-selected' : '') + '" data-qid="' + esc(q.id) + '" onclick="rcQRetSelectChanged(\'' + esc(q.id) + '\')">'
+      + '<div class="rc-qret-pick-top">'
+      + '<span class="rc-qret-pick-cust"><b>' + esc(cName) + '</b>' + (cMob ? ' <small>· ' + esc(cMob) + '</small>' : '') + ' <span class="rc-qret-pick-qno">' + esc(qNo) + '</span> ' + doneBadge + '</span>'
+      + '<span class="rc-qret-pick-amt">' + rateMoney(q.amount) + '</span>'
+      + '</div>'
+      + '<div class="rc-qret-pick-bot"><span>' + itemSummary + '</span><span>' + esc(dtLbl) + (q.gstEnabled ? (' · GST ' + (n(q.gstRate)||3) + '%') : '') + '</span></div>'
+      + '</button>';
+  }).join('')
+  + (shown.length > maxShow ? '<div class="rc-qret-more-note">Showing top ' + maxShow + ' of ' + shown.length + ' · type name, item or tag to narrow</div>' : '');
+};
+
+window.rcQRetSetFilter = function(key){
+  rcQRetActiveFilter = key || 'all';
+  const inp = document.getElementById('rcQRetSearchNo');
+  if(inp && inp.value) inp.value = '';
+  window.rcQRetRenderPicker(document.getElementById('rcEstimateForm'), false);
+};
+
+window.rcQRetFilterQuotes = function(){
+  window.rcQRetRenderPicker(document.getElementById('rcEstimateForm'), false);
+};
+
+window.rcQRetScanTagOrQuote = function(){
+  const inp = document.getElementById('rcQRetSearchNo');
+  if(typeof window.openQrScanner === 'function'){
+    window.openQrScanner(code => {
+      const cleaned = String(code || '').trim();
+      if(!cleaned) return;
+      if(inp){
+        inp.value = cleaned;
+        window.rcQRetFilterQuotes(cleaned);
+      }
+      window.rcQRetLookupByNo(cleaned);
+    });
+    return;
+  }
+  if(inp) inp.focus();
+};
+
+window.rcStartReturnFromQuote = function(quoteId){
+  if(!quoteId) return;
+  let form = document.getElementById('rcEstimateForm');
+  if(!form){
+    if(typeof window.rcOpenStandalone === 'function') window.rcOpenStandalone('Estimation / Quotation');
+    form = document.getElementById('rcEstimateForm');
+  }
+  if(!form) return;
+  if(String(form.elements?.id?.value || '') === String(quoteId)){
+    if(typeof window.rcResetEstimate === 'function') window.rcResetEstimate();
+    form = document.getElementById('rcEstimateForm') || form;
+  }
+  const drawer = document.getElementById('rcPosDrawer_qreturn');
+  if(drawer && !drawer.classList.contains('rc-drawer-open')){
+    window.rcTogglePosDrawer('qreturn');
+  }
+  window.rcQRetSelectChanged(quoteId);
+  const srcQ = rcDocs('retail-estimate').find(x => x && x.id === quoteId);
+  const target = document.getElementById('rcPosDrawer_qreturn');
+  if(target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  if(srcQ) say('Loaded ' + (srcQ.documentNo || '') + ' items for Quotation Return.');
+};
 
 function rcQRetQuoteOptions(excludeId=''){
   const all = rcDocs('retail-estimate')
@@ -3796,21 +3987,23 @@ window.rcQRetLookupByNo = function(rawQuery){
   const box = document.getElementById('rcQRetSourceItems');
   const sel = document.getElementById('rcQRetSelectQuote');
   if(!form || !box) return;
+  window.rcQRetRenderPicker(form, false);
   const qStr = String(rawQuery || '').trim().toLowerCase();
   const excludeId = form.elements?.id?.value || '';
   const all = rcDocs('retail-estimate')
     .filter(x => x && x.id !== excludeId)
     .sort((a,b) => String(b.when || b.createdAt || '').localeCompare(String(a.when || a.createdAt || '')));
   if(!qStr){
-    box.innerHTML = '<div class="rc-qret-empty">Enter a Quotation No (e.g. Q-...) or pick one from the dropdown above.</div>';
+    box.innerHTML = '<div class="rc-qret-empty">Tap any quotation card above or search by customer, mobile, item, or tag.</div>';
     return;
   }
+  const tokens = qStr.split(/\s+/).filter(Boolean);
   const match = all.find(x => String(x.documentNo || '').trim().toLowerCase() === qStr)
     || all.find(x => String(x.documentNo || '').trim().toLowerCase().includes(qStr))
+    || all.find(x => (Array.isArray(x.items) ? x.items : []).some(it => String(it.tagCode || '').trim().toLowerCase() === qStr || String(it.huid || '').trim().toLowerCase() === qStr))
     || all.find(x => {
-      const cust = (db.customers || []).find(c => c.id === x.customerId);
-      const hay = [x.documentNo, cust?.name, cust?.phone, cust?.mobile].filter(Boolean).join(' ').toLowerCase();
-      return hay.includes(qStr);
+      const hay = rcQRetSearchBlob(x);
+      return tokens.every(tok => hay.includes(tok));
     });
   if(!match){
     delete box.dataset.srcQuoteId;
@@ -3819,16 +4012,18 @@ window.rcQRetLookupByNo = function(rawQuery){
   }
   if(sel) sel.value = match.id;
   rcRenderQRetSourceItems(match, form);
+  window.rcQRetRenderPicker(form, false);
 };
 
 window.rcQRetSelectChanged = function(quoteId){
   const form = document.getElementById('rcEstimateForm');
   const box = document.getElementById('rcQRetSourceItems');
-  const inp = document.getElementById('rcQRetSearchNo');
+  const sel = document.getElementById('rcQRetSelectQuote');
   if(!form || !box) return;
   if(!quoteId){
     delete box.dataset.srcQuoteId;
     box.innerHTML = '';
+    window.rcQRetRenderPicker(form, false);
     return;
   }
   const excludeId = form.elements?.id?.value || '';
@@ -3837,8 +4032,10 @@ window.rcQRetSelectChanged = function(quoteId){
     box.innerHTML = '<div class="rc-qret-empty">Quotation not found.</div>';
     return;
   }
-  if(inp) inp.value = match.documentNo || '';
+  if(sel) sel.value = match.id;
   rcRenderQRetSourceItems(match, form);
+  window.rcQRetRenderPicker(form, false);
+  box.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
 };
 
 window.rcQRetRecalcRow = function(el, source='wt'){
@@ -4005,6 +4202,9 @@ window.rcTogglePosDrawer = function(type){
         const prev = sel.value;
         sel.innerHTML = rcQRetQuoteOptions(form.elements?.id?.value || '');
         if(prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+      }
+      if(form && typeof window.rcQRetRenderPicker === 'function'){
+        window.rcQRetRenderPicker(form, true);
       }
       const srData = typeof window.glComputeLiveSalesReturnData === 'function' ? window.glComputeLiveSalesReturnData(form) : { items: [], total: 0 };
       const appliedBox = document.getElementById('rcQRetAppliedList');
