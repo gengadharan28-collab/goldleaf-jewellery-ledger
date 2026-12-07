@@ -1347,9 +1347,8 @@ window.rcEstimateCustomerChanged = function(sel) {
   }
   if (typeof rcRecalc === 'function') rcRecalc(form);
   else if (typeof rcSyncPosPills === 'function') rcSyncPosPills(form);
-  const qretDrawer = document.getElementById('rcPosDrawer_qreturn');
-  if (qretDrawer && qretDrawer.classList.contains('rc-drawer-open') && typeof window.rcQRetRenderPicker === 'function') {
-    window.rcQRetRenderPicker(form, false);
+  if (typeof window.rcQRetSyncScope === 'function') {
+    window.rcQRetSyncScope(form, true);
   }
 };
 
@@ -3680,6 +3679,127 @@ function rcQRetDaysAgoStr(days){
   return [dt.getFullYear(), String(dt.getMonth()+1).padStart(2,'0'), String(dt.getDate()).padStart(2,'0')].join('-');
 }
 
+function rcQRetNormPhone(v){
+  const d = String(v || '').replace(/\D/g, '');
+  return d.length >= 10 ? d.slice(-10) : d;
+}
+
+function rcQRetNormName(v){
+  return String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function rcQRetGetCustomerScope(form){
+  const f = form || document.getElementById('rcEstimateForm');
+  const custId = String(f?.elements?.customerId?.value || '').trim();
+  const cust = custId ? (db.customers || []).find(c => c.id === custId) : null;
+  const phones = new Set();
+  if(custId){
+    if(cust){
+      [cust.mobile, cust.phone, cust.alternatePhone].forEach(p => {
+        const np = rcQRetNormPhone(p);
+        if(np.length >= 6) phones.add(np);
+      });
+    }
+    const cname = cust?.name || accountName(custId, 'customer') || '';
+    return {
+      active: true,
+      fromTyped: false,
+      custId,
+      name: rcQRetNormName(cname),
+      displayName: cname || 'Customer',
+      mobile: cust?.mobile || cust?.phone || cust?.alternatePhone || '',
+      phones,
+      tokens: []
+    };
+  }
+  const rawInput = String(document.getElementById('rcQuoteCustInput')?.value || '').trim();
+  if(rawInput){
+    const head = rawInput.split('·')[0].trim();
+    const dAll = rcQRetNormPhone(rawInput);
+    if(dAll.length >= 4) phones.add(dAll);
+    rawInput.split(/[\s·,/]+/).forEach(part => {
+      const pd = rcQRetNormPhone(part);
+      if(pd.length >= 4) phones.add(pd);
+    });
+    const nameOnly = rcQRetNormName(head).replace(/[\d+()\s.-]+/g, ' ').trim();
+    const tokens = nameOnly.split(/\s+/).filter(Boolean);
+    if(nameOnly || phones.size){
+      return {
+        active: true,
+        fromTyped: true,
+        custId: '',
+        name: nameOnly,
+        displayName: head || rawInput,
+        mobile: dAll,
+        phones,
+        tokens
+      };
+    }
+  }
+  return { active: false, fromTyped: false, custId: '', name: '', displayName: '', mobile: '', phones, tokens: [] };
+}
+
+function rcQRetQuoteMatchesCustomer(q, scopeOrCustId){
+  if(!q) return false;
+  let scope = scopeOrCustId;
+  if(!scope || typeof scope !== 'object'){
+    const cid = String(scopeOrCustId || '').trim();
+    if(!cid) return false;
+    const c = (db.customers || []).find(x => x.id === cid);
+    const phones = new Set();
+    if(c) [c.mobile, c.phone, c.alternatePhone].forEach(p => { const np = rcQRetNormPhone(p); if(np.length >= 6) phones.add(np); });
+    const cname = c?.name || accountName(cid, 'customer') || '';
+    scope = { active: true, fromTyped: false, custId: cid, name: rcQRetNormName(cname), phones, tokens: [] };
+  }
+  if(!scope.active) return true;
+  const qCid = String(q.customerId || '').trim();
+  if(scope.custId && qCid && qCid === scope.custId) return true;
+  const qc = qCid ? (db.customers || []).find(c => c.id === qCid) : null;
+  const qPhones = [qc?.mobile, qc?.phone, qc?.alternatePhone, q.customerMobile, q.customerPhone]
+    .map(rcQRetNormPhone)
+    .filter(p => p.length >= (scope.fromTyped ? 4 : 6));
+  if(scope.phones.size && qPhones.some(p => scope.phones.has(p) || (scope.fromTyped && [...scope.phones].some(sp => p.includes(sp) || sp.includes(p))))) return true;
+  const qName = rcQRetNormName(qc?.name || q.customerName || (qCid ? accountName(qCid, 'customer') : ''));
+  const phonesConflict = scope.phones.size > 0 && qPhones.length > 0 && !qPhones.some(p => scope.phones.has(p));
+  if(!phonesConflict && scope.name && qName && qName !== 'walk-in' && qName !== 'customer'){
+    if(!scope.fromTyped) return qName === scope.name;
+    return qName === scope.name || qName.includes(scope.name) || (scope.tokens.length > 0 && scope.tokens.every(t => qName.includes(t)));
+  }
+  return false;
+}
+
+window.rcQRetSyncSelect = function(form){
+  const f = form || document.getElementById('rcEstimateForm');
+  const sel = document.getElementById('rcQRetSelectQuote');
+  if(!sel || !f) return;
+  const prev = sel.value || document.getElementById('rcQRetSourceItems')?.dataset?.srcQuoteId || '';
+  sel.innerHTML = rcQRetQuoteOptions(f.elements?.id?.value || '', f);
+  if(prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+};
+
+window.rcQRetSyncScope = function(form, resetToAuto = false){
+  const f = form || document.getElementById('rcEstimateForm');
+  if(!f) return;
+  const srcBox = document.getElementById('rcQRetSourceItems');
+  const activeSrcId = srcBox?.dataset?.srcQuoteId || '';
+  const scope = rcQRetGetCustomerScope(f);
+  if(activeSrcId){
+    const activeSrcQ = rcDocs('retail-estimate').find(x => x && x.id === activeSrcId);
+    if(!scope.active || !activeSrcQ || !rcQRetQuoteMatchesCustomer(activeSrcQ, scope)){
+      delete srcBox.dataset.srcQuoteId;
+      document.getElementById('rcPosDrawer_qreturn')?.classList.remove('has-src-quote');
+      srcBox.innerHTML = '';
+      const selEl = document.getElementById('rcQRetSelectQuote');
+      if(selEl) selEl.value = '';
+    }
+  }
+  const qretDrawer = document.getElementById('rcPosDrawer_qreturn');
+  if(qretDrawer && qretDrawer.classList.contains('rc-drawer-open')){
+    window.rcQRetSyncSelect(f);
+    if(typeof window.rcQRetRenderPicker === 'function') window.rcQRetRenderPicker(f, resetToAuto);
+  }
+};
+
 function rcQRetSearchBlob(q){
   const cust = (db.customers || []).find(c => c.id === q.customerId);
   const custName = cust?.name || accountName(q.customerId, 'customer') || '';
@@ -3701,44 +3821,52 @@ window.rcQRetRenderPicker = function(form, resetToAuto = false){
   const all = rcDocs('retail-estimate')
     .filter(x => x && x.id !== excludeId)
     .sort((a,b) => String(b.when || b.createdAt || '').localeCompare(String(a.when || a.createdAt || '')));
-  const selCustId = String(f.elements?.customerId?.value || '').trim();
-  const custQuotes = selCustId ? all.filter(q => String(q.customerId || '') === selCustId) : [];
-  const todayStr = rcQRetTodayStr();
-  const weekAgoStr = rcQRetDaysAgoStr(6);
-  const todayQuotes = all.filter(q => rcQRetDatePart(q) === todayStr);
-  const weekQuotes = all.filter(q => { const d = rcQRetDatePart(q); return d && d >= weekAgoStr; });
+  const scope = rcQRetGetCustomerScope(f);
+  const searchEl = document.getElementById('rcQRetSearchNo');
+  const rawQ = String(searchEl?.value || '').trim().toLowerCase();
+  if(searchEl){
+    const firstWord = (scope.displayName || '').trim().split(/\s+/)[0] || 'customer';
+    searchEl.placeholder = scope.active
+      ? ('Filter ' + firstWord + '\'s quotes (Quote #, item, tag)')
+      : 'Search customer, mobile, tag or Quote #';
+  }
   if(resetToAuto) rcQRetActiveFilter = 'auto';
 
+  const baseQuotes = scope.active ? all.filter(q => rcQRetQuoteMatchesCustomer(q, scope)) : all;
+  const todayStr = rcQRetTodayStr();
+  const weekAgoStr = rcQRetDaysAgoStr(6);
+  const todayQuotes = baseQuotes.filter(q => rcQRetDatePart(q) === todayStr);
+  const weekQuotes = baseQuotes.filter(q => { const d = rcQRetDatePart(q); return d && d >= weekAgoStr; });
+
+  if(!scope.active && !rawQ){
+    tabsEl.innerHTML = '';
+    listEl.innerHTML = '<div class="rc-qret-empty">Select a customer in <b>Step 1</b> above to view their quotations — or search customer name, mobile, tag or Quote # above.</div>';
+    return;
+  }
+
   let mode = rcQRetActiveFilter;
-  if(mode === 'auto'){
-    mode = (selCustId && custQuotes.length > 0) ? 'customer' : 'all';
-  } else if(mode === 'customer' && !selCustId){
-    mode = 'all';
+  if(scope.active){
+    if(mode === 'auto' || mode === 'all') mode = 'customer';
+    const firstWord = (scope.displayName || '').trim().split(/\s+/)[0] || 'Customer';
+    const chips = [
+      { key: 'customer', label: '👤 ' + firstWord + ' (' + baseQuotes.length + ')' },
+      { key: 'today', label: '📅 Today (' + todayQuotes.length + ')' },
+      { key: 'week', label: '🗓️ 7 Days (' + weekQuotes.length + ')' }
+    ];
+    tabsEl.innerHTML = chips.map(ch =>
+      '<button type="button" class="rc-qret-filter-chip' + (!rawQ && mode === ch.key ? ' active' : '') + '" onclick="rcQRetSetFilter(\'' + ch.key + '\')">' + esc(ch.label) + '</button>'
+    ).join('');
+  } else {
+    tabsEl.innerHTML = '';
   }
 
-  const rawQ = String(document.getElementById('rcQRetSearchNo')?.value || '').trim().toLowerCase();
-  const selCustName = selCustId ? (accountName(selCustId, 'customer') || 'Customer') : '';
-
-  const chips = [];
-  if(selCustId){
-    chips.push({ key: 'customer', label: '👤 ' + (selCustName.split(' ')[0] || 'Customer') + ' (' + custQuotes.length + ')' });
-  }
-  chips.push({ key: 'today', label: '📅 Today (' + todayQuotes.length + ')' });
-  chips.push({ key: 'week', label: '🗓️ 7 Days (' + weekQuotes.length + ')' });
-  chips.push({ key: 'all', label: '📋 All (' + all.length + ')' });
-  tabsEl.innerHTML = chips.map(ch =>
-    '<button type="button" class="rc-qret-filter-chip' + (!rawQ && mode === ch.key ? ' active' : '') + '" onclick="rcQRetSetFilter(\'' + ch.key + '\')">' + esc(ch.label) + '</button>'
-  ).join('');
-
-  let shown = all;
+  let shown = baseQuotes;
   if(rawQ){
     const tokens = rawQ.split(/\s+/).filter(Boolean);
-    shown = all.filter(q => {
+    shown = baseQuotes.filter(q => {
       const hay = rcQRetSearchBlob(q);
       return tokens.every(tok => hay.includes(tok));
     });
-  } else if(mode === 'customer'){
-    shown = custQuotes;
   } else if(mode === 'today'){
     shown = todayQuotes;
   } else if(mode === 'week'){
@@ -3746,18 +3874,26 @@ window.rcQRetRenderPicker = function(form, resetToAuto = false){
   }
 
   const activeSrcId = document.getElementById('rcQRetSourceItems')?.dataset?.srcQuoteId || document.getElementById('rcQRetSelectQuote')?.value || '';
-  if(!all.length){
-    listEl.innerHTML = '<div class="rc-qret-empty">No previous saved quotations found yet.</div>';
-    return;
-  }
   if(!shown.length){
+    if(scope.active && !rawQ && baseQuotes.length === 0){
+      const curDoc = excludeId ? rcDocs('retail-estimate').find(x => x && x.id === excludeId) : null;
+      const isSelfEdit = !!(curDoc && rcQRetQuoteMatchesCustomer(curDoc, scope));
+      if(isSelfEdit){
+        const curNo = curDoc.documentNo || curDoc.id.slice(0, 8);
+        listEl.innerHTML = '<div class="rc-qret-empty">No other saved quotations for <b>' + esc(scope.displayName) + '</b> (currently viewing <b>' + esc(curNo) + '</b>).'
+          + '<div style="margin-top:8px"><button type="button" class="rc-qret-add-btn" onclick="rcStartReturnFromQuote(\'' + esc(curDoc.id) + '\')">↩ Return from ' + esc(curNo) + ' into New Quote</button></div></div>';
+        return;
+      }
+      listEl.innerHTML = '<div class="rc-qret-empty">No saved quotations found for <b>' + esc(scope.displayName) + '</b>.' + (scope.mobile ? ' (' + esc(scope.mobile) + ')' : '') + ' Only this customer\'s quotations can be returned here.</div>';
+      return;
+    }
     const hint = rawQ
-      ? ('No quotations matching "' + esc(rawQ) + '".')
-      : (mode === 'today' ? 'No quotations saved today. Tap <b>7 Days</b> or <b>All</b> above.' : 'No quotations in this filter. Tap <b>All</b> above.');
+      ? (scope.active ? ('No quotations for <b>' + esc(scope.displayName) + '</b> matching "' + esc(rawQ) + '".') : ('No quotations matching "' + esc(rawQ) + '".'))
+      : 'No quotations in this date filter for <b>' + esc(scope.displayName || 'this customer') + '</b>. Tap <b>' + esc((scope.displayName || '').trim().split(/\s+/)[0] || 'Customer') + '</b> above.';
     listEl.innerHTML = '<div class="rc-qret-empty">' + hint + '</div>';
     return;
   }
-  const maxShow = rawQ ? 12 : 8;
+  const maxShow = scope.active ? 50 : 12;
   const slice = shown.slice(0, maxShow);
   const staged = rcGetQuotationReturnItems(f);
   listEl.innerHTML = slice.map(q => {
@@ -3846,11 +3982,19 @@ window.rcStartReturnFromQuote = function(quoteId){
   if(srcQ) say('Loaded ' + (srcQ.documentNo || '') + ' items for Quotation Return.');
 };
 
-function rcQRetQuoteOptions(excludeId=''){
+function rcQRetQuoteOptions(excludeId='', form=null){
+  const f = form || document.getElementById('rcEstimateForm');
+  const scope = rcQRetGetCustomerScope(f);
+  if(!scope.active){
+    return '<option value="">Select customer in Step 1 or search above...</option>';
+  }
   const all = rcDocs('retail-estimate')
-    .filter(x => x && x.id !== excludeId)
+    .filter(x => x && x.id !== excludeId && rcQRetQuoteMatchesCustomer(x, scope))
     .sort((a,b) => String(b.when || b.createdAt || '').localeCompare(String(a.when || a.createdAt || '')));
-  return '<option value="">Select previous quotation...</option>' + all.map(q => {
+  if(!all.length){
+    return '<option value="">No previous quotations for ' + esc(scope.displayName || 'this customer') + '</option>';
+  }
+  return '<option value="">Select ' + esc((scope.displayName || 'customer').split(/\s+/)[0]) + '\'s quotation (' + all.length + ')...</option>' + all.map(q => {
     const cust = accountName(q.customerId, 'customer') || 'Walk-in';
     const gstLbl = q.gstEnabled ? ('GST ' + (n(q.gstRate)||3) + '%') : 'No GST';
     const dt = String(q.when || q.createdAt || '').slice(0, 10);
@@ -3997,28 +4141,35 @@ window.rcQRetLookupByNo = function(rawQuery){
   const all = rcDocs('retail-estimate')
     .filter(x => x && x.id !== excludeId)
     .sort((a,b) => String(b.when || b.createdAt || '').localeCompare(String(a.when || a.createdAt || '')));
+  const scope = rcQRetGetCustomerScope(form);
+  const pool = scope.active ? all.filter(x => rcQRetQuoteMatchesCustomer(x, scope)) : all;
   if(!qStr){
     delete box.dataset.srcQuoteId;
     document.getElementById('rcPosDrawer_qreturn')?.classList.remove('has-src-quote');
-    box.innerHTML = '<div class="rc-qret-empty">Tap any quotation card above or search by customer, mobile, item, or tag.</div>';
+    box.innerHTML = scope.active
+      ? '<div class="rc-qret-empty">Tap any quotation card of <b>' + esc(scope.displayName) + '</b> above.</div>'
+      : '<div class="rc-qret-empty">Select a customer in Step 1 or search customer, mobile, item, or Quote #.</div>';
     return;
   }
   const tokens = qStr.split(/\s+/).filter(Boolean);
-  const match = all.find(x => String(x.documentNo || '').trim().toLowerCase() === qStr)
-    || all.find(x => String(x.documentNo || '').trim().toLowerCase().includes(qStr))
-    || all.find(x => (Array.isArray(x.items) ? x.items : []).some(it => String(it.tagCode || '').trim().toLowerCase() === qStr || String(it.huid || '').trim().toLowerCase() === qStr))
-    || all.find(x => {
+  const match = pool.find(x => String(x.documentNo || '').trim().toLowerCase() === qStr)
+    || pool.find(x => String(x.documentNo || '').trim().toLowerCase().includes(qStr))
+    || pool.find(x => (Array.isArray(x.items) ? x.items : []).some(it => String(it.tagCode || '').trim().toLowerCase() === qStr || String(it.huid || '').trim().toLowerCase() === qStr))
+    || pool.find(x => {
       const hay = rcQRetSearchBlob(x);
       return tokens.every(tok => hay.includes(tok));
     });
   if(!match){
     delete box.dataset.srcQuoteId;
     document.getElementById('rcPosDrawer_qreturn')?.classList.remove('has-src-quote');
-    box.innerHTML = '<div class="rc-qret-empty">No saved quotation matching "' + esc(rawQuery) + '".</div>';
+    box.innerHTML = scope.active
+      ? '<div class="rc-qret-empty">No quotation matching "' + esc(rawQuery) + '" for <b>' + esc(scope.displayName) + '</b>.</div>'
+      : '<div class="rc-qret-empty">No saved quotation matching "' + esc(rawQuery) + '".</div>';
     return;
   }
-  if(sel) sel.value = match.id;
   rcRenderQRetSourceItems(match, form);
+  window.rcQRetSyncSelect(form);
+  if(sel && [...sel.options].some(o => o.value === match.id)) sel.value = match.id;
   window.rcQRetRenderPicker(form, false);
 };
 
@@ -4204,14 +4355,9 @@ window.rcTogglePosDrawer = function(type){
       document.getElementById('rcPill_' + otherType)?.classList.remove('active');
     });
     if(type === 'qreturn'){
-      const sel = document.getElementById('rcQRetSelectQuote');
       const form = document.getElementById('rcEstimateForm');
-      if(sel && form){
-        const prev = sel.value;
-        sel.innerHTML = rcQRetQuoteOptions(form.elements?.id?.value || '');
-        if(prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
-      }
-      if(form && typeof window.rcQRetRenderPicker === 'function'){
+      if(form && typeof window.rcQRetSyncScope === 'function'){
+        window.rcQRetSyncSelect(form);
         window.rcQRetRenderPicker(form, true);
       }
       const srData = typeof window.glComputeLiveSalesReturnData === 'function' ? window.glComputeLiveSalesReturnData(form) : { items: [], total: 0 };
@@ -6297,6 +6443,7 @@ window.settingsView = function(){
     if (curCust && raw.trim() !== customerDisplayLabel(curCust)) {
       hid.value = '';
     }
+    if (typeof window.rcQRetSyncScope === 'function') window.rcQRetSyncScope(form, false);
     const qLower = query.toLowerCase();
     const digits = v => String(v || '').replace(/\D/g, '');
     const qDigits = digits(query);

@@ -1,5 +1,5 @@
 {
-  "version": "2.39.05",
+  "version": "2.39.06",
   "releaseDate": "07 Dec 2026",
-  "notes": "Prevented automatic updates on page refresh (cache-first waiting SW) + Added Update Now / Update Later prompt on Update button that hides top-bar indicator when Update Later is selected"
+  "notes": "Strict customer-scoped Quotation Return picker (shows only selected Step 1 customer's quotations across all bills, prevents cross-customer bill leaks on 0-quote or blank states, and offers 1-click self-edit return)"
 }

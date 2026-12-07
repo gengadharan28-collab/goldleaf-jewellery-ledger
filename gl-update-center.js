@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.05';
-  const CURRENT_BUILD = 'goldleaf-shell-v2656';
+  const CURRENT_VERSION = '2.39.06';
+  const CURRENT_BUILD = 'goldleaf-shell-v2657';
   const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.39.05',
+      version: '2.39.06',
       date: '07 Dec 2026',
       tag: 'Current',
+      category: 'Strict Customer-Scoped Quotation Return Picker',
+      title: 'Scoped Quotation Return Strictly to the Selected Step 1 Customer (Zero Cross-Customer Leakage)',
+      notes: [
+        'Quotation Return now strictly filters both the picker cards and dropdown to only the customer selected or typed in Step 1 (matching customer ID, 10-digit mobile/phone, or exact non-conflicting name), displaying all of that customer\'s past quotations without an 8-card cap.',
+        'Eliminated unrelated other-customer quotations when a customer has 0 previous quotations or when Step 1 is blank, and added a 1-click self-edit Return button when viewing that customer\'s only saved quotation.'
+      ]
+    },
+    {
+      version: '2.39.05',
+      date: '07 Dec 2026',
+      tag: 'Previous',
       category: 'Manual Update Control & Zero Auto-Update on Screen Refresh',
       title: 'Prevented Automatic Updates on Screen Refresh + Added Update Now / Update Later Prompt That Hides Top-Bar Indicator on Defer',
       notes: [
