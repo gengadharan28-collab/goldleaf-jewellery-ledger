@@ -566,7 +566,8 @@ render();
     cart:svg('<path d="M7 18a2 2 0 1 0 2 2 2 2 0 0 0-2-2zm10 0a2 2 0 1 0 2 2 2 2 0 0 0-2-2zM7.16 14.26l.03-.12.9-1.64h7.45a2 2 0 0 0 1.75-1.03l3.58-6.49A1 1 0 0 0 20 3.5H5.21l-.94-2H1v2h2l3.6 7.59-1.35 2.45A2 2 0 0 0 7 16.5h12v-2H7.42a.25.25 0 0 1-.26-.24z"/>'),
     ret:svg('<path d="M19 7v4H5.83l3.58-3.59L8 6l-6 6 6 6 1.41-1.41L5.83 13H21V7h-2z"/>'),
     user:svg('<path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2.25c-4.14 0-8 2.08-8 4.75V21h16v-2c0-2.67-3.86-4.75-8-4.75z"/>'),
-    logout:svg('<path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5-5-5zM4 5h8V3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8v-2H4V5z"/>')
+    logout:svg('<path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5-5-5zM4 5h8V3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8v-2H4V5z"/>'),
+    scan:svg('<path d="M2 4a2 2 0 0 1 2-2h4v2H4v4H2V4zm14-2h4a2 2 0 0 1 2 2v4h-2V4h-4V2zM2 16h2v4h4v2H4a2 2 0 0 1-2-2v-4zm18 4h-4v2h4a2 2 0 0 0 2-2v-4h-2v4zM5 8h4v4H5V8zm8 0h4v4h-4V8zm-8 6h4v4H5v-4zm8-1h4v2h-4v-2zm0 3h2v2h-2v-2zm3 0h1v2h-1v-2z"/>')
   };
   const EMOJI_MAP={
     '✏️':'edit','✏':'edit','✎':'edit',
@@ -582,6 +583,7 @@ render();
     '💰':'collect','↓':'collect',
     '📒':'ledger',
     '🏷️':'tag','🏷':'tag','📥':'tag',
+    '📷':'scan','▣':'scan',
     '✓':'check','✅':'check',
     '✕':'close','×':'del',
     '🔒':'lock','🔓':'lock','🔑':'lock','🔐':'lock',
@@ -611,6 +613,7 @@ render();
     [/^(collect|pay|payment|receive|✓\s*receive)$/i,'collect','primary'],
     [/^(ledger|statement|passbook)$/i,'ledger',''],
     [/^(customer|supplier|party|account|profile|register)$/i,'user',''],
+    [/^(scan|scan qr|scan tag|qr scan|▣\s*scan)$/i,'scan',''],
     [/^(tag|tag lot|＋\s*tag|＋\s*tag lot|label|barcode|import)$/i,'tag','primary'],
     [/^(approve|allow|✓\s*allow|verify|verified|settle|mark valid|redeem|✓)$/i,'check','primary'],
     [/^(pin|reset pwd|lock|unlock)$/i,'lock',''],
@@ -651,6 +654,7 @@ render();
     if(low.includes('hours')||low.includes('history')||low.includes('audit')||low.includes('log'))return {key:'history',cls:'',label:stripped||text};
     if(low.includes('view')||low.includes('detail')||low.includes('preview')||low.includes('open'))return {key:'view',cls:'',label:stripped||text};
     if(low.includes('return')||low.includes('refund'))return {key:'ret',cls:'',label:stripped||text};
+    if(low.includes('scan'))return {key:'scan',cls:'',label:stripped||text};
     if(low.includes('qr')||low.includes('barcode'))return {key:'tag',cls:'primary',label:stripped||text};
     if(low.includes('download')||low.includes('export')||low.includes('invoice')||low.includes('bill'))return {key:'pdf',cls:'',label:stripped||text};
     if(low.includes('call')||low.includes('phone'))return {key:'call',cls:'',label:stripped||text};
@@ -684,6 +688,7 @@ render();
       // 1. Upgrade EVERY existing .gl-icon-act and .platform-icon-action button across BOTH #app and all modals
       document.querySelectorAll('button.gl-icon-act, button.platform-icon-action').forEach(btn=>{
         if(btn.closest('#pdfPrintArea,#rcTagPrintSheet,.gl-pdf'))return;
+        if(btn.dataset.glKeepText==='1'||btn.classList.contains('gl-keep-text')||btn.classList.contains('gl-add-tag-btn')||btn.classList.contains('gl-scan-btn'))return;
         const existingKey=(btn.dataset.glIco&&ICONS[btn.dataset.glIco])?btn.dataset.glIco:'';
         const hasRealSvg=!!btn.querySelector('svg:not(.gl-ng-ico)');
         if(hasRealSvg&&existingKey){

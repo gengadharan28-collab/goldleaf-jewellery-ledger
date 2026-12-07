@@ -998,9 +998,36 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
   const widthLabel = cols > 1 ? 'Each Tag W (mm)' : 'Tag Width (mm)';
   const heightLabel = 'Tag Height (mm)';
   const displayRowW = cols > 1 ? Number((slotW * cols + cGap * (cols - 1)).toFixed(1)) : Number(d.widthMm || 50);
+  const tdSampleRef = window._glTdSampleRef || null;
+  const hasTdRef = !!(tdSampleRef && tdSampleRef.dataUrl);
+  const tdRefMode = tdSampleRef?.mode || 'side';
+  const tdRefOpacity = Math.max(15, Math.min(85, Number(tdSampleRef?.opacity) || 45));
 
   const tagBodyHtml = '<div class="gl-td-grid">'
     + '<div class="gl-td-left-col">'
+    // Match Existing Physical Tag / Barcode Photo Card (1-Click Upload -> Auto-Detect Preset, QR/1D, 1-Up/2-Up & Live Compare!)
+    + '<div class="gl-td-card" style="border-color:#d4af37;background:linear-gradient(135deg,#fffdf6,#f4fbf7);margin-bottom:5px;padding:5px 7px">'
+    + '<input type="file" id="glTdSampleTagFile" accept="image/*" hidden onchange="glTagDesignerMatchFromPhoto(this)">'
+    + '<div class="gl-td-inline-bar">'
+    + '<b style="font-size:10.3px;color:#0f4c32">📸 Match Existing Barcode / Tag Photo</b>'
+    + '<div class="gl-td-pills" style="gap:3px">'
+    + '<button type="button" class="gl-td-mini-brand" onclick="document.getElementById(\'glTdSampleTagFile\')?.click()">📸 ' + (hasTdRef ? 'Change Tag Photo' : 'Upload Tag Photo') + '</button>'
+    + (hasTdRef
+        ? '<button type="button" class="gl-td-pill ' + (tdRefMode === 'side' ? 'is-on' : '') + '" onclick="glTagDesignerSetRefMode(\'side\')" title="Show uploaded tag photo side-by-side next to Live 1:1 preview">◫ Side</button>'
+          + '<button type="button" class="gl-td-pill ' + (tdRefMode === 'overlay' ? 'is-on' : '') + '" onclick="glTagDesignerSetRefMode(\'overlay\')" title="Overlay uploaded tag photo semi-transparently over Live 1:1 canvas for exact drag alignment">👻 Overlay</button>'
+          + '<button type="button" class="gl-td-pill ' + (tdRefMode === 'off' ? 'is-on' : '') + '" onclick="glTagDesignerSetRefMode(\'off\')" title="Hide reference photo">🙈</button>'
+          + '<button type="button" class="gl-td-mini-danger" onclick="glTagDesignerClearRefPhoto()" title="Remove uploaded tag photo">✕</button>'
+        : '')
+    + '</div></div>'
+    + (hasTdRef
+        ? '<div style="margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">'
+          + '<span style="font-size:9.6px;font-weight:750;color:#0f4c32">✨ ' + esc(tdSampleRef.summary || 'Matched tag layout') + '</span>'
+          + (tdRefMode === 'overlay'
+              ? '<label style="display:inline-flex;align-items:center;gap:4px;font-size:9.4px;font-weight:750;color:#92400e"><span>Trace:</span><input type="range" min="15" max="85" step="5" value="' + tdRefOpacity + '" style="width:68px" oninput="glTagDesignerSetRefOpacity(this.value)"><b id="glTdRefOpLbl">' + tdRefOpacity + '%</b></label>'
+              : '')
+          + '</div>'
+        : '<div style="font-size:9.4px;color:#64748b;margin-top:2px">Upload a photo of any existing QR / Barcode jewellery tag to auto-detect size, 1-Up/2-Up, QR/1D position &amp; preview side-by-side!</div>')
+    + '</div>'
     // Compact Single-Line 4-Tab Control Switcher (Zero tall scrolling!)
     + '<div class="gl-td-subtabs" id="glTdSubTabs" role="tablist">'
     + [['size', '📐 Size'], ['style', '🎨 Style'], ['fields', '🏷 Fields'], ['printer', '🖨 Printer']].map(([k, lbl]) =>
@@ -1265,6 +1292,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<div class="gl-td-inline-bar" style="margin-bottom:5px">'
     + '<b style="font-size:11px;color:#0f4c32;white-space:nowrap">Live 1:1</b>'
     + '<div class="gl-td-pills" style="gap:3px">'
+    + '<button type="button" class="gl-td-pill ' + (hasTdRef ? 'is-on' : '') + '" onclick="document.getElementById(\'glTdSampleTagFile\')?.click()" title="Upload existing barcode/QR tag photo to auto-match format">📸 Match</button>'
     + '<button type="button" id="glTdGridBtn" class="gl-td-pill ' + (window._glTagInteractiveMeta?.showGrid ? 'is-on' : '') + '" onclick="glTagDesignerToggleGrid(this)" title="Toggle 1mm Snap Grid"># Grid</button>'
     + '<button type="button" id="glTdFreeToggleBtn" class="gl-td-pill ' + (dragUnlocked ? 'is-on' : '') + '" onclick="glTagDesignerToggleFreeMode(this)" title="Drag fields freely (keeps layout when locked!)">' + (dragUnlocked ? '✋ Drag ON' : (d.freeLayout ? '🔒 Locked' : '✋ Free Drag')) + '</button>'
     + '<button type="button" id="glTdBorderPillBtn" class="gl-td-pill ' + ((d.borderStyle && d.borderStyle !== 'none') ? 'is-on' : '') + '" onclick="glTagDesignerCycleBorder()" title="Outer Body Border Line: None -> Thin -> Thick -> Rounded">⬜ ' + ({ none: 'Border', thin: 'Thin Box', thick: 'Thick Box', rounded: 'Round Box' }[d.borderStyle || 'none'] || 'Border') + '</button>'
@@ -1275,9 +1303,22 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerRedo()" title="Redo (Ctrl+Y)">↪</button>'
     + '</div>'
     + '</div>'
-    // Compact Proportional Canvas Box
+    // Compact Proportional Canvas Box (+ Optional Uploaded Sample Photo Side-by-Side or Ghost Trace Overlay!)
     + '<div class="gl-td-preview-box">'
+    + '<div id="glTdCompareStage" style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;width:100%">'
+    + (hasTdRef && tdRefMode === 'side'
+        ? '<div style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;border-radius:7px;border:1px dashed #d4af37;background:#fffdf6;max-width:46%">'
+          + '<span style="font-size:8.8px;font-weight:800;color:#92400e;text-transform:uppercase;letter-spacing:.04em">📸 Uploaded Sample</span>'
+          + '<img src="' + tdSampleRef.dataUrl + '" alt="Sample Tag Reference" style="max-width:165px;max-height:140px;object-fit:contain;border-radius:4px;display:block">'
+          + '</div>'
+        : '')
+    + '<div id="glTdCanvasOverlayHost" style="position:relative;display:inline-flex;align-items:center;justify-content:center">'
     + '<canvas id="glTagDesignerCanvas" style="touch-action:none;user-select:none;-webkit-user-select:none;cursor:' + (dragUnlocked ? 'grab' : 'pointer') + '"></canvas>'
+    + (hasTdRef && tdRefMode === 'overlay'
+        ? '<img id="glTdOverlayImg" src="' + tdSampleRef.dataUrl + '" alt="Tag Trace Overlay" style="position:absolute;inset:0;width:100%;height:100%;object-fit:fill;opacity:' + (tdRefOpacity / 100).toFixed(2) + ';pointer-events:none;mix-blend-mode:multiply;border-radius:3px">'
+        : '')
+    + '</div>'
+    + '</div>'
     + '<div id="glTagDesignerMeta" class="muted" style="font-size:10px;font-weight:750;line-height:1.2"></div>'
     + '<div id="glTdHeadClipWarn" style="display:none;margin-top:4px;padding:4px 7px;border-radius:6px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-size:10px;font-weight:800;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">'
     + '<span id="glTdHeadClipTxt"></span>'
@@ -1427,6 +1468,10 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
   const isEstDoc = (b.docType || 'estimate') === 'estimate';
   const hasLogo = !!b.logoDataUrl;
   const hasBanner = !!b.headerBannerDataUrl;
+  const bdSampleRef = window._glBdSampleRef || null;
+  const hasBdRef = !!(bdSampleRef && bdSampleRef.dataUrl);
+  const bdRefMode = bdSampleRef?.mode || 'side';
+  const bdRefOpacity = Math.max(15, Math.min(85, Number(bdSampleRef?.opacity) || 40));
   const billBodyHtml = '<div class="gl-td-grid is-bill-grid">'
     + '<div class="gl-bd-left-controls">'
     + '<div class="gl-td-card"><h4>1. Document Type &amp; Paper Size</h4>'
@@ -1480,11 +1525,12 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '</div>'
     + '</div>'
 
-    // CARD 1B: BRAND LOGO UPLOAD + DRAG  &  FULL HEADER ARTWORK UPLOAD + DRAG!
+    // CARD 1B: BRAND LOGO UPLOAD + DRAG, FULL HEADER ARTWORK UPLOAD + DRAG & SAMPLE BILL PHOTO AUTO-MATCH!
     + '<div class="gl-td-card" style="border-color:#d4af37;background:linear-gradient(135deg,#fffdf6,#faf7ef)">'
-    + '<h4>2. Logo or Full Ready-Made Header (Upload &amp; Drag on Preview)</h4>'
+    + '<h4>2. Logo, Header or Match Existing Bill Photo</h4>'
     + '<input type="file" id="glBdLogoFile" accept="image/*" hidden onchange="glBillDesignerUploadImage(this,\'logo\')">'
     + '<input type="file" id="glBdBannerFile" accept="image/*" hidden onchange="glBillDesignerUploadImage(this,\'banner\')">'
+    + '<input type="file" id="glBdSampleBillFile" accept="image/*" hidden onchange="glBillDesignerMatchFromPhoto(this)">'
     + '<div style="padding:5px 6px;border-radius:7px;border:1px solid #e2dac8;background:#fff;margin-bottom:5px">'
     + '<div class="gl-td-inline-bar" style="margin-bottom:4px">'
     + '<b style="font-size:10.3px;color:#0f4c32">🏷️ Option A · Shop Logo (Draggable)</b>'
@@ -1500,7 +1546,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
           + '</div>'
         : '<div style="font-size:9.6px;color:#64748b">Upload PNG/JPG logo and drag it anywhere on the live bill preview →</div>')
     + '</div>'
-    + '<div style="padding:5px 6px;border-radius:7px;border:1px solid #e2dac8;background:#fff">'
+    + '<div style="padding:5px 6px;border-radius:7px;border:1px solid #e2dac8;background:#fff;margin-bottom:5px">'
     + '<div class="gl-td-inline-bar" style="margin-bottom:4px">'
     + '<b style="font-size:10.3px;color:#92400e">🖼️ Option B · Full Header Banner / Letterhead</b>'
     + '<div class="gl-td-pills">'
@@ -1518,6 +1564,26 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
           + '</div>'
           + '<label class="gl-td-chk" style="margin-top:4px"><input type="checkbox" ' + (b.hideTextHeaderWithBanner !== false ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'hideTextHeaderWithBanner\',this.checked)"><span>Use Full Header Banner Only (hide text Shop Name &amp; Address)</span></label>'
         : '<div style="font-size:9.6px;color:#64748b">Have a pre-designed total header image? Upload it here to fill the entire bill top!</div>')
+    + '</div>'
+    + '<div style="padding:5px 6px;border-radius:7px;border:1.5px solid #0f4c32;background:linear-gradient(135deg,#f1fbf6,#ffffff)">'
+    + '<div class="gl-td-inline-bar" style="margin-bottom:4px">'
+    + '<b style="font-size:10.3px;color:#0f4c32">📸 Option C · Match Existing Bill Photo</b>'
+    + '<div class="gl-td-pills" style="gap:3px">'
+    + '<button type="button" class="gl-td-mini-brand" onclick="document.getElementById(\'glBdSampleBillFile\')?.click()">📸 ' + (hasBdRef ? 'Change Bill Photo' : 'Upload Bill Photo') + '</button>'
+    + (hasBdRef ? '<button type="button" class="gl-td-mini-danger" onclick="glBillDesignerClearSampleRef()" title="Clear sample bill photo">✕</button>' : '')
+    + '</div></div>'
+    + (hasBdRef
+        ? '<div style="font-size:9.6px;font-weight:750;color:#0f4c32;margin-bottom:4px">✨ ' + esc(bdSampleRef.summary || 'Auto-matched bill template') + '</div>'
+          + '<div class="gl-td-pills" style="gap:3px;margin-bottom:3px">'
+          + '<button type="button" class="gl-td-pill ' + (bdRefMode === 'side' ? 'is-on' : '') + '" onclick="glBillDesignerSetRefMode(\'side\')">◫ Side-by-Side</button>'
+          + '<button type="button" class="gl-td-pill ' + (bdRefMode === 'overlay' ? 'is-on' : '') + '" onclick="glBillDesignerSetRefMode(\'overlay\')">👻 Trace Overlay</button>'
+          + '<button type="button" class="gl-td-pill ' + (bdRefMode === 'off' ? 'is-on' : '') + '" onclick="glBillDesignerSetRefMode(\'off\')">🙈 Hide Ref</button>'
+          + '<button type="button" class="gl-td-pill" style="border-color:#b45309;color:#92400e" onclick="glBillDesignerCropSampleHeader()" title="Crop top letterhead from your uploaded bill photo as the Header Banner!">✂️ Crop Header</button>'
+          + '</div>'
+          + (bdRefMode === 'overlay'
+              ? '<div class="gl-td-zoom-row" style="padding:2px 5px"><span style="font-size:9.4px;font-weight:800;white-space:nowrap">Trace Opacity:</span><input type="range" min="15" max="85" step="5" value="' + bdRefOpacity + '" style="flex:1;min-width:45px" oninput="glBillDesignerSetRefOpacity(this.value)"><b id="glBdRefOpLbl" style="font-size:9.6px;color:#0f4c32">' + bdRefOpacity + '%</b></div>'
+              : '')
+        : '<div style="font-size:9.6px;color:#475569">Snap or upload a photo of your existing printed bill — auto-detects A4 / A5 / 80mm, table borders, header alignment &amp; brand color in Live Preview!</div>')
     + '</div>'
     + '</div>'
 
@@ -4286,14 +4352,24 @@ window.glBillDesignerRenderPreview = function () {
         + '<button type="button" class="gl-td-pill ' + (b.showExchange ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'showExchange\',' + (!b.showExchange) + ')">Old Exchange</button>';
     }
 
-    box.innerHTML = '<div class="gl-est-optA-paper" onclick="glBillInspectClickedText(event)" style="cursor:pointer;width:min(' + paperW + ',100%);margin:0 auto;background:#ffffff;color:#000000;border-radius:12px;border:1.5px solid #cfc6b2;box-shadow:0 12px 30px rgba(0,0,0,.16);overflow:hidden">'
+    const bdRef = window._glBdSampleRef || null;
+    const showBdSide = !!(bdRef?.dataUrl && (bdRef.mode || 'side') === 'side');
+    const showBdOverlay = !!(bdRef?.dataUrl && bdRef.mode === 'overlay');
+    const bdOp = Math.max(15, Math.min(85, Number(bdRef?.opacity) || 40)) / 100;
+    const slipCardHtml = '<div class="gl-est-optA-paper" onclick="glBillInspectClickedText(event)" style="position:relative;cursor:pointer;width:min(' + paperW + ',100%);margin:0 auto;background:#ffffff;color:#000000;border-radius:12px;border:1.5px solid #cfc6b2;box-shadow:0 12px 30px rgba(0,0,0,.16);overflow:hidden">'
       + '<div style="padding:14px 14px 10px;background:#ffffff;color:#000000;font-family:Consolas,\'Lucida Console\',ui-monospace,SFMono-Regular,Menlo,monospace;font-size:' + (13 * sc).toFixed(1) + 'px;line-height:1.38;font-weight:' + bdWt + ';-webkit-text-stroke:' + bdStroke + ' #000">'
       + slipHtml
       + '</div>'
+      + (showBdOverlay ? '<img class="gl-bd-ref-overlay" src="' + bdRef.dataUrl + '" alt="Sample Bill Overlay" style="position:absolute;inset:0;width:100%;height:100%;object-fit:fill;opacity:' + bdOp.toFixed(2) + ';pointer-events:none;mix-blend-mode:multiply">' : '')
       + '<div style="padding:7px 12px;background:#f8f6f0;border-top:1px solid #e4ded0;display:flex;justify-content:space-between;align-items:center;font-family:Inter,system-ui,sans-serif;font-size:11px;color:#172a21">'
       + '<span style="padding:2px 8px;border-radius:999px;background:#eaf1ec;font-weight:750">Option A · Q-MXBINKAE</span>'
       + '<span style="font-size:10.5px;font-weight:700;color:#0f4c32">👁️ Exact Eye Icon Match</span>'
       + '</div></div>';
+    box.innerHTML = showBdSide
+      ? ('<div style="display:grid;grid-template-columns:minmax(180px,0.88fr) minmax(240px,1.12fr);gap:10px;align-items:start;width:100%">'
+          + '<div style="background:#fffdf6;border:1.5px dashed #d4af37;border-radius:10px;padding:7px;text-align:center"><div style="font-size:10px;font-weight:800;color:#92400e;margin-bottom:5px">📸 UPLOADED SAMPLE BILL</div><img src="' + bdRef.dataUrl + '" alt="Uploaded Bill Reference" style="max-width:100%;max-height:540px;object-fit:contain;border-radius:6px;display:block;margin:0 auto"></div>'
+          + '<div>' + slipCardHtml + '</div></div>')
+      : slipCardHtml;
     return;
   }
 
@@ -4420,8 +4496,16 @@ window.glBillDesignerRenderPreview = function () {
   const hideTxtHdr = !!(b.headerBannerDataUrl && b.hideTextHeaderWithBanner !== false);
   const addrLines = [curProf.address || '124 Bazaar Road, Main Showroom', curProf.phone ? ('Phone: ' + curProf.phone) : 'Phone: +91 98765 43210', curProf.gstNumber ? ('GSTIN: ' + curProf.gstNumber) : 'GSTIN: 33AABCG1234F1Z5', b.headerText || ''].filter(Boolean);
 
-  box.innerHTML = '<div class="gl-bd-sheet-wrap" style="width:' + Math.round(sheetW * fitScale) + 'px">'
-    + '<div class="gl-bd-sheet" data-scale="' + fitScale + '" style="width:' + sheetW + 'px;' + (minSheetH ? ('min-height:' + minSheetH + 'px;') : '') + 'zoom:' + fitScale + ';display:flex;flex-direction:column;justify-content:space-between;background:#ffffff;color:' + bdInk + ';-webkit-text-stroke:' + bdStroke + ' ' + bdInk + ';font-weight:' + bdWeight + ';padding:' + padPx + 'px;font-family:' + esc(b.fontFamily || 'Arial, Helvetica, sans-serif') + ';font-size:' + tdPt.toFixed(1) + 'pt;text-align:left;'
+  const bdRef2 = window._glBdSampleRef || null;
+  const showSide2 = !!(bdRef2?.dataUrl && (bdRef2.mode || 'side') === 'side');
+  const showOverlay2 = !!(bdRef2?.dataUrl && bdRef2.mode === 'overlay');
+  const bdOp2 = Math.max(15, Math.min(85, Number(bdRef2?.opacity) || 40)) / 100;
+  const effFitScale = showSide2
+    ? Number(Math.min(fitScale, Math.max(0.36, ((availStageW * 0.56) - 10) / sheetW)).toFixed(3))
+    : fitScale;
+
+  const sheetWrapHtml = '<div class="gl-bd-sheet-wrap" style="position:relative;width:' + Math.round(sheetW * effFitScale) + 'px">'
+    + '<div class="gl-bd-sheet" data-scale="' + effFitScale + '" style="position:relative;width:' + sheetW + 'px;' + (minSheetH ? ('min-height:' + minSheetH + 'px;') : '') + 'zoom:' + effFitScale + ';display:flex;flex-direction:column;justify-content:space-between;background:#ffffff;color:' + bdInk + ';-webkit-text-stroke:' + bdStroke + ' ' + bdInk + ';font-weight:' + bdWeight + ';padding:' + padPx + 'px;font-family:' + esc(b.fontFamily || 'Arial, Helvetica, sans-serif') + ';font-size:' + tdPt.toFixed(1) + 'pt;text-align:left;'
     + (b.topLine ? ('border-top:4px solid ' + accent + ';') : '')
     + (b.bottomLine ? ('border-bottom:4px solid ' + accent + ';') : '') + '">'
     + '<div>'
@@ -4463,7 +4547,492 @@ window.glBillDesignerRenderPreview = function () {
           + (b.showSignature ? '<div style="display:flex;justify-content:space-between;margin-top:26px;padding-top:6px"><span style="border-top:1px solid #64748b;padding-top:3px;min-width:130px">Customer Signature</span><span style="border-top:1px solid #64748b;padding-top:3px;min-width:150px;text-align:right">For ' + esc(b.shopName || 'Showroom') + ' (Auth. Sign)</span></div>' : '')
           + '</div>'
         : '')
+    + (showOverlay2 ? '<img class="gl-bd-ref-overlay" src="' + bdRef2.dataUrl + '" alt="Sample Bill Trace Overlay" style="position:absolute;inset:0;width:100%;height:100%;object-fit:fill;opacity:' + bdOp2.toFixed(2) + ';pointer-events:none;mix-blend-mode:multiply">' : '')
     + '</div></div>';
+
+  box.innerHTML = showSide2
+    ? ('<div style="display:flex;gap:10px;align-items:flex-start;justify-content:center;flex-wrap:wrap;width:100%">'
+        + '<div style="flex:1 1 200px;max-width:42%;background:#fffdf6;border:1.5px dashed #d4af37;border-radius:10px;padding:7px;text-align:center"><div style="font-size:10px;font-weight:800;color:#92400e;margin-bottom:5px">📸 UPLOADED SAMPLE BILL</div><img src="' + bdRef2.dataUrl + '" alt="Uploaded Bill Reference" style="max-width:100%;max-height:560px;object-fit:contain;border-radius:6px;display:block;margin:0 auto"></div>'
+        + '<div style="flex:1 1 260px;display:flex;justify-content:center">' + sheetWrapHtml + '</div></div>')
+    : sheetWrapHtml;
+};
+
+// ============================================================================
+// SMART PHOTO-TO-FORMAT AUTO-MATCH ENGINE (Bills + Barcode / QR Tag Labels)
+// ============================================================================
+function glCropBrightPaperRegion(img, maxDim = 680) {
+  const scale = Math.min(1, maxDim / Math.max(1, img.width, img.height));
+  const w = Math.max(24, Math.round(img.width * scale));
+  const h = Math.max(24, Math.round(img.height * scale));
+  const cnv = document.createElement('canvas');
+  cnv.width = w; cnv.height = h;
+  const ctx = cnv.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h).data;
+  const lumAt = (x, y) => {
+    const idx = (y * w + x) * 4;
+    return data[idx] * 0.299 + data[idx + 1] * 0.587 + data[idx + 2] * 0.114;
+  };
+  // Check if outer edges are dark desk/counter background surrounding a bright white paper/sticker
+  let borderSum = 0, borderCnt = 0;
+  for (let x = 0; x < w; x += 2) { borderSum += lumAt(x, 0) + lumAt(x, h - 1); borderCnt += 2; }
+  for (let y = 0; y < h; y += 2) { borderSum += lumAt(0, y) + lumAt(w - 1, y); borderCnt += 2; }
+  const borderAvg = borderCnt ? borderSum / borderCnt : 240;
+  let x0 = 0, y0 = 0, x1 = w - 1, y1 = h - 1;
+  if (borderAvg < 165) {
+    const thresh = Math.min(200, borderAvg + 38);
+    let minX = w, minY = h, maxX = 0, maxY = 0, hit = 0;
+    for (let y = 2; y < h - 2; y += 2) {
+      for (let x = 2; x < w - 2; x += 2) {
+        if (lumAt(x, y) >= thresh) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+          hit++;
+        }
+      }
+    }
+    if (hit > (w * h * 0.04) && (maxX - minX) >= w * 0.22 && (maxY - minY) >= h * 0.18) {
+      x0 = Math.max(0, minX - 2);
+      y0 = Math.max(0, minY - 2);
+      x1 = Math.min(w - 1, maxX + 2);
+      y1 = Math.min(h - 1, maxY + 2);
+    }
+  }
+  const cw = Math.max(20, x1 - x0 + 1);
+  const ch = Math.max(20, y1 - y0 + 1);
+  const out = document.createElement('canvas');
+  out.width = cw; out.height = ch;
+  const octx = out.getContext('2d', { willReadFrequently: true });
+  octx.drawImage(cnv, x0, y0, cw, ch, 0, 0, cw, ch);
+  return { canvas: out, ctx: octx, width: cw, height: ch, dataUrl: out.toDataURL('image/jpeg', 0.86) };
+}
+
+window.glBillDesignerMatchFromPhoto = function (inputEl) {
+  const file = inputEl?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = async () => {
+      try {
+        const cropped = glCropBrightPaperRegion(img, 760);
+        const { canvas, ctx, width: w, height: h, dataUrl } = cropped;
+        const px = ctx.getImageData(0, 0, w, h).data;
+        const aspect = w / Math.max(1, h);
+
+        // 1. Estimate paper brightness threshold & scan ink pixels, dominant accent color, header center-of-mass, and table grid rules
+        const lums = [];
+        for (let i = 0; i < px.length; i += 16) lums.push(px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114);
+        lums.sort((a, b) => a - b);
+        const bgLum = lums[Math.floor(lums.length * 0.85)] || 235;
+        const inkThresh = Math.max(85, bgLum - 48);
+
+        let rSum = 0, gSum = 0, bSum = 0, colWeight = 0;
+        let hdrMomentX = 0, hdrInk = 0, hdrLeftInk = 0, hdrRightInk = 0;
+        const hdrH = Math.max(8, Math.round(h * 0.20));
+        for (let y = 2; y < h - 2; y++) {
+          for (let x = 2; x < w - 2; x++) {
+            const idx = (y * w + x) * 4;
+            const r = px[idx], g = px[idx + 1], bl = px[idx + 2];
+            const lum = r * 0.299 + g * 0.587 + bl * 0.114;
+            const maxC = Math.max(r, g, bl), minC = Math.min(r, g, bl), sat = maxC - minC;
+            if (y < Math.round(h * 0.45) && sat >= 32 && lum >= 20 && lum <= 205) {
+              const wt = sat;
+              rSum += r * wt; gSum += g * wt; bSum += bl * wt; colWeight += wt;
+            }
+            if (y < hdrH && lum < inkThresh) {
+              hdrInk++;
+              hdrMomentX += x / w;
+              if (x < w * 0.45) hdrLeftInk++;
+              else if (x > w * 0.55) hdrRightInk++;
+            }
+          }
+        }
+        const toHex2 = v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+        let accentColor = '#111111';
+        if (colWeight > 600) {
+          const ar = rSum / colWeight, ag = gSum / colWeight, ab = bSum / colWeight;
+          // Darken slightly if too pastel so text/headers remain high-contrast on white paper
+          const darken = Math.min(1, 155 / Math.max(1, ar * 0.299 + ag * 0.587 + ab * 0.114));
+          accentColor = '#' + toHex2(ar * darken) + toHex2(ag * darken) + toHex2(ab * darken);
+        } else {
+          accentColor = aspect < 0.58 ? '#111111' : '#0f4c32';
+        }
+
+        const hdrCenter = hdrInk > 20 ? (hdrMomentX / hdrInk) : 0.5;
+        const lrBalance = hdrInk > 20 ? Math.abs(hdrLeftInk - hdrRightInk) / hdrInk : 0;
+        const headerAlign = (Math.abs(hdrCenter - 0.5) <= 0.07 && lrBalance <= 0.26)
+          ? 'center'
+          : (hdrCenter < 0.46 ? 'left' : 'right');
+
+        // 2. Detect vertical & horizontal table lines in middle 24%..74% band
+        const yStart = Math.round(h * 0.24), yEnd = Math.round(h * 0.74), bandH = Math.max(10, yEnd - yStart);
+        let vLineCols = 0, hLineRows = 0, thickRuleRows = 0;
+        let prevColLine = false;
+        for (let x = Math.round(w * 0.06); x < Math.round(w * 0.94); x++) {
+          let darkCnt = 0;
+          for (let y = yStart; y < yEnd; y += 2) {
+            const idx = (y * w + x) * 4;
+            if ((px[idx] * 0.299 + px[idx + 1] * 0.587 + px[idx + 2] * 0.114) < inkThresh) darkCnt++;
+          }
+          const isLine = darkCnt >= (bandH / 2) * 0.48;
+          if (isLine && !prevColLine) vLineCols++;
+          prevColLine = isLine;
+        }
+        let prevRowLine = false, runThick = 0;
+        for (let y = Math.round(h * 0.16); y < Math.round(h * 0.86); y++) {
+          let darkCnt = 0;
+          for (let x = Math.round(w * 0.06); x < Math.round(w * 0.94); x += 2) {
+            const idx = (y * w + x) * 4;
+            if ((px[idx] * 0.299 + px[idx + 1] * 0.587 + px[idx + 2] * 0.114) < inkThresh) darkCnt++;
+          }
+          const isLine = darkCnt >= (w * 0.88 / 2) * 0.52;
+          if (isLine) {
+            runThick++;
+            if (!prevRowLine) hLineRows++;
+          } else {
+            if (runThick >= 2) thickRuleRows++;
+            runThick = 0;
+          }
+          prevRowLine = isLine;
+        }
+        const tableStyle = (vLineCols >= 3 && hLineRows >= 2)
+          ? 'grid'
+          : (thickRuleRows >= 1 && hLineRows >= 2 ? 'bold-rules' : (hLineRows >= 2 ? 'horizontal' : 'minimal'));
+
+        // Check top & bottom 4% border bars
+        const bandInkRatio = (yA, yB) => {
+          let cnt = 0, tot = 0;
+          for (let y = yA; y < yB; y++) {
+            for (let x = Math.round(w * 0.05); x < Math.round(w * 0.95); x += 3) {
+              const idx = (y * w + x) * 4;
+              const sat = Math.max(px[idx], px[idx + 1], px[idx + 2]) - Math.min(px[idx], px[idx + 1], px[idx + 2]);
+              const lum = px[idx] * 0.299 + px[idx + 1] * 0.587 + px[idx + 2] * 0.114;
+              if (lum < inkThresh || sat > 35) cnt++;
+              tot++;
+            }
+          }
+          return tot ? cnt / tot : 0;
+        };
+        const topLine = bandInkRatio(0, Math.max(3, Math.round(h * 0.035))) > 0.18;
+        const bottomLine = bandInkRatio(Math.max(0, h - Math.max(3, Math.round(h * 0.035))), h) > 0.14;
+
+        // 3. Determine Document Type & Paper Format from aspect ratio + optional native detectors
+        let docType = 'bill';
+        let paperFormat = 'classic';
+        let fontFamily = 'Arial, Helvetica, sans-serif';
+        if (aspect < 0.56) {
+          paperFormat = aspect < 0.36 ? 'thermal-58' : 'thermal-80';
+          docType = colWeight < 400 ? 'estimate' : 'bill';
+          fontFamily = 'Consolas, "Lucida Console", monospace';
+        } else if (aspect > 1.24) {
+          docType = 'bill';
+          paperFormat = (aspect > 1.38 || vLineCols >= 6) ? 'detailed' : 'compact-a5-l';
+        } else {
+          docType = 'bill';
+          if (h < 420 && hLineRows <= 4) paperFormat = 'compact-a5-p';
+          else if (tableStyle === 'bold-rules' || colWeight > 2800) paperFormat = 'modern';
+          else paperFormat = 'classic';
+        }
+
+        let hasQr = false;
+        try {
+          if (typeof window.BarcodeDetector === 'function') {
+            const det = new window.BarcodeDetector();
+            const codes = await det.detect(canvas);
+            if (Array.isArray(codes) && codes.some(c => /qr/i.test(String(c.format || '')))) hasQr = true;
+          }
+        } catch (_) {}
+
+        try {
+          if (typeof window.TextDetector === 'function') {
+            const td = new window.TextDetector();
+            const blocks = await td.detect(canvas);
+            const fullTxt = (blocks || []).map(b => b.rawValue || '').join(' ').toUpperCase();
+            if (/ESTIMATE|QUOTATION|ROUGH/.test(fullTxt) && !/TAX\s*INVOICE/.test(fullTxt) && aspect < 0.65) docType = 'estimate';
+            if (/TAX\s*INVOICE|GSTIN/.test(fullTxt) && aspect >= 0.56) docType = 'bill';
+          }
+        } catch (_) {}
+
+        const b = window._glBillDesignerDraft || {};
+        b.docType = docType;
+        b.paperFormat = paperFormat;
+        b.fontFamily = fontFamily;
+        b.accentColor = accentColor;
+        b.headerAlign = headerAlign;
+        b.tableStyle = tableStyle;
+        b.topLine = topLine;
+        b.bottomLine = bottomLine;
+        b.boldHeaders = true;
+        if (hasQr) b.showBankQR = true;
+        if (aspect < 0.56) b.pageMarginMm = 3;
+        window._glBillDesignerDraft = b;
+
+        const fmtNames = { classic: 'A4 Classic', detailed: 'A4 Detailed', modern: 'A4 Modern', 'compact-a5-p': 'A5 Slip', 'compact-a5-l': 'A5 Wide', 'thermal-80': '80mm Thermal', 'thermal-58': '58mm Roll' };
+        const summary = (docType === 'estimate' ? 'Quotation 80mm' : (fmtNames[paperFormat] || paperFormat))
+          + ' · ' + headerAlign.toUpperCase() + ' Header · ' + tableStyle.toUpperCase() + ' · ' + accentColor.toUpperCase();
+        window._glBdSampleRef = { dataUrl, summary, mode: 'side', opacity: 40 };
+        window.glRenderPrintFormatDesignerModal();
+        if (typeof say === 'function') say('✨ Matched uploaded bill photo → ' + summary);
+      } catch (err) {
+        if (typeof say === 'function') say('Could not analyze bill image: ' + (err?.message || err));
+      }
+    };
+    img.src = String(reader.result || '');
+  };
+  reader.readAsDataURL(file);
+};
+
+window.glBillDesignerSetRefMode = function (mode) {
+  if (!window._glBdSampleRef) return;
+  window._glBdSampleRef.mode = ['side', 'overlay', 'off'].includes(mode) ? mode : 'side';
+  window.glRenderPrintFormatDesignerModal();
+};
+window.glBillDesignerSetRefOpacity = function (val) {
+  if (!window._glBdSampleRef) return;
+  const op = Math.max(15, Math.min(85, Math.round(Number(val) || 40)));
+  window._glBdSampleRef.opacity = op;
+  const lbl = document.getElementById('glBdRefOpLbl'); if (lbl) lbl.textContent = op + '%';
+  document.querySelectorAll('#glBillDesignerPreview .gl-bd-ref-overlay').forEach(el => { el.style.opacity = (op / 100).toFixed(2); });
+};
+window.glBillDesignerClearSampleRef = function () {
+  window._glBdSampleRef = null;
+  window.glRenderPrintFormatDesignerModal();
+};
+window.glBillDesignerCropSampleHeader = function () {
+  const ref = window._glBdSampleRef;
+  if (!ref?.dataUrl) return;
+  const img = new Image();
+  img.onload = () => {
+    const cw = img.width;
+    const ch = Math.max(40, Math.round(img.height * 0.22));
+    const cnv = document.createElement('canvas');
+    cnv.width = cw; cnv.height = ch;
+    cnv.getContext('2d').drawImage(img, 0, 0, cw, ch, 0, 0, cw, ch);
+    const b = window._glBillDesignerDraft || {};
+    b.headerBannerDataUrl = cnv.toDataURL('image/png');
+    b.headerBannerHeightPx = 115;
+    b.headerBannerWidthPct = 100;
+    b.hideTextHeaderWithBanner = true;
+    if (b.docType === 'estimate') { b.docType = 'bill'; if (/thermal/i.test(b.paperFormat || '')) b.paperFormat = 'classic'; }
+    window._glBillDesignerDraft = b;
+    window.glRenderPrintFormatDesignerModal();
+    if (typeof say === 'function') say('✂️ Cropped top letterhead from sample bill into Header Banner!');
+  };
+  img.src = ref.dataUrl;
+};
+
+window.glTagDesignerMatchFromPhoto = function (inputEl) {
+  const file = inputEl?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = async () => {
+      try {
+        const cropped = glCropBrightPaperRegion(img, 640);
+        const { canvas, ctx, width: w, height: h, dataUrl } = cropped;
+        const px = ctx.getImageData(0, 0, w, h).data;
+        const aspect = w / Math.max(1, h);
+
+        const lums = [];
+        for (let i = 0; i < px.length; i += 12) lums.push(px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114);
+        lums.sort((a, b) => a - b);
+        const bgLum = lums[Math.floor(lums.length * 0.82)] || 230;
+        const inkThresh = Math.max(80, bgLum - 46);
+        const isInk = (x, y) => {
+          const idx = (y * w + x) * 4;
+          return (px[idx] * 0.299 + px[idx + 1] * 0.587 + px[idx + 2] * 0.114) < inkThresh;
+        };
+
+        // 1. Check horizontal ink distribution for 2-Up side-by-side stickers vs Dumbbell / Rat-Tail
+        const colInk = new Float32Array(w);
+        for (let x = 0; x < w; x++) {
+          let cnt = 0;
+          for (let y = Math.round(h * 0.12); y < Math.round(h * 0.88); y++) if (isInk(x, y)) cnt++;
+          colInk[x] = cnt / Math.max(1, Math.round(h * 0.76));
+        }
+        const avgSlice = (xA, xB) => {
+          let s = 0, n = 0;
+          for (let x = Math.max(0, Math.floor(xA)); x < Math.min(w, Math.ceil(xB)); x++) { s += colInk[x]; n++; }
+          return n ? s / n : 0;
+        };
+        const leftInk = avgSlice(w * 0.08, w * 0.43);
+        const midGapInk = avgSlice(w * 0.46, w * 0.54);
+        const rightInk = avgSlice(w * 0.57, w * 0.92);
+        const farLeftTail = avgSlice(w * 0.04, w * 0.34);
+        const farRightTail = avgSlice(w * 0.66, w * 0.96);
+
+        let columns = 1;
+        let layout = 'standard';
+        if (aspect >= 1.75 && leftInk > 0.08 && rightInk > 0.08 && midGapInk < Math.min(leftInk, rightInk) * 0.25) {
+          columns = 2;
+        } else if (aspect >= 2.35 && ((farLeftTail < 0.035 && rightInk > 0.10) || (farRightTail < 0.035 && leftInk > 0.10))) {
+          layout = 'dumbbell';
+        }
+
+        // 2. Analyze first tag slot for QR vs 1D Barcode & Left/Right/Top/Bottom placement
+        const slotX0 = (layout === 'dumbbell' && farLeftTail < 0.035) ? Math.round(w * 0.34) : 0;
+        const slotX1 = columns === 2 ? Math.round(w * 0.48) : ((layout === 'dumbbell' && farRightTail < 0.035) ? Math.round(w * 0.66) : w);
+        const slotW = Math.max(20, slotX1 - slotX0);
+        const slotAspect = (columns === 2 ? (w * 0.48) : w) / Math.max(1, h);
+
+        let qrFound = null, barFound = null;
+        try {
+          if (typeof window.BarcodeDetector === 'function') {
+            const det = new window.BarcodeDetector();
+            const codes = await det.detect(canvas);
+            for (const c of (codes || [])) {
+              const fmt = String(c.format || '').toLowerCase();
+              const bb = c.boundingBox;
+              if (!bb) continue;
+              if (fmt.includes('qr') || fmt.includes('matrix') || fmt.includes('aztec')) {
+                if (!qrFound) qrFound = bb;
+              } else {
+                if (!barFound) barFound = bb;
+              }
+            }
+          }
+        } catch (_) {}
+
+        // Pure-canvas 2D-vs-1D transition grid fallback so photo matching works on ALL browsers & angles!
+        if (!qrFound && !barFound) {
+          const gx = 8, gy = 6;
+          let qrScoreBest = 0, qrCellX = 0, barScoreBest = 0, barCellY = 0;
+          for (let cy = 0; cy < gy; cy++) {
+            for (let cx = 0; cx < gx; cx++) {
+              const xA = slotX0 + Math.floor((cx * slotW) / gx), xB = slotX0 + Math.floor(((cx + 1) * slotW) / gx);
+              const yA = Math.floor((cy * h) / gy), yB = Math.floor(((cy + 1) * h) / gy);
+              let tx = 0, ty = 0, samples = 0;
+              for (let y = yA + 1; y < yB - 1; y++) {
+                for (let x = xA + 1; x < xB - 1; x++) {
+                  const cur = isInk(x, y);
+                  if (cur !== isInk(x + 1, y)) tx++;
+                  if (cur !== isInk(x, y + 1)) ty++;
+                  samples++;
+                }
+              }
+              if (!samples) continue;
+              const rx = tx / samples, ry = ty / samples;
+              if (rx > 0.16 && ry > 0.16 && Math.min(rx, ry) / Math.max(rx, ry) > 0.52) {
+                const sc = rx + ry;
+                if (sc > qrScoreBest) { qrScoreBest = sc; qrCellX = (cx + 0.5) / gx; }
+              }
+              if (rx > 0.20 && ry < rx * 0.42) {
+                if (rx > barScoreBest) { barScoreBest = rx; barCellY = (cy + 0.5) / gy; }
+              }
+            }
+          }
+          if (qrScoreBest > 0.36) qrFound = { x: slotX0 + qrCellX * slotW - slotW * 0.15, y: h * 0.2, width: slotW * 0.3, height: h * 0.5 };
+          if (barScoreBest > 0.24) barFound = { x: slotX0 + slotW * 0.1, y: barCellY * h - h * 0.12, width: slotW * 0.75, height: h * 0.24 };
+        }
+
+        const codeType = (qrFound && barFound) ? 'both' : (barFound ? 'barcode' : 'qr');
+        const qrCenterRel = qrFound ? (((qrFound.x + qrFound.width / 2) - slotX0) / Math.max(1, slotW)) : 0.24;
+        const codePos = qrCenterRel > 0.52 ? 'right' : 'left';
+        const barcodePos = (barFound && (barFound.y + barFound.height / 2) < h * 0.46) ? 'top' : 'bottom';
+
+        // 3. Detect Header style (inverted black bar vs divider line) & Outer border box
+        let topBandDark = 0, topBandTot = 0;
+        for (let y = Math.round(h * 0.04); y < Math.round(h * 0.22); y++) {
+          for (let x = slotX0 + Math.round(slotW * 0.08); x < slotX1 - Math.round(slotW * 0.08); x += 2) {
+            if (isInk(x, y)) topBandDark++;
+            topBandTot++;
+          }
+        }
+        const headerStyle = (topBandTot && topBandDark / topBandTot > 0.52) ? 'inverted' : 'line';
+
+        let perimInk = 0, perimTot = 0;
+        const pxM = Math.max(2, Math.round(slotW * 0.04)), pyM = Math.max(2, Math.round(h * 0.05));
+        for (let x = slotX0 + pxM; x < slotX1 - pxM; x += 2) {
+          if (isInk(x, pyM) || isInk(x, pyM + 1)) perimInk++;
+          if (isInk(x, h - 1 - pyM) || isInk(x, h - 2 - pyM)) perimInk++;
+          perimTot += 2;
+        }
+        const borderStyle = (perimTot && perimInk / perimTot > 0.55) ? 'thin' : 'none';
+
+        // 4. Pick closest jewellery label preset & dimensions
+        let preset = '50x25', widthMm = 50, heightMm = 25, rollWidthMm = 58, colGapMm = 2, rot90 = false;
+        if (columns === 2) {
+          if (slotAspect >= 1.35) {
+            preset = '25x15_2up_qr_jewel'; widthMm = 25; heightMm = 15; rollWidthMm = 58; colGapMm = 2;
+          } else if (slotAspect < 0.78) {
+            preset = '25x50_2up'; widthMm = 25; heightMm = 50; rollWidthMm = 58; colGapMm = 2;
+          } else {
+            preset = '50x25_2up_58'; widthMm = 50; heightMm = 25; rollWidthMm = 58; colGapMm = 2; rot90 = true;
+          }
+        } else if (layout === 'dumbbell') {
+          if (aspect >= 4.2) { preset = '70x15_tail'; widthMm = 70; heightMm = 15; rollWidthMm = 80; }
+          else if (aspect >= 3.8) { preset = '55x12_tail'; widthMm = 55; heightMm = 12; rollWidthMm = 58; }
+          else { preset = '50x15_tail'; widthMm = 50; heightMm = 15; rollWidthMm = 58; }
+        } else {
+          if (aspect < 0.75) { preset = '25x50'; widthMm = 25; heightMm = 50; rollWidthMm = 58; }
+          else if (aspect >= 1.85) { preset = '50x25'; widthMm = 50; heightMm = 25; rollWidthMm = 58; }
+          else if (aspect >= 1.56 && h < w * 0.66) { preset = '25x15'; widthMm = 25; heightMm = 15; rollWidthMm = 58; }
+          else { preset = '38x25'; widthMm = 38; heightMm = 25; rollWidthMm = 58; }
+        }
+
+        window.glTagDesignerPushHistory?.();
+        const d = window._glTagDesignerDraft || {};
+        d.preset = preset;
+        d.savedProfileName = '';
+        d.columns = columns;
+        d.columnGapMm = colGapMm;
+        d.rotateEachTag90 = rot90;
+        d.layout = layout;
+        d.widthMm = widthMm;
+        d.heightMm = heightMm;
+        d.rollWidthMm = rollWidthMm;
+        d.codeType = codeType;
+        d.codePos = codePos;
+        d.barcodePos = barcodePos;
+        d.headerStyle = heightMm <= 16 ? 'none' : headerStyle;
+        d.borderStyle = borderStyle;
+        d.boldAll = true;
+        d.freeLayout = false;
+        d.elementLayout = {};
+        if (heightMm <= 16) {
+          d.fields = Object.assign({}, d.fields || {}, { shopName: false, tagCode: true, product: false, purity: true, grossWt: true, netWt: true, huid: true });
+          d.tagCodePos = 'above-product';
+        } else {
+          d.fields = Object.assign({}, d.fields || {}, { shopName: true, tagCode: true, product: true, purity: true, grossWt: true, netWt: true, huid: true });
+        }
+        window._glTagDesignerDraft = d;
+        try { window.goldleafDirectPrint?.saveTagLabelConfig?.(d, false); } catch (_) {}
+        window._glTagDesignerCloudTs = String(pdfConfig('retail')?.updatedAt || '');
+
+        const summary = (columns > 1 ? (columns + '-Up ') : '') + widthMm + '×' + heightMm + 'mm'
+          + (layout === 'dumbbell' ? ' Tail' : '')
+          + ' · ' + codeType.toUpperCase() + ' (' + codePos.toUpperCase() + ')';
+        window._glTdSampleRef = { dataUrl, summary, mode: 'side', opacity: 45 };
+        window.glRenderPrintFormatDesignerModal();
+        if (typeof say === 'function') say('✨ Matched uploaded tag photo → ' + summary);
+      } catch (err) {
+        if (typeof say === 'function') say('Could not analyze tag image: ' + (err?.message || err));
+      }
+    };
+    img.src = String(reader.result || '');
+  };
+  reader.readAsDataURL(file);
+};
+
+window.glTagDesignerSetRefMode = function (mode) {
+  if (!window._glTdSampleRef) return;
+  window._glTdSampleRef.mode = ['side', 'overlay', 'off'].includes(mode) ? mode : 'side';
+  window.glRenderPrintFormatDesignerModal();
+};
+window.glTagDesignerSetRefOpacity = function (val) {
+  if (!window._glTdSampleRef) return;
+  const op = Math.max(15, Math.min(85, Math.round(Number(val) || 45)));
+  window._glTdSampleRef.opacity = op;
+  const lbl = document.getElementById('glTdRefOpLbl'); if (lbl) lbl.textContent = op + '%';
+  const img = document.getElementById('glTdOverlayImg'); if (img) img.style.opacity = (op / 100).toFixed(2);
+};
+window.glTagDesignerClearRefPhoto = function () {
+  window._glTdSampleRef = null;
+  window.glRenderPrintFormatDesignerModal();
 };
 window.glBillDesignerSaveCloud = function () {
   const b = window._glBillDesignerDraft || {};

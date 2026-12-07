@@ -47,6 +47,26 @@ function rvLotTotals(lot) {
   };
 }
 
+window.rvNormalizeTouchToPurity = function(rawTouch, metalType = 'Gold', fallbackPurity = 0) {
+  const t = rvLotNumber(rawTouch);
+  const m = String(metalType || 'Gold').toLowerCase();
+  if (t > 0 && t <= 24) {
+    const k = Math.round(t * 10) / 10;
+    if (k === 24) return 99.9;
+    if (k === 22) return 91.6;
+    if (k === 20) return 83.3;
+    if (k === 18) return 75;
+    if (k === 14) return 58.5;
+    return Number(((t / 24) * 100).toFixed(2));
+  }
+  if (t > 24 && t <= 100) return t;
+  if (rvLotNumber(fallbackPurity) > 0) return rvLotNumber(fallbackPurity);
+  if (m === 'silver') return 92.5;
+  if (m === 'diamond') return 75;
+  if (m === 'platinum') return 95;
+  return 92;
+};
+
 window.rvGenerateTagsFromLot = async function(lotId) {
   const lot = rvLots().find(l => l.id === lotId);
   if (!lot) return say('Lot not found.');
@@ -54,77 +74,202 @@ window.rvGenerateTagsFromLot = async function(lotId) {
   const remQty = Math.max(0, totals.qty - totals.tagQty);
   if (remQty <= 0 && !(await glModalConfirm('All pieces in lot ' + lot.entryNo + ' are already tagged. Create additional tags for this lot anyway?'))) return;
   const products = rcDocs('retail-product');
+  const groups = rcDocs('retail-product-group');
+  const models = rcDocs('retail-model');
+  const linkedPurchase = lot.purchaseId ? (db.retailDocuments || []).find(d => d && (d.kind === 'purchase' || d.type === 'purchase') && d.id === lot.purchaseId) : null;
   const existingLotTags = rcDocs('retail-tagging').filter(t => String(t.lotEntry || '').trim().toLowerCase() === String(lot.entryNo || '').trim().toLowerCase());
   const tagItems = [];
+  let createdMasterProd = false;
+
   for (const it of (lot.items || [])) {
-    const p = products.find(z => String(z.name || '').toLowerCase() === String(it.product || '').toLowerCase())
-      || products.find(z => String(z.group || '').toLowerCase() === String(it.group || '').toLowerCase());
+    const purchItem = (linkedPurchase?.items || []).find(pi =>
+      (it.productId && pi.productId && pi.productId === it.productId) ||
+      (it.product && String(pi.product || '').trim().toLowerCase() === String(it.product || '').trim().toLowerCase())
+    ) || (linkedPurchase?.items?.length === 1 ? linkedPurchase.items[0] : null);
+
+    const grpName = String(it.group || purchItem?.productGroup || '').trim();
+    const grpDoc = groups.find(g => String(g.name || '').trim().toLowerCase() === grpName.toLowerCase());
+    let p = (it.productId && products.find(z => z.id === it.productId))
+      || (it.product && products.find(z => String(z.name || '').trim().toLowerCase() === String(it.product || '').trim().toLowerCase()))
+      || (it.product && products.find(z => String(z.productCode || '').trim().toLowerCase() === String(it.product || '').trim().toLowerCase()))
+      || (grpName && products.filter(z => String(z.group || '').trim().toLowerCase() === grpName.toLowerCase()).length === 1
+          ? products.find(z => String(z.group || '').trim().toLowerCase() === grpName.toLowerCase())
+          : null);
+
+    const inferredName = String(p?.name || it.product || purchItem?.product || grpName || '').trim();
+    const rawMetalHint = String(it.metalType || purchItem?.ornamentMetal || p?.metalType || grpDoc?.metalType || purchItem?.metal || '').trim();
+    const textHint = (grpName + ' ' + inferredName).toLowerCase();
+    const metalType = ['Gold','Silver','Diamond','Platinum','Alloy','Stone','Gift Item','Other'].includes(rawMetalHint)
+      ? (rawMetalHint === 'Gold' && textHint.includes('diamond') ? 'Diamond' : rawMetalHint)
+      : (textHint.includes('diamond') ? 'Diamond' : (textHint.includes('silver') ? 'Silver' : (textHint.includes('platinum') ? 'Platinum' : 'Gold')));
+
+    const purityPct = window.rvNormalizeTouchToPurity(it.touch || purchItem?.purity, metalType, p?.purity);
+
+    // If Lot / Purchase has a product name (or group) not yet in Retail Product Master, auto-register it so Product dropdown is NEVER blank!
+    if (!p && inferredName) {
+      const nowIso = new Date().toISOString();
+      p = {
+        id: 'prod-auto-' + inferredName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36).slice(-4),
+        kind: 'retail-product',
+        type: 'retail-product',
+        accountType: 'customer',
+        group: grpName || grpDoc?.name || metalType,
+        name: inferredName,
+        printName: String(it.printName || purchItem?.description || inferredName).trim(),
+        metalType,
+        unit: 'piece',
+        purity: purityPct,
+        ornamentPurity: rvLotNumber(it.ornamentPurity || it.touch || purchItem?.purity) || purityPct,
+        wastageMode: (it.wastageMode || purchItem?.wastageMode) === 'grams' ? 'grams' : 'percent',
+        wastage: rvLotNumber(it.wastage ?? purchItem?.wastage ?? 0),
+        makingMode: ['fixed','piece','gram','percent','percent-gram'].includes(it.makingMode || purchItem?.makingMode) ? (it.makingMode || purchItem?.makingMode) : 'piece',
+        makingRate: rvLotNumber(it.mc ?? purchItem?.makingRate ?? 0),
+        hsn: grpDoc?.hsn || '7113',
+        size: String(it.size || purchItem?.size || '').trim(),
+        huid: String(it.huid || purchItem?.huid || '').trim(),
+        stoneType: it.stoneType || ((rvLotNumber(it.stoneCarat || purchItem?.diamondCarats) > 0 || metalType === 'Diamond') ? 'diamond' : (rvLotNumber(it.stoneCharge || purchItem?.stoneAmount) > 0 ? 'stone' : 'none')),
+        stonePieces: rvLotNumber(it.stonePieces ?? purchItem?.stonePieces ?? 0),
+        stoneCarat: rvLotNumber(it.stoneCarat ?? purchItem?.diamondCarats ?? 0),
+        stoneCharge: rvLotNumber(it.stoneCharge ?? purchItem?.stoneAmount ?? purchItem?.diamondAmount ?? 0),
+        createdAt: nowIso,
+        updatedAt: nowIso
+      };
+      db.retailDocuments.push(p);
+      products.push(p);
+      createdMasterProd = true;
+    }
+
     if (p && p.isNonTagItem) continue;
-    const alreadyForLine = existingLotTags.filter(t => String(t.group || '').toLowerCase() === String(it.group || p?.group || '').toLowerCase() && (lot.entryType === 'By Product Group' || String(t.product || '').toLowerCase() === String(p?.name || it.product || '').toLowerCase()));
+    const effGroup = grpName || p?.group || grpDoc?.name || metalType;
+    const effProdName = p?.name || inferredName;
+    const alreadyForLine = existingLotTags.filter(t =>
+      String(t.group || '').trim().toLowerCase() === String(effGroup || '').trim().toLowerCase() &&
+      (lot.entryType === 'By Product Group' || String(t.product || '').trim().toLowerCase() === String(effProdName || '').trim().toLowerCase())
+    );
     const taggedQtyLine = alreadyForLine.reduce((s, t) => s + (rvLotNumber(t.origPieces ?? t.pieces) || 1), 0);
     const taggedWtLine = alreadyForLine.reduce((s, t) => s + rvLotNumber(t.origGrossWeight ?? t.grossWeight), 0);
-    const remLineQty = remQty > 0 ? Math.max(0, rvLotNumber(it.qty) - taggedQtyLine) : Math.max(1, rvLotNumber(it.qty) || 1);
+    const totalLineQty = Math.max(1, rvLotNumber(it.qty || purchItem?.pieces) || 1);
+    const remLineQty = remQty > 0 ? Math.max(0, totalLineQty - taggedQtyLine) : totalLineQty;
     if (remLineQty <= 0) continue;
-    const remLineWt = Math.max(0, rvLotNumber(it.weight) - taggedWtLine);
-    const baseWt = remQty > 0 && remLineWt > 0 ? remLineWt : rvLotNumber(it.weight);
+    const totalLineWt = rvLotNumber(it.weight || purchItem?.grossWeight || purchItem?.netWeight);
+    const remLineWt = Math.max(0, totalLineWt - taggedWtLine);
+    const baseWt = remQty > 0 && remLineWt > 0 ? remLineWt : totalLineWt;
+
+    const totalLineLess = rvLotNumber(it.lessWeight ?? purchItem?.lessWeight ?? purchItem?.stoneWeight ?? 0);
+    const totalStonePcs = rvLotNumber(it.stonePieces ?? purchItem?.stonePieces ?? (p?.stonePieces ? p.stonePieces * totalLineQty : 0));
+    const totalStoneCt = rvLotNumber(it.stoneCarat ?? purchItem?.diamondCarats ?? (p?.stoneCarat ? p.stoneCarat * totalLineQty : 0));
+    const totalStoneChg = rvLotNumber(it.stoneCharge ?? purchItem?.stoneAmount ?? purchItem?.diamondAmount ?? (p?.stoneCharge ? p.stoneCharge * totalLineQty : 0));
+    const shareRatio = totalLineQty > 0 ? (remLineQty / totalLineQty) : 1;
+
+    const mdl = (it.model && models.find(m => String(m.name || '').toLowerCase() === String(it.model).toLowerCase()))
+      || (p?.id && models.find(m => m.productId === p.id))
+      || models.find(m => String(m.productName || '').toLowerCase() === String(effProdName || '').toLowerCase())
+      || null;
+
+    const liveRate = (typeof window.rcRateForMetal === 'function' ? rvLotNumber(window.rcRateForMetal(metalType, purityPct, p?.rateType, p?.manualRate)) : 0)
+      || rvLotNumber(it.sellRate)
+      || rvLotNumber(it.rate);
+    const costRate = rvLotNumber(it.purchaseRate || it.rate || purchItem?.rate) || 0;
+    const ornPurity = rvLotNumber(it.ornamentPurity || it.touch || purchItem?.purity || p?.ornamentPurity) || purityPct;
+    const stoneTypeVal = it.stoneType || p?.stoneType || ((totalStoneCt > 0 || metalType === 'Diamond') ? 'diamond' : ((totalStoneChg > 0 || totalLineLess > 0) ? 'stone' : 'none'));
+    const baseCommon = {
+      productId: p?.id || '',
+      product: effProdName,
+      group: effGroup,
+      metalType,
+      model: String(it.model || mdl?.name || '').trim(),
+      printName: String(it.printName || p?.printName || mdl?.printName || effProdName || '').trim(),
+      purity: purityPct,
+      ornamentPurity: ornPurity,
+      purchaseRate: costRate,
+      rate: liveRate,
+      huid: String(it.huid || purchItem?.huid || p?.huid || '').trim(),
+      size: String(it.size || purchItem?.size || p?.size || '').trim(),
+      color: String(it.color || p?.color || '').trim(),
+      section: String(it.section || p?.section || '').trim(),
+      location: String(it.location || lot.location || p?.location || '').trim(),
+      reference1: String(it.reference1 || linkedPurchase?.documentNo || linkedPurchase?.reference || '').trim(),
+      remarks: String(it.remarks || lot.remarks || '').trim(),
+      stoneType: stoneTypeVal,
+      status: 'In stock'
+    };
+
     const isBulkPartial = !!(p && (p.isAllowPartialSales || p.isPartialSaleProduct));
     if (isBulkPartial) {
-      // JewelGrow parity: Partial-sale / bulk lot products get 1 single bulk barcode for the whole remaining lot!
-      tagItems.push({
-        productId: p?.id || '',
-        product: p?.name || it.product || '',
-        group: it.group || p?.group || '',
-        metalType: p?.metalType || (String(it.group || it.product || '').toLowerCase().includes('silver') ? 'Silver' : 'Gold'),
+      const bulkLess = Number((totalLineLess * shareRatio).toFixed(3));
+      const bulkNet = Number(Math.max(0, baseWt - bulkLess).toFixed(3));
+      const slab = typeof window.rcsLookupSlab === 'function' ? window.rcsLookupSlab(effProdName, baseWt) : null;
+      const wstVal = rvLotNumber(it.wastage) || rvLotNumber(slab?.wastageVal) || rvLotNumber(p?.wastage) || 0;
+      const wstMode = it.wastageMode || (slab?.wastageType === 'grams' ? 'grams' : '') || p?.wastageMode || 'percent';
+      const mcVal = rvLotNumber(it.mc) || rvLotNumber(slab?.mcVal) || rvLotNumber(p?.makingRate) || 0;
+      const mcMode = it.makingMode || slab?.mcType || p?.makingMode || (mcVal > 0 ? 'piece' : 'fixed');
+      tagItems.push(Object.assign({}, baseCommon, {
         pieces: remLineQty,
         grossWeight: Number(baseWt.toFixed(3)),
-        lessWeight: 0,
-        netWeight: Number(baseWt.toFixed(3)),
-        purity: rvLotNumber(it.touch) || p?.purity || 92,
-        ornamentPurity: rvLotNumber(it.touch) || p?.ornamentPurity || 0,
-        purchaseRate: rvLotNumber(it.rate) || 0,
-        rate: rvLotNumber(it.rate) || 0,
-        wastage: rvLotNumber(it.wastage) || p?.wastage || 0,
-        wastageMode: p?.wastageMode || 'percent',
-        makingRate: rvLotNumber(it.mc) || p?.makingRate || 0,
-        makingMode: p?.makingMode || 'fixed',
-        allowPartialSale: true,
-        status: 'In stock'
-      });
+        lessWeight: bulkLess,
+        netWeight: bulkNet,
+        wastage: wstVal,
+        wastageMode: wstMode === 'grams' ? 'grams' : 'percent',
+        makingRate: mcVal,
+        makingMode: mcMode,
+        stonePieces: Math.round(totalStonePcs * shareRatio),
+        stoneCarat: Number((totalStoneCt * shareRatio).toFixed(3)),
+        stoneCharge: Number((totalStoneChg * shareRatio).toFixed(2)),
+        allowPartialSale: true
+      }));
       continue;
     }
+
     const count = Math.max(1, Math.min(100, remLineQty));
     const perPieceWt = remLineQty > 0 ? (baseWt / remLineQty) : baseWt;
+    const perPieceLess = totalLineQty > 0 ? (totalLineLess / totalLineQty) : 0;
+    const perPieceStnPcs = totalLineQty > 0 ? Math.round(totalStonePcs / totalLineQty) : 0;
+    const perPieceStnCt = totalLineQty > 0 ? Number((totalStoneCt / totalLineQty).toFixed(3)) : 0;
+    const perPieceStnChg = totalLineQty > 0 ? Number((totalStoneChg / totalLineQty).toFixed(2)) : 0;
     let allocatedWt = 0;
     for (let k = 0; k < count; k++) {
       const wt = (count === remLineQty && k === count - 1)
         ? Number(Math.max(0.001, baseWt - allocatedWt).toFixed(3))
         : Number(perPieceWt.toFixed(3));
       allocatedWt += wt;
-      tagItems.push({
-        productId: p?.id || '',
-        product: p?.name || it.product || '',
-        group: it.group || p?.group || '',
-        metalType: p?.metalType || (String(it.group || it.product || '').toLowerCase().includes('silver') ? 'Silver' : 'Gold'),
+      const lss = Number(Math.min(wt, perPieceLess).toFixed(3));
+      const nt = Number(Math.max(0, wt - lss).toFixed(3));
+      const slab = typeof window.rcsLookupSlab === 'function' ? window.rcsLookupSlab(effProdName, wt) : null;
+      const wstVal = rvLotNumber(it.wastage) || rvLotNumber(slab?.wastageVal) || rvLotNumber(p?.wastage) || rvLotNumber(mdl?.maxWastage || mdl?.minWastage) || 0;
+      const wstMode = it.wastageMode || (slab?.wastageType === 'grams' ? 'grams' : '') || p?.wastageMode || 'percent';
+      const rawItMc = rvLotNumber(it.mc);
+      const itMcPerRow = (rawItMc > 0 && (it.makingMode === 'fixed' || (!it.makingMode && !p?.makingMode)) && totalLineQty > 1)
+        ? Number((rawItMc / totalLineQty).toFixed(2))
+        : rawItMc;
+      const mcVal = itMcPerRow || rvLotNumber(slab?.mcVal) || rvLotNumber(p?.makingRate) || rvLotNumber(mdl?.makingRate) || 0;
+      const mcMode = it.makingMode || slab?.mcType || p?.makingMode || mdl?.makingMode || (mcVal > 0 ? 'piece' : 'fixed');
+      tagItems.push(Object.assign({}, baseCommon, {
         pieces: 1,
         grossWeight: wt,
-        lessWeight: 0,
-        netWeight: wt,
-        purity: rvLotNumber(it.touch) || p?.purity || 92,
-        ornamentPurity: rvLotNumber(it.touch) || p?.ornamentPurity || 0,
-        purchaseRate: rvLotNumber(it.rate) || 0,
-        rate: rvLotNumber(it.rate) || 0,
-        wastage: rvLotNumber(it.wastage) || p?.wastage || 0,
-        wastageMode: p?.wastageMode || 'percent',
-        makingRate: rvLotNumber(it.mc) || p?.makingRate || 0,
-        makingMode: p?.makingMode || 'fixed',
-        status: 'In stock'
-      });
+        lessWeight: lss,
+        netWeight: nt,
+        wastage: wstVal,
+        wastageMode: wstMode === 'grams' ? 'grams' : 'percent',
+        makingRate: mcVal,
+        makingMode: mcMode,
+        stonePieces: perPieceStnPcs || rvLotNumber(p?.stonePieces || 0),
+        stoneCarat: perPieceStnCt || rvLotNumber(p?.stoneCarat || 0),
+        stoneCharge: perPieceStnChg || rvLotNumber(p?.stoneCharge || 0)
+      }));
     }
+  }
+  if (createdMasterProd && typeof save === 'function') {
+    try { save(); } catch (_) {}
   }
   rcTagEdit = '';
   window.__rvKeepTagCreate = true;
   window.__rcTagPreserveBatch = tagItems.length ? tagItems : [{}];
-  window.__rcTagPreserveMeta = { lotEntry: lot.entryNo, supplier: lot.ledgerName || '' };
+  window.__rcTagPreserveMeta = {
+    lotEntry: lot.entryNo,
+    supplier: lot.ledgerName || '',
+    counter: lot.counter || '',
+    tray: lot.tray || ''
+  };
   if (window.rvToggleTagCreate) window.rvToggleTagCreate(true, true);
   if (window.rvStockOpen) window.rvStockOpen('tagging');
   else if (window.rcOpenStandalone) window.rcOpenStandalone('Tagging');
@@ -134,13 +279,15 @@ window.rvGenerateTagsFromLot = async function(lotId) {
     if (!f) return;
     if (f.elements.lotEntry && !f.elements.lotEntry.value) f.elements.lotEntry.value = lot.entryNo;
     if (f.elements.supplier && !f.elements.supplier.value) f.elements.supplier.value = lot.ledgerName || '';
+    if (f.elements.counter && !f.elements.counter.value && lot.counter) f.elements.counter.value = lot.counter;
+    if (f.elements.tray && !f.elements.tray.value && lot.tray) f.elements.tray.value = lot.tray;
     const box = document.getElementById('rcTagRows');
     if (box) {
       if (window.rcAutoFillTagCodes) window.rcAutoFillTagCodes();
       box.querySelectorAll('.rc-tag-row').forEach(r => window.rcTagCalcRow?.(r));
     }
     f.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    say('Loaded lot ' + lot.entryNo + ' (' + tagItems.length + ' tag rows) into Tagging :: Create.');
+    say('Loaded lot ' + lot.entryNo + ' (' + tagItems.length + ' tag rows) with all product & rate details.');
   }, 40);
 };
 
@@ -264,17 +411,38 @@ window.rvApplyPurchaseToLot = function(purchaseId) {
   if(available.message)return say(available.message);
   const sup = (db.retailSuppliers || []).find(s => s.id === p.supplierId)?.name || 'Supplier';
   const prods = rcDocs('retail-product');
+  const groups = rcDocs('retail-product-group');
   const items = available.items.map(it => {
-    const prod = prods.find(z => String(z.name || '').toLowerCase() === String(it.product || '').toLowerCase());
+    const prod = prods.find(z => (it.productId && z.id === it.productId) || String(z.name || '').toLowerCase() === String(it.product || '').toLowerCase());
+    const grpName = it.productGroup || prod?.group || (String(it.product || '').toLowerCase().includes('diamond') ? 'Diamond Jewellery' : (it.metal || 'Gold'));
+    const grpDoc = groups.find(g => String(g.name || '').toLowerCase() === String(grpName || '').toLowerCase());
+    const metalType = it.ornamentMetal || prod?.metalType || grpDoc?.metalType || (String(grpName + ' ' + (it.product || '')).toLowerCase().includes('diamond') ? 'Diamond' : (it.metal || 'Gold'));
+    const stnChg = rvLotNumber(it.stoneAmount) + rvLotNumber(it.diamondAmount);
     return {
-      group: it.productGroup || prod?.group || 'Gold',
+      group: grpName,
       product: prod?.name || it.product || 'Jewellery',
+      productId: prod?.id || it.productId || '',
+      metalType,
+      printName: prod?.printName || it.description || prod?.name || it.product || '',
       qty: rvLotNumber(it.pieces) || 1,
       weight: rvLotNumber(it.grossWeight || it.netWeight),
-      touch: rvLotNumber(it.purity),
+      lessWeight: rvLotNumber(it.lessWeight || it.stoneWeight || 0),
+      netWeight: rvLotNumber(it.netWeight || Math.max(0, rvLotNumber(it.grossWeight) - rvLotNumber(it.lessWeight || it.stoneWeight))),
+      touch: rvLotNumber(it.purity || prod?.purity),
+      ornamentPurity: rvLotNumber(it.purity || prod?.ornamentPurity || prod?.purity),
+      purchaseRate: rvLotNumber(it.rate),
       rate: rvLotNumber(it.rate),
-      wastage: rvLotNumber(it.wastage),
-      mc: rvLotNumber(it.makingTotal || it.makingRate),
+      wastage: rvLotNumber(it.wastage || prod?.wastage),
+      wastageMode: it.wastageMode || prod?.wastageMode || 'percent',
+      mc: rvLotNumber(it.makingRate || prod?.makingRate || it.makingTotal),
+      makingMode: it.makingMode || prod?.makingMode || 'piece',
+      huid: String(it.huid || prod?.huid || '').trim(),
+      size: String(it.size || prod?.size || '').trim(),
+      stoneType: prod?.stoneType || ((rvLotNumber(it.diamondCarats || it.stoneCarat) > 0 || metalType === 'Diamond') ? 'diamond' : (stnChg > 0 ? 'stone' : 'none')),
+      stonePieces: rvLotNumber(it.stonePieces || prod?.stonePieces || 0),
+      stoneCarat: rvLotNumber(it.diamondCarats || it.stoneCarat || prod?.stoneCarat || 0),
+      stoneCharge: stnChg || rvLotNumber(prod?.stoneCharge || 0),
+      reference1: String(p.documentNo || p.reference || '').trim(),
       amount: rvLotNumber(it.subtotal)
     };
   });
@@ -301,7 +469,9 @@ window.rvApplyPurchaseToLot = function(purchaseId) {
 function rvLotInput(label, key, value, type = 'text', extra = '') { return '<label>' + label + '<input data-lot="' + key + '" type="' + type + '" value="' + esc(value ?? '') + '" ' + extra + '></label>'; }
 function rvLotRow(x = {}, i = 0) {
   const groups = rvProductGroups(), products = rvProducts(x.group), options = (xs, v) => '<option value="">Select</option>' + xs.map(a => '<option ' + (a === v ? 'selected' : '') + '>' + esc(a) + '</option>').join('');
-  return '<div class="rv-lot-row" data-lot-row><div class="rv-lot-row-head"><b>No. ' + (i + 1) + '</b><button type="button" class="rb-delete-btn" onclick="rvLotRemove(this)">Remove</button></div><div class="rv-lot-fields"><label>Product group *<select data-lot="group" required onchange="rvLotGroup(this)">' + options(groups, x.group) + '</select></label><label>Product name<select data-lot="product" onchange="rvLotCalc()">' + options(products, x.product) + '</select></label>' + rvLotInput('Qty *', 'qty', x.qty || 1, 'number', 'min="1" step="1" required oninput="rvLotCalc()"') + rvLotInput('Weight g *', 'weight', x.weight || '', 'number', 'min="0" step=".001" required oninput="rvLotCalc()"') + rvLotInput('Touch %', 'touch', x.touch || '', 'number', 'min="0" max="100" step=".01" oninput="rvLotCalc()"') + rvLotInput('Rate ₹/g', 'rate', x.rate || '', 'number', 'min="0" step=".01" oninput="rvLotCalc()"') + rvLotInput('Wastage %', 'wastage', x.wastage || 0, 'number', 'min="0" max="100" step=".01" oninput="rvLotCalc()"') + rvLotInput('MC ₹', 'mc', x.mc || 0, 'number', 'min="0" step=".01" oninput="rvLotCalc()"') + rvLotInput('Amount ₹', 'amount', x.amount || '', 'number', 'min="0" step=".01" oninput="this.dataset.manual=\'1\';rvLotCalc()"') + '</div></div>';
+  const metals = ['Gold', 'Silver', 'Diamond', 'Platinum', 'Alloy', 'Stone', 'Gift Item', 'Other'];
+  const mVal = x.metalType || (String(x.group || x.product || '').toLowerCase().includes('diamond') ? 'Diamond' : (String(x.group || x.product || '').toLowerCase().includes('silver') ? 'Silver' : 'Gold'));
+  return '<div class="rv-lot-row" data-lot-row><div class="rv-lot-row-head"><b>No. ' + (i + 1) + '</b><button type="button" class="rb-delete-btn" onclick="rvLotRemove(this)">Remove</button></div><div class="rv-lot-fields"><label>Ornament / metal<select data-lot="metalType">' + metals.map(m => '<option value="' + esc(m) + '" ' + (m === mVal ? 'selected' : '') + '>' + esc(m) + '</option>').join('') + '</select></label><label>Product group *<select data-lot="group" required onchange="rvLotGroup(this)">' + options(groups, x.group) + '</select></label><label>Product name<select data-lot="product" onchange="rvLotProductChanged(this)">' + options(products, x.product) + '</select></label>' + rvLotInput('Qty *', 'qty', x.qty || 1, 'number', 'min="1" step="1" required oninput="rvLotCalc()"') + rvLotInput('Weight g *', 'weight', x.weight || '', 'number', 'min="0" step=".001" required oninput="rvLotCalc()"') + rvLotInput('Less g', 'lessWeight', x.lessWeight || 0, 'number', 'min="0" step=".001" oninput="rvLotCalc()"') + rvLotInput('Touch %', 'touch', x.touch || '', 'number', 'min="0" max="100" step=".01" oninput="rvLotCalc()"') + rvLotInput('Rate ₹/g', 'rate', x.rate || '', 'number', 'min="0" step=".01" oninput="rvLotCalc()"') + rvLotInput('Wastage %', 'wastage', x.wastage || 0, 'number', 'min="0" max="100" step=".01" oninput="rvLotCalc()"') + rvLotInput('MC ₹', 'mc', x.mc || 0, 'number', 'min="0" step=".01" oninput="rvLotCalc()"') + rvLotInput('Amount ₹', 'amount', x.amount || '', 'number', 'min="0" step=".01" oninput="this.dataset.manual=\'1\';rvLotCalc()"') + '</div></div>';
 }
 function rvLotForm() {
   const x = rvLots().find(l => l.id === rvLotEdit) || {}, items = x.items?.length ? x.items : [{}];
@@ -325,7 +495,39 @@ window.rvLotEditRow = function(id) { if (rvLots().some(lot => lot.id === id && l
 window.rvLotAdd = function() { const box = document.getElementById('rvLotRows'); box.insertAdjacentHTML('beforeend', rvLotRow({}, box.children.length)); document.querySelector('#rvLotForm [name="rowCount"]').value = box.children.length; rvLotCalc(); };
 window.rvLotRemove = function(btn) { const box = document.getElementById('rvLotRows'); if (box.children.length === 1) return say('Keep at least one item.'); btn.closest('[data-lot-row]').remove(); [...box.children].forEach((e, i) => e.querySelector('.rv-lot-row-head b').textContent = 'No. ' + (i + 1)); document.querySelector('#rvLotForm [name="rowCount"]').value = box.children.length; rvLotCalc(); };
 window.rvLotRowCount = function(input) { const count = Math.max(1, Math.min(100, rvLotNumber(input.value) || 1)), box = document.getElementById('rvLotRows'); while (box.children.length < count) rvLotAdd(); while (box.children.length > count) box.lastElementChild.remove(); input.value = box.children.length; rvLotCalc(); };
-window.rvLotGroup = function(select) { const row = select.closest('[data-lot-row]'), prod = row.querySelector('[data-lot="product"]'); prod.innerHTML = '<option value="">Select</option>' + rvProducts(select.value).map(x => '<option>' + esc(x) + '</option>').join(''); rvLotCalc(); };
+window.rvLotGroup = function(select) {
+  const row = select.closest('[data-lot-row]'), prod = row.querySelector('[data-lot="product"]');
+  const grpDoc = rcDocs('retail-product-group').find(g => String(g.name || '').toLowerCase() === String(select.value || '').toLowerCase());
+  const mSel = row.querySelector('[data-lot="metalType"]');
+  if (mSel && grpDoc?.metalType) mSel.value = grpDoc.metalType;
+  const list = rvProducts(select.value);
+  prod.innerHTML = '<option value="">Select</option>' + list.map(x => '<option>' + esc(x) + '</option>').join('');
+  if (list.length === 1) { prod.value = list[0]; window.rvLotProductChanged(prod); return; }
+  rvLotCalc();
+};
+window.rvLotProductChanged = function(select) {
+  const row = select.closest('[data-lot-row]');
+  if (!row) return;
+  const p = rcDocs('retail-product').find(z => String(z.name || '').toLowerCase() === String(select.value || '').toLowerCase());
+  if (p) {
+    const mSel = row.querySelector('[data-lot="metalType"]');
+    if (mSel && p.metalType) mSel.value = p.metalType;
+    const gSel = row.querySelector('[data-lot="group"]');
+    if (gSel && p.group && !gSel.value) gSel.value = p.group;
+    const tIn = row.querySelector('[data-lot="touch"]');
+    if (tIn && !rvLotNumber(tIn.value) && rvLotNumber(p.purity) > 0) tIn.value = p.purity;
+    const wIn = row.querySelector('[data-lot="wastage"]');
+    if (wIn && !rvLotNumber(wIn.value) && rvLotNumber(p.wastage) > 0) wIn.value = p.wastage;
+    const mcIn = row.querySelector('[data-lot="mc"]');
+    if (mcIn && !rvLotNumber(mcIn.value) && rvLotNumber(p.makingRate) > 0) mcIn.value = p.makingRate;
+    const rIn = row.querySelector('[data-lot="rate"]');
+    if (rIn && !rvLotNumber(rIn.value) && typeof window.rcRateForMetal === 'function') {
+      const liveR = rvLotNumber(window.rcRateForMetal(p.metalType || mSel?.value || 'Gold', p.purity || 92, p.rateType, p.manualRate));
+      if (liveR > 0) rIn.value = liveR.toFixed(2);
+    }
+  }
+  rvLotCalc();
+};
 window.rvLotType = function(select) { document.querySelectorAll('#rvLotRows [data-lot="product"]').forEach(e => { e.required = select.value === 'By Product'; }); rvLotCalc(); };
 window.rvLotCalc = function() {
   const rows = [...document.querySelectorAll('#rvLotRows [data-lot-row]')], v = (row, key) => rvLotNumber(row.querySelector('[data-lot="' + key + '"]')?.value);
@@ -342,15 +544,32 @@ window.rvLotCalc = function() {
 };
 window.rvLotSave = async function(event) {
   event.preventDefault();
-  const f = event.target, d = Object.fromEntries(new FormData(f)), items = [...f.querySelectorAll('[data-lot-row]')].map(row => {
+  const f = event.target, d = Object.fromEntries(new FormData(f)), old = rvLots().find(l => l.id === d.id), items = [...f.querySelectorAll('[data-lot-row]')].map((row, idx) => {
     const get = k => row.querySelector('[data-lot="' + k + '"]')?.value || '';
-    return { group: get('group'), product: get('product'), qty: rvLotNumber(get('qty')), weight: rvLotNumber(get('weight')), touch: rvLotNumber(get('touch')), rate: rvLotNumber(get('rate')), wastage: rvLotNumber(get('wastage')), mc: rvLotNumber(get('mc')), amount: rvLotNumber(get('amount')) };
+    const prevIt = old?.items?.[idx] || {};
+    const p = rcDocs('retail-product').find(z => String(z.name || '').toLowerCase() === String(get('product') || '').toLowerCase());
+    const wt = rvLotNumber(get('weight')), lss = rvLotNumber(get('lessWeight'));
+    return Object.assign({}, prevIt, {
+      metalType: get('metalType') || p?.metalType || prevIt.metalType || 'Gold',
+      group: get('group'),
+      product: get('product'),
+      productId: p?.id || prevIt.productId || '',
+      qty: rvLotNumber(get('qty')),
+      weight: wt,
+      lessWeight: lss,
+      netWeight: Number(Math.max(0, wt - lss).toFixed(3)),
+      touch: rvLotNumber(get('touch')),
+      rate: rvLotNumber(get('rate')),
+      wastage: rvLotNumber(get('wastage')),
+      mc: rvLotNumber(get('mc')),
+      amount: rvLotNumber(get('amount'))
+    });
   });
   if (!d.entryNo?.trim() || !d.ledgerName?.trim() || !d.date) return say('Enter entry number, date and ledger name.');
   if (rvLots().some(l => l.id !== d.id && String(l.entryNo).toLowerCase() === d.entryNo.trim().toLowerCase())) return say('That lot entry number already exists.');
   if (items.some(x => !x.group || d.entryType === 'By Product' && !x.product || x.qty < 1 || x.weight <= 0 || x.touch > 100 || x.wastage > 100)) return say('Complete the group, product, quantity, weight and valid percentages for each row.');
   if (d.id && !(await glModalConfirm('Save changes to this lot entry?'))) return;
-  const old = rvLots().find(l => l.id === d.id), prevLot = old ? JSON.parse(JSON.stringify(old)) : null, now = new Date().toISOString();
+  const prevLot = old ? JSON.parse(JSON.stringify(old)) : null, now = new Date().toISOString();
   const lot = { ...(old || {}), id: d.id || crypto.randomUUID(), kind: 'retail-lot', accountType: 'customer', entryNo: d.entryNo.trim(), date: d.date, ledgerName: d.ledgerName.trim(), entryType: d.entryType, rowCount: items.length, remarks: d.remarks || '', status: d.status || 'Open', items, createdAt: old?.createdAt || now, updatedAt: now };
   const i = db.retailDocuments.findIndex(x => x.id === lot.id);
   if (i < 0) db.retailDocuments.push(lot); else db.retailDocuments[i] = lot;

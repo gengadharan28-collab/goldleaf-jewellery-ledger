@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.88';
-  const CURRENT_BUILD = 'goldleaf-shell-v2639';
+  const CURRENT_VERSION = '2.38.89';
+  const CURRENT_BUILD = 'goldleaf-shell-v2640';
   const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.88',
+      version: '2.38.89',
       date: '07 Dec 2026',
       tag: 'Current',
+      category: 'Tag Scanner & Load Bar, Lot-to-Tag Auto-Fill, Tag Edit Sync, Diamond Ring Sample & Photo-to-Format Designer',
+      title: 'Restored Tag Scanner + Load Tag Bar, Full Lot Auto-Load, Tag Edit Persistence, Sample Diamond Ring Workflow & Upload Sample Photo for Bills & Barcode Labels',
+      notes: [
+        'Restored the embedded QR/Barcode Scanner icon + ＋ Load Tag button in Estimation Tag Entry (fixing scanner icon overwrite), auto-populated all Ornament, Product Group, Product, Purity, Live Rate, Wastage, MC, HUID & Diamond/Stone fields when clicking any Lot, fixed edited tags (e.g. GL-0003) reverting to old weights on Save Tag Batch, and seeded an end-to-end 18K Certified Diamond Ring Purchase -> Lot -> Tag -> Sample Estimation.',
+        'Added Upload Existing Bill Photo (Option C) in Bill Format Designer and Match Existing Barcode / Tag Photo in Tag Label Designer — automatically detecting paper/label dimensions, 1-Up/2-Up/Rat-Tail layout, QR/1D placement, table borders, header alignment & brand color, with Side-by-Side and Ghost Trace Overlay live preview.'
+      ]
+    },
+    {
+      version: '2.38.88',
+      date: '07 Dec 2026',
+      tag: 'Previous',
       category: 'Test 1 Row == Print Selected QR Parity, Super Admin Format Designer Gate, Defaults Hub & True A4/A5 Logo/Header Drag',
       title: '100% Identical Test 1 Row & Print Selected QR (2/4/N) Alignment + Super Admin Format Gate, Permanent Presets & True A4/A5 Logo/Header Drag',
       notes: [

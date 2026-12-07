@@ -1447,12 +1447,11 @@ window.rvStockOpen = function(key, silent = false) {
     render();
   } else {
     page = 'Stock & Tagging';
-    rvRefreshStockHub();
     if (typeof render === 'function') {
-      // Keep sidebar active highlight synchronized
-      document.querySelectorAll('[data-rc-stock-sub] button').forEach(b => b.classList.remove('active'));
+      render();
+    } else {
+      rvRefreshStockHub();
     }
-    render();
   }
   window.scrollTo?.(0, 0);
 };

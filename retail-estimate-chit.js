@@ -428,8 +428,431 @@ function rcEnsure() {
     db.retailDocuments = cleaned;
   }
   if (platformIsDemo()) rcSeedSampleChits();
+  if (typeof window.glEnsureSampleDiamondRingWorkflow === 'function') {
+    window.glEnsureSampleDiamondRingWorkflow();
+  }
 }
 window.rcEnsure = rcEnsure;
+const rcPrevMergeForSeeds = window.v2MergeCloudLedgers;
+if (typeof rcPrevMergeForSeeds === 'function') {
+  window.v2MergeCloudLedgers = function(remote, local, preferLocal = true) {
+    const merged = rcPrevMergeForSeeds.apply(this, arguments);
+    if (remote?.sampleSeeds || local?.sampleSeeds) {
+      merged.sampleSeeds = Object.assign({}, remote?.sampleSeeds || {}, local?.sampleSeeds || {});
+    }
+    return merged;
+  };
+}
+
+window.glEnsureSampleDiamondRingWorkflow = function(force = false) {
+  try {
+    if (typeof db !== 'object' || !db) return false;
+    const isDemo = typeof platformIsDemo === 'function' && platformIsDemo();
+    const hasRetailShop = typeof session !== 'undefined' && session && typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id && !goldleafContext?.is_super_admin && goldleafContext?.retail_enabled !== false;
+    if (!isDemo && !hasRetailShop) return false;
+    const cloudReady = isDemo || (typeof v2CloudBusy !== 'undefined' && v2CloudBusy) || (typeof v2LastCloudUpdatedAt !== 'undefined' && !!v2LastCloudUpdatedAt) || (typeof client === 'undefined' || !client);
+    if (!cloudReady && !force) return false;
+    if (db.sampleSeeds?.diamondRingV1 && !force) return false;
+
+    if (!Array.isArray(db.retailDocuments)) db.retailDocuments = [];
+    if (!Array.isArray(db.deletedRetailDocumentIds)) db.deletedRetailDocumentIds = [];
+    if (!Array.isArray(db.retailSuppliers)) db.retailSuppliers = [];
+    if (!Array.isArray(db.customers)) db.customers = [];
+    const delSet = new Set(db.deletedRetailDocumentIds.map(String));
+    const now = new Date().toISOString();
+    const today = now.slice(0, 10);
+    const localDt = typeof rbNow === 'function' ? rbNow() : now.slice(0, 16);
+
+    db.sampleSeeds = Object.assign({}, db.sampleSeeds || {}, { diamondRingV1: true, seededAt: now });
+
+    // 1. Supplier: Sri Krishna Diamonds
+    let sup = db.retailSuppliers.find(s => s && (s.id === 'sup-sample-krishna-diamonds' || /krishna\s*diamonds/i.test(String(s.name || ''))));
+    if (!sup) {
+      sup = {
+        id: 'sup-sample-krishna-diamonds',
+        supplierNo: 'SUP-DIA-01',
+        supplierCode: 'SKD',
+        name: 'Sri Krishna Diamonds',
+        ornamentsType: 'Diamond Jewellery',
+        businessType: 'Manufacturer',
+        city: 'Coimbatore',
+        phone: '9842211445',
+        gst: '33AABCS8421M1Z2',
+        address: 'RS Puram, Coimbatore',
+        openingAmount: 0,
+        openingGold: 0,
+        openingSilver: 0,
+        createdAt: now
+      };
+      db.retailSuppliers.push(sup);
+    }
+
+    // 2. Customer for Sample Estimation
+    let cust = db.customers.find(c => c && c.name) || null;
+    if (!cust) {
+      cust = {
+        id: 'cust-sample-priya',
+        name: 'Priya Shankar',
+        phone: '9840556677',
+        city: 'Chennai',
+        address: 'Anna Nagar, Chennai',
+        openingAmount: 0,
+        openingWeight: 0,
+        createdAt: now
+      };
+      db.customers.push(cust);
+    }
+
+    // 3. Product Group: Diamond Jewellery
+    let grp = db.retailDocuments.find(d => d && (d.kind === 'retail-product-group' || d.type === 'retail-product-group') && (d.id === 'grp-sample-diamond-ring' || String(d.name || '').toLowerCase() === 'diamond jewellery'));
+    if (!grp && !delSet.has('grp-sample-diamond-ring')) {
+      grp = {
+        id: 'grp-sample-diamond-ring',
+        kind: 'retail-product-group',
+        type: 'retail-product-group',
+        accountType: 'customer',
+        name: 'Diamond Jewellery',
+        groupCode: 'DIAMOND',
+        metalType: 'Diamond',
+        hsn: '7113',
+        status: 'Active',
+        createdAt: now,
+        updatedAt: now
+      };
+      db.retailDocuments.push(grp);
+    }
+
+    // 4. Product Master: Diamond Ring 18K
+    let prod = db.retailDocuments.find(d => d && (d.kind === 'retail-product' || d.type === 'retail-product') && (d.id === 'prod-sample-diamond-ring-18k' || String(d.name || '').toLowerCase() === 'diamond ring 18k'));
+    if (!prod && !delSet.has('prod-sample-diamond-ring-18k')) {
+      prod = {
+        id: 'prod-sample-diamond-ring-18k',
+        kind: 'retail-product',
+        type: 'retail-product',
+        accountType: 'customer',
+        productCode: 'DR-18K',
+        group: grp?.name || 'Diamond Jewellery',
+        category: 'Ring',
+        name: 'Diamond Ring 18K',
+        printName: '18K Diamond Ring',
+        metalType: 'Diamond',
+        unit: 'piece',
+        purity: 75,
+        ornamentPurity: 75,
+        wastageMode: 'percent',
+        wastage: 14,
+        makingMode: 'piece',
+        makingRate: 3500,
+        stoneType: 'diamond',
+        stonePieces: 12,
+        stoneCarat: 0.240,
+        stoneCharge: 16800,
+        size: '14',
+        huid: 'DR18K1',
+        hsn: '7113',
+        isEcommerce: true,
+        description: '18K BIS Hallmarked Certified Diamond Ring (12 pcs · 0.240 ct)',
+        createdAt: now,
+        updatedAt: now
+      };
+      db.retailDocuments.push(prod);
+    }
+
+    const base24 = n(db?.rates?.gold24) || 12800;
+    const rate18 = (typeof window.rcRateForMetal === 'function' ? n(window.rcRateForMetal('Diamond', 75)) : 0) || n(db?.rates?.gold18) || rbRound(base24 * 0.75);
+    const costPureRate = base24;
+
+    // 5. Purchase Inward: PUR-DIA-001 (2 pcs Diamond Ring 18K = 7.700g gross, 0.096g stone wt, 7.604g net)
+    const purId = 'pur-sample-diamond-ring-001';
+    if (!delSet.has(purId) && !db.retailDocuments.some(d => d && (d.id === purId || d.documentNo === 'PUR-DIA-001'))) {
+      const rawPurItem = {
+        id: 'pur-item-dia-001',
+        metal: 'Gold',
+        ornamentMetal: 'Diamond',
+        productGroup: prod?.group || 'Diamond Jewellery',
+        product: prod?.name || 'Diamond Ring 18K',
+        productId: prod?.id || 'prod-sample-diamond-ring-18k',
+        huid: 'DR18K1',
+        tagCode: 'GL-DIA-001',
+        pieces: 2,
+        grossWeight: 7.700,
+        lessWeight: 0.096,
+        stoneWeight: 0.096,
+        diamondLessWeight: 0,
+        netWeight: 7.604,
+        purity: 75,
+        wastage: 8,
+        rate: costPureRate,
+        makingMode: 'piece',
+        makingRate: 2200,
+        stonePieces: 24,
+        stoneCarat: 0.480,
+        diamondCarats: 0.480,
+        stoneAmount: 33600,
+        diamondAmount: 0,
+        size: '14',
+        gstRate: 3
+      };
+      let purDoc;
+      if (typeof rpPurchaseCalc === 'function') {
+        const calc = rpPurchaseCalc([rawPurItem], { kind: 'purchase', basis: 'amount', gstEnabled: true, gstRate: 3, roundMode: 'none' });
+        const itemRow = Object.assign({}, calc.rows[0], {
+          ornamentMetal: 'Diamond',
+          productGroup: prod?.group || 'Diamond Jewellery',
+          productId: prod?.id || 'prod-sample-diamond-ring-18k',
+          stonePieces: 24,
+          stoneCarat: 0.480,
+          size: '14'
+        });
+        purDoc = Object.assign({
+          id: purId,
+          kind: 'purchase',
+          type: 'purchase',
+          accountType: 'supplier',
+          supplierId: sup.id,
+          documentNo: 'PUR-DIA-001',
+          when: localDt,
+          reference: 'SKD-INV-108',
+          notes: 'Certified 18K Diamond Rings (2 pcs · 24 stones · 0.480 ct IGI)',
+          verified: true,
+          verifyStatus: 'Verified',
+          roundMode: 'none',
+          manualRound: 0,
+          taxPayments: [],
+          taxPaidAmount: 0,
+          paidMethod: 'Bank',
+          createdAt: now,
+          updatedAt: now
+        }, calc, { items: [itemRow], rows: [itemRow], metal: 'Gold' });
+      } else {
+        const pureWt = rbGrams(7.604 * 0.75);
+        const wstWt = rbGrams(7.604 * 0.08);
+        const payPure = rbGrams(pureWt + wstWt);
+        const metalAmt = rbRound(payPure * costPureRate);
+        const mcTot = 4400;
+        const stnAmt = 33600;
+        const sub = rbRound(metalAmt + mcTot + stnAmt);
+        const gstAmt = rbRound(sub * 0.03);
+        const tot = rbRound(sub + gstAmt);
+        const itemRow = Object.assign({}, rawPurItem, {
+          touchPercent: 75, pureWeight: pureWt, wastageWeight: wstWt, payablePure: payPure,
+          makingTotal: mcTot, metalAmount: metalAmt, subtotal: sub
+        });
+        purDoc = {
+          id: purId, kind: 'purchase', type: 'purchase', accountType: 'supplier',
+          supplierId: sup.id, documentNo: 'PUR-DIA-001', when: localDt, reference: 'SKD-INV-108',
+          notes: 'Certified 18K Diamond Rings (2 pcs · 24 stones · 0.480 ct IGI)',
+          verified: true, verifyStatus: 'Verified', basis: 'amount', metal: 'Gold',
+          items: [itemRow], rows: [itemRow], extraCharges: [], taxGroups: [], taxPayments: [],
+          subtotal: sub, discount: 0, otherCharges: 0, taxableValue: sub, gstEnabled: true, gstRate: 3,
+          gstAmount: gstAmt, totalAmount: tot, amountDebit: tot, goldDebit: 0, silverDebit: 0,
+          paidAmount: 0, paidCash: 0, paidBank: 0, paidCard: 0, paidUpi: 0, paidCheque: 0,
+          roundMode: 'none', manualRound: 0, roundOff: 0, createdAt: now, updatedAt: now
+        };
+      }
+      db.retailDocuments.push(purDoc);
+    }
+
+    // 6. Lot Entry: LOT-DIA-001 (2 pcs from PUR-DIA-001; 1 pc tagged as GL-DIA-001, 1 pc remaining ready in Pending Lots!)
+    const lotId = 'lot-sample-diamond-ring-001';
+    if (!delSet.has(lotId) && !db.retailDocuments.some(d => d && (d.id === lotId || d.entryNo === 'LOT-DIA-001'))) {
+      const lotAmt = rbRound((7.604 * 1.14 * rate18) + 7000 + 33600);
+      db.retailDocuments.push({
+        id: lotId,
+        type: 'retail-lot',
+        accountType: 'customer',
+        purchaseId: purId,
+        entryNo: 'LOT-DIA-001',
+        date: today,
+        ledgerName: sup.name,
+        entryType: 'By Product',
+        rowCount: 1,
+        remarks: 'Imported from Purchase PUR-DIA-001 · 18K Certified Diamond Ring',
+        status: 'Partial',
+        counter: 'Diamond Counter',
+        tray: 'D-01',
+        items: [{
+          group: prod?.group || 'Diamond Jewellery',
+          product: prod?.name || 'Diamond Ring 18K',
+          productId: prod?.id || 'prod-sample-diamond-ring-18k',
+          metalType: 'Diamond',
+          printName: '18K Diamond Ring',
+          qty: 2,
+          weight: 7.700,
+          lessWeight: 0.096,
+          netWeight: 7.604,
+          touch: 75,
+          ornamentPurity: 75,
+          rate: rate18,
+          wastage: 14,
+          wastageMode: 'percent',
+          mc: 3500,
+          makingMode: 'piece',
+          stoneType: 'diamond',
+          stonePieces: 24,
+          stoneCarat: 0.480,
+          stoneCharge: 33600,
+          size: '14',
+          huid: 'DR18K1',
+          color: 'Rose-White 18K',
+          section: 'Diamond Bridal',
+          location: 'Main Showroom',
+          reference1: 'IGI-CERT-2026',
+          amount: lotAmt
+        }],
+        createdAt: now,
+        updatedAt: now
+      });
+    }
+
+    // 7. Stock Tag: GL-DIA-001 (1 pc · 3.850g gross · 0.048g stone · 3.802g net · 12 diamonds 0.240 ct · ₹16,800 stone charge)
+    const tagId = 'tag-sample-diamond-ring-001';
+    const tagTot = typeof window.rcCalcTagTotal === 'function'
+      ? window.rcCalcTagTotal({ netWeight: 3.802, rate: rate18, wastage: 14, wastageMode: 'percent', makingRate: 3500, makingMode: 'piece', pieces: 1, stoneCharge: 16800 })
+      : rbRound((3.802 * 1.14 * rate18) + 3500 + 16800);
+    let diaTag = db.retailDocuments.find(d => d && (d.id === tagId || String(d.tagCode || '').toUpperCase() === 'GL-DIA-001'));
+    if (!diaTag && !delSet.has(tagId)) {
+      diaTag = {
+        id: tagId,
+        kind: 'retail-tagging',
+        type: 'retail-tagging',
+        accountType: 'customer',
+        batchId: 'batch-dia-sample-001',
+        tagDate: today,
+        lotEntry: 'LOT-DIA-001',
+        supplier: sup.name,
+        tray: 'D-01',
+        counter: 'Diamond Counter',
+        rowCount: 1,
+        isEcommerce: true,
+        entryMode: 'gram',
+        tagCode: 'GL-DIA-001',
+        productId: prod?.id || 'prod-sample-diamond-ring-18k',
+        product: prod?.name || 'Diamond Ring 18K',
+        printName: '18K Diamond Ring',
+        group: prod?.group || 'Diamond Jewellery',
+        metalType: 'Diamond',
+        pieces: 1,
+        origPieces: 1,
+        grossWeight: 3.850,
+        origGrossWeight: 3.850,
+        lessWeight: 0.048,
+        origLessWeight: 0.048,
+        netWeight: 3.802,
+        origNetWeight: 3.802,
+        purity: 75,
+        ornamentPurity: 75,
+        rate: rate18,
+        totalAmount: tagTot,
+        makingMode: 'piece',
+        makingRate: 3500,
+        wastageMode: 'percent',
+        wastage: 14,
+        huid: 'DR18K1',
+        stoneType: 'diamond',
+        stonePieces: 12,
+        stoneCarat: 0.240,
+        stoneCharge: 16800,
+        size: '14',
+        color: 'Rose-White 18K',
+        section: 'Diamond Bridal',
+        purchaseRate: rate18,
+        purchaseAmount: rbRound(3.802 * rate18),
+        reference1: 'IGI-CERT-2026',
+        status: 'In stock',
+        location: 'Main Showroom',
+        remarks: '18K Certified Diamond Ring · 12 pcs (0.240 ct VVS-EF)',
+        createdAt: now,
+        updatedAt: now
+      };
+      db.retailDocuments.push(diaTag);
+    }
+
+    // 8. Sample Estimation / Quotation: Q-DIA-001 using GL-DIA-001
+    const estId = 'est-sample-diamond-ring-001';
+    if (!delSet.has(estId) && !db.retailDocuments.some(d => d && (d.id === estId || d.documentNo === 'Q-DIA-001')) && typeof rbBillCalc === 'function') {
+      const lineBase = {
+        id: 'est-item-dia-001',
+        tagCode: 'GL-DIA-001',
+        huid: 'DR18K1',
+        productId: prod?.id || 'prod-sample-diamond-ring-18k',
+        product: prod?.name || 'Diamond Ring 18K',
+        metalType: 'Diamond',
+        purity: 75,
+        pieces: 1,
+        grossWeight: 3.850,
+        lessWeight: 0.048,
+        stoneWeight: 0.048,
+        netWeight: 3.802,
+        rate: rate18,
+        rateWithTax: rbRound(rate18 * 1.03),
+        wastage: 14,
+        wastageMode: 'percent',
+        makingRate: 3500,
+        makingMode: 'piece',
+        stoneAmount: 16800,
+        otherAmount: 0,
+        valueAdded: 0
+      };
+      const bill = rbBillCalc([lineBase], {
+        discountValue: 0,
+        discountMode: 'amount',
+        roundMode: 'none',
+        gstEnabled: true,
+        gstRate: 3,
+        exchangeAmount: 0,
+        salesReturnAmount: 0,
+        collectedAmount: 0
+      });
+      const estRow = Object.assign({}, bill.rows[0], lineBase, { subtotal: bill.rows[0]?.subtotal ?? tagTot });
+      db.retailDocuments.push(Object.assign({
+        id: estId,
+        kind: 'retail-estimate',
+        type: 'retail-estimate',
+        accountType: 'customer',
+        documentNo: 'Q-DIA-001',
+        customerId: cust.id,
+        when: localDt,
+        validUntil: new Date(Date.now() + 86400000 * 3).toISOString().slice(0, 10),
+        goldRate: base24,
+        reference: 'Diamond Counter Sample',
+        discount: 0,
+        roundMode: 'none',
+        gstEnabled: true,
+        gstRate: 3,
+        exchangeProduct: '',
+        exchangeGross: 0,
+        exchangeLess: 0,
+        exchangeLessType: 'grams',
+        exchangeType: 'Old Gold',
+        exchangePureRate: base24,
+        exchangeTesting: 91.6,
+        exchangeRate: 0,
+        exchangeAmount: 0,
+        exchangeItems: [],
+        salesReturnItems: [],
+        salesReturnAmount: 0,
+        chitMappingId: '',
+        considerChitWeight: false,
+        chitBonus: 0,
+        chitDeduction: 0,
+        collections: [],
+        collectedAmount: 0,
+        collectedMethod: 'Cash',
+        collectedReference: '',
+        excessDestination: 'Change returned',
+        excessRemarks: '',
+        notes: 'Sample Quotation · 18K Certified Diamond Ring (Tag GL-DIA-001 · 3.850g Gross / 0.240ct Dia)',
+        status: 'Draft',
+        createdAt: now,
+        updatedAt: now
+      }, bill, { items: [estRow] }));
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+};
 const rcPrevSaveForEnsure = window.save;
 window.save = function() { rcEnsure(); return rcPrevSaveForEnsure.apply(this, arguments); };
 const rcPrevEnsureExtended = window.ensureExtendedData;
@@ -857,24 +1280,26 @@ window.rcEstimateCustomerChanged = function(sel) {
 let rcQuoteMode = 'tag';
 function rcQuoteModeBodyMarkup(mode, inStockTags){
   if(mode === 'tag'){
+    const scanSvg = window.glScanIconSvg || '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M2 4a2 2 0 0 1 2-2h4v2H4v4H2V4zm14-2h4a2 2 0 0 1 2 2v4h-2V4h-4V2zM2 16h2v4h4v2H4a2 2 0 0 1-2-2v-4zm18 4h-4v2h4a2 2 0 0 0 2-2v-4h-2v4zM5 8h4v4H5V8zm8 0h4v4h-4V8zm-8 6h4v4H5v-4zm8-1h4v2h-4v-2zm0 3h2v2h-2v-2zm3 0h1v2h-1v-2z"/></svg>';
     return '<div id="rcQuoteTagBar" class="rc-v2c-tag-row">'
       +'<div class="rc-v2c-tag-searchbox">'
       +'<svg class="rc-v2c-tag-sico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
-      +'<input id="rcQuoteTagInput" list="rcQuoteTagDatalist" placeholder="Search Tag Code / HUID..." autocomplete="off" onkeydown="if(event.key===\'Enter\'){event.preventDefault();rcQuoteLoadTag()}">'
+      +'<input id="rcQuoteTagInput" list="rcQuoteTagDatalist" placeholder="Scan or Search Tag Code / HUID..." autocomplete="off" onkeydown="if(event.key===\'Enter\'){event.preventDefault();rcQuoteLoadTag()}" onchange="if(this.value&&window.rcQuoteTryAutoLoadTag)rcQuoteTryAutoLoadTag(this)">'
+      +'<button type="button" class="gl-scan-btn gl-scan-btn-embedded rc-tagbar-scan-btn" onclick="openQrScannerForQuote()" title="Scan Tag QR / Barcode" aria-label="Scan Tag QR / Barcode">'+scanSvg+'</button>'
       +'</div>'
       +'<datalist id="rcQuoteTagDatalist">'+inStockTags.map(t=>'<option value="'+esc(t.tagCode)+'">'+esc(t.product)+' · '+fmt(t.grossWeight)+'g · '+(t.metalType||'Gold')+'</option>').join('')+'</datalist>'
-      +'<button type="button" class="gl-icon-act primary" data-gl-ico="plus" onclick="rcQuoteLoadTag()" title="Add Selected Tag" aria-label="Add Selected Tag">＋</button>'
+      +'<button type="button" class="primary gl-add-tag-btn gl-keep-text rc-tagbar-load-btn" data-gl-keep-text="1" onclick="rcQuoteLoadTag()" title="Load Tag into Estimation" aria-label="Load Tag">＋ Load Tag</button>'
       +'</div>';
   }
   if(mode === 'manual'){
     const sysDef = typeof window.glGetSystemDefaults === 'function' ? window.glGetSystemDefaults() : {};
-    const defMetal = ['Gold','Silver','Platinum'].includes(sysDef.defaultMetal) ? sysDef.defaultMetal : 'Gold';
-    const defPurity = Number(sysDef.defaultPurity) > 0 ? Number(sysDef.defaultPurity) : (defMetal === 'Silver' ? 92.5 : 92);
+    const defMetal = ['Gold','Silver','Diamond','Platinum'].includes(sysDef.defaultMetal) ? sysDef.defaultMetal : 'Gold';
+    const defPurity = Number(sysDef.defaultPurity) > 0 ? Number(sysDef.defaultPurity) : (defMetal === 'Silver' ? 92.5 : (defMetal === 'Diamond' ? 75 : 92));
     const defWstM = sysDef.defaultWastageMode === 'grams' ? 'grams' : 'percent';
     const defMcM = ['piece','gram','fixed'].includes(sysDef.defaultMakingMode) ? sysDef.defaultMakingMode : 'piece';
     return '<div id="rcQuoteManualCard" class="rc-v2c-manual-card">'
       +'<div class="rc-v2c-manual-grid">'
-      +'<label><span>Metal</span><select name="mMetal" onchange="rcManualMetalChange(this)"><option value="Gold" '+(defMetal==='Gold'?'selected':'')+'>Gold</option><option value="Silver" '+(defMetal==='Silver'?'selected':'')+'>Silver</option><option value="Platinum" '+(defMetal==='Platinum'?'selected':'')+'>Platinum</option></select></label>'
+      +'<label><span>Metal</span><select name="mMetal" onchange="rcManualMetalChange(this)"><option value="Gold" '+(defMetal==='Gold'?'selected':'')+'>Gold</option><option value="Silver" '+(defMetal==='Silver'?'selected':'')+'>Silver</option><option value="Diamond" '+(defMetal==='Diamond'?'selected':'')+'>Diamond</option><option value="Platinum" '+(defMetal==='Platinum'?'selected':'')+'>Platinum</option></select></label>'
       +'<label><span>Purity %</span><input name="mPurity" type="number" min="1" max="100" step=".01" value="'+defPurity+'" oninput="rcManualPurityChange(this)"></label>'
       +'<label><span>Product *</span><input name="mProduct" list="rcQuoteProdList" placeholder="Ring, Chain..."></label>'
       +'<label><span>Qty (Pcs)</span><input name="mQty" type="number" min="1" step="1" value="1" placeholder="1"></label>'
@@ -912,7 +1337,7 @@ window.rcSetQuoteMode = function(mode){
     btn.classList.toggle('active', act);
     btn.setAttribute('aria-selected', String(act));
   });
-  const inStockTags = rcDocs('retail-tagging').filter(t => t.status === 'In stock');
+  const inStockTags = rcDocs('retail-tagging').filter(t => typeof window.rvIsTagSellable === 'function' ? window.rvIsTagSellable(t) : (t.status || 'In stock') === 'In stock');
   panel.classList.remove('is-animating');
   panel.innerHTML = rcQuoteModeBodyMarkup(mode, inStockTags);
   void panel.offsetWidth;
@@ -971,10 +1396,10 @@ function rcQuoteItemRow(x={}, i=0){
     +'<td class="rc-index" data-label="Item #"><span class="rc-q-idx-badge">#'+(i+1)+'</span></td>'
     +'<td class="rc-q-cell-tag" data-label="Tag / Barcode"><div class="rc-q-tag-wrap"><input data-q="tagCode" value="'+esc(x.tagCode||'')+'" placeholder="Tag / Code" onchange="window.rcQuoteRowTagChanged&&rcQuoteRowTagChanged(this)"><button type="button" class="gl-scan-btn gl-scan-btn-embedded" onclick="window.openQrScannerForQuoteRow&&openQrScannerForQuoteRow(this)" title="Scan Tag" aria-label="Scan Tag">'+(window.glScanIconSvg||'<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M2 4a2 2 0 0 1 2-2h4v2H4v4H2V4zm14-2h4a2 2 0 0 1 2 2v4h-2V4h-4V2zM2 16h2v4h4v2H4a2 2 0 0 1-2-2v-4zm18 4h-4v2h4a2 2 0 0 0 2-2v-4h-2v4zM5 8h4v4H5V8zm8 0h4v4h-4V8zm-6 6h4v4H7v-4zm6-2h4v1h-4v-1zm0 3h2v1h-2v-1z"/></svg>')+'</button></div><input type="hidden" data-q="huid" value="'+esc(x.huid||'')+'"><input type="hidden" data-q="productId" value="'+esc(p?.id||x.productId||'')+'"></td>'
     +'<td class="rc-q-cell-product" data-label="Product Name"><div class="rc-q-prod-wrap" style="display:flex;gap:4px;align-items:center;min-width:0"><input data-q="product" list="rcQuoteProdList" value="'+esc(name)+'" placeholder="Product name" style="flex:1;min-width:0" onchange="window.rcQuoteRowProductChanged&&rcQuoteRowProductChanged(this)"><input data-q="pieces" type="number" min="1" step="1" value="'+pcs+'" title="Qty (Pcs)" aria-label="Quantity" style="width:42px;min-width:42px;flex-shrink:0;text-align:center;padding-left:2px;padding-right:2px" oninput="rcQuoteRowCalc(this)"></div></td>'
-    +'<td class="rc-q-cell-metal" data-label="Metal"><select data-q="metalType" onchange="rcQuoteRowMetalChanged(this)"><option value="Gold" '+(metal==='Gold'?'selected':'')+'>Gold</option><option value="Silver" '+(metal==='Silver'?'selected':'')+'>Silver</option><option value="Platinum" '+(metal==='Platinum'?'selected':'')+'>Platinum</option></select></td>'
+    +'<td class="rc-q-cell-metal" data-label="Metal"><select data-q="metalType" onchange="rcQuoteRowMetalChanged(this)"><option value="Gold" '+(metal==='Gold'?'selected':'')+'>Gold</option><option value="Silver" '+(metal==='Silver'?'selected':'')+'>Silver</option><option value="Diamond" '+(metal==='Diamond'?'selected':'')+'>Diamond</option><option value="Platinum" '+(metal==='Platinum'?'selected':'')+'>Platinum</option></select></td>'
     +'<td class="rc-q-cell-purity" data-label="Purity %">'+(isSilver?'<input data-q="purity" type="hidden" value="'+purity+'"><span class="rc-q-purity-na muted">—</span>':'<input data-q="purity" type="number" min="1" max="100" step=".01" value="'+purity+'" oninput="rcQuoteRowPurityChanged(this)">')+'</td>'
     +'<td class="rc-q-cell-gross" data-label="Gross Wt (g)"><input data-q="grossWeight" type="number" min="0" step=".001" value="'+(gross||'')+'" placeholder="0.000" oninput="rcQuoteRowCalc(this)"></td>'
-    +'<td class="rc-q-cell-stone" data-label="Stone Wt (g)"><input data-q="stoneWeight" type="number" min="0" step=".001" value="'+(stoneWt||0)+'" oninput="rcQuoteRowCalc(this)"><input type="hidden" data-q="stoneAmount" value="'+stoneAmt+'"></td>'
+    +'<td class="rc-q-cell-stone" data-label="Stone Wt (g)"><input data-q="stoneWeight" type="number" min="0" step=".001" value="'+(stoneWt||0)+'" oninput="rcQuoteRowCalc(this)"><input type="hidden" data-q="stoneAmount" value="'+stoneAmt+'">'+(stoneAmt>0?'<small class="rc-q-stn-badge" style="display:block;font-size:10px;font-weight:750;color:#92400e;line-height:1.15;margin-top:2px" title="Diamond / Stone Charge included in total">+Stn ₹'+Math.round(stoneAmt).toLocaleString('en-IN')+'</small>':'')+'</td>'
     +'<td class="rc-q-cell-net" data-label="Net Wt (g)"><input data-q="netWeight" type="number" min="0" step=".001" value="'+fmt(net)+'" oninput="this.dataset.manualNet=\'1\';rcQuoteRowCalc(this)"></td>'
     +'<td class="rc-q-cell-wastage" data-label="Wastage"><div class="rc-q-combo"><select data-q="wastageMode" onchange="rcQuoteRowCalc(this)"><option value="percent" '+(wstMode==='percent'?'selected':'')+'>%</option><option value="grams" '+(wstMode==='grams'?'selected':'')+'>g</option></select><input data-q="wastage" type="number" min="0" step=".01" value="'+wst+'" oninput="rcQuoteRowCalc(this)"></div></td>'
     +'<td class="rc-q-cell-making" data-label="Making Charge"><div class="rc-q-combo"><select data-q="makingMode" onchange="rcQuoteRowCalc(this)"><option value="piece" '+(mcMode==='piece'?'selected':'')+'>/pc</option><option value="gram" '+(mcMode==='gram'?'selected':'')+'>/g</option><option value="fixed" '+(mcMode==='fixed'?'selected':'')+'>Fix</option><option value="percent" '+(mcMode==='percent'?'selected':'')+'>%</option></select><input data-q="makingRate" type="number" min="0" step=".01" value="'+mcRate+'" oninput="rcQuoteRowCalc(this)"></div></td>'
@@ -1219,6 +1644,12 @@ window.rcQuoteAddRow = function(item={}){
 };
 
 // Mode 1: Quick Tag Load into Quote
+window.rcQuoteTryAutoLoadTag = function(inp){
+  const val = String(inp?.value || '').trim().toLowerCase();
+  if(!val) return;
+  const hit = rcDocs('retail-tagging').find(t => String(t.tagCode || '').toLowerCase() === val || String(t.huid || '').toLowerCase() === val);
+  if(hit) window.rcQuoteLoadTag();
+};
 window.rcQuoteLoadTag = function(){
   const input = document.getElementById('rcQuoteTagInput');
   if(!input) return;
@@ -1312,7 +1743,7 @@ window.rcQuoteAddManualItem = function(){
 
 // Mode 3: Multi-tag Selection Dialog
 window.rcQuoteOpenMultiTagModal = function(){
-  const stock = rcDocs('retail-tagging').filter(t => t.status === 'In stock');
+  const stock = rcDocs('retail-tagging').filter(t => typeof window.rvIsTagSellable === 'function' ? window.rvIsTagSellable(t) : (t.status || 'In stock') === 'In stock');
   if(!stock.length) return say('No tagged items currently in stock.');
   const id = 'rcMultiTagModal';
   document.getElementById(id)?.remove();
@@ -1390,7 +1821,7 @@ function rcQuoteForm(){
   const q = rcDocs('retail-estimate').find(x=>x.id===rcEstimateEdit),
         items = q?.items?.length ? q.items : (rcQuoteItemsCache.length ? rcQuoteItemsCache : [{}]),
         rates = n(db.rates.gold24)||0,
-        inStockTags = rcDocs('retail-tagging').filter(t=>t.status==='In stock');
+        inStockTags = rcDocs('retail-tagging').filter(t => typeof window.rvIsTagSellable === 'function' ? window.rvIsTagSellable(t) : (t.status || 'In stock') === 'In stock');
 
   const syncKey = rcEstimateEdit || '__new__';
   if(rcOldGoldSyncedQuoteId !== syncKey){
@@ -3414,9 +3845,10 @@ window.rcRateForMetal=function(metalType,purity,rateType='metal-default',manualR
     if(rateType==='silver-pure')return n(r.silver)||n(r.silverBoard);
     return n(r.silverBoard)||n(r.silver);
   }
-  if(m==='gold'){
-    const p=Number(purity)||92;
-    if(p<=24&&p>=20){
+  if(m==='gold'||m==='diamond'){
+    if(m==='diamond'&&n(r.diamond)>0)return n(r.diamond);
+    const p=Number(purity)||(m==='diamond'?75:92);
+    if(p<=24&&p>=14){
       const k=Math.round(p);
       if(k===24)return n(r.gold24);
       if(k===22)return n(r.gold22)||(n(r.gold24)*22/24);
@@ -3431,7 +3863,7 @@ window.rcRateForMetal=function(metalType,purity,rateType='metal-default',manualR
     if(p>24)return n(r.gold24)*(p/100);
     return typeof v2RateForPurity==='function'?v2RateForPurity(p,r):(n(r.gold24)*p/24);
   }
-  if(m==='platinum')return n(r.platinum);
+  if(m==='platinum')return n(r.platinum)||(n(r.gold24)*0.85);
   return 0;
 };
 
@@ -3445,30 +3877,41 @@ window.rcCalcTagTotal=function(o){
 
 let rcTagMode='gram',rcTagBatch=[];
 function rcTagSelect(options,current){return options.map(([v,l])=>'<option value="'+esc(v)+'" '+(String(v)===String(current)?'selected':'')+'>'+esc(l)+'</option>').join('')}
-function rcTagProductOptions(selected=''){return '<option value="">Select product</option>'+rcDocs('retail-product').map(p=>'<option value="'+esc(p.id)+'" '+(p.id===selected?'selected':'')+'>'+esc(p.name)+'</option>').join('')}
+function rcTagProductOptions(selected='', groupFilter=''){
+  const all = rcDocs('retail-product');
+  const filtered = groupFilter ? all.filter(p => !p.group || String(p.group).toLowerCase() === String(groupFilter).toLowerCase() || p.id === selected) : all;
+  const list = filtered.length ? filtered : all;
+  return '<option value="">Select product</option>'+list.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===selected?'selected':'')+'>'+esc(p.name)+'</option>').join('');
+}
 
 function rcTagRow(x={},i=0){
   let products=rcDocs('retail-product'),
-      p=products.find(z=>z.id===x.productId)||products.find(z=>z.name===x.product),
+      grpDocs=rcDocs('retail-product-group'),
+      p=products.find(z=>z.id===x.productId)||products.find(z=>String(z.name||'').toLowerCase()===String(x.product||'').toLowerCase()),
+      grpVal=x.group||p?.group||'',
+      grpDoc=grpDocs.find(g=>String(g.name||'').toLowerCase()===String(grpVal||'').toLowerCase()),
       net=x.netWeight??Math.max(0,n(x.grossWeight)-n(x.lessWeight)),
-      metalType=x.metalType||p?.metalType||(String(x.product||'').toLowerCase().includes('silver')?'Silver':'Gold'),
+      metalType=x.metalType||p?.metalType||grpDoc?.metalType||(String(x.product||grpVal||'').toLowerCase().includes('diamond')?'Diamond':(String(x.product||grpVal||'').toLowerCase().includes('silver')?'Silver':'Gold')),
       isSilver=metalType==='Silver'||String(p?.name||x.product||'').toLowerCase().includes('silver'),
-      rateVal=(x.rate!==undefined&&x.rate!==null&&x.rate!=='')?n(x.rate):rcRateForMetal(metalType,x.purity??p?.purity??(isSilver?92.5:92),p?.rateType,p?.manualRate),
-      totalVal=x.totalAmount??rcCalcTagTotal({netWeight:net,rate:rateVal,wastage:x.wastage??p?.wastage??0,wastageMode:x.wastageMode??p?.wastageMode??'percent',makingRate:x.makingRate??p?.makingRate??0,makingMode:x.makingMode??p?.makingMode??'fixed',pieces:x.pieces||1,stoneCharge:x.stoneCharge??p?.stoneCharge??0});
+      defPur=isSilver?92.5:(metalType==='Diamond'?75:92),
+      effPur=(n(x.purity)>0?n(x.purity):(n(p?.purity)>0?n(p.purity):defPur)),
+      rateVal=(n(x.rate)>0)?n(x.rate):rcRateForMetal(metalType,effPur,p?.rateType,p?.manualRate),
+      allGroups=[...new Set([...grpDocs.map(g=>g.name),...products.map(z=>z.group),...rcDocs('retail-lot').flatMap(l=>(l.items||[]).map(it=>it.group)),grpVal].filter(Boolean))],
+      totalVal=(n(x.totalAmount)>0&&x.id)?n(x.totalAmount):rcCalcTagTotal({netWeight:net,rate:rateVal,wastage:x.wastage??p?.wastage??0,wastageMode:x.wastageMode??p?.wastageMode??'percent',makingRate:x.makingRate??p?.makingRate??0,makingMode:x.makingMode??p?.makingMode??'fixed',pieces:x.pieces||1,stoneCharge:x.stoneCharge??p?.stoneCharge??0});
   return '<article class="rc-tag-row" data-tag-id="'+esc(x.id||'')+'">'
     +'<header><b>Tag item '+(i+1)+'</b><button type="button" class="rc-tag-remove" onclick="rcTagRemoveRow(this)">Remove</button></header>'
     +'<div class="rc-tag-fields">'
     +'<label>Tag / barcode *<span class="rc-scan-wrap"><input data-tag="tagCode" required value="'+esc(x.tagCode||'')+'" autocomplete="off"><button type="button" class="gl-scan-btn" onclick="openQrScannerForTagRow(this)" title="Scan QR / Barcode with Camera" aria-label="Scan QR / Barcode">'+(window.glScanIconSvg||'<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M2 4a2 2 0 0 1 2-2h4v2H4v4H2V4zm14-2h4a2 2 0 0 1 2 2v4h-2V4h-4V2zM2 16h2v4h4v2H4a2 2 0 0 1-2-2v-4zm18 4h-4v2h4a2 2 0 0 0 2-2v-4h-2v4zM5 8h4v4H5V8zm2 2h0v0H7v0zm8-2h4v4h-4V8zm2 2h0v0h0V10zm-8 6h4v4H7v-4zm2 2h0v0H9v0zm6-4h4v1h-4v-1zm0 3h2v1h-2v-1zm3-1h1v2h-1v-2z"/></svg>')+'</button></span></label>'
-    +'<label>Ornament / metal *<select data-tag="metalType" onchange="rcTagMetalChanged(this)">'+rcTagSelect([['Gold','Gold'],['Silver','Silver'],['Platinum','Platinum'],['Other','Other']],metalType)+'</select></label>'
-    +'<label>Product group<select data-tag="group"><option value="">Select group</option>'+[...new Set(products.map(z=>z.group).filter(Boolean))].map(g=>'<option '+(g===(x.group||p?.group)?'selected':'')+'>'+esc(g)+'</option>').join('')+'</select></label>'
-    +'<label>Product name *<select data-tag="productId" required onchange="rcTagProductChanged(this)">'+rcTagProductOptions(p?.id||'')+'</select></label>'
+    +'<label>Ornament / metal *<select data-tag="metalType" onchange="rcTagMetalChanged(this)">'+rcTagSelect([['Gold','Gold'],['Silver','Silver'],['Diamond','Diamond'],['Platinum','Platinum'],['Alloy','Alloy'],['Stone','Stone'],['Gift Item','Gift Item'],['Other','Other']],metalType)+'</select></label>'
+    +'<label>Product group<select data-tag="group" onchange="rcTagGroupChanged(this)"><option value="">Select group</option>'+allGroups.map(g=>'<option value="'+esc(g)+'" '+(String(g).toLowerCase()===String(grpVal||'').toLowerCase()?'selected':'')+'>'+esc(g)+'</option>').join('')+'</select></label>'
+    +'<label>Product name *<select data-tag="productId" required onchange="rcTagProductChanged(this)">'+rcTagProductOptions(p?.id||'',grpVal)+'</select></label>'
     +'<label>Model / design<select data-tag="model" onchange="rcTagModelChanged(this)"><option value="">Select model</option>'+rcDocs('retail-model').map(m=>'<option value="'+esc(m.name)+'" '+(m.name===(x.model||'')?'selected':'')+'>'+esc(m.name)+(m.productName?' · '+esc(m.productName):'')+'</option>').join('')+'</select></label>'
-    +'<label>Print name<input data-tag="printName" value="'+esc(x.printName||p?.printName||'')+'"></label>'
+    +'<label>Print name<input data-tag="printName" value="'+esc(x.printName||p?.printName||p?.name||x.product||'')+'"></label>'
     +'<label>Pieces<input data-tag="pieces" type="number" min="1" step="1" oninput="rcTagItemRecalc(this)" value="'+(x.pieces||1)+'"></label>'
     +'<label>Gross weight · g '+(rcTagMode==='gram'?'*':'')+'<input data-tag="grossWeight" type="number" min="0" step=".001" oninput="rcTagWeight(this)" '+(rcTagMode==='gram'?'required':'')+' value="'+(x.grossWeight??'')+'"></label>'
     +'<label>Less / stone weight · g<input data-tag="lessWeight" type="number" min="0" step=".001" oninput="rcTagWeight(this)" value="'+(x.lessWeight||0)+'"></label>'
     +'<label>Net weight · g<input data-tag="netWeight" type="number" min="0" step=".001" oninput="this.dataset.manualNet=\'1\';rcTagItemRecalc(this)" value="'+fmt(net)+'"></label>'
-    +'<label class="rc-tag-purity-label" style="display:'+(isSilver?'none':'grid')+'">Purity · % *<input data-tag="purity" type="number" min="1" max="100" step=".01" '+(isSilver?'':'required')+' oninput="rcTagPurityChanged(this)" value="'+(x.purity??p?.purity??(isSilver?92.5:92))+'"></label>'
+    +'<label class="rc-tag-purity-label" style="display:'+(isSilver?'none':'grid')+'">Purity · % *<input data-tag="purity" type="number" min="1" max="100" step=".01" '+(isSilver?'':'required')+' oninput="rcTagPurityChanged(this)" value="'+effPur+'"></label>'
     +'<label>Rate / gram · ₹<input data-tag="rate" type="number" min="0" step=".01" oninput="rcTagRateInput(this)" placeholder="From Rate Book" value="'+(rateVal>0?rateVal.toFixed(2):'')+'"></label>'
     +'<label>Estimated total · ₹<input data-tag="totalAmount" readonly value="'+rateMoney(totalVal)+'" style="font-weight:600;background:#f6f9f6;color:#18392a"></label>'
     +'<label>MC type<select data-tag="makingMode" onchange="rcTagItemRecalc(this)">'+rcTagSelect([['fixed','Fixed amount'],['piece','Per piece'],['gram','Per gram'],['percent','%'],['percent-gram','% per gram']],x.makingMode||p?.makingMode||'fixed')+'</select></label>'
@@ -3496,16 +3939,22 @@ function rcTagRow(x={},i=0){
 
 function rcTaggingView(){
   const preMeta = window.__rcTagPreserveMeta || {};
-  window.__rcTagPreserveMeta = null;
+  const preBatch = window.__rcTagPreserveBatch || null;
+  if (window.__rcTagPreserveMeta || window.__rcTagPreserveBatch) {
+    clearTimeout(window.__rcTagClearPreserveTimer);
+    window.__rcTagClearPreserveTimer = setTimeout(() => {
+      window.__rcTagPreserveMeta = null;
+      window.__rcTagPreserveBatch = null;
+    }, 0);
+  }
   const rows=rcDocs('retail-tagging').sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))),
         x=rows.find(t=>t.id===rcTagEdit),
         products=rcDocs('retail-product'),
         lotEntryVal=x?.lotEntry||preMeta.lotEntry||'',
-        supplier=x?.supplier||preMeta.supplier||'',tray=x?.tray||'',counter=x?.counter||'',
+        supplier=x?.supplier||preMeta.supplier||'',tray=x?.tray||preMeta.tray||'',counter=x?.counter||preMeta.counter||'',
         batch=x?.batchId||crypto.randomUUID();
   rcTagMode=x?(x.entryMode==='item'?'item':'gram'):rcTagMode;
-  rcTagBatch = window.__rcTagPreserveBatch ? window.__rcTagPreserveBatch : (x ? [x] : [{}]);
-  window.__rcTagPreserveBatch = null;
+  rcTagBatch = preBatch ? preBatch : (x ? [x] : [{}]);
   const supList=[...new Set([...(db.retailSuppliers||[]).map(s=>s.name),...rows.map(r=>r.supplier)].filter(Boolean))].sort();
   const ctrList=[...new Set([...rcDocs('retail-master-item').filter(m=>m.masterCat==='Branches & Counters').map(m=>m.name),...rows.map(r=>r.counter)].filter(Boolean))].sort();
   const trayList=[...new Set(rows.map(r=>r.tray).filter(Boolean))].sort();
@@ -3582,6 +4031,26 @@ window.rcTagPurityChanged=function(input){
   rcTagCalcRow(row);
 };
 
+window.rcTagGroupChanged=function(select){
+  const r=select.closest('.rc-tag-row');if(!r)return;
+  const grpVal=String(select.value||'').trim();
+  const grpDoc=rcDocs('retail-product-group').find(g=>String(g.name||'').toLowerCase()===grpVal.toLowerCase());
+  if(grpDoc?.metalType){
+    const mSel=r.querySelector('[data-tag="metalType"]');
+    if(mSel&&mSel.value!==grpDoc.metalType){mSel.value=grpDoc.metalType;rcTagMetalChanged(mSel);}
+  }
+  const prodSel=r.querySelector('[data-tag="productId"]');
+  if(prodSel){
+    const prev=prodSel.value;
+    prodSel.innerHTML=rcTagProductOptions(prev,grpVal);
+    const matching=rcDocs('retail-product').filter(p=>String(p.group||'').toLowerCase()===grpVal.toLowerCase());
+    if(!prodSel.value&&matching.length===1){
+      prodSel.value=matching[0].id;
+      rcTagProductChanged(prodSel);
+    }
+  }
+};
+
 window.rcTagProductChanged=function(select){
   const p=rcDocs('retail-product').find(z=>z.id===select.value),r=select.closest('.rc-tag-row');if(!p||!r)return;
   const metal=p.metalType||(String(p.name||'').toLowerCase().includes('silver')?'Silver':'Gold');
@@ -3617,6 +4086,7 @@ function rcTagReadRows(){
   return [...document.querySelectorAll('#rcTagRows .rc-tag-row')].map(r=>{
     const x={id:r.dataset.tagId||''};
     r.querySelectorAll('[data-tag]').forEach(e=>x[e.dataset.tag]=e.value);
+    x.manualNet = r.querySelector('[data-tag="netWeight"]')?.dataset.manualNet === '1';
     const p=rcDocs('retail-product').find(z=>z.id===x.productId);
     x.product=p?.name||x.product||'';
     x.group=x.group||p?.group||'';
@@ -3624,8 +4094,9 @@ function rcTagReadRows(){
     const isSilver=x.metalType==='Silver'||String(x.product||'').toLowerCase().includes('silver');
     if(isSilver && (!x.purity || Number(x.purity)<=0)) x.purity = 92.5;
     x.rate=n(x.rate);
-    x.totalAmount=n(String(x.totalAmount||'').replace(/[^\d.-]/g,''));
-    x.netWeight=n(x.netWeight);
+    const grs=n(x.grossWeight),lss=n(x.lessWeight);
+    x.netWeight=x.manualNet?n(x.netWeight):rbGrams(Math.max(0,grs-lss));
+    x.totalAmount=rcCalcTagTotal({netWeight:x.netWeight,rate:x.rate,wastage:n(x.wastage),wastageMode:x.wastageMode,makingRate:n(x.makingRate),makingMode:x.makingMode,pieces:n(x.pieces)||1,stoneCharge:n(x.stoneCharge)});
     return x;
   });
 }
@@ -3657,7 +4128,8 @@ function rcTagReadMeta(){const f=document.getElementById('rcTagBatchForm'),d=Obj
 window.rcSaveTagBatch=async function(e,printAfter=false){
   e.preventDefault();const f=e.target.closest('form');if(!f?.reportValidity())return;
   const meta=rcTagReadMeta(),items=rcTagReadRows(),seen=new Set(),seenRfid=new Set(),linkedLot=String(meta.lotEntry||'').trim()&&window.rvLots?rvLots().find(l=>String(l.entryNo).toLowerCase()===String(meta.lotEntry).trim().toLowerCase()):null;
-  if(n(meta.rowCount)!==items.length)return say('The row count does not match the tag items.');
+  meta.rowCount=items.length;
+  if(f.elements.rowCount)f.elements.rowCount.value=items.length;
   for(const t of items){
     if(t.id&&rcDocs('retail-tagging').some(tag=>tag.id===t.id&&(tag.supplierReturnId||tag.supplierPartialReturnId)))return say('Cancel the supplier return before editing this tag.');
     const p=rcDocs('retail-product').find(z=>z.id===t.productId),
@@ -3669,8 +4141,8 @@ window.rcSaveTagBatch=async function(e,printAfter=false){
     const code=t.tagCode.trim().toLowerCase();if(seen.has(code))return say('Each tag / barcode in this batch must be unique.');seen.add(code);
     if(rcDocs('retail-tagging').some(z=>z.id!==t.id&&String(z.tagCode).toLowerCase()===code))return say('Tag / barcode '+t.tagCode+' already exists.');
     const uid=String(t.rfidUid||'').trim().toLowerCase();if(uid){if(seenRfid.has(uid)||rcDocs('retail-tagging').some(z=>z.id!==t.id&&String(z.rfidUid||'').toLowerCase()===uid))return say('RFID UID '+t.rfidUid+' is already in use.');seenRfid.add(uid)}
-    if(linkedLot&&!linkedLot.items.some(x=>x.group===t.group&&(linkedLot.entryType==='By Product Group'||x.product===t.product)))return say('Tag '+t.tagCode+' does not match a product in lot '+linkedLot.entryNo+'.');
-    if(net<0||gross>0&&net>gross)return say('Net weight must be between zero and gross weight.');
+    if(!t.id&&linkedLot&&!linkedLot.items.some(x=>String(x.group||'').trim().toLowerCase()===String(t.group||'').trim().toLowerCase()&&(linkedLot.entryType==='By Product Group'||String(x.product||'').trim().toLowerCase()===String(t.product||'').trim().toLowerCase())))return say('Tag '+t.tagCode+' does not match a product in lot '+linkedLot.entryNo+'.');
+    if(net<0||gross>0&&net>gross+0.0005)return say('Net weight must be between zero and gross weight.');
   }
   let lotNextStatus=null;
   if(linkedLot){
@@ -3681,10 +4153,11 @@ window.rcSaveTagBatch=async function(e,printAfter=false){
     const grams=totalOrig(assigned,'grossWeight','origGrossWeight')+totalOrig(items,'grossWeight');
     const maxQty=totalOrig(linkedLot.items,'qty'), maxGrams=totalOrig(linkedLot.items,'weight');
     if(linkedLot.openingId&&(qty>maxQty||grams>maxGrams+0.0001))return say('These tags exceed the remaining pieces or gross weight in the opening lot.');
-    if(!linkedLot.openingId&&maxQty>0&&qty>maxQty&&!(await glModalConfirm('Tag pieces ('+qty+') exceed lot '+linkedLot.entryNo+' qty ('+maxQty+'). Save anyway?')))return;
+    if(!linkedLot.openingId&&!rcTagEdit&&maxQty>0&&qty>maxQty&&!(await glModalConfirm('Tag pieces ('+qty+') exceed lot '+linkedLot.entryNo+' qty ('+maxQty+'). Save anyway?')))return;
     if(maxQty>0&&qty>=maxQty&&grams>=maxGrams-0.001)lotNextStatus='Closed';
     else if(qty>0||grams>0.001)lotNextStatus='Partial';
   }
+  const wasEditing=!!rcTagEdit;
   if(rcTagEdit&&!(await glModalConfirm('Save changes to this tag?')))return;
   if(rcTagEdit&&typeof window.glRequireOtp==='function'&&!(await window.glRequireOtp('otpTagEdit','Tag Edit','Tag '+(items[0]?.tagCode||rcTagEdit))))return;
   const now=new Date().toISOString();
@@ -3694,23 +4167,40 @@ window.rcSaveTagBatch=async function(e,printAfter=false){
           p=rcDocs('retail-product').find(z=>z.id===t.productId),
           isSilver=(t.metalType==='Silver')||String(p?.name||t.product||'').toLowerCase().includes('silver'),
           purity=n(t.purity)<=0&&isSilver?92.5:n(t.purity),
-          tag={...(old||{}),id:t.id||crypto.randomUUID(),kind:'retail-tagging',accountType:'customer',
+          effPcs=n(t.pieces)||1,
+          effGross=rbGrams(n(t.grossWeight)),
+          effLess=rbGrams(n(t.lessWeight)),
+          effNet=t.manualNet?rbGrams(n(t.netWeight)):rbGrams(Math.max(0,effGross-effLess)),
+          effRate=n(t.rate)>0?n(t.rate):rcRateForMetal(t.metalType||p?.metalType||'Gold',purity,p?.rateType,p?.manualRate),
+          effTotal=rcCalcTagTotal({netWeight:effNet,rate:effRate,wastage:n(t.wastage),wastageMode:t.wastageMode==='grams'?'grams':'percent',makingRate:n(t.makingRate),makingMode:t.makingMode,pieces:effPcs,stoneCharge:n(t.stoneCharge)}),
+          remInfo=(old&&typeof window.rvTagRemaining==='function')?window.rvTagRemaining(old,''):null,
+          soldPcs=remInfo?n(remInfo.soldPieces):0,
+          soldGross=remInfo?n(remInfo.soldGross):0,
+          soldNet=remInfo?n(remInfo.soldNet):0,
+          tag={...(old||{}),id:t.id||crypto.randomUUID(),kind:'retail-tagging',type:'retail-tagging',accountType:'customer',
                batchId:meta.batchId||crypto.randomUUID(),tagDate:meta.tagDate,lotEntry:String(meta.lotEntry||'').trim(),
                supplier:String(meta.supplier||'').trim(),tray:String(meta.tray||'').trim(),counter:String(meta.counter||'').trim(),
                rowCount:items.length,isEcommerce:!!meta.isEcommerce,entryMode:rcTagMode,tagCode:t.tagCode.trim(),
                productId:t.productId,product:t.product,group:t.group,metalType:t.metalType||'Gold',
-               rate:n(t.rate),totalAmount:n(t.totalAmount),printName:t.printName,pieces:n(t.pieces)||1,
-               grossWeight:n(t.grossWeight),lessWeight:n(t.lessWeight),netWeight:n(t.netWeight),
+               rate:effRate,totalAmount:effTotal,printName:t.printName,pieces:effPcs,
+               grossWeight:effGross,lessWeight:effLess,netWeight:effNet,
+               origPieces:soldPcs+effPcs,origGrossWeight:rbGrams(soldGross+effGross),origLessWeight:effLess,origNetWeight:rbGrams(soldNet+effNet),
                makingMode:t.makingMode,makingRate:n(t.makingRate),wastageMode:t.wastageMode==='grams'?'grams':'percent',wastage:n(t.wastage),
                purity:purity,huid:t.huid,rfidUid:String(t.rfidUid||'').trim(),stoneType:t.stoneType,stonePieces:n(t.stonePieces),stoneCarat:n(t.stoneCarat),stoneCharge:n(t.stoneCharge),
-               ornamentPurity:n(t.ornamentPurity),size:t.size,model:String(t.model||'').trim(),color:String(t.color||'').trim(),section:String(t.section||'').trim(),purchaseRate:n(t.purchaseRate),purchaseAmount:rbRound(n(t.purchaseRate)*n(t.netWeight)),reference1:t.reference1,reference2:t.reference2,
+               ornamentPurity:n(t.ornamentPurity),size:t.size,model:String(t.model||'').trim(),color:String(t.color||'').trim(),section:String(t.section||'').trim(),purchaseRate:n(t.purchaseRate),purchaseAmount:rbRound(n(t.purchaseRate)*effNet),reference1:t.reference1,reference2:t.reference2,
                status:t.status,location:t.location,remarks:t.remarks,createdAt:old?.createdAt||now,updatedAt:now};
     const i=db.retailDocuments.findIndex(z=>z.id===tag.id);
     if(i<0)db.retailDocuments.push(tag);else db.retailDocuments[i]=tag;
+    if(typeof window.rvRecomputeTagBalance==='function'&&window.rvTagAllowsPartial?.(tag)){
+      window.rvRecomputeTagBalance(tag);
+      tag.updatedAt=now;
+    }
   }
   const printed=items.map(t=>Object.assign({},t,rcDocs('retail-tagging').find(z=>z.tagCode===t.tagCode)||{}));
   if(f) delete f.dataset.entryDirty;
-  rcTagEdit='';const pending=save();render();rcSaveStatus(pending,items.length>1?(items.length+' Tags'):'Tag');
+  rcTagEdit='';
+  if(wasEditing&&typeof window.rvToggleTagCreate==='function')window.rvToggleTagCreate(false,true);
+  const pending=save();render();rcSaveStatus(pending,wasEditing?('Updated Tag '+(items[0]?.tagCode||'')):(items.length>1?(items.length+' Tags'):'Tag'));
   if(printAfter)rcPrintTagBatch(printed);
 };
 
@@ -3926,9 +4416,9 @@ window.rcSetTagRowCount=async function(input){
 };
 
 // Expand the product master to capture catalog identity and stock/sale defaults for tags.
-function rcProductsView(){const list=rcDocs('retail-product'),x=list.find(p=>p.id===rcProductEdit);return '<section class="panel"><div class="rc-section-title"><div><h2>'+(x?'Edit retail product':'Retail product master')+'</h2><p class="muted">Catalog details and defaults flow into Product Tagging, sales and quotations.</p></div><span>'+list.length+' products</span></div><form class="rc-grid rc-master-form" onsubmit="rcSaveProduct(event)"><input type="hidden" name="id" value="'+esc(x?.id||'')+'"><label>Product code / SKU<input name="productCode" value="'+esc(x?.productCode||'')+'"></label><label>Product group *<input name="group" required value="'+esc(x?.group||'')+'" placeholder="Gold, Silver"></label><label>Category<input name="category" value="'+esc(x?.category||'')+'" placeholder="Ring, chain, bangle"></label><label>Product name *<input name="name" required maxlength="100" value="'+esc(x?.name||'')+'"></label><label>Print name<input name="printName" value="'+esc(x?.printName||'')+'"></label><label>Metal<select name="metalType">'+rcTagSelect([['Gold','Gold'],['Silver','Silver'],['Platinum','Platinum'],['Other','Other']],x?.metalType||'Gold')+'</select></label><label>Base unit<select name="unit">'+rcTagSelect([['piece','Piece'],['gram','Gram'],['pair','Pair'],['set','Set']],x?.unit||'piece')+'</select></label><label>Purity · %<input name="purity" type="number" min="1" max="100" step=".01" value="'+(x?.purity||92)+'"></label><label>HSN / SAC<input name="hsn" value="'+esc(x?.hsn||'')+'"></label><label>Product size<input name="size" value="'+esc(x?.size||'')+'"></label><label>HUID default<input name="huid" value="'+esc(x?.huid||'')+'"></label><label>Wastage type<select name="wastageMode">'+rcTagSelect([['percent','Percentage (%)'],['grams','Weight (g)']],x?.wastageMode||'percent')+'</select></label><label>Wastage value<input name="wastage" type="number" min="0" step=".001" value="'+(x?.wastage||0)+'"></label><label>Making charge type<select name="makingMode">'+rcTagSelect([['fixed','Fixed amount'],['piece','Per piece'],['gram','Per gram'],['percent','Percentage'],['percent-gram','% per gram']],x?.makingMode||'piece')+'</select></label><label>Making charge value<input name="makingRate" type="number" min="0" step=".01" value="'+(x?.makingRate||0)+'"></label><label>Stone type<select name="stoneType">'+rcTagSelect([['none','None'],['diamond','Diamond'],['stone','Stone'],['other','Other']],x?.stoneType||'none')+'</select></label><label>Stone / diamond pieces<input name="stonePieces" type="number" min="0" step="1" value="'+(x?.stonePieces||0)+'"></label><label>Stone / diamond carat<input name="stoneCarat" type="number" min="0" step=".001" value="'+(x?.stoneCarat||0)+'"></label><label>Diamond certificate / CC · ₹<input name="stoneCharge" type="number" min="0" step=".01" value="'+(x?.stoneCharge||0)+'"></label><label>Default ornament purity<input name="ornamentPurity" type="number" min="0" max="100" step=".01" value="'+(x?.ornamentPurity||'')+'"></label><label>Opening stock · pcs<input name="openingPieces" type="number" min="0" step="1" value="'+(x?.openingPieces||0)+'"></label><label>Opening gross · g<input name="openingGross" type="number" min="0" step=".001" value="'+(x?.openingGross||0)+'"></label><label>Opening net · g<input name="openingNet" type="number" min="0" step=".001" value="'+(x?.openingNet||0)+'"></label><label class="rc-check"><input name="isEcommerce" type="checkbox" '+(x?.isEcommerce?'checked':'')+'> Available for e-commerce</label><label class="rc-wide">Description / remarks<input name="description" value="'+esc(x?.description||'')+'"></label><div class="rc-actions rc-wide"><button class="primary">'+(x?'Update product':'Add product')+'</button><button type="button" onclick="rcProductEdit=\'\';render()">Clear</button></div></form></section><section class="panel"><h2>Products · '+list.length+'</h2>'+(list.length?table(['Code','Group','Category','Product','Metal','Unit','Purity','Wastage','MC type','Making','Stock pcs','Stock gross g','Stock net g','HUID','Stone','HSN',''],list.map(p=>[esc(p.productCode||'—'),esc(p.group||'—'),esc(p.category||'—'),esc(p.name),esc(p.metalType||'Gold'),esc(p.unit||'piece'),n(p.purity)+'%',(p.wastageMode==='grams'?'g':'%')+' '+n(p.wastage),esc(p.makingMode||'piece'),rateMoney(p.makingRate),n(p.openingPieces),fmt(p.openingGross),fmt(p.openingNet),esc(p.huid||'—'),esc(p.stoneType||'none'),esc(p.hsn||'—'),'<button type="button" onclick="rcEditProduct(\''+esc(p.id)+'\')">Edit</button>'])):'<p class="muted">Add the first retail product above.</p>')+'</section>'}
+function rcProductsView(){const list=rcDocs('retail-product'),x=list.find(p=>p.id===rcProductEdit);return '<section class="panel"><div class="rc-section-title"><div><h2>'+(x?'Edit retail product':'Retail product master')+'</h2><p class="muted">Catalog details and defaults flow into Product Tagging, sales and quotations.</p></div><span>'+list.length+' products</span></div><form class="rc-grid rc-master-form" onsubmit="rcSaveProduct(event)"><input type="hidden" name="id" value="'+esc(x?.id||'')+'"><label>Product code / SKU<input name="productCode" value="'+esc(x?.productCode||'')+'"></label><label>Product group *<input name="group" required value="'+esc(x?.group||'')+'" placeholder="Gold, Silver"></label><label>Category<input name="category" value="'+esc(x?.category||'')+'" placeholder="Ring, chain, bangle"></label><label>Product name *<input name="name" required maxlength="100" value="'+esc(x?.name||'')+'"></label><label>Print name<input name="printName" value="'+esc(x?.printName||'')+'"></label><label>Metal<select name="metalType">'+rcTagSelect([['Gold','Gold'],['Silver','Silver'],['Diamond','Diamond'],['Platinum','Platinum'],['Other','Other']],x?.metalType||'Gold')+'</select></label><label>Base unit<select name="unit">'+rcTagSelect([['piece','Piece'],['gram','Gram'],['pair','Pair'],['set','Set']],x?.unit||'piece')+'</select></label><label>Purity · %<input name="purity" type="number" min="1" max="100" step=".01" value="'+(x?.purity||92)+'"></label><label>HSN / SAC<input name="hsn" value="'+esc(x?.hsn||'')+'"></label><label>Product size<input name="size" value="'+esc(x?.size||'')+'"></label><label>HUID default<input name="huid" value="'+esc(x?.huid||'')+'"></label><label>Wastage type<select name="wastageMode">'+rcTagSelect([['percent','Percentage (%)'],['grams','Weight (g)']],x?.wastageMode||'percent')+'</select></label><label>Wastage value<input name="wastage" type="number" min="0" step=".001" value="'+(x?.wastage||0)+'"></label><label>Making charge type<select name="makingMode">'+rcTagSelect([['fixed','Fixed amount'],['piece','Per piece'],['gram','Per gram'],['percent','Percentage'],['percent-gram','% per gram']],x?.makingMode||'piece')+'</select></label><label>Making charge value<input name="makingRate" type="number" min="0" step=".01" value="'+(x?.makingRate||0)+'"></label><label>Stone type<select name="stoneType">'+rcTagSelect([['none','None'],['diamond','Diamond'],['stone','Stone'],['other','Other']],x?.stoneType||'none')+'</select></label><label>Stone / diamond pieces<input name="stonePieces" type="number" min="0" step="1" value="'+(x?.stonePieces||0)+'"></label><label>Stone / diamond carat<input name="stoneCarat" type="number" min="0" step=".001" value="'+(x?.stoneCarat||0)+'"></label><label>Diamond certificate / CC · ₹<input name="stoneCharge" type="number" min="0" step=".01" value="'+(x?.stoneCharge||0)+'"></label><label>Default ornament purity<input name="ornamentPurity" type="number" min="0" max="100" step=".01" value="'+(x?.ornamentPurity||'')+'"></label><label>Opening stock · pcs<input name="openingPieces" type="number" min="0" step="1" value="'+(x?.openingPieces||0)+'"></label><label>Opening gross · g<input name="openingGross" type="number" min="0" step=".001" value="'+(x?.openingGross||0)+'"></label><label>Opening net · g<input name="openingNet" type="number" min="0" step=".001" value="'+(x?.openingNet||0)+'"></label><label class="rc-check"><input name="isEcommerce" type="checkbox" '+(x?.isEcommerce?'checked':'')+'> Available for e-commerce</label><label class="rc-wide">Description / remarks<input name="description" value="'+esc(x?.description||'')+'"></label><div class="rc-actions rc-wide"><button class="primary">'+(x?'Update product':'Add product')+'</button><button type="button" onclick="rcProductEdit=\'\';render()">Clear</button></div></form></section><section class="panel"><h2>Products · '+list.length+'</h2>'+(list.length?table(['Code','Group','Category','Product','Metal','Unit','Purity','Wastage','MC type','Making','Stock pcs','Stock gross g','Stock net g','HUID','Stone','HSN',''],list.map(p=>[esc(p.productCode||'—'),esc(p.group||'—'),esc(p.category||'—'),esc(p.name),esc(p.metalType||'Gold'),esc(p.unit||'piece'),n(p.purity)+'%',(p.wastageMode==='grams'?'g':'%')+' '+n(p.wastage),esc(p.makingMode||'piece'),rateMoney(p.makingRate),n(p.openingPieces),fmt(p.openingGross),fmt(p.openingNet),esc(p.huid||'—'),esc(p.stoneType||'none'),esc(p.hsn||'—'),'<button type="button" onclick="rcEditProduct(\''+esc(p.id)+'\')">Edit</button>'])):'<p class="muted">Add the first retail product above.</p>')+'</section>'}
 window.rcSaveProduct=async function(e){e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f)),name=String(d.name||'').trim(),purity=n(d.purity);if(!name||!d.group||purity<1||purity>100)return say('Enter a product group, product name and purity from 1 to 100%.');if(d.productCode&&rcDocs('retail-product').some(p=>p.id!==d.id&&String(p.productCode||'').toLowerCase()===d.productCode.trim().toLowerCase()))return say('That product code already exists.');if(d.id&&!(await glModalConfirm('Save changes to this product?')))return;const old=rcDocs('retail-product').find(p=>p.id===d.id),p={...(old||{}),id:d.id||crypto.randomUUID(),kind:'retail-product',accountType:'customer',productCode:String(d.productCode||'').trim(),group:String(d.group||'').trim(),category:String(d.category||'').trim(),name,printName:String(d.printName||'').trim(),metalType:d.metalType||'Gold',unit:d.unit||'piece',purity,wastage:n(d.wastage),wastageMode:d.wastageMode==='grams'?'grams':'percent',makingRate:n(d.makingRate),makingMode:d.makingMode||'piece',hsn:String(d.hsn||'').trim(),size:String(d.size||'').trim(),huid:String(d.huid||'').trim(),stoneType:d.stoneType||'none',stonePieces:n(d.stonePieces),stoneCarat:n(d.stoneCarat),stoneCharge:n(d.stoneCharge),ornamentPurity:n(d.ornamentPurity),openingPieces:n(d.openingPieces),openingGross:n(d.openingGross),openingNet:n(d.openingNet),isEcommerce:f.elements.isEcommerce.checked,description:String(d.description||'').trim(),createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()},i=db.retailDocuments.findIndex(z=>z.id===p.id);if(i<0)db.retailDocuments.push(p);else db.retailDocuments[i]=p;rcProductEdit='';const pending=save();render();rcSaveStatus(pending,'Retail product')};
-window.rcEditTag=id=>{if(rcDocs('retail-tagging').some(tag=>tag.id===id&&(tag.supplierReturnId||tag.supplierPartialReturnId)))return say('Cancel the supplier return before editing this tag.');rcTagEdit=id;if(window.rvToggleTagCreate)window.rvToggleTagCreate(true,true);render()};window.rcSaveTag=async function(e,printAfter=false){e.preventDefault();const f=e.target.closest('form'),d=Object.fromEntries(new FormData(f)),code=String(d.tagCode||'').trim(),product=String(d.product||'').trim(),purity=n(d.purity),gross=n(d.grossWeight),net=n(d.netWeight||Math.max(0,gross-n(d.lessWeight)));if(!code||!product||gross<=0||net<0||purity<1||purity>100)return say('Enter tag, product, positive gross weight, net weight and purity from 1 to 100%.');if(rcDocs('retail-tagging').some(t=>t.id!==d.id&&String(t.tagCode).toLowerCase()===code.toLowerCase()))return say('That tag / barcode already exists.');if(d.id&&!(await glModalConfirm('Save changes to this tag?')))return;if(d.id&&typeof window.glRequireOtp==='function'&&!(await window.glRequireOtp('otpTagEdit','Tag Edit','Tag '+code)))return;const old=rcDocs('retail-tagging').find(t=>t.id===d.id),tag={...(old||{}),id:d.id||crypto.randomUUID(),kind:'retail-tagging',accountType:'customer',tagCode:code,tagDate:d.tagDate,entryMode:d.entryMode==='item'?'item':'gram',lotEntry:String(d.lotEntry||'').trim(),group:String(d.group||'').trim(),product,printName:String(d.printName||'').trim(),pieces:n(d.pieces)||1,grossWeight:gross,netWeight:net,lessWeight:n(d.lessWeight),purity,wastage:n(d.wastage),wastageMode:d.wastageMode==='grams'?'grams':'percent',makingMode:['fixed','piece','gram','percent'].includes(d.makingMode)?d.makingMode:'fixed',makingRate:n(d.makingRate),rate:n(d.rate),huid:String(d.huid||'').trim(),ornamentPurity:n(d.ornamentPurity),size:String(d.size||'').trim(),stoneType:d.stoneType||'none',stonePieces:n(d.stonePieces),stoneCarat:n(d.stoneCarat),stoneCharge:n(d.stoneCharge),reference1:String(d.reference1||'').trim(),reference2:String(d.reference2||'').trim(),status:d.status||'In stock',location:String(d.location||'').trim(),remarks:String(d.remarks||'').trim(),createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};const i=db.retailDocuments.findIndex(t=>t.id===tag.id);if(i<0)db.retailDocuments.push(tag);else db.retailDocuments[i]=tag;rcTagEdit='';const cloudSave=save();render();rcSaveStatus(cloudSave,'Retail tag');if(printAfter)rcPrintTagBatch([tag]);};
+window.rcEditTag=id=>{if(rcDocs('retail-tagging').some(tag=>tag.id===id&&(tag.supplierReturnId||tag.supplierPartialReturnId)))return say('Cancel the supplier return before editing this tag.');rcTagEdit=id;if(window.rvToggleTagCreate)window.rvToggleTagCreate(true,true);render()};window.rcSaveTag=async function(e,printAfter=false){e.preventDefault();const f=e.target.closest('form'),d=Object.fromEntries(new FormData(f)),code=String(d.tagCode||'').trim(),product=String(d.product||'').trim(),purity=n(d.purity),gross=rbGrams(n(d.grossWeight)),less=rbGrams(n(d.lessWeight)),net=rbGrams(n(d.netWeight||Math.max(0,gross-less)));if(!code||!product||gross<=0||net<0||purity<1||purity>100)return say('Enter tag, product, positive gross weight, net weight and purity from 1 to 100%.');if(rcDocs('retail-tagging').some(t=>t.id!==d.id&&String(t.tagCode).toLowerCase()===code.toLowerCase()))return say('That tag / barcode already exists.');if(d.id&&!(await glModalConfirm('Save changes to this tag?')))return;if(d.id&&typeof window.glRequireOtp==='function'&&!(await window.glRequireOtp('otpTagEdit','Tag Edit','Tag '+code)))return;const old=rcDocs('retail-tagging').find(t=>t.id===d.id),remInfo=(old&&typeof window.rvTagRemaining==='function')?window.rvTagRemaining(old,''):null,soldPcs=remInfo?n(remInfo.soldPieces):0,soldGrs=remInfo?n(remInfo.soldGross):0,soldNet=remInfo?n(remInfo.soldNet):0,pcs=n(d.pieces)||1,effTotal=rcCalcTagTotal({netWeight:net,rate:n(d.rate),wastage:n(d.wastage),wastageMode:d.wastageMode==='grams'?'grams':'percent',makingRate:n(d.makingRate),makingMode:['fixed','piece','gram','percent'].includes(d.makingMode)?d.makingMode:'fixed',pieces:pcs,stoneCharge:n(d.stoneCharge)}),now=new Date().toISOString(),tag={...(old||{}),id:d.id||crypto.randomUUID(),kind:'retail-tagging',type:'retail-tagging',accountType:'customer',tagCode:code,tagDate:d.tagDate,entryMode:d.entryMode==='item'?'item':'gram',lotEntry:String(d.lotEntry||'').trim(),group:String(d.group||'').trim(),product,printName:String(d.printName||'').trim(),pieces:pcs,grossWeight:gross,netWeight:net,lessWeight:less,origPieces:soldPcs+pcs,origGrossWeight:rbGrams(soldGrs+gross),origLessWeight:less,origNetWeight:rbGrams(soldNet+net),purity,wastage:n(d.wastage),wastageMode:d.wastageMode==='grams'?'grams':'percent',makingMode:['fixed','piece','gram','percent'].includes(d.makingMode)?d.makingMode:'fixed',makingRate:n(d.makingRate),rate:n(d.rate),totalAmount:effTotal,huid:String(d.huid||'').trim(),ornamentPurity:n(d.ornamentPurity),size:String(d.size||'').trim(),stoneType:d.stoneType||'none',stonePieces:n(d.stonePieces),stoneCarat:n(d.stoneCarat),stoneCharge:n(d.stoneCharge),reference1:String(d.reference1||'').trim(),reference2:String(d.reference2||'').trim(),status:d.status||'In stock',location:String(d.location||'').trim(),remarks:String(d.remarks||'').trim(),createdAt:old?.createdAt||now,updatedAt:now};const i=db.retailDocuments.findIndex(t=>t.id===tag.id);if(i<0)db.retailDocuments.push(tag);else db.retailDocuments[i]=tag;rcTagEdit='';if(d.id&&typeof window.rvToggleTagCreate==='function')window.rvToggleTagCreate(false,true);const cloudSave=save();render();rcSaveStatus(cloudSave,'Retail tag');if(printAfter)rcPrintTagBatch([tag]);};
 const RC_SCHEMES=['Digi Gold','Digi Silver','Fixed','Flexi','One Time Investment','Fixed Interest','Custom'];
 let rcAppRequests=[],rcAppReqLoaded=false;
 function rcGetDemoAppRequests(){
