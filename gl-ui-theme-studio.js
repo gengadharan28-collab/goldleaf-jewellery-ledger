@@ -535,17 +535,17 @@
     if (deviceEntry && userEntry) {
       if ((Number(userEntry.savedAt) || 0) > (Number(deviceEntry.savedAt) || 0)) {
         personal = userEntry;
-        personalScope = 'user';
+        personalScope = userEntry.scope === 'shop' ? 'shop' : 'user';
       } else {
         personal = deviceEntry;
-        personalScope = 'device';
+        personalScope = deviceEntry.scope === 'shop' ? 'shop' : 'device';
       }
     } else if (deviceEntry) {
       personal = deviceEntry;
-      personalScope = 'device';
+      personalScope = deviceEntry.scope === 'shop' ? 'shop' : 'device';
     } else if (userEntry) {
       personal = userEntry;
-      personalScope = 'user';
+      personalScope = userEntry.scope === 'shop' ? 'shop' : 'user';
     }
 
     // Clock-skew-proof shop-wide broadcast adoption (Web + Mobile + Android APK):
@@ -649,6 +649,11 @@
             };
             patch.uiThemeByUser = byUser;
           } else if (targetScope === 'shop') {
+            if (forceAll && curRetail?.uiThemeByUser && curRetail.uiThemeByUser[uid]) {
+              const byUser = Object.assign({}, curRetail.uiThemeByUser);
+              delete byUser[uid];
+              patch.uiThemeByUser = byUser;
+            }
             patch.uiThemeShopDefault = {
               config: clean,
               savedAt: now,
@@ -681,7 +686,7 @@
     return (FONT_OPTIONS.find(f => f.id === id) || FONT_OPTIONS[0]).stack;
   }
 
-  const PRINT_EX = '#pdfPrintArea *, #rcTagPrintSheet *, .gl-pdf, .gl-pdf *, .pdf-thermal-estimate-80 *, .pdf-thermal-estimate-grid-80 *, .pdf-thermal-estimate-58 *, canvas';
+  const PRINT_EX = '#pdfPrintArea *, #rcTagPrintSheet *, .gl-pdf, .gl-pdf *, .pdf-thermal-estimate-80 *, .pdf-thermal-estimate-grid-80 *, .pdf-thermal-estimate-58 *, canvas, #glFormatDesignerPageRoot, #glFormatDesignerPageRoot *, #glTdSaveNameModal, #glTdSaveNameModal *';
   const STUDIO_EX = PRINT_EX + ', .gl-ths-ctrl *, .gl-ths-cpair *';
 
   function applyAppearanceToDom(cfgIn) {
@@ -1086,11 +1091,11 @@
       ${P} :is(.retail-modal-backdrop > .retail-modal > .retail-modal-head, .gl-qrate-head, .gl-cust-add-head) :is(h2, p, span, div) {
         color: ${accentText} !important;
       }
-      ${P} input[type="checkbox"]:not(.gl-raw-cb):checked,
+      ${P} input[type="checkbox"]:not(.gl-raw-cb):not(${PRINT_EX}):checked,
       ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals input[type="checkbox"].rc-gst-card-sw:checked {
         background: ${cfg.accentColor} !important;
       }
-      ${P} input[type="range"] {
+      ${P} input[type="range"]:not(${PRINT_EX}) {
         accent-color: ${cfg.accentColor} !important;
       }
       ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcBalanceBox#rcBalanceBox.rc-v2c-net-bar,

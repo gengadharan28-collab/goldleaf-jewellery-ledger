@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.87';
-  const CURRENT_BUILD = 'goldleaf-shell-v2638';
+  const CURRENT_VERSION = '2.38.88';
+  const CURRENT_BUILD = 'goldleaf-shell-v2639';
   const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.87',
+      version: '2.38.88',
       date: '07 Dec 2026',
       tag: 'Current',
+      category: 'Test 1 Row == Print Selected QR Parity, Super Admin Format Designer Gate, Defaults Hub & True A4/A5 Logo/Header Drag',
+      title: '100% Identical Test 1 Row & Print Selected QR (2/4/N) Alignment + Super Admin Format Gate, Permanent Presets & True A4/A5 Logo/Header Drag',
+      notes: [
+        'Unified Stock & Tagging Print Selected QR (2/4/N), Single Print, Save & Print Tag, and Format Designer Test 1 Row into glDispatchTagPrintItems across all 4 channels (Bluetooth, USB, LAN, Wi-Fi), locked template font-slot sizing for Silver/non-HUID tags, stabilized 2-Up head crop centering, and preserved exact selection order for multi-row batching.',
+        'Added Super Admin module switch for Print & Label Format Designer while preserving saved Tag/Bill formats permanently even when access is turned off, isolated Format Designer from global Fonts/Sizes/Colours, compacted the Settings left rail with 1-click collapse, added true A4/A5/POS live preview with draggable Logo & Full Header Banner upload, and added Settings -> Defaults (GST, Billing & Entry).'
+      ]
+    },
+    {
+      version: '2.38.87',
+      date: '07 Dec 2026',
+      tag: 'Previous',
       category: 'Universal All-Brand Bluetooth Label Engine, APK Theme Sync, Full Font Sizing & Super Admin Gate',
       title: 'Universal 5-Protocol Bluetooth Label Compatibility Across All Printer Brands & Label Sizes + APK Theme Sync & Super Admin Gate',
       notes: [

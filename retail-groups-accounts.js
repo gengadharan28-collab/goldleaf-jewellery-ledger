@@ -3132,6 +3132,7 @@
   // ======================== 10. UNIFIED RETAIL SETTINGS HUB (8 CATEGORIES · 29 MODULES) ========================
   const RGA_SETTINGS_HUB = [
     ['Shop & App', [
+      ['Defaults (GST, Billing & Entry)', 'Defaults', 'Default GST ON/OFF (Estimation & Sales), GST %, metal, purity, entry mode, wastage/MC, round-off, payment & print defaults'],
       ['Fonts, Sizes & Colours', 'Appearance', '20 fonts, full typography styles, sizes, zoom, layout shape & 12 software-wide colours (compact mobile + web)'],
       ['App', 'App & Rules', 'Top Rate Board (24K/22K/Silver/Diamond), limits, printing & auto-lock'],
       ['Printer', 'Printer', 'Live online printers (USB / Wi-Fi / Bluetooth), toggle & roll size'],
@@ -3384,9 +3385,139 @@
     if (rail) rail.classList.toggle('is-open');
   };
 
+  window.rgaToggleRailCollapse = function() {
+    rgaState.railCollapsed = !rgaState.railCollapsed;
+    const shell = document.querySelector('.gl-set-shell');
+    const rail = document.getElementById('glSetRail');
+    const btn = document.getElementById('glSetRailCollapseBtn');
+    if (shell) shell.classList.toggle('is-rail-collapsed', !!rgaState.railCollapsed);
+    if (rail) rail.classList.toggle('is-collapsed', !!rgaState.railCollapsed);
+    if (btn) {
+      btn.textContent = rgaState.railCollapsed ? '»' : '«';
+      btn.title = rgaState.railCollapsed ? 'Expand Settings Menu' : 'Collapse Settings Menu for Extra Space';
+    }
+    if (typeof window.glTagDesignerRenderPreview === 'function' && document.getElementById('glTagDesignerCanvas')) {
+      setTimeout(() => window.glTagDesignerRenderPreview(), 60);
+    }
+    if (typeof window.glBillDesignerRenderPreview === 'function' && document.getElementById('glBillDesignerPreview')) {
+      setTimeout(() => window.glBillDesignerRenderPreview(), 60);
+    }
+  };
+
+  window.rgaInstantDefaultGstToggle = function(which, checked) {
+    if (typeof window.glSaveSystemDefaults === 'function') {
+      const patch = which === 'sales' ? { salesGstEnabled: !!checked } : { estimateGstEnabled: !!checked };
+      window.glSaveSystemDefaults(patch, false);
+      const badge = document.getElementById(which === 'sales' ? 'rgaDefSalesGstBadge' : 'rgaDefEstGstBadge');
+      if (badge) {
+        badge.textContent = checked ? 'ON' : 'OFF';
+        badge.style.background = checked ? '#dcfce7' : '#f1f5f9';
+        badge.style.color = checked ? '#166534' : '#475569';
+      }
+    }
+  };
+
+  window.rgaSaveSystemDefaults = function(ev) {
+    ev.preventDefault();
+    const f = ev.target;
+    const patch = {
+      estimateGstEnabled: !!f.elements.estimateGstEnabled?.checked,
+      salesGstEnabled: !!f.elements.salesGstEnabled?.checked,
+      gstRate: Number(f.elements.gstRate?.value) >= 0 ? Number(f.elements.gstRate.value) : 3,
+      gstMode: f.elements.gstMode?.value === 'igst' ? 'igst' : 'cgst_sgst',
+      hsn: String(f.elements.hsn?.value || '').trim(),
+      defaultEstMode: ['tag', 'manual', 'multi'].includes(f.elements.defaultEstMode?.value) ? f.elements.defaultEstMode.value : 'tag',
+      defaultMetal: ['Gold', 'Silver', 'Platinum'].includes(f.elements.defaultMetal?.value) ? f.elements.defaultMetal.value : 'Gold',
+      defaultPurity: Number(f.elements.defaultPurity?.value) > 0 ? Number(f.elements.defaultPurity.value) : 92,
+      defaultWastageMode: f.elements.defaultWastageMode?.value === 'grams' ? 'grams' : 'percent',
+      defaultMakingMode: ['piece', 'gram', 'fixed', 'percent'].includes(f.elements.defaultMakingMode?.value) ? f.elements.defaultMakingMode.value : 'piece',
+      defaultRoundMode: ['none', 'up', 'down'].includes(f.elements.defaultRoundMode?.value) ? f.elements.defaultRoundMode.value : 'none',
+      defaultPaymentMethod: String(f.elements.defaultPaymentMethod?.value || 'Cash'),
+      oldGoldRateSource: ['both', 'rateBook', 'cashRate'].includes(f.elements.oldGoldRateSource?.value) ? f.elements.oldGoldRateSource.value : 'both',
+      template: String(f.elements.template?.value || 'classic'),
+      estimateTemplate: f.elements.estimateTemplate?.value === 'thermal-estimate-58' ? 'thermal-estimate-58' : 'thermal-estimate-80',
+      thermalSize: ['3inch', '2inch', '4inch'].includes(f.elements.thermalSize?.value) ? f.elements.thermalSize.value : '3inch'
+    };
+    window._glEstModeUserPicked = false;
+    if (typeof window.glSaveSystemDefaults === 'function') {
+      window.glSaveSystemDefaults(patch, true);
+    }
+    render();
+    say('✓ Showroom Defaults saved permanently to Cloud — applied automatically to all new Estimations & Sales Bills until changed!');
+  };
+
+  function rgaDefaultsView() {
+    const d = typeof window.glGetSystemDefaults === 'function' ? window.glGetSystemDefaults() : {};
+    const estGst = !!d.estimateGstEnabled;
+    const salGst = !!d.salesGstEnabled;
+    const sel = (opts, cur) => opts.map(([v, l]) => '<option value="' + esc(v) + '" ' + (String(v) === String(cur) ? 'selected' : '') + '>' + esc(l) + '</option>').join('');
+    return '<section class="panel" style="max-width:940px">'
+      + '<style>'
+      + '.rga-def-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:8px}'
+      + '.rga-def-card{padding:11px 13px;border-radius:11px;border:1px solid var(--line,#dcd5c5);background:var(--paper,#faf8f3);margin-bottom:10px}'
+      + '.rga-def-card h3{margin:0 0 4px;font-size:13.5px;color:#0f4c32;display:flex;align-items:center;justify-content:space-between;gap:8px}'
+      + '.rga-def-sw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;margin:8px 0}'
+      + '.rga-def-sw{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:10px;border:1.5px solid var(--line,#d6cfc0);background:var(--white,#fff);cursor:pointer}'
+      + '.rga-def-sw b{display:block;font-size:12.5px;color:var(--ink,#13251c)}'
+      + '.rga-def-sw small{display:block;font-size:11px;color:var(--muted,#627068);margin-top:1px}'
+      + '.rga-def-f{display:flex;flex-direction:column;gap:3px;font-size:11.2px;font-weight:700;color:var(--muted,#5c6962)}'
+      + '.rga-def-f input,.rga-def-f select{min-height:33px;height:33px;padding:4px 8px;border-radius:8px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:12.5px}'
+      + '</style>'
+      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">'
+      + '<div><h2 style="margin:0;font-size:17px">⚡ Showroom Defaults — GST, Estimation, Sales &amp; Print</h2>'
+      + '<p class="muted" style="margin:2px 0 0;font-size:12px">Configure once and save — every setting stays locked permanently across refreshes, devices &amp; sessions until you change it here.</p></div>'
+      + '<span class="pill" style="background:#ecfdf5;color:#0f4c32;border:1px solid #86efac;font-weight:800">☁️ Permanent Cloud Sync</span>'
+      + '</div>'
+      + '<form id="rgaDefaultsForm" onsubmit="rgaSaveSystemDefaults(event)">'
+      + '<div class="rga-def-card">'
+      + '<h3><span>1 · Default GST &amp; Tax Settings</span><small class="muted" style="font-weight:600;font-size:11px">Manual ON/OFF inside individual bills &amp; quotations still works anytime</small></h3>'
+      + '<div class="rga-def-sw-grid">'
+      + '<label class="rga-def-sw" style="border-color:' + (estGst ? '#16a34a' : 'var(--line,#d6cfc0)') + '">'
+      + '<span><b>🧾 Default GST on New Estimations / Quotations</b><small>Start every new Quotation with GST (' + esc(d.gstRate ?? 3) + '%) switched ON</small></span>'
+      + '<span style="display:inline-flex;align-items:center;gap:6px"><span id="rgaDefEstGstBadge" style="padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;background:' + (estGst ? '#dcfce7' : '#f1f5f9') + ';color:' + (estGst ? '#166534' : '#475569') + '">' + (estGst ? 'ON' : 'OFF') + '</span><input type="checkbox" name="estimateGstEnabled" ' + (estGst ? 'checked' : '') + ' onchange="rgaInstantDefaultGstToggle(\'estimate\',this.checked)"></span>'
+      + '</label>'
+      + '<label class="rga-def-sw" style="border-color:' + (salGst ? '#16a34a' : 'var(--line,#d6cfc0)') + '">'
+      + '<span><b>📄 Default GST on New Retail Sales Bills</b><small>Start every new Customer Tax Invoice with GST (' + esc(d.gstRate ?? 3) + '%) switched ON</small></span>'
+      + '<span style="display:inline-flex;align-items:center;gap:6px"><span id="rgaDefSalesGstBadge" style="padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;background:' + (salGst ? '#dcfce7' : '#f1f5f9') + ';color:' + (salGst ? '#166534' : '#475569') + '">' + (salGst ? 'ON' : 'OFF') + '</span><input type="checkbox" name="salesGstEnabled" ' + (salGst ? 'checked' : '') + ' onchange="rgaInstantDefaultGstToggle(\'sales\',this.checked)"></span>'
+      + '</label>'
+      + '</div>'
+      + '<div class="rga-def-grid">'
+      + '<label class="rga-def-f"><span>Default GST Percentage (%)</span><input type="number" name="gstRate" min="0" max="28" step="0.01" value="' + esc(d.gstRate ?? 3) + '"></label>'
+      + '<label class="rga-def-f"><span>GST Tax Split Mode</span><select name="gstMode">' + sel([['cgst_sgst', 'CGST + SGST (Intra-State)'], ['igst', 'IGST (Inter-State)']], d.gstMode || 'cgst_sgst') + '</select></label>'
+      + '<label class="rga-def-f"><span>Default Jewellery HSN Code</span><input type="text" name="hsn" maxlength="12" placeholder="7113" value="' + esc(d.hsn || '7113') + '"></label>'
+      + '</div>'
+      + '</div>'
+      + '<div class="rga-def-card">'
+      + '<h3><span>2 · Estimation &amp; Sales Entry Defaults</span><small class="muted" style="font-weight:600;font-size:11px">Pre-selected on every fresh Quotation &amp; Sales Bill</small></h3>'
+      + '<div class="rga-def-grid">'
+      + '<label class="rga-def-f"><span>Default Estimation Entry Mode</span><select name="defaultEstMode">' + sel([['tag', 'Tag / Barcode Scan'], ['manual', 'Manual Item Entry'], ['multi', 'Multi-Tag Picker']], d.defaultEstMode || 'tag') + '</select></label>'
+      + '<label class="rga-def-f"><span>Default Metal Type</span><select name="defaultMetal">' + sel([['Gold', 'Gold'], ['Silver', 'Silver'], ['Platinum', 'Platinum']], d.defaultMetal || 'Gold') + '</select></label>'
+      + '<label class="rga-def-f"><span>Default Gold Purity (%)</span><select name="defaultPurity">' + sel([[92, '22K · 92% (Showroom Std)'], [91.6, '22K · 91.6% (BIS 916)'], [75, '18K · 75% (750)'], [99.9, '24K · 99.9% (Fine Gold)'], [92.5, '92.5% (Sterling Silver)']], d.defaultPurity ?? 92) + '</select></label>'
+      + '<label class="rga-def-f"><span>Default Wastage (VA) Mode</span><select name="defaultWastageMode">' + sel([['percent', 'Percentage (%)'], ['grams', 'Weight in Grams (g)']], d.defaultWastageMode || 'percent') + '</select></label>'
+      + '<label class="rga-def-f"><span>Default Making Charge Mode</span><select name="defaultMakingMode">' + sel([['piece', 'Per Piece (/pc)'], ['gram', 'Per Gram (/g)'], ['fixed', 'Fixed Amount (₹)'], ['percent', 'Percentage (%)']], d.defaultMakingMode || 'piece') + '</select></label>'
+      + '<label class="rga-def-f"><span>Default Payable Round-Off</span><select name="defaultRoundMode">' + sel([['none', 'No Round-Off (Exact)'], ['up', 'Round Up (₹)'], ['down', 'Round Down (₹)']], d.defaultRoundMode || 'none') + '</select></label>'
+      + '<label class="rga-def-f"><span>Default Payment / Collection Mode</span><select name="defaultPaymentMethod">' + sel([['Cash', 'Cash'], ['GPay', 'GPay / UPI'], ['PhonePe', 'PhonePe'], ['Card', 'Card / POS'], ['Bank transfer', 'Bank Transfer / NEFT'], ['Cheque', 'Cheque']], d.defaultPaymentMethod || 'Cash') + '</select></label>'
+      + '<label class="rga-def-f"><span>Old Gold 24K Rate Source</span><select name="oldGoldRateSource">' + sel([['both', 'Both (Book + Cash Dropdown)'], ['rateBook', 'Pure Rate Book Only'], ['cashRate', 'Gold Pure Cash Rate Only']], d.oldGoldRateSource || 'both') + '</select></label>'
+      + '</div>'
+      + '</div>'
+      + '<div class="rga-def-card">'
+      + '<h3><span>3 · Default Paper &amp; Slip Formats</span><small class="muted" style="font-weight:600;font-size:11px">Synced with Print &amp; PDF Templates</small></h3>'
+      + '<div class="rga-def-grid">'
+      + '<label class="rga-def-f"><span>Default Sales Bill Paper Format</span><select name="template">' + sel([['classic', 'A4 Classic Invoice'], ['detailed', 'A4 Detailed Landscape'], ['modern', 'A4 Modern Branded'], ['compact-a5-p', 'A5 Portrait Slip'], ['compact-a5-l', 'A5 Landscape Slip'], ['thermal-80', '80mm Thermal POS (3")'], ['thermal-58', '58mm Pocket Roll (2")']], d.template || 'classic') + '</select></label>'
+      + '<label class="rga-def-f"><span>Default Estimation Slip Size</span><select name="estimateTemplate">' + sel([['thermal-estimate-80', '80mm Option A Slip (3")'], ['thermal-estimate-58', '58mm Option A Slip (2")']], d.estimateTemplate || 'thermal-estimate-80') + '</select></label>'
+      + '<label class="rga-def-f"><span>Default Thermal Roll Width</span><select name="thermalSize">' + sel([['3inch', '3 Inch (80mm Roll)'], ['2inch', '2 Inch (58mm Roll)'], ['4inch', '4 Inch (104mm Wide)']], d.thermalSize || '3inch') + '</select></label>'
+      + '</div>'
+      + '</div>'
+      + '<div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">'
+      + '<button type="submit" class="primary" style="min-height:36px;padding:0 18px;font-weight:800">💾 Save All Defaults Permanently</button>'
+      + '</div>'
+      + '</form></section>';
+  }
+
   function rgaEnabledSettingsHub() {
     const mbEnabled = typeof window.glShopHasFeature === 'function' ? window.glShopHasFeature('multi_branch') : false;
     const themeEnabled = typeof window.glCanAccessAppearanceStudio === 'function' ? window.glCanAccessAppearanceStudio() : false;
+    const fdEnabled = typeof window.glCanAccessFormatDesigner === 'function' ? window.glCanAccessFormatDesigner() : false;
     const backupEnabled = typeof window.glShopHasFeature !== 'function' || window.glShopHasFeature('backup_drive');
     const loanEnabled = typeof goldleafContext === 'undefined' || !goldleafContext || goldleafContext.jewel_loan_enabled !== false;
     return RGA_SETTINGS_HUB.map(([catName, items]) => {
@@ -3394,6 +3525,7 @@
       const allowed = items.filter(([, key]) => {
         if (key === 'Branch' && !mbEnabled) return false;
         if (key === 'Appearance' && !themeEnabled) return false;
+        if (key === 'Format Designer' && !fdEnabled) return false;
         if (key === 'Backup' && !backupEnabled) return false;
         return true;
       });
@@ -3405,36 +3537,46 @@
     const totalCount = enabledHub.reduce((s, [, it]) => s + it.length, 0);
     const rq = rgaState.settingsRailSearch || '';
     const rqLow = rq.trim().toLowerCase();
+    const isCol = !!rgaState.railCollapsed;
     return '<style id="glSetRailStyle">'
-      + '.gl-set-shell{display:flex;align-items:flex-start;gap:14px;min-width:0;width:100%}'
-      + '.gl-set-rail{width:236px;flex:0 0 236px;position:sticky;top:58px;max-height:calc(100dvh - 76px);display:flex;flex-direction:column;background:var(--white,#fff);border:1px solid var(--line,#dcd5c5);border-radius:12px;overflow:hidden;box-shadow:0 4px 16px rgba(15,46,32,.06)}'
+      + '.gl-set-shell{display:flex;align-items:flex-start;gap:8px;min-width:0;width:100%}'
+      + '.gl-set-rail{width:162px;flex:0 0 162px;position:sticky;top:52px;max-height:calc(100dvh - 64px);display:flex;flex-direction:column;background:var(--white,#fff);border:1px solid var(--line,#dcd5c5);border-radius:10px;overflow:hidden;box-shadow:0 2px 10px rgba(15,46,32,.05);transition:width .16s ease,flex-basis .16s ease}'
+      + '.gl-set-rail.is-collapsed{width:32px!important;flex:0 0 32px!important}'
+      + '.gl-set-rail.is-collapsed .gl-set-rail-back,.gl-set-rail.is-collapsed .gl-set-rail-search,.gl-set-rail.is-collapsed .gl-set-rail-list{display:none!important}'
+      + '.gl-set-rail.is-collapsed .gl-set-rail-head{padding:4px;align-items:center;border-bottom:0}'
       + 'html[data-theme="dark"] .gl-set-rail{background:#14231c;border-color:rgba(255,255,255,.12)}'
-      + '.gl-set-rail-head{padding:10px;border-bottom:1px solid var(--line,#e6dfd0);display:flex;flex-direction:column;gap:7px;flex-shrink:0}'
+      + '.gl-set-rail-head{padding:5px 6px;border-bottom:1px solid var(--line,#e6dfd0);display:flex;flex-direction:column;gap:4px;flex-shrink:0}'
       + 'html[data-theme="dark"] .gl-set-rail-head{border-color:rgba(255,255,255,.09)}'
-      + '.gl-set-rail-back{width:100%;text-align:left;padding:6px 9px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer}'
-      + '.gl-set-rail-search{width:100%;box-sizing:border-box;min-height:32px;height:32px;padding:4px 9px;border-radius:7px;font-size:12px}'
-      + '.gl-set-rail-list{overflow-y:auto;padding:8px;flex:1 1 auto;overscroll-behavior:contain}'
-      + '.gl-set-rail-cat{margin-bottom:9px}'
+      + '.gl-set-rail-toprow{display:flex;align-items:center;gap:3px;min-width:0}'
+      + '.gl-set-rail-back{flex:1 1 auto;min-width:0;text-align:left;padding:3px 6px!important;min-height:24px!important;height:24px!important;border-radius:6px;font-size:10.6px!important;font-weight:750;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+      + '.gl-set-rail-colbtn{flex:0 0 22px;width:22px!important;min-width:22px!important;min-height:24px!important;height:24px!important;padding:0!important;border-radius:6px;font-size:12px!important;font-weight:800;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}'
+      + '.gl-set-rail-search{width:100%;box-sizing:border-box;min-height:24px!important;height:24px!important;padding:2px 6px!important;border-radius:6px;font-size:10.8px!important}'
+      + '.gl-set-rail-list{overflow-y:auto;padding:4px 5px;flex:1 1 auto;overscroll-behavior:contain}'
+      + '.gl-set-rail-cat{margin-bottom:5px}'
       + '.gl-set-rail-cat:last-child{margin-bottom:0}'
-      + '.gl-set-rail-cat-lbl{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#627068);padding:3px 7px 4px}'
-      + '.gl-set-rail-btn{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;padding:6px 9px;margin:1px 0;border:0;border-radius:7px;background:transparent;color:var(--ink,#13251c);font-size:12.3px;font-weight:600;cursor:pointer;line-height:1.25}'
+      + '.gl-set-rail-cat-lbl{font-size:8.8px!important;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted,#627068);padding:2px 4px}'
+      + '.gl-set-rail-btn{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;padding:3px 6px!important;min-height:23px!important;margin:0.5px 0;border:0;border-radius:5px;background:transparent;color:var(--ink,#13251c);font-size:11px!important;font-weight:600;cursor:pointer;line-height:1.18}'
+      + '.gl-set-rail-btn > span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}'
       + '.gl-set-rail-btn:hover{background:var(--erp-soft,#f2ede3)}'
-      + '.gl-set-rail-btn.active{background:#0f4c32;color:#ffffff!important;font-weight:750;box-shadow:0 2px 6px rgba(15,76,50,.22)}'
+      + '.gl-set-rail-btn.active{background:#0f4c32;color:#ffffff!important;font-weight:750;box-shadow:0 1px 4px rgba(15,76,50,.2)}'
       + 'html[data-theme="dark"] .gl-set-rail-btn{color:#dde8e1}'
       + 'html[data-theme="dark"] .gl-set-rail-btn:hover{background:rgba(255,255,255,.08)}'
       + 'html[data-theme="dark"] .gl-set-rail-btn.active{background:#10b981;color:#052e16!important}'
       + '.gl-set-content{flex:1 1 auto;min-width:0;width:100%}'
-      + '.gl-set-mob-bar{display:none;margin-bottom:10px;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}'
-      + '@media(max-width:860px){.gl-set-shell{flex-direction:column}.gl-set-mob-bar{display:flex}.gl-set-rail{display:none;position:static;width:100%;flex:none;max-height:360px}.gl-set-rail.is-open{display:flex}}'
+      + '.gl-set-mob-bar{display:none;margin-bottom:8px;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}'
+      + '@media(max-width:860px){.gl-set-shell{flex-direction:column}.gl-set-mob-bar{display:flex}.gl-set-rail{display:none;position:static;width:100%;flex:none;max-height:320px}.gl-set-rail.is-open{display:flex}}'
       + '</style>'
       + '<div class="gl-set-mob-bar">'
-      + '<button type="button" class="primary" onclick="rgaToggleMobileSetRail()">☰ Settings Menu (' + totalCount + ')</button>'
+      + '<button type="button" class="primary" onclick="rgaToggleMobileSetRail()">☰ Settings (' + totalCount + ')</button>'
       + '<button type="button" onclick="rgaState.settingsActive=\'\';render()">← All Settings</button>'
       + '</div>'
-      + '<aside id="glSetRail" class="gl-set-rail" aria-label="Settings Navigation">'
+      + '<aside id="glSetRail" class="gl-set-rail' + (isCol ? ' is-collapsed' : '') + '" aria-label="Settings Navigation">'
       + '<div class="gl-set-rail-head">'
-      + '<button type="button" class="primary gl-set-rail-back" onclick="rgaState.settingsActive=\'\';render()">← All Settings (' + enabledHub.length + ' · ' + totalCount + ')</button>'
-      + '<input type="search" class="gl-set-rail-search" placeholder="Filter settings…" value="' + esc(rq) + '" oninput="rgaFilterSettingsRail(this.value)">'
+      + '<div class="gl-set-rail-toprow">'
+      + '<button type="button" class="primary gl-set-rail-back" title="All Settings (' + enabledHub.length + ' · ' + totalCount + ')" onclick="rgaState.settingsActive=\'\';render()">← All (' + enabledHub.length + '·' + totalCount + ')</button>'
+      + '<button type="button" id="glSetRailCollapseBtn" class="gl-set-rail-colbtn" onclick="rgaToggleRailCollapse()" title="' + (isCol ? 'Expand Settings Menu' : 'Collapse Settings Menu for Extra Space') + '">' + (isCol ? '»' : '«') + '</button>'
+      + '</div>'
+      + '<input type="search" class="gl-set-rail-search" placeholder="Filter…" value="' + esc(rq) + '" oninput="rgaFilterSettingsRail(this.value)">'
       + '</div>'
       + '<div id="glSetRailList" class="gl-set-rail-list">'
       + enabledHub.map(([catName, items]) => {
@@ -3444,7 +3586,7 @@
             const hay = (catName + ' ' + lbl + ' ' + key + ' ' + desc).toLowerCase();
             const show = !rqLow || hay.includes(rqLow);
             if (show) visInCat++;
-            return '<button type="button" class="gl-set-rail-btn' + (isAct ? ' active' : '') + '" data-hay="' + esc(hay) + '" style="' + (show ? '' : 'display:none') + '" onclick="rgaOpenSetting(\'' + esc(key) + '\',\'' + esc(lbl) + '\')"><span>' + esc(lbl) + '</span></button>';
+            return '<button type="button" class="gl-set-rail-btn' + (isAct ? ' active' : '') + '" title="' + esc(lbl) + '" data-hay="' + esc(hay) + '" style="' + (show ? '' : 'display:none') + '" onclick="rgaOpenSetting(\'' + esc(key) + '\',\'' + esc(lbl) + '\')"><span>' + esc(lbl) + '</span></button>';
           }).join('');
           return '<div class="gl-set-rail-cat" style="' + (visInCat ? '' : 'display:none') + '"><div class="gl-set-rail-cat-lbl">' + esc(catName) + '</div>' + btns + '</div>';
         }).join('')
@@ -3461,7 +3603,9 @@
     const active = rgaState.settingsActive || '';
     if (active) {
       let body = '';
-      if (active === 'Appearance') {
+      if (active === 'Defaults') {
+        body = rgaDefaultsView();
+      } else if (active === 'Appearance') {
         if (typeof window.glCanAccessAppearanceStudio === 'function' && !window.glCanAccessAppearanceStudio()) {
           const modOn = typeof window.glShopHasFeature === 'function' && window.glShopHasFeature('theme_studio') === true;
           body = '<section class="panel" style="border-left:4px solid #d4af37">'
@@ -3479,10 +3623,23 @@
             : '<section class="panel"><p class="muted">Loading Fonts, Sizes &amp; Colours Studio…</p></section>';
         }
       } else if (active === 'Format Designer') {
-        body = typeof window.glBuildPrintFormatDesignerPageHtml === 'function'
-          ? window.glBuildPrintFormatDesignerPageHtml()
-          : '<section class="panel"><p class="muted">Loading Print &amp; Label Format Designer…</p></section>';
-        requestAnimationFrame(() => { if (typeof window.glInitPrintFormatDesignerPage === 'function') window.glInitPrintFormatDesignerPage(); });
+        if (typeof window.glCanAccessFormatDesigner === 'function' && !window.glCanAccessFormatDesigner()) {
+          const modOn = typeof window.glShopHasFeature === 'function' && window.glShopHasFeature('format_designer') === true;
+          body = '<section class="panel" style="border-left:4px solid #d4af37">'
+            + '<h2 style="margin-top:0">🔒 Print &amp; Label Format Designer — Access Restricted</h2>'
+            + '<p>' + (modOn
+              ? 'Only the <b>Shop Admin</b> account can open the Print &amp; Label Format Designer. All counters continue printing with your last saved Tag &amp; Bill formats automatically.'
+              : 'This studio must be enabled by <b>Super Admin</b> under <b>Super Admin → Shops &amp; access → Print &amp; Label Format Designer</b>. Your last saved Tag &amp; Bill formats remain permanently active for all prints.') + '</p>'
+            + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'
+            + '<button type="button" class="primary" onclick="rgaState.settingsActive=\'\';render()">← Back to All Settings</button>'
+            + (typeof goldleafContext !== 'undefined' && goldleafContext?.is_super_admin ? '<button type="button" onclick="platformOpen(\'Shops & access\')">◈ Open Super Admin → Shops &amp; access</button>' : '')
+            + '</div></section>';
+        } else {
+          body = typeof window.glBuildPrintFormatDesignerPageHtml === 'function'
+            ? window.glBuildPrintFormatDesignerPageHtml()
+            : '<section class="panel"><p class="muted">Loading Print &amp; Label Format Designer…</p></section>';
+          requestAnimationFrame(() => { if (typeof window.glInitPrintFormatDesignerPage === 'function') window.glInitPrintFormatDesignerPage(); });
+        }
       } else if (active === 'Barcode Scanner') {
         body = typeof window.rgaBuildBarcodeScannerSetupHtml === 'function'
           ? window.rgaBuildBarcodeScannerSetupHtml(true)
@@ -3684,7 +3841,7 @@
       + '<section class="panel gl-set-hub-bar"><div class="rco-toolbar" style="padding:0;margin:0"><div class="rco-toolbar-left" style="flex:1 1 220px">'
       + '<input type="search" class="rco-search" placeholder="Search all ' + totalCount + ' settings…" value="' + esc(rgaState.settingsSearch || '') + '" oninput="rgaState.settingsSearch=this.value;render()" style="width:100%;max-width:420px;min-width:0">'
       + (q ? '<button type="button" onclick="rgaState.settingsSearch=\'\';render()">Reset</button>' : '')
-      + '</div><div class="rco-toolbar-right gl-set-quick-pills"><button type="button" onclick="rgaLockAppWithPin()">🔒 Lock PIN</button><button type="button" onclick="rgaOpenSetting(\'Appearance\',\'Fonts, Sizes & Colours\')" style="border-color:#7b5f24;font-weight:700">🎨 Fonts &amp; Colours</button><button type="button" onclick="window.glOpenPrintFormatDesigner&&glOpenPrintFormatDesigner(\'tag\')" style="border-color:#b88728;font-weight:750">🏷 Format Designer</button><button type="button" onclick="rgaOpenSetting(\'PDF Templates\',\'Print & PDF Templates\')">🖨 Print &amp; PDF</button><button type="button" onclick="rgaOpenSetting(\'Login Users\',\'Login Users\')">👥 Users</button>' + (backupEnabled ? '<button type="button" class="primary" onclick="rgaOpenSetting(\'Backup\',\'Backup & Restore (Drive / Local)\')">💾 Backup</button>' : '') + '<button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">🏪 Shop</button><button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP & Security\')">🔐 OTP</button></div></div></section>'
+      + '</div><div class="rco-toolbar-right gl-set-quick-pills"><button type="button" onclick="rgaOpenSetting(\'Defaults\',\'Defaults (GST, Billing & Entry)\')" style="border-color:#0f4c32;font-weight:800">⚡ Defaults</button><button type="button" onclick="rgaLockAppWithPin()">🔒 Lock PIN</button>' + ((typeof window.glCanAccessAppearanceStudio === 'function' && window.glCanAccessAppearanceStudio()) ? '<button type="button" onclick="rgaOpenSetting(\'Appearance\',\'Fonts, Sizes & Colours\')" style="border-color:#7b5f24;font-weight:700">🎨 Fonts &amp; Colours</button>' : '') + ((typeof window.glCanAccessFormatDesigner === 'function' && window.glCanAccessFormatDesigner()) ? '<button type="button" onclick="window.glOpenPrintFormatDesigner&&glOpenPrintFormatDesigner(\'tag\')" style="border-color:#b88728;font-weight:750">🏷 Format Designer</button>' : '') + '<button type="button" onclick="rgaOpenSetting(\'PDF Templates\',\'Print & PDF Templates\')">🖨 Print &amp; PDF</button><button type="button" onclick="rgaOpenSetting(\'Login Users\',\'Login Users\')">👥 Users</button>' + (backupEnabled ? '<button type="button" class="primary" onclick="rgaOpenSetting(\'Backup\',\'Backup & Restore (Drive / Local)\')">💾 Backup</button>' : '') + '<button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">🏪 Shop</button><button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP & Security\')">🔐 OTP</button></div></div></section>'
       + filteredCats.map(([catName, items]) =>
         '<section class="rco-section-card gl-set-hub-cat"><h3>' + esc(catName) + ' <small class="muted">(' + items.length + ')</small></h3>'
         + '<div class="gl-set-hub-grid">'

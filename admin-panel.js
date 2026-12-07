@@ -22,7 +22,9 @@ function platformShopExpiryState(s) {
 const platformShopLoanEnabled = shop => !!(shop && (platformLoanEntitlements.has(shop.id) ? platformLoanEntitlements.get(shop.id) : shop.jewel_loan_enabled));
 const platformShopThemeStudioEnabled = shop => !!(shop?.id && typeof platformGetModulePrefs === 'function' && platformGetModulePrefs(shop.id).modules.theme_studio === true);
 window.platformShopThemeStudioEnabled = platformShopThemeStudioEnabled;
-const platformModules = shop => [shop.retail_enabled && 'Retail', shop.wholesale_enabled && 'Wholesale', platformShopLoanEnabled(shop) && 'Jewel Loan', platformShopThemeStudioEnabled(shop) && 'Fonts & Theme'].filter(Boolean).join(' + ') || 'Awaiting approval';
+const platformShopFormatDesignerEnabled = shop => !!(shop?.id && typeof platformGetModulePrefs === 'function' && platformGetModulePrefs(shop.id).modules.format_designer === true);
+window.platformShopFormatDesignerEnabled = platformShopFormatDesignerEnabled;
+const platformModules = shop => [shop.retail_enabled && 'Retail', shop.wholesale_enabled && 'Wholesale', platformShopLoanEnabled(shop) && 'Jewel Loan', platformShopThemeStudioEnabled(shop) && 'Fonts & Theme', platformShopFormatDesignerEnabled(shop) && 'Format Designer'].filter(Boolean).join(' + ') || 'Awaiting approval';
 const platformIsDemo = () => session?.user?.id === 'demo-shop-1' && session.access_token === 'demo';
 const platformLink = () => location.origin + location.pathname;
 const platformInput = (label, name, type = 'text', value = '', extra = '') => `<div class="field"><label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label></div>`;
@@ -187,6 +189,7 @@ window.platformSetLoanAccess=async function(input){
 const PLATFORM_MODULE_LIST = [
   ['multi_branch', 'Multi-Branch Access', 'Branch switcher, separate branch data, HO overview & transfers', false],
   ['theme_studio', 'Fonts, Sizes & Colours', 'Allow Shop Admin to customize fonts, sizes & colours', false],
+  ['format_designer', 'Print & Label Format Designer', 'Allow Shop Admin to customize Barcode/Tag & A4/A5/POS Bill formats', false],
   ['sales_billing', 'Sales Billing & Returns', 'Retail bills, receipts & sales returns', true],
   ['estimation', 'Estimation / Quotation', 'Quick slips, quotation history & conversion', true],
   ['purchases_suppliers', 'Purchase & Suppliers', 'Retail purchase, old gold & supplier ledgers', true],
@@ -234,9 +237,10 @@ function platformGetModulePrefs(shopId) {
     const rec = all[shopId];
     if (rec && typeof rec === 'object') {
       const mergedMods = Object.assign({}, baseMods, rec.modules || {});
-      // Multi-branch & Theme Studio are strictly opt-in: must be explicitly true
+      // Multi-branch, Theme Studio & Format Designer are strictly opt-in: must be explicitly true
       mergedMods.multi_branch = rec.modules?.multi_branch === true;
       mergedMods.theme_studio = rec.modules?.theme_studio === true;
+      mergedMods.format_designer = rec.modules?.format_designer === true;
       const mergedMb = Object.assign({}, baseMb, rec.multiBranch || {}, {
         branchLimit: Math.max(1, Number(rec.branchLimit ?? rec.multiBranch?.branchLimit) || (mergedMods.multi_branch ? 2 : 1))
       });
@@ -252,6 +256,7 @@ function platformSaveModulePrefs(shopId, branchLimit, modules, multiBranch) {
     const mergedMods = Object.assign({}, PLATFORM_DEFAULT_MODULES, modules || {});
     mergedMods.multi_branch = mergedMods.multi_branch === true;
     mergedMods.theme_studio = mergedMods.theme_studio === true;
+    mergedMods.format_designer = mergedMods.format_designer === true;
     const lim = Math.max(mergedMods.multi_branch ? 2 : 1, Number(branchLimit) || (mergedMods.multi_branch ? 2 : 1));
     const mb = Object.assign({}, PLATFORM_DEFAULT_MB_CFG, multiBranch || {}, { branchLimit: lim });
     all[shopId] = { branchLimit: lim, modules: mergedMods, multiBranch: mb, updatedAt: new Date().toISOString() };
@@ -362,6 +367,34 @@ window.platformSetThemeStudioAccess = async function(input) {
     input.disabled = false;
   }
 };
+window.platformSetFormatDesignerAccess = async function(input) {
+  const shopId = input?.dataset?.shopId;
+  const enabled = !!input?.checked;
+  const form = input?.closest?.('form');
+  if (form) {
+    const mbCb = form.querySelector('input[name="mod_multi_branch"]');
+    if (mbCb) window.platformToggleMultiBranchCard(mbCb);
+  }
+  if (!shopId || !goldleafContext?.is_super_admin) return;
+  input.disabled = true;
+  try {
+    const cur = platformGetModulePrefs(shopId);
+    const nextMods = Object.assign({}, cur.modules, { format_designer: enabled });
+    platformSaveModulePrefs(shopId, cur.branchLimit, nextMods, cur.multiBranch);
+    if (!platformIsDemo()) {
+      const err = await window.platformSyncModulePrefsToCloud();
+      if (err) throw err;
+    }
+    const shop = (typeof goldleafAdminShops !== 'undefined' && Array.isArray(goldleafAdminShops)) ? goldleafAdminShops.find(s => s.id === shopId) : null;
+    platformLogAudit('Format Designer Module Access', shop?.shop_name || shopId, enabled ? 'Enabled for Shop Admin' : 'Disabled');
+    say('Print & Label Format Designer access ' + (enabled ? 'enabled' : 'disabled') + (shop?.shop_name ? ' for ' + shop.shop_name : '') + '.');
+  } catch (error) {
+    input.checked = !enabled;
+    say(error?.message || 'Could not save Print & Label Format Designer access.');
+  } finally {
+    input.disabled = false;
+  }
+};
 window.glShopHasFeature = function(key) {
   if (!key) return true;
   const ctx = typeof goldleafContext !== 'undefined' ? goldleafContext : null;
@@ -375,12 +408,12 @@ window.glShopHasFeature = function(key) {
     }
     return false;
   }
-  if (key === 'theme_studio') {
-    if (ctx?.shop_modules && typeof ctx.shop_modules.theme_studio === 'boolean') return ctx.shop_modules.theme_studio === true;
+  if (key === 'theme_studio' || key === 'format_designer') {
+    if (ctx?.shop_modules && typeof ctx.shop_modules[key] === 'boolean') return ctx.shop_modules[key] === true;
     const sid = ctx?.shop_id;
     if (sid) {
       const prefs = platformGetModulePrefs(sid);
-      return prefs.modules.theme_studio === true;
+      return prefs.modules[key] === true;
     }
     return false;
   }
@@ -640,9 +673,10 @@ function platformAccessFields(shop = {}) {
   const modPrefs = shop.id ? platformGetModulePrefs(shop.id) : { branchLimit: 1, modules: Object.assign({}, PLATFORM_DEFAULT_MODULES), multiBranch: Object.assign({}, PLATFORM_DEFAULT_MB_CFG, { branchLimit: 1 }) };
   const mbOn = modPrefs.modules.multi_branch === true;
   const themeStudioOn = modPrefs.modules.theme_studio === true;
+  const formatDesignerOn = modPrefs.modules.format_designer === true;
   const mb = modPrefs.multiBranch || PLATFORM_DEFAULT_MB_CFG;
-  const enabledCount = PLATFORM_MODULE_LIST.filter(([k]) => (k === 'multi_branch' || k === 'theme_studio') ? modPrefs.modules[k] === true : modPrefs.modules[k] !== false).length;
-  const otherMods = PLATFORM_MODULE_LIST.filter(([k]) => k !== 'multi_branch' && k !== 'theme_studio');
+  const enabledCount = PLATFORM_MODULE_LIST.filter(([k]) => (k === 'multi_branch' || k === 'theme_studio' || k === 'format_designer') ? modPrefs.modules[k] === true : modPrefs.modules[k] !== false).length;
+  const otherMods = PLATFORM_MODULE_LIST.filter(([k]) => k !== 'multi_branch' && k !== 'theme_studio' && k !== 'format_designer');
   const mbConfigBox = `<div class="platform-mb-config" ${mbOn ? '' : 'hidden'} style="grid-column:1/-1;margin-top:8px;padding:12px;border:1.5px solid #d4af37;border-radius:11px;background:rgba(212,175,55,0.06)">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px">
       <b style="font-size:13px">🏢 Multi-Branch &amp; Head Office Access Controls</b>
@@ -672,7 +706,8 @@ function platformAccessFields(shop = {}) {
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:7px;margin-top:10px">${otherMods.map(([k, lbl, help]) => `<label class="platform-access-toggle" style="padding:7px 9px"><input type="checkbox" name="mod_${k}" ${modPrefs.modules[k] !== false ? 'checked' : ''} onchange="platformToggleMultiBranchCard(this.form?.querySelector('input[name=mod_multi_branch]'))"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b style="font-size:12px">${lbl}</b><small style="font-size:10.5px">${help || ''}</small></span></label>`).join('')}</div>
   </details>`;
   const themeStudioToggle = `<label class="platform-access-toggle"><input type="checkbox" name="mod_theme_studio" data-shop-id="${esc(shop.id || '')}" ${themeStudioOn ? 'checked' : ''} onchange="${shop.id ? 'platformSetThemeStudioAccess(this)' : 'platformToggleMultiBranchCard(this.form?.querySelector(\'input[name=mod_multi_branch]\'))'}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Fonts, Sizes &amp; Colours</b><small>Admin-only theme, font &amp; size studio</small></span></label>`;
-  return `<div class="platform-checks">${toggle('retail','Retail',!!shop.retail_enabled,'Customer workspace')}${toggle('wholesale','Wholesale',!!shop.wholesale_enabled,'Party workspace')}${toggle('shared_rates','Live shared rate',shop.shared_rates_enabled!==false,'Auto-update from Super Admin')}${toggle('mod_multi_branch','Multi-Branch Access',mbOn,'Off by default · Show Branch Switcher & HO Overview','onchange="platformToggleMultiBranchCard(this)"')}${themeStudioToggle}${shop.id?`<label class="platform-access-toggle"><input type="checkbox" name="jewel_loan" data-shop-id="${esc(shop.id)}" ${loanChecked?'checked':''} onchange="platformSetLoanAccess(this)"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Jewel Loan &amp; Auction</b><small>Allow Jewel Loan &amp; Auction module</small></span></label>`:''}${customerApp}</div>${mbConfigBox}${granularHtml}`;
+  const formatDesignerToggle = `<label class="platform-access-toggle"><input type="checkbox" name="mod_format_designer" data-shop-id="${esc(shop.id || '')}" ${formatDesignerOn ? 'checked' : ''} onchange="${shop.id ? 'platformSetFormatDesignerAccess(this)' : 'platformToggleMultiBranchCard(this.form?.querySelector(\'input[name=mod_multi_branch]\'))'}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Print &amp; Label Format Designer</b><small>Admin-only Tag Barcode &amp; A4/A5/POS Bill Designer</small></span></label>`;
+  return `<div class="platform-checks">${toggle('retail','Retail',!!shop.retail_enabled,'Customer workspace')}${toggle('wholesale','Wholesale',!!shop.wholesale_enabled,'Party workspace')}${toggle('shared_rates','Live shared rate',shop.shared_rates_enabled!==false,'Auto-update from Super Admin')}${toggle('mod_multi_branch','Multi-Branch Access',mbOn,'Off by default · Show Branch Switcher & HO Overview','onchange="platformToggleMultiBranchCard(this)"')}${themeStudioToggle}${formatDesignerToggle}${shop.id?`<label class="platform-access-toggle"><input type="checkbox" name="jewel_loan" data-shop-id="${esc(shop.id)}" ${loanChecked?'checked':''} onchange="platformSetLoanAccess(this)"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Jewel Loan &amp; Auction</b><small>Allow Jewel Loan &amp; Auction module</small></span></label>`:''}${customerApp}</div>${mbConfigBox}${granularHtml}`;
 }
 function platformDashboard() {
   const shops = goldleafAdminShops, paid = shops.filter(s => s.payment_count > 0), active = shops.filter(s => ['active','trial'].includes(s.subscription_status) && Date.parse(s.expires_at) > Date.now());
@@ -834,7 +869,7 @@ window.platformSaveAccess = async function(event) {
       shop.branch_limit = mbCfg.branchLimit;
     }
   }
-  platformLogAudit('Shop Access Updated', shop?.shop_name || shopId, `Status=${status}, Retail=${f.has('retail')}, Wholesale=${f.has('wholesale')}, MultiBranch=${f.has('mod_multi_branch')}, ThemeStudio=${f.has('mod_theme_studio')}, Seats=${f.get('user_seats')}/${f.get('owner_seats')}`);
+  platformLogAudit('Shop Access Updated', shop?.shop_name || shopId, `Status=${status}, Retail=${f.has('retail')}, Wholesale=${f.has('wholesale')}, MultiBranch=${f.has('mod_multi_branch')}, ThemeStudio=${f.has('mod_theme_studio')}, FormatDesigner=${f.has('mod_format_designer')}, Seats=${f.get('user_seats')}/${f.get('owner_seats')}`);
   if (platformIsDemo()) {
     if (shop) { shop.retail_enabled = f.has('retail'); shop.wholesale_enabled = f.has('wholesale'); shop.shared_rates_enabled = f.has('shared_rates'); shop.subscription_status = status; shop.user_seats = n(f.get('user_seats')); shop.owner_seats = n(f.get('owner_seats')); }
     say('Demo shop access saved.'); render(); return;

@@ -36,8 +36,40 @@ const pdfMode=()=>workspaceMode==='retail'?'retail':'wholesale';
 const pdfMoney=value=>'₹ '+n(value).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const pdfRound=value=>Math.round((n(value)+Number.EPSILON)*100)/100;
 
+function glPdfMirrorKey(mode = 'retail') {
+  const sid = (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id) || 'demo';
+  return 'goldleaf_saved_pdf_' + mode + ':' + sid;
+}
+function glWritePdfMirror(mode, data) {
+  try {
+    if (data && typeof data === 'object') {
+      localStorage.setItem(glPdfMirrorKey(mode), JSON.stringify(data));
+    }
+  } catch (_) {}
+}
+function glReadPdfMirror(mode) {
+  try {
+    const raw = localStorage.getItem(glPdfMirrorKey(mode));
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 function pdfConfig(mode=pdfMode()){
-  const saved=db.pdfSettings?.[mode]||{},profile=pdfProfileShop===goldleafContext?.shop_id?pdfProfile||{}:{};
+  let saved=db.pdfSettings?.[mode]||{};
+  const mirror=glReadPdfMirror(mode);
+  if(mirror && typeof mirror==='object'){
+    const mTs=Date.parse(mirror.updatedAt||'')||0;
+    const sTs=Date.parse(saved?.updatedAt||'')||0;
+    if((!saved || Object.keys(saved).length===0) || mTs>sTs){
+      saved=Object.assign({}, saved, mirror);
+      if(typeof db==='object' && db){
+        db.pdfSettings=Object.assign({}, db.pdfSettings||{}, {[mode]:saved});
+      }
+    }
+  }
+  const profile=pdfProfileShop===goldleafContext?.shop_id?pdfProfile||{}:{};
   const defaults = {
     template: 'classic',
     estimateTemplate: 'thermal-estimate-80',
@@ -91,9 +123,89 @@ function pdfConfig(mode=pdfMode()){
     repairReceiptFields: Array.isArray(saved.repairReceiptFields) ? saved.repairReceiptFields.filter(key=>PDF_REPAIR_KEYS.includes(key)) : PDF_REPAIR_KEYS,
     estimateGridFields: Array.isArray(saved.estimateGridFields)?saved.estimateGridFields.filter(key=>PDF_GRID_KEYS.includes(key)):PDF_GRID_DEFAULTS,
     exchangePrintFields: Array.isArray(saved.exchangePrintFields)?saved.exchangePrintFields.filter(key=>PDF_EXCHANGE_KEYS.includes(key)):PDF_EXCHANGE_DEFAULTS,
-    gst: Object.assign({ enabled: false, rate: 3, mode: 'cgst_sgst', hsn: '' }, saved.gst || {})
+    gst: Object.assign({ enabled: false, rate: 3, mode: 'cgst_sgst', hsn: '' }, saved.gst || {}),
+    appDefaults: Object.assign({
+      defaultEstMode: 'tag',
+      defaultMetal: 'Gold',
+      defaultPurity: 92,
+      defaultWastageMode: 'percent',
+      defaultMakingMode: 'piece',
+      defaultRoundMode: 'none',
+      defaultPaymentMethod: 'Cash'
+    }, saved.appDefaults || {})
   });
 }
+
+window.glGetSystemDefaults = function () {
+  const c = pdfConfig('retail');
+  const g = c.gst || {};
+  const ad = c.appDefaults || {};
+  const estGst = g.estimateEnabled !== undefined ? !!g.estimateEnabled : !!g.enabled;
+  return {
+    estimateGstEnabled: estGst,
+    salesGstEnabled: !!g.enabled,
+    gstRate: Number(g.rate) >= 0 ? Number(g.rate) : 3,
+    gstMode: g.mode === 'igst' ? 'igst' : 'cgst_sgst',
+    hsn: String(g.hsn || '7113'),
+    defaultEstMode: ['tag', 'manual', 'multi'].includes(ad.defaultEstMode) ? ad.defaultEstMode : 'tag',
+    defaultMetal: ['Gold', 'Silver', 'Platinum'].includes(ad.defaultMetal) ? ad.defaultMetal : 'Gold',
+    defaultPurity: Number(ad.defaultPurity) > 0 ? Number(ad.defaultPurity) : 92,
+    defaultWastageMode: ad.defaultWastageMode === 'grams' ? 'grams' : 'percent',
+    defaultMakingMode: ['piece', 'gram', 'fixed', 'percent'].includes(ad.defaultMakingMode) ? ad.defaultMakingMode : 'piece',
+    defaultRoundMode: ['none', 'up', 'down'].includes(ad.defaultRoundMode) ? ad.defaultRoundMode : 'none',
+    defaultPaymentMethod: ad.defaultPaymentMethod || 'Cash',
+    oldGoldRateSource: ['both', 'rateBook', 'cashRate'].includes(c.oldGoldRateSource) ? c.oldGoldRateSource : 'both',
+    template: c.template || 'classic',
+    estimateTemplate: c.estimateTemplate === 'thermal-estimate-58' ? 'thermal-estimate-58' : 'thermal-estimate-80',
+    thermalSize: c.thermalSize || '3inch'
+  };
+};
+
+window.glSaveSystemDefaults = function (patch = {}, triggerSave = true) {
+  const cur = pdfConfig('retail');
+  const curGst = Object.assign({ enabled: false, rate: 3, mode: 'cgst_sgst', hsn: '7113' }, cur.gst || {});
+  const curAd = Object.assign({}, cur.appDefaults || {});
+  if (patch.salesGstEnabled !== undefined) curGst.enabled = !!patch.salesGstEnabled;
+  if (patch.estimateGstEnabled !== undefined) curGst.estimateEnabled = !!patch.estimateGstEnabled;
+  if (patch.gstRate !== undefined && Number(patch.gstRate) >= 0) curGst.rate = Number(patch.gstRate);
+  if (patch.gstMode !== undefined) curGst.mode = patch.gstMode === 'igst' ? 'igst' : 'cgst_sgst';
+  if (patch.hsn !== undefined) curGst.hsn = String(patch.hsn || '').trim();
+  ['defaultEstMode', 'defaultMetal', 'defaultPurity', 'defaultWastageMode', 'defaultMakingMode', 'defaultRoundMode', 'defaultPaymentMethod'].forEach(k => {
+    if (patch[k] !== undefined) curAd[k] = patch[k];
+  });
+  const next = Object.assign({}, cur, {
+    gst: curGst,
+    appDefaults: curAd,
+    oldGoldRateSource: patch.oldGoldRateSource !== undefined ? patch.oldGoldRateSource : cur.oldGoldRateSource,
+    template: (patch.template && PDF_LAYOUTS[patch.template]) ? patch.template : cur.template,
+    estimateTemplate: patch.estimateTemplate !== undefined ? (patch.estimateTemplate === 'thermal-estimate-58' ? 'thermal-estimate-58' : 'thermal-estimate-80') : cur.estimateTemplate,
+    thermalSize: patch.thermalSize !== undefined ? patch.thermalSize : cur.thermalSize,
+    updatedAt: new Date().toISOString()
+  });
+  db.pdfSettings = Object.assign({}, db.pdfSettings || {}, { retail: next });
+  glWritePdfMirror('retail', next);
+  if (triggerSave && typeof save === 'function') {
+    const p = save();
+    Promise.resolve(p).finally(() => { try { window.glNotifyShopRealtime?.(); } catch (_) {} });
+  }
+  return next;
+};
+
+window.glCanAccessFormatDesigner = function () {
+  try {
+    const modOn = typeof window.glShopHasFeature === 'function' ? window.glShopHasFeature('format_designer') === true : false;
+    if (!modOn) return false;
+    if (typeof window.glIsAppearanceAdminUser === 'function') return window.glIsAppearanceAdminUser() === true;
+    const ctx = typeof goldleafContext !== 'undefined' ? goldleafContext : null;
+    if (ctx?.is_super_admin) return true;
+    if (window.glLoginRole === 'staff') return false;
+    const r = String(ctx?.role || '').toLowerCase();
+    if (r === 'user' || r === 'staff') return false;
+    return true;
+  } catch (_) {
+    return false;
+  }
+};
 
 async function pdfLoadProfile(){
   if(!client||!session||!goldleafContext?.shop_id||pdfProfileLoading||pdfProfileShop===goldleafContext.shop_id)return;
@@ -658,6 +770,20 @@ function glBuildBillFormatCssString(bd, forThermal = false) {
   const wrapBillCss = bd.wrapText === false
     ? '.gl-pdf:not(.gl-pdf-thermal) table td,.gl-pdf:not(.gl-pdf-thermal) table th{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}'
     : '.gl-pdf:not(.gl-pdf-thermal) table td,.gl-pdf:not(.gl-pdf-thermal) table th{white-space:normal!important;word-break:break-word!important;overflow-wrap:anywhere!important}';
+  const secOff = (bd.sectionOffsets && typeof bd.sectionOffsets === 'object') ? bd.sectionOffsets : {};
+  const offRule = (selStr, k) => {
+    const o = secOff[k];
+    if (!o || (!Number(o.x) && !Number(o.y))) return '';
+    return selStr + '{transform:translate(' + (Number(o.x) || 0).toFixed(1) + 'px,' + (Number(o.y) || 0).toFixed(1) + 'px)!important}';
+  };
+  const secOffsetCss = forThermal ? '' : (
+    offRule('.gl-pdf:not(.gl-pdf-thermal) .pdf-brand h1', 'headerTitle')
+    + offRule('.gl-pdf:not(.gl-pdf-thermal) .pdf-brand .pdf-brand-lines', 'headerSub')
+    + offRule('.gl-pdf:not(.gl-pdf-thermal) .pdf-document-title', 'docTitle')
+    + offRule('.gl-pdf:not(.gl-pdf-thermal) .pdf-meta', 'customer')
+    + offRule('.gl-pdf:not(.gl-pdf-thermal) .pdf-totals', 'total')
+    + offRule('.gl-pdf:not(.gl-pdf-thermal) .pdf-signatures,.gl-pdf:not(.gl-pdf-thermal) footer', 'footer')
+  );
   return (fam ? '.gl-pdf:not(.gl-pdf-thermal){font-family:' + fam + '!important}' : '')
     + '.gl-pdf:not(.gl-pdf-thermal){font-size:' + (12 * scale).toFixed(1) + 'px!important;'
     + (bd.topLine ? 'border-top:3px solid ' + accent + '!important;' : '')
@@ -665,7 +791,7 @@ function glBuildBillFormatCssString(bd, forThermal = false) {
     + '.gl-pdf:not(.gl-pdf-thermal) .pdf-brand,.gl-pdf:not(.gl-pdf-thermal) .pdf-brand.left,.gl-pdf:not(.gl-pdf-thermal) .pdf-brand.center,.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-head,.gl-pdf:not(.gl-pdf-thermal) header{text-align:' + align + '!important}'
     + '.gl-pdf:not(.gl-pdf-thermal) .pdf-brand h1,.gl-pdf:not(.gl-pdf-thermal) h1,.gl-pdf:not(.gl-pdf-thermal) h2,.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-brand{color:' + accent + '!important;' + hdrPtCss + (bd.boldHeaders ? 'font-weight:900!important;' : '') + '}'
     + '.gl-pdf:not(.gl-pdf-thermal) .pdf-totals .pdf-highlight th,.gl-pdf:not(.gl-pdf-thermal) .pdf-totals .pdf-highlight td,.gl-pdf:not(.gl-pdf-thermal) .gl-pdf-grand,.gl-pdf:not(.gl-pdf-thermal) .grand-total,.gl-pdf:not(.gl-pdf-thermal) .net-payable{font-size:' + totPtCss + '!important;font-weight:900!important;color:' + accent + '!important}'
-    + metaPtCss + custPtCss + thPtCss + tdPtCss + footPtCss + sigHideCss + wrapBillCss
+    + metaPtCss + custPtCss + thPtCss + tdPtCss + footPtCss + sigHideCss + wrapBillCss + secOffsetCss
     + borderCss
     + darkPrintCss
     + pageBreakCss;
@@ -731,7 +857,20 @@ window.glEnsurePrintFormatDesignerDraft = function (sampleTagArg = null, forceRe
       topLine: true,
       bottomLine: true,
       showSignature: true,
-      wrapText: true
+      wrapText: true,
+      logoDataUrl: '',
+      logoWidthPx: 84,
+      logoFreePos: false,
+      logoX: 4,
+      logoY: 4,
+      headerBannerDataUrl: '',
+      headerBannerHeightPx: 115,
+      headerBannerWidthPct: 100,
+      bannerX: 0,
+      bannerY: 0,
+      hideTextHeaderWithBanner: true,
+      sectionOffsets: {},
+      previewZoomMode: 'fit'
     }, curPdf.billDesign || {}, {
       docType: curPdf.billDesign?.docType || 'estimate',
       shopName: curPdf.shopName || goldleafContext?.shop_name || 'GOLDLEAF JEWELLERY',
@@ -757,6 +896,17 @@ window.glEnsurePrintFormatDesignerDraft = function (sampleTagArg = null, forceRe
 };
 
 window.glOpenPrintFormatDesigner = function (initialTab = 'tag', sampleTagArg = null) {
+  if (typeof window.glCanAccessFormatDesigner === 'function' && !window.glCanAccessFormatDesigner()) {
+    const modOn = typeof window.glShopHasFeature === 'function' && window.glShopHasFeature('format_designer') === true;
+    if (typeof say === 'function') {
+      say(modOn
+        ? '🔒 Only the Shop Admin account can open Print & Label Format Designer. Your saved formats remain active for printing.'
+        : '🔒 Print & Label Format Designer requires Super Admin approval (Super Admin → Shops & access → Print & Label Format Designer). Your saved formats remain active for printing.',
+        { forceModal: true, tone: 'warn', title: 'Format Designer Locked' }
+      );
+    }
+    return;
+  }
   if (!window.glEnsurePrintFormatDesignerDraft(sampleTagArg, true)) {
     if (typeof say === 'function') say('Format designer engine is loading — please refresh once.');
     return;
@@ -780,7 +930,7 @@ window.glBuildTagDesignerPrinterBarHtml = function () {
   const dp = window.goldleafDirectPrint;
   const d = window._glTagDesignerDraft || dp?.getTagLabelConfig?.() || {};
   const allP = glCollectAllPrinters(window._glLastDetectedPrinters || []);
-  const tagPrinters = allP.filter(p => p.channel === 'bluetooth' || p.channel === 'usb');
+  const tagPrinters = allP.filter(p => ['bluetooth', 'usb', 'lan', 'wifi'].includes(p.channel));
   const sr = typeof window.glGetEffectiveSizeRoutes === 'function' ? window.glGetEffectiveSizeRoutes() : {};
   const tagR = sr['Tag'] || null;
   const btSt = dp?.bluetoothStatus?.() || { connected: false, name: '' };
@@ -788,30 +938,31 @@ window.glBuildTagDesignerPrinterBarHtml = function () {
   const activeName = d.lockedPrinterName || tagR?.printerName || (btSt.connected ? btSt.name : '');
   const activeCh = d.lockedPrinterChannel || tagR?.channel || (btSt.connected ? 'bluetooth' : '');
   const activePort = d.lockedPrinterPort || tagR?.port || '';
+  const chBadge = ch => ch === 'bluetooth' ? '📶 BT' : ch === 'lan' ? '🌐 LAN' : ch === 'wifi' ? '📡 Wi-Fi' : '🔌 USB';
   const activeLabel = activeName
-    ? ((d.lockToPrinter ? '🔒 LOCKED: ' : '🟢 ') + esc(activeName) + ' (' + esc(String(activeCh || 'BT').toUpperCase()) + (activePort ? ' · ' + esc(activePort) : '') + (btSt.autoReconnect ? ' · Auto-Reconnect' : '') + ')')
-    : (btSt.savedName ? ('🔄 Auto-Reconnect Ready: ' + esc(btSt.savedName)) : '⚠️ No Portable Tag Printer Selected');
+    ? ((d.lockToPrinter ? '🔒 LOCKED: ' : '🟢 ') + esc(activeName) + ' (' + esc(String(activeCh || 'BT').toUpperCase()) + (activePort ? ' · ' + esc(activePort) : '') + ')')
+    : (btSt.savedName ? ('🔄 Ready: ' + esc(btSt.savedName)) : '⚠️ Select Any Printer (BT · USB · LAN · Wi-Fi)');
   const selVal = activeName ? (activeName + '||' + (activeCh || 'bluetooth') + '||' + (activePort || '')) : '';
   return '<div class="gl-td-card" style="border-color:' + (d.lockToPrinter ? '#d4af37' : '#0f4c32') + ';background:linear-gradient(135deg,#f1fbf6,#faf7ef)">'
-    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
-    + '<h4 style="margin:0">0. Tag Printer Connection &amp; Exclusive Lock</h4>'
-    + '<span style="font-size:11.2px;font-weight:800;color:' + (d.lockToPrinter ? '#92400e' : (activeName ? '#15803d' : '#b45309')) + '">' + activeLabel + '</span>'
+    + '<div class="gl-td-inline-bar" style="margin-bottom:5px">'
+    + '<h4 style="margin:0">0. Universal Tag Printer (BT · USB · LAN · Wi-Fi)</h4>'
+    + '<span style="font-size:10.3px;font-weight:800;color:' + (d.lockToPrinter ? '#92400e' : (activeName ? '#15803d' : '#b45309')) + '">' + activeLabel + '</span>'
     + '</div>'
-    + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:7px">'
-    + '<select id="glTdPrinterSel" onchange="glTagDesignerPickPrinter(this.value)" style="flex:1 1 200px;min-height:34px;height:34px;padding:4px 8px;border-radius:8px;border:1px solid var(--line,#d6cfc0);font-size:12px">'
-    + '<option value="">— Select Paired Bluetooth / USB Tag Printer —</option>'
+    + '<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:5px">'
+    + '<select id="glTdPrinterSel" onchange="glTagDesignerPickPrinter(this.value)" style="flex:1 1 170px;min-width:0;min-height:27px;height:27px;padding:2px 6px;border-radius:7px;border:1px solid var(--line,#d6cfc0);font-size:11px">'
+    + '<option value="">— Select Any Brand Printer (BT / USB / LAN / Wi-Fi) —</option>'
     + tagPrinters.map(p => {
         const val = p.name + '||' + p.channel + '||' + (p.port || '');
         const isSel = selVal === val || (activeName && activeName === p.name);
-        return '<option value="' + esc(val) + '" ' + (isSel ? 'selected' : '') + '>' + (p.channel === 'bluetooth' ? '📶 ' : '🔌 ') + esc(p.name) + (p.port ? ' (' + esc(p.port) + ')' : '') + (p.online ? ' · Online' : '') + '</option>';
+        return '<option value="' + esc(val) + '" ' + (isSel ? 'selected' : '') + '>' + chBadge(p.channel) + ' · ' + esc(p.name) + (p.port ? ' (' + esc(p.port) + ')' : '') + (p.online ? ' · Online' : '') + '</option>';
       }).join('')
     + '</select>'
-    + '<button type="button" class="primary" onclick="glTagDesignerScanBluetooth()" style="min-height:34px;padding:4px 11px;font-size:12px;font-weight:750;border-radius:8px">📶 Scan &amp; Pair BT</button>'
-    + (hasNativeBt ? '<button type="button" onclick="window.GoldleafBluetooth&&GoldleafBluetooth.openBluetoothSettings()" style="min-height:34px;padding:4px 9px;font-size:11.5px;border-radius:8px">⚙ Phone BT</button>' : '')
+    + '<button type="button" class="gl-td-pill" onclick="glRefreshOnlinePrintersPanel&&glRefreshOnlinePrintersPanel(true).then(()=>{const w=document.getElementById(\'glTdPrinterBarWrap\');if(w)w.innerHTML=glBuildTagDesignerPrinterBarHtml()})" title="Scan USB, LAN, Wi-Fi & Bluetooth printers">↻ Scan All</button>'
+    + '<button type="button" class="primary" onclick="glTagDesignerScanBluetooth()" style="min-height:27px;height:27px;padding:0 9px;font-size:10.8px;font-weight:750;border-radius:7px">📶 Pair BT</button>'
+    + (hasNativeBt ? '<button type="button" class="gl-td-pill" onclick="window.GoldleafBluetooth&&GoldleafBluetooth.openBluetoothSettings()">⚙ Phone BT</button>' : '')
     + '</div>'
-    + '<div style="font-size:10.3px;color:#0f4c32;margin:-2px 0 6px;font-weight:650">✓ <b>Zero-Re-Pair Mode:</b> Pair once in Windows Bluetooth Settings + Goldleaf Helper (or Chrome BLE) — Goldleaf auto-reconnects silently without repeated Pair popups.</div>'
-    + '<label class="gl-td-chk" style="background:rgba(15,76,50,.06);border-color:' + (d.lockToPrinter ? '#d4af37' : '#d6cfc0') + ';justify-content:space-between">'
-    + '<span style="font-size:11.5px;font-weight:750">🔒 Print Tags <b>EXCLUSIVELY</b> on this selected printer &amp; format only (never fallback to other printers)</span>'
+    + '<label class="gl-td-chk" style="background:rgba(15,76,50,.06);border-color:' + (d.lockToPrinter ? '#d4af37' : '#d6cfc0') + ';justify-content:space-between;padding:3px 6px">'
+    + '<span style="font-size:10.5px;font-weight:750">🔒 Exclusive Lock: Print Tags ONLY on this selected printer &amp; format</span>'
     + '<input type="checkbox" id="glTdLockPrinterChk" ' + (d.lockToPrinter ? 'checked' : '') + ' onchange="glTagDesignerTogglePrinterLock(this.checked)">'
     + '</label>'
     + '</div>';
@@ -1048,7 +1199,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<div id="glTdPrinterBarWrap">' + window.glBuildTagDesignerPrinterBarHtml() + '</div>'
     + '<div class="gl-td-card">'
     + '<div class="gl-td-row">'
-    + '<label class="gl-td-f"><span>Bluetooth / USB Protocol</span><select id="glTdProto" onchange="glTagDesignerUpdate(\'protocol\',this.value)">'
+    + '<label class="gl-td-f"><span>Universal Protocol (BT / USB / LAN / Wi-Fi)</span><select id="glTdProto" onchange="glTagDesignerUpdate(\'protocol\',this.value)">'
     + '<option value="auto" ' + (d.protocol === 'auto' ? 'selected' : '') + '>Auto Detect (All Brands)</option>'
     + '<option value="detong" ' + (d.protocol === 'detong' ? 'selected' : '') + '>DeTong / Seznik / WePrint</option>'
     + '<option value="escpos-label" ' + (d.protocol === 'escpos-label' ? 'selected' : '') + '>ESC/POS Label (2"/3" BT)</option>'
@@ -1146,55 +1297,44 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<label class="gl-td-edge-in" title="Right edge space (mm) inside sticker"><span>➡</span><input id="glTdEdgeRight" data-gl-qr-attached="1" type="number" step="0.5" min="0" max="30" value="0.0" onkeydown="if(event.key===\'Enter\')this.blur()" onchange="glTagDesignerSetEdgeSpace(\'right\',this.value)"></label>'
     + '<button type="button" class="gl-td-edge-bal" onclick="glTagDesignerCenterTagContent()" title="Balance Top/Bot & Left/Right edge gaps equally"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="5"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/></svg>Center</button>'
     + '</div>'
-    // Always-visible Full Live Selected Field + Real Font Name + Exact Size (pt) Readout Bar (NEVER truncated or hidden below fold!)
-    + '<div id="glTdSelectedLiveBar" style="margin-top:5px;padding:4px 7px;border-radius:7px;background:#ecfdf5;border:1.5px solid #0f4c32;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:10.6px;font-weight:800;color:#0f4c32">'
-    + '<span id="glTdLiveFieldName" style="color:#92400e">👆 Tap any text</span>'
-    + '<span style="opacity:.45">·</span>'
-    + '<span id="glTdLiveFontName" style="color:#0f4c32">🔤 Font: Arial</span>'
-    + '<span style="opacity:.45">·</span>'
-    + '<span id="glTdLiveFontSize" style="color:#0f4c32">📏 6.0 pt</span>'
-    + '</div>'
-    // Strictly Zero-Overflow Compact Field Inspector (Font Name + Exact pt Input AT THE VERY TOP right under Preview!)
+    // Compact Combined Live Field + Inspector (Zero Tall Vertical Stack!)
     + '<div id="glTdFreeInspector" class="gl-td-inspector">'
-    + '<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:4px">'
-    + '<span id="glTdSelDimBadge" style="font-size:10px;font-weight:800;padding:1.5px 6px;border-radius:5px;background:#fef3c7;color:#92400e;white-space:nowrap">Tap any field</span>'
-    + '<span id="glTdActiveFontBadge" style="font-size:10px;font-weight:800;padding:1.5px 6px;border-radius:5px;background:#ecfdf5;color:#0f4c32;white-space:nowrap">🔤 Font: Arial</span>'
-    + '</div>'
-    // Strictly Contained Font Row (Select + Apply to All — NEVER overflows!)
-    + '<div class="gl-td-flex-row">'
-    + '<select id="glTdElFontSel" onchange="glTagDesignerSetElFont(this.value)">'
+    + '<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:3px">'
+    + '<span id="glTdLiveFieldName" style="font-size:9.8px;font-weight:800;padding:1px 5px;border-radius:4px;background:#fef3c7;color:#92400e;white-space:nowrap">👆 Tap field</span>'
+    + '<span id="glTdSelDimBadge" style="display:none"></span>'
+    + '<span id="glTdLiveFontName" style="display:none"></span>'
+    + '<span id="glTdLiveFontSize" style="display:none"></span>'
+    + '<span id="glTdActiveFontBadge" style="font-size:9.6px;font-weight:800;padding:1px 5px;border-radius:4px;background:#ecfdf5;color:#0f4c32;white-space:nowrap">🔤 Font: Arial</span>'
+    + '<select id="glTdElFontSel" onchange="glTagDesignerSetElFont(this.value)" style="flex:1 1 88px;min-width:0;width:0;min-height:21px!important;height:21px!important;padding:0 4px!important;border-radius:5px!important;border:1px solid #cbd5e1!important;font-size:9.8px!important">'
     + '<option value="__MIXED__" disabled hidden>— Mixed Fonts —</option>'
     + fonts.map(fn => '<option value="' + esc(fn.id) + '">' + esc(fn.label) + '</option>').join('')
     + '</select>'
-    + '<button type="button" onclick="glTagDesignerUnifyAllToActiveFont()" class="gl-td-mini-brand" title="Apply this font to ALL fields">🔤 All</button>'
+    + '<button type="button" onclick="glTagDesignerUnifyAllToActiveFont()" class="gl-td-mini-brand" style="min-height:21px;height:21px;padding:0 5px;font-size:9.5px" title="Apply this font to ALL fields">🔤 All</button>'
     + '</div>'
-    // Direct Exact Font Size (pt) Inspection & Manual Input Row (updates live when clicking ANY text on Tag Preview!)
-    + '<div class="gl-td-xy-row" id="glTdFontPtRow" style="background:rgba(15,76,50,.07);border:1px solid rgba(15,76,50,.22);padding:3px 5px;border-radius:6px;margin-bottom:4px">'
-    + '<span id="glTdFontPtLbl" style="font-size:10px;font-weight:800;color:#0f4c32;white-space:nowrap">🔤 Font (pt)</span>'
+    // Compact Single-Line Font (pt) + Element Select + Del + Auto
+    + '<div class="gl-td-xy-row" id="glTdFontPtRow" style="background:rgba(15,76,50,.06);border:1px solid rgba(15,76,50,.18);padding:2px 4px;border-radius:5px;margin-bottom:3px;gap:2.5px">'
+    + '<span id="glTdFontPtLbl" style="font-size:9.5px;font-weight:800;color:#0f4c32;white-space:nowrap">🔤 pt</span>'
     + '<button type="button" class="gl-td-pill" id="glTdPtMinusBtn" onclick="glTagDesignerNudgeElPt(-0.5)" title="Decrease font size by 0.5 pt">−</button>'
-    + '<input id="glTdElFontPt" data-gl-qr-attached="1" type="number" step="0.5" min="3" max="28" value="5.0" style="width:46px!important;min-height:23px!important;height:23px!important;padding:1px 3px!important;border-radius:5px!important;border:1.5px solid #0f4c32!important;font-size:10.8px!important;font-weight:800!important;text-align:center" oninput="glTagDesignerSetElPt(this.value)">'
+    + '<input id="glTdElFontPt" data-gl-qr-attached="1" type="number" step="0.5" min="3" max="28" value="5.0" style="width:38px!important;min-height:20px!important;height:20px!important;padding:0 2px!important;border-radius:4px!important;border:1px solid #0f4c32!important;font-size:10px!important;font-weight:800!important;text-align:center" oninput="glTagDesignerSetElPt(this.value)">'
     + '<button type="button" class="gl-td-pill" id="glTdPtPlusBtn" onclick="glTagDesignerNudgeElPt(0.5)" title="Increase font size by 0.5 pt">+</button>'
-    + '<button type="button" class="gl-td-mini-brand" id="glTdPtAllBtn" onclick="glTagDesignerApplyPtToAll()" title="Apply this exact font size (pt) uniformly to ALL text fields on the label" style="min-height:23px;height:23px;padding:0 6px;font-size:9.8px">→ All</button>'
-    + '<span id="glTdElPtReadout" style="font-size:9.6px;font-weight:800;color:#0f4c32;margin-left:auto;white-space:nowrap">5.0 pt</span>'
+    + '<button type="button" class="gl-td-mini-brand" id="glTdPtAllBtn" onclick="glTagDesignerApplyPtToAll()" title="Apply this exact font size (pt) uniformly to ALL text fields" style="min-height:20px;height:20px;padding:0 5px;font-size:9.3px">→All</button>'
+    + '<span id="glTdElPtReadout" style="font-size:9.2px;font-weight:800;color:#0f4c32;white-space:nowrap">5.0 pt</span>'
+    + '<select id="glTdFreeElSel" onchange="glTagDesignerSelectEl(this.value)" style="flex:1 1 70px;min-width:0;width:0;min-height:20px!important;height:20px!important;padding:0 4px!important;border-radius:4px!important;border:1px solid #cbd5e1!important;font-size:9.6px!important"></select>'
+    + '<button type="button" onclick="glTagDesignerRemoveSelected()" class="gl-td-mini-danger" style="min-height:20px;height:20px;padding:0 5px;font-size:9.3px" title="Remove selected field(s)">🗑</button>'
+    + '<button type="button" onclick="glTagDesignerResetFreePos()" class="gl-td-pill" style="min-height:20px;height:20px;padding:0 5px;font-size:9.3px" title="Reset to Auto layout">↺</button>'
     + '</div>'
-    + '<div id="glTdMultiChips" class="gl-td-pills" style="margin-bottom:4px;gap:3px"></div>'
-    // Strictly Contained Element Row (Select + Remove + Reset — NEVER overflows!)
-    + '<div class="gl-td-flex-row">'
-    + '<select id="glTdFreeElSel" onchange="glTagDesignerSelectEl(this.value)"></select>'
-    + '<button type="button" onclick="glTagDesignerRemoveSelected()" class="gl-td-mini-danger" title="Remove selected field(s)">🗑 Del</button>'
-    + '<button type="button" onclick="glTagDesignerResetFreePos()" class="gl-td-pill" title="Reset to clean Auto layout">↺ Auto</button>'
-    + '</div>'
-    // Single-line Compact X / Y / Size + A- / Slider / A+ / Bold
-    + '<div class="gl-td-xy-row">'
+    + '<div id="glTdMultiChips" class="gl-td-pills" style="margin-bottom:3px;gap:2px"></div>'
+    // Single-line Compact X / Y / Size + A- / Slider / A+ / Bold / Rotate / Arrows
+    + '<div class="gl-td-xy-row" style="margin-bottom:0">'
     + '<label><span>X</span><input id="glTdElXmm" data-gl-qr-attached="1" type="number" step="0.5" min="0" max="100" value="1.5" oninput="glTagDesignerSetElXY(\'x\',this.value)"></label>'
     + '<label><span>Y</span><input id="glTdElYmm" data-gl-qr-attached="1" type="number" step="0.5" min="0" max="100" value="1.0" oninput="glTagDesignerSetElXY(\'y\',this.value)"></label>'
     + '<label><span>%</span><input id="glTdElSizeNum" data-gl-qr-attached="1" type="number" step="5" min="50" max="220" value="100" oninput="glTagDesignerSetElSize(this.value)"></label>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerScaleEl(-10)">A−</button>'
-    + '<input id="glTdElSizeSlider" data-gl-qr-attached="1" type="range" min="50" max="220" step="5" value="100" style="flex:1 1 28px;min-width:24px" oninput="glTagDesignerSetElSize(this.value)">'
+    + '<input id="glTdElSizeSlider" data-gl-qr-attached="1" type="range" min="50" max="220" step="5" value="100" style="flex:1 1 24px;min-width:20px" oninput="glTagDesignerSetElSize(this.value)">'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerScaleEl(10)">A+</button>'
     + '<span id="glTdElSizeVal" style="display:none">100%</span>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerToggleElBold()" title="Bold"><b>B</b></button>'
-    + '<button type="button" id="glTdElRotBtn" class="gl-td-pill" onclick="glTagDesignerRotateEl()" title="Rotate ONLY selected field(s) by 90° (0° → 90° → 180° → 270°)">↻ 0°</button>'
+    + '<button type="button" id="glTdElRotBtn" class="gl-td-pill" onclick="glTagDesignerRotateEl()" title="Rotate ONLY selected field(s) by 90°">↻ 0°</button>'
     + '</div>'
     // Single-line Compact Nudge + Align + Distribute Bar
     + '<div class="gl-td-pills" style="gap:2.5px">'
@@ -1224,39 +1364,33 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerSelectAll()" title="Select All Fields">☑ All</button>'
     + '<button type="button" id="glTdWrapQuickBtn" class="gl-td-pill ' + (d.wrapText ? 'is-on' : '') + '" onclick="glTagDesignerPillToggle(\'wrapText\',this)" title="Toggle Wrap Long Text vs Single Line">' + (d.wrapText ? '↩ Wrap' : '━ 1-Line') + '</button>'
     + '</div>'
-    // Direct 1-Click QR Code Size & Light/Thick Weight Bar (zero horizontal overflow!)
-    + '<div class="gl-td-zoom-row" style="margin-top:4px;background:rgba(15,76,50,.06);border-color:rgba(15,76,50,.28)">'
-    + '<span style="font-size:10px;font-weight:800;color:#0f4c32;white-space:nowrap">▣ QR</span>'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerNudgeQrSize(-10)" title="Decrease ONLY QR code size">−</button>'
-    + '<input id="glTdCodeSzRange" data-gl-qr-attached="1" type="range" min="50" max="180" step="5" value="' + esc(d.codeScale || 100) + '" style="flex:1 1 28px;min-width:24px" oninput="glTagDesignerSetQrSize(this.value)">'
-    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerNudgeQrSize(10)" title="Increase ONLY QR code size">+</button>'
-    + '<button type="button" class="gl-td-pill" id="glTdCodeSzVal" onclick="glTagDesignerSetQrSize(100)" title="Reset QR Size to 100%">' + esc(d.codeScale || 100) + '%</button>'
-    + '</div>'
-    + '<div class="gl-td-zoom-row" style="margin-top:4px;background:rgba(15,76,50,.04);border-color:rgba(15,76,50,.22);gap:3px;flex-wrap:wrap">'
-    + '<span style="font-size:9.8px;font-weight:800;color:#0f4c32;white-space:nowrap">▣ QR Ink</span>'
-    + '<div class="gl-td-pills" data-pill-group="qrThickness" style="gap:2.5px">'
-    + [[-2, 'X-Light'], [-1, 'Light'], [0, 'Std'], [1, 'Bold'], [2, 'Thick']].map(([v, lbl]) =>
-        '<button type="button" class="gl-td-pill ' + (Math.round(Number(d.qrThickness || 0)) === v ? 'is-on' : '') + '" onclick="glTagDesignerSetQrThickness(' + v + ',this)" title="Set QR module lightness / thickness">' + lbl + '</button>'
+    // Compact 2-Row QR + Zoom Strip (Minimal vertical space below preview!)
+    + '<div class="gl-td-zoom-row" style="margin-top:3px;padding:2.5px 5px;background:rgba(15,76,50,.05);border-color:rgba(15,76,50,.22);flex-wrap:wrap;gap:3px">'
+    + '<span style="font-size:9.5px;font-weight:800;color:#0f4c32;white-space:nowrap">▣ QR</span>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerNudgeQrSize(-10)">−</button>'
+    + '<input id="glTdCodeSzRange" data-gl-qr-attached="1" type="range" min="50" max="180" step="5" value="' + esc(d.codeScale || 100) + '" style="flex:1 1 36px;min-width:28px" oninput="glTagDesignerSetQrSize(this.value)">'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerNudgeQrSize(10)">+</button>'
+    + '<button type="button" class="gl-td-pill" id="glTdCodeSzVal" onclick="glTagDesignerSetQrSize(100)" title="Reset QR Size">' + esc(d.codeScale || 100) + '%</button>'
+    + '<span class="gl-td-pills" data-pill-group="qrThickness" style="gap:2px">'
+    + [[-2, 'XLt'], [-1, 'Lt'], [0, 'Std'], [1, 'Bd'], [2, 'Thk']].map(([v, lbl]) =>
+        '<button type="button" class="gl-td-pill ' + (Math.round(Number(d.qrThickness || 0)) === v ? 'is-on' : '') + '" onclick="glTagDesignerSetQrThickness(' + v + ',this)" title="QR Ink">' + lbl + '</button>'
       ).join('')
-    + '</div>'
-    + '</div>'
-    + '<div class="gl-td-zoom-row" style="margin-top:4px;background:rgba(180,138,60,.07);border-color:rgba(180,138,60,.28);gap:3px;flex-wrap:wrap">'
-    + '<span style="font-size:9.8px;font-weight:800;color:#6c5215;white-space:nowrap">▣ QR Style</span>'
-    + '<div class="gl-td-pills" data-pill-group="qrStyle" style="gap:2.5px">'
-    + [['square', '▪ Classic'], ['rounded', '▢ Curved'], ['dots', '● Dots'], ['classy', '❖ Soft Eye']].map(([v, lbl]) =>
-        '<button type="button" class="gl-td-pill ' + ((d.qrStyle || 'square') === v ? 'is-on' : '') + '" onclick="glTagDesignerSetQrStyle(\'' + v + '\',this)" title="Switch QR corner & edge style (Classic Square, Curved Edges, Circular Dots, Soft Eyes)">' + lbl + '</button>'
+    + '</span>'
+    + '<span class="gl-td-pills" data-pill-group="qrStyle" style="gap:2px">'
+    + [['square', '▪'], ['rounded', '▢'], ['dots', '●'], ['classy', '❖']].map(([v, lbl]) =>
+        '<button type="button" class="gl-td-pill ' + ((d.qrStyle || 'square') === v ? 'is-on' : '') + '" onclick="glTagDesignerSetQrStyle(\'' + v + '\',this)" title="QR Style: ' + v + '">' + lbl + '</button>'
       ).join('')
-    + '</div>'
+    + '</span>'
     + '</div>'
     // Single-line Overall Zoom + Sample Tag Switcher
-    + '<div class="gl-td-zoom-row">'
-    + '<span style="font-size:10px;font-weight:800;white-space:nowrap">🔍</span>'
+    + '<div class="gl-td-zoom-row" style="margin-top:3px;padding:2.5px 5px">'
+    + '<span style="font-size:9.5px;font-weight:800;white-space:nowrap">🔍</span>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerNudge(\'contentScale\',-5)">−</button>'
-    + '<input id="glTdZoomSlider" type="range" min="60" max="150" step="5" value="' + esc(d.contentScale || 100) + '" style="flex:1 1 48px;min-width:40px" oninput="glTagDesignerUpdate(\'contentScale\',this.value);document.getElementById(\'glTdZoomVal\').textContent=this.value+\'%\'">'
+    + '<input id="glTdZoomSlider" type="range" min="60" max="150" step="5" value="' + esc(d.contentScale || 100) + '" style="flex:1 1 42px;min-width:34px" oninput="glTagDesignerUpdate(\'contentScale\',this.value);document.getElementById(\'glTdZoomVal\').textContent=this.value+\'%\'">'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerNudge(\'contentScale\',5)">+</button>'
     + '<button type="button" class="gl-td-pill" id="glTdZoomVal" onclick="glTagDesignerSetZoom(100)" title="Reset Zoom to 100%">' + esc(d.contentScale || 100) + '%</button>'
     + (stockTags.length
-        ? '<select onchange="glTagDesignerPickSample(this.value)" title="Preview with real stock tag" style="flex:1 1 82px;min-width:0;width:0;min-height:24px;height:24px;padding:1px 5px;border-radius:6px;border:1px solid var(--line,#d6cfc0);font-size:10px">'
+        ? '<select onchange="glTagDesignerPickSample(this.value)" title="Preview with real stock tag" style="flex:1 1 78px;min-width:0;width:0;min-height:21px;height:21px;padding:0 4px;border-radius:5px;border:1px solid var(--line,#d6cfc0);font-size:9.6px">'
           + stockTags.map((st, idx) => '<option value="' + idx + '" ' + (window._glTagDesignerSample?.tagCode === st.tagCode ? 'selected' : '') + '>' + esc(st.tagCode) + ' · ' + esc(st.product) + '</option>').join('')
           + '</select>'
         : '')
@@ -1286,116 +1420,161 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     ['detailed', 'A4 Detailed'],
     ['modern', 'A4 Modern'],
     ['compact-a5-p', 'A5 Slip'],
+    ['compact-a5-l', 'A5 Wide'],
     ['thermal-80', '80mm POS'],
     ['thermal-58', '58mm Roll']
   ];
   const isEstDoc = (b.docType || 'estimate') === 'estimate';
-  const billBodyHtml = '<div class="gl-td-grid">'
-    + '<div>'
-    + '<div class="gl-td-card"><h4>1. Document Type &amp; Paper Format (Option A Locked for Quotations)</h4>'
-    + '<div class="gl-td-pills" data-bd-group="docType" style="margin-bottom:7px">'
-    + '<button type="button" data-doc="estimate" class="gl-td-pill ' + (isEstDoc ? 'is-on' : '') + '" onclick="glBillDesignerSetDocType(\'estimate\',this)">🧾 Quotation / Estimation (Option A)</button>'
-    + '<button type="button" data-doc="bill" class="gl-td-pill ' + (!isEstDoc ? 'is-on' : '') + '" onclick="glBillDesignerSetDocType(\'bill\',this)">📄 Sales Bill / Invoice</button>'
+  const hasLogo = !!b.logoDataUrl;
+  const hasBanner = !!b.headerBannerDataUrl;
+  const billBodyHtml = '<div class="gl-td-grid is-bill-grid">'
+    + '<div class="gl-bd-left-controls">'
+    + '<div class="gl-td-card"><h4>1. Document Type &amp; Paper Size</h4>'
+    + '<div class="gl-td-pills" data-bd-group="docType" style="margin-bottom:5px">'
+    + '<button type="button" data-doc="estimate" class="gl-td-pill ' + (isEstDoc ? 'is-on' : '') + '" onclick="glBillDesignerSetDocType(\'estimate\',this)">🧾 Quotation (Option A)</button>'
+    + '<button type="button" data-doc="bill" class="gl-td-pill ' + (!isEstDoc ? 'is-on' : '') + '" onclick="glBillDesignerSetDocType(\'bill\',this)">📄 Sales Bill (A4 / A5 / POS)</button>'
     + '</div>'
-    + '<div class="gl-td-pills" data-bd-group="paperFormat" style="margin-bottom:9px">'
+    + '<div class="gl-td-pills" data-bd-group="paperFormat" style="margin-bottom:6px">'
     + billFormats.map(([id, lbl]) => '<button type="button" data-pf="' + id + '" class="gl-td-pill ' + ((b.paperFormat || 'thermal-80') === id ? 'is-on' : '') + '" onclick="glBillDesignerPillPick(\'paperFormat\',\'' + id + '\',this,\'' + esc(lbl) + '\')">' + lbl + '</button>').join('')
     + '</div>'
     + '<div class="gl-td-row">'
-    + '<label class="gl-td-f"><span>Bill Font Family</span><select onchange="glBillDesignerUpdate(\'fontFamily\',this.value)">'
+    + '<label class="gl-td-f"><span>Bill Font</span><select onchange="glBillDesignerUpdate(\'fontFamily\',this.value)">'
     + billFonts.map(([v, lbl]) => '<option value="' + esc(v) + '" ' + (b.fontFamily === v ? 'selected' : '') + '>' + esc(lbl) + '</option>').join('')
     + '</select></label>'
-    + '<label class="gl-td-f"><span>Header Alignment</span><div class="gl-td-pills">'
-    + [['left', '⬅ Left'], ['center', '⬌ Center'], ['right', '➡ Right']].map(([v, lbl]) => '<button type="button" class="gl-td-pill ' + ((b.headerAlign || 'left') === v ? 'is-on' : '') + '" onclick="glBillDesignerPillPick(\'headerAlign\',\'' + v + '\',this)">' + lbl + '</button>').join('')
+    + '<label class="gl-td-f"><span>Header Align</span><div class="gl-td-pills">'
+    + [['left', '⬅ L'], ['center', '⬌ C'], ['right', '➡ R']].map(([v, lbl]) => '<button type="button" class="gl-td-pill ' + ((b.headerAlign || 'left') === v ? 'is-on' : '') + '" onclick="glBillDesignerPillPick(\'headerAlign\',\'' + v + '\',this)">' + lbl + '</button>').join('')
     + '</div></label>'
     + '</div>'
     + '<div class="gl-td-row-3">'
-    + '<label class="gl-td-f"><span>Overall Font (%)</span><div class="gl-td-nudge"><button type="button" onclick="glBillDesignerNudgeScale(\'fontScale\',-5,75,125)">−</button><input id="glBdFontNum" type="number" min="75" max="125" step="5" value="' + esc(b.fontScale || 100) + '" oninput="glBillDesignerUpdate(\'fontScale\',this.value)"><button type="button" onclick="glBillDesignerNudgeScale(\'fontScale\',5,75,125)">+</button></div></label>'
-    + '<label class="gl-td-f"><span>Grand Total (%)</span><div class="gl-td-nudge"><button type="button" onclick="glBillDesignerNudgeScale(\'totalScale\',-5,100,155)">−</button><input id="glBdTotNum" type="number" min="100" max="155" step="5" value="' + esc(b.totalScale || 115) + '" oninput="glBillDesignerUpdate(\'totalScale\',this.value)"><button type="button" onclick="glBillDesignerNudgeScale(\'totalScale\',5,100,155)">+</button></div></label>'
-    + '<label class="gl-td-f"><span>Page Margin (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glBillDesignerNudgeScale(\'pageMarginMm\',-1,0,20)">−</button><input id="glBdMargNum" type="number" min="0" max="20" step="1" value="' + esc(b.pageMarginMm ?? 6) + '" oninput="glBillDesignerUpdate(\'pageMarginMm\',this.value)"><button type="button" onclick="glBillDesignerNudgeScale(\'pageMarginMm\',1,0,20)">+</button></div></label>'
+    + '<label class="gl-td-f"><span>Font (%)</span><div class="gl-td-nudge"><button type="button" onclick="glBillDesignerNudgeScale(\'fontScale\',-5,75,125)">−</button><input id="glBdFontNum" type="number" min="75" max="125" step="5" value="' + esc(b.fontScale || 100) + '" oninput="glBillDesignerUpdate(\'fontScale\',this.value)"><button type="button" onclick="glBillDesignerNudgeScale(\'fontScale\',5,75,125)">+</button></div></label>'
+    + '<label class="gl-td-f"><span>Total (%)</span><div class="gl-td-nudge"><button type="button" onclick="glBillDesignerNudgeScale(\'totalScale\',-5,100,155)">−</button><input id="glBdTotNum" type="number" min="100" max="155" step="5" value="' + esc(b.totalScale || 115) + '" oninput="glBillDesignerUpdate(\'totalScale\',this.value)"><button type="button" onclick="glBillDesignerNudgeScale(\'totalScale\',5,100,155)">+</button></div></label>'
+    + '<label class="gl-td-f"><span>Margin (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glBillDesignerNudgeScale(\'pageMarginMm\',-1,0,20)">−</button><input id="glBdMargNum" type="number" min="0" max="20" step="1" value="' + esc(b.pageMarginMm ?? 6) + '" oninput="glBillDesignerUpdate(\'pageMarginMm\',this.value)"><button type="button" onclick="glBillDesignerNudgeScale(\'pageMarginMm\',1,0,20)">+</button></div></label>'
     + '</div>'
-    + '<div style="margin-bottom:9px;padding:7px 10px;border-radius:9px;background:rgba(15,76,50,.06);border:1px solid var(--line,#ddd4c3)">'
-    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:4px">'
-    + '<b style="font-size:11.5px;color:#0f4c32">🖋 Print Darkness — A4, A5, 80mm &amp; 58mm</b>'
-    + '<b id="glBdDarkLbl" style="font-size:11.2px;color:#0f4c32">' + esc(glDarknessLabel(b.printDarkness ?? 10)) + '</b>'
-    + '</div>'
-    + '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">'
-    + '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeScale(\'printDarkness\',-1,1,15)" style="min-height:26px;padding:2px 8px">−</button>'
-    + '<input id="glBdDarkSlider" type="range" min="1" max="15" step="1" value="' + esc(b.printDarkness ?? 10) + '" style="flex:1;min-width:90px" oninput="glBillDesignerUpdate(\'printDarkness\',this.value)">'
-    + '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeScale(\'printDarkness\',1,1,15)" style="min-height:26px;padding:2px 8px">+</button>'
-    + '<button type="button" class="gl-td-pill" onclick="glBillDesignerUpdate(\'printDarkness\',10)" style="min-height:26px;padding:2px 7px;font-size:10.8px">Std</button>'
-    + '<button type="button" class="gl-td-pill" onclick="glBillDesignerUpdate(\'printDarkness\',14)" style="min-height:26px;padding:2px 7px;font-size:10.8px">Dark</button>'
-    + '</div></div>'
-    + '<div class="gl-td-row">'
-    + '<label class="gl-td-f"><span>Table Lines &amp; Borders</span><select onchange="glBillDesignerUpdate(\'tableStyle\',this.value)">'
-    + [['grid', 'Full Classic Table Grid'], ['horizontal', 'Clean Horizontal Lines Only'], ['bold-rules', 'Bold Top & Bottom Rules'], ['minimal', 'Minimal Borderless']].map(([v, lbl]) => '<option value="' + v + '" ' + ((b.tableStyle || 'grid') === v ? 'selected' : '') + '>' + lbl + '</option>').join('')
-    + '</select></label>'
-    + '<label class="gl-td-f"><span>Multi-Page Break &amp; Overflow</span><select onchange="glBillDesignerUpdate(\'pageBreakMode\',this.value)">'
-    + [['auto-clean', 'Smart Auto Break (Repeat Header · Keep Rows/Totals Intact)'], ['fit-single', 'Compact Fit-to-Page (Tighten Padding to Prevent Spillover)'], ['continuous', 'Continuous Roll Flow (80mm / 58mm Thermal)']].map(([v, lbl]) => '<option value="' + v + '" ' + ((b.pageBreakMode || 'auto-clean') === v ? 'selected' : '') + '>' + lbl + '</option>').join('')
-    + '</select></label>'
+    + '<div class="gl-td-dark-bar">'
+    + '<span style="font-size:10px;font-weight:800;color:#0f4c32;white-space:nowrap">🖋 Ink</span>'
+    + '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeScale(\'printDarkness\',-1,1,15)">−</button>'
+    + '<input id="glBdDarkSlider" type="range" min="1" max="15" step="1" value="' + esc(b.printDarkness ?? 10) + '" style="flex:1;min-width:50px" oninput="glBillDesignerUpdate(\'printDarkness\',this.value)">'
+    + '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeScale(\'printDarkness\',1,1,15)">+</button>'
+    + '<b id="glBdDarkLbl" style="font-size:9.8px;color:#0f4c32;white-space:nowrap">' + esc(glDarknessLabel(b.printDarkness ?? 10)) + '</b>'
     + '</div>'
     + '<div class="gl-td-row">'
-    + '<label class="gl-td-f"><span>Header Accent Color</span><div id="glBdColorSwatches" style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">'
-    + billColors.map(([hex, nm]) => '<button type="button" title="' + nm + '" data-hex="' + hex + '" onclick="glBillDesignerPickColor(\'' + hex + '\',this)" style="width:26px;height:26px;border-radius:50%;border:' + (b.accentColor === hex ? '2.5px solid #d4af37' : '1px solid #cbd5e1') + ';background:' + hex + ';cursor:pointer"></button>').join('')
-    + '<input id="glBdColorPicker" type="color" value="' + esc(b.accentColor || '#0f4c32') + '" style="width:32px;height:28px;padding:1px;border-radius:6px" oninput="glBillDesignerPickColor(this.value)">'
-    + '</div></label>'
-    + '<div style="display:flex;align-items:flex-end;justify-content:flex-end"><button type="button" class="gl-td-pill" onclick="glBillDesignerTestPrint()" style="min-height:33px;padding:4px 12px;font-size:11.6px">🧪 Test Print 1 Sample</button></div>'
+    + '<label class="gl-td-f"><span>Table Borders</span><select onchange="glBillDesignerUpdate(\'tableStyle\',this.value)">'
+    + [['grid', 'Full Table Grid'], ['horizontal', 'Horizontal Lines'], ['bold-rules', 'Bold Top/Bottom'], ['minimal', 'Clean Minimal']].map(([v, lbl]) => '<option value="' + v + '" ' + ((b.tableStyle || 'grid') === v ? 'selected' : '') + '>' + lbl + '</option>').join('')
+    + '</select></label>'
+    + '<label class="gl-td-f"><span>Page Break</span><select onchange="glBillDesignerUpdate(\'pageBreakMode\',this.value)">'
+    + [['auto-clean', 'Auto Repeat Header'], ['fit-single', 'Fit Single Page'], ['continuous', 'Continuous Roll']].map(([v, lbl]) => '<option value="' + v + '" ' + ((b.pageBreakMode || 'auto-clean') === v ? 'selected' : '') + '>' + lbl + '</option>').join('')
+    + '</select></label>'
+    + '</div>'
+    + '<div class="gl-td-inline-bar" style="margin-bottom:5px">'
+    + '<div id="glBdColorSwatches" style="display:flex;gap:4px;align-items:center;flex-wrap:wrap"><span style="font-size:9.8px;font-weight:800;color:var(--muted,#5c6962)">Accent:</span>'
+    + billColors.map(([hex, nm]) => '<button type="button" title="' + nm + '" data-hex="' + hex + '" onclick="glBillDesignerPickColor(\'' + hex + '\',this)" style="width:20px;height:20px;min-height:20px;padding:0;border-radius:50%;border:' + (b.accentColor === hex ? '2.5px solid #d4af37' : '1px solid #cbd5e1') + ';background:' + hex + ';cursor:pointer"></button>').join('')
+    + '<input id="glBdColorPicker" type="color" value="' + esc(b.accentColor || '#0f4c32') + '" style="width:24px;height:22px;padding:0;border-radius:5px" oninput="glBillDesignerPickColor(this.value)">'
+    + '</div>'
     + '</div>'
     + '<div class="gl-td-chk-grid">'
-    + '<label class="gl-td-chk"><input type="checkbox" ' + (b.boldHeaders ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'boldHeaders\',this.checked)"><span>Bold Shop &amp; Titles</span></label>'
-    + '<label class="gl-td-chk"><input type="checkbox" ' + (b.topLine ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'topLine\',this.checked)"><span>Top Accent Line</span></label>'
-    + '<label class="gl-td-chk"><input type="checkbox" ' + (b.bottomLine ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'bottomLine\',this.checked)"><span>Bottom Accent Line</span></label>'
-    + '<label class="gl-td-chk"><input type="checkbox" ' + (b.showSignature ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'showSignature\',this.checked)"><span>Signature Box</span></label>'
-    + '<label class="gl-td-chk"><input type="checkbox" id="glBdWrapChk" ' + (b.wrapText !== false ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'wrapText\',this.checked)"><span>↩ Wrap Long Text</span></label>'
+    + '<label class="gl-td-chk"><input type="checkbox" ' + (b.boldHeaders ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'boldHeaders\',this.checked)"><span>Bold Titles</span></label>'
+    + '<label class="gl-td-chk"><input type="checkbox" ' + (b.topLine ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'topLine\',this.checked)"><span>Top Line</span></label>'
+    + '<label class="gl-td-chk"><input type="checkbox" ' + (b.bottomLine ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'bottomLine\',this.checked)"><span>Bottom Line</span></label>'
+    + '<label class="gl-td-chk"><input type="checkbox" ' + (b.showSignature ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'showSignature\',this.checked)"><span>Signature</span></label>'
+    + '<label class="gl-td-chk"><input type="checkbox" id="glBdWrapChk" ' + (b.wrapText !== false ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'wrapText\',this.checked)"><span>↩ Wrap Text</span></label>'
     + '</div>'
     + '</div>'
-    + '<div class="gl-td-card"><h4>2. Bill Columns, Header &amp; Footer Fields</h4>'
+
+    // CARD 1B: BRAND LOGO UPLOAD + DRAG  &  FULL HEADER ARTWORK UPLOAD + DRAG!
+    + '<div class="gl-td-card" style="border-color:#d4af37;background:linear-gradient(135deg,#fffdf6,#faf7ef)">'
+    + '<h4>2. Logo or Full Ready-Made Header (Upload &amp; Drag on Preview)</h4>'
+    + '<input type="file" id="glBdLogoFile" accept="image/*" hidden onchange="glBillDesignerUploadImage(this,\'logo\')">'
+    + '<input type="file" id="glBdBannerFile" accept="image/*" hidden onchange="glBillDesignerUploadImage(this,\'banner\')">'
+    + '<div style="padding:5px 6px;border-radius:7px;border:1px solid #e2dac8;background:#fff;margin-bottom:5px">'
+    + '<div class="gl-td-inline-bar" style="margin-bottom:4px">'
+    + '<b style="font-size:10.3px;color:#0f4c32">🏷️ Option A · Shop Logo (Draggable)</b>'
+    + '<div class="gl-td-pills">'
+    + '<button type="button" class="gl-td-mini-brand" onclick="document.getElementById(\'glBdLogoFile\')?.click()">📤 ' + (hasLogo ? 'Change Logo' : 'Upload Logo') + '</button>'
+    + (hasLogo ? '<button type="button" class="gl-td-pill" onclick="glBillDesignerResetAssetPos(\'logo\')" title="Reset logo position">↺ Pos</button><button type="button" class="gl-td-mini-danger" onclick="glBillDesignerClearImage(\'logo\')">✕</button>' : '')
+    + '</div></div>'
+    + (hasLogo
+        ? '<div class="gl-td-zoom-row" style="margin-top:2px;padding:2px 5px">'
+          + '<span style="font-size:9.6px;font-weight:800;white-space:nowrap">Logo W:</span>'
+          + '<input id="glBdLogoWSlider" type="range" min="32" max="240" step="4" value="' + esc(b.logoWidthPx || 84) + '" style="flex:1;min-width:45px" oninput="glBillDesignerUpdate(\'logoWidthPx\',this.value);document.getElementById(\'glBdLogoWLbl\').textContent=this.value+\'px\'">'
+          + '<b id="glBdLogoWLbl" style="font-size:9.8px;color:#0f4c32;min-width:34px;text-align:right">' + esc(b.logoWidthPx || 84) + 'px</b>'
+          + '</div>'
+        : '<div style="font-size:9.6px;color:#64748b">Upload PNG/JPG logo and drag it anywhere on the live bill preview →</div>')
+    + '</div>'
+    + '<div style="padding:5px 6px;border-radius:7px;border:1px solid #e2dac8;background:#fff">'
+    + '<div class="gl-td-inline-bar" style="margin-bottom:4px">'
+    + '<b style="font-size:10.3px;color:#92400e">🖼️ Option B · Full Header Banner / Letterhead</b>'
+    + '<div class="gl-td-pills">'
+    + '<button type="button" class="gl-td-mini-brand" style="border-color:#b45309;color:#92400e;background:#fffbeb" onclick="document.getElementById(\'glBdBannerFile\')?.click()">🖼️ ' + (hasBanner ? 'Change Header' : 'Upload Header') + '</button>'
+    + (hasBanner ? '<button type="button" class="gl-td-pill" onclick="glBillDesignerResetAssetPos(\'banner\')" title="Reset header offset">↺ Pos</button><button type="button" class="gl-td-mini-danger" onclick="glBillDesignerClearImage(\'banner\')">✕</button>' : '')
+    + '</div></div>'
+    + (hasBanner
+        ? '<div class="gl-td-zoom-row" style="margin-top:2px;padding:2px 5px">'
+          + '<span style="font-size:9.6px;font-weight:800;white-space:nowrap">H:</span>'
+          + '<input type="range" min="40" max="240" step="5" value="' + esc(b.headerBannerHeightPx || 115) + '" style="flex:1;min-width:36px" oninput="glBillDesignerUpdate(\'headerBannerHeightPx\',this.value);document.getElementById(\'glBdBanHLbl\').textContent=this.value+\'px\'">'
+          + '<b id="glBdBanHLbl" style="font-size:9.6px;color:#0f4c32;min-width:32px">' + esc(b.headerBannerHeightPx || 115) + 'px</b>'
+          + '<span style="font-size:9.6px;font-weight:800;white-space:nowrap">W:</span>'
+          + '<input type="range" min="50" max="100" step="2" value="' + esc(b.headerBannerWidthPct || 100) + '" style="flex:1;min-width:36px" oninput="glBillDesignerUpdate(\'headerBannerWidthPct\',this.value);document.getElementById(\'glBdBanWLbl\').textContent=this.value+\'%\'">'
+          + '<b id="glBdBanWLbl" style="font-size:9.6px;color:#0f4c32;min-width:28px">' + esc(b.headerBannerWidthPct || 100) + '%</b>'
+          + '</div>'
+          + '<label class="gl-td-chk" style="margin-top:4px"><input type="checkbox" ' + (b.hideTextHeaderWithBanner !== false ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'hideTextHeaderWithBanner\',this.checked)"><span>Use Full Header Banner Only (hide text Shop Name &amp; Address)</span></label>'
+        : '<div style="font-size:9.6px;color:#64748b">Have a pre-designed total header image? Upload it here to fill the entire bill top!</div>')
+    + '</div>'
+    + '</div>'
+
+    + '<div class="gl-td-card"><h4>3. Bill Columns, Header Text &amp; Footer</h4>'
     + '<div class="gl-td-chk-grid">'
     + [
         ['showGrossLess', 'Gross / Less Wt'], ['showNetWeight', 'Net Weight'], ['showWastage', 'Wastage (VA)'],
         ['showWastageAmount', 'Wastage Amt'], ['showMaking', 'Making Charge'], ['showRate', 'Metal Rate /g'],
-        ['showHuid', 'HUID Code'], ['showStones', 'Stone Details'], ['showExchange', 'Old Gold Exchange'],
+        ['showHuid', 'HUID Code'], ['showStones', 'Stone Details'], ['showExchange', 'Old Exchange'],
         ['showBankQR', 'Bank & UPI QR'], ['showEstCustomerName', 'Customer Name'], ['showEstCustomerPhone', 'Customer Phone'],
         ['showTerms', 'Footer Terms']
       ].map(([k, lbl]) => '<label class="gl-td-chk"><input type="checkbox" ' + (b[k] ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'' + k + '\',this.checked)"><span>' + lbl + '</span></label>').join('')
     + '</div>'
-    + '<div class="gl-td-row" style="margin-top:8px;margin-bottom:0">'
+    + '<div class="gl-td-row" style="margin-top:6px;margin-bottom:0">'
     + '<label class="gl-td-f"><span>Shop Name</span><input type="text" value="' + esc(b.shopName || '') + '" oninput="glBillDesignerUpdate(\'shopName\',this.value)"></label>'
-    + '<label class="gl-td-f"><span>Header Tagline</span><input type="text" placeholder="e.g. 916 BIS Hallmarked Jewellery" value="' + esc(b.headerText || '') + '" oninput="glBillDesignerUpdate(\'headerText\',this.value)"></label>'
+    + '<label class="gl-td-f"><span>Header Tagline</span><input type="text" placeholder="e.g. 916 BIS Hallmarked" value="' + esc(b.headerText || '') + '" oninput="glBillDesignerUpdate(\'headerText\',this.value)"></label>'
     + '</div>'
-    + '<label class="gl-td-f" style="margin-top:8px"><span>Footer Terms / Declaration</span><input type="text" value="' + esc(b.footerText || '') + '" oninput="glBillDesignerUpdate(\'footerText\',this.value)"></label>'
+    + '<label class="gl-td-f" style="margin-top:5px"><span>Footer Terms / Declaration</span><input type="text" value="' + esc(b.footerText || '') + '" oninput="glBillDesignerUpdate(\'footerText\',this.value)"></label>'
     + '</div>'
     + '</div>'
-    + '<div class="gl-td-sticky">'
-    + '<div class="gl-td-card">'
-    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px">'
-    + '<h4 id="glBdPreviewTitle" style="margin:0">' + (isEstDoc ? 'Live Quotation / Estimation (Option A) Preview' : ('Live ' + esc((billFormats.find(x => x[0] === b.paperFormat) || ['', 'A4'])[1]) + ' Preview')) + '</h4>'
-    + '<span id="glBdDimBadge" style="font-size:10.8px;font-weight:800;padding:2px 7px;border-radius:999px;background:#ecfdf5;border:1px solid #0f4c32;color:#0f4c32">210 × 297 mm</span>'
+    + '<div class="gl-td-sticky gl-bd-live-stage-col">'
+    + '<div class="gl-td-card" style="padding:7px 8px">'
+    + '<div class="gl-td-inline-bar" style="margin-bottom:5px">'
+    + '<h4 id="glBdPreviewTitle" style="margin:0">' + (isEstDoc ? 'Live Quotation (Option A) Preview' : ('Live ' + esc((billFormats.find(x => x[0] === b.paperFormat) || ['', 'A4'])[1]) + ' True-Paper Preview')) + '</h4>'
+    + '<div class="gl-td-pills" style="gap:3px">'
+    + '<span id="glBdDimBadge" style="font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;background:#ecfdf5;border:1px solid #0f4c32;color:#0f4c32">A4 · 210 × 297 mm</span>'
+    + '<button type="button" id="glBdZoomFitBtn" class="gl-td-pill ' + ((b.previewZoomMode || 'fit') !== '100' ? 'is-on' : '') + '" onclick="glBillDesignerSetZoomMode(\'fit\')" title="Scale full A4 / A5 paper sheet cleanly inside preview">📐 Fit Sheet</button>'
+    + '<button type="button" id="glBdZoom100Btn" class="gl-td-pill ' + (b.previewZoomMode === '100' ? 'is-on' : '') + '" onclick="glBillDesignerSetZoomMode(\'100\')" title="Show 100% 1:1 physical A4 / A5 width">🔍 100%</button>'
+    + '<button type="button" id="glBdDragModeBtn" class="gl-td-pill ' + (window._glBdDragBlocks !== false ? 'is-on' : '') + '" onclick="glBillDesignerToggleDragBlocks()" title="Drag Logo, Header & Sections directly on the preview">✋ Drag ON</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glBillDesignerResetAllOffsets()" title="Reset all dragged section offsets">↺ Reset Pos</button>'
     + '</div>'
-    + '<div id="glBdLiveInspector" style="margin-bottom:8px;padding:7px 9px;border-radius:9px;background:#fffdf4;border:1.5px solid #d4af37;font-size:11.3px">'
-    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:5px">'
-    + '<b id="glBdSelSectionLbl" style="color:#0f4c32">👆 Click any text below to see Font &amp; Size (pt)</b>'
-    + '<span id="glBdActiveFontBadge" style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:5px;background:#ecfdf5;color:#0f4c32;white-space:nowrap">Font: Arial</span>'
-    + '<span id="glBdSelSizeInfo" style="font-size:10.6px;font-weight:800;color:#92400e"></span>'
     + '</div>'
-    + '<div id="glBdPtBar" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:5px;padding:4px 7px;border-radius:7px;background:rgba(15,76,50,.07);border:1px solid rgba(15,76,50,.22)">'
-    + '<span style="font-size:10.5px;font-weight:800;color:#0f4c32;white-space:nowrap">🔤 Font (pt):</span>'
-    + '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeSecPt(-0.5)" title="Decrease selected text font size by 0.5 pt">−</button>'
-    + '<input id="glBdSecPtInput" data-gl-qr-attached="1" type="number" min="6" max="36" step="0.5" value="14" style="width:52px;min-height:24px;height:24px;padding:1px 4px;border-radius:6px;border:1.5px solid #0f4c32;font-size:11.2px;font-weight:800;text-align:center" oninput="glBillDesignerSetSecPt(this.value)">'
-    + '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeSecPt(0.5)" title="Increase selected text font size by 0.5 pt">+</button>'
-    + '<button type="button" class="gl-td-pill" onclick="glBillDesignerResetSecPt()" title="Reset selected text back to auto font size">↺ Auto</button>'
-    + '<button type="button" id="glBdWrapPill" class="gl-td-pill ' + (b.wrapText !== false ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'wrapText\',' + (b.wrapText === false ? 'true' : 'false') + ')" title="Wrap long text onto multiple lines or keep strictly 1 line">' + (b.wrapText !== false ? '↩ Wrap' : '━ 1-Line') + '</button>'
-    + '<span id="glBdSecPtReadout" style="font-size:10.2px;font-weight:800;color:#0f4c32;margin-left:auto;white-space:nowrap">14.0 pt</span>'
+    + '<div id="glBdLiveInspector" style="margin-bottom:6px;padding:5px 7px;border-radius:8px;background:#fffdf4;border:1px solid #d4af37;font-size:10.5px">'
+    + '<div class="gl-td-inline-bar" style="margin-bottom:4px">'
+    + '<b id="glBdSelSectionLbl" style="color:#0f4c32;font-size:10.3px">👆 Click or drag Logo / Header / Text below</b>'
+    + '<span id="glBdActiveFontBadge" style="font-size:9.6px;font-weight:800;padding:1px 6px;border-radius:5px;background:#ecfdf5;color:#0f4c32;white-space:nowrap">Font: Arial</span>'
+    + '<span id="glBdSelSizeInfo" style="font-size:9.8px;font-weight:800;color:#92400e"></span>'
     + '</div>'
-    + '<div id="glBdSelControls" class="gl-td-pills"></div>'
+    + '<div id="glBdPtBar" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:3px 5px;border-radius:6px;background:rgba(15,76,50,.06);border:1px solid rgba(15,76,50,.18)">'
+    + '<span style="font-size:9.8px;font-weight:800;color:#0f4c32;white-space:nowrap">🔤 Font (pt):</span>'
+    + '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeSecPt(-0.5)">−</button>'
+    + '<input id="glBdSecPtInput" data-gl-qr-attached="1" type="number" min="6" max="36" step="0.5" value="14" style="width:46px;min-height:21px;height:21px;padding:0 3px;border-radius:5px;border:1px solid #0f4c32;font-size:10.4px;font-weight:800;text-align:center" oninput="glBillDesignerSetSecPt(this.value)">'
+    + '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeSecPt(0.5)">+</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glBillDesignerResetSecPt()">↺ Auto</button>'
+    + '<button type="button" id="glBdWrapPill" class="gl-td-pill ' + (b.wrapText !== false ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'wrapText\',' + (b.wrapText === false ? 'true' : 'false') + ')">' + (b.wrapText !== false ? '↩ Wrap' : '━ 1-Line') + '</button>'
+    + '<span id="glBdSecPtReadout" style="font-size:9.6px;font-weight:800;color:#0f4c32;margin-left:auto;white-space:nowrap">14.0 pt</span>'
     + '</div>'
-    + '<div id="glBillDesignerPreview" class="gl-td-preview-box" style="align-items:stretch;padding:12px"></div>'
-    + '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
-    + '<input id="glBdPresetName" type="text" placeholder="Preset name (e.g. Festival A4 / Counter A5)" style="flex:1;min-height:31px;height:31px;padding:3px 8px;border-radius:7px;border:1px solid var(--line,#d6cfc0);font-size:12px">'
-    + '<button type="button" onclick="glBillDesignerSaveNamed()" style="min-height:31px;padding:3px 9px;font-size:11.5px;font-weight:750;border-radius:7px">💾 Save Preset</button>'
+    + '<div id="glBdSelControls" class="gl-td-pills" style="margin-top:4px"></div>'
+    + '</div>'
+    + '<div id="glBillDesignerPreview" class="gl-td-preview-box gl-bd-paper-stage" style="align-items:center;padding:10px;background:#e5e7eb"></div>'
+    + '<div style="margin-top:6px;display:flex;gap:5px;flex-wrap:wrap;align-items:center">'
+    + '<input id="glBdPresetName" type="text" placeholder="Preset name (e.g. Festival A4 / Counter A5)" style="flex:1;min-height:27px;height:27px;padding:2px 7px;border-radius:6px;border:1px solid var(--line,#d6cfc0);font-size:11px">'
+    + '<button type="button" onclick="glBillDesignerSaveNamed()" style="min-height:27px;height:27px;padding:0 9px;font-size:10.8px;font-weight:750;border-radius:6px">💾 Save Preset</button>'
     + '</div>'
     + (savedBillPresets.length
-        ? '<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">'
-          + savedBillPresets.map(p => '<span style="display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:999px;border:1px solid #0f4c32;background:#ecfdf5;font-size:11px;font-weight:750"><button type="button" style="border:0;background:transparent;font-size:11px;font-weight:750;color:#0f4c32;cursor:pointer" onclick="glLoadNamedTemplatePreset(\'' + esc(p.name).replace(/'/g, "\\'") + '\');glOpenPrintFormatDesigner(\'bill\')">📄 ' + esc(p.name) + '</button></span>').join('')
+        ? '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px">'
+          + savedBillPresets.map(p => '<span style="display:inline-flex;align-items:center;gap:3px;padding:1.5px 6px;border-radius:999px;border:1px solid #0f4c32;background:#ecfdf5;font-size:10.2px;font-weight:750"><button type="button" style="border:0;background:transparent;font-size:10.2px;font-weight:750;color:#0f4c32;cursor:pointer" onclick="glLoadNamedTemplatePreset(\'' + esc(p.name).replace(/'/g, "\\'") + '\');glOpenPrintFormatDesigner(\'bill\')">📄 ' + esc(p.name) + '</button></span>').join('')
           + '</div>'
         : '')
     + '</div>'
@@ -1404,7 +1583,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<div class="gl-td-acts">'
     + '<button type="button" onclick="document.getElementById(\'glTagDesignerModal\')?.remove();window.rgaOpenSetting&&rgaOpenSetting(\'PDF Templates\',\'Print & PDF Templates\')">⚙ Full Print &amp; PDF Settings</button>'
     + '<button type="button" onclick="glBillDesignerTestPrint()">🧪 Test Print 1 Sample</button>'
-    + '<button type="button" class="primary" onclick="glBillDesignerSaveCloud()">☁️ Save A4 / A5 / Thermal Format to Cloud</button>'
+    + '<button type="button" class="primary" onclick="glBillDesignerSaveCloud()">☁️ Save A4 / A5 / POS Format Permanently</button>'
     + '</div>';
 
   return { tab, tagBodyHtml, billBodyHtml };
@@ -1412,86 +1591,89 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
 
 window.glBuildPrintFormatDesignerPageHtml = function () {
   const { tab, tagBodyHtml, billBodyHtml } = window.glBuildPrintFormatDesignerInnerParts();
-  return '<div id="glFormatDesignerPageRoot" data-active-tab="' + tab + '" class="panel" style="padding:0;overflow:hidden;max-width:100%;box-sizing:border-box">'
+  return '<div id="glFormatDesignerPageRoot" data-active-tab="' + tab + '" class="panel" style="padding:0;overflow:hidden;max-width:100%;box-sizing:border-box;--paper:#f7f5ef;--white:#ffffff;--erp-soft:#f1ede2;--ink:#13251c;--muted:#5c6962;--line:#d8d0c0;--green:#0f4c32;--erp-accent:#0f4c32;background:#ffffff;color:#13251c">'
     + '<style>'
-    + '#glFormatDesignerPageRoot,#glFormatDesignerPageRoot *{box-sizing:border-box}'
-    + '.gl-td-top-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:7px 10px;background:var(--paper,#f6f2e8);border-bottom:1px solid var(--line,#ddd4c3);border-radius:12px 12px 0 0;position:sticky;top:0;z-index:20}'
+    + '#glFormatDesignerPageRoot,#glFormatDesignerPageRoot *:not(.gl-pdf):not(.gl-pdf *):not(.gl-est-optA-paper *){box-sizing:border-box;font-family:Inter,"Segoe UI",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision}'
+    + '#glFormatDesignerPageRoot{font-size:11px;line-height:1.24}'
+    + '.gl-td-top-bar{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;padding:5px 8px;background:#f6f2e8;border-bottom:1px solid #ddd4c3;border-radius:11px 11px 0 0;position:sticky;top:0;z-index:20}'
     + 'html[data-theme="dark"] .gl-td-top-bar{background:#121c17;border-color:#2b3b33}'
-    + '.gl-td-tabs{display:flex;gap:5px;flex-wrap:wrap}'
-    + '.gl-td-tab{min-height:30px;height:30px;padding:0 10px;border-radius:8px;border:1.5px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap}'
-    + '.gl-td-tab.is-on{background:linear-gradient(135deg,#0f3d28,#196846);color:#fff;border-color:#d4af37;box-shadow:0 2px 8px rgba(15,61,40,.22)}'
+    + '.gl-td-tabs{display:flex;gap:4px;flex-wrap:wrap}'
+    + '.gl-td-tab{min-height:27px;height:27px;padding:0 9px;border-radius:7px;border:1.5px solid #d6cfc0;background:#fff;color:#13251c;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap}'
+    + '.gl-td-tab.is-on{background:linear-gradient(135deg,#0f3d28,#196846);color:#fff;border-color:#d4af37;box-shadow:0 2px 6px rgba(15,61,40,.2)}'
     + 'html[data-theme="dark"] .gl-td-tab{background:#19251f;color:#e5f0ea;border-color:#33443b}'
-    + '#glTdScrollBody{padding:9px 10px;overflow:hidden;max-width:100%}'
-    + '.gl-td-grid{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);gap:10px;align-items:start;max-width:100%}'
+    + '#glTdScrollBody{padding:6px 8px;overflow:hidden;max-width:100%}'
+    + '.gl-td-grid{display:grid;grid-template-columns:minmax(0,.98fr) minmax(0,1.02fr);gap:8px;align-items:start;max-width:100%}'
+    + '.gl-td-grid.is-bill-grid{grid-template-columns:minmax(270px,330px) minmax(0,1fr);gap:9px}'
     + '.gl-td-grid > *{min-width:0;max-width:100%}'
-    + '@media(max-width:760px){.gl-td-grid{display:flex;flex-direction:column-reverse;gap:8px}.gl-td-sticky{position:sticky!important;top:46px!important;z-index:15}}'
-    + '.gl-td-sticky{position:sticky;top:52px;min-width:0;max-width:100%}'
-    + '.gl-td-subtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:7px}'
-    + '.gl-td-subtab{min-height:27px;height:27px;padding:0 3px;border-radius:7px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:10.1px;font-weight:800;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '@media(max-width:680px){.gl-td-grid,.gl-td-grid.is-bill-grid{display:flex;flex-direction:column-reverse;gap:6px}.gl-td-sticky{position:static!important}}'
+    + '.gl-td-sticky{position:sticky;top:44px;min-width:0;max-width:100%}'
+    + '.gl-td-subtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin-bottom:5px}'
+    + '.gl-td-subtab{min-height:24px;height:24px;padding:0 3px;border-radius:6px;border:1px solid #d6cfc0;background:#fff;color:#13251c;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.gl-td-subtab.is-on{background:#0f4c32;color:#fff!important;border-color:#0f4c32}'
     + 'html[data-theme="dark"] .gl-td-subtab{background:#131f19;color:#dce8e0;border-color:#2f4038}'
     + 'html[data-theme="dark"] .gl-td-subtab.is-on{background:#10b981;color:#052e16!important;border-color:#10b981}'
-    + '.gl-td-card{padding:8px 9px;border-radius:10px;border:1px solid var(--line,#ddd4c3);background:var(--paper,#faf8f3);margin-bottom:8px;max-width:100%;overflow:hidden}'
+    + '.gl-td-card{padding:6px 8px;border-radius:8px;border:1px solid #ddd4c3;background:#faf8f3;margin-bottom:6px;max-width:100%;overflow:hidden}'
     + 'html[data-theme="dark"] .gl-td-card{background:#141e19;border-color:#2d3d35}'
-    + '.gl-td-card h4{margin:0 0 6px;font-size:11.5px;font-weight:800;color:#0f4c32;letter-spacing:.15px}'
+    + '.gl-td-card h4{margin:0 0 4px;font-size:11px;font-weight:800;color:#0f4c32;letter-spacing:.1px}'
     + 'html[data-theme="dark"] .gl-td-card h4{color:#86efac}'
-    + '.gl-td-inline-bar{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;min-width:0;max-width:100%}'
-    + '.gl-td-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:6px;align-items:end}'
-    + '.gl-td-row-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:6px;align-items:end}'
-    + '@media(max-width:520px){.gl-td-row,.gl-td-row-3{grid-template-columns:1fr 1fr}}'
-    + '.gl-td-f{display:flex;flex-direction:column;gap:2px;font-size:10px;font-weight:750;color:var(--muted,#5c6962);min-width:0;max-width:100%}'
-    + '.gl-td-f > span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}'
-    + '.gl-td-f input:not([type="range"]):not([type="color"]),.gl-td-f select{min-height:27px;height:27px;padding:2px 6px;border-radius:7px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:11px;width:100%;min-width:0;max-width:100%;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}'
+    + '.gl-td-inline-bar{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;min-width:0;max-width:100%}'
+    + '.gl-td-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-bottom:4px;align-items:end}'
+    + '.gl-td-row-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:4px;align-items:end}'
+    + '@media(max-width:500px){.gl-td-row,.gl-td-row-3{grid-template-columns:1fr 1fr}}'
+    + '.gl-td-f{display:flex;flex-direction:column;gap:1.5px;font-size:9.6px;font-weight:750;color:#5c6962;min-width:0;max-width:100%}'
+    + '.gl-td-f > span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.15}'
+    + '.gl-td-f input:not([type="range"]):not([type="color"]),.gl-td-f select{min-height:24px;height:24px;padding:1px 5px;border-radius:6px;border:1px solid #d6cfc0;background:#fff;color:#13251c;font-size:10.6px;width:100%;min-width:0;max-width:100%;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}'
     + 'html[data-theme="dark"] .gl-td-f input:not([type="range"]):not([type="color"]),html[data-theme="dark"] .gl-td-f select{background:#0f1814;color:#eef5f0;border-color:#34463d}'
-    + '.gl-td-nudge{display:flex;gap:1.5px;align-items:center;min-width:0;max-width:100%}.gl-td-nudge button{min-height:27px;height:27px;width:18px;padding:0;border-radius:6px;font-weight:800;font-size:11px;flex:0 0 18px}.gl-td-nudge input{flex:1 1 0;min-width:24px;width:0;text-align:center;padding:1px 2px!important;font-variant-numeric:tabular-nums}.gl-td-nudge input[type="number"]::-webkit-outer-spin-button,.gl-td-nudge input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}.gl-td-nudge input[type="number"]{-moz-appearance:textfield}'
-    + '.gl-td-pills{display:flex;flex-wrap:wrap;gap:3.5px;min-width:0;max-width:100%}'
-    + '.gl-td-pill{min-height:24px;height:24px;padding:0 6.5px;border-radius:6px;border:1px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:10.2px;font-weight:750;cursor:pointer;white-space:nowrap;line-height:1;display:inline-flex;align-items:center;justify-content:center;gap:2px}'
+    + '.gl-td-nudge{display:flex;gap:1px;align-items:center;min-width:0;max-width:100%}.gl-td-nudge button{min-height:24px;height:24px;width:17px;padding:0;border-radius:5px;font-weight:800;font-size:10.5px;flex:0 0 17px;border:1px solid #d6cfc0;background:#fff;color:#13251c;cursor:pointer}.gl-td-nudge input{flex:1 1 0;min-width:22px;width:0;text-align:center;padding:1px 2px!important;font-variant-numeric:tabular-nums}.gl-td-nudge input[type="number"]::-webkit-outer-spin-button,.gl-td-nudge input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}.gl-td-nudge input[type="number"]{-moz-appearance:textfield}'
+    + '.gl-td-pills{display:flex;flex-wrap:wrap;gap:2.5px;min-width:0;max-width:100%}'
+    + '.gl-td-pill{min-height:21px;height:21px;padding:0 5.5px;border-radius:5px;border:1px solid #d6cfc0;background:#fff;color:#13251c;font-size:9.8px;font-weight:750;cursor:pointer;white-space:nowrap;line-height:1;display:inline-flex;align-items:center;justify-content:center;gap:2px}'
     + '.gl-td-pill:active{transform:scale(.96)}'
     + '.gl-td-pill.is-on{background:#0f4c32;color:#fff!important;border-color:#0f4c32}'
     + '.gl-td-pill.is-multi{background:#fef3c7;color:#92400e!important;border-color:#d97706}'
     + 'html[data-theme="dark"] .gl-td-pill{background:#101a15;color:#dce8e0;border-color:#34463d}'
     + 'html[data-theme="dark"] .gl-td-pill.is-on{background:#10b981;color:#052e16!important;border-color:#10b981}'
-    + '.gl-td-dark-bar{display:flex;align-items:center;gap:4px;margin-bottom:6px;padding:4px 6px;border-radius:7px;background:rgba(15,76,50,.06);border:1px solid var(--line,#ddd4c3);flex-wrap:wrap}'
-    + '.gl-td-inspector{margin-top:5px;padding:6px 7px;border-radius:8px;background:#fffdf4;border:1.5px solid #d4af37;max-width:100%;overflow:hidden}'
+    + '.gl-td-dark-bar{display:flex;align-items:center;gap:3px;margin-bottom:4px;padding:3px 5px;border-radius:6px;background:rgba(15,76,50,.06);border:1px solid #ddd4c3;flex-wrap:wrap}'
+    + '.gl-td-inspector{margin-top:4px;padding:4px 6px;border-radius:7px;background:#fffdf4;border:1px solid #d4af37;max-width:100%;overflow:hidden}'
     + 'html[data-theme="dark"] .gl-td-inspector{background:#18211b;border-color:#b08b32}'
-    + '.gl-td-flex-row{display:flex;align-items:center;gap:4px;margin-bottom:4px;min-width:0;max-width:100%}'
-    + '.gl-td-flex-row > select{flex:1 1 0!important;min-width:0!important;width:0!important;max-width:100%!important;min-height:26px!important;height:26px!important;padding:1px 6px!important;border-radius:6px!important;border:1px solid #d6cfc0!important;font-size:10.6px!important;overflow:hidden;text-overflow:ellipsis}'
-    + '.gl-td-mini-danger{min-height:26px;height:26px;padding:0 7px;font-size:10.2px;border-radius:6px;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;font-weight:800;cursor:pointer;white-space:nowrap;flex:0 0 auto}'
-    + '.gl-td-mini-brand{min-height:26px;height:26px;padding:0 7px;font-size:10.2px;border-radius:6px;border:1px solid #0f4c32;background:#ecfdf5;color:#0f4c32;font-weight:800;cursor:pointer;white-space:nowrap;flex:0 0 auto}'
-    + '.gl-td-xy-row{display:flex;align-items:center;gap:3px;margin-bottom:4px;min-width:0;max-width:100%;flex-wrap:wrap}'
-    + '.gl-td-xy-row > label{display:inline-flex;align-items:center;gap:2px;font-size:9.6px;font-weight:800;color:var(--muted,#5c6962);flex:0 0 auto;margin:0}'
-    + '.gl-td-xy-row > label > input{width:36px!important;min-height:23px!important;height:23px!important;padding:1px 2px!important;border-radius:5px!important;border:1px solid #d6cfc0!important;font-size:10px!important;text-align:center}'
-    + '.gl-td-zoom-row{display:flex;align-items:center;gap:4px;margin-top:5px;padding:4px 6px;border-radius:7px;background:var(--white,#fff);border:1px solid var(--line,#ddd4c3);min-width:0;max-width:100%}'
+    + '.gl-td-flex-row{display:flex;align-items:center;gap:3px;margin-bottom:3px;min-width:0;max-width:100%}'
+    + '.gl-td-flex-row > select{flex:1 1 0!important;min-width:0!important;width:0!important;max-width:100%!important;min-height:22px!important;height:22px!important;padding:0 5px!important;border-radius:5px!important;border:1px solid #d6cfc0!important;font-size:10px!important;overflow:hidden;text-overflow:ellipsis}'
+    + '.gl-td-mini-danger{min-height:22px;height:22px;padding:0 6px;font-size:9.8px;border-radius:5px;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;font-weight:800;cursor:pointer;white-space:nowrap;flex:0 0 auto}'
+    + '.gl-td-mini-brand{min-height:22px;height:22px;padding:0 6px;font-size:9.8px;border-radius:5px;border:1px solid #0f4c32;background:#ecfdf5;color:#0f4c32;font-weight:800;cursor:pointer;white-space:nowrap;flex:0 0 auto}'
+    + '.gl-td-xy-row{display:flex;align-items:center;gap:2.5px;margin-bottom:3px;min-width:0;max-width:100%;flex-wrap:wrap}'
+    + '.gl-td-xy-row > label{display:inline-flex;align-items:center;gap:1.5px;font-size:9.2px;font-weight:800;color:#5c6962;flex:0 0 auto;margin:0}'
+    + '.gl-td-xy-row > label > input{width:34px!important;min-height:20px!important;height:20px!important;padding:0 2px!important;border-radius:4px!important;border:1px solid #d6cfc0!important;font-size:9.6px!important;text-align:center}'
+    + '.gl-td-zoom-row{display:flex;align-items:center;gap:3px;margin-top:3px;padding:3px 5px;border-radius:6px;background:#fff;border:1px solid #ddd4c3;min-width:0;max-width:100%}'
     + 'html[data-theme="dark"] .gl-td-zoom-row{background:#0f1814;border-color:#2d3d35}'
-    + '.gl-td-chk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:4px}'
-    + '.gl-td-chk{display:flex;align-items:center;gap:5px;padding:4px 6px;border-radius:7px;border:1px solid var(--line,#ddd4c3);background:var(--white,#fff);font-size:10.6px;font-weight:650;cursor:pointer;min-width:0;max-width:100%}'
+    + '.gl-td-chk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:3px}'
+    + '.gl-td-chk{display:flex;align-items:center;gap:4px;padding:3px 5px;border-radius:6px;border:1px solid #ddd4c3;background:#fff;font-size:10px;font-weight:650;cursor:pointer;min-width:0;max-width:100%}'
     + '.gl-td-chk.is-editing{border-color:#d4af37!important;background:#fffbeb!important;box-shadow:0 0 0 1.5px rgba(212,175,55,.28)}'
     + 'html[data-theme="dark"] .gl-td-chk.is-editing{background:#212c1c!important;border-color:#eab308!important}'
-    + '.gl-td-chk input{margin:0;width:13px;height:13px;min-height:13px;padding:0;accent-color:#0f4c32;flex:0 0 auto}'
+    + '.gl-td-chk input{margin:0;width:12px;height:12px;min-height:12px;padding:0;accent-color:#0f4c32;flex:0 0 auto}'
     + 'html[data-theme="dark"] .gl-td-chk{background:#0f1814;border-color:#2d3d35;color:#e6f0ea}'
-    + '.gl-td-preview-box{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px;border-radius:9px;border:1.5px dashed #b88728;background:#f5f2ea;min-height:76px;max-height:280px;text-align:center;overflow:auto}'
+    + '.gl-td-preview-box{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px;border-radius:8px;border:1.5px dashed #b88728;background:#f5f2ea;min-height:68px;max-height:245px;text-align:center;overflow:auto}'
     + 'html[data-theme="dark"] .gl-td-preview-box{background:#101915;border-color:#d4af37}'
     + '#glTagDesignerCanvas{max-width:none;height:auto;background:#fff;border:1.5px solid #1e293b;border-radius:4px;box-shadow:0 3px 10px rgba(0,0,0,.12);image-rendering:auto;user-select:none;-webkit-user-select:none}'
-    + '#glTdEdgeSpaceBar{margin-top:4px;padding:3px 5px;border-radius:7px;background:#f8fafc;border:1px solid #cbd5e1;display:flex;align-items:center;gap:3px;flex-wrap:nowrap;overflow-x:auto;font-size:9.6px;font-weight:800;color:#0f4c32}'
+    + '#glTdEdgeSpaceBar{margin-top:3px;padding:2px 4px;border-radius:6px;background:#f8fafc;border:1px solid #cbd5e1;display:flex;align-items:center;gap:2.5px;flex-wrap:nowrap;overflow-x:auto;font-size:9.3px;font-weight:800;color:#0f4c32}'
     + 'html[data-theme="dark"] #glTdEdgeSpaceBar{background:#0f1814;border-color:#2d3d35;color:#e6f0ea}'
     + '.gl-td-edge-in{display:inline-flex;align-items:center;gap:1px;background:#fff;border:1px solid #cbd5e1;border-radius:4px;padding:1px 2px;margin:0;cursor:text;flex:0 0 auto}'
     + 'html[data-theme="dark"] .gl-td-edge-in{background:#16221c;border-color:#2d3d35}'
-    + '.gl-td-edge-in input{width:27px!important;min-width:27px!important;min-height:18px!important;height:18px!important;border:0!important;background:transparent!important;padding:0!important;font-size:9.8px!important;font-weight:800!important;text-align:center;color:#0f4c32!important}'
+    + '.gl-td-edge-in input{width:26px!important;min-width:26px!important;min-height:17px!important;height:17px!important;border:0!important;background:transparent!important;padding:0!important;font-size:9.4px!important;font-weight:800!important;text-align:center;color:#0f4c32!important}'
     + '.gl-td-edge-in input::-webkit-inner-spin-button,.gl-td-edge-in input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}'
-    + '.gl-td-edge-bal{display:inline-flex;align-items:center;gap:3px;min-height:20px!important;height:20px!important;min-width:0!important;width:auto!important;padding:0 6px!important;border-radius:5px!important;border:1px solid #0f4c32!important;background:#ecfdf5!important;color:#0f4c32!important;font-size:9.6px!important;font-weight:800!important;cursor:pointer;white-space:nowrap;margin-left:auto;flex:0 0 auto}'
+    + '.gl-td-edge-bal{display:inline-flex;align-items:center;gap:2px;min-height:18px!important;height:18px!important;min-width:0!important;width:auto!important;padding:0 5px!important;border-radius:4px!important;border:1px solid #0f4c32!important;background:#ecfdf5!important;color:#0f4c32!important;font-size:9.2px!important;font-weight:800!important;cursor:pointer;white-space:nowrap;margin-left:auto;flex:0 0 auto}'
     + 'html[data-theme="dark"] .gl-td-edge-bal{background:#133726!important;color:#a7f3d0!important}'
     + 'html[data-theme="dark"] .gl-td-edge-in input{color:#a7f3d0!important}'
-    + '#glBillDesignerPreview{max-height:none!important;overflow:visible!important;justify-content:flex-start!important;text-align:left!important}'
+    + '#glBillDesignerPreview{max-height:78dvh!important;min-height:260px;overflow:auto!important;justify-content:flex-start!important;text-align:left!important}'
     + '#glBillDesignerPreview .gl-est-optA-paper .gl-pdf,#glBillDesignerPreview .gl-est-optA-paper .gl-pdf-thermal,#glBillDesignerPreview .gl-est-optA-paper .pdf-thermal-ticket{width:100%!important;max-width:100%!important;margin:0 auto!important;padding:0!important;border:0!important;box-shadow:none!important;background:#fff!important}'
     + '#glBillDesignerPreview .gl-est-optA-paper .thermal-col-lbl,#glBillDesignerPreview .gl-est-optA-paper .thermal-col-val{font-size:10.5px!important;letter-spacing:-0.45px!important}'
     + '#glBillDesignerPreview .gl-est-optA-paper .thermal-col-sub{font-size:9.5px!important}'
     + '#glBillDesignerPreview .gl-est-optA-paper .thermal-item-amt-bottom,#glBillDesignerPreview .gl-est-optA-paper .thermal-row .thermal-right,#glBillDesignerPreview .gl-est-optA-paper .thermal-item-main .thermal-right{font-size:11.8px!important}'
     + '#glBillDesignerPreview .gl-est-optA-paper .thermal-row,#glBillDesignerPreview .gl-est-optA-paper .thermal-item-main,#glBillDesignerPreview .gl-est-optA-paper .thermal-rate-row,#glBillDesignerPreview .gl-est-optA-paper .thermal-rate-row span{font-size:11px!important}'
-    + '#glBillDesignerPreview > div{transition:width .2s cubic-bezier(.22,1,.36,1),font-size .16s ease;max-width:100%!important;box-sizing:border-box!important;overflow:hidden!important}'
-    + '#glBillDesignerPreview table{min-width:0!important;width:100%!important;max-width:100%!important;table-layout:auto!important}'
-    + '#glBillDesignerPreview th,#glBillDesignerPreview td{min-width:0!important;white-space:nowrap!important;padding:2px 3px!important;font-size:inherit!important}'
-    + '.gl-td-acts{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-top:8px;padding-top:8px;border-top:1px solid var(--line,#e2dacb)}'
-    + '.gl-td-acts button{min-height:31px;height:31px;padding:0 11px;font-size:11.2px;font-weight:750;border-radius:8px}'
+    + '#glBillDesignerPreview .gl-bd-sheet-wrap{position:relative;margin:0 auto;flex:0 0 auto}'
+    + '#glBillDesignerPreview .gl-bd-sheet{background:#ffffff;box-shadow:0 8px 28px rgba(15,23,42,.18);border:1px solid #cbd5e1;border-radius:3px;box-sizing:border-box!important;position:relative;user-select:none;-webkit-user-select:none}'
+    + '#glBillDesignerPreview [data-bd-drag],#glBillDesignerPreview [data-bd-drag-sec]{touch-action:none}'
+    + '#glBillDesignerPreview.is-drag-on [data-bd-drag]:hover,#glBillDesignerPreview.is-drag-on [data-bd-drag-sec]:hover{outline:1.5px dashed #d97706;outline-offset:2px;cursor:grab}'
+    + '.gl-td-acts{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;margin-top:6px;padding-top:6px;border-top:1px solid #e2dacb}'
+    + '.gl-td-acts button{min-height:28px;height:28px;padding:0 10px;font-size:10.8px;font-weight:750;border-radius:7px}'
     + 'body.gl-fd-wide-mode #glSetRail{display:none!important}'
     + '</style>'
     + '<div class="gl-td-top-bar">'
@@ -1582,10 +1764,11 @@ window.glTagDesignerPickPrinter = function (val) {
     if (sizeRoutes[sz]?.printerName === name) delete sizeRoutes[sz];
   });
   const normCh = ['usb', 'lan', 'wifi', 'bluetooth'].includes(ch) ? ch : 'bluetooth';
+  const connLabel = normCh === 'bluetooth' ? 'Bluetooth' : normCh === 'lan' ? 'LAN / Ethernet' : normCh === 'wifi' ? 'Wi-Fi' : 'USB';
   sizeRoutes['Tag'] = {
     printerName: name,
     channel: normCh,
-    connectionType: normCh === 'bluetooth' ? 'Bluetooth' : 'USB',
+    connectionType: connLabel,
     port: port || '',
     docs: ['tag']
   };
@@ -3449,9 +3632,9 @@ window.glTagDesignerCommitNamedSave = function (customName) {
     const cur = pdfConfig('retail');
     const list = Array.isArray(cur.savedTagProfiles) ? cur.savedTagProfiles.filter(x => x && x.name !== cleanName) : [];
     list.unshift({ name: cleanName, savedAt: new Date().toISOString(), config: JSON.parse(JSON.stringify(window._glTagDesignerDraft || {})) });
-    db.pdfSettings = Object.assign({}, db.pdfSettings, {
-      retail: Object.assign({}, cur, { savedTagProfiles: list.slice(0, 20), updatedAt: new Date().toISOString() })
-    });
+    const nextR = Object.assign({}, cur, { savedTagProfiles: list.slice(0, 20), updatedAt: new Date().toISOString() });
+    db.pdfSettings = Object.assign({}, db.pdfSettings, { retail: nextR });
+    glWritePdfMirror('retail', nextR);
     save();
   }
   glRerenderPrinterCardInPlace('☁️ Tag Label Setup saved to Cloud' + (cleanName ? (' as "' + cleanName + '"') : '') + ' (' + saved.widthMm + '×' + saved.heightMm + 'mm).');
@@ -3549,60 +3732,102 @@ window.glTagDesignerCalibrate = async function () {
     say(res?.error || 'Connect your Bluetooth label printer in Section 0 first to auto-calibrate its sensor.', { forceModal: true, tone: 'danger', title: 'Sensor Calibration' });
   }
 };
-window.glTagDesignerTestOne = async function () {
-  const draft = window._glTagDesignerDraft || {};
+window.glDispatchTagPrintItems = async function (items, opts = {}) {
   const dp = window.goldleafDirectPrint;
-  const saved = dp?.saveTagLabelConfig?.(draft, true) || draft;
-  window._glTagDesignerDraft = JSON.parse(JSON.stringify(saved));
-  const shop = goldleafContext?.shop_name || 'GOLDLEAF';
-  const devPref = dp?.getDevicePrinterPref?.() || {};
-  const sr = typeof window.glGetEffectiveSizeRoutes === 'function' ? window.glGetEffectiveSizeRoutes() : {};
-  const tagR = sr['Tag'] || null;
-  const btSt = dp?.bluetoothStatus?.() || { connected: false };
-  const rowSamples = window.glTagDesignerBuildRowSamples(false);
+  if (!dp) return { handled: false };
+  const isTestRow = !!opts.isTestRow;
+  // Always read/sync the freshest tag format config (identical between Test 1 Row & Stock Print Selected QR!)
+  const activeCfg = (isTestRow && window._glTagDesignerDraft)
+    ? (dp.saveTagLabelConfig?.(window._glTagDesignerDraft, true) || window._glTagDesignerDraft)
+    : (window._glTagDesignerDraft ? (dp.saveTagLabelConfig?.(window._glTagDesignerDraft, false) || dp.getTagLabelConfig()) : dp.getTagLabelConfig());
+  if (isTestRow && activeCfg) window._glTagDesignerDraft = JSON.parse(JSON.stringify(activeCfg));
 
-  // Use the EXACT same channel priority and print pipeline as Stock & Tagging -> Print Tags (rcPrintTagBatch)!
-  if (saved.lockToPrinter && saved.lockedPrinterName) {
-    const lockCh = String(saved.lockedPrinterChannel || tagR?.channel || 'bluetooth').toLowerCase();
-    const lockName = String(saved.lockedPrinterName);
-    const lockPort = String(saved.lockedPrinterPort || tagR?.port || '');
-    if (['usb', 'lan', 'wifi'].includes(lockCh) && typeof dp?.printTagRowsChannel === 'function') {
-      const res = await dp.printTagRowsChannel([rowSamples], saved, { channel: lockCh, printerName: lockName, allowCloud: true });
-      if (res?.ok) return say && say('✓ 1 Test Row printed via ' + res.mode + ' on "' + (res.printer || lockName) + '"!');
-      return say && say(res?.error || ('Printer "' + lockName + '" did not accept label test row.'), { forceModal: true, tone: 'danger', title: 'Test 1 Row' });
+  const devPref = dp.getDevicePrinterPref?.() || {};
+  const sr = typeof window.glGetEffectiveSizeRoutes === 'function' ? window.glGetEffectiveSizeRoutes() : (devPref.sizeRoutes || {});
+  const tagR = sr['Tag'] || devPref?.sizeRoutes?.Tag || null;
+  const btSt = dp.bluetoothStatus?.() || { connected: false };
+  const groupCfg = (isTestRow || opts.fromSelectedQr)
+    ? Object.assign({}, activeCfg, { copiesPerTag: 1, startColOffset: 0 })
+    : activeCfg;
+  const rows = typeof dp.groupItemsIntoLabelRows === 'function' ? dp.groupItemsIntoLabelRows(items, groupCfg) : [items];
+  const labelTitle = isTestRow ? 'Test 1 Row' : 'Print Tag QR';
+  const countTxt = isTestRow ? '1 Test Row' : (items.length + ' tag(s) (' + rows.length + ' row' + (rows.length > 1 ? 's' : '') + ')');
+
+  // 1. EXCLUSIVE LOCKED PRINTER (Bluetooth, USB, LAN, or Wi-Fi)
+  if (activeCfg.lockToPrinter && activeCfg.lockedPrinterName) {
+    const lockCh = String(activeCfg.lockedPrinterChannel || tagR?.channel || 'bluetooth').toLowerCase();
+    const lockName = String(activeCfg.lockedPrinterName);
+    const lockPort = String(activeCfg.lockedPrinterPort || tagR?.port || '');
+    if (['usb', 'lan', 'wifi'].includes(lockCh) && typeof dp.printTagRowsChannel === 'function') {
+      const res = await dp.printTagRowsChannel(rows, activeCfg, { channel: lockCh, printerName: lockName, allowCloud: true });
+      if (res?.ok) {
+        if (typeof say === 'function') say('✓ ' + countTxt + ' printed via ' + res.mode + ' on "' + (res.printer || lockName) + '"!');
+        return { handled: true, ok: true };
+      }
+      if (typeof say === 'function') say('🔒 Tag printing is locked to "' + lockName + '" (' + lockCh.toUpperCase() + ').\n' + (res?.error || 'Check printer & Goldleaf Print Helper.'), { forceModal: true, tone: 'danger', title: labelTitle });
+      return { handled: true, ok: false };
     }
-    const resBt = await dp?.printTagsBluetooth?.(rowSamples, Object.assign({}, saved, { printerName: lockName, port: lockPort }));
-    if (resBt?.ok) return say && say('✓ 1 Test Row printed on "' + lockName + '" (' + (resBt.protocol || 'BT').toUpperCase() + ')!');
-    return say && say(resBt?.error || 'Could not print test row on locked Bluetooth printer.', { forceModal: true, tone: 'danger', title: 'Test 1 Row' });
+    const resBt = await dp.printTagsBluetooth?.(items, Object.assign({}, activeCfg, { preGroupedRows: rows, printerName: lockName, port: lockPort }));
+    if (resBt?.ok) {
+      if (isTestRow && typeof say === 'function') say('✓ 1 Test Row printed on "' + lockName + '" (' + (resBt.protocol || 'BT').toUpperCase() + ')!');
+      return { handled: true, ok: true };
+    }
+    if (typeof say === 'function') say('🔒 Tag printing is locked to "' + lockName + '" (Bluetooth).\n' + (resBt?.error || 'Connect this printer first.'), { forceModal: true, tone: 'danger', title: labelTitle });
+    return { handled: true, ok: false };
   }
 
-  const useBt = (tagR?.channel === 'bluetooth') || (devPref.channel === 'bluetooth') || (btSt.connected && (!tagR || tagR.channel === 'bluetooth'));
-  if (useBt && typeof dp?.printTagsBluetooth === 'function') {
-    const res = await dp.printTagsBluetooth(rowSamples, Object.assign({}, saved, { printerName: tagR?.printerName || '', port: tagR?.port || '' }));
-    if (res?.ok) return say && say('✓ 1 Test Row printed (' + (res.protocol || 'BT').toUpperCase() + ') on "' + (tagR?.printerName || btSt.name || 'Bluetooth') + '"!');
-    return say && say(res?.error || 'Could not print test row on Bluetooth printer.', { forceModal: true, tone: 'danger', title: 'Test 1 Row' });
+  // 2. EXPLICIT BLUETOOTH OR ACTIVE BLUETOOTH CONNECTION (WebBluetooth BLE, Android BT, or Saved BT)
+  const useBt = (tagR?.channel === 'bluetooth')
+    || (devPref.activeChannel === 'bluetooth' || devPref.channel === 'bluetooth')
+    || ((btSt.connected || !!btSt.savedName) && (!tagR || tagR.channel === 'bluetooth'));
+  if (useBt && typeof dp.printTagsBluetooth === 'function') {
+    const res = await dp.printTagsBluetooth(items, Object.assign({}, activeCfg, { preGroupedRows: rows, printerName: tagR?.printerName || '', port: tagR?.port || '' }));
+    if (res?.ok) {
+      if (isTestRow && typeof say === 'function') say('✓ 1 Test Row printed (' + (res.protocol || 'BT').toUpperCase() + ') on "' + (tagR?.printerName || btSt.name || 'Bluetooth') + '"!');
+      return { handled: true, ok: true };
+    }
+    if (typeof say === 'function') say(res?.error || 'Bluetooth tag print failed. Check your Bluetooth printer connection.', { forceModal: true, tone: 'danger', title: labelTitle });
+    return { handled: true, ok: false };
   }
 
+  // 3. EXPLICIT USB / LAN / WI-FI TAG PRINTER ROUTE
   const routeCh = String(tagR?.channel || '').toLowerCase();
-  if (['usb', 'lan', 'wifi'].includes(routeCh) && typeof dp?.printTagRowsChannel === 'function') {
-    try {
-      const pName = tagR?.printerName || '';
-      const res = await dp.printTagRowsChannel([rowSamples], saved, { channel: routeCh, printerName: pName, allowCloud: true });
-      if (!res?.ok) throw new Error(res?.error || ('Printer "' + pName + '" did not accept label test row.'));
-      if (typeof say === 'function') say('✓ 1 Test Row printed via ' + res.mode + ' on "' + (res.printer || pName) + '"!');
-      return;
-    } catch (e) {
-      if (typeof say === 'function') say(e?.message || 'Tag Printer offline. Check printer & Goldleaf Print Helper.', { forceModal: true, tone: 'danger', title: 'Test 1 Row (' + routeCh.toUpperCase() + ')' });
-      return;
+  if (['usb', 'lan', 'wifi'].includes(routeCh) && typeof dp.printTagRowsChannel === 'function') {
+    const pName = tagR?.printerName || '';
+    const res = await dp.printTagRowsChannel(rows, activeCfg, { channel: routeCh, printerName: pName, allowCloud: true });
+    if (res?.ok) {
+      if (typeof say === 'function') say('✓ ' + countTxt + ' printed via ' + res.mode + ' on "' + (res.printer || pName) + '"!');
+      return { handled: true, ok: true };
+    }
+    if (isTestRow) {
+      if (typeof say === 'function') say(res?.error || 'Tag Printer offline. Check printer & Goldleaf Print Helper.', { forceModal: true, tone: 'danger', title: labelTitle });
+      return { handled: true, ok: false };
     }
   }
 
-  const res = await dp?.testBluetooth?.(saved.widthMm || 50, shop, tagR?.printerName || '', tagR?.port || '', saved, rowSamples);
-  if (res?.ok) {
-    if (typeof say === 'function') say('✓ ' + (res.message || '1 Test Row sent to Bluetooth printer!'));
-  } else if (typeof say === 'function') {
-    say(res?.error || 'Could not print test row. Select or pair your Bluetooth or USB label printer in Section 0 above.', { forceModal: true, tone: 'danger', title: 'Test 1 Row' });
+  // 4. AUTO-PROBE WINDOWS HELPER SYSTEM BLUETOOTH COM / PAIRING (identical to Test 1 Row fallback!)
+  if (typeof dp.printTagsBluetooth === 'function') {
+    const resProbe = await dp.printTagsBluetooth(items, Object.assign({}, activeCfg, { preGroupedRows: rows, printerName: tagR?.printerName || '', port: tagR?.port || '', silentIfNoBt: !isTestRow }));
+    if (resProbe?.ok) {
+      if (isTestRow && typeof say === 'function') say('✓ 1 Test Row printed (' + (resProbe.protocol || 'BT').toUpperCase() + ')!');
+      return { handled: true, ok: true };
+    }
+    if (isTestRow) {
+      if (typeof say === 'function') say(resProbe?.error || 'Select or pair your printer (Bluetooth / USB / LAN / Wi-Fi) in Section 0 above.', { forceModal: true, tone: 'danger', title: 'Test 1 Row' });
+      return { handled: true, ok: false };
+    }
+    if (!resProbe?.noTarget) {
+      if (typeof say === 'function') say(resProbe?.error || 'Bluetooth tag print failed.', { forceModal: true, tone: 'danger', title: labelTitle });
+      return { handled: true, ok: false };
+    }
   }
+
+  return { handled: false };
+};
+
+window.glTagDesignerTestOne = async function () {
+  const rowSamples = window.glTagDesignerBuildRowSamples(false);
+  await window.glDispatchTagPrintItems(rowSamples, { isTestRow: true });
 };
 
 // TAB 2 (A4 / A5 / 80mm / 58mm Bill & Quotation Format Designer) Handlers
@@ -3653,10 +3878,13 @@ window.glBillDesignerPickColor = function (hex, btnEl) {
 };
 window.glBillDesignerUpdate = function (key, val) {
   const b = window._glBillDesignerDraft || {};
-  if (['fontScale', 'totalScale', 'pageMarginMm', 'printDarkness'].includes(key)) b[key] = Number(val) || 0;
+  if (['fontScale', 'totalScale', 'pageMarginMm', 'printDarkness', 'logoWidthPx', 'headerBannerHeightPx', 'headerBannerWidthPct'].includes(key)) b[key] = Number(val) || 0;
   else if (typeof val === 'boolean') b[key] = val;
   else b[key] = String(val || '');
   if (key === 'printDarkness') b.printDarkness = Math.max(1, Math.min(15, Math.round(Number(b.printDarkness) || 10)));
+  if (key === 'logoWidthPx') b.logoWidthPx = Math.max(28, Math.min(280, Math.round(Number(b.logoWidthPx) || 84)));
+  if (key === 'headerBannerHeightPx') b.headerBannerHeightPx = Math.max(36, Math.min(280, Math.round(Number(b.headerBannerHeightPx) || 115)));
+  if (key === 'headerBannerWidthPct') b.headerBannerWidthPct = Math.max(40, Math.min(100, Math.round(Number(b.headerBannerWidthPct) || 100)));
   window._glBillDesignerDraft = b;
   const fIn = document.getElementById('glBdFontNum'); if (fIn && document.activeElement !== fIn) fIn.value = b.fontScale || 100;
   const tIn = document.getElementById('glBdTotNum'); if (tIn && document.activeElement !== tIn) tIn.value = b.totalScale || 115;
@@ -3664,6 +3892,178 @@ window.glBillDesignerUpdate = function (key, val) {
   const dSl = document.getElementById('glBdDarkSlider'); if (dSl && document.activeElement !== dSl) dSl.value = b.printDarkness ?? 10;
   const dLb = document.getElementById('glBdDarkLbl'); if (dLb) dLb.textContent = glDarknessLabel(b.printDarkness ?? 10);
   window.glBillDesignerRenderPreview();
+};
+window._glBdDragBlocks = true;
+window.glBillDesignerSetZoomMode = function (mode) {
+  const b = window._glBillDesignerDraft || {};
+  b.previewZoomMode = mode === '100' ? '100' : 'fit';
+  window._glBillDesignerDraft = b;
+  document.getElementById('glBdZoomFitBtn')?.classList.toggle('is-on', b.previewZoomMode !== '100');
+  document.getElementById('glBdZoom100Btn')?.classList.toggle('is-on', b.previewZoomMode === '100');
+  window.glBillDesignerRenderPreview();
+};
+window.glBillDesignerToggleDragBlocks = function () {
+  window._glBdDragBlocks = window._glBdDragBlocks === false;
+  const btn = document.getElementById('glBdDragModeBtn');
+  if (btn) {
+    btn.classList.toggle('is-on', window._glBdDragBlocks);
+    btn.textContent = window._glBdDragBlocks ? '✋ Drag ON' : '🔒 Drag OFF';
+  }
+  window.glBillDesignerRenderPreview();
+};
+window.glBillDesignerResetAssetPos = function (kind) {
+  const b = window._glBillDesignerDraft || {};
+  if (kind === 'logo') {
+    b.logoFreePos = false;
+    b.logoX = 4;
+    b.logoY = 4;
+  } else {
+    b.bannerX = 0;
+    b.bannerY = 0;
+  }
+  window._glBillDesignerDraft = b;
+  window.glBillDesignerRenderPreview();
+};
+window.glBillDesignerResetAllOffsets = function () {
+  const b = window._glBillDesignerDraft || {};
+  b.sectionOffsets = {};
+  b.logoFreePos = false;
+  b.logoX = 4;
+  b.logoY = 4;
+  b.bannerX = 0;
+  b.bannerY = 0;
+  window._glBillDesignerDraft = b;
+  window.glBillDesignerRenderPreview();
+  if (typeof say === 'function') say('Reset all dragged Logo, Header & Section offsets.');
+};
+window.glBillDesignerClearImage = function (kind) {
+  const b = window._glBillDesignerDraft || {};
+  if (kind === 'logo') {
+    b.logoDataUrl = '';
+    b.logoFreePos = false;
+  } else {
+    b.headerBannerDataUrl = '';
+  }
+  window._glBillDesignerDraft = b;
+  window.glRenderPrintFormatDesignerModal();
+};
+window.glBillDesignerUploadImage = function (inputEl, kind) {
+  const file = inputEl?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const rawUrl = String(reader.result || '');
+    const img = new Image();
+    img.onload = () => {
+      const maxW = kind === 'banner' ? 1200 : 520;
+      const maxH = kind === 'banner' ? 420 : 320;
+      const ratio = Math.min(1, maxW / Math.max(1, img.width), maxH / Math.max(1, img.height));
+      const cw = Math.max(1, Math.round(img.width * ratio));
+      const ch = Math.max(1, Math.round(img.height * ratio));
+      const cnv = document.createElement('canvas');
+      cnv.width = cw;
+      cnv.height = ch;
+      const ctx = cnv.getContext('2d');
+      ctx.clearRect(0, 0, cw, ch);
+      ctx.drawImage(img, 0, 0, cw, ch);
+      const compressed = cnv.toDataURL('image/png');
+      const b = window._glBillDesignerDraft || {};
+      if (kind === 'logo') {
+        b.logoDataUrl = compressed;
+        if (!b.logoWidthPx) b.logoWidthPx = 84;
+      } else {
+        b.headerBannerDataUrl = compressed;
+        if (!b.headerBannerHeightPx) b.headerBannerHeightPx = 115;
+        if (b.hideTextHeaderWithBanner === undefined) b.hideTextHeaderWithBanner = true;
+      }
+      if (b.docType === 'estimate' && !/thermal/i.test(b.paperFormat || '')) b.docType = 'bill';
+      window._glBillDesignerDraft = b;
+      if (typeof say === 'function') {
+        say(kind === 'logo'
+          ? '✓ Logo uploaded! Drag it anywhere on the Live Preview and click Save Bill.'
+          : '✓ Full Header Banner uploaded! Adjust height or drag on Live Preview and click Save Bill.');
+      }
+      window.glRenderPrintFormatDesignerModal();
+    };
+    img.src = rawUrl;
+  };
+  reader.readAsDataURL(file);
+};
+window.glBindBillPreviewDrag = function (box) {
+  if (!box || box._glBdDragBound) return;
+  box._glBdDragBound = true;
+  let st = null;
+  box.addEventListener('pointerdown', (ev) => {
+    if (window._glBdDragBlocks === false) return;
+    if (ev.target?.closest('button,input,select')) return;
+    const assetEl = ev.target?.closest('[data-bd-drag]');
+    const secEl = !assetEl ? ev.target?.closest('[data-bd-drag-sec]') : null;
+    if (!assetEl && !secEl) return;
+    const sheet = box.querySelector('.gl-bd-sheet');
+    if (!sheet) return;
+    const scale = Number(sheet.dataset.scale) || 1;
+    const b = window._glBillDesignerDraft || {};
+    if (assetEl) {
+      const kind = assetEl.dataset.bdDrag;
+      const hdrBox = sheet.querySelector('.gl-bd-header-zone') || sheet;
+      const rect = hdrBox.getBoundingClientRect();
+      const elRect = assetEl.getBoundingClientRect();
+      const initX = kind === 'logo'
+        ? (b.logoFreePos ? (Number(b.logoX) || 0) : Math.max(0, Math.min(90, ((elRect.left - rect.left) / Math.max(1, rect.width)) * 100)))
+        : (Number(b.bannerX) || 0);
+      const initY = kind === 'logo'
+        ? (b.logoFreePos ? (Number(b.logoY) || 0) : Math.round((elRect.top - rect.top) / scale))
+        : (Number(b.bannerY) || 0);
+      st = { mode: 'asset', kind, el: assetEl, hdrW: Math.max(100, rect.width / scale), scale, startClientX: ev.clientX, startClientY: ev.clientY, initX, initY, moved: false };
+    } else if (secEl) {
+      const secKey = secEl.dataset.bdDragSec;
+      const curOff = (b.sectionOffsets && b.sectionOffsets[secKey]) || { x: 0, y: 0 };
+      st = { mode: 'sec', secKey, el: secEl, scale, startClientX: ev.clientX, startClientY: ev.clientY, initX: Number(curOff.x) || 0, initY: Number(curOff.y) || 0, moved: false };
+    }
+    if (st) {
+      st.el.setPointerCapture?.(ev.pointerId);
+      st.el.style.cursor = 'grabbing';
+    }
+  });
+  box.addEventListener('pointermove', (ev) => {
+    if (!st) return;
+    const dx = (ev.clientX - st.startClientX) / st.scale;
+    const dy = (ev.clientY - st.startClientY) / st.scale;
+    if (!st.moved && Math.hypot(dx, dy) < 2.5) return;
+    st.moved = true;
+    const b = window._glBillDesignerDraft || {};
+    if (st.mode === 'asset') {
+      if (st.kind === 'logo') {
+        b.logoFreePos = true;
+        b.logoX = Number(Math.max(0, Math.min(92, st.initX + (dx / st.hdrW) * 100)).toFixed(1));
+        b.logoY = Math.round(Math.max(-16, Math.min(200, st.initY + dy)));
+        st.el.style.position = 'absolute';
+        st.el.style.left = b.logoX + '%';
+        st.el.style.top = b.logoY + 'px';
+        st.el.style.zIndex = '5';
+      } else {
+        b.bannerX = Math.round(Math.max(-160, Math.min(160, st.initX + dx)));
+        b.bannerY = Math.round(Math.max(-30, Math.min(120, st.initY + dy)));
+        st.el.style.transform = 'translate(' + b.bannerX + 'px,' + b.bannerY + 'px)';
+      }
+    } else if (st.mode === 'sec') {
+      b.sectionOffsets = Object.assign({}, b.sectionOffsets || {});
+      const nx = Math.round(Math.max(-180, Math.min(180, st.initX + dx)));
+      const ny = Math.round(Math.max(-120, Math.min(160, st.initY + dy)));
+      b.sectionOffsets[st.secKey] = { x: nx, y: ny };
+      st.el.style.transform = 'translate(' + nx + 'px,' + ny + 'px)';
+    }
+    window._glBillDesignerDraft = b;
+  });
+  const endDrag = () => {
+    if (!st) return;
+    const wasMoved = st.moved;
+    st.el.style.cursor = 'grab';
+    st = null;
+    if (wasMoved) window.glBillDesignerRenderPreview();
+  };
+  box.addEventListener('pointerup', endDrag);
+  box.addEventListener('pointercancel', endDrag);
 };
 window._glBdSelectedSec = 'headerTitle';
 window._GL_BD_SEC_META = {
@@ -3897,7 +4297,17 @@ window.glBillDesignerRenderPreview = function () {
     return;
   }
 
-  const maxW = is58 ? '215px' : (isThermal ? '280px' : (isA5 ? '320px' : '100%'));
+  window.glBindBillPreviewDrag(box);
+  box.classList.toggle('is-drag-on', window._glBdDragBlocks !== false);
+  const isA5Land = !isEstDoc && b.paperFormat === 'compact-a5-l';
+  const isA4Land = !isEstDoc && b.paperFormat === 'detailed';
+  const sheetW = is58 ? 276 : (isThermal ? 364 : (isA5Land ? 760 : (isA5 ? 559 : (isA4Land ? 1020 : 794))));
+  const minSheetH = isThermal ? 0 : (isA5Land ? 520 : (isA5 ? 740 : (isA4Land ? 700 : 980)));
+  const availStageW = Math.max(260, (box.clientWidth || 580) - 24);
+  const fitScale = (b.previewZoomMode === '100')
+    ? 1
+    : Number(Math.min(1, Math.max(0.46, availStageW / sheetW)).toFixed(3));
+  const padPx = Math.max(8, Math.min(48, Math.round((Number(b.pageMarginMm ?? 6) || 6) * 3.4)));
   const accent = b.accentColor || '#0f4c32';
   const sc = (Number(b.fontScale) || 100) / 100;
   const tsc = (Number(b.totalScale) || 115) / 100;
@@ -3931,33 +4341,50 @@ window.glBillDesignerRenderPreview = function () {
   }
   const wrapChk = document.getElementById('glBdWrapChk'); if (wrapChk) wrapChk.checked = wrapOn;
   const cellWrapCss = wrapOn ? 'white-space:normal;word-break:break-word;' : 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
-  const secRing = (k) => sel === k
-    ? 'outline:2px dashed #d97706;outline-offset:1px;background:rgba(254,243,199,.38);cursor:pointer;border-radius:4px;'
-    : 'cursor:pointer;border-radius:4px;';
+  const secOff = (b.sectionOffsets && typeof b.sectionOffsets === 'object') ? b.sectionOffsets : {};
+  const offCss = (k) => {
+    const o = secOff[k];
+    return (o && (Number(o.x) || Number(o.y))) ? ('transform:translate(' + (Number(o.x) || 0) + 'px,' + (Number(o.y) || 0) + 'px);') : '';
+  };
+  const secRing = (k) => (sel === k
+    ? 'outline:2px dashed #d97706;outline-offset:1px;background:rgba(254,243,199,.32);cursor:grab;border-radius:4px;'
+    : 'cursor:pointer;border-radius:4px;') + offCss(k);
   const tdBorder = b.tableStyle === 'horizontal' ? ('border-bottom:' + bdBorderW + ' solid ' + bdBorderCol) : b.tableStyle === 'minimal' ? 'border:0' : b.tableStyle === 'bold-rules' ? ('border-bottom:' + bdBorderW + ' solid ' + (bdDark >= 11 ? '#000' : '#64748b')) : ('border:' + bdBorderW + ' solid ' + bdBorderCol);
   const thBorder = b.tableStyle === 'bold-rules' ? ('border-top:2px solid ' + accent + ';border-bottom:2px solid ' + accent) : (b.tableStyle === 'minimal' ? ('border-bottom:1.5px solid ' + accent) : tdBorder);
-  const cols = ['Item'];
-  if (b.showGrossLess) cols.push('GW/LW');
-  if (b.showNetWeight) cols.push('NW');
-  if (b.showWastage) cols.push('VA');
-  if (b.showMaking) cols.push('MC');
-  if (b.showRate) cols.push('Rate');
-  cols.push('Amt');
-  const vals = ['Gold Ring 916' + (b.showHuid ? ' (AB12CD)' : '')];
-  if (b.showGrossLess) vals.push('4.25/0.15');
-  if (b.showNetWeight) vals.push('4.100g');
-  if (b.showWastage) vals.push('12%');
-  if (b.showMaking) vals.push('₹450');
-  if (b.showRate) vals.push('7,850');
-  vals.push('₹36,800');
+  const cols = ['Description / Item'];
+  if (!isThermal) cols.push('Pcs');
+  if (b.showGrossLess) cols.push('Gross / Less g');
+  if (b.showNetWeight) cols.push('Net Wt g');
+  if (!isThermal) cols.push('Purity');
+  if (b.showRate) cols.push('Rate / g ₹');
+  if (b.showWastage) cols.push('Wastage');
+  if (b.showMaking) cols.push('Making ₹');
+  cols.push('Amount ₹');
+  const row1 = ['Gold Necklace Set 916' + (b.showHuid ? ' · HUID: AB12CD' : '')];
+  if (!isThermal) row1.push('1');
+  if (b.showGrossLess) row1.push('25.450 / 1.250');
+  if (b.showNetWeight) row1.push('24.200 g');
+  if (!isThermal) row1.push('22K (916)');
+  if (b.showRate) row1.push('₹12,100.00');
+  if (b.showWastage) row1.push('12.5%' + (b.showWastageAmount ? ' (₹36,603)' : ''));
+  if (b.showMaking) row1.push('₹18,500.00');
+  row1.push('₹3,47,923.00');
+  const row2 = ['Gold Ring Studded' + (b.showHuid ? ' · HUID: XY98ZW' : '')];
+  if (!isThermal) row2.push('1');
+  if (b.showGrossLess) row2.push('4.250 / 0.150');
+  if (b.showNetWeight) row2.push('4.100 g');
+  if (!isThermal) row2.push('22K (916)');
+  if (b.showRate) row2.push('₹12,100.00');
+  if (b.showWastage) row2.push('10%' + (b.showWastageAmount ? ' (₹4,961)' : ''));
+  if (b.showMaking) row2.push('₹2,400.00');
+  row2.push('₹56,971.00');
 
-  // Update interactive section inspector directly above the live preview (shows exact selected text pt size & direct controls!)
   const lblEl = document.getElementById('glBdSelSectionLbl');
   const infoEl = document.getElementById('glBdSelSizeInfo');
   const ctrlEl = document.getElementById('glBdSelControls');
   if (lblEl && infoEl && ctrlEl) {
-    lblEl.textContent = '✏️ Selected: ' + activeSecMeta.label;
-    infoEl.textContent = dimText + ' · ' + activeSecPt.toFixed(1) + ' pt';
+    lblEl.textContent = '✏️ ' + activeSecMeta.label + ' (Click to size · Drag to move)';
+    infoEl.textContent = dimText + ' · Scale ' + Math.round(fitScale * 100) + '% · ' + activeSecPt.toFixed(1) + ' pt';
     if (sel === 'headerTitle' || sel === 'headerSub' || sel === 'customer') {
       ctrlEl.innerHTML = '<button type="button" class="gl-td-pill ' + (b.headerAlign === 'left' ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'headerAlign\',\'left\')">⬅ L</button>'
         + '<button type="button" class="gl-td-pill ' + (b.headerAlign === 'center' ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'headerAlign\',\'center\')">⬌ C</button>'
@@ -3978,36 +4405,65 @@ window.glBillDesignerRenderPreview = function () {
     }
   }
 
-  box.innerHTML = '<div style="width:' + maxW + ';margin:0 auto;background:#fff;color:' + bdInk + ';-webkit-text-stroke:' + bdStroke + ' ' + bdInk + ';font-weight:' + bdWeight + ';padding:' + Math.max(4, Math.min(24, Math.round((Number(b.pageMarginMm ?? 6) || 6) * 1.6))) + 'px;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.14);font-family:' + esc(b.fontFamily || 'Arial, Helvetica, sans-serif') + ';font-size:' + tdPt.toFixed(1) + 'pt;text-align:left;'
-    + (b.topLine ? ('border-top:3px solid ' + accent + ';') : '')
-    + (b.bottomLine ? ('border-bottom:3px solid ' + accent + ';') : '') + '">'
-    + '<div style="text-align:' + esc(b.headerAlign || 'left') + ';padding:4px 4px 6px;border-bottom:1px solid #e2e8f0;margin-bottom:6px">'
-    + '<div onclick="event.stopPropagation();glBillDesignerSelectSection(\'headerTitle\')" title="Click to inspect & edit Shop Title Font Size (' + hdrPt.toFixed(1) + 'pt)" style="' + secRing('headerTitle') + 'padding:1px 3px;font-size:' + hdrPt.toFixed(1) + 'pt;font-weight:' + (b.boldHeaders ? '900' : '700') + ';color:' + accent + '">' + esc(b.shopName || 'GOLDLEAF JEWELLERY') + '</div>'
-    + '<div onclick="event.stopPropagation();glBillDesignerSelectSection(\'headerSub\')" title="Click to inspect & edit Tagline / Meta Font Size (' + metaPt.toFixed(1) + 'pt)" style="' + secRing('headerSub') + 'padding:1px 3px;margin-top:2px;font-size:' + metaPt.toFixed(1) + 'pt;color:#475569">'
-    + (b.headerText ? '<div>' + esc(b.headerText) + '</div>' : '')
-    + '<div style="color:#64748b">TAX INVOICE / BILL · #INV-1042 · ' + new Date().toLocaleDateString('en-IN') + '</div>'
+  const curProf = pdfConfig('retail');
+  const bannerHtml = b.headerBannerDataUrl
+    ? ('<div data-bd-drag="banner" title="Drag Full Header Banner to adjust position" style="cursor:grab;margin-bottom:6px;text-align:' + esc(b.headerAlign || 'center') + ';transform:translate(' + (Number(b.bannerX) || 0) + 'px,' + (Number(b.bannerY) || 0) + 'px)"><img src="' + b.headerBannerDataUrl + '" alt="Header Banner" style="width:' + (Number(b.headerBannerWidthPct) || 100) + '%;max-height:' + (Number(b.headerBannerHeightPx) || 115) + 'px;object-fit:contain;display:inline-block"></div>')
+    : '';
+  const logoW = Math.max(28, Math.min(280, Number(b.logoWidthPx) || 84));
+  const logoHtml = b.logoDataUrl
+    ? ('<div data-bd-drag="logo" title="Drag Shop Logo anywhere in the header" style="cursor:grab;'
+        + (b.logoFreePos
+            ? ('position:absolute;left:' + (Number(b.logoX) || 4) + '%;top:' + (Number(b.logoY) || 4) + 'px;z-index:5;')
+            : 'display:inline-block;margin-bottom:4px;')
+        + '"><img src="' + b.logoDataUrl + '" alt="Shop Logo" style="width:' + logoW + 'px;height:auto;max-height:150px;object-fit:contain;display:block"></div>')
+    : '';
+  const hideTxtHdr = !!(b.headerBannerDataUrl && b.hideTextHeaderWithBanner !== false);
+  const addrLines = [curProf.address || '124 Bazaar Road, Main Showroom', curProf.phone ? ('Phone: ' + curProf.phone) : 'Phone: +91 98765 43210', curProf.gstNumber ? ('GSTIN: ' + curProf.gstNumber) : 'GSTIN: 33AABCG1234F1Z5', b.headerText || ''].filter(Boolean);
+
+  box.innerHTML = '<div class="gl-bd-sheet-wrap" style="width:' + Math.round(sheetW * fitScale) + 'px">'
+    + '<div class="gl-bd-sheet" data-scale="' + fitScale + '" style="width:' + sheetW + 'px;' + (minSheetH ? ('min-height:' + minSheetH + 'px;') : '') + 'zoom:' + fitScale + ';display:flex;flex-direction:column;justify-content:space-between;background:#ffffff;color:' + bdInk + ';-webkit-text-stroke:' + bdStroke + ' ' + bdInk + ';font-weight:' + bdWeight + ';padding:' + padPx + 'px;font-family:' + esc(b.fontFamily || 'Arial, Helvetica, sans-serif') + ';font-size:' + tdPt.toFixed(1) + 'pt;text-align:left;'
+    + (b.topLine ? ('border-top:4px solid ' + accent + ';') : '')
+    + (b.bottomLine ? ('border-bottom:4px solid ' + accent + ';') : '') + '">'
+    + '<div>'
+    + '<div class="gl-bd-header-zone" style="position:relative;text-align:' + esc(b.headerAlign || 'left') + ';padding:4px 4px 10px;border-bottom:1.5px solid #cbd5e1;margin-bottom:10px;min-height:' + (b.logoDataUrl && b.logoFreePos ? Math.max(70, logoW * 0.75) : 36) + 'px">'
+    + bannerHtml
+    + logoHtml
+    + (hideTxtHdr ? '' : (
+        '<div data-bd-drag-sec="headerTitle" onclick="event.stopPropagation();glBillDesignerSelectSection(\'headerTitle\')" title="Click to size · Drag to move Shop Title (' + hdrPt.toFixed(1) + 'pt)" style="' + secRing('headerTitle') + 'padding:2px 4px;font-size:' + hdrPt.toFixed(1) + 'pt;font-weight:' + (b.boldHeaders ? '900' : '700') + ';color:' + accent + '">' + esc(b.shopName || 'GOLDLEAF JEWELLERY') + '</div>'
+        + '<div data-bd-drag-sec="headerSub" onclick="event.stopPropagation();glBillDesignerSelectSection(\'headerSub\')" title="Click to size · Drag to move Address & Meta (' + metaPt.toFixed(1) + 'pt)" style="' + secRing('headerSub') + 'padding:2px 4px;margin-top:2px;font-size:' + metaPt.toFixed(1) + 'pt;color:#334155;line-height:1.38">'
+        + addrLines.map(ln => '<div>' + esc(ln) + '</div>').join('')
+        + '</div>'
+      ))
     + '</div>'
+    + '<div data-bd-drag-sec="docTitle" style="' + offCss('docTitle') + 'text-align:center;font-weight:800;letter-spacing:0.08em;font-size:' + Math.max(10, hdrPt * 0.78).toFixed(1) + 'pt;color:' + accent + ';padding:4px 0 8px">TAX INVOICE / JEWELLERY SALES BILL</div>'
+    + '<div data-bd-drag-sec="customer" onclick="event.stopPropagation();glBillDesignerSelectSection(\'customer\')" title="Click to size · Drag to move Customer & Invoice Meta (' + custPt.toFixed(1) + 'pt)" style="' + secRing('customer') + 'display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:6px 8px;border:1px solid #e2e8f0;border-radius:6px;background:#fafaf9;font-size:' + custPt.toFixed(1) + 'pt;margin-bottom:12px;color:#1e293b">'
+    + '<div>' + (b.showEstCustomerName ? '<div><b>Customer:</b> Ramesh Kumar</div>' : '') + (b.showEstCustomerPhone ? '<div><b>Mobile:</b> +91 98765 43210 · Chennai</div>' : '') + '</div>'
+    + '<div style="text-align:right"><div><b>Invoice No:</b> INV-2026-1042</div><div><b>Date:</b> ' + new Date().toLocaleDateString('en-IN') + '</div></div>'
     + '</div>'
-    + ((b.showEstCustomerName || b.showEstCustomerPhone) ? '<div onclick="event.stopPropagation();glBillDesignerSelectSection(\'customer\')" title="Click to inspect & edit Customer Font Size (' + custPt.toFixed(1) + 'pt)" style="' + secRing('customer') + 'padding:2px 3px;font-size:' + custPt.toFixed(1) + 'pt;margin-bottom:6px;color:#334155">' + (b.showEstCustomerName ? '<b>Customer:</b> Ramesh Kumar ' : '') + (b.showEstCustomerPhone ? '· 98765 43210' : '') + '</div>' : '')
-    + '<div style="padding:2px;margin-bottom:7px;overflow-x:auto;max-width:100%">'
-    + '<table style="width:100%;table-layout:auto;border-collapse:collapse"><thead onclick="event.stopPropagation();glBillDesignerSelectSection(\'tableHead\')" title="Click to inspect & edit Table Header Font Size (' + thPt.toFixed(1) + 'pt)" style="' + secRing('tableHead') + 'font-size:' + thPt.toFixed(1) + 'pt"><tr>'
-    + cols.map(c => '<th style="padding:2px 3px;text-align:left;' + cellWrapCss + thBorder + ';color:' + accent + ';font-size:' + thPt.toFixed(1) + 'pt">' + c + '</th>').join('')
-    + '</tr></thead><tbody onclick="event.stopPropagation();glBillDesignerSelectSection(\'tableBody\')" title="Click to inspect & edit Table Body Font Size (' + tdPt.toFixed(1) + 'pt)" style="' + secRing('tableBody') + 'font-size:' + tdPt.toFixed(1) + 'pt"><tr>'
-    + vals.map(v => '<td style="padding:3px;' + cellWrapCss + tdBorder + ';font-size:' + tdPt.toFixed(1) + 'pt">' + v + '</td>').join('')
-    + '</tr></tbody></table></div>'
-    + '<div onclick="event.stopPropagation();glBillDesignerSelectSection(\'total\')" title="Click to inspect & edit Grand Total Font Size (' + totPt.toFixed(1) + 'pt)" style="' + secRing('total') + 'padding:2px;margin-bottom:6px">'
-    + (b.showExchange ? '<div style="font-size:' + Math.max(7, tdPt - 0.5).toFixed(1) + 'pt;color:#475569;margin-bottom:4px">Old Gold Exchange Deduction: − ₹12,000</div>' : '')
-    + '<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 7px;border-radius:5px;background:#f8fafc;border:1px solid #e2e8f0">'
-    + '<b style="font-size:' + Math.max(8, totPt - 2.5).toFixed(1) + 'pt">NET PAYABLE</b>'
-    + '<b style="font-size:' + totPt.toFixed(1) + 'pt;color:' + accent + '">' + (b.showExchange ? '₹24,800' : '₹36,800') + '</b>'
+    + '<div style="margin-bottom:14px;max-width:100%">'
+    + '<table style="width:100%;table-layout:auto;border-collapse:collapse"><thead onclick="event.stopPropagation();glBillDesignerSelectSection(\'tableHead\')" title="Click to inspect & edit Table Header Font Size (' + thPt.toFixed(1) + 'pt)" style="' + secRing('tableHead') + 'font-size:' + thPt.toFixed(1) + 'pt;background:rgba(15,76,50,.05)"><tr>'
+    + cols.map((c, ci) => '<th style="padding:6px 6px;text-align:' + (ci === 0 ? 'left' : 'right') + ';' + cellWrapCss + thBorder + ';color:' + accent + ';font-size:' + thPt.toFixed(1) + 'pt">' + c + '</th>').join('')
+    + '</tr></thead><tbody onclick="event.stopPropagation();glBillDesignerSelectSection(\'tableBody\')" title="Click to inspect & edit Table Body Font Size (' + tdPt.toFixed(1) + 'pt)" style="' + secRing('tableBody') + 'font-size:' + tdPt.toFixed(1) + 'pt">'
+    + [row1, row2].map(rw => '<tr>' + rw.map((v, vi) => '<td style="padding:6px 6px;text-align:' + (vi === 0 ? 'left' : 'right') + ';' + cellWrapCss + tdBorder + ';font-size:' + tdPt.toFixed(1) + 'pt">' + v + '</td>').join('') + '</tr>').join('')
+    + '</tbody></table></div>'
+    + '<div data-bd-drag-sec="total" onclick="event.stopPropagation();glBillDesignerSelectSection(\'total\')" title="Click to size · Drag to move Totals (' + totPt.toFixed(1) + 'pt)" style="' + secRing('total') + 'display:flex;justify-content:flex-end;margin-bottom:16px">'
+    + '<div style="width:' + (isThermal ? '100%' : '52%') + ';min-width:220px;border:1px solid #cbd5e1;border-radius:6px;padding:8px 10px;background:#f8fafc">'
+    + '<div style="display:flex;justify-content:space-between;padding:2px 0;font-size:' + tdPt.toFixed(1) + 'pt"><span>Items Taxable Value</span><b>₹4,04,894.00</b></div>'
+    + '<div style="display:flex;justify-content:space-between;padding:2px 0;font-size:' + tdPt.toFixed(1) + 'pt"><span>CGST 1.5% + SGST 1.5%</span><b>₹12,146.82</b></div>'
+    + (b.showExchange ? '<div style="display:flex;justify-content:space-between;padding:2px 0;font-size:' + tdPt.toFixed(1) + 'pt;color:#92400e"><span>Old Gold Exchange (4.000g)</span><b>− ₹42,500.00</b></div>' : '')
+    + '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0 2px;margin-top:4px;border-top:1.5px solid ' + accent + '"><b style="font-size:' + Math.max(9, totPt - 2).toFixed(1) + 'pt">NET PAYABLE</b><b style="font-size:' + totPt.toFixed(1) + 'pt;color:' + accent + '">' + (b.showExchange ? '₹3,74,541.00' : '₹4,17,041.00') + '</b></div>'
     + '</div></div>'
+    + '</div>'
     + ((b.showTerms || b.showBankQR || b.showSignature)
-        ? '<div onclick="event.stopPropagation();glBillDesignerSelectSection(\'footer\')" title="Click to inspect & edit Footer Font Size (' + footPt.toFixed(1) + 'pt)" style="' + secRing('footer') + 'display:flex;justify-content:space-between;align-items:flex-end;gap:8px;padding:4px;font-size:' + footPt.toFixed(1) + 'pt;color:#64748b">'
-          + (b.showTerms ? '<div style="flex:1">' + esc(b.footerText || 'Thank you for your business.') + '</div>' : '<div style="flex:1"></div>')
-          + (b.showBankQR ? '<div style="padding:3px 5px;border:1px solid #94a3b8;border-radius:4px;font-weight:800;color:#111">▣ UPI QR</div>' : '')
-          + (b.showSignature ? '<div style="text-align:right;border-top:1px solid #64748b;padding-top:2px;min-width:68px">Auth. Sign</div>' : '')
+        ? '<div data-bd-drag-sec="footer" onclick="event.stopPropagation();glBillDesignerSelectSection(\'footer\')" title="Click to size · Drag to move Footer & Signatures (' + footPt.toFixed(1) + 'pt)" style="' + secRing('footer') + 'border-top:1px solid #cbd5e1;padding-top:10px;margin-top:auto;font-size:' + footPt.toFixed(1) + 'pt;color:#475569">'
+          + '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap">'
+          + (b.showTerms ? '<div style="flex:1;min-width:160px"><b>Terms &amp; Declaration:</b><br>' + esc(b.footerText || 'BIS 916 Hallmarked Jewellery. Goods once sold will be exchanged as per showroom policy.') + '</div>' : '<div style="flex:1"></div>')
+          + (b.showBankQR ? '<div style="padding:6px 8px;border:1px solid #94a3b8;border-radius:6px;text-align:center;font-weight:800;color:#111">▣ UPI QR<div style="font-size:8pt;font-weight:600">Scan &amp; Pay</div></div>' : '')
           + '</div>'
-        : '') + '</div>';
+          + (b.showSignature ? '<div style="display:flex;justify-content:space-between;margin-top:26px;padding-top:6px"><span style="border-top:1px solid #64748b;padding-top:3px;min-width:130px">Customer Signature</span><span style="border-top:1px solid #64748b;padding-top:3px;min-width:150px;text-align:right">For ' + esc(b.shopName || 'Showroom') + ' (Auth. Sign)</span></div>' : '')
+          + '</div>'
+        : '')
+    + '</div></div>';
 };
 window.glBillDesignerSaveCloud = function () {
   const b = window._glBillDesignerDraft || {};
@@ -4050,6 +4506,19 @@ window.glBillDesignerSaveCloud = function () {
       bottomLine: !!b.bottomLine,
       showSignature: !!b.showSignature,
       wrapText: b.wrapText !== false,
+      logoDataUrl: String(b.logoDataUrl || ''),
+      logoWidthPx: Math.max(28, Math.min(280, Number(b.logoWidthPx) || 84)),
+      logoFreePos: !!b.logoFreePos,
+      logoX: Number(b.logoX) || 0,
+      logoY: Number(b.logoY) || 0,
+      headerBannerDataUrl: String(b.headerBannerDataUrl || ''),
+      headerBannerHeightPx: Math.max(36, Math.min(280, Number(b.headerBannerHeightPx) || 115)),
+      headerBannerWidthPct: Math.max(40, Math.min(100, Number(b.headerBannerWidthPct) || 100)),
+      bannerX: Number(b.bannerX) || 0,
+      bannerY: Number(b.bannerY) || 0,
+      hideTextHeaderWithBanner: b.hideTextHeaderWithBanner !== false,
+      sectionOffsets: (b.sectionOffsets && typeof b.sectionOffsets === 'object') ? b.sectionOffsets : {},
+      previewZoomMode: b.previewZoomMode === '100' ? '100' : 'fit',
       headerPt: Number(b.headerPt) > 0 ? Number(b.headerPt) : undefined,
       metaPt: Number(b.metaPt) > 0 ? Number(b.metaPt) : undefined,
       customerPt: Number(b.customerPt) > 0 ? Number(b.customerPt) : undefined,
@@ -4061,6 +4530,7 @@ window.glBillDesignerSaveCloud = function () {
     updatedAt: new Date().toISOString()
   });
   db.pdfSettings = Object.assign({}, db.pdfSettings, { retail: next });
+  glWritePdfMirror('retail', next);
   save();
   glApplyCustomBillFormatCss();
   if (typeof window.glRecordActivity === 'function') {
@@ -4304,7 +4774,7 @@ window.glSyncedPrintersSummaryHtml = function (cfgArg) {
     + '<div class="gl-sync-pr-head">'
     + '<div><b>🖨 Active Printers (Auto-Synced from Settings → Printer)</b><div style="font-size:11.3px;color:var(--muted,#627068)">Each printer &amp; paper size configured in Settings → Printer automatically updates here.</div></div>'
     + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
-    + '<button type="button" onclick="window.glOpenPrintFormatDesigner&&glOpenPrintFormatDesigner(\'bill\')" style="min-height:32px;padding:4px 11px;font-size:11.8px;font-weight:800;border-radius:8px;border:1.5px solid #b88728;background:#fef9e7;color:#143828">🎨 Open Format Designer (A4 / A5 / Tag)</button>'
+    + ((typeof window.glCanAccessFormatDesigner === 'function' && window.glCanAccessFormatDesigner()) ? '<button type="button" onclick="window.glOpenPrintFormatDesigner&&glOpenPrintFormatDesigner(\'bill\')" style="min-height:32px;padding:4px 11px;font-size:11.8px;font-weight:800;border-radius:8px;border:1.5px solid #b88728;background:#fef9e7;color:#143828">🎨 Open Format Designer (A4 / A5 / Tag)</button>' : '')
     + '<button type="button" onclick="window.rgaOpenSetting&&rgaOpenSetting(\'Printer\',\'Printer\')" style="min-height:32px;padding:4px 11px;font-size:11.8px;font-weight:750;border-radius:8px">⚙ Change in Printer Settings</button>'
     + '</div>'
     + '</div>'
@@ -4373,7 +4843,7 @@ function glRenderOnlinePrintersRows(detectedDetails) {
         ? '<a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33" style="display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 12px;border-radius:8px;background:#0f4c32;color:#fff;font-size:12px;font-weight:800;text-decoration:none">📲 Update Android App (v6) for All Bluetooth Printers</a>'
         : '<button type="button" class="primary" onclick="glScanAndPairBluetooth()" style="min-height:32px;padding:4px 12px;font-size:12px;font-weight:750;border-radius:8px">📶 ' + (hasNativeBt ? 'Scan Nearby Bluetooth Printers' : 'Scan &amp; Pair Bluetooth Printer') + '</button>')
       + (hasNativeBt ? '<button type="button" onclick="window.GoldleafBluetooth&&GoldleafBluetooth.openBluetoothSettings()" style="min-height:32px;padding:4px 10px;font-size:11.8px;font-weight:700;border-radius:8px">⚙ Phone Bluetooth Settings</button>' : '')
-      + '<button type="button" onclick="glOpenTagLabelDesigner()" style="min-height:32px;padding:4px 11px;font-size:12px;font-weight:800;border-radius:8px;border:1.5px solid #b88728;background:#fef9e7;color:#143828">🏷️ Tag Label Designer (Cloud)</button>'
+      + ((typeof window.glCanAccessFormatDesigner === 'function' && window.glCanAccessFormatDesigner()) ? '<button type="button" onclick="glOpenTagLabelDesigner()" style="min-height:32px;padding:4px 11px;font-size:12px;font-weight:800;border-radius:8px;border:1.5px solid #b88728;background:#fef9e7;color:#143828">🏷️ Tag Label Designer (Cloud)</button>' : '')
       + '<label class="gl-bt-tag-sz">⚙️ Protocol:<select onchange="glSetDeviceBtProtocol(this.value)">'
       + '<option value="auto" ' + (btProto === 'auto' ? 'selected' : '') + '>Auto (All Brands)</option>'
       + '<option value="detong" ' + (btProto === 'detong' ? 'selected' : '') + '>DeTong / Seznik LD0801</option>'
@@ -4746,7 +5216,9 @@ window.savePdfSettings=function(event){
   if(!c.shopName)return say('Enter the shop name.');
   if(mode==='retail'&&c.gst.enabled&&(c.gst.rate<=0||c.gst.rate>100))return say('Enter a GST percentage above 0 and up to 100, or switch GST off.');
   if(mode==='retail'&&c.gst.enabled&&!/^[A-Za-z0-9]{15}$/.test(c.gstNumber))return say('Enter your 15-character GSTIN in the PDF header to enable GST.');
-  db.pdfSettings=Object.assign({},db.pdfSettings,{[mode]:Object.assign({},c,{updatedAt:new Date().toISOString()})});
+  const savedNext=Object.assign({},c,{updatedAt:new Date().toISOString()});
+  db.pdfSettings=Object.assign({},db.pdfSettings,{[mode]:savedNext});
+  glWritePdfMirror(mode,savedNext);
   save();render();say((mode==='retail'?'Retail':'Wholesale')+' PDF settings saved (Option A locked for this shop).');
 };
 
@@ -4781,10 +5253,24 @@ function pdfTable(heads,rows){return '<table class="gl-pdf-table"><thead><tr>'+h
 function pdfTotals(rows){return '<table class="pdf-totals"><tbody>'+rows.map(([label,value,highlight])=>'<tr class="'+(highlight?'pdf-highlight':'')+'"><th>'+esc(label)+'</th><td>'+esc(value)+'</td></tr>').join('')+'</tbody></table>';}
 
 function pdfHeader(model,c,isThermal=false){
-  const align=c.alignment==='template'?(isThermal?'center':''):c.alignment;
-  return '<header class="pdf-brand '+align+'">'
-    +'<h1>'+esc(c.shopName)+'</h1>'
-    +[c.address,c.phone?'Phone: '+c.phone:'',model.retail&&c.gstNumber?'GSTIN: '+c.gstNumber:'',c.headerText].filter(Boolean).map(text=>'<p>'+esc(text)+'</p>').join('')
+  const bd=c?.billDesign||{};
+  const align=(bd.headerAlign&&c.alignment==='template')?bd.headerAlign:(c.alignment==='template'?(isThermal?'center':''):c.alignment);
+  const hasBanner=!!bd.headerBannerDataUrl;
+  const hasLogo=!!bd.logoDataUrl;
+  const hideTxt=!!(hasBanner&&bd.hideTextHeaderWithBanner!==false);
+  const logoW=Math.max(28,Math.min(280,Number(bd.logoWidthPx)||84));
+  const bannerHtml=hasBanner
+    ?'<div class="pdf-header-banner" style="margin-bottom:6px;text-align:'+(align||'center')+';transform:translate('+(Number(bd.bannerX)||0)+'px,'+(Number(bd.bannerY)||0)+'px)"><img src="'+bd.headerBannerDataUrl+'" alt="Header" style="width:'+(Number(bd.headerBannerWidthPct)||100)+'%;max-height:'+(Number(bd.headerBannerHeightPx)||115)+'px;object-fit:contain;display:inline-block"></div>'
+    :'';
+  const logoHtml=hasLogo
+    ?'<div class="pdf-brand-logo" style="'+(bd.logoFreePos?('position:absolute;left:'+(Number(bd.logoX)||4)+'%;top:'+(Number(bd.logoY)||4)+'px;z-index:2;'):'display:inline-block;margin-bottom:4px;')+'"><img src="'+bd.logoDataUrl+'" alt="Logo" style="width:'+logoW+'px;height:auto;max-height:150px;object-fit:contain;display:block"></div>'
+    :'';
+  return '<header class="pdf-brand '+align+'" style="position:relative;'+(hasLogo&&bd.logoFreePos?('min-height:'+Math.max(64,Math.round(logoW*0.72))+'px;'):'')+'">'
+    +bannerHtml
+    +logoHtml
+    +(hideTxt?'':('<h1>'+esc(c.shopName)+'</h1><div class="pdf-brand-lines">'
+      +[c.address,c.phone?'Phone: '+c.phone:'',model.retail&&c.gstNumber?'GSTIN: '+c.gstNumber:'',c.headerText].filter(Boolean).map(text=>'<p>'+esc(text)+'</p>').join('')
+      +'</div>'))
     +'</header>'
     +'<div class="pdf-document-title">'+esc(model.title)+'</div>'
     +'<div class="pdf-meta">'
@@ -4884,8 +5370,18 @@ function pdfThermalMarkup(model,c,size='80mm'){
   const hdrGoldRate = n(estGoldItem?.rate || estGoldItem?.ratePerGram) || n(model.goldRate) || liveGold22;
   const hdrSilverRate = n(estSilverItem?.rate || estSilverItem?.ratePerGram) || n(model.silverRate) || liveSilverBoard;
 
+  const bdT = c?.billDesign || {};
+  const thBanner = !isEstThermal && bdT.headerBannerDataUrl
+    ? '<div class="thermal-center" style="margin-bottom:4px"><img src="'+bdT.headerBannerDataUrl+'" alt="Header" style="max-width:100%;max-height:'+(is58?64:84)+'px;object-fit:contain"></div>'
+    : '';
+  const thLogo = !isEstThermal && bdT.logoDataUrl
+    ? '<div class="thermal-center" style="margin-bottom:3px"><img src="'+bdT.logoDataUrl+'" alt="Logo" style="width:'+Math.min(is58?110:150, Math.max(32, Number(bdT.logoWidthPx)||72))+'px;height:auto;max-height:76px;object-fit:contain"></div>'
+    : '';
+  const thHideTxt = !!(thBanner && bdT.hideTextHeaderWithBanner !== false);
   let html = '<div class="pdf-thermal-ticket '+(is58?'pdf-thermal-58':'pdf-thermal-80')+'">'
-    +(isEstThermal ? '' : '<div class="thermal-center thermal-bold thermal-title">'+esc(c.shopName)+'</div>'
+    +thBanner
+    +thLogo
+    +(isEstThermal || thHideTxt ? '' : '<div class="thermal-center thermal-bold thermal-title">'+esc(c.shopName)+'</div>'
       +(c.address ? '<div class="thermal-center thermal-addr">'+esc(c.address)+'</div>' : '')
       +(c.phone ? '<div class="thermal-center">Tel: '+esc(c.phone)+'</div>' : '')
       +(model.retail && c.gstNumber ? '<div class="thermal-center">GSTIN: '+esc(c.gstNumber)+'</div>' : ''))

@@ -867,19 +867,24 @@ function rcQuoteModeBodyMarkup(mode, inStockTags){
       +'</div>';
   }
   if(mode === 'manual'){
+    const sysDef = typeof window.glGetSystemDefaults === 'function' ? window.glGetSystemDefaults() : {};
+    const defMetal = ['Gold','Silver','Platinum'].includes(sysDef.defaultMetal) ? sysDef.defaultMetal : 'Gold';
+    const defPurity = Number(sysDef.defaultPurity) > 0 ? Number(sysDef.defaultPurity) : (defMetal === 'Silver' ? 92.5 : 92);
+    const defWstM = sysDef.defaultWastageMode === 'grams' ? 'grams' : 'percent';
+    const defMcM = ['piece','gram','fixed'].includes(sysDef.defaultMakingMode) ? sysDef.defaultMakingMode : 'piece';
     return '<div id="rcQuoteManualCard" class="rc-v2c-manual-card">'
       +'<div class="rc-v2c-manual-grid">'
-      +'<label><span>Metal</span><select name="mMetal" onchange="rcManualMetalChange(this)"><option value="Gold">Gold</option><option value="Silver">Silver</option><option value="Platinum">Platinum</option></select></label>'
-      +'<label><span>Purity %</span><input name="mPurity" type="number" min="1" max="100" step=".01" value="92" oninput="rcManualPurityChange(this)"></label>'
+      +'<label><span>Metal</span><select name="mMetal" onchange="rcManualMetalChange(this)"><option value="Gold" '+(defMetal==='Gold'?'selected':'')+'>Gold</option><option value="Silver" '+(defMetal==='Silver'?'selected':'')+'>Silver</option><option value="Platinum" '+(defMetal==='Platinum'?'selected':'')+'>Platinum</option></select></label>'
+      +'<label><span>Purity %</span><input name="mPurity" type="number" min="1" max="100" step=".01" value="'+defPurity+'" oninput="rcManualPurityChange(this)"></label>'
       +'<label><span>Product *</span><input name="mProduct" list="rcQuoteProdList" placeholder="Ring, Chain..."></label>'
       +'<label><span>Qty (Pcs)</span><input name="mQty" type="number" min="1" step="1" value="1" placeholder="1"></label>'
       +'<label><span>HUID</span><input name="mHuid" placeholder="Optional"></label>'
       +'<label><span>Gross g</span><input name="mGross" type="number" min="0" step=".001" placeholder="0.000"></label>'
       +'<label><span>Stone g</span><input name="mStoneWt" type="number" min="0" step=".001" value="0"></label>'
       +'<label><span>Stone ₹</span><input name="mStoneAmt" type="number" min="0" step=".01" value="0"></label>'
-      +'<label><span>Wastage</span><div class="rc-v2c-inline-pair"><select name="mWstMode"><option value="percent">%</option><option value="grams">g</option></select><input name="mWst" type="number" min="0" step=".01" value="0"></div></label>'
-      +'<label><span>Making ₹</span><div class="rc-v2c-inline-pair"><select name="mMcMode"><option value="piece">/pc</option><option value="gram">/g</option><option value="fixed">Fix</option></select><input name="mMcRate" type="number" min="0" step=".01" value="0"></div></label>'
-      +'<label><span>Rate ₹/g</span><input name="mRate" type="number" min="0" step=".01" value="'+(rcRateForMetal('Gold',92)).toFixed(2)+'"></label>'
+      +'<label><span>Wastage</span><div class="rc-v2c-inline-pair"><select name="mWstMode"><option value="percent" '+(defWstM==='percent'?'selected':'')+'>%</option><option value="grams" '+(defWstM==='grams'?'selected':'')+'>g</option></select><input name="mWst" type="number" min="0" step=".01" value="0"></div></label>'
+      +'<label><span>Making ₹</span><div class="rc-v2c-inline-pair"><select name="mMcMode"><option value="piece" '+(defMcM==='piece'?'selected':'')+'>/pc</option><option value="gram" '+(defMcM==='gram'?'selected':'')+'>/g</option><option value="fixed" '+(defMcM==='fixed'?'selected':'')+'>Fix</option></select><input name="mMcRate" type="number" min="0" step=".01" value="0"></div></label>'
+      +'<label><span>Rate ₹/g</span><input name="mRate" type="number" min="0" step=".01" value="'+(rcRateForMetal(defMetal,defPurity)).toFixed(2)+'"></label>'
       +'<label><span>VA /g</span><input name="mValAdded" type="number" min="0" step=".01" value="0"></label>'
       +'<div class="rc-v2c-manual-add"><button type="button" class="gl-icon-act primary" data-gl-ico="plus" onclick="rcQuoteAddManualItem()" title="Add Manual Item" aria-label="Add Manual Item">＋</button></div>'
       +'</div>'
@@ -891,6 +896,7 @@ function rcQuoteModeBodyMarkup(mode, inStockTags){
     +'</div>';
 }
 window.rcSetQuoteMode = function(mode){
+  window._glEstModeUserPicked = true;
   if(rcQuoteMode === mode) return;
   rcQuoteMode = mode;
   const form = document.getElementById('rcEstimateForm');
@@ -919,20 +925,21 @@ window.rcSetQuoteMode = function(mode){
 let rcQuoteItemsCache = [];
 
 function rcQuoteItemRow(x={}, i=0){
+  const sysDef = typeof window.glGetSystemDefaults === 'function' ? window.glGetSystemDefaults() : {};
   const products = rcDocs('retail-product'),
         name = String(x.product||''),
         p = products.find(z=>z.id===x.productId)||products.find(z=>z.name===name),
-        metal = x.metalType || p?.metalType || (name.toLowerCase().includes('silver')?'Silver':'Gold'),
+        metal = x.metalType || p?.metalType || (name.toLowerCase().includes('silver')?'Silver':(sysDef.defaultMetal||'Gold')),
         isSilver = metal === 'Silver' || name.toLowerCase().includes('silver'),
-        purity = Number(x.purity || p?.purity || (isSilver?92.5:92)),
+        purity = Number(x.purity || p?.purity || (isSilver?92.5:(Number(sysDef.defaultPurity)||92))),
         rateVal = x.tagCode ? rcRateForMetal(metal, purity, p?.rateType, p?.manualRate) : ((x.rate!==undefined&&x.rate!==null&&x.rate!=='')?n(x.rate):rcRateForMetal(metal, purity, p?.rateType, p?.manualRate)),
         gross = n(x.grossWeight??x.weight??0),
         stoneWt = n(x.stoneWeight??x.lessWeight??0),
         net = n(x.netWeight??Math.max(0, gross - stoneWt)),
-        wstModeRaw = String(x.wastageMode ?? p?.wastageMode ?? 'percent').toLowerCase(),
+        wstModeRaw = String(x.wastageMode ?? p?.wastageMode ?? sysDef.defaultWastageMode ?? 'percent').toLowerCase(),
         wstMode = ['g','gm','gram','grams','weight'].includes(wstModeRaw) ? 'grams' : 'percent',
         wst = n(x.wastage??p?.wastage??0),
-        mcMode = x.makingMode || p?.makingMode || 'piece',
+        mcMode = x.makingMode || p?.makingMode || sysDef.defaultMakingMode || 'piece',
         mcRate = n(x.makingRate??p?.makingRate??0),
         stoneAmt = n(x.stoneAmount??x.stoneCharge??p?.stoneCharge??0),
         valAdded = n(x.valueAdded||0),
@@ -1426,9 +1433,15 @@ function rcQuoteForm(){
       ? ('✎ Editing Item #' + activeOgIdx + ' (' + esc(activeOgTitle) + ') — Update fields & click "Save"')
       : ('🪙 Entering Old Gold Item #' + (rcOldGoldItems.length + 1) + (rcOldGoldItems.length > 0 ? ' (' + rcOldGoldItems.length + ' saved below)' : ''));
 
+  const sysDef = typeof window.glGetSystemDefaults === 'function' ? window.glGetSystemDefaults() : {};
+  if (!q && !window._glEstModeUserPicked && ['tag','manual','multi'].includes(sysDef.defaultEstMode)) {
+    rcQuoteMode = sysDef.defaultEstMode;
+  }
   const quoteGstRaw = typeof pdfConfig === 'function' ? pdfConfig('retail').gst : {enabled:false,rate:3};
   const defaultEstGstOn = quoteGstRaw?.estimateEnabled !== undefined ? !!quoteGstRaw.estimateEnabled : !!quoteGstRaw?.enabled;
   const quoteGstDefaults = { enabled: defaultEstGstOn, rate: n(quoteGstRaw?.rate) || 3 };
+  const quoteRoundMode = q?.roundMode || sysDef.defaultRoundMode || 'none';
+  const defPayMethod = sysDef.defaultPaymentMethod || 'Cash';
   const quoteDiscount = n(q?.discount||0),
         quoteGstOn = q?.gstEnabled !== undefined ? !!q.gstEnabled : !!quoteGstDefaults.enabled,
         quoteGstRate = n(q?.gstRate !== undefined ? q.gstRate : quoteGstDefaults.rate) || 3,
@@ -1440,6 +1453,7 @@ function rcQuoteForm(){
         initBill = rbBillCalc(items, {
           discountValue: quoteDiscount,
           discountMode: 'amount',
+          roundMode: quoteRoundMode,
           gstEnabled: quoteGstOn,
           gstRate: quoteGstRate,
           exchangeAmount: oldGoldCredit,
@@ -1460,9 +1474,9 @@ function rcQuoteForm(){
   if(Array.isArray(q?.collections) && q.collections.length > 0){
     collections = q.collections;
   } else if(n(q?.collectedAmount) > 0){
-    collections = [{ method: q?.collectedMethod || 'Cash', amount: q.collectedAmount, reference: q?.collectedReference || '' }];
+    collections = [{ method: q?.collectedMethod || defPayMethod, amount: q.collectedAmount, reference: q?.collectedReference || '' }];
   } else {
-    collections = [{ method: 'Cash', amount: '', reference: '' }];
+    collections = [{ method: defPayMethod, amount: '', reference: '' }];
   }
 
   const initCust = q?.customerId ? db.customers.find(c => c.id === q.customerId) : null;
@@ -1590,19 +1604,17 @@ function rcQuoteForm(){
     +'<div id="rcEstSplitBar" class="rc-split-bar" title="Drag left or right to resize" aria-label="Resize panels"><i></i><i></i><i></i><i></i><i></i></div>'
     +'<div class="rc-split-right">'
     +'<div class="rc-v2c-shell-card">'
-    +'<div class="rc-acc-head" onclick="rcToggleEstAcc(\'rcAccPay\')"><span><i class="rc-acc-step">Step 3</i>Old Gold, Return, Chit, GST &amp; Discount</span><span id="rcAccPay_caret" class="rc-acc-caret">▾</span></div>'
+    +'<div class="rc-acc-head" onclick="rcToggleEstAcc(\'rcAccPay\')"><span><i class="rc-acc-step">Step 3</i>Old Gold, Return, Chit, Paid &amp; Discount</span><span id="rcAccPay_caret" class="rc-acc-caret">▾</span></div>'
     +'<div id="rcAccPay" class="rc-acc-body rc-v2c-acc-pay rc-pos-strip-container">'
     +'<input type="hidden" name="collectedAmount" id="rcHiddenCollectedAmount" value="'+(q?.collectedAmount||0)+'">'
-    +'<input type="hidden" name="collectedMethod" id="rcHiddenCollectedMethod" value="'+esc(q?.collectedMethod||'Cash')+'">'
+    +'<input type="hidden" name="collectedMethod" id="rcHiddenCollectedMethod" value="'+esc(q?.collectedMethod||defPayMethod)+'">'
     +'<input type="hidden" name="collectedReference" id="rcHiddenCollectedReference" value="'+esc(q?.collectedReference||'')+'">'
 
-    // Clean Single-Row Adjustment Pills Strip matching 2C+ preview
+    // Clean Single-Row Adjustment Pills Strip (GST ON/OFF lives cleanly inside the GST Totals Card below; Default GST lives in Settings -> Defaults)
     +'<div class="rc-pos-pills-bar">'
     +'<button type="button" id="rcPill_oldgold" class="rc-pos-pill '+(hasOldGold?'has-value':'')+'" onclick="rcTogglePosDrawer(\'oldgold\')">'+(oldGoldCredit>0?'🪙 Old ('+rateMoney(oldGoldCredit)+') ▾':'🪙 Old ▾')+'</button>'
     +'<button type="button" class="rc-pos-pill '+(quoteSalesReturnAmt>0?'has-value':'')+'" aria-expanded="false" data-quote-return aria-controls="glSalesReturnPanel" onclick="rbOpenReturnPanel(this)">'+(quoteSalesReturnAmt>0?'↩ Return (−'+rateMoney(quoteSalesReturnAmt)+') ▾':'↩ Return ▾')+'</button>'
     +'<button type="button" id="rcPill_chit" class="rc-pos-pill '+(q?.chitMappingId?'has-value':'')+'" onclick="rcTogglePosDrawer(\'chit\')">'+(q?.chitMappingId?'💎 Chit (−'+rateMoney(initBill.chitAmount||0)+') ▾':'💎 Chit ▾')+'</button>'
-    +'<button type="button" id="rcPill_gst" class="rc-pos-pill rc-gst-pill '+(quoteGstOn?'active':'')+'" onclick="rcToggleQuoteGST()" aria-pressed="'+quoteGstOn+'">GST '+quoteGstRate+'%: <b id="rcGstStateLbl">'+(quoteGstOn?'ON':'OFF')+'</b></button>'
-    +'<button type="button" id="rcPill_gstDefault" class="rc-pos-pill '+(defaultEstGstOn?'active':'')+'" onclick="rcToggleQuoteDefaultGST()" aria-pressed="'+defaultEstGstOn+'" title="Default GST for all new Estimations (manual GST ON/OFF still works per estimate)">⚙ Default GST: <b id="rcGstDefaultLbl">'+(defaultEstGstOn?'ON':'OFF')+'</b></button>'
     +'<button type="button" id="rcPill_advance" class="rc-pos-pill '+((q?.collectedAmount||0)>0?'has-value active':'')+'" onclick="rcTogglePosDrawer(\'advance\')">'+((q?.collectedAmount||0)>0?'💰 Paid ('+rateMoney(q.collectedAmount)+') ▾':'💰 Paid ▾')+'</button>'
     +'<button type="button" id="rcPill_discount" class="rc-pos-pill '+(q?.discount>0?'has-value':'')+'" onclick="rcTogglePosDrawer(\'discount\')">'+(q?.discount>0?'🏷️ Disc ('+rateMoney(q.discount)+') ▾':'🏷️ Disc ▾')+'</button>'
     +'</div>'
@@ -1612,7 +1624,7 @@ function rcQuoteForm(){
     +'<div id="rcPosDrawer_discount" class="rc-adj-card rc-adj-discount-card rc-pos-drawer">'
     +'<div class="rc-v2c-disc-grid">'
     +'<label class="rc-adj-label">Discount ₹<input name="discount" class="rc-adj-input" type="number" min="0" step=".01" placeholder="0.00" value="'+(q?.discount||'')+'" oninput="rcRecalc()"></label>'
-    +'<label class="rc-adj-label">Round off<select name="roundMode" class="rc-adj-input" onchange="rcRecalc()" aria-label="Round payable to whole rupees">'+rcModeOptions([['none','No round off'],['up','Round up'],['down','Round down']],q?.roundMode||'none')+'</select></label>'
+    +'<label class="rc-adj-label">Round off<select name="roundMode" class="rc-adj-input" onchange="rcRecalc()" aria-label="Round payable to whole rupees">'+rcModeOptions([['none','No round off'],['up','Round up'],['down','Round down']],quoteRoundMode)+'</select></label>'
     +'</div>'
     +'<div class="rc-v2c-disc-foot">'
     +'<span>Remaining <b id="rcDiscountRemaining" aria-live="polite">—</b> <button type="button" id="rcUseRemainingDiscount" disabled onclick="rcApplyRemainingDiscount()">Use remaining</button></span>'
@@ -3366,12 +3378,6 @@ function rcRecalc(){
     pDisc.textContent = discount > 0 ? ('🏷️ Disc (' + rateMoney(discount) + ')' + dCaret) : ('🏷️ Disc' + dCaret);
     pDisc.classList.toggle('has-value', discount > 0);
   }
-  const pGST = document.getElementById('rcPill_gst');
-  if(pGST){
-    pGST.innerHTML = 'GST '+(gstRate || 3)+'%: <b id="rcGstStateLbl">'+(gstOn?'ON':'OFF')+'</b>';
-    pGST.classList.toggle('active', gstOn);
-    pGST.setAttribute('aria-pressed', String(gstOn));
-  }
   const pChit = document.getElementById('rcPill_chit');
   if(pChit){
     const chitVal = form.elements.chitMappingId?.value;
@@ -3797,8 +3803,13 @@ window.rcDisplayTagBatch=function(){
   });
 };
 
-window.rcPrintTagBatch=async function(items){
+window.rcPrintTagBatch=async function(items, batchOpts){
   items=items||rcTagReadRows();if(!items||!items.length)return;
+  // 100% Unified Tag Print Pipeline — executes the EXACT same config, row-grouping, protocol & channel priority as Format Designer "Test 1 Row"!
+  if(!batchOpts?.skipUnified && typeof window.glDispatchTagPrintItems==='function'){
+    const unifiedRes = await window.glDispatchTagPrintItems(items, { isTestRow: false, fromSelectedQr: !!batchOpts?.fromSelectedQr });
+    if(unifiedRes && unifiedRes.handled) return;
+  }
   const dp=window.goldleafDirectPrint;
   const devPref=dp?.getDevicePrinterPref?.()||{};
   const tagCfg=dp?.getTagLabelConfig?.()||{widthMm:devPref.tagWidthMm||50,heightMm:devPref.tagHeightMm||25};

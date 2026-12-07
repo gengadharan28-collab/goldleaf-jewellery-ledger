@@ -307,6 +307,7 @@
       + 'html{margin:0!important;padding:0!important;width:' + cssW + 'px!important;background:#fff!important;-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;}'
       + 'body{margin:0!important;padding:0!important;width:' + cssW + 'px!important;box-sizing:border-box!important;background:#fff!important;color:#000!important;overflow:hidden!important;-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;}'
       + PDF_DOCUMENT_CSS
+      + (typeof window.glBuildBillFormatCssString === 'function' ? window.glBuildBillFormatCssString(cfg?.billDesign || {}) : '')
       + '.gl-pdf-thermal,.pdf-thermal-ticket,.pdf-thermal-estimate-grid-80,.pdf-thermal-estimate-80,.pdf-thermal-estimate-58,.pdf-thermal-80,.pdf-thermal-58{display:block!important;position:relative!important;margin:0!important;width:' + cssW + 'px!important;max-width:' + cssW + 'px!important;height:auto!important;padding:0!important;border:' + (sharpEstimate ? '0' : '1.5px solid #000') + '!important;box-sizing:border-box!important;box-shadow:none!important;background:#fff!important;color:#000!important;overflow:hidden!important;}'
       + '.gl-pdf,.gl-pdf *{color:#000!important;-webkit-text-fill-color:#000!important;-webkit-text-stroke:' + thermalStrokePx + ' #000!important;' + thermalExtraWt + 'text-shadow:none!important;text-rendering:geometricPrecision!important}'
       + '.thermal-row,.thermal-item-main{gap:4px!important;align-items:baseline!important}'
@@ -655,6 +656,7 @@
       prefixHuid: String(src.prefixHuid !== undefined ? src.prefixHuid : 'HUID:').slice(0, 12),
       shopShortName: String(src.shopShortName || '').slice(0, 32),
       footerText: String(src.footerText || '').slice(0, 40),
+      savedAt: Number(src.savedAt) > 0 ? Number(src.savedAt) : 0,
       fields
     };
   }
@@ -665,15 +667,21 @@
       if (typeof pdfConfig === 'function') cloudRaw = pdfConfig('retail')?.tagLabelConfig || null;
       else if (typeof db !== 'undefined' && db?.pdfSettings?.retail?.tagLabelConfig) cloudRaw = db.pdfSettings.retail.tagLabelConfig;
     } catch (_) {}
-    return sanitizeTagLabelConfig(cloudRaw || dev?.tagLabelConfig || null, dev);
+    const devRaw = dev?.tagLabelConfig || null;
+    const cAt = Number(cloudRaw?.savedAt) || 0;
+    const dAt = Number(devRaw?.savedAt) || 0;
+    const chosen = (devRaw && (!cloudRaw || dAt >= cAt)) ? devRaw : (cloudRaw || devRaw || null);
+    return sanitizeTagLabelConfig(chosen, dev);
   }
   function saveTagLabelConfig(patch, syncCloud = true) {
     const cur = getTagLabelConfig();
-    const merged = Object.assign({}, cur, patch || {});
+    const nowMs = Date.now();
+    const merged = Object.assign({}, cur, patch || {}, { savedAt: nowMs });
     if (patch && patch.fields && typeof patch.fields === 'object') {
       merged.fields = Object.assign({}, cur.fields, patch.fields);
     }
     const clean = sanitizeTagLabelConfig(merged, getDevicePrinterPref());
+    clean.savedAt = nowMs;
     setDevicePrinterPref({
       tagSizePreset: clean.preset,
       tagWidthMm: clean.widthMm,
@@ -684,12 +692,12 @@
     try {
       if (typeof db !== 'undefined' && db) {
         const baseRetail = (typeof pdfConfig === 'function' ? pdfConfig('retail') : (db.pdfSettings?.retail || {}));
-        db.pdfSettings = Object.assign({}, db.pdfSettings || {}, {
-          retail: Object.assign({}, baseRetail, {
-            tagLabelConfig: clean,
-            updatedAt: syncCloud ? new Date().toISOString() : (baseRetail?.updatedAt || new Date().toISOString())
-          })
+        const nextRetail = Object.assign({}, baseRetail, {
+          tagLabelConfig: clean,
+          updatedAt: new Date(nowMs).toISOString()
         });
+        db.pdfSettings = Object.assign({}, db.pdfSettings || {}, { retail: nextRetail });
+        if (typeof glWritePdfMirror === 'function') glWritePdfMirror('retail', nextRetail);
         if (syncCloud && typeof save === 'function') save();
       }
     } catch (_) {}
@@ -791,7 +799,7 @@
       return Math.floor((explicitHead * dpm) / 8) * 8;
     }
     const rollW = Number(opts?.rollWidthMm || 0);
-    const nm = String(printerName || opts?.lockedPrinterName || _btDevice?.name || '');
+    const nm = String(printerName || opts?.printerName || opts?.lockedPrinterName || _btDevice?.name || '');
     const isLabelHead = (proto === 'tspl' || proto === 'zpl' || proto === 'cpcl') && !isPortable2InchHeadPrinter(nm);
     // Desktop 58mm TSPL/ZPL/CPCL label printers (Xprinter XP-235B, Everycom, Rugtek desktop, TVS, TSC) have a 56mm (448-dot) thermal head;
     // Portable 2-inch Bluetooth printers (Seznik LD0801, XP-P201A, GP-M322, M110/M220, RPP210, BP02) & 2" ESC/POS have a 48mm (384-dot) thermal head!
@@ -809,9 +817,9 @@
   function resolveEffectiveTagHeadDots(cfg = {}, pref = null) {
     const dev = pref || getDevicePrinterPref();
     const sizeRoutes = dev?.sizeRoutes || {};
-    const btRoute = (cfg?.lockedPrinterChannel === 'bluetooth' && cfg?.lockedPrinterName)
-      ? cfg.lockedPrinterName
-      : (cfg?.lockedPrinterName || (sizeRoutes['Tag']?.printerName) || (_btDevice?.name) || dev?.printerName || '');
+    const btRoute = cfg?.printerName
+      || ((cfg?.lockedPrinterChannel === 'bluetooth' && cfg?.lockedPrinterName) ? cfg.lockedPrinterName : '')
+      || (cfg?.lockedPrinterName || (sizeRoutes['Tag']?.printerName) || (_btDevice?.name) || dev?.printerName || '');
     let proto = String(cfg?.protocol || 'auto').toLowerCase();
     if (proto === 'auto') {
       proto = resolveBtProtocol(btRoute, 'auto', true);
@@ -874,8 +882,8 @@
     }
     const cols = Math.max(1, Math.min(3, Number(opts?.columns) || 1));
     const colGap = Number(opts?.columnGapMm ?? 2);
-    // Wide-gap (>0.5mm) Auto multi-column rows (e.g. 52mm on 48mm head) keep symmetric [8..375] head centering so outer borders never touch head edges
-    if (!opts?.freeLayout && cols > 1 && colGap > 0.5 && bounds.minX >= centerCropX + 2 && bounds.maxX < centerCropX + dotW - 2) {
+    // Wide-gap (>0.5mm) Auto multi-column rows (e.g. 52mm on 48mm head) deterministically keep symmetric [8..375] head centering across ALL tags regardless of product text length!
+    if (!opts?.freeLayout && !isCont && cols > 1 && colGap > 0.5 && (Number(opts?.marginLeftMm) || 0) === 0 && (Number(opts?.marginRightMm) || 0) === 0 && bounds.minX >= centerCropX) {
       return { baseCropX: centerCropX, centerCropX, mode: 'auto-centered', bounds };
     }
     // Kiss-cut (<=0.5mm slit), Free-Layout edits & 1-Up labels ALWAYS keep exact 1:1 Nozzle-0 origin (zero hidden left chop!)
@@ -1756,7 +1764,7 @@
     return out;
   }
   function getDevicePrinterPref() {
-    const empty = { channel: 'auto', activeChannel: 'lan', printerName: '', connectionType: '', port: '', widthMm: 0, tagSizePreset: '50x25', tagWidthMm: 50, tagHeightMm: 25, btProtocol: 'auto', sizeRoutesConfigured: false, sizeRoutes: {} };
+    const empty = { channel: 'auto', activeChannel: 'lan', printerName: '', connectionType: '', port: '', widthMm: 0, tagSizePreset: '50x25', tagWidthMm: 50, tagHeightMm: 25, btProtocol: 'auto', sizeRoutesConfigured: false, sizeRoutes: {}, tagLabelConfig: null };
     try {
       const raw = localStorage.getItem(getDevicePrinterScopeKey());
       if (!raw) return empty;
@@ -1775,7 +1783,8 @@
         tagHeightMm: Math.max(10, Math.min(100, Number(parsed?.tagHeightMm) || 25)),
         btProtocol: ['auto', 'detong', 'tspl', 'escpos-label', 'cpcl', 'zpl', 'escpos'].includes(parsed?.btProtocol) ? parsed.btProtocol : 'auto',
         sizeRoutesConfigured: !!parsed?.sizeRoutesConfigured,
-        sizeRoutes: sanitizeSizeRoutes(parsed?.sizeRoutes)
+        sizeRoutes: sanitizeSizeRoutes(parsed?.sizeRoutes),
+        tagLabelConfig: (parsed?.tagLabelConfig && typeof parsed.tagLabelConfig === 'object') ? parsed.tagLabelConfig : null
       };
     } catch (_) {
       return empty;
@@ -1799,12 +1808,13 @@
         tagHeightMm: Math.max(10, Math.min(100, Number(merged.tagHeightMm) || 25)),
         btProtocol: ['auto', 'detong', 'tspl', 'escpos-label', 'cpcl', 'zpl', 'escpos'].includes(merged.btProtocol) ? merged.btProtocol : 'auto',
         sizeRoutesConfigured: !!merged.sizeRoutesConfigured,
-        sizeRoutes: sanitizeSizeRoutes(merged.sizeRoutes !== undefined ? merged.sizeRoutes : prev.sizeRoutes)
+        sizeRoutes: sanitizeSizeRoutes(merged.sizeRoutes !== undefined ? merged.sizeRoutes : prev.sizeRoutes),
+        tagLabelConfig: (merged.tagLabelConfig && typeof merged.tagLabelConfig === 'object') ? merged.tagLabelConfig : (prev.tagLabelConfig || null)
       };
       localStorage.setItem(getDevicePrinterScopeKey(), JSON.stringify(clean));
       return clean;
     } catch (_) {
-      return { channel: 'auto', activeChannel: 'lan', printerName: '', connectionType: '', port: '', widthMm: 0, tagSizePreset: '50x25', tagWidthMm: 50, tagHeightMm: 25, btProtocol: 'auto', sizeRoutesConfigured: false, sizeRoutes: {} };
+      return { channel: 'auto', activeChannel: 'lan', printerName: '', connectionType: '', port: '', widthMm: 0, tagSizePreset: '50x25', tagWidthMm: 50, tagHeightMm: 25, btProtocol: 'auto', sizeRoutesConfigured: false, sizeRoutes: {}, tagLabelConfig: null };
     }
   }
   async function printRasterOverBluetooth(canvas, dotW, cutAtEnd = true) {
@@ -2298,26 +2308,29 @@
     const textX = (cfg.codeType === 'qr' || cfg.codeType === 'both') && cfg.codePos !== 'right' ? (cols > 1 ? 40 : 36) : 4;
     let curY = (f.shopName || f.tagCode) ? 23 : 6;
     const step = 14;
-    const addTxt = (id, label, text, bold, isTotal) => {
-      if (!text) return;
+    const addTxt = (id, label, text, bold, isTotal, reserveSlot = false) => {
+      if (!text) {
+        if (reserveSlot) curY += step;
+        return;
+      }
       els.push({ id, label, kind: 'text', text: tx(text), bold: !!bold, isTotal: !!isTotal, def: { x: textX, y: Math.min(84, curY), size: isTotal ? (cfg.totalFontScale || 115) : (cols > 1 ? 90 : 100), align: cfg.textAlign || 'left' } });
       curY += step;
     };
-    if (f.product) addTxt('product', 'Product Name', String(t.printName || t.product || 'Jewellery').trim(), true, false);
-    if (f.grossWeight) addTxt('grossWeight', 'Gross Weight (GW)', pGw + (Number(t.grossWeight) || 0).toFixed(3) + 'g', true, false);
-    if (f.netWeight) addTxt('netWeight', 'Net Weight (NW)', pNw + (Number(t.netWeight ?? t.grossWeight) || 0).toFixed(3) + 'g', true, false);
-    if (f.lessWeight && (Number(t.lessWeight) > 0 || isDummy)) addTxt('lessWeight', 'Less Wt', 'LW:' + (Number(t.lessWeight) || 0.15).toFixed(3) + 'g', false, false);
-    if (f.wastage && (Number(t.wastage) > 0 || isDummy)) addTxt('wastage', 'Wastage (VA)', 'VA:' + (Number(t.wastage) || 12) + (t.wastageMode === 'grams' ? 'g' : '%'), false, false);
-    if (f.makingCharge && (Number(t.makingRate) > 0 || isDummy)) addTxt('makingCharge', 'Making Charge', 'MC:Rs.' + Math.round(Number(t.makingRate) || 450), false, false);
-    if (f.metalPurity) addTxt('metalPurity', 'Metal & Purity', (t.metalType || 'Gold') + (isSil ? '' : (' ' + (Number(t.purity) || 91.6) + '%')), false, false);
-    if (f.pieces && (Number(t.pieces) > 0 || isDummy)) addTxt('pieces', 'Pieces', (Number(t.pieces) || 1) + ' pcs', false, false);
-    if (f.size && (t.size || isDummy)) addTxt('size', 'Size', 'Sz:' + String(t.size || '14').trim(), false, false);
-    if (f.huid && (t.huid || isDummy)) addTxt('huid', 'HUID Code', pHuid + String(t.huid || 'AB12CD').trim(), true, false);
-    if (f.rate && (Number(t.rate) > 0 || isDummy)) addTxt('rate', 'Rate /g', 'Rs.' + Math.round(Number(t.rate) || 7850) + '/g', true, true);
-    if (f.totalAmount && (Number(t.totalAmount) > 0 || isDummy)) addTxt('totalAmount', 'Total Amount', 'Amt:Rs.' + Math.round(Number(t.totalAmount) || 36800), true, true);
-    if (f.model && (t.model || t.reference1 || isDummy)) addTxt('model', 'Model / Ref', String(t.model || t.reference1 || 'MOD-01').trim(), false, false);
-    if (f.location && (t.counter || t.tray || t.location || isDummy)) addTxt('location', 'Counter / Loc', String(t.counter || t.tray || t.location || 'C-1').trim(), false, false);
-    if (f.tagDate && (t.tagDate || isDummy)) addTxt('tagDate', 'Tag Date', String(t.tagDate || new Date().toISOString()).slice(0, 10), false, false);
+    if (f.product) addTxt('product', 'Product Name', String(t.printName || t.product || 'Jewellery').trim(), true, false, true);
+    if (f.grossWeight) addTxt('grossWeight', 'Gross Weight (GW)', pGw + (Number(t.grossWeight) || 0).toFixed(3) + 'g', true, false, true);
+    if (f.netWeight) addTxt('netWeight', 'Net Weight (NW)', pNw + (Number(t.netWeight ?? t.grossWeight) || 0).toFixed(3) + 'g', true, false, true);
+    if (f.lessWeight) addTxt('lessWeight', 'Less Wt', (Number(t.lessWeight) > 0 || isDummy) ? ('LW:' + (Number(t.lessWeight) || 0.15).toFixed(3) + 'g') : '', false, false, true);
+    if (f.wastage) addTxt('wastage', 'Wastage (VA)', (Number(t.wastage) > 0 || isDummy) ? ('VA:' + (Number(t.wastage) || 12) + (t.wastageMode === 'grams' ? 'g' : '%')) : '', false, false, true);
+    if (f.makingCharge) addTxt('makingCharge', 'Making Charge', (Number(t.makingRate) > 0 || isDummy) ? ('MC:Rs.' + Math.round(Number(t.makingRate) || 450)) : '', false, false, true);
+    if (f.metalPurity) addTxt('metalPurity', 'Metal & Purity', (t.metalType || 'Gold') + (isSil ? '' : (' ' + (Number(t.purity) || 91.6) + '%')), false, false, true);
+    if (f.pieces) addTxt('pieces', 'Pieces', (Number(t.pieces) > 0 || isDummy) ? ((Number(t.pieces) || 1) + ' pcs') : '', false, false, true);
+    if (f.size) addTxt('size', 'Size', (t.size || isDummy) ? ('Sz:' + String(t.size || '14').trim()) : '', false, false, true);
+    if (f.huid) addTxt('huid', 'HUID Code', (t.huid || isDummy) ? (pHuid + String(t.huid || 'AB12CD').trim()) : '', true, false, true);
+    if (f.rate) addTxt('rate', 'Rate /g', (Number(t.rate) > 0 || isDummy) ? ('Rs.' + Math.round(Number(t.rate) || 7850) + '/g') : '', true, true, true);
+    if (f.totalAmount) addTxt('totalAmount', 'Total Amount', (Number(t.totalAmount) > 0 || isDummy) ? ('Amt:Rs.' + Math.round(Number(t.totalAmount) || 36800)) : '', true, true, true);
+    if (f.model) addTxt('model', 'Model / Ref', (t.model || t.reference1 || isDummy) ? String(t.model || t.reference1 || 'MOD-01').trim() : '', false, false, true);
+    if (f.location) addTxt('location', 'Counter / Loc', (t.counter || t.tray || t.location || isDummy) ? String(t.counter || t.tray || t.location || 'C-1').trim() : '', false, false, true);
+    if (f.tagDate) addTxt('tagDate', 'Tag Date', (t.tagDate || isDummy) ? String(t.tagDate || new Date().toISOString()).slice(0, 10) : '', false, false, true);
     if (cfg.footerText) addTxt('footerText', 'Footer Note', String(cfg.footerText).trim(), false, false);
     return els;
   }
@@ -3059,7 +3072,19 @@
         : lines;
       const textMaxW = Math.max(24, textRight - textLeft);
       const lineCount = Math.max(1, bodyLines.length);
-      const stepY = Math.floor(availH / lineCount);
+      // Lock baseFont to the template's configured line count so tags without optional fields (e.g. Silver tags with blank HUID) keep the EXACT same font size & alignment as Test 1 Row!
+      let cfgTemplateLines = (f.tagCode && (tcPos === 'above-product' || (!hasBarcode && tcPos === 'below-barcode') || (cfg.codeType !== 'qr' && cfg.codeType !== 'both' && tcPos === 'below-qr'))) ? 1 : 0;
+      if (f.product) cfgTemplateLines++;
+      if (f.grossWeight && f.netWeight) cfgTemplateLines += (Number(cfg.columns) > 1 || Number(cfg.widthMm) <= 34) ? 2 : 1;
+      else if (f.grossWeight || f.netWeight) cfgTemplateLines++;
+      if (f.lessWeight || f.wastage || f.makingCharge) cfgTemplateLines++;
+      if (f.metalPurity || f.pieces || f.size) cfgTemplateLines++;
+      if (f.huid) cfgTemplateLines++;
+      if (f.rate || f.totalAmount) cfgTemplateLines++;
+      if (f.model || f.location || f.tagDate) cfgTemplateLines++;
+      if (cfg.footerText) cfgTemplateLines++;
+      const fontSlotCount = Math.max(lineCount, cfgTemplateLines);
+      const stepY = Math.floor(availH / fontSlotCount);
       const baseFont = isFit100
         ? Math.max(8, Math.min(44, Math.round(Math.min(stepY * 0.90, (isPortrait ? dotW * 0.28 : minDim * 0.24)) * scale)))
         : Math.max(8, Math.min(34, Math.round(Math.min(stepY * 0.84, minDim * 0.175) * scale)));
@@ -3524,32 +3549,35 @@
   }
 
   async function printTagsOverBluetooth(items, tagOpts = {}) {
-    if (!Array.isArray(items) || !items.length) return { ok: false, error: 'No tags to print.' };
-    const readyTgt = await ensureBluetoothTargetReady(tagOpts.printerName || '', tagOpts.port || '', true);
-    if (!readyTgt.ok) return { ok: false, error: 'Bluetooth printer not paired or disconnected. Connect once in Windows/Phone Bluetooth Settings or Settings -> Printer -> Bluetooth.' };
+    const preRows = Array.isArray(tagOpts?.preGroupedRows) && tagOpts.preGroupedRows.length ? tagOpts.preGroupedRows : null;
+    if (!preRows && (!Array.isArray(items) || !items.length)) return { ok: false, error: 'No tags to print.' };
+    const readyTgt = await ensureBluetoothTargetReady(tagOpts.printerName || '', tagOpts.port || '', !tagOpts.silentIfNoBt);
+    if (!readyTgt.ok) return { ok: false, noTarget: true, error: 'Bluetooth printer not paired or disconnected. Connect once in Windows/Phone Bluetooth Settings or Settings -> Printer -> Bluetooth.' };
     const tgt = { name: readyTgt.name, port: readyTgt.port };
     const cfg = sanitizeTagLabelConfig(Object.assign({}, getTagLabelConfig(), tagOpts || {}), getDevicePrinterPref());
-    const rows = groupItemsIntoLabelRows(items, cfg);
+    const rows = preRows || groupItemsIntoLabelRows(items, cfg);
+    const totalCount = Array.isArray(items) && items.length ? items.length : rows.reduce((s, r) => s + (Array.isArray(r) ? r.filter(Boolean).length : 0), 0);
     const proto = resolveBtProtocol(tgt.name, cfg.protocol, true);
     const modeLbl = cfg.columns > 1 ? (cfg.columns + '-Up Side-by-Side') : 'Single';
     try {
-      notify('Printing ' + items.length + ' tag(s) (' + cfg.widthMm + '×' + cfg.heightMm + 'mm · ' + proto.toUpperCase() + ')…');
+      notify('Printing ' + totalCount + ' tag(s) (' + cfg.widthMm + '×' + cfg.heightMm + 'mm · ' + proto.toUpperCase() + ')…');
       const { useHwX, useHwY } = resolveTagHwOffsetFlags(proto, cfg);
-      const renderCfg = (useHwY || useHwX) ? Object.assign({}, cfg, { _useHardwareOffsetX: useHwX, _useHardwareOffsetY: useHwY }) : cfg;
+      const protoCfg = Object.assign({}, cfg, { printerName: tgt.name || cfg.printerName || '' });
+      const renderCfg = (useHwY || useHwX) ? Object.assign({}, protoCfg, { _useHardwareOffsetX: useHwX, _useHardwareOffsetY: useHwY }) : protoCfg;
       for (let i = 0; i < rows.length; i++) {
         const rendered = renderTagRowCanvas(rows[i], renderCfg, false);
-        const bytes = buildTagProtocolBytes(proto, rendered.canvas, rendered.totalWMm, rendered.totalHMm, cfg, i === rows.length - 1);
+        const bytes = buildTagProtocolBytes(proto, rendered.canvas, rendered.totalWMm, rendered.totalHMm, protoCfg, i === rows.length - 1);
         const res = await sendBytesToBluetoothTarget(bytes, tgt.name, tgt.port);
         if (!res?.ok) return { ok: false, error: res?.error || 'Bluetooth tag print failed.' };
         if (i + 1 < rows.length) await new Promise(r => setTimeout(r, 700));
       }
       try {
         if (typeof window.glRecordActivity === 'function') {
-          window.glRecordActivity('Tag Printed (Bluetooth)', items.length + ' tag(s) · ' + rows.length + ' row(s) · ' + cfg.widthMm + '×' + cfg.heightMm + 'mm (' + modeLbl + ') · ' + proto.toUpperCase() + ' on ' + (tgt.name || 'BT Printer'));
+          window.glRecordActivity('Tag Printed (Bluetooth)', totalCount + ' tag(s) · ' + rows.length + ' row(s) · ' + cfg.widthMm + '×' + cfg.heightMm + 'mm (' + modeLbl + ') · ' + proto.toUpperCase() + ' on ' + (tgt.name || 'BT Printer'));
         }
       } catch (_) {}
-      notify('Printed ' + items.length + ' tag(s) (' + cfg.widthMm + '×' + cfg.heightMm + 'mm)');
-      return { ok: true, count: items.length, rows: rows.length, protocol: proto };
+      notify('Printed ' + totalCount + ' tag(s) (' + cfg.widthMm + '×' + cfg.heightMm + 'mm)');
+      return { ok: true, count: totalCount, rows: rows.length, protocol: proto };
     } catch (err) {
       return { ok: false, error: String(err?.message || err) };
     }
@@ -3624,9 +3652,10 @@
       const testedProduct = String(rowSamples[0]?.printName || rowSamples[0]?.product || 'Sample Tag').trim();
       const testedCode = String(rowSamples[0]?.tagCode || '').trim();
       const { useHwX, useHwY } = resolveTagHwOffsetFlags(proto, cfg);
-      const renderCfg = (useHwY || useHwX) ? Object.assign({}, cfg, { _useHardwareOffsetX: useHwX, _useHardwareOffsetY: useHwY }) : cfg;
+      const protoCfg = Object.assign({}, cfg, { printerName: tgt.name || cfg.printerName || '' });
+      const renderCfg = (useHwY || useHwX) ? Object.assign({}, protoCfg, { _useHardwareOffsetX: useHwX, _useHardwareOffsetY: useHwY }) : protoCfg;
       const rendered = renderTagRowCanvas(rowSamples, renderCfg, false);
-      const bytes = buildTagProtocolBytes(proto, rendered.canvas, rendered.totalWMm, rendered.totalHMm, cfg, true);
+      const bytes = buildTagProtocolBytes(proto, rendered.canvas, rendered.totalWMm, rendered.totalHMm, protoCfg, true);
       const res = await sendBytesToBluetoothTarget(bytes, tgt.name, tgt.port);
       const rowDesc = cols > 1
         ? ('1 Row ("' + testedProduct + '" · ' + cols + ' Side-by-Side · ' + rendered.totalWMm + '×' + rendered.totalHMm + 'mm)')
@@ -3933,6 +3962,7 @@
     const ch = String(target.channel || '').toLowerCase();
     const pName = String(target.printerName || '').trim();
     const isLan = ch === 'lan' || ch === 'wifi';
+    const hasExplicitRawProto = String(cfg.protocol || 'auto').toLowerCase() !== 'auto';
     const proto = resolveBtProtocol(pName, cfg.protocol, true);
     const bytesToB64 = (u8) => {
       let s = '';
@@ -3945,22 +3975,23 @@
         const rendered = renderTagRowCanvas(rows[rIdx], cfg, false);
         const imageDataUrl = rendered.canvas.toDataURL('image/png');
         let rawBase64 = '';
-        if (isLan) {
+        if (isLan || (ch === 'usb' && hasExplicitRawProto)) {
           const { useHwX, useHwY } = resolveTagHwOffsetFlags(proto, cfg);
           const rawRendered = (useHwY || useHwX)
             ? renderTagRowCanvas(rows[rIdx], Object.assign({}, cfg, { _useHardwareOffsetX: useHwX, _useHardwareOffsetY: useHwY }), false)
             : rendered;
           rawBase64 = bytesToB64(buildTagProtocolBytes(proto, rawRendered.canvas, rawRendered.totalWMm, rawRendered.totalHMm, cfg, rIdx === rows.length - 1));
         }
-        const res = await sendToLocalHelper(pName, imageDataUrl, rendered.totalWMm, 'auto', true, !st.legacyHelper, ch, {
+        const res = await sendToLocalHelper(pName, imageDataUrl, rendered.totalWMm, 'auto', true, !st.legacyHelper, ch || 'usb', {
           isLabel: true,
           heightMm: rendered.totalHMm,
+          protocol: hasExplicitRawProto ? proto : 'auto',
           rawBase64,
           docName: 'Goldleaf Tag Row ' + (rIdx + 1)
         });
         if (res && res.offline) return { ok: false, offline: true, error: 'Printer "' + (pName || ch.toUpperCase()) + '" went offline.' };
       }
-      return { ok: true, mode: isLan ? 'Wi-Fi / LAN' : 'USB', printer: pName || (st.printer || ch.toUpperCase()), rows: rows.length };
+      return { ok: true, mode: ch === 'wifi' ? 'Wi-Fi' : (ch === 'lan' ? 'LAN' : 'USB'), printer: pName || (st.printer || ch.toUpperCase()), rows: rows.length };
     }
     // Automatic Cloud Print Station Relay when printing from Phone/Tablet or secondary PC!
     const cfgR = typeof pdfConfig === 'function' ? pdfConfig('retail') : {};

@@ -319,8 +319,19 @@ window.rvToggleSelectAllTags = function(checked) {
   rvSyncBulkTagUi();
 };
 window.rvPrintSelectedTags = function() {
-  const selected = rcDocs('retail-tagging').filter(t => rvSelectedTagIds.has(t.id));
+  const all = rcDocs('retail-tagging');
+  // Preserve exact selection order (so selecting 2 tags -> 1 row of 2-Up; selecting 4 tags -> 2 rows of 2-Up automatically!)
+  const byId = new Map(all.map(t => [t.id, t]));
+  const selected = [...rvSelectedTagIds].map(id => byId.get(id)).filter(Boolean);
   if (!selected.length) return say('Select one or more tags in the table first.');
+  if (window.glDispatchTagPrintItems) {
+    window.glDispatchTagPrintItems(selected, { isTestRow: false, fromSelectedQr: true }).then(res => {
+      if (!res || !res.handled) {
+        if (window.rcPrintTagBatch) window.rcPrintTagBatch(selected, { skipUnified: true });
+      }
+    });
+    return;
+  }
   if (window.rcPrintTagBatch) window.rcPrintTagBatch(selected);
 };
 window.rvExportTagsCsv = function() {

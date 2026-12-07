@@ -230,10 +230,55 @@ html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-2box-sub-val {
 }
 
 /* ---------- 5. Adjustment Pills & Collapsible Drawers ---------- */
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-split-host,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-split-left,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-split-right,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-v2c-shell-card,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-body,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-v2c-mode-strip,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-v2c-manual-card,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-v2c-manual-grid > label,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-quote-meta-card,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-pos-pills-bar,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-pos-drawers-wrap,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-pos-drawer,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-2box-strip,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-2box-card {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-v2c-manual-grid input,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-v2c-manual-grid select,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-old-gold-fields-grid input,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-old-gold-fields-grid select,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-quote-meta-card input {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-pos-pills-bar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 5px !important;
+  align-items: center !important;
+}
 html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-pos-pill {
-  font-size: var(--gl-ui-btn-size, 13px) !important;
+  font-size: var(--gl-ui-btn-size, 12.8px) !important;
   font-weight: 600 !important;
   color: var(--gl-ui-value-color, #143d2b) !important;
+  max-width: 100% !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div b,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-2box-stat b {
+  max-width: 100% !important;
+  overflow-wrap: anywhere !important;
 }
 html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-pos-pill b {
   font-weight: var(--gl-ui-value-weight, 700) !important;

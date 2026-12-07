@@ -1,13 +1,15 @@
 {
-  "version": "2.38.87",
-  "build": "goldleaf-shell-v2638",
+  "version": "2.38.88",
+  "build": "goldleaf-shell-v2639",
   "releasedAt": "2026-12-07",
   "apkVersionCode": 8,
   "apkVersion": "2.38.44",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
-  "title": "Universal All-Brand Bluetooth Printer & Label Size Engine + APK Theme Sync, Full Font Sizing & Super Admin Gate",
+  "title": "Exact Test 1 Row == Print Selected QR Parity, Super Admin Format Designer Gate, Defaults Hub & True A4/A5 Logo/Header Drag",
   "highlights": [
+    "100% Exact Test 1 Row == Print Selected QR (2 / 4 / N) Alignment & Batching: Unified Stock & Tagging Print Selected QR, Single Print, Save & Print Tag, and Format Designer Test 1 Row into glDispatchTagPrintItems across all 4 channels (Bluetooth, USB, LAN, Wi-Fi), locked template font-slot scaling for Silver/non-HUID tags, stabilized multi-column head crop centering, and preserved exact selection order for automatic 2/4/N-tag multi-row batching.",
+    "Super Admin Print & Label Format Designer Gate + Permanent Format Persistence + Compact Settings Rail & Defaults Hub: Added Super Admin module switch for Print & Label Format Designer while keeping saved Tag/Bill formats 100% permanently active even after access is turned off, isolated Format Designer from global Fonts/Sizes/Colours, compacted the Settings left rail with 1-click collapse, added true A4/A5/POS live preview with draggable Logo & Full Header Banner upload, and added Settings -> Defaults (GST, Billing & Entry).",
     "Universal All-Brand Bluetooth Label Engine & Any-Size 1:1 Edit Fidelity: Unified 1:1 Nozzle-0 origin (eliminating multi-column crop jumps), unified +/- Offset X & Offset Y across all 5 protocols (DeTong, TSPL, CPCL, ZPL, ESC/POS-Label), added 40+ brand/BLE service auto-detection & portable-2\" vs desktop-58mm head width resolution, defaulted 58mm 2-Up jewellery presets to 0.2mm kiss-cut slit so Tag 1 == Tag 2 out of the box on ANY Bluetooth printer, and wired ⬆⬇⬅➡ directly to Outer Box margins.",
     "APK Shop-Wide Theme Sync, 100% #1 Item + History Font Sizing, Login Theme & Super Admin Module Gate: Added clock-skew-proof broadcastId + Realtime/pullCloud theme adoption so Entire-Shop theme saves update Android APK & all devices immediately, applied font family & font sizes across all Tag/Manual/Multi #1/#2 item details, all History tables/modals & the Login screen, and added a separate Super Admin module switch (Fonts, Sizes & Colours) that enables customization exclusively for Shop Admin.",
     "Exact 1:1 4-Side Label Space Parity (Preview == Physical Print Across All Sizes & Rotations): Removed the asymmetric -5 dot Seznik head crop shift that jammed Sticker 1 left margins against Nozzle 0, added non-destructive optical gap Y-stop compensation (-4 dots) so Top/Bottom whitespace stays symmetric instead of shifting downward, fixed 1-Up Gap/Black-mark Left/Right margins to inset cleanly inside physical label width instead of expanding roll width (across 0°/90°/180°/270° rotations), prevented 1-Up wide labels (e.g. 50×25) from squashing on 48mm thermal heads, fixed Offset X on narrow multi-column rows, and added a Live Printhead Overhang / Clip Warning Banner with 1-click Fit in Head auto-fit.",

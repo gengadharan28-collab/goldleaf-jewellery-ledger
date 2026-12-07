@@ -92,7 +92,14 @@ function rbBillCalc(items,options={}){
 }
 function rbInvoiceItems(sale){
   if(sale?.invoiceItems?.length)return sale.invoiceItems.map(rbItemCalc);
-  if(!sale){const defProd=(typeof rcDocs==='function'&&rcDocs('retail-product')[0]?.name)||db.products[0]||'';return [rbItemCalc({product:defProd,purity:22,pieces:1,rate:v2RateForPurity(22)})];}
+  if(!sale){
+    const sysDef=(typeof window.glGetSystemDefaults==='function'?window.glGetSystemDefaults():{})||{};
+    const defProd=(typeof rcDocs==='function'&&rcDocs('retail-product')[0]?.name)||db.products[0]||'';
+    const rawPur=Number(sysDef.defaultPurity)||22;
+    const purK=rawPur>24?(rawPur>=99?24:rawPur>=85?22:18):rawPur;
+    const defMetal=['Gold','Silver','Platinum'].includes(sysDef.defaultMetal)?sysDef.defaultMetal:'Gold';
+    return [rbItemCalc({product:defProd,metalType:defMetal,purity:purK,wastageMode:sysDef.defaultWastageMode||'percent',makingMode:sysDef.defaultMakingMode||'piece',hsn:sysDef.hsn||'',pieces:1,rate:v2RateForPurity(purK)})];
+  }
   return [rbItemCalc({id:'legacy-0',product:sale.product,grossWeight:sale.weight,pieces:sale.pieces,purity:sale.purity,wastage:sale.wastage,rate:n(sale.ratePerGram)||v2RateForPurity(sale.purity),makingRate:sale.makingPerPiece,photo:sale.photo})];
 }
 function rbCustomerSales(id){return db.sales.filter(x=>ownerType(x)==='customer'&&(!id||x.partyId===id)&&(!window.glMatchesActiveBranch||window.glMatchesActiveBranch(x)));}
@@ -246,7 +253,7 @@ window.rbAddItem=function(){const form=document.getElementById('customerSaleForm
 window.rbRemoveItem=function(button){const form=button.form||button.closest('form'),row=button.closest('.rb-item');if(form.querySelectorAll('.rb-item').length===1){row.insertAdjacentHTML('beforebegin',rbItemMarkup(rbInvoiceItems()[0],0));}row.remove();form.querySelectorAll('.rb-item').forEach((r,i)=>{const idx=r.querySelector('.rb-index');if(idx){const isSil=r.dataset.metalType==='Silver';idx.innerHTML='<span class="rb-index-num">'+(i+1)+'</span><span class="rb-index-badge">Item #'+(i+1)+' · '+(isSil?'Silver':'Gold')+'</span>';}});rbMarkDirty(form);rbRecalc(form);};
 window.rbItemDetails=function(button){const row=button.closest('.rb-item').querySelector('.rb-item-details'),open=row.classList.toggle('hidden')===false;button.setAttribute('aria-expanded',String(open));};
 window.rbPurityChanged=function(input){const row=input.closest('.rb-item');row.querySelector('[data-item="rate"]').value=v2RateForPurity(input.value).toFixed(2);rbMarkDirty(input.form);rbRecalc(input.form);};
-function rbCollectionRow(x={}){return '<div class="rb-collection-row"><select data-collection="method" aria-label="Collection method">'+rbOptions(RB_METHODS,x.method||'Cash')+'</select><input data-collection="amount" type="number" inputmode="decimal" min="0" step=".01" value="'+esc(x.amount||'')+'" placeholder="Amount ₹" aria-label="Collection amount"><input data-collection="reference" value="'+esc(x.reference||'')+'" placeholder="Cheque / transaction reference" aria-label="Collection reference"><button type="button" aria-label="Remove collection" onclick="rbRemoveCollection(this)">×</button></div>';}
+function rbCollectionRow(x={}){const defM=(typeof window.glGetSystemDefaults==='function'&&window.glGetSystemDefaults()?.defaultPaymentMethod)||'Cash';return '<div class="rb-collection-row"><select data-collection="method" aria-label="Collection method">'+rbOptions(RB_METHODS,x.method||defM)+'</select><input data-collection="amount" type="number" inputmode="decimal" min="0" step=".01" value="'+esc(x.amount||'')+'" placeholder="Amount ₹" aria-label="Collection amount"><input data-collection="reference" value="'+esc(x.reference||'')+'" placeholder="Cheque / transaction reference" aria-label="Collection reference"><button type="button" aria-label="Remove collection" onclick="rbRemoveCollection(this)">×</button></div>';}
 window.rbAddCollection=function(){const form=document.getElementById('customerSaleForm');form.querySelector('#rbCollections').insertAdjacentHTML('beforeend',rbCollectionRow());rbMarkDirty(form);};
 function rbReadCollections(form){
   let rows=[...form.querySelectorAll('.rb-collection-row')].map(row=>({method:row.querySelector('[data-collection=method]')?.value||'Cash',amount:n(row.querySelector('[data-collection=amount]')?.value),reference:String(row.querySelector('[data-collection=reference]')?.value||'').trim()})).filter(x=>x.amount!==0||x.reference);
