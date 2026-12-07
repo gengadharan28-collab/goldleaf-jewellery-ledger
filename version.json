@@ -1,5 +1,5 @@
 {
-  "version": "2.38.98",
+  "version": "2.38.99",
   "releaseDate": "07 Dec 2026",
-  "notes": "Strict Stock-Tag/Lot/Model/Bill Delete Protection for Product Groups, Products & Models + Step 3 (Old/Return/Chit/Paid/Disc) Font Size Controls"
+  "notes": "POS Bill Designer: Quotation Option A (14.5px), Option B (+1 · 15.5px) & Option C (+2 · 16.5px) 1-Click Presets with Equal 6-Col Spacing, Paper-Start Top Trim + Auto-Cut, and Tagging Metal->Group->Product->Model Cascade Fix"
 }

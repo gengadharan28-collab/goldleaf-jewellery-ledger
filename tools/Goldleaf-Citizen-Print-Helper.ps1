@@ -476,7 +476,32 @@ public static class GoldleafLanPrinter {
         mono.UnlockBits(bdata);
       }
 
-      var outBuf = new MemoryStream((headDots * 3 + 16) * ((totalH + 23) / 24) + 256);
+      // Trim leading & trailing blank white rows so printing starts right at the paper top edge (0 blank lead) and cuts cleanly right after the footer!
+      int firstInkY = 0;
+      while (firstInkY < totalH) {
+        bool rowInk = false;
+        int rOff = firstInkY * stride;
+        for (int sx = 0; sx < drawDots; sx++) {
+          if (pixels[rOff + sx * 3] < 128) { rowInk = true; break; }
+        }
+        if (rowInk) break;
+        firstInkY++;
+      }
+      int lastInkY = totalH - 1;
+      while (lastInkY > firstInkY) {
+        bool rowInk = false;
+        int rOff = lastInkY * stride;
+        for (int sx = 0; sx < drawDots; sx++) {
+          if (pixels[rOff + sx * 3] < 128) { rowInk = true; break; }
+        }
+        if (rowInk) break;
+        lastInkY--;
+      }
+      if (firstInkY >= totalH) { firstInkY = 0; lastInkY = Math.Max(0, totalH - 1); }
+      int printEndY = Math.Min(totalH, lastInkY + 1);
+      int printH = Math.Max(1, printEndY - firstInkY);
+
+      var outBuf = new MemoryStream((headDots * 3 + 16) * ((printH + 23) / 24) + 256);
       // Citizen driver init: ESC @, GS P 203 203 (203 DPI), ESC 3 24 (24-dot line feed), GS L 0 0, ESC a 0
       byte[] init = new byte[] {
         0x1B, 0x40,
@@ -492,7 +517,7 @@ public static class GoldleafLanPrinter {
       byte[] bandCmd = new byte[] { 0x1B, 0x2A, 0x21, nL, nH };
       byte[] bandBuf = new byte[headDots * 3];
 
-      for (int y0 = 0; y0 < totalH; y0 += 24) {
+      for (int y0 = firstInkY; y0 < printEndY; y0 += 24) {
         Array.Clear(bandBuf, 0, bandBuf.Length);
         bool anyInk = false;
         for (int sx = 0; sx < drawDots; sx++) {
@@ -502,7 +527,7 @@ public static class GoldleafLanPrinter {
             byte slice = 0;
             for (int bit = 0; bit < 8; bit++) {
               int y = y0 + k * 8 + bit;
-              if (y < totalH && pixels[y * stride + sx * 3] < 128) {
+              if (y < printEndY && pixels[y * stride + sx * 3] < 128) {
                 slice |= (byte)(0x80 >> bit);
               }
             }
@@ -516,11 +541,11 @@ public static class GoldleafLanPrinter {
           outBuf.Write(bandCmd, 0, bandCmd.Length);
           outBuf.Write(bandBuf, 0, bandBuf.Length);
         }
-        // Advance exact 24 dots (ESC J 24)
-        outBuf.WriteByte(0x1B); outBuf.WriteByte(0x4A); outBuf.WriteByte(0x18);
+        int adv = Math.Min(24, printEndY - y0);
+        outBuf.WriteByte(0x1B); outBuf.WriteByte(0x4A); outBuf.WriteByte((byte)adv);
       }
 
-      // Restore default spacing, feed cleanly past cutter, Citizen partial cut (GS V B 0), reset
+      // Restore default spacing, feed cleanly past cutter blade, auto-cut (GS V B 0), reset
       byte[] finish = new byte[] { 0x1B, 0x32, 0x1B, 0x4A, 0x58, 0x1D, 0x56, 0x42, 0x00, 0x1B, 0x40 };
       outBuf.Write(finish, 0, finish.Length);
       return outBuf.ToArray();
@@ -654,7 +679,7 @@ public static class GoldleafExactReceiptPrinter {
 }
 "@ -ReferencedAssemblies $xpsRefs
 
-$script:HelperVersion = '2.38.95'
+$script:HelperVersion = '2.38.99'
 
 # Direct Hardware Windows Fingerprint Sensor Bridge (winbio.dll — WinBioIdentify + Foreground Focus Pill)
 # Windows Biometric Framework (WbioSrvc) only delivers fingerprint frames to the process that owns the foreground window.

@@ -328,8 +328,7 @@
       + '.grid80-meta,.grid80-plain-item,.grid80-sec-label,.est-plain-item,.est-plain-section{border-color:#000!important;border-width:1.3px!important}'
       + (sharpEstimate
         ? '.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-lbl,.thermal-col-val,.thermal-col-sub,.thermal-item-amt-bottom,.thermal-row,.thermal-rate-row,.thermal-bold,.thermal-total-highlight,.thermal-footer-text{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:' + (billDark >= 13 ? '700' : '600') + '!important;-webkit-text-stroke:' + thermalStrokePx + ' #000!important;text-shadow:none!important;text-rendering:geometricPrecision!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}'
-          + (Math.abs(fontScale - 1) > 0.01 ? '.pdf-thermal-estimate-80 .pdf-thermal-80,.pdf-thermal-estimate-58 .pdf-thermal-58{font-size:' + (14.5 * fontScale).toFixed(1) + 'px!important}.thermal-col-lbl,.thermal-col-val{font-size:' + (14 * fontScale).toFixed(1) + 'px!important}.thermal-col-sub{font-size:' + (12 * fontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom,.thermal-total-highlight{font-size:' + (15 * fontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom .thermal-right,.thermal-row .thermal-right,.thermal-item-main .thermal-right{font-size:' + (15.5 * fontScale).toFixed(1) + 'px!important}.thermal-rate-row,.thermal-rate-row span,.thermal-rate-row .thermal-right{font-size:' + (13.5 * fontScale).toFixed(1) + 'px!important}' : '')
-          + (is58 ? '.thermal-col-lbl,.thermal-col-val{font-size:' + (10.2 * fontScale).toFixed(1) + 'px!important}.thermal-col-sub{font-size:' + (9.2 * fontScale).toFixed(1) + 'px!important}.thermal-rate-row,.thermal-rate-row span,.thermal-rate-row .thermal-right{font-size:' + (10.5 * fontScale).toFixed(1) + 'px!important}' : '')
+          + (typeof window.glBuildEst80PresetCss === 'function' ? window.glBuildEst80PresetCss(cfg?.estSizePreset || cfg?.billDesign?.estSizePreset || 'plus2', is58) : '')
         : '.gl-pdf b,.gl-pdf strong,.thermal-title,.thermal-doc-title,.thermal-bold,.thermal-total-highlight{font-weight:700!important;-webkit-text-stroke:' + thermalStrokePx + ' #000!important}')
       + '</style></head><body>' + pdfDocument(model, cfg, effTemplate) + '</body></html>');
     doc.close();
@@ -785,13 +784,31 @@
       cctx.drawImage(canvas, padL, 0);
       srcCanvas = centered;
     }
-    const { dotH, rowBytes, data } = canvasToMonoRows(srcCanvas, dotW, false, darknessToThreshold(darkness, 185));
-    const header = new Uint8Array([0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, rowBytes & 0xFF, (rowBytes >> 8) & 0xFF, dotH & 0xFF, (dotH >> 8) & 0xFF]);
-    const footer = new Uint8Array(cut ? [0x0A, 0x0A, 0x1D, 0x56, 0x42, 0x00] : [0x0A, 0x0A]);
-    const out = new Uint8Array(header.length + data.length + footer.length);
+    const { dotH, rowBytes, data } = canvasToMonoRows(srcCanvas, dotW, false, darknessToThreshold(darkness, 165));
+    // Trim leading & trailing pure-white pixel rows so printing starts cleanly at top edge of paper and cuts right after footer!
+    let firstRow = 0, lastRow = dotH - 1;
+    while (firstRow < dotH) {
+      let any = false;
+      const off = firstRow * rowBytes;
+      for (let b = 0; b < rowBytes; b++) { if (data[off + b] !== 0) { any = true; break; } }
+      if (any) break;
+      firstRow++;
+    }
+    while (lastRow > firstRow) {
+      let any = false;
+      const off = lastRow * rowBytes;
+      for (let b = 0; b < rowBytes; b++) { if (data[off + b] !== 0) { any = true; break; } }
+      if (any) break;
+      lastRow--;
+    }
+    const trimH = Math.max(1, lastRow - firstRow + 1);
+    const trimmed = data.subarray(firstRow * rowBytes, (lastRow + 1) * rowBytes);
+    const header = new Uint8Array([0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, rowBytes & 0xFF, (rowBytes >> 8) & 0xFF, trimH & 0xFF, (trimH >> 8) & 0xFF]);
+    const footer = new Uint8Array(cut ? [0x1B, 0x4A, 0x58, 0x1D, 0x56, 0x42, 0x00, 0x1B, 0x40] : [0x0A, 0x0A]);
+    const out = new Uint8Array(header.length + trimmed.length + footer.length);
     out.set(header, 0);
-    out.set(data, header.length);
-    out.set(footer, header.length + data.length);
+    out.set(trimmed, header.length);
+    out.set(footer, header.length + trimmed.length);
     return out;
   }
   function dotsPerMmFor(opts) {

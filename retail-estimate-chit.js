@@ -3988,11 +3988,81 @@ function rcRefreshTagRowSizeSelect(row){
     sel.innerHTML = '<option value="">▾ Size</option>' + sizes.map(s => '<option value="'+esc(s)+'" '+(String(s)===String(curVal)?'selected':'')+'>'+esc(s)+'</option>').join('');
   }
 }
-function rcTagProductOptions(selected='', groupFilter=''){
+function rcTagGroupOptions(selected='', metalFilter=''){
+  const norm = v => String(v || '').trim().toLowerCase();
+  const mf = norm(metalFilter);
+  const grpDocs = rcDocs('retail-product-group');
+  const products = rcDocs('retail-product');
+  const lots = rcDocs('retail-lot');
+  const selNorm = norm(selected);
+  const matchMetal = (gName) => {
+    if (!mf) return true;
+    const gn = norm(gName);
+    if (selNorm && gn === selNorm) return true;
+    const gd = grpDocs.find(g => norm(g.name) === gn);
+    if (gd && gd.metalType) return norm(gd.metalType) === mf;
+    const prodHit = products.some(p => norm(p.group) === gn && norm(p.metalType || 'gold') === mf);
+    if (prodHit) return true;
+    return gn.includes(mf);
+  };
+  const rawNames = [...new Set([...grpDocs.map(g => String(g.name || '').trim()), ...products.map(z => String(z.group || '').trim()), ...lots.flatMap(l => (l.items || []).map(it => String(it.group || '').trim())), String(selected || '').trim()].filter(Boolean))];
+  const filtered = mf ? rawNames.filter(matchMetal) : rawNames;
+  const list = filtered.length ? filtered : rawNames;
+  return '<option value="">Select group</option>' + list.map(g => '<option value="' + esc(g) + '" ' + (norm(g) === selNorm ? 'selected' : '') + '>' + esc(g) + '</option>').join('');
+}
+function rcTagProductOptions(selected='', groupFilter='', metalFilter=''){
+  const norm = v => String(v || '').trim().toLowerCase();
   const all = rcDocs('retail-product');
-  const filtered = groupFilter ? all.filter(p => !p.group || String(p.group).toLowerCase() === String(groupFilter).toLowerCase() || p.id === selected) : all;
-  const list = filtered.length ? filtered : all;
-  return '<option value="">Select product</option>'+list.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===selected?'selected':'')+'>'+esc(p.name)+'</option>').join('');
+  const gf = norm(groupFilter);
+  const mf = norm(metalFilter);
+  const grpDocs = rcDocs('retail-product-group');
+  // Include child sub-groups when parent group is chosen
+  const allowedGroups = new Set(gf ? [gf] : []);
+  if (gf) {
+    grpDocs.forEach(g => {
+      if (norm(g.parentGroup) === gf && norm(g.name)) allowedGroups.add(norm(g.name));
+    });
+  }
+  const byGroup = gf
+    ? all.filter(p => p.id === selected || allowedGroups.has(norm(p.group)) || (p.subGroup && norm(p.subGroup) === gf) || (p.category && norm(p.category) === gf))
+    : all;
+  const byMetal = mf
+    ? (byGroup.length ? byGroup : all).filter(p => p.id === selected || norm(p.metalType || 'gold') === mf)
+    : byGroup;
+  if (gf && byGroup.length) {
+    return '<option value="">Select product</option>' + byGroup.map(p => '<option value="' + esc(p.id) + '" ' + (p.id === selected ? 'selected' : '') + '>' + esc(p.name) + '</option>').join('');
+  }
+  if (gf && !byGroup.length) {
+    const fallback = byMetal.length ? byMetal : all;
+    return '<option value="">Select product (no product saved in "' + esc(groupFilter) + '" yet)</option>'
+      + (fallback.length ? '<optgroup label="Other ' + esc(metalFilter || 'Available') + ' Products">' + fallback.map(p => '<option value="' + esc(p.id) + '" ' + (p.id === selected ? 'selected' : '') + '>' + esc(p.name) + (p.group ? ' · ' + esc(p.group) : '') + '</option>').join('') + '</optgroup>' : '');
+  }
+  const list = byMetal.length ? byMetal : all;
+  return '<option value="">Select product</option>' + list.map(p => '<option value="' + esc(p.id) + '" ' + (p.id === selected ? 'selected' : '') + '>' + esc(p.name) + '</option>').join('');
+}
+function rcTagModelOptions(selected='', groupFilter='', productId='', metalFilter=''){
+  const norm = v => String(v || '').trim().toLowerCase();
+  const all = rcDocs('retail-model');
+  const gf = norm(groupFilter);
+  const mf = norm(metalFilter);
+  const prod = productId ? rcDocs('retail-product').find(z => z.id === productId) : null;
+  const pName = norm(prod?.name);
+  let list = all;
+  if (productId) {
+    const exact = all.filter(m => m.name === selected || m.productId === productId || (pName && norm(m.productName) === pName));
+    if (exact.length) list = exact;
+    else if (gf) {
+      const byG = all.filter(m => m.name === selected || norm(m.group) === gf);
+      if (byG.length) list = byG;
+    }
+  } else if (gf) {
+    const byG = all.filter(m => m.name === selected || norm(m.group) === gf);
+    if (byG.length) list = byG;
+  } else if (mf) {
+    const byM = all.filter(m => m.name === selected || norm(m.metalType || 'gold') === mf);
+    if (byM.length) list = byM;
+  }
+  return '<option value="">Select model</option>' + list.map(m => '<option value="' + esc(m.name) + '" ' + (m.name === (selected || '') ? 'selected' : '') + '>' + esc(m.name) + (m.productName ? ' · ' + esc(m.productName) : '') + '</option>').join('');
 }
 
 function rcTagRow(x={},i=0){
@@ -4014,9 +4084,9 @@ function rcTagRow(x={},i=0){
     +'<div class="rc-tag-fields">'
     +'<label>Tag / barcode *<span class="rc-scan-wrap"><input data-tag="tagCode" required value="'+esc(x.tagCode||'')+'" autocomplete="off"><button type="button" class="gl-scan-btn" onclick="openQrScannerForTagRow(this)" title="Scan QR / Barcode with Camera" aria-label="Scan QR / Barcode">'+(window.glScanIconSvg||'<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M2 4a2 2 0 0 1 2-2h4v2H4v4H2V4zm14-2h4a2 2 0 0 1 2 2v4h-2V4h-4V2zM2 16h2v4h4v2H4a2 2 0 0 1-2-2v-4zm18 4h-4v2h4a2 2 0 0 0 2-2v-4h-2v4zM5 8h4v4H5V8zm2 2h0v0H7v0zm8-2h4v4h-4V8zm2 2h0v0h0V10zm-8 6h4v4H7v-4zm2 2h0v0H9v0zm6-4h4v1h-4v-1zm0 3h2v1h-2v-1zm3-1h1v2h-1v-2z"/></svg>')+'</button></span></label>'
     +'<label>Ornament / metal *<select data-tag="metalType" onchange="rcTagMetalChanged(this)">'+rcTagSelect([['Gold','Gold'],['Silver','Silver'],['Diamond','Diamond'],['Platinum','Platinum'],['Alloy','Alloy'],['Stone','Stone'],['Gift Item','Gift Item'],['Other','Other']],metalType)+'</select></label>'
-    +'<label>Product group<select data-tag="group" onchange="rcTagGroupChanged(this)"><option value="">Select group</option>'+allGroups.map(g=>'<option value="'+esc(g)+'" '+(String(g).toLowerCase()===String(grpVal||'').toLowerCase()?'selected':'')+'>'+esc(g)+'</option>').join('')+'</select></label>'
-    +'<label>Product name *<select data-tag="productId" required onchange="rcTagProductChanged(this)">'+rcTagProductOptions(p?.id||'',grpVal)+'</select></label>'
-    +'<label>Model / design<select data-tag="model" onchange="rcTagModelChanged(this)"><option value="">Select model</option>'+rcDocs('retail-model').map(m=>'<option value="'+esc(m.name)+'" '+(m.name===(x.model||'')?'selected':'')+'>'+esc(m.name)+(m.productName?' · '+esc(m.productName):'')+'</option>').join('')+'</select></label>'
+    +'<label>Product group<select data-tag="group" onchange="rcTagGroupChanged(this)">'+rcTagGroupOptions(grpVal,metalType)+'</select></label>'
+    +'<label>Product name *<select data-tag="productId" required onchange="rcTagProductChanged(this)">'+rcTagProductOptions(p?.id||'',grpVal,metalType)+'</select></label>'
+    +'<label>Model / design<select data-tag="model" onchange="rcTagModelChanged(this)">'+rcTagModelOptions(x.model||'',grpVal,p?.id||'',metalType)+'</select></label>'
     +(function(){
       const sizes = rcTagSizeListFor(grpVal, p, metalType);
       const cleanSize = String(x.size || (p?.size && !String(p.size).includes(',') ? p.size : '') || '').trim();
@@ -4137,6 +4207,27 @@ window.rcTagMetalChanged=function(select){
       if(!purityIn.value||Number(purityIn.value)<=0) purityIn.value=92;
     }
   }
+  const grpSel=row.querySelector('[data-tag="group"]');
+  const prodSel=row.querySelector('[data-tag="productId"]');
+  const modSel=row.querySelector('[data-tag="model"]');
+  if(grpSel){
+    const prevGrp=String(grpSel.value||'').trim();
+    const prevGrpDoc=rcDocs('retail-product-group').find(g=>String(g.name||'').trim().toLowerCase()===prevGrp.toLowerCase());
+    const keepGrp=(!prevGrpDoc?.metalType||String(prevGrpDoc.metalType).toLowerCase()===metal.toLowerCase())?prevGrp:'';
+    grpSel.innerHTML=rcTagGroupOptions(keepGrp,metal);
+    grpSel.value=keepGrp;
+  }
+  const activeGrp=String(grpSel?.value||'').trim();
+  if(prodSel){
+    const prevProd=prodSel.value;
+    const prevProdDoc=rcDocs('retail-product').find(z=>z.id===prevProd);
+    const keepProd=(prevProdDoc&&String(prevProdDoc.metalType||'Gold').toLowerCase()===metal.toLowerCase())?prevProd:'';
+    prodSel.innerHTML=rcTagProductOptions(keepProd,activeGrp,metal);
+    prodSel.value=keepProd;
+  }
+  if(modSel){
+    modSel.innerHTML=rcTagModelOptions(modSel.value,activeGrp,prodSel?.value||'',metal);
+  }
   const p=rcDocs('retail-product').find(z=>z.id===row.querySelector('[data-tag="productId"]')?.value);
   const rate=rcRateForMetal(metal,purityIn?.value||(isSilver?92.5:92),p?.rateType,p?.manualRate);
   const rateIn=row.querySelector('[data-tag="rate"]');
@@ -4158,22 +4249,32 @@ window.rcTagPurityChanged=function(input){
 window.rcTagGroupChanged=function(select){
   const r=select.closest('.rc-tag-row');if(!r)return;
   const grpVal=String(select.value||'').trim();
-  const grpDoc=rcDocs('retail-product-group').find(g=>String(g.name||'').toLowerCase()===grpVal.toLowerCase());
-  if(grpDoc?.metalType){
-    const mSel=r.querySelector('[data-tag="metalType"]');
-    if(mSel&&mSel.value!==grpDoc.metalType){mSel.value=grpDoc.metalType;rcTagMetalChanged(mSel);}
+  const grpDoc=rcDocs('retail-product-group').find(g=>String(g.name||'').trim().toLowerCase()===grpVal.toLowerCase());
+  const mSel=r.querySelector('[data-tag="metalType"]');
+  if(grpDoc?.metalType&&mSel&&mSel.value!==grpDoc.metalType){
+    mSel.value=grpDoc.metalType;
+    const isSilver=grpDoc.metalType==='Silver';
+    const purLabel=r.querySelector('.rc-tag-purity-label');
+    if(purLabel)purLabel.style.display=isSilver?'none':'grid';
   }
+  const effMetal=mSel?.value||grpDoc?.metalType||'';
   const prodSel=r.querySelector('[data-tag="productId"]');
   if(prodSel){
     const prev=prodSel.value;
-    prodSel.innerHTML=rcTagProductOptions(prev,grpVal);
-    const matching=rcDocs('retail-product').filter(p=>String(p.group||'').toLowerCase()===grpVal.toLowerCase());
+    const prevDoc=rcDocs('retail-product').find(p=>p.id===prev);
+    const keepPrev=(prevDoc&&(!grpVal||String(prevDoc.group||'').trim().toLowerCase()===grpVal.toLowerCase()))?prev:'';
+    prodSel.innerHTML=rcTagProductOptions(keepPrev,grpVal,effMetal);
+    prodSel.value=keepPrev;
+    const matching=rcDocs('retail-product').filter(p=>String(p.group||'').trim().toLowerCase()===grpVal.toLowerCase());
     if(!prodSel.value&&matching.length===1){
       prodSel.value=matching[0].id;
       rcTagProductChanged(prodSel);
     }
   }
+  const modSel=r.querySelector('[data-tag="model"]');
+  if(modSel) modSel.innerHTML=rcTagModelOptions(modSel.value,grpVal,prodSel?.value||'',effMetal);
   rcRefreshTagRowSizeSelect(r);
+  rcTagCalcRow(r);
 };
 
 window.rcOpenTagSizeMatrixModal=function(){
@@ -4252,6 +4353,8 @@ window.rcTagProductChanged=function(select){
   const cleanProdSize = (p.size && !String(p.size).includes(',')) ? p.size : (r.querySelector('[data-tag="size"]')?.value || '');
   const values={group:p.group||'',printName:p.printName||'',makingMode:p.makingMode||'fixed',makingRate:p.makingRate||0,wastageMode:p.wastageMode||'percent',wastage:p.wastage||0,purity:p.purity||(isSilver?92.5:92),huid:p.huid||'',stoneType:p.stoneType||'none',stonePieces:p.stonePieces||0,stoneCarat:p.stoneCarat||0,stoneCharge:p.stoneCharge||0,size:cleanProdSize};
   for(const [k,v] of Object.entries(values)){const el=r.querySelector('[data-tag="'+k+'"]');if(el)el.value=v}
+  const modSel=r.querySelector('[data-tag="model"]');
+  if(modSel) modSel.innerHTML=rcTagModelOptions(modSel.value,p.group||'',p.id,metal);
   rcRefreshTagRowSizeSelect(r);
   const rate=rcRateForMetal(metal,values.purity,p.rateType,p.manualRate);
   const rateIn=r.querySelector('[data-tag="rate"]');

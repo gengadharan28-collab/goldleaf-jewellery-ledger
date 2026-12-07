@@ -247,8 +247,22 @@ function pdfSettingsPanel(){
   const estimateCards = retail ? Object.entries(PDF_ESTIMATE_LAYOUTS).map(estimateCard).join('') : '';
   const exchangeFieldChoices=retail?'<fieldset class="pdf-toggles-fieldset"><legend>Old Exchange · displayed fields</legend><p class="hint">Tick which Old Exchange details appear under the OLD EXCHANGE heading on Estimation, Quotation, Sales, Modal View &amp; PDF. Category (e.g. Old Gold / Old Silver) and credit amount always show.</p><div class="pdf-toggle-grid">'+PDF_EXCHANGE_FIELDS.map(([key,label])=>'<label class="pdf-checkbox"><input type="checkbox" name="exchangePrintFields" value="'+key+'" '+(c.exchangePrintFields.includes(key)?'checked':'')+'> '+label+'</label>').join('')+'</div></fieldset>':'';
 
+  const activeEstPId = c.estSizePreset || c.billDesign?.estSizePreset || 'plus2';
+  const estPresetBarHtml = retail && window.GL_EST80_SIZE_PRESETS
+    ? '<div style="margin:8px 0 10px;padding:10px 12px;border-radius:10px;border:1.5px solid #d4af37;background:linear-gradient(135deg,#fffdf5,#f2fbf6)">'
+      + '<div style="font-size:12.5px;font-weight:800;color:#0f4c32;margin-bottom:6px">🧾 Quotation 80mm Size Presets (Click Option A, B or C — Prints Selected Preset Immediately · Equal 6-Col Spaces)</div>'
+      + '<div style="display:flex;flex-wrap:wrap;gap:7px">'
+      + ['standard', 'plus1', 'plus2'].map(pid => {
+          const sp = window.GL_EST80_SIZE_PRESETS[pid];
+          const isOn = activeEstPId === pid;
+          return '<button type="button" data-est-preset="' + pid + '" onclick="glBillDesignerSelectEstPreset(\'' + pid + '\');render()" style="padding:7px 12px;border-radius:9px;border:1.5px solid ' + (isOn ? '#0f4c32' : '#d6cfc0') + ';background:' + (isOn ? '#0f4c32' : '#fff') + ';color:' + (isOn ? '#fff' : '#13251c') + ';font-size:12px;font-weight:800;cursor:pointer">'
+            + (isOn ? '✓ ' : '🖨️ ') + esc(sp.name) + ' <small style="display:block;font-weight:600;opacity:.88">' + esc(sp.desc) + '</small></button>';
+        }).join('')
+      + '</div></div>'
+    : '';
   const estimateSection = retail ? 
-    '<div class="pdf-settings-subhead"><h3>🔒 Estimation & Quotation Print Format (Option A Locked)</h3><p class="hint">Locked 1:1 across 👁️ Modal View, Format Designer, USB, Bluetooth, LAN, Cloud Print Station &amp; Browser Print. Saved exclusively for your shop.</p></div>'
+    '<div class="pdf-settings-subhead"><h3>🔒 Estimation & Quotation Print Format (Option A · B · C)</h3><p class="hint">1:1 synced across 👁️ Modal View, POS Bill Designer, USB, Bluetooth, LAN, Cloud Print Station &amp; Browser Print. Saved exclusively for your shop.</p></div>'
+    + estPresetBarHtml
     +'<div class="pdf-choices pdf-estimate-choices">'+estimateCards+'</div>'
     +exchangeFieldChoices : '';
   const chitSection=retail?'<div class="pdf-settings-subhead"><h3>Chit Receipt Print Format</h3><p class="hint">Used for chit payment receipts.</p></div><div class="pdf-choices">'+Object.entries(PDF_LAYOUTS).map(([id,item])=>'<label class="pdf-choice '+(c.chitTemplate===id?'selected':'')+'"><input type="radio" name="chitTemplate" value="'+id+'" '+(c.chitTemplate===id?'checked':'')+'><b>'+item.name+'</b><small>'+esc(item.description)+'</small></label>').join('')+'</div>':'';
@@ -810,18 +824,101 @@ function glBuildBillFormatCssString(bd, forThermal = false) {
     + darkPrintCss
     + pageBreakCss;
 }
+window.GL_EST80_SIZE_PRESETS = {
+  standard: {
+    id: 'standard',
+    name: 'Quotation Option A (14.5px)',
+    short: 'Option A · 14.5px',
+    desc: 'Base 14.5px Body · 14.0px Equal 6-Col · 15.5px Totals',
+    body: 14.5, rate: 13.5, grid: 14.0, gridLs: -0.60, sub: 12.0, subLs: -0.50, tot: 15.0, totR: 15.5, foot: 10.5, lh: 1.33,
+    prevBody: 12.2, prevRate: 11.4, prevGrid: 11.6, prevSub: 10.0, prevTot: 12.8
+  },
+  plus1: {
+    id: 'plus1',
+    name: 'Quotation Option B (+1 · 15.5px)',
+    short: 'Option B · +1 (15.5px)',
+    desc: '+1 Size · 15.5px Body · 15.0px Equal 6-Col · 16.5px Totals',
+    body: 15.5, rate: 14.5, grid: 15.0, gridLs: -0.72, sub: 12.8, subLs: -0.60, tot: 16.0, totR: 16.5, foot: 11.2, lh: 1.31,
+    prevBody: 13.2, prevRate: 12.3, prevGrid: 12.6, prevSub: 10.6, prevTot: 13.8
+  },
+  plus2: {
+    id: 'plus2',
+    name: 'Quotation Option C (+2 · 16.5px)',
+    short: 'Option C · +2 (16.5px)',
+    desc: '+2 Size · 16.5px Body · 16.0px Equal 6-Col · 17.5px Totals',
+    body: 16.5, rate: 15.5, grid: 16.0, gridLs: -0.85, sub: 13.5, subLs: -0.70, tot: 17.0, totR: 17.5, foot: 12.0, lh: 1.29,
+    prevBody: 14.2, prevRate: 13.2, prevGrid: 13.6, prevSub: 11.4, prevTot: 14.8
+  }
+};
+window.glGetEst80SizePreset = function (cfgOrId) {
+  const rawId = typeof cfgOrId === 'string'
+    ? cfgOrId
+    : (cfgOrId?.estSizePreset || cfgOrId?.billDesign?.estSizePreset || '');
+  return window.GL_EST80_SIZE_PRESETS[rawId] || window.GL_EST80_SIZE_PRESETS.plus2;
+};
+window.glBuildEst80PresetCss = function (cfgOrId, is58 = false, scopePrefix = '') {
+  const sp = window.glGetEst80SizePreset(cfgOrId);
+  const s = scopePrefix ? (scopePrefix.trim() + ' ') : '';
+  const isPrev = /glBillDesignerPreview|rcQuickSlipModal/.test(scopePrefix);
+  const bodyPx = is58 ? (sp.body * 0.72).toFixed(1) : (isPrev ? sp.prevBody.toFixed(1) : sp.body.toFixed(1));
+  const ratePx = is58 ? (sp.rate * 0.72).toFixed(1) : (isPrev ? sp.prevRate.toFixed(1) : sp.rate.toFixed(1));
+  const gridPx = is58 ? (sp.grid * 0.68).toFixed(1) : (isPrev ? sp.prevGrid.toFixed(1) : sp.grid.toFixed(1));
+  const subPx = is58 ? (sp.sub * 0.68).toFixed(1) : (isPrev ? sp.prevSub.toFixed(1) : sp.sub.toFixed(1));
+  const totPx = is58 ? (sp.tot * 0.72).toFixed(1) : (isPrev ? sp.prevTot.toFixed(1) : sp.tot.toFixed(1));
+  const totRPx = is58 ? (sp.totR * 0.72).toFixed(1) : (isPrev ? sp.prevTot.toFixed(1) : sp.totR.toFixed(1));
+  const footPx = is58 ? (sp.foot * 0.78).toFixed(1) : (isPrev ? (sp.foot * 0.88).toFixed(1) : sp.foot.toFixed(1));
+  return s + '.pdf-thermal-estimate-80 .pdf-thermal-80,' + s + '.pdf-thermal-estimate-58 .pdf-thermal-58,' + s + '.pdf-thermal-ticket{font-size:' + bodyPx + 'px!important;line-height:' + sp.lh + '!important}'
+    + s + '.thermal-doc-title,' + s + '.thermal-row,' + s + '.thermal-item-main,' + s + '.thermal-items-head{font-size:' + bodyPx + 'px!important;font-weight:600!important}'
+    + s + '.thermal-rate-row,' + s + '.thermal-rate-row span,' + s + '.thermal-rate-row .thermal-right{font-size:' + ratePx + 'px!important;white-space:nowrap!important}'
+    + s + '.thermal-item-cols{display:flex!important;flex-direction:row!important;justify-content:space-between!important;align-items:flex-start!important;gap:0!important;width:100%!important;box-sizing:border-box!important;border-top:1.4px dashed #000!important;border-bottom:1.4px dashed #000!important}'
+    + s + '.thermal-col{flex:0 0 auto!important;display:flex!important;flex-direction:column!important;align-items:center!important;text-align:center!important;min-width:0!important;overflow:visible!important}'
+    + s + '.thermal-item-cols .thermal-col:first-child{align-items:flex-start!important;text-align:left!important}'
+    + s + '.thermal-item-cols .thermal-col:last-child{align-items:flex-end!important;text-align:right!important}'
+    + s + '.thermal-col-lbl,' + s + '.thermal-col-val{font-size:' + gridPx + 'px!important;letter-spacing:' + (isPrev ? '-0.45' : sp.gridLs) + 'px!important;font-weight:600!important;line-height:1.25!important;white-space:nowrap!important}'
+    + s + '.thermal-col-sub{font-size:' + subPx + 'px!important;letter-spacing:' + (isPrev ? '-0.35' : sp.subLs) + 'px!important;font-weight:600!important;line-height:1.15!important;white-space:nowrap!important}'
+    + s + '.thermal-item-amt-bottom,' + s + '.thermal-total-highlight{font-size:' + totPx + 'px!important;font-weight:600!important}'
+    + s + '.thermal-item-amt-bottom .thermal-right,' + s + '.thermal-row .thermal-right,' + s + '.thermal-item-main .thermal-right{font-size:' + totRPx + 'px!important;font-weight:600!important;white-space:nowrap!important;flex-shrink:0!important}'
+    + s + '.thermal-footer-text{font-size:' + footPx + 'px!important;line-height:1.28!important}';
+};
+window.glBillDesignerSelectEstPreset = function (presetId) {
+  const sp = window.glGetEst80SizePreset(presetId);
+  const cur = pdfConfig('retail');
+  const b = Object.assign({}, window._glBillDesignerDraft || cur.billDesign || {}, {
+    docType: 'estimate',
+    paperFormat: (window._glBillDesignerDraft?.paperFormat === 'thermal-58') ? 'thermal-58' : 'thermal-80',
+    estSizePreset: sp.id
+  });
+  window._glBillDesignerDraft = b;
+  const next = Object.assign({}, cur, {
+    estimateTemplate: b.paperFormat === 'thermal-58' ? 'thermal-estimate-58' : 'thermal-estimate-80',
+    estSizePreset: sp.id,
+    billDesign: Object.assign({}, cur.billDesign || {}, { estSizePreset: sp.id, docType: 'estimate', paperFormat: b.paperFormat }),
+    updatedAt: new Date().toISOString()
+  });
+  db.pdfSettings = Object.assign({}, db.pdfSettings, { retail: next });
+  glWritePdfMirror('retail', next);
+  save();
+  glApplyCustomBillFormatCss();
+  document.querySelectorAll('[data-est-preset]').forEach(btn => btn.classList.toggle('is-on', btn.dataset.estPreset === sp.id));
+  document.querySelectorAll('[data-bd-group="docType"] [data-doc="bill"]').forEach(btn => btn.classList.remove('is-on'));
+  if (typeof window.glBillDesignerRenderPreview === 'function') window.glBillDesignerRenderPreview();
+  if (typeof say === 'function') say('✓ Active 80mm Print Preset: ' + sp.name + ' (Equal 6-Col Spaces) — Ready to print!');
+};
 function glApplyCustomBillFormatCss() {
   try {
     const cfg = pdfConfig('retail');
     const bd = cfg?.billDesign;
     let st = document.getElementById('glCustomPrintFormatCss');
-    if (!bd || typeof bd !== 'object') { if (st) st.remove(); return; }
     if (!st) {
       st = document.createElement('style');
       st.id = 'glCustomPrintFormatCss';
       document.head.appendChild(st);
     }
-    st.textContent = glBuildBillFormatCssString(bd, false);
+    const is58 = cfg?.estimateTemplate === 'thermal-estimate-58';
+    const estPresetId = cfg?.estSizePreset || bd?.estSizePreset || 'plus2';
+    const estModalCss = window.glBuildEst80PresetCss(estPresetId, is58, '#rcQuickSlipModal .rc-quick-slip-scroll')
+      + window.glBuildEst80PresetCss(estPresetId, is58, '#glBillDesignerPreview .gl-est-optA-paper');
+    st.textContent = ((bd && typeof bd === 'object') ? glBuildBillFormatCssString(bd, false) : '') + estModalCss;
   } catch (_) {}
 }
 window.glApplyCustomBillFormatCss = glApplyCustomBillFormatCss;
@@ -858,6 +955,7 @@ window.glEnsurePrintFormatDesignerDraft = function (sampleTagArg = null, forceRe
     window._glBillDesignerDraft = Object.assign({
       docType: 'estimate',
       paperFormat: curPdf.estimateTemplate === 'thermal-estimate-58' ? 'thermal-58' : 'thermal-80',
+      estSizePreset: curPdf.estSizePreset || curPdf.billDesign?.estSizePreset || 'plus2',
       fontFamily: 'Arial, Helvetica, sans-serif',
       fontScale: 100,
       totalScale: 115,
@@ -888,6 +986,7 @@ window.glEnsurePrintFormatDesignerDraft = function (sampleTagArg = null, forceRe
     }, curPdf.billDesign || {}, {
       docType: 'estimate',
       paperFormat: curPdf.estimateTemplate === 'thermal-estimate-58' ? 'thermal-58' : 'thermal-80',
+      estSizePreset: curPdf.estSizePreset || curPdf.billDesign?.estSizePreset || 'plus2',
       shopName: curPdf.shopName || goldleafContext?.shop_name || 'GOLDLEAF JEWELLERY',
       headerText: curPdf.headerText || '',
       footerText: curPdf.estimateBottomMargin || curPdf.footerText || '',
@@ -1491,12 +1590,23 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<div class="gl-bd-left-controls">'
     + '<div class="gl-td-card"><h4>1. Document Type &amp; Paper Size</h4>'
     + '<div class="gl-td-pills" data-bd-group="docType" style="margin-bottom:5px">'
-    + '<button type="button" data-doc="estimate" class="gl-td-pill ' + (isEstDoc ? 'is-on' : '') + '" onclick="glBillDesignerSetDocType(\'estimate\',this)">🧾 Quotation (Option A)</button>'
+    + '<button type="button" data-doc="estimate" data-est-preset="standard" class="gl-td-pill ' + (isEstDoc && (b.estSizePreset || 'plus2') === 'standard' ? 'is-on' : '') + '" onclick="glBillDesignerSelectEstPreset(\'standard\')">🧾 Quotation Option A</button>'
+    + '<button type="button" data-doc="estimate" data-est-preset="plus1" class="gl-td-pill ' + (isEstDoc && (b.estSizePreset || 'plus2') === 'plus1' ? 'is-on' : '') + '" onclick="glBillDesignerSelectEstPreset(\'plus1\')">🧾 Quotation Option B (+1)</button>'
+    + '<button type="button" data-doc="estimate" data-est-preset="plus2" class="gl-td-pill ' + (isEstDoc && (b.estSizePreset || 'plus2') === 'plus2' ? 'is-on' : '') + '" onclick="glBillDesignerSelectEstPreset(\'plus2\')">🧾 Quotation Option C (+2)</button>'
     + '<button type="button" data-doc="bill" class="gl-td-pill ' + (!isEstDoc ? 'is-on' : '') + '" onclick="glBillDesignerSetDocType(\'bill\',this)">📄 Sales Bill (A4 / A5 / POS)</button>'
     + '</div>'
     + '<div class="gl-td-pills" data-bd-group="paperFormat" style="margin-bottom:6px">'
     + billFormats.map(([id, lbl]) => '<button type="button" data-pf="' + id + '" class="gl-td-pill ' + ((b.paperFormat || 'thermal-80') === id ? 'is-on' : '') + '" onclick="glBillDesignerPillPick(\'paperFormat\',\'' + id + '\',this,\'' + esc(lbl) + '\')">' + lbl + '</button>').join('')
     + '</div>'
+    + '<div style="padding:6px 7px;border-radius:8px;border:1.5px solid #d4af37;background:linear-gradient(135deg,#fffdf5,#f2fbf6);margin-bottom:6px">'
+    + '<div style="font-size:10px;font-weight:800;color:#0f4c32;margin-bottom:4px">🖨️ Quotation 80mm Presets (Click Option A / B / C to Print Instantly · Equal 6-Col)</div>'
+    + '<div class="gl-td-pills" style="gap:4px">'
+    + ['standard', 'plus1', 'plus2'].map(pid => {
+        const sp = window.GL_EST80_SIZE_PRESETS[pid];
+        const act = (b.estSizePreset || 'plus2') === pid;
+        return '<button type="button" data-est-preset="' + pid + '" class="gl-td-pill ' + (act ? 'is-on' : '') + '" style="min-height:25px;height:auto;padding:3px 8px;font-size:10.3px" onclick="glBillDesignerSelectEstPreset(\'' + pid + '\')" title="' + esc(sp.desc) + '">🖨️ ' + esc(sp.name) + '</button>';
+      }).join('')
+    + '</div></div>'
     + '<div class="gl-td-row">'
     + '<label class="gl-td-f"><span>Bill Font</span><select onchange="glBillDesignerUpdate(\'fontFamily\',this.value)">'
     + billFonts.map(([v, lbl]) => '<option value="' + esc(v) + '" ' + (b.fontFamily === v ? 'selected' : '') + '>' + esc(lbl) + '</option>').join('')
@@ -1653,11 +1763,16 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<input id="glBdPresetName" type="text" placeholder="Preset name (e.g. Festival A4 / Counter A5)" style="flex:1;min-height:27px;height:27px;padding:2px 7px;border-radius:6px;border:1px solid var(--line,#d6cfc0);font-size:11px">'
     + '<button type="button" onclick="glBillDesignerSaveNamed()" style="min-height:27px;height:27px;padding:0 9px;font-size:10.8px;font-weight:750;border-radius:6px">💾 Save Preset</button>'
     + '</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px">'
+    + ['standard', 'plus1', 'plus2'].map(pid => {
+        const sp = window.GL_EST80_SIZE_PRESETS[pid];
+        const act = (b.estSizePreset || 'plus2') === pid;
+        return '<button type="button" data-est-preset="' + pid + '" class="gl-td-pill ' + (act ? 'is-on' : '') + '" style="border-radius:999px;padding:2px 9px;min-height:23px;font-size:10.2px" onclick="glBillDesignerSelectEstPreset(\'' + pid + '\')" title="Click to activate & print ' + esc(sp.name) + '">🖨️ ' + esc(sp.name) + '</button>';
+      }).join('')
     + (savedBillPresets.length
-        ? '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px">'
-          + savedBillPresets.map(p => '<span style="display:inline-flex;align-items:center;gap:3px;padding:1.5px 6px;border-radius:999px;border:1px solid #0f4c32;background:#ecfdf5;font-size:10.2px;font-weight:750"><button type="button" style="border:0;background:transparent;font-size:10.2px;font-weight:750;color:#0f4c32;cursor:pointer" onclick="glLoadNamedTemplatePreset(\'' + esc(p.name).replace(/'/g, "\\'") + '\');glOpenPrintFormatDesigner(\'bill\')">📄 ' + esc(p.name) + '</button></span>').join('')
-          + '</div>'
+        ? savedBillPresets.map(p => '<span style="display:inline-flex;align-items:center;gap:3px;padding:1.5px 6px;border-radius:999px;border:1px solid #0f4c32;background:#ecfdf5;font-size:10.2px;font-weight:750"><button type="button" style="border:0;background:transparent;font-size:10.2px;font-weight:750;color:#0f4c32;cursor:pointer" onclick="glLoadNamedTemplatePreset(\'' + esc(p.name).replace(/'/g, "\\'") + '\');glOpenPrintFormatDesigner(\'bill\')">📄 ' + esc(p.name) + '</button></span>').join('')
         : '')
+    + '</div>'
     + '</div>'
     + '</div>'
     + '</div>'
@@ -4351,27 +4466,29 @@ window.glBillDesignerRenderPreview = function () {
     const estModel = window.glBillDesignerBuildOptionASampleModel(b);
     const estTpl = is58 ? 'thermal-estimate-58' : 'thermal-estimate-80';
     const slipHtml = pdfDocument(estModel, liveCfg, estTpl);
-    // Locked Option A 80mm/58mm ALWAYS uses 100% native Citizen sizes (never shrunk by A4 fontScale!)
+    const activeEstPreset = window.glGetEst80SizePreset(b.estSizePreset || curCfg.estSizePreset || curCfg.billDesign?.estSizePreset || 'plus2');
     const sc = 1;
     const bdDark = Math.max(1, Math.min(15, Math.round(Number(b.printDarkness ?? 10) || 10)));
-    const bdStroke = bdDark <= 7 ? '0px' : (bdDark <= 10 ? ((bdDark - 7) * 0.055).toFixed(2) + 'px' : (0.16 + (bdDark - 10) * 0.08).toFixed(2) + 'px');
-    const bdWt = bdDark >= 13 ? '600' : (bdDark >= 11 ? '500' : '400');
+    const bdStroke = bdDark <= 6 ? '0.10px' : (bdDark <= 10 ? (0.15 + (bdDark - 6) * 0.025).toFixed(2) + 'px' : (0.25 + (bdDark - 10) * 0.065).toFixed(2) + 'px');
+    const bdWt = bdDark >= 13 ? '700' : '600';
     const paperW = is58 ? '276px' : '376px';
+    if (typeof window.glApplyCustomBillFormatCss === 'function') window.glApplyCustomBillFormatCss();
 
     const lblEl = document.getElementById('glBdSelSectionLbl');
     const infoEl = document.getElementById('glBdSelSizeInfo');
     const ctrlEl = document.getElementById('glBdSelControls');
-    const optAPt = Number((10 * sc).toFixed(1));
+    const optAPt = Number((activeEstPreset.body * 0.75).toFixed(1));
     const ptIn = document.getElementById('glBdSecPtInput'); if (ptIn && document.activeElement !== ptIn) ptIn.value = optAPt;
-    const ptRd = document.getElementById('glBdSecPtReadout'); if (ptRd) ptRd.textContent = 'Consolas · ' + optAPt.toFixed(1) + ' pt';
-    const fBadge = document.getElementById('glBdActiveFontBadge'); if (fBadge) fBadge.textContent = 'Font: Consolas (Mono)';
+    const ptRd = document.getElementById('glBdSecPtReadout'); if (ptRd) ptRd.textContent = activeEstPreset.short + ' · ' + activeEstPreset.body.toFixed(1) + 'px';
+    const fBadge = document.getElementById('glBdActiveFontBadge'); if (fBadge) fBadge.textContent = 'Preset: ' + activeEstPreset.short;
     if (lblEl && infoEl && ctrlEl) {
-      lblEl.textContent = '🔒 Locked Option A · Tap any text below to inspect exact pt size';
-      infoEl.textContent = dimText + ' · Base ' + optAPt.toFixed(1) + 'pt (' + Math.round(sc * 100) + '%) · Ink ' + bdDark + '/15';
-      ctrlEl.innerHTML = '<button type="button" class="gl-td-pill ' + (!is58 ? 'is-on' : '') + '" onclick="glBillDesignerPillPick(\'paperFormat\',\'thermal-80\',null,\'80mm POS\')">80mm Option A</button>'
-        + '<button type="button" class="gl-td-pill ' + (is58 ? 'is-on' : '') + '" onclick="glBillDesignerPillPick(\'paperFormat\',\'thermal-58\',null,\'58mm Roll\')">58mm Roll</button>'
-        + '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeScale(\'fontScale\',-5,75,125)">A−</button>'
-        + '<button type="button" class="gl-td-pill" onclick="glBillDesignerNudgeScale(\'fontScale\',5,75,125)">A+</button>'
+      lblEl.textContent = '🔒 ' + activeEstPreset.name + ' (Equal 6-Col · Ready to Print)';
+      infoEl.textContent = dimText + ' · ' + activeEstPreset.desc + ' · Ink ' + bdDark + '/15';
+      ctrlEl.innerHTML = '<button type="button" data-est-preset="standard" class="gl-td-pill ' + (activeEstPreset.id === 'standard' ? 'is-on' : '') + '" onclick="glBillDesignerSelectEstPreset(\'standard\')">🧾 Quotation Option A (14.5px)</button>'
+        + '<button type="button" data-est-preset="plus1" class="gl-td-pill ' + (activeEstPreset.id === 'plus1' ? 'is-on' : '') + '" onclick="glBillDesignerSelectEstPreset(\'plus1\')">🧾 Quotation Option B (+1 · 15.5px)</button>'
+        + '<button type="button" data-est-preset="plus2" class="gl-td-pill ' + (activeEstPreset.id === 'plus2' ? 'is-on' : '') + '" onclick="glBillDesignerSelectEstPreset(\'plus2\')">🧾 Quotation Option C (+2 · 16.5px)</button>'
+        + '<button type="button" class="gl-td-pill ' + (!is58 ? 'is-on' : '') + '" onclick="glBillDesignerPillPick(\'paperFormat\',\'thermal-80\',null,\'80mm POS\')">80mm</button>'
+        + '<button type="button" class="gl-td-pill ' + (is58 ? 'is-on' : '') + '" onclick="glBillDesignerPillPick(\'paperFormat\',\'thermal-58\',null,\'58mm Roll\')">58mm</button>'
         + '<button type="button" class="gl-td-pill ' + (b.showStones ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'showStones\',' + (!b.showStones) + ')">Stone ₹</button>'
         + '<button type="button" class="gl-td-pill ' + (b.showExchange ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'showExchange\',' + (!b.showExchange) + ')">Old Exchange</button>';
     }
@@ -4386,7 +4503,7 @@ window.glBillDesignerRenderPreview = function () {
       + '</div>'
       + (showBdOverlay ? '<img class="gl-bd-ref-overlay" src="' + bdRef.dataUrl + '" alt="Sample Bill Overlay" style="position:absolute;inset:0;width:100%;height:100%;object-fit:fill;opacity:' + bdOp.toFixed(2) + ';pointer-events:none;mix-blend-mode:multiply">' : '')
       + '<div style="padding:7px 12px;background:#f8f6f0;border-top:1px solid #e4ded0;display:flex;justify-content:space-between;align-items:center;font-family:Inter,system-ui,sans-serif;font-size:11px;color:#172a21">'
-      + '<span style="padding:2px 8px;border-radius:999px;background:#eaf1ec;font-weight:750">Option A · Q-MXBINKAE</span>'
+      + '<span style="padding:2px 8px;border-radius:999px;background:#eaf1ec;font-weight:750">' + esc(activeEstPreset.name) + ' · Equal 6-Col</span>'
       + '<span style="font-size:10.5px;font-weight:700;color:#0f4c32">👁️ Exact Eye Icon Match</span>'
       + '</div></div>';
     box.innerHTML = showBdSide
@@ -5060,6 +5177,7 @@ window.glBillDesignerSaveCloud = function () {
   const next = Object.assign({}, cur, {
     template: (!isEstDoc && PDF_LAYOUTS[b.paperFormat]) ? b.paperFormat : cur.template,
     estimateTemplate: isEstDoc ? (b.paperFormat === 'thermal-58' ? 'thermal-estimate-58' : 'thermal-estimate-80') : (cur.estimateTemplate || 'thermal-estimate-80'),
+    estSizePreset: b.estSizePreset || cur.estSizePreset || 'plus2',
     shopName: b.shopName || cur.shopName,
     headerText: b.headerText || '',
     estimateBottomMargin: isEstDoc ? (b.footerText || cur.estimateBottomMargin) : cur.estimateBottomMargin,
@@ -5080,6 +5198,7 @@ window.glBillDesignerSaveCloud = function () {
     billDesign: {
       docType: b.docType || 'estimate',
       paperFormat: b.paperFormat || 'thermal-80',
+      estSizePreset: b.estSizePreset || cur.estSizePreset || 'plus2',
       fontFamily: b.fontFamily || 'Arial, Helvetica, sans-serif',
       fontScale: Number(b.fontScale) || 100,
       totalScale: Number(b.totalScale) || 115,
@@ -5334,6 +5453,8 @@ window.glLoadNamedTemplatePreset = function (name) {
   db.pdfSettings = Object.assign({}, db.pdfSettings, {
     [mode]: Object.assign({}, cur, found.config, { savedPresets: cur.savedPresets, updatedAt: new Date().toISOString() })
   });
+  window._glBillDesignerDraft = null;
+  glApplyCustomBillFormatCss();
   save();
   render();
   say('Applied saved template preset "' + name + '".');
@@ -6666,9 +6787,10 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
   const estFontScale = 1;
   const estDark = Math.max(1, Math.min(15, Math.round(Number(bdPrint?.printDarkness ?? 10) || 10)));
   const estStroke = estDark <= 6 ? '0.10px' : (estDark <= 10 ? (0.15 + (estDark - 6) * 0.025).toFixed(2) + 'px' : (0.25 + (estDark - 10) * 0.065).toFixed(2) + 'px');
+  const estPresetId = c?.estSizePreset || bdPrint?.estSizePreset || 'plus2';
   const estZoomCss = isEstimate && thermalWidth
     ? ('.gl-pdf-thermal,.pdf-thermal-estimate-80,.pdf-thermal-estimate-58{width:' + (thermalWidth === 58 ? '248px' : '344px') + '!important;max-width:' + (thermalWidth === 58 ? '248px' : '344px') + '!important;padding:0!important;zoom:' + (thermalWidth === 58 ? '0.731' : '0.770') + '!important}'
-      + (Math.abs(estFontScale - 1) > 0.01 ? '.pdf-thermal-estimate-80 .pdf-thermal-80,.pdf-thermal-estimate-58 .pdf-thermal-58{font-size:' + (14.5 * estFontScale).toFixed(1) + 'px!important}.thermal-col-lbl,.thermal-col-val{font-size:' + (14 * estFontScale).toFixed(1) + 'px!important}.thermal-col-sub{font-size:' + (12 * estFontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom,.thermal-total-highlight{font-size:' + (15 * estFontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom .thermal-right,.thermal-row .thermal-right,.thermal-item-main .thermal-right{font-size:' + (15.5 * estFontScale).toFixed(1) + 'px!important}' : ''))
+      + window.glBuildEst80PresetCss(estPresetId, thermalWidth === 58))
     : '';
   // NEVER allow A4/A5 Bill Designer CSS to mutate the Locked 80mm/58mm Option A Estimation layout!
   const customBillPrintCss = (!isEstimate && bdPrint) ? glBuildBillFormatCssString(bdPrint, !!thermalWidth) : '';
@@ -7056,32 +7178,33 @@ const PDF_DOCUMENT_CSS=`
 .thermal-bold{font-weight:800;color:#000}
 .thermal-title{font-size:15px;font-weight:800;letter-spacing:.3px;margin-bottom:2px;color:#000}
 .thermal-addr{font-size:9.5px;font-weight:600;margin-bottom:3px;color:#000}
-.thermal-doc-title{font-size:14.5px;margin:0 0 4px 0;font-weight:600!important;letter-spacing:.7px;color:#000}
+.thermal-doc-title{font-size:16.5px;margin:0 0 4px 0;font-weight:600!important;letter-spacing:.6px;color:#000}
 .thermal-divider{overflow:hidden;white-space:nowrap;margin:4px 0;font-family:Consolas,ui-monospace,monospace;letter-spacing:-1px;color:#000;font-weight:600}
 .thermal-divider.is-single{width:100%;height:0;font-size:0;line-height:0;border-top:1.4px dashed #000;margin:4px 0}
 .thermal-divider.is-double{width:100%;height:0;font-size:0;line-height:0;border-top:3.8px double #000;margin:5px 0}
-.thermal-item-cols{display:grid;grid-template-columns:1.05fr 0.90fr 1.05fr 1.00fr 1.05fr 0.95fr;gap:2px;width:100%;box-sizing:border-box;margin-top:4px;padding:4px 0;border-top:1.4px dashed #000;border-bottom:1.4px dashed #000}
-.thermal-col{display:flex;flex-direction:column;align-items:flex-start;min-width:0;overflow:visible}
-.thermal-item-cols .thermal-col:last-child{align-items:flex-end;text-align:right}
-.thermal-col-lbl{font-size:14px!important;text-transform:uppercase;line-height:1.25;font-weight:600!important;letter-spacing:-0.65px;white-space:nowrap;color:#000!important}
-.thermal-col-val{font-size:14px!important;line-height:1.25;white-space:nowrap;font-weight:600!important;letter-spacing:-0.65px;color:#000!important}
-.thermal-col-sub{font-size:12px!important;line-height:1.15;white-space:nowrap;font-weight:600!important;letter-spacing:-0.55px;color:#000!important}
-.thermal-item-amt-bottom{display:flex;justify-content:space-between;align-items:baseline;width:100%;padding:3px 0;font-size:15px!important;font-weight:600!important;color:#000!important}
-.thermal-item-amt-bottom .thermal-right,.thermal-row .thermal-right,.thermal-item-main .thermal-right{font-size:15.5px!important;white-space:nowrap!important;flex-shrink:0!important}
-.thermal-rate-row,.thermal-rate-row span,.thermal-rate-row .thermal-right{font-size:13.5px!important;white-space:nowrap!important;gap:4px}
+.thermal-item-cols{display:flex!important;flex-direction:row!important;justify-content:space-between!important;align-items:flex-start!important;gap:0!important;width:100%!important;box-sizing:border-box;margin-top:4px;padding:4px 0;border-top:1.4px dashed #000;border-bottom:1.4px dashed #000}
+.thermal-col{flex:0 0 auto!important;display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0;overflow:visible}
+.thermal-item-cols .thermal-col:first-child{align-items:flex-start!important;text-align:left!important}
+.thermal-item-cols .thermal-col:last-child{align-items:flex-end!important;text-align:right!important}
+.thermal-col-lbl{font-size:16px!important;text-transform:uppercase;line-height:1.25;font-weight:600!important;letter-spacing:-0.85px;white-space:nowrap;color:#000!important}
+.thermal-col-val{font-size:16px!important;line-height:1.25;white-space:nowrap;font-weight:600!important;letter-spacing:-0.85px;color:#000!important}
+.thermal-col-sub{font-size:13.5px!important;line-height:1.15;white-space:nowrap;font-weight:600!important;letter-spacing:-0.7px;color:#000!important}
+.thermal-item-amt-bottom{display:flex;justify-content:space-between;align-items:baseline;width:100%;padding:3px 0;font-size:17px!important;font-weight:600!important;color:#000!important}
+.thermal-item-amt-bottom .thermal-right,.thermal-row .thermal-right,.thermal-item-main .thermal-right{font-size:17.5px!important;white-space:nowrap!important;flex-shrink:0!important}
+.thermal-rate-row,.thermal-rate-row span,.thermal-rate-row .thermal-right{font-size:15.5px!important;white-space:nowrap!important;gap:4px}
 .thermal-row{display:flex;justify-content:space-between;align-items:baseline;gap:4px;margin:2px 0;color:#000;font-weight:600}
 .thermal-items-head{display:flex;justify-content:space-between;font-weight:600;margin:4px 0 2px;border-bottom:1.5px solid #000;padding-bottom:2px;color:#000}
 .thermal-item-entry{margin:4px 0;color:#000}
 .thermal-item-main{display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-weight:600;color:#000}
 .thermal-item-meta{font-size:12px;font-weight:600;color:#000;margin-top:2px;line-height:1.25}
-.thermal-total-highlight{font-size:15px;font-weight:600;border-top:1.5px solid #000;border-bottom:1.5px solid #000;padding:4px 0;margin:4px 0;color:#000}
+.thermal-total-highlight{font-size:17px;font-weight:600;border-top:1.5px solid #000;border-bottom:1.5px solid #000;padding:4px 0;margin:4px 0;color:#000}
 .thermal-qr{margin:8px 0}
 .thermal-qr img{display:block;margin:0 auto 2px;background:#fff;padding:2px}
 .thermal-qr div{font-size:8.5px;font-weight:bold;color:#000}
-.thermal-footer-text{font-size:10.5px;font-weight:600;margin-top:6px;line-height:1.3;color:#000}
-.pdf-thermal-estimate-grid-80{width:72mm;max-width:72mm;box-sizing:border-box;border:0!important;box-shadow:none!important;padding:0;font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums;font-size:14.5px;line-height:1.34;margin:0;color:#000!important;font-weight:600!important;background:#fff!important;overflow:hidden;text-rendering:geometricPrecision}
+.thermal-footer-text{font-size:12px;font-weight:600;margin-top:6px;line-height:1.28;color:#000}
+.pdf-thermal-estimate-grid-80{width:72mm;max-width:72mm;box-sizing:border-box;border:0!important;box-shadow:none!important;padding:0;font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums;font-size:16.5px;line-height:1.29;margin:0;color:#000!important;font-weight:600!important;background:#fff!important;overflow:hidden;text-rendering:geometricPrecision}
 .pdf-thermal-estimate-80,.pdf-thermal-estimate-58{border:0!important;box-shadow:none!important;background:#fff!important}
-.pdf-thermal-estimate-80 .pdf-thermal-80{width:100%!important;max-width:100%!important;padding:0!important;margin:0!important;font-size:14.5px!important;line-height:1.32!important}
+.pdf-thermal-estimate-80 .pdf-thermal-80{width:100%!important;max-width:100%!important;padding:0!important;margin:0!important;font-size:16.5px!important;line-height:1.29!important}
 .gl-pdf-thermal,.gl-pdf-thermal *,.pdf-thermal-estimate-grid-80 *,.pdf-thermal-estimate-80,.pdf-thermal-estimate-80 *,.pdf-thermal-estimate-58,.pdf-thermal-estimate-58 *,.gl-pdf.pdf-estimate,.gl-pdf.pdf-estimate *{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:600!important;-webkit-text-stroke:0.25px #000!important;text-shadow:none!important;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;background:transparent}
 .gl-pdf.pdf-estimate{background:#fff!important;font-size:12.5px!important;line-height:1.4!important;color:#000!important}
 .gl-pdf.pdf-estimate .pdf-brand{border:0!important;border-bottom:1px solid #000!important;background:#fff!important;padding:8px 0!important;margin-bottom:8px!important}
