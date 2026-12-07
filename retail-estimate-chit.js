@@ -3781,12 +3781,15 @@ window.rcQRetRenderPicker = function(form, resetToAuto = false){
       ? '<span class="rc-qret-done-badge">✓ Returned</span>'
       : (remCount < items.length ? '<span class="rc-qret-rem-pill">Partial</span>' : '');
     const isSel = activeSrcId && activeSrcId === q.id;
-    return '<button type="button" class="rc-qret-pick-card' + (isSel ? ' is-selected' : '') + '" data-qid="' + esc(q.id) + '" onclick="rcQRetSelectChanged(\'' + esc(q.id) + '\')">'
+    return '<button type="button" data-gl-keep-text="1" class="gl-keep-text rc-qret-pick-card' + (isSel ? ' is-selected' : '') + '" data-qid="' + esc(q.id) + '" onclick="rcQRetSelectChanged(\'' + esc(q.id) + '\')">'
       + '<div class="rc-qret-pick-top">'
-      + '<span class="rc-qret-pick-cust"><b>' + esc(cName) + '</b>' + (cMob ? ' <small>· ' + esc(cMob) + '</small>' : '') + ' <span class="rc-qret-pick-qno">' + esc(qNo) + '</span> ' + doneBadge + '</span>'
+      + '<span class="rc-qret-pick-cust"><b>' + esc(cName) + '</b> <span class="rc-qret-pick-qno">' + esc(qNo) + '</span>' + (cMob ? ' <small class="rc-qret-pick-mob">' + esc(cMob) + '</small>' : '') + ' ' + doneBadge + '</span>'
       + '<span class="rc-qret-pick-amt">' + rateMoney(q.amount) + '</span>'
       + '</div>'
-      + '<div class="rc-qret-pick-bot"><span>' + itemSummary + '</span><span>' + esc(dtLbl) + (q.gstEnabled ? (' · GST ' + (n(q.gstRate)||3) + '%') : '') + '</span></div>'
+      + '<div class="rc-qret-pick-meta">'
+      + '<span class="rc-qret-pick-bot">' + itemSummary + '</span>'
+      + '<span class="rc-qret-pick-dt">' + esc(dtLbl) + (q.gstEnabled ? ' · GST' : '') + '</span>'
+      + '</div>'
       + '</button>';
   }).join('')
   + (shown.length > maxShow ? '<div class="rc-qret-more-note">Showing top ' + maxShow + ' of ' + shown.length + ' · type name, item or tag to narrow</div>' : '');
@@ -3979,7 +3982,8 @@ function rcRenderQRetSourceItems(srcQ, form){
       + '<div class="rc-qret-tax-info" data-qr-tax-info>' + taxPreview + '</div>'
       + '</div>';
   }).join('');
-  box.innerHTML = '<div class="rc-qret-src-head"><b>' + esc(srcQ.documentNo || srcQ.id.slice(0,8)) + '</b> · ' + esc(custName) + ' · <span class="rc-qret-src-gst">' + esc(gstBanner) + '</span></div>' + cards;
+  box.innerHTML = '<div class="rc-qret-src-head"><b>' + esc(srcQ.documentNo || srcQ.id.slice(0,8)) + '</b> · ' + esc(custName) + ' · ' + srcItems.length + ' item' + (srcItems.length > 1 ? 's' : '') + ' · <span class="rc-qret-src-gst">' + esc(gstBanner) + '</span></div>' + cards;
+  document.getElementById('rcPosDrawer_qreturn')?.classList.add('has-src-quote');
 }
 
 window.rcQRetLookupByNo = function(rawQuery){
@@ -3994,6 +3998,8 @@ window.rcQRetLookupByNo = function(rawQuery){
     .filter(x => x && x.id !== excludeId)
     .sort((a,b) => String(b.when || b.createdAt || '').localeCompare(String(a.when || a.createdAt || '')));
   if(!qStr){
+    delete box.dataset.srcQuoteId;
+    document.getElementById('rcPosDrawer_qreturn')?.classList.remove('has-src-quote');
     box.innerHTML = '<div class="rc-qret-empty">Tap any quotation card above or search by customer, mobile, item, or tag.</div>';
     return;
   }
@@ -4007,6 +4013,7 @@ window.rcQRetLookupByNo = function(rawQuery){
     });
   if(!match){
     delete box.dataset.srcQuoteId;
+    document.getElementById('rcPosDrawer_qreturn')?.classList.remove('has-src-quote');
     box.innerHTML = '<div class="rc-qret-empty">No saved quotation matching "' + esc(rawQuery) + '".</div>';
     return;
   }
@@ -4022,6 +4029,7 @@ window.rcQRetSelectChanged = function(quoteId){
   if(!form || !box) return;
   if(!quoteId){
     delete box.dataset.srcQuoteId;
+    document.getElementById('rcPosDrawer_qreturn')?.classList.remove('has-src-quote');
     box.innerHTML = '';
     window.rcQRetRenderPicker(form, false);
     return;

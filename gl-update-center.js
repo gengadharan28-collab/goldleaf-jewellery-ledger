@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.03';
-  const CURRENT_BUILD = 'goldleaf-shell-v2654';
+  const CURRENT_VERSION = '2.39.04';
+  const CURRENT_BUILD = 'goldleaf-shell-v2655';
   const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.39.03',
+      version: '2.39.04',
       date: '07 Dec 2026',
       tag: 'Current',
+      category: 'Tag Label Alignment Fix & Quotation Return Card Layout Polish',
+      title: 'Fixed Product Name Left-Alignment Under QR/Barcode on Portrait/Multi-Column Tags & Fixed Quotation Return Drawer Card Overlap',
+      notes: [
+        'Fixed Portrait and multi-column barcode/QR tag rendering so short and long product names (such as SALANGAI, 3MUTHU, and Metti Sample) start flush directly below the QR/Tag Code left edge across existing saved layouts, Free Drag, and Auto layouts.',
+        'Fixed Quotation Return picker card flex-shrinking/overlap and typography overrides inside Estimation Step 3, restoring crisp 3-line cards and high-contrast Find button styling across desktop and mobile.'
+      ]
+    },
+    {
+      version: '2.39.03',
+      date: '07 Dec 2026',
+      tag: 'Previous',
       category: 'Zero-Typing Visual Quotation Return Picker & 1-Click History Return',
       title: 'Upgraded Quotation Return with Clickable Quotation Cards, Auto Customer Filter, Today/7-Day Chips, Live Multi-Field Search, QR Scan & History Row ↩ Shortcut',
       notes: [

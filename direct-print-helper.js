@@ -2353,7 +2353,8 @@
     if (cfg.codeType === 'barcode' || cfg.codeType === 'both') {
       els.push({ id: 'barcode', label: '1D Barcode', kind: 'barcode', text: tagCode, def: { x: 4, y: cfg.barcodePos === 'top' ? 20 : 70, w: 92, h: 25, size: 100, align: cfg.barcodeAlign || 'center' } });
     }
-    const textX = (cfg.codeType === 'qr' || cfg.codeType === 'both') && cfg.codePos !== 'right' ? (cols > 1 ? 40 : 36) : 4;
+    const isPortraitTag = Number(cfg.heightMm || 0) > Number(cfg.widthMm || 0) * 1.22;
+    const textX = (!isPortraitTag && (cfg.codeType === 'qr' || cfg.codeType === 'both') && cfg.codePos !== 'right') ? (cols > 1 ? 40 : 36) : 6;
     let curY = (f.shopName || f.tagCode) ? 23 : 6;
     const step = 14;
     const addTxt = (id, label, text, bold, isTotal, reserveSlot = false) => {
@@ -2638,6 +2639,18 @@
           ctx.font = mkFont(wantSz, isBold, activeFam);
           const naturalW = Math.ceil(ctx.measureText(el.text).width);
           let cx = Math.max(fPadX, Math.min(dotW - fPadX - 10, px));
+          const qrBoxRef = boxes.find(b => b.id === 'qr');
+          const bcBoxRef = boxes.find(b => b.id === 'barcode');
+          const codeBoxRef = qrBoxRef || bcBoxRef;
+          const tcBoxRef = boxes.find(b => b.id === 'tagCode');
+          const isBelowCode = !!(codeBoxRef && py >= (codeBoxRef.y + codeBoxRef.h - 3));
+          if (!elSwap && isBelowCode && el.id === 'product' && pos.align !== 'right') {
+            const anchorLeft = tcBoxRef && tcBoxRef.y < py ? tcBoxRef.x : codeBoxRef.x;
+            // Repair stale landscape textX (26%..46%) saved on Portrait/multi-column tags so short names (3MUTHU / SALANGAI) start flush with QR/TagCode left edge!
+            if (pos.x >= 26 && pos.x <= 46 && anchorLeft <= dotW * 0.28) {
+              cx = Math.max(fPadX, Math.round(anchorLeft));
+            }
+          }
           if (!elSwap) {
             // Right-aligned fields (like Tag Code on the top-right!) expand leftward smoothly when enlarged so they are NEVER trapped at the right edge!
             if (pos.align === 'right' && isExplicitLarger) {
@@ -2645,7 +2658,7 @@
               cx = Math.max(fPadX, Math.min(cx, origRight - naturalW));
             } else if (pos.align === 'center' && isExplicitLarger) {
               const origCenter = px + Math.round(((pos.w || 40) / 100) * dotW * 0.5);
-              cx = Math.max(fPadX, Math.min(dotW - fPadX - 12, Math.round(origCenter - naturalW / 2)));
+              cx = Math.max(fPadX, Math.min(cx, Math.round(origCenter - naturalW / 2)));
             }
           }
           let availW = elSwap ? Math.max(18, dotH - fPadY * 2) : Math.max(16, dotW - cx - fPadX);
@@ -3052,13 +3065,14 @@
             const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc, cfg.qrThickness, cfg.qrStyle);
             snapEl('qr', qrR ? qrR.x : qrX, qrR ? qrR.y : qrY, qrR ? qrR.w : qrSize, qrR ? qrR.h : qrSize, { basePx: qrSize });
             if (qrCapH) {
+              const capAlignLeft = (cfg.textAlign || 'left') === 'left' && qrX <= dotW * 0.35;
               ctx.font = mkFont(qrCapH, true);
-              ctx.textAlign = 'center';
               const qt = fitText(tagCode, innerW);
               const qw = Math.ceil(ctx.measureText(qt).width);
-              ctx.fillText(qt, dotW / 2, qrY + qrSize + 1);
-              snapEl('tagCode', (dotW - qw) / 2, qrY + qrSize + 1, qw, qrCapH, { basePx: qrCapH, bold: true, align: 'center' });
+              const capX = capAlignLeft ? qrX : (dotW - qw) / 2;
               ctx.textAlign = 'left';
+              ctx.fillText(qt, capX, qrY + qrSize + 1);
+              snapEl('tagCode', capX, qrY + qrSize + 1, qw, qrCapH, { basePx: qrCapH, bold: true, align: capAlignLeft ? 'left' : 'center' });
             }
             if (cfg.showCodeDivider) ctx.fillRect(padX, qrY - 4, innerW, 2);
             bodyTop = innerTop;
@@ -3068,13 +3082,14 @@
             const qrR = drawQrDirectOnCanvas(ctx, tagCode, qrX, qrY, qrSize, cfg.qrEcc, cfg.qrThickness, cfg.qrStyle);
             snapEl('qr', qrR ? qrR.x : qrX, qrR ? qrR.y : qrY, qrR ? qrR.w : qrSize, qrR ? qrR.h : qrSize, { basePx: qrSize });
             if (qrCapH) {
+              const capAlignLeft = (cfg.textAlign || 'left') === 'left' && qrX <= dotW * 0.35;
               ctx.font = mkFont(qrCapH, true);
-              ctx.textAlign = 'center';
               const qt = fitText(tagCode, innerW);
               const qw = Math.ceil(ctx.measureText(qt).width);
-              ctx.fillText(qt, dotW / 2, qrY + qrSize + 1);
-              snapEl('tagCode', (dotW - qw) / 2, qrY + qrSize + 1, qw, qrCapH, { basePx: qrCapH, bold: true, align: 'center' });
+              const capX = capAlignLeft ? qrX : (dotW - qw) / 2;
               ctx.textAlign = 'left';
+              ctx.fillText(qt, capX, qrY + qrSize + 1);
+              snapEl('tagCode', capX, qrY + qrSize + 1, qw, qrCapH, { basePx: qrCapH, bold: true, align: capAlignLeft ? 'left' : 'center' });
             }
             const nextY = qrY + qrSize + qrCapH + 3;
             if (cfg.showCodeDivider) ctx.fillRect(padX, nextY, innerW, 2);
@@ -3082,6 +3097,9 @@
             bodyBottom = Math.min(bodyBottom, Math.max(bodyTop + 20, stackTop + totalStackH));
           }
           availH = Math.max(20, bodyBottom - bodyTop);
+          if ((cfg.textAlign || 'left') === 'left' && qrX > padX && qrX <= dotW * 0.35 && (textRight - qrX) >= dotW * 0.6) {
+            textLeft = qrX;
+          }
         } else {
           // Landscape / Square tag (e.g. 50x25mm, 25x15mm, 25x12.5mm): size QR proportionally inside innerW so text has ample non-truncating width!
           const baseQrByW = Math.round(innerW * (cfg.columns > 1 ? 0.42 : (isFit100 ? 0.44 : 0.39)));

@@ -3096,9 +3096,9 @@ window.glTagDesignerAlignEl = function (where) {
         const bx = getBox(id);
         const bw = bx ? bx.w : 40;
         const bh = bx ? bx.h : 16;
-        if (where === 'left') entry.x = Number(((anchor.x / dotW) * 100).toFixed(1));
-        else if (where === 'center') entry.x = Number(Math.max(0, ((anchor.x + anchor.w / 2 - bw / 2) / dotW) * 100).toFixed(1));
-        else if (where === 'right') entry.x = Number(Math.max(0, ((anchor.x + anchor.w - bw) / dotW) * 100).toFixed(1));
+        if (where === 'left') { entry.x = Number(((anchor.x / dotW) * 100).toFixed(1)); entry.align = 'left'; }
+        else if (where === 'center') { entry.x = Number(Math.max(0, ((anchor.x + anchor.w / 2 - bw / 2) / dotW) * 100).toFixed(1)); entry.align = 'center'; }
+        else if (where === 'right') { entry.x = Number(Math.max(0, ((anchor.x + anchor.w - bw) / dotW) * 100).toFixed(1)); entry.align = 'right'; }
         else if (where === 'top') entry.y = Number(((anchor.y / dotH) * 100).toFixed(1));
         else if (where === 'middle') entry.y = Number(Math.max(0, ((anchor.y + anchor.h / 2 - bh / 2) / dotH) * 100).toFixed(1));
         else if (where === 'bottom') entry.y = Number(Math.max(0, ((anchor.y + anchor.h - bh) / dotH) * 100).toFixed(1));
@@ -3409,9 +3409,15 @@ window.glBindTagCanvasDrag = function (canvasEl) {
       return;
     }
     const origMap = {};
+    const dW = Math.max(1, meta.dotW || 400);
+    const dH = Math.max(1, meta.dotH || 200);
     curIds.forEach(id => {
       const e = window.glTagDesignerEnsureElEntry(id);
-      origMap[id] = { x: Number(e.x) || 0, y: Number(e.y) || 0 };
+      const bx = (meta.boxes || []).find(b => b.id === id);
+      origMap[id] = {
+        x: bx ? Number(((bx.x / dW) * 100).toFixed(1)) : (Number(e.x) || 0),
+        y: bx ? Number(((bx.y / dH) * 100).toFixed(1)) : (Number(e.y) || 0)
+      };
     });
     dragging = { primaryId: hit.id, ids: curIds, startX: localX, startY: localY, downClientX: ev.clientX, downClientY: ev.clientY, moved: false, collapseSingleOnTap: (!isMultiMod && wasAlreadyInGroup) ? hit.id : '', origMap };
     canvasEl.setPointerCapture?.(ev.pointerId);
@@ -3462,6 +3468,7 @@ window.glBindTagCanvasDrag = function (canvasEl) {
       const o = dragging.origMap[id] || { x: 0, y: 0 };
       entry.x = Number(Math.max(0, Math.min(98.5, o.x + dxPct)).toFixed(1));
       entry.y = Number(Math.max(0, Math.min(98.5, o.y + dyPct)).toFixed(1));
+      if (entry.align === 'center' || entry.align === 'right') entry.align = 'left';
     });
     window.glTagDesignerRenderPreview();
   });

@@ -1,5 +1,5 @@
 {
-  "version": "2.39.03",
+  "version": "2.39.04",
   "releaseDate": "07 Dec 2026",
-  "notes": "Zero-Typing Visual Quotation Return Picker inside Estimation (Auto Customer Filter, Today/7 Days/All Chips, Live Multi-Field Search, Tag/QR Scan, 1-Click Quotation History Return Button)"
+  "notes": "Fixed Tag Label Product Name left-alignment under QR/Barcode (Portrait & multi-column tags) + Fixed Quotation Return picker card stacking and Find button contrast"
 }
