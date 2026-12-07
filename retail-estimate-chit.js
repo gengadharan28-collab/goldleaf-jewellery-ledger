@@ -3950,6 +3950,39 @@ window.rcCalcTagTotal=function(o){
 
 let rcTagMode='gram',rcTagBatch=[];
 function rcTagSelect(options,current){return options.map(([v,l])=>'<option value="'+esc(v)+'" '+(String(v)===String(current)?'selected':'')+'>'+esc(l)+'</option>').join('')}
+function rcTagSizeListFor(grpName='', prodObj=null){
+  const rawParts = [];
+  const grpDoc = rcDocs('retail-product-group').find(g => String(g.name||'').toLowerCase() === String(grpName||prodObj?.group||'').toLowerCase());
+  [grpDoc?.size, grpDoc?.productSize, prodObj?.size].forEach(s => {
+    if (!s) return;
+    String(s).split(/[,;/|]+/).map(v => v.trim()).filter(Boolean).forEach(v => rawParts.push(v));
+  });
+  const hint = [grpName, grpDoc?.name, prodObj?.name, prodObj?.category].join(' ').toLowerCase();
+  if (/kolusu|anklet|golusu|payal|metti/i.test(hint)) {
+    ['5','5.5','6','6.5','7','7.5','8','8.5','9','9.5','10','10.5','11','11.5','12'].forEach(v => rawParts.push(v));
+  } else if (/chain|haram|mala|necklace/i.test(hint)) {
+    ['16 in','18 in','20 in','22 in','24 in','26 in','28 in','30 in'].forEach(v => rawParts.push(v));
+  } else if (/bangle|valayal|kada/i.test(hint)) {
+    ['2.2','2.4','2.6','2.8','2.10','2.12'].forEach(v => rawParts.push(v));
+  } else if (/ring/i.test(hint)) {
+    ['10','12','14','16','18','20','22','24'].forEach(v => rawParts.push(v));
+  }
+  return [...new Set(rawParts)];
+}
+function rcRefreshTagRowSizeSelect(row){
+  if (!row) return;
+  const grpVal = row.querySelector('[data-tag="group"]')?.value || '';
+  const p = rcDocs('retail-product').find(z => z.id === row.querySelector('[data-tag="productId"]')?.value);
+  const sizes = rcTagSizeListFor(grpVal, p);
+  const sel = row.querySelector('.rc-tag-size-pick');
+  const dl = row.querySelector('datalist.rc-tag-size-dl');
+  const curVal = row.querySelector('[data-tag="size"]')?.value || '';
+  if (dl) dl.innerHTML = sizes.map(s => '<option value="'+esc(s)+'">').join('');
+  if (sel) {
+    sel.style.display = sizes.length ? '' : 'none';
+    sel.innerHTML = '<option value="">▾ Size</option>' + sizes.map(s => '<option value="'+esc(s)+'" '+(String(s)===String(curVal)?'selected':'')+'>'+esc(s)+'</option>').join('');
+  }
+}
 function rcTagProductOptions(selected='', groupFilter=''){
   const all = rcDocs('retail-product');
   const filtered = groupFilter ? all.filter(p => !p.group || String(p.group).toLowerCase() === String(groupFilter).toLowerCase() || p.id === selected) : all;
@@ -3998,7 +4031,19 @@ function rcTagRow(x={},i=0){
     +'<label>Diamond / stone carat<input data-tag="stoneCarat" type="number" min="0" step=".001" value="'+(x.stoneCarat??p?.stoneCarat??0)+'"></label>'
     +'<label>Diamond certificate / CC · ₹<input data-tag="stoneCharge" type="number" min="0" step=".01" oninput="rcTagItemRecalc(this)" value="'+(x.stoneCharge??p?.stoneCharge??0)+'"></label>'
     +'<label>Ornament purity / touch<input data-tag="ornamentPurity" type="number" min="0" max="100" step=".01" value="'+(x.ornamentPurity??'')+'"></label>'
-    +'<label>Product size<input data-tag="size" value="'+esc(x.size||p?.size||'')+'"></label>'
+    +(function(){
+      const sizes = rcTagSizeListFor(grpVal, p);
+      const cleanSize = String(x.size || (p?.size && !String(p.size).includes(',') ? p.size : '') || '').trim();
+      const dlId = 'rcTagSzDl_' + i + '_' + Math.random().toString(36).slice(2,6);
+      return '<label>Product size<span style="display:flex;gap:4px;align-items:center">'
+        + '<input data-tag="size" list="'+dlId+'" value="'+esc(cleanSize)+'" placeholder="Select or type size" style="flex:1 1 auto;min-width:0">'
+        + '<select class="rc-tag-size-pick" aria-label="Quick select product size" style="'+(sizes.length?'':'display:none;')+'width:78px;flex:0 0 78px;padding:0 4px" onchange="const inp=this.previousElementSibling;if(inp&&this.value){inp.value=this.value;}">'
+        + '<option value="">▾ Size</option>'
+        + sizes.map(s => '<option value="'+esc(s)+'" '+(String(s)===cleanSize?'selected':'')+'>'+esc(s)+'</option>').join('')
+        + '</select>'
+        + '<datalist id="'+dlId+'" class="rc-tag-size-dl">'+sizes.map(s => '<option value="'+esc(s)+'">').join('')+'</datalist>'
+        + '</span></label>';
+    })()
     +'<label>Color / finish<input data-tag="color" value="'+esc(x.color||'')+'" placeholder="Yellow, Rose, Antique"></label>'
     +'<label>Section<input data-tag="section" value="'+esc(x.section||'')+'" placeholder="Bridal, Daily wear"></label>'
     +'<label>Purchase rate / g · ₹<input data-tag="purchaseRate" type="number" min="0" step=".01" value="'+(x.purchaseRate??'')+'" placeholder="Cost rate"></label>'
@@ -4031,7 +4076,7 @@ function rcTaggingView(){
   const supList=[...new Set([...(db.retailSuppliers||[]).map(s=>s.name),...rows.map(r=>r.supplier)].filter(Boolean))].sort();
   const ctrList=[...new Set([...rcDocs('retail-master-item').filter(m=>m.masterCat==='Branches & Counters').map(m=>m.name),...rows.map(r=>r.counter)].filter(Boolean))].sort();
   const trayList=[...new Set(rows.map(r=>r.tray).filter(Boolean))].sort();
-  return '<section class="panel"><div class="rc-section-title"><div><h2>'+(x?'Tagging :: Edit ('+esc(x.tagCode)+')':'Tagging :: Create')+'</h2><p class="muted">Build a tag batch (Shortcuts: Ctrl+Enter Add Row · Shift+Enter Same Group · Alt+Enter Same Product).</p></div><div style="display:flex;gap:8px;align-items:center"><span>'+rows.length+' tags</span>'+(window.rvToggleTagCreate?'<button type="button" onclick="rvToggleTagCreate(false)">← Tagging Lists</button>':'')+'</div></div><form id="rcTagBatchForm" onkeydown="if(event.key===\'Enter\'&&(event.ctrlKey||event.shiftKey||event.altKey)){event.preventDefault();rcAddTagRow(event.altKey?\'product\':event.shiftKey?\'group\':\'\');}" onsubmit="rcSaveTagBatch(event)"><input type="hidden" name="batchId" value="'+esc(batch)+'"><section class="rc-tag-batch-meta"><label>Tag date *<input name="tagDate" type="date" required value="'+esc(x?.tagDate||new Date().toISOString().slice(0,10))+'"></label><label>Lot entry<input name="lotEntry" list="rvLotEntries" value="'+esc(lotEntryVal)+'" onchange="rcTagLotChanged(this.value)" placeholder="Select or type Lot No."><datalist id="rvLotEntries">'+rcDocs('retail-lot').map(l=>'<option value="'+esc(l.entryNo)+'">'+esc((l.ledgerName||'Lot')+' · '+(l.status||'Open'))+'</option>').join('')+'</datalist></label><label>Supplier<input name="supplier" list="rcTagSuppliers" value="'+esc(supplier)+'" placeholder="Supplier name"><datalist id="rcTagSuppliers">'+supList.map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist></label><label>Tray<input name="tray" list="rcTagTrays" value="'+esc(tray)+'" placeholder="Tray number"><datalist id="rcTagTrays">'+trayList.map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist></label><label>Counter<input name="counter" list="rcTagCounters" value="'+esc(counter)+'" placeholder="Counter"><datalist id="rcTagCounters">'+ctrList.map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist></label><label>No. of rows<input name="rowCount" type="number" min="1" step="1" onchange="rcSetTagRowCount(this)" value="'+rcTagBatch.length+'"></label><label class="rc-tag-check"><input name="isEcommerce" type="checkbox" '+(x?.isEcommerce?'checked':'')+'> E-commerce</label></section><div class="rc-tag-modebar"><b>Products info</b><div role="group" aria-label="Tagging entry mode"><button type="button" class="'+(rcTagMode==='gram'?'active':'')+'" onclick="rcSetTagMode(\'gram\')">⚖ Gram based</button><button type="button" class="'+(rcTagMode==='item'?'active':'')+'" onclick="rcSetTagMode(\'item\')">▣ Item based</button></div></div><div id="rcTagRows">'+rcTagBatch.map(rcTagRow).join('')+'</div><div class="rc-tag-actions"><button type="button" onclick="rcAutoFillTagCodes()">⚡ Auto tag codes</button><button type="button" onclick="rcAddTagRow()">＋ Add new item</button><button type="button" onclick="rcAddTagRow(\'group\')">＋ Same product group</button><button type="button" onclick="rcAddTagRow(\'product\')">＋ Same product</button><button type="button" onclick="rcDisplayTagBatch()">Display / preview</button><button type="button" onclick="rcSaveTagBatch(event,true)">Save & print tags</button><button class="primary">'+(x?'Save changes':'Save tag batch')+'</button><button type="button" onclick="rcTagEdit=\'\';rcTagMode=\'gram\';render()">Clear / new</button></div></form></section>'+(window.rvRenderTagInventoryPanel ? window.rvRenderTagInventoryPanel(rows) : '<section class="panel"><div class="rc-section-title"><h2>Tagged items · '+rows.length+'</h2><span>Retail stock</span></div>'+(rows.length?table(['Tag / Barcode','Date','Lot','Product','Metal','Group','Pcs','Gross g','Net g','Rate ₹/g','Total ₹','Purity %','HUID','Status','Actions'],rows.map(t=>[esc(t.tagCode),esc(t.tagDate||''),esc(t.lotEntry||''),esc(t.product),esc(t.metalType||'Gold'),esc(t.group||'—'),n(t.pieces)||1,fmt(t.grossWeight),fmt(t.netWeight),rateMoney(t.rate),rateMoney(t.totalAmount),((t.metalType==='Silver'||String(t.product||'').toLowerCase().includes('silver'))?'—':(n(t.purity)+'%')),esc(t.huid||'—'),esc(t.status||'In stock'),'<button type="button" onclick="rcEditTag(\''+esc(t.id)+'\')">Edit</button> <button type="button" onclick="rcPrintOneTag(\''+esc(t.id)+'\')">Print</button> <button type="button" class="rb-delete-btn" onclick="rcDeleteTag(\''+esc(t.id)+'\')">Delete</button>'])):'<p class="muted">No tagged items yet.</p>')+'</section>');
+  return '<section class="panel"><div class="rc-section-title"><div><h2>'+(x?'Tagging :: Edit ('+esc(x.tagCode)+')':'Tagging :: Create')+'</h2><p class="muted">Build a tag batch (Shortcuts: Ctrl+Enter Add Row · Shift+Enter Same Group · Alt+Enter Same Product).</p></div><div style="display:flex;gap:8px;align-items:center"><span>'+rows.length+' tags</span>'+(window.rvToggleTagCreate?'<button type="button" onclick="rvToggleTagCreate(false)">← Tagging Lists</button>':'')+'</div></div><form id="rcTagBatchForm" onkeydown="if(event.key===\'Enter\'&&(event.ctrlKey||event.shiftKey||event.altKey)){event.preventDefault();rcAddTagRow(event.altKey?\'product\':event.shiftKey?\'group\':\'\');}" onsubmit="rcSaveTagBatch(event)"><input type="hidden" name="batchId" value="'+esc(batch)+'"><section class="rc-tag-batch-meta"><label>Tag date *<input name="tagDate" type="date" required value="'+esc(x?.tagDate||new Date().toISOString().slice(0,10))+'"></label><label>Lot entry<input name="lotEntry" list="rvLotEntries" value="'+esc(lotEntryVal)+'" onchange="rcTagLotChanged(this.value)" placeholder="Select or type Lot No."><datalist id="rvLotEntries">'+rcDocs('retail-lot').map(l=>'<option value="'+esc(l.entryNo)+'">'+esc((l.ledgerName||'Lot')+' · '+(l.status||'Open'))+'</option>').join('')+'</datalist></label><label>Supplier<input name="supplier" list="rcTagSuppliers" value="'+esc(supplier)+'" placeholder="Supplier name"><datalist id="rcTagSuppliers">'+supList.map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist></label><label>Tray<input name="tray" list="rcTagTrays" value="'+esc(tray)+'" placeholder="Tray number"><datalist id="rcTagTrays">'+trayList.map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist></label><label>Counter<input name="counter" list="rcTagCounters" value="'+esc(counter)+'" placeholder="Counter"><datalist id="rcTagCounters">'+ctrList.map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist></label><label>No. of rows<input name="rowCount" type="number" min="1" step="1" onchange="rcSetTagRowCount(this)" value="'+rcTagBatch.length+'"></label><label class="rc-tag-check"><input name="isEcommerce" type="checkbox" '+(x?.isEcommerce?'checked':'')+'> E-commerce</label></section><div class="rc-tag-modebar"><b>Products info</b><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" onclick="rcOpenTagSizeMatrixModal()" style="border-color:#0f4c32;color:#0f4c32;background:#ecfdf5;font-weight:750">📐 Quick Size Matrix (5–12 / Chains)</button><div role="group" aria-label="Tagging entry mode"><button type="button" class="'+(rcTagMode==='gram'?'active':'')+'" onclick="rcSetTagMode(\'gram\')">⚖ Gram based</button><button type="button" class="'+(rcTagMode==='item'?'active':'')+'" onclick="rcSetTagMode(\'item\')">▣ Item based</button></div></div></div><div id="rcTagRows">'+rcTagBatch.map(rcTagRow).join('')+'</div><div class="rc-tag-actions"><button type="button" onclick="rcAutoFillTagCodes()">⚡ Auto tag codes</button><button type="button" onclick="rcAddTagRow()">＋ Add new item</button><button type="button" onclick="rcAddTagRow(\'group\')">＋ Same product group</button><button type="button" onclick="rcAddTagRow(\'product\')">＋ Same product</button><button type="button" onclick="rcDisplayTagBatch()">Display / preview</button><button type="button" onclick="rcSaveTagBatch(event,true)">Save & print tags</button><button class="primary">'+(x?'Save changes':'Save tag batch')+'</button><button type="button" onclick="rcTagEdit=\'\';rcTagMode=\'gram\';render()">Clear / new</button></div></form></section>'+(window.rvRenderTagInventoryPanel ? window.rvRenderTagInventoryPanel(rows) : '<section class="panel"><div class="rc-section-title"><h2>Tagged items · '+rows.length+'</h2><span>Retail stock</span></div>'+(rows.length?table(['Tag / Barcode','Date','Lot','Product','Metal','Group','Pcs','Gross g','Net g','Rate ₹/g','Total ₹','Purity %','HUID','Status','Actions'],rows.map(t=>[esc(t.tagCode),esc(t.tagDate||''),esc(t.lotEntry||''),esc(t.product),esc(t.metalType||'Gold'),esc(t.group||'—'),n(t.pieces)||1,fmt(t.grossWeight),fmt(t.netWeight),rateMoney(t.rate),rateMoney(t.totalAmount),((t.metalType==='Silver'||String(t.product||'').toLowerCase().includes('silver'))?'—':(n(t.purity)+'%')),esc(t.huid||'—'),esc(t.status||'In stock'),'<button type="button" onclick="rcEditTag(\''+esc(t.id)+'\')">Edit</button> <button type="button" onclick="rcPrintOneTag(\''+esc(t.id)+'\')">Print</button> <button type="button" class="rb-delete-btn" onclick="rcDeleteTag(\''+esc(t.id)+'\')">Delete</button>'])):'<p class="muted">No tagged items yet.</p>')+'</section>');
 }
 
 window.rcTagLotChanged=function(lotNo){
@@ -4122,6 +4167,67 @@ window.rcTagGroupChanged=function(select){
       rcTagProductChanged(prodSel);
     }
   }
+  rcRefreshTagRowSizeSelect(r);
+};
+
+window.rcOpenTagSizeMatrixModal=function(){
+  document.getElementById('rcTagSizeMatrixModal')?.remove();
+  const f=document.getElementById('rcTagBatchForm');
+  const firstRow=f?.querySelector('.rc-tag-row');
+  const prodId=firstRow?.querySelector('[data-tag="productId"]')?.value||'';
+  const grpVal=firstRow?.querySelector('[data-tag="group"]')?.value||'';
+  const modelVal=firstRow?.querySelector('[data-tag="model"]')?.value||'';
+  const prods=rcDocs('retail-product');
+  const selProd=prods.find(p=>p.id===prodId)||prods[0]||null;
+  const sizes=rcTagSizeListFor(grpVal||selProd?.group||'',selProd);
+  const effSizes=sizes.length?sizes:['5','5.5','6','6.5','7','7.5','8','8.5','9','9.5','10','10.5','11','11.5','12'];
+  const bd=document.createElement('div');
+  bd.id='rcTagSizeMatrixModal';
+  bd.className='retail-modal-backdrop';
+  bd.onclick=ev=>{if(ev.target===bd)bd.remove();};
+  bd.innerHTML='<section class="retail-modal" style="width:min(640px,96vw);max-height:88dvh;overflow:auto">'
+    +'<div class="retail-modal-head"><div><h2>📐 Quick Size-Wise Stock Entry ('+esc(selProd?.name||'Select Product')+')</h2><p>வந்த சைஸ்களில் மட்டும் Pieces மற்றும் மொத்த எடையை (Gross Wt g) உள்ளிடவும் — மற்ற சைஸ்களை காலியாக விடலாம்.</p></div><button type="button" onclick="document.getElementById(\'rcTagSizeMatrixModal\')?.remove()">✕</button></div>'
+    +'<div style="padding:10px 14px">'
+    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">'
+    +'<label class="field">Product<select id="rcSzMatProd" onchange="document.getElementById(\'rcTagSizeMatrixModal\')?.remove();const r=document.querySelector(\'#rcTagBatchForm .rc-tag-row [data-tag=productId]\');if(r){r.value=this.value;rcTagProductChanged(r);}rcOpenTagSizeMatrixModal()">'+prods.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===selProd?.id?'selected':'')+'>'+esc(p.name)+(p.group?' ('+esc(p.group)+')':'')+'</option>').join('')+'</select></label>'
+    +'<label class="field">Model / Sub-Type (Optional)<input id="rcSzMatModel" value="'+esc(modelVal)+'" placeholder="e.g. Bombay Kolusu / Kerala Chain"></label>'
+    +'</div>'
+    +'<div class="table"><table><thead><tr><th>Size (அளவு)</th><th>Pieces / Pairs</th><th>Gross Weight (g)</th></tr></thead><tbody>'
+    +effSizes.map(sz=>'<tr data-sz-row="'+esc(sz)+'"><td><b>'+esc(sz)+'</b></td><td><input type="number" min="0" step="1" data-sz-pcs placeholder="0" style="width:95px"></td><td><input type="number" min="0" step="0.001" data-sz-wt placeholder="0.000" style="width:130px"></td></tr>').join('')
+    +'</tbody></table></div>'
+    +'<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px">'
+    +'<button type="button" onclick="document.getElementById(\'rcTagSizeMatrixModal\')?.remove()">Cancel</button>'
+    +'<button type="button" class="primary" onclick="rcApplyTagSizeMatrix()">✓ Create Tag Rows for Filled Sizes</button>'
+    +'</div></div></section>';
+  document.body.appendChild(bd);
+};
+window.rcApplyTagSizeMatrix=function(){
+  const modal=document.getElementById('rcTagSizeMatrixModal');if(!modal)return;
+  const prodId=modal.querySelector('#rcSzMatProd')?.value||'';
+  const modelVal=String(modal.querySelector('#rcSzMatModel')?.value||'').trim();
+  const p=rcDocs('retail-product').find(x=>x.id===prodId);
+  if(!p){say('Select a product first.');return;}
+  const entries=[];
+  modal.querySelectorAll('tr[data-sz-row]').forEach(tr=>{
+    const sz=tr.getAttribute('data-sz-row')||'';
+    const pcs=Math.round(Number(tr.querySelector('[data-sz-pcs]')?.value||0));
+    const wt=Number(tr.querySelector('[data-sz-wt]')?.value||0);
+    if(pcs>0||wt>0) entries.push({size:sz,pieces:Math.max(1,pcs||1),grossWeight:wt});
+  });
+  if(!entries.length){say('Enter Pieces or Weight for at least one size.');return;}
+  const f=document.getElementById('rcTagBatchForm');
+  const meta=f?new FormData(f):null;
+  window.__rcTagPreserveMeta=meta?{lotEntry:meta.get('lotEntry'),supplier:meta.get('supplier'),tray:meta.get('tray'),counter:meta.get('counter')}:{};
+  window.__rcTagPreserveBatch=entries.map(e=>({
+    productId:p.id,product:p.name,printName:p.printName||p.name,group:p.group||'',model:modelVal,
+    metalType:p.metalType||'Silver',purity:p.purity||92,wastageMode:p.wastageMode||'percent',wastage:p.wastage||0,
+    makingMode:p.makingMode||'gram',makingRate:p.makingRate||0,huid:p.huid||'',
+    size:e.size,pieces:e.pieces,grossWeight:e.grossWeight,lessWeight:0,netWeight:e.grossWeight
+  }));
+  modal.remove();
+  render();
+  setTimeout(()=>{if(typeof window.rcAutoFillTagCodes==='function')window.rcAutoFillTagCodes();},30);
+  say('✓ Created '+entries.length+' size-wise tag row(s) ('+entries.map(e=>'Size '+e.size+': '+e.pieces+' pcs').join(', ')+')');
 };
 
 window.rcTagProductChanged=function(select){
@@ -4137,8 +4243,10 @@ window.rcTagProductChanged=function(select){
     if(isSilver) purInput.removeAttribute('required');
     else purInput.setAttribute('required','');
   }
-  const values={group:p.group||'',printName:p.printName||'',makingMode:p.makingMode||'fixed',makingRate:p.makingRate||0,wastageMode:p.wastageMode||'percent',wastage:p.wastage||0,purity:p.purity||(isSilver?92.5:92),huid:p.huid||'',stoneType:p.stoneType||'none',stonePieces:p.stonePieces||0,stoneCarat:p.stoneCarat||0,stoneCharge:p.stoneCharge||0,size:p.size||''};
+  const cleanProdSize = (p.size && !String(p.size).includes(',')) ? p.size : (r.querySelector('[data-tag="size"]')?.value || '');
+  const values={group:p.group||'',printName:p.printName||'',makingMode:p.makingMode||'fixed',makingRate:p.makingRate||0,wastageMode:p.wastageMode||'percent',wastage:p.wastage||0,purity:p.purity||(isSilver?92.5:92),huid:p.huid||'',stoneType:p.stoneType||'none',stonePieces:p.stonePieces||0,stoneCarat:p.stoneCarat||0,stoneCharge:p.stoneCharge||0,size:cleanProdSize};
   for(const [k,v] of Object.entries(values)){const el=r.querySelector('[data-tag="'+k+'"]');if(el)el.value=v}
+  rcRefreshTagRowSizeSelect(r);
   const rate=rcRateForMetal(metal,values.purity,p.rateType,p.manualRate);
   const rateIn=r.querySelector('[data-tag="rate"]');
   if(rateIn)rateIn.value=rate>0?rate.toFixed(2):'';

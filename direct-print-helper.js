@@ -313,7 +313,8 @@
       + 'body{margin:0!important;padding:0!important;width:' + cssW + 'px!important;box-sizing:border-box!important;background:#fff!important;color:#000!important;overflow:hidden!important;-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;}'
       + PDF_DOCUMENT_CSS
       + (!sharpEstimate && typeof window.glBuildBillFormatCssString === 'function' ? window.glBuildBillFormatCssString(cfg?.billDesign || {}) : '')
-      + '.gl-pdf-thermal,.pdf-thermal-ticket,.pdf-thermal-estimate-grid-80,.pdf-thermal-estimate-80,.pdf-thermal-estimate-58,.pdf-thermal-80,.pdf-thermal-58{display:block!important;position:relative!important;margin:0!important;width:' + cssW + 'px!important;max-width:' + cssW + 'px!important;height:auto!important;padding:0!important;border:' + (sharpEstimate ? '0' : '1.5px solid #000') + '!important;box-sizing:border-box!important;box-shadow:none!important;background:#fff!important;color:#000!important;overflow:hidden!important;}'
+      + '.gl-pdf.gl-pdf-thermal,.gl-pdf.pdf-thermal-estimate-80,.gl-pdf.pdf-thermal-estimate-58,.gl-pdf-thermal,.pdf-thermal-estimate-grid-80,.pdf-thermal-estimate-80,.pdf-thermal-estimate-58{display:block!important;position:relative!important;margin:0!important;width:' + cssW + 'px!important;max-width:' + cssW + 'px!important;height:auto!important;padding:0!important;border:' + (sharpEstimate ? '0' : '1.5px solid #000') + '!important;box-sizing:border-box!important;box-shadow:none!important;background:#fff!important;color:#000!important;overflow:hidden!important;}'
+      + '.pdf-thermal-ticket,.pdf-thermal-80,.pdf-thermal-58{display:block!important;position:relative!important;margin:0!important;width:100%!important;max-width:100%!important;height:auto!important;padding:0!important;border:0!important;box-sizing:border-box!important;box-shadow:none!important;background:#fff!important;color:#000!important;overflow:hidden!important;}'
       + '.gl-pdf,.gl-pdf *{color:#000!important;-webkit-text-fill-color:#000!important;-webkit-text-stroke:' + thermalStrokePx + ' #000!important;' + thermalExtraWt + 'text-shadow:none!important;text-rendering:geometricPrecision!important}'
       + '.thermal-row,.thermal-item-main{gap:4px!important;align-items:baseline!important}'
       + '.thermal-row .thermal-right,.thermal-item-main .thermal-right,.thermal-item-amt-bottom .thermal-right{white-space:nowrap!important;flex-shrink:0!important}'
@@ -3688,8 +3689,9 @@
     const explicitTplWidth = /58/.test(tplStr) ? 58 : (/80/.test(tplStr) ? 80 : 0);
     if (!explicitTplWidth && (devPref?.widthMm === 58 || devPref?.widthMm === 80)) opts.widthMm = devPref.widthMm;
     const jobSizeKey = (opts.widthMm === 58 || /58/.test(tplStr)) ? '58mm' : '80mm';
+    // Never downgrade an explicit 80mm receipt/estimate job to a 58mm route (would shrink 72mm slip to 46mm!)
     const sizeRoute = devPref?.sizeRoutes?.[jobSizeKey] || cfg?.printerSizeRoutes?.[jobSizeKey]
-      || devPref?.sizeRoutes?.[jobSizeKey === '80mm' ? '58mm' : '80mm'] || cfg?.printerSizeRoutes?.[jobSizeKey === '80mm' ? '58mm' : '80mm'] || null;
+      || (jobSizeKey === '58mm' ? (devPref?.sizeRoutes?.['80mm'] || cfg?.printerSizeRoutes?.['80mm']) : null) || null;
     // Strict guard: never route an 80mm/58mm receipt or Option A Estimation to a Tag Label printer (e.g. LD0801 / Seznik) or A4 printer!
     const tagPrinterName = devPref?.sizeRoutes?.['Tag']?.printerName || cfg?.printerSizeRoutes?.['Tag']?.printerName || '';
     const a4PrinterName = devPref?.sizeRoutes?.['A4']?.printerName || cfg?.printerSizeRoutes?.['A4']?.printerName || '';
@@ -3831,7 +3833,9 @@
     stationBusy = true;
     try {
       const routesR = cfgR.printerRoutes && typeof cfgR.printerRoutes === 'object' ? cfgR.printerRoutes : {};
-      const enabledRoutePrinters = Object.entries(routesR).filter(([, r]) => r && r.enabled).map(([name]) => name);
+      const enabledRoutePrinters = Object.entries(routesR)
+        .filter(([name, r]) => r && r.enabled && r.size !== 'Tag' && r.size !== 'A4' && !/seznik|ld08|detong|niimbot|phomemo/i.test(String(name || '')))
+        .map(([name]) => name);
       const fallbackDefault = isSriRenugaShop(cfgR) ? 'CITIZEN CT-D150' : '';
       const shopPrinter = enabledRoutePrinters[0] || cfgR.thermalPrinterName || cfgW.thermalPrinterName || fallbackDefault;
       const candidates = [...new Set([...enabledRoutePrinters, cfgR.thermalPrinterName || '', cfgW.thermalPrinterName || '', fallbackDefault].filter(Boolean))];

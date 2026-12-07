@@ -6980,7 +6980,7 @@ window.previewPdfTemplate=async function(template=null,kind='bill'){
     +'</section>';
 
   document.body.append(modal);
-  modal.querySelector('iframe').srcdoc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:18px;background:#f0f2f1;display:flex;justify-content:center;align-items:flex-start}'+PDF_DOCUMENT_CSS+'</style></head><body>'+pdfDocument(model,c,chosen)+'</body></html>';
+  modal.querySelector('iframe').srcdoc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:18px;background:#f0f2f1;display:flex;justify-content:center;align-items:flex-start}'+PDF_DOCUMENT_CSS+'body .gl-pdf.pdf-thermal-estimate-80{width:372px!important;max-width:100%!important;padding:12px!important;border-radius:10px!important;box-shadow:0 6px 20px rgba(0,0,0,.12)!important}body .gl-pdf.pdf-thermal-estimate-58{width:268px!important;max-width:100%!important;padding:10px!important;border-radius:10px!important;box-shadow:0 6px 20px rgba(0,0,0,.12)!important}</style></head><body>'+pdfDocument(model,c,chosen)+'</body></html>';
 };
 
 const PDF_DOCUMENT_CSS=`
@@ -7079,8 +7079,7 @@ const PDF_DOCUMENT_CSS=`
 .thermal-qr div{font-size:8.5px;font-weight:bold;color:#000}
 .thermal-footer-text{font-size:9.5px;font-weight:400;margin-top:6px;line-height:1.3;color:#000}
 .pdf-thermal-estimate-grid-80{width:72mm;max-width:72mm;box-sizing:border-box;border:0!important;box-shadow:none!important;padding:0;font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums;font-size:13.5px;line-height:1.34;margin:0;color:#000!important;font-weight:400!important;background:#fff!important;overflow:hidden;text-rendering:geometricPrecision}
-.pdf-thermal-estimate-80,.gl-pdf.pdf-thermal-estimate-80{width:348px!important;max-width:100%!important;margin:0 auto!important;padding:10px 12px!important;border:0!important;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.12)!important;background:#fff!important}
-.pdf-thermal-estimate-58,.gl-pdf.pdf-thermal-estimate-58{width:248px!important;max-width:100%!important;margin:0 auto!important;padding:8px 10px!important;border:0!important;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.12)!important;background:#fff!important}
+.pdf-thermal-estimate-80,.pdf-thermal-estimate-58{border:0!important;box-shadow:none!important;background:#fff!important}
 .pdf-thermal-estimate-80 .pdf-thermal-80{width:100%!important;max-width:100%!important;padding:0!important;margin:0!important;font-size:13.5px!important;line-height:1.32!important}
 .gl-pdf-thermal,.gl-pdf-thermal *,.pdf-thermal-estimate-grid-80 *,.pdf-thermal-estimate-80,.pdf-thermal-estimate-80 *,.pdf-thermal-estimate-58,.pdf-thermal-estimate-58 *,.gl-pdf.pdf-estimate,.gl-pdf.pdf-estimate *{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:400!important;-webkit-text-stroke:0.16px #000!important;text-shadow:none!important;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;background:transparent}
 .gl-pdf.pdf-estimate{background:#fff!important;font-size:12.5px!important;line-height:1.4!important;color:#000!important}

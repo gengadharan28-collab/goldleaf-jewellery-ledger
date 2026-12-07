@@ -1,6 +1,6 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.92';
+  const CURRENT_VERSION = '2.38.93';
   const CURRENT_BUILD = 'goldleaf-shell-v2642';
   const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
@@ -59,9 +59,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.92',
+      version: '2.38.93',
       date: '07 Dec 2026',
       tag: 'Current',
+      category: 'Zero-Clip 72mm/80mm Option A Print (LAN/USB/BT), Tagging Size Dropdown & Quick Size Matrix (5-12) + Full Gold/Silver Hierarchy PDF',
+      title: 'Fixed Zero-Clip Full-Width 72mm/80mm Option A Print Across LAN/USB/Bluetooth, Added Tagging Size Dropdown + Quick Size Matrix (5-12 & Chains) & Expanded Step-by-Step PDF Manual',
+      notes: [
+        'Eliminated 12px horizontal padding clipping inside 80mm Option A receipt rasterization and locked 80mm routing so LAN, USB, Bluetooth and Browser prints render 100% edge-to-edge 72mm printable width with zero right-side cutting and no Print Helper update required.',
+        'Added smart Product Size dropdown (auto-loading Kolusu sizes 5, 5.5 ... 12 and Chain sizes 16–30 in from Product Group) plus a 1-click Quick Size Matrix in Tagging to enter 20–50 pieces of a single size or multiple sizes instantly.',
+        'Expanded the Step-by-Step PDF Manual (Page 8 / Step 7) with complete Gold Chains (Kerala Chain, Machine Chain + sizes) and Silver Kolusu (Bombay Kolusu, Kal Kolusu + sizes 5 to 12) hierarchy and bulk size-wise entry workflows.'
+      ]
+    },
+    {
+      version: '2.38.92',
+      date: '07 Dec 2026',
+      tag: 'Previous',
       category: '1:1 80mm Option A Preview & All-Brand Print, Universal Staff+Admin Board Rate Sync & Silver Kolusu PDF Guide',
       title: 'Fixed 348px 1:1 Option A Preview in Print & PDF Templates + Bill Designer, Universal All-Brand 80mm Print, Staff+Admin Real-Time Board Rate Sync & Silver Kolusu Manual Guidance',
       notes: [
