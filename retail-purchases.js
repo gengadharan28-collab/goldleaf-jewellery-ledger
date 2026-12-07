@@ -462,7 +462,7 @@ function rpItemMarkup(item={},index=0,kind='purchase'){
     +'<div class="rp-detail-field rp-detail-lot-wrap"><span>Tagging mode</span><label class="rp-lot-label"><input data-rp-item="lot" type="checkbox" '+(x.lot===true||x.lot==='true'?'checked':'')+'> <span>Lot purchase</span></label></div>'
     +dField('Item remarks',rpInput('remarks',x.remarks||'','text','placeholder="Notes" aria-label="Item remarks"'))
     +'</div><p class="hint">Net = gross − less − stone − diamond less. Value added grams increase payable pure weight. Item GST is used when GST is enabled.</p></details></td></tr>':'';
-  return '<tbody class="rp-item" data-rp-id="'+x.id+'" data-receipt="'+esc(x.orderReceiptKey||'')+'"><tr><td>'+(index+1)+'</td>'+cells.map((c,i)=>'<td data-label="'+esc(rpItemHeaders(kind)[i+1])+'">'+c+'</td>').join('')+'<td data-label="Actions"><button type="button" aria-label="Remove purchase item" onclick="rpRemoveItem(this)">×</button></td></tr>'+details+'</tbody>';
+  return '<tbody class="rp-item" data-rp-id="'+x.id+'" data-receipt="'+esc(x.orderReceiptKey||'')+'"><tr><td>'+(index+1)+'</td>'+cells.map((c,i)=>'<td data-label="'+esc(rpItemHeaders(kind)[i+1])+'">'+c+'</td>').join('')+'<td data-label="Actions"><div class="gl-icon-act-bar"><button type="button" class="gl-icon-act danger" data-gl-ico="del" title="Remove purchase item" aria-label="Remove purchase item" onclick="rpRemoveItem(this)">🗑️</button></div></td></tr>'+details+'</tbody>';
 }
 
 function rpReadItems(form){
@@ -488,6 +488,7 @@ function rpReadItems(form){
 window.rpAddItem=function(){
   const f=document.getElementById('rpDocumentForm'),kind=f.dataset.kind,metal=f.elements.metal?.value||'Gold';
   f.querySelector('tfoot').insertAdjacentHTML('beforebegin',rpItemMarkup({metal,purity:100,pieces:1,rate:metal==='Silver'?db.rates.silver:db.rates.gold24,gstRate:3},f.querySelectorAll('.rp-item').length,kind));
+  if(typeof window.glIconifyTableActions==='function')window.glIconifyTableActions();
   rbMarkDirty(f);rpRecalc(f);
 };
 window.rpAddExpectedBillRows=function(button){
@@ -510,6 +511,7 @@ window.rpApplyCommonRate=function(){
   if(!f||rate<=0)return say('Enter a common rate greater than zero.');
   const perGram=f.elements.commonUnit?.value==='kg'?rate/1000:rate;
   f.querySelectorAll('.rp-item [data-rp-item="rate"]').forEach(e=>{e.value=String(Number(perGram.toFixed(8)));});
+  if(typeof window.glIconifyTableActions==='function')window.glIconifyTableActions();
   rbMarkDirty(f);rpRecalc(f);say('Common rate applied to all purchase items.');
 };
 window.rpRemoveItem=function(button){
@@ -576,6 +578,7 @@ window.rpAddExtra=function(type){
   const f=document.getElementById('rpDocumentForm'),target=f?.querySelector(type==='charge'?'#rpExtraCharges':'#rpTaxGroups');
   if(!target)return;
   target.insertAdjacentHTML('beforeend',type==='charge'?'<div class="rp-extra-row" data-rp-extra="charge"><select aria-label="Charge type">'+rbOptions(['Hallmark Charge','Labour Charge','Making Charges','Transport','Other'],'Hallmark Charge')+'</select><input aria-label="Charge HSN" placeholder="HSN"><input type="number" aria-label="Charge amount" placeholder="Amount ₹" min="0" step=".01"><input type="number" aria-label="Charge GST percent" placeholder="GST %" min="0" max="100" step=".01"><button type="button" onclick="rpRemoveExtra(this)">×</button></div>':'<div class="rp-extra-row" data-rp-extra="tax"><select aria-label="Tax type">'+rbOptions(['TCS','TDS'],'TCS')+'</select><input type="number" aria-label="Tax percentage" placeholder="Rate %" min="0" max="100" step=".001"><label><input type="checkbox" aria-label="Apply before GST"> Before GST</label><input type="number" aria-label="Manual tax amount" placeholder="Manual ₹" min="0" step=".01"><input aria-label="Tax remarks" placeholder="Remarks"><button type="button" onclick="rpRemoveExtra(this)">×</button></div>');
+  if(typeof window.glIconifyTableActions==='function')window.glIconifyTableActions();
   rbMarkDirty(f);rpRecalc(f);
 };
 window.rpRemoveExtra=function(button){const f=button.closest('form');button.closest('.rp-extra-row').remove();rbMarkDirty(f);rpRecalc(f);};
@@ -1788,7 +1791,7 @@ function rpLedgerContent(id){
       ?'<a href="javascript:void(0)" onclick="rpPrintDocument(\''+esc(docId)+'\')" title="View PDF" style="font-weight:700;text-decoration:underline;color:#18392a">'+esc(cell)+'</a>'
       :esc(cell));
     cells.push(docId
-      ?'<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act" data-gl-ico="view" title="View / Print PDF" aria-label="View or Print PDF" onclick="rpPrintDocument(\''+esc(docId)+'\')">👁️</button><button type="button" class="gl-icon-act" data-gl-ico="print" title="Print 80mm POS" aria-label="Print 80mm POS" onclick="rpPrintDocument(\''+esc(docId)+'\',\'thermal-80\')">🖨️</button></div>'
+      ?'<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act" data-gl-ico="view" title="View / Print PDF" aria-label="View or Print PDF" onclick="rpPrintDocument(\''+esc(docId)+'\')">👁️</button><button type="button" class="gl-icon-act" data-gl-ico="print" title="Print 80mm POS" aria-label="Print 80mm POS" onclick="rpPrintPos(\''+esc(docId)+'\')">🖨️</button></div>'
       :'—');
     return cells;
   });
@@ -1956,6 +1959,7 @@ function rpDocumentModel(d){
   };
 }
 
+window.rpPrintPos=function(id){return window.rpPrintDocument(id,'thermal-80');};
 window.rpPrintDocument=function(id,forcedTemplate=null){
   const d=rpDocs().find(x=>x.id===id);
   if(!d)return;
@@ -2282,7 +2286,7 @@ window.rpHistory=function(){
     '<div class="rb-history-actions gl-icon-act-bar">'
     +'<button type="button" class="gl-icon-act" data-gl-ico="edit" title="Edit Entry" aria-label="Edit Entry" onclick="rbDialog(\'rpHistoryPanel\',false);rpEditDocument(\''+d.id+'\')">✏️</button>'
     +'<button type="button" class="gl-icon-act" data-gl-ico="view" title="View / Print PDF" aria-label="View or Print PDF" onclick="rpPrintDocument(\''+d.id+'\')">👁️</button>'
-    +'<button type="button" class="gl-icon-act" data-gl-ico="print" title="Print 80mm POS" aria-label="Print 80mm POS" onclick="rpPrintDocument(\''+d.id+'\',\'thermal-80\')">🖨️</button>'
+    +'<button type="button" class="gl-icon-act" data-gl-ico="print" title="Print 80mm POS" aria-label="Print 80mm POS" onclick="rpPrintPos(\''+d.id+'\')">🖨️</button>'
     +(kind==='purchase'?'<button type="button" class="gl-icon-act primary" data-gl-ico="tag" title="Create Lot from Purchase" aria-label="Create Lot from Purchase" onclick="rbDialog(\'rpHistoryPanel\',false);if(typeof rvApplyPurchaseToLot===\'function\'){rvStockOpen(\'lot-entry\');rvApplyPurchaseToLot(\''+esc(d.id)+'\');}">🏷️</button>':'')
     +(billSection?'<button type="button" class="gl-icon-act" data-gl-ico="ret" title="Start return" aria-label="Start return" onclick="rpStartReturn(\''+esc(d.id)+'\')">↩️</button>':'')
     +'<button type="button" class="gl-icon-act danger" data-gl-ico="del" title="Delete Entry" aria-label="Delete Entry" onclick="rpDeleteDocument(\''+d.id+'\')">🗑️</button>'
@@ -2344,6 +2348,7 @@ window.rpHistory=function(){
   });
   const filters=(paged||billSection)&&document.getElementById('rpHistoryPanel')?.querySelector?.('form');
   if(filters)rpFilterHistory(filters);
+  if(typeof window.glIconifyTableActions==='function')window.glIconifyTableActions();
   rbDialog('rpHistoryPanel');
 };
 

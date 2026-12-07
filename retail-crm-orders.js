@@ -501,7 +501,7 @@
       + '<td><select name="item_status">'+opts(['Open','In Progress','Ready','Closed','Cancel'], it.status||'Open')+'</select></td>'
       + '<td><input name="item_amt" type="number" step=".01" value="'+(it.amount||0)+'" style="width:90px;font-weight:700" oninput="this.dataset.manual=\'1\';rcoRecalcOrder()"></td>'
       + '<td><input name="item_notes" value="'+esc(it.notes||'')+'" placeholder="Notes" style="width:100px"></td>'
-      + '<td><div class="rco-row-actions">'+rcoOrderPhotoMarkup(it)+'<button type="button" title="Receive from supplier" aria-label="Receive from supplier" onclick="rcoReceiveOrderItem(this)">↓</button><button type="button" class="rb-delete-btn" title="Remove item row" aria-label="Remove item row" onclick="this.closest(\'tr\').remove();rcoRecalcOrder()">×</button></div></td>'
+      + '<td><div class="rco-row-actions gl-icon-act-bar">'+rcoOrderPhotoMarkup(it)+'<button type="button" class="gl-icon-act primary" data-gl-ico="collect" title="Receive from supplier" aria-label="Receive from supplier" onclick="rcoReceiveOrderItem(this)">↓</button><button type="button" class="gl-icon-act danger" data-gl-ico="del" title="Remove item row" aria-label="Remove item row" onclick="this.closest(\'tr\').remove();rcoRecalcOrder()">🗑️</button></div></td>'
       + '</tr>';
   }
   function rcoOrderReceiptMarkup(r){
@@ -512,7 +512,7 @@
       + '<td><input name="rcpt_card" value="'+esc(r.cardType||'')+'" placeholder="Visa / UPI ID"></td>'
       + '<td style="text-align:center"><input name="rcpt_adv" type="checkbox" '+(r.advance!==false?'checked':'')+'></td>'
       + '<td><input name="rcpt_ref" value="'+esc(r.ref||'')+'" placeholder="Ref #"></td>'
-      + '<td><button type="button" class="rb-delete-btn" onclick="this.closest(\'tr\').remove();rcoRecalcOrder()">×</button></td>'
+      + '<td><button type="button" class="gl-icon-act danger" data-gl-ico="del" title="Remove row" aria-label="Remove row" onclick="this.closest(\'tr\').remove();rcoRecalcOrder()">🗑️</button></td>'
       + '</tr>';
   }
   function rcoOrderOldMarkup(o){
@@ -523,7 +523,7 @@
       + '<td><input name="old_touch" type="number" min="0" max="100" step=".01" value="'+(o.touch||91.6)+'" oninput="rcoRecalcOrder()"></td>'
       + '<td><input name="old_rate" type="number" min="0" step=".01" value="'+(o.rate||defaultGold22Rate())+'" oninput="rcoRecalcOrder()"></td>'
       + '<td><input name="old_amt" type="number" min="0" step=".01" value="'+(o.amount||0)+'" oninput="this.dataset.manual=\'1\';rcoRecalcOrder()"></td>'
-      + '<td><button type="button" class="rb-delete-btn" onclick="this.closest(\'tr\').remove();rcoRecalcOrder()">×</button></td>'
+      + '<td><button type="button" class="gl-icon-act danger" data-gl-ico="del" title="Remove row" aria-label="Remove row" onclick="this.closest(\'tr\').remove();rcoRecalcOrder()">🗑️</button></td>'
       + '</tr>';
   }
   function rcoOrderChitMarkup(c){
@@ -531,7 +531,7 @@
       + '<td><input name="chit_ledger" value="'+esc(c.ledger||'Chit')+'" placeholder="Ledger"></td>'
       + '<td><input name="chit_no" value="'+esc(c.chitNo||'')+'" placeholder="Chit #"></td>'
       + '<td><input name="chit_amt" type="number" min="0" step=".01" value="'+(c.amount||0)+'" oninput="rcoRecalcOrder()"></td>'
-      + '<td><button type="button" class="rb-delete-btn" onclick="this.closest(\'tr\').remove();rcoRecalcOrder()">×</button></td>'
+      + '<td><button type="button" class="gl-icon-act danger" data-gl-ico="del" title="Remove row" aria-label="Remove row" onclick="this.closest(\'tr\').remove();rcoRecalcOrder()">🗑️</button></td>'
       + '</tr>';
   }
 
@@ -1127,7 +1127,7 @@
       + '<td><input name="receiptAmount" aria-label="Amount" type="number" min=".01" step=".01" required value="'+esc(r.amount??'')+'"></td>'
       + '<td><input name="receiptCard" aria-label="Card type" value="'+esc(r.card||'')+'"></td>'
       + '<td><input name="receiptRef" aria-label="Reference" value="'+esc(r.reference||'')+'"></td>'
-      + '<td><button type="button" title="Remove payment" aria-label="Remove payment" onclick="rcoRemoveRepairRow(this)">×</button></td></tr>';
+      + '<td><button type="button" class="gl-icon-act danger" data-gl-ico="del" title="Remove payment" aria-label="Remove payment" onclick="rcoRemoveRepairRow(this)">🗑️</button></td></tr>';
   }
   const rcoRepairRowValue = (row, name) => row.querySelector('[name="'+name+'"]').value.trim();
   const rcoRepairWeight = (row) => Math.max(0,n(rcoRepairRowValue(row,'grossWt'))-n(rcoRepairRowValue(row,'lessWt')));
@@ -2055,7 +2055,7 @@
                   ? '<a href="javascript:void(0)" onclick="rpPrintDocument(\''+esc(docId)+'\')" title="Click to open PDF" style="font-weight:700;text-decoration:underline;color:#18392a">'+esc(cell)+'</a>'
                   : esc(cell));
                 cells.push(docId && typeof window.rpPrintDocument==='function'
-                  ? '<span style="white-space:nowrap"><button type="button" onclick="rpPrintDocument(\''+esc(docId)+'\')">PDF</button> <button type="button" onclick="rpPrintDocument(\''+esc(docId)+'\',\'thermal-80\')">Print</button></span>'
+                  ? '<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act" data-gl-ico="view" title="View / Print PDF" aria-label="View or Print PDF" onclick="rpPrintDocument(\''+esc(docId)+'\')">👁️</button><button type="button" class="gl-icon-act" data-gl-ico="print" title="Print 80mm POS" aria-label="Print 80mm POS" onclick="rpPrintPos(\''+esc(docId)+'\')">🖨️</button></div>'
                   : '—');
                 return cells;
               })) : '<p class="empty">No purchase or payment transactions recorded for this supplier yet.</p>')+'<div class="right" style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">'+(typeof window.rpPrintLedger==='function'?'<button type="button" class="primary" onclick="rpPrintLedger(\''+esc(s.id)+'\')">📄 View Ledger PDF</button>':'')+'<button type="button" onclick="window.print()">🖨 Print Statement</button></div><p class="muted" style="margin-top:10px">Created: '+esc(s.createdAt||'—')+' · Updated: '+esc(s.updatedAt||'—')+'</p></section>'

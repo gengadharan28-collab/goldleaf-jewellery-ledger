@@ -1,13 +1,14 @@
 {
-  "version": "2.38.83",
-  "build": "goldleaf-shell-v2634",
+  "version": "2.38.84",
+  "build": "goldleaf-shell-v2635",
   "releasedAt": "2026-12-07",
   "apkVersionCode": 8,
   "apkVersion": "2.38.44",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
-  "title": "Exact Same 30×30px Quotation History Action Icons Across Sales History, Purchase History & Every Screen",
+  "title": "100% Complete Quotation History Action Icons Across Every Screen, Modal & Platform (Desktop + Mobile)",
   "highlights": [
+    "100% Uniform Quotation History Action Icons Everywhere (All 5 Sales History Icons + All Tables & Modals, Desktop 30×30px / Mobile 28×28px): Fixed the hidden Slate 80mm POS Print icon on Sales History, Purchase History, Supplier Ledger & CRM Orders; fixed pale-pink .rb-delete-btn & green .primary View overrides so Edit=Blue, View=Purple, Print=Slate, WhatsApp=Green, Convert=Amber & Delete=Red match Quotation History 100% identically across every module; upgraded Purchase Inward Items, Customer/Wholesale Ledger, Orders, Repairs, Accounts, Products, Stock, Chit & Admin tables; fixed gl-vue-shell.js data-gl-ico collision and mobile CSS button stretch.",
     "100% Identical Quotation History Action Icons Platform-Wide: Upgraded Sales History (inline + modal, now with Blue Edit, Purple View PDF, Slate Print 80mm, Green WhatsApp & Red Delete), Sales item rows, Sales Return/Receipt/Advance histories, Purchase History (including Lot/Return/Cancel/Delete icons), Supplier Register & Ledger modals, and all other ERP tables to exact 30×30px (28×28px mobile) circular solid-gradient SVG icons with crisp white glyphs.",
     "Per-User & Per-Device/App Theme Isolation + Admin Save Scope Choice: Every user and every desktop/phone/Android App saves its own personal font, size, style & theme independently. When Admin saves or resets, a clear popup asks whether to apply to This Device / App Only, Only My User Account, or Entire Shop (All Users & Devices).",
     "Exact Same Quotation History Action Icons & Size Across Entire Platform: Fixed sort-arrow Actions headers and Angular icon skips so every table across all Retail & Wholesale pages renders the exact same 32×32px (28×28px mobile) circular solid-gradient Quotation History action icons.",

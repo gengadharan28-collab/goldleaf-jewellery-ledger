@@ -855,6 +855,7 @@ window.pdfBillMarkup=function(model,c,template){
   return '';
 };
 window.rbPrintSaved=function(id,forcedTemplate=null,options={}){const sale=rbCustomerSales().find(x=>x.id===id);if(sale)pdfPrintModel(rbBillModel(sale),'retail',forcedTemplate,options);};
+window.rbPrintSavedPos=function(id){return window.rbPrintSaved(id,'thermal-80');};
 window.rbPrintCurrent=function(forcedTemplate=null){const form=document.getElementById('customerSaleForm');if(!form?.dataset.retailBill)return;if(!form.reportValidity())return;const totals=rbFormTotals(form),error=rbValidateBill(form,totals,false);if(error)return say(error);const sale=rbBuildSale(form,totals);sale.id=form.elements.id.value;const model=rbBillModel(sale);if(!sale.id)model.reference='DRAFT · '+(sale.documentNo||'unsaved bill');pdfPrintModel(model,'retail',forcedTemplate);};
 const rbPreviousPrintCustomer=window.printCustomerSaleBill;
 window.printCustomerSaleBill=function(forcedTemplate=null){return document.querySelector('#customerSaleForm[data-retail-bill]')?rbPrintCurrent(forcedTemplate):rbPreviousPrintCustomer();};
@@ -883,7 +884,7 @@ function rbSalesHistoryTable(sales){
     const actions='<div class="rb-history-actions gl-icon-act-bar">'
       +'<button type="button" class="gl-icon-act" data-gl-ico="edit" title="Edit Sales Bill" aria-label="Edit Sales Bill" data-bill-id="'+id+'" onclick="rbEdit(this.dataset.billId)">✏️</button>'
       +'<button type="button" class="gl-icon-act" data-gl-ico="view" title="View / Print A4 PDF" aria-label="View or Print A4 PDF" data-bill-id="'+id+'" onclick="rbPrintSaved(this.dataset.billId)">👁️</button>'
-      +'<button type="button" class="gl-icon-act" data-gl-ico="print" title="Print 80mm POS Receipt" aria-label="Print 80mm POS Receipt" data-bill-id="'+id+'" onclick="rbPrintSaved(this.dataset.billId,\'thermal-80\')">🖨️</button>'
+      +'<button type="button" class="gl-icon-act" data-gl-ico="print" title="Print 80mm POS Receipt" aria-label="Print 80mm POS Receipt" data-bill-id="'+id+'" onclick="rbPrintSavedPos(this.dataset.billId)">🖨️</button>'
       +'<button type="button" class="gl-icon-act wa" data-gl-ico="wa" title="WhatsApp Customer" aria-label="WhatsApp Customer" data-bill-id="'+id+'" onclick="rbShareSaleWhatsApp(this.dataset.billId)">💬</button>'
       +'<button type="button" class="gl-icon-act danger" data-gl-ico="del" title="Delete Sales Bill" aria-label="Delete Sales Bill" data-bill-id="'+id+'" onclick="rbDeleteSale(this.dataset.billId)">🗑️</button></div>';
     return [esc(sale.documentNo||String(sale.id).slice(0,8)),esc(String(sale.when||'').replace('T',' ')),
@@ -896,7 +897,7 @@ function rbSalesHistoryTable(sales){
   return '<div class="rb-total-history">'+table(['Bill','Date','Customer','Products','Net g','Sale ₹','Old gold ₹','Collected ₹','Pending ₹','Actions'],rows)+'</div>';
 }
 const rbDeleteBtnStyle=document.createElement('style');
-rbDeleteBtnStyle.textContent='.rb-delete-btn{background:#fff2ef!important;color:#a23b32!important;border:1px solid #e4b8b2!important;font-weight:700!important}.rb-delete-btn:hover{background:#fde4de!important;border-color:#d49289!important}html[data-theme="dark"] .rb-delete-btn{background:#402523!important;color:#ffc2b9!important;border-color:#744943!important}html[data-theme="dark"] .rb-delete-btn:hover{background:#522e2b!important}';
+rbDeleteBtnStyle.textContent='.rb-delete-btn:not(.gl-icon-act){background:#fff2ef!important;color:#a23b32!important;border:1px solid #e4b8b2!important;font-weight:700!important}.rb-delete-btn:not(.gl-icon-act):hover{background:#fde4de!important;border-color:#d49289!important}html[data-theme="dark"] .rb-delete-btn:not(.gl-icon-act){background:#402523!important;color:#ffc2b9!important;border-color:#744943!important}html[data-theme="dark"] .rb-delete-btn:not(.gl-icon-act):hover{background:#522e2b!important}';
 document.head.append(rbDeleteBtnStyle);
 window.rbDeleteSale=async function(id){
   if(!session||!goldleafContext?.has_access)return say('Please sign in first.');

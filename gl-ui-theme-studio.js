@@ -1088,7 +1088,8 @@
         }
 
         /* 6B. Exact Uniform Quotation History Action Icon Size Across ENTIRE Platform — #app + ALL Modals (30px desktop / 28px mobile) */
-        ${P} :is(#app#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions) button.gl-icon-act:not(${PRINT_EX}) {
+        ${P} :is(#app#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions, .rco-row-actions, .rco-compact-actions, .platform-row-actions, .rc-quotation-history) button.gl-icon-act:not(.gl-icon-act-lg):not(${PRINT_EX}) {
+          display: inline-flex !important;
           width: 30px !important;
           min-width: 30px !important;
           max-width: 30px !important;
@@ -1097,10 +1098,12 @@
           max-height: 30px !important;
           flex: 0 0 30px !important;
           border-radius: 999px !important;
+          border: 0 !important;
           padding: 0 !important;
+          margin: 0 !important;
           color: #ffffff !important;
         }
-        ${P} :is(#app#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions) button.gl-icon-act:not(${PRINT_EX}) svg {
+        ${P} :is(#app#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions, .rco-row-actions, .rco-compact-actions, .platform-row-actions, .rc-quotation-history) button.gl-icon-act:not(.gl-icon-act-lg):not(${PRINT_EX}) svg {
           width: 15px !important;
           height: 15px !important;
           fill: #ffffff !important;
@@ -1132,8 +1135,8 @@
           ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-quote-mode-tabs .rc-quote-mode-btn { font-size: ${mobBtnSz} !important; }
           ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable#rcQuoteTable tr.rc-quote-row > td::before { font-size: ${mobLblSz} !important; }
           ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable#rcQuoteTable :is(.rc-q-ratetax, .rc-q-lineamount) { font-size: ${mobBodySz} !important; }
-          ${P} :is(#app#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions) button.gl-icon-act:not(${PRINT_EX}) { width: 28px !important; min-width: 28px !important; max-width: 28px !important; height: 28px !important; min-height: 28px !important; max-height: 28px !important; flex: 0 0 28px !important; }
-          ${P} :is(#app#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions) button.gl-icon-act:not(${PRINT_EX}) svg { width: 14px !important; height: 14px !important; }
+          ${P} :is(#app#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions, .rco-row-actions, .rco-compact-actions, .platform-row-actions, .rc-quotation-history) button.gl-icon-act:not(.gl-icon-act-lg):not(${PRINT_EX}) { width: 28px !important; min-width: 28px !important; max-width: 28px !important; height: 28px !important; min-height: 28px !important; max-height: 28px !important; flex: 0 0 28px !important; }
+          ${P} :is(#app#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions, .rco-row-actions, .rco-compact-actions, .platform-row-actions, .rc-quotation-history) button.gl-icon-act:not(.gl-icon-act-lg):not(${PRINT_EX}) svg { width: 14px !important; height: 14px !important; }
         }
 
         /* 7. Universal Corner Roundness & Card Shadow Depth */

@@ -1138,8 +1138,9 @@ button.gl-icon-act svg {
   stroke: none !important;
   flex-shrink: 0;
 }
-@media (max-width: 680px) {
-  body[data-erp] :is(#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions) button.gl-icon-act {
+@media (max-width: 760px) {
+  body[data-erp] :is(#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions, .rco-row-actions, .rco-compact-actions, .platform-row-actions) button.gl-icon-act,
+  body[data-erp] button.gl-icon-act:not(.gl-icon-act-lg) {
     width: 28px !important;
     min-width: 28px !important;
     max-width: 28px !important;
@@ -1147,8 +1148,10 @@ button.gl-icon-act svg {
     min-height: 28px !important;
     max-height: 28px !important;
     flex: 0 0 28px !important;
+    font-size: 13px !important;
   }
-  body[data-erp] :is(#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions) button.gl-icon-act svg {
+  body[data-erp] :is(#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions, .rco-row-actions, .rco-compact-actions, .platform-row-actions) button.gl-icon-act svg,
+  body[data-erp] button.gl-icon-act:not(.gl-icon-act-lg) svg {
     width: 14px !important;
     height: 14px !important;
   }
@@ -1172,16 +1175,19 @@ button.gl-icon-act.gl-icon-act-lg svg {
   height: 19px !important;
 }
 /* Option D: Per-Action Circular Solid Gradient Colors (crisp on both Light & Dark Mode) */
-button.gl-icon-act[data-gl-ico="edit"] { background: linear-gradient(135deg, #3b82f6, #1d4ed8) !important; }
+button.gl-icon-act.primary { background: linear-gradient(135deg, #15803d, #14532d) !important; color: #ffffff !important; }
+button.gl-icon-act[data-gl-ico="edit"] { background: linear-gradient(135deg, #3b82f6, #1d4ed8) !important; color: #ffffff !important; }
 button.gl-icon-act[data-gl-ico="view"],
 button.gl-icon-act[data-gl-ico="ledger"],
-button.gl-icon-act[data-gl-ico="history"] { background: linear-gradient(135deg, #6366f1, #4338ca) !important; }
+button.gl-icon-act[data-gl-ico="history"],
+button.gl-icon-act[data-gl-ico="user"] { background: linear-gradient(135deg, #6366f1, #4338ca) !important; color: #ffffff !important; }
 button.gl-icon-act[data-gl-ico="pdf"],
-button.gl-icon-act[data-gl-ico="note"] { background: linear-gradient(135deg, #14b8a6, #0f766e) !important; }
+button.gl-icon-act[data-gl-ico="note"],
+button.gl-icon-act[data-gl-ico="toggle"] { background: linear-gradient(135deg, #14b8a6, #0f766e) !important; color: #ffffff !important; }
 button.gl-icon-act[data-gl-ico="pos"],
 button.gl-icon-act[data-gl-ico="print"],
 button.gl-icon-act[data-gl-ico="copy"],
-button.gl-icon-act[data-gl-ico="lock"] { background: linear-gradient(135deg, #64748b, #334155) !important; }
+button.gl-icon-act[data-gl-ico="lock"] { background: linear-gradient(135deg, #64748b, #334155) !important; color: #ffffff !important; }
 button.gl-icon-act[data-gl-ico="wa"],
 button.gl-icon-act.wa,
 button.gl-icon-act[data-gl-ico="call"] { background: linear-gradient(135deg, #22c55e, #15803d) !important; color: #ffffff !important; }
@@ -1193,10 +1199,10 @@ button.gl-icon-act[data-gl-ico="save"],
 button.gl-icon-act[data-gl-ico="plus"],
 button.gl-icon-act[data-gl-ico="collect"],
 button.gl-icon-act[data-gl-ico="check"],
-button.gl-icon-act[data-gl-ico="tag"],
-button.gl-icon-act.primary { background: linear-gradient(135deg, #15803d, #14532d) !important; color: #ffffff !important; }
+button.gl-icon-act[data-gl-ico="tag"] { background: linear-gradient(135deg, #15803d, #14532d) !important; color: #ffffff !important; }
 button.gl-icon-act[data-gl-ico="del"],
 button.gl-icon-act[data-gl-ico="close"],
+button.gl-icon-act[data-gl-ico="logout"],
 button.gl-icon-act.danger,
 button.gl-icon-act.rb-delete-btn { background: linear-gradient(135deg, #ef4444, #b91c1c) !important; color: #ffffff !important; }
 html[data-theme="dark"] button.gl-icon-act {
@@ -1206,15 +1212,6 @@ html[data-theme="dark"] button.gl-icon-act {
 html[data-theme="dark"] button.gl-icon-act:hover {
   color: #ffffff !important;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65), 0 0 0 1.5px rgba(250, 204, 21, 0.55) !important;
-}
-@media screen and (max-width: 760px) {
-  button.gl-icon-act {
-    width: 34px !important;
-    min-width: 34px !important;
-    height: 34px !important;
-    min-height: 34px !important;
-    font-size: 15px !important;
-  }
 }
 
 /* Comprehensive High-Contrast Eye-Friendly Dark Mode Polish (excludes printable .gl-pdf paper) */

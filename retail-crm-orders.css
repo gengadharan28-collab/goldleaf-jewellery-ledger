@@ -64,7 +64,7 @@ html[data-theme="dark"] .rco-field input:not([type="checkbox"]):not([type="radio
 .rco-order-lines .rco-order-row>td{padding:5px 6px}
 .rco-product-line,.rco-row-actions,.rco-item-photo{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .rco-product-line select,.rco-product-line input{width:125px;max-width:none}
-.rco-photo-action,.rco-row-actions button,.rco-item-photo button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;padding:4px 8px;border:1px solid var(--line,#d8d3c8);border-radius:7px;background:var(--paper,#faf8f4);color:inherit;cursor:pointer}
+.rco-photo-action,.rco-row-actions button:not(.gl-icon-act),.rco-item-photo button:not(.gl-icon-act){box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;padding:4px 8px;border:1px solid var(--line,#d8d3c8);border-radius:7px;background:var(--paper,#faf8f4);color:inherit;cursor:pointer}
 .rco-photo-action{position:relative;font-size:16px}
 .rco-photo-action:focus-within{outline:2px solid currentColor;outline-offset:2px}
 .rco-photo-action input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
@@ -72,7 +72,7 @@ html[data-theme="dark"] .rco-field input:not([type="checkbox"]):not([type="radio
 .rco-item-photo [hidden]{display:none!important}
 .rco-repair-form .rco-grid{grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:8px}
 @media(max-width:760px){
-  .rco-photo-action,.rco-row-actions button,.rco-item-photo button{min-width:40px;min-height:40px}
+  .rco-photo-action,.rco-row-actions button:not(.gl-icon-act),.rco-item-photo button:not(.gl-icon-act){min-width:40px;min-height:40px}
   .rco-repair-form .rco-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .rco-repair-form .rco-grid>.rco-field:has(.rco-item-photo){grid-column:1/-1}
 }
@@ -85,9 +85,9 @@ html[data-theme="dark"] .rco-field input:not([type="checkbox"]):not([type="radio
 #rcoOrderForm .rco-product-line{gap:4px}
 #rcoOrderForm .rco-product-line select,#rcoOrderForm .rco-product-line input{width:128px}
 #rcoOrderForm .rco-order-row>td input:not([type=file]),#rcoOrderForm .rco-order-row>td select{min-height:30px;height:30px;padding-block:2px}
-#rcoOrderForm .rco-photo-action,#rcoOrderForm .rco-row-actions button,
-.rco-repair-panel .rco-photo-action,.rco-repair-panel .rco-item-photo button,
-.rco-compact-actions button,button.rco-create-order{
+#rcoOrderForm .rco-photo-action,#rcoOrderForm .rco-row-actions button:not(.gl-icon-act),
+.rco-repair-panel .rco-photo-action,.rco-repair-panel .rco-item-photo button:not(.gl-icon-act),
+.rco-compact-actions button:not(.gl-icon-act),button.rco-create-order{
   display:inline-flex;align-items:center;justify-content:center;
   width:30px;min-width:30px;height:30px;min-height:30px;padding:0;
   flex:0 0 auto;border-radius:6px;font-size:14px;line-height:1

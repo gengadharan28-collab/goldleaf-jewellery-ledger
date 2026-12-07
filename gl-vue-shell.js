@@ -228,9 +228,9 @@
         }
       });
 
-      root.querySelectorAll('button:not([data-gl-ico])').forEach(btn => {
-        btn.setAttribute('data-gl-ico', '1');
-        if (btn.closest('#pdfPrintArea,#rcTagPrintSheet,.c2-tabs,.business-mode,.rc-gst-pill,.rc-switch-pill-track') || btn.querySelector('svg,.gl-ng-ico,img')) return;
+      root.querySelectorAll('button:not(.gl-icon-act):not([data-gl-ico]):not([data-gl-ng-done])').forEach(btn => {
+        btn.setAttribute('data-gl-ng-done', '1');
+        if (btn.closest('#pdfPrintArea,#rcTagPrintSheet,.c2-tabs,.business-mode,.rc-gst-pill,.rc-switch-pill-track,table td,.gl-icon-act-bar,.rb-history-actions,.rc-history-actions,.rco-row-actions,.rco-compact-actions,.platform-row-actions') || btn.querySelector('svg,.gl-ng-ico,img')) return;
         const txt = (btn.textContent || '').trim();
         if (!txt || txt.length <= 2 || txt === '\xD7' || txt === '\u2715' || LEADING_SYM_RE.test(txt)) return;
         const extra = (btn.getAttribute('onclick') || '') + ' ' + (btn.className || '');

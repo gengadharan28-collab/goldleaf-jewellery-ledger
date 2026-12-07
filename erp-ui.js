@@ -564,25 +564,27 @@ render();
     toggle:svg('<path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/>'),
     history:svg('<path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6a7 7 0 1 1 7 7 6.96 6.96 0 0 1-4.95-2.05l-1.42 1.42A8.99 8.99 0 1 0 13 3zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/>'),
     cart:svg('<path d="M7 18a2 2 0 1 0 2 2 2 2 0 0 0-2-2zm10 0a2 2 0 1 0 2 2 2 2 0 0 0-2-2zM7.16 14.26l.03-.12.9-1.64h7.45a2 2 0 0 0 1.75-1.03l3.58-6.49A1 1 0 0 0 20 3.5H5.21l-.94-2H1v2h2l3.6 7.59-1.35 2.45A2 2 0 0 0 7 16.5h12v-2H7.42a.25.25 0 0 1-.26-.24z"/>'),
-    ret:svg('<path d="M19 7v4H5.83l3.58-3.59L8 6l-6 6 6 6 1.41-1.41L5.83 13H21V7h-2z"/>')
+    ret:svg('<path d="M19 7v4H5.83l3.58-3.59L8 6l-6 6 6 6 1.41-1.41L5.83 13H21V7h-2z"/>'),
+    user:svg('<path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2.25c-4.14 0-8 2.08-8 4.75V21h16v-2c0-2.67-3.86-4.75-8-4.75z"/>'),
+    logout:svg('<path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5-5-5zM4 5h8V3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8v-2H4V5z"/>')
   };
   const EMOJI_MAP={
     '✏️':'edit','✏':'edit','✎':'edit',
     '👁️':'view','👁':'view',
     '📄':'pdf',
     '🧾':'pos',
-    '🖨️':'print','🖨':'print',
+    '🖨️':'print','🖨':'print','⎙':'print',
     '💬':'wa','📲':'wa',
-    '⚡':'convert',
-    '🗑️':'del','🗑':'del',
+    '⚡':'convert','▤':'convert',
+    '🗑️':'del','🗑':'del','⌫':'del',
     '＋':'plus','+':'plus',
     '💾':'save',
-    '💰':'collect',
+    '💰':'collect','↓':'collect',
     '📒':'ledger',
     '🏷️':'tag','🏷':'tag','📥':'tag',
     '✓':'check','✅':'check',
     '✕':'close','×':'del',
-    '🔒':'lock',
+    '🔒':'lock','🔓':'lock','🔑':'lock','🔐':'lock',
     '📋':'copy',
     '↺':'reset',
     '📞':'call',
@@ -590,31 +592,38 @@ render();
     '🔄':'toggle',
     '🕒':'history',
     '🛒':'cart',
-    '↩️':'ret','↩':'ret'
+    '↩️':'ret','↩':'ret',
+    '⏏':'logout'
   };
   const RULES=[
-    [/^(delete|del|remove|×)$/i,'del','danger'],
-    [/^(cancel|reject|close|✕\s*reject|✕)$/i,'close','danger'],
+    [/^(delete|del|remove|×|⌫)$/i,'del','danger'],
+    [/^(cancel|reject|deny|close|✕\s*reject|✕\s*deny|✕)$/i,'close','danger'],
+    [/^(logout|disconnect|kick|revoke|⏏\s*logout|✕\s*disconnect)$/i,'logout','danger'],
     [/^(edit|modify|✎\s*edit)$/i,'edit',''],
-    [/^(view|view bill|open|details|preview)$/i,'view',''],
+    [/^(view|view bill|open|open\s*→|open bill|details|preview)$/i,'view',''],
     [/^(pdf|view pdf|download pdf|invoice|bill)$/i,'pdf',''],
     [/^(pos|thermal|receipt|80mm)$/i,'pos',''],
     [/^(print|print \/ pdf|print label)$/i,'print',''],
     [/^(wa|whatsapp|share)$/i,'wa','wa'],
-    [/^(convert|convert to)$/i,'convert','convert'],
-    [/^(collect|pay|payment|receive)$/i,'collect','primary'],
+    [/^(convert|convert to|quote)$/i,'convert','convert'],
+    [/^(save)$/i,'save','primary'],
+    [/^(add|sub-group|add sub-group|＋\s*sub-group|＋\s*add sub-group|＋)$/i,'plus','primary'],
+    [/^(collect|pay|payment|receive|✓\s*receive)$/i,'collect','primary'],
     [/^(ledger|statement|passbook)$/i,'ledger',''],
-    [/^(tag|tag lot|label|barcode|import)$/i,'tag','primary'],
-    [/^(approve|verify|verified|settle|✓)$/i,'check','primary'],
+    [/^(customer|supplier|party|account|profile|register)$/i,'user',''],
+    [/^(tag|tag lot|＋\s*tag|＋\s*tag lot|label|barcode|import)$/i,'tag','primary'],
+    [/^(approve|allow|✓\s*allow|verify|verified|settle|mark valid|redeem|✓)$/i,'check','primary'],
+    [/^(pin|reset pwd|lock|unlock)$/i,'lock',''],
     [/^(copy|duplicate|clone)$/i,'copy',''],
     [/^(reset|restore|undo|↺)$/i,'reset',''],
     [/^(call|log call|phone)$/i,'call',''],
     [/^(feedback|note|notes)$/i,'note',''],
-    [/^(disable|enable|toggle|active|inactive)$/i,'toggle',''],
-    [/^(history|audit|log)$/i,'history',''],
+    [/^(disable|enable|toggle|active|inactive|pause|activate|switch)$/i,'toggle',''],
+    [/^(history|audit|log|hours)$/i,'history',''],
     [/^(purchase|order|cart)$/i,'cart',''],
     [/^(return)$/i,'ret','']
   ];
+  const PRIMARY_ICO_KEYS=new Set(['save','plus','collect','check','tag']);
   function matchIcon(raw){
     const text=String(raw||'').replace(/\s+/g,' ').trim();
     if(!text)return null;
@@ -625,53 +634,68 @@ render();
     }
     const low=stripped.toLowerCase();
     if(low.includes('delete')||low.includes('remove'))return {key:'del',cls:'danger',label:stripped||text};
+    if(low.includes('logout')||low.includes('disconnect')||low.includes('revoke'))return {key:'logout',cls:'danger',label:stripped||text};
     if(low.includes('edit'))return {key:'edit',cls:'',label:stripped||text};
     if(low.includes('whatsapp'))return {key:'wa',cls:'wa',label:stripped||text};
-    if(low.includes('convert'))return {key:'convert',cls:'convert',label:stripped||text};
+    if(low.includes('convert')||low.includes('quote'))return {key:'convert',cls:'convert',label:stripped||text};
     if(low.includes('print'))return {key:'print',cls:'',label:stripped||text};
     if(low.includes('pdf'))return {key:'pdf',cls:'',label:stripped||text};
     if(low.includes('receipt')||low.includes('pos'))return {key:'pos',cls:'',label:stripped||text};
     if(low.includes('ledger')||low.includes('statement')||low.includes('passbook'))return {key:'ledger',cls:'',label:stripped||text};
+    if(low.includes('customer')||low.includes('supplier'))return {key:'user',cls:'',label:stripped||text};
     if(low.includes('tag')||low.includes('label')||low.includes('import'))return {key:'tag',cls:'primary',label:stripped||text};
+    if(low.includes('sub-group')||low.includes('subgroup'))return {key:'plus',cls:'primary',label:stripped||text};
     if(low.includes('collect')||low.includes('pay')||low.includes('receive'))return {key:'collect',cls:'primary',label:stripped||text};
-    if(low.includes('approve')||low.includes('verify')||low.includes('settle')||low.includes('deliver')||low.includes('redeem')||low.includes('release')||low.includes('complete'))return {key:'check',cls:'primary',label:stripped||text};
+    if(low.includes('approve')||low.includes('allow')||low.includes('verify')||low.includes('settle')||low.includes('deliver')||low.includes('redeem')||low.includes('release')||low.includes('complete')||low.includes('valid'))return {key:'check',cls:'primary',label:stripped||text};
+    if(low.includes('pin')||low.includes('pwd')||low.includes('password')||low.includes('lock'))return {key:'lock',cls:'',label:stripped||text};
+    if(low.includes('hours')||low.includes('history')||low.includes('audit')||low.includes('log'))return {key:'history',cls:'',label:stripped||text};
     if(low.includes('view')||low.includes('detail')||low.includes('preview')||low.includes('open'))return {key:'view',cls:'',label:stripped||text};
-    if(low.includes('history')||low.includes('audit')||low.includes('log'))return {key:'history',cls:'',label:stripped||text};
     if(low.includes('return')||low.includes('refund'))return {key:'ret',cls:'',label:stripped||text};
     if(low.includes('qr')||low.includes('barcode'))return {key:'tag',cls:'primary',label:stripped||text};
     if(low.includes('download')||low.includes('export')||low.includes('invoice')||low.includes('bill'))return {key:'pdf',cls:'',label:stripped||text};
     if(low.includes('call')||low.includes('phone'))return {key:'call',cls:'',label:stripped||text};
-    if(low.includes('reset')||low.includes('restore')||low.includes('renew'))return {key:'reset',cls:'',label:stripped||text};
-    if(low.includes('cancel')||low.includes('reject')||low.includes('close'))return {key:'close',cls:'danger',label:stripped||text};
-    if(low.includes('disable')||low.includes('enable')||low.includes('toggle'))return {key:'toggle',cls:'',label:stripped||text};
+    if(low.includes('reset')||low.includes('restore')||low.includes('renew')||low.includes('undo'))return {key:'reset',cls:'',label:stripped||text};
+    if(low.includes('cancel')||low.includes('reject')||low.includes('deny')||low.includes('close'))return {key:'close',cls:'danger',label:stripped||text};
+    if(low.includes('disable')||low.includes('enable')||low.includes('toggle')||low.includes('pause')||low.includes('activate')||low.includes('switch'))return {key:'toggle',cls:'',label:stripped||text};
     if(low.includes('copy')||low.includes('duplicate')||low.includes('clone'))return {key:'copy',cls:'',label:stripped||text};
     if(low.includes('note')||low.includes('feedback')||low.includes('remark'))return {key:'note',cls:'',label:stripped||text};
     if(low.includes('interest')||low.includes('emi')||low.includes('due'))return {key:'collect',cls:'primary',label:stripped||text};
+    if(low.includes('save'))return {key:'save',cls:'primary',label:stripped||text};
     return null;
   }
   function isActionHeader(th){
     const t=(th?.textContent||'').replace(/[⇅↑↓▲▼↕]/g,'').trim().toLowerCase();
-    return t==='actions'||t==='action'||t==='user actions'||t==='receipt'||t==='manage'||t==='options'||t==='controls'||t==='decision'||t==='செயல்கள்'||t==='';
+    return t==='actions'||t==='action'||t==='user actions'||t==='status / action'||t==='voucher actions'||t==='row actions'||t==='receipt'||t==='manage'||t==='options'||t==='controls'||t==='decision'||t==='செயல்கள்'||t==='';
+  }
+  function applyIconSemanticClasses(btn, key){
+    btn.classList.add('gl-icon-act');
+    btn.classList.remove('gl-ng-has-ico','rb-delete-btn','platform-icon-action','rc-og-table-btn','rc-og-table-btn-edit','rc-og-table-btn-del','rc-og-table-btn-reset');
+    if(!PRIMARY_ICO_KEYS.has(key))btn.classList.remove('primary');
+    else btn.classList.add('primary');
+    if(key==='del'||key==='close'||key==='logout')btn.classList.add('danger');
+    if(key==='wa')btn.classList.add('wa');
+    if(key==='convert')btn.classList.add('convert');
   }
   let busy=false;
   window.glIconifyTableActions=function(){
     if(busy)return;
     busy=true;
     try{
-      // 1. Upgrade EVERY existing .gl-icon-act button across BOTH #app and all modals (Sales History, Purchase History, Ledger, etc.)
-      document.querySelectorAll('button.gl-icon-act').forEach(btn=>{
+      // 1. Upgrade EVERY existing .gl-icon-act and .platform-icon-action button across BOTH #app and all modals
+      document.querySelectorAll('button.gl-icon-act, button.platform-icon-action').forEach(btn=>{
         if(btn.closest('#pdfPrintArea,#rcTagPrintSheet,.gl-pdf'))return;
-        btn.classList.remove('gl-ng-has-ico');
+        const existingKey=(btn.dataset.glIco&&ICONS[btn.dataset.glIco])?btn.dataset.glIco:'';
         const hasRealSvg=!!btn.querySelector('svg:not(.gl-ng-ico)');
-        if(hasRealSvg&&btn.dataset.glIco)return;
+        if(hasRealSvg&&existingKey){
+          applyIconSemanticClasses(btn,existingKey);
+          return;
+        }
         const txt=(btn.textContent||'').replace(/\s+/g,' ').trim();
-        const key=btn.dataset.glIco||EMOJI_MAP[txt]||(matchIcon(txt)?.key)||(matchIcon(btn.getAttribute('title')||btn.getAttribute('aria-label')||'')||{}).key;
+        const key=existingKey||EMOJI_MAP[txt]||(matchIcon(txt)?.key)||(matchIcon(btn.getAttribute('title')||btn.getAttribute('aria-label')||'')||{}).key;
         if(key&&ICONS[key]){
           btn.dataset.glIco=key;
           btn.innerHTML=ICONS[key];
-          if(key==='del'||key==='close')btn.classList.add('danger');
-          if(key==='wa')btn.classList.add('wa');
-          if(key==='convert')btn.classList.add('convert');
+          applyIconSemanticClasses(btn,key);
         }
       });
       // 2. Convert ALL table Actions column buttons across BOTH #app AND all .retail-modal history/register dialogs!
@@ -696,15 +720,17 @@ render();
               if(btn.querySelector('input,select,svg:not(.gl-ng-ico)'))continue;
               const origText=(btn.textContent||'').replace(/\s+/g,' ').trim();
               if(!origText||origText.length>42)continue;
-              const mapped=matchIcon(origText)||matchIcon(btn.getAttribute('title')||btn.getAttribute('aria-label')||'');
+              // Skip tree expand/collapse toggles (+ / −) in column 0
+              if(idx===0&&(origText==='+'||origText==='−'||origText==='-'||origText==='·'))continue;
+              const titleAttr=btn.getAttribute('title')||btn.getAttribute('aria-label')||'';
+              const mapped=matchIcon(origText)||matchIcon(titleAttr);
               if(!mapped||!ICONS[mapped.key])continue;
               if(!btn.getAttribute('title'))btn.setAttribute('title',mapped.label);
               if(!btn.getAttribute('aria-label'))btn.setAttribute('aria-label',mapped.label);
               btn.dataset.glIco=mapped.key;
               btn.innerHTML=ICONS[mapped.key];
-              btn.classList.add('gl-icon-act');
-              btn.classList.remove('gl-ng-has-ico');
-              if(mapped.cls)btn.classList.add(mapped.cls);
+              btn.removeAttribute('style');
+              applyIconSemanticClasses(btn,mapped.key);
             }
             const wrap=td.querySelector(':scope > div, :scope > span');
             if(wrap&&wrap.querySelector('button.gl-icon-act')){

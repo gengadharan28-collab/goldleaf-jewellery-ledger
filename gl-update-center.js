@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.83';
-  const CURRENT_BUILD = 'goldleaf-shell-v2634';
+  const CURRENT_VERSION = '2.38.84';
+  const CURRENT_BUILD = 'goldleaf-shell-v2635';
   const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.83',
+      version: '2.38.84',
       date: '07 Dec 2026',
       tag: 'Current',
+      category: '100% Complete Platform-Wide Quotation History Action Icon Parity',
+      title: 'All 5 Sales History Action Icons + 100% Exact Quotation History Icon Size, Shape & Semantic Colours Across Every Screen (Desktop & Mobile)',
+      notes: [
+        'Restored the hidden Slate 80mm POS Print icon on Sales History, Purchase History, Supplier Ledger & CRM Orders (now all 5 Sales History icons — Blue Edit, Purple View PDF, Slate Print 80mm, Green WhatsApp & Red Delete — display identically to Quotation History).',
+        'Fixed pale-pink .rb-delete-btn and green .primary View color overrides, fixed gl-vue-shell.js data-gl-ico="1" collision, expanded icon coverage across Accounts/Ledger (Customer/Supplier/Sub-Group/Allow/Deny/PIN/Hours/Lock/Logout), Purchase Inward items, Orders, Repairs, Wholesale/Customer Ledger, Chit & Admin tables, and eliminated mobile CSS button stretching so every table icon is locked to 30×30px (desktop) / 28×28px (mobile).'
+      ]
+    },
+    {
+      version: '2.38.83',
+      date: '07 Dec 2026',
+      tag: 'Previous',
       category: '100% Identical Quotation History Action Icons Across Sales, Purchase & All Modals',
       title: 'Exact Same 30×30px Quotation History Action Icons Across Sales History, Purchase History & Every Table Platform-Wide',
       notes: [

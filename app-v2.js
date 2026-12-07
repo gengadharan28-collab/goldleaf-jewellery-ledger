@@ -306,7 +306,7 @@ window.ledgerPage=function(type){
           saleCollectionValue(row)?v2Money(saleCollectionValue(row)):'—',
           billPending>0?'<b style="color:#b45309">'+v2Money(billPending)+'</b>':'<span style="color:#059669">Paid</span>',
           '<b>'+v2Money(closing)+'</b>',
-          '<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act" title="View / Print Bill" aria-label="View or Print Bill" onclick="rbPrintSavedSale(\''+esc(row.id)+'\')">👁️</button><button type="button" class="gl-icon-act" title="Edit Bill" aria-label="Edit Bill" onclick="rbEdit(\''+esc(row.id)+'\')">✏️</button><button type="button" class="gl-icon-act danger rb-delete-btn" title="Delete Bill" aria-label="Delete Bill" onclick="rbDeleteSale(\''+esc(row.id)+'\')">🗑️</button></div>'
+          '<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act" data-gl-ico="view" title="View / Print Bill" aria-label="View or Print Bill" onclick="rbPrintSavedSale(\''+esc(row.id)+'\')">👁️</button><button type="button" class="gl-icon-act" data-gl-ico="edit" title="Edit Bill" aria-label="Edit Bill" onclick="rbEdit(\''+esc(row.id)+'\')">✏️</button><button type="button" class="gl-icon-act danger" data-gl-ico="del" title="Delete Bill" aria-label="Delete Bill" onclick="rbDeleteSale(\''+esc(row.id)+'\')">🗑️</button></div>'
         ];
       }
       if(row.retailKind==='return'){
@@ -323,7 +323,7 @@ window.ledgerPage=function(type){
         '<b style="color:#0284c7">'+v2Money(-row.amount)+'</b>',
         '—',
         '<b>'+v2Money(closing)+'</b>',
-        '<button type="button" onclick="rbPrintSavedReceipt(\''+esc(row.id)+'\')">Receipt</button>'
+        '<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act" data-gl-ico="pos" title="Print Receipt" aria-label="Print Receipt" onclick="rbPrintSavedReceipt(\''+esc(row.id)+'\')">🧾</button></div>'
       ];
     }
     const sale=row.type==='Sale',grossPay=!sale&&row.kind!=='Cash'?fmt(row.weight)+' g':!sale?'₹ '+n(row.amount).toFixed(2):'—',purity=sale?n(row.purity).toFixed(2)+'%':row.kind==='Cash'?'24K ₹ '+n(row.rate).toFixed(2)+'/g':n(row.purity).toFixed(2)+'%',payCredit=sale?'—':fmt(-row.amount)+' g';

@@ -1757,6 +1757,23 @@ html body[data-erp] .rc-quotation-history button.gl-icon-act svg {
   display: block !important;
   fill: #ffffff !important;
 }
+@media screen and (max-width: 760px) {
+  html body[data-erp] #rcEstimateForm.rc-est-v2c button.gl-icon-act,
+  html body[data-erp] .rc-quotation-history button.gl-icon-act {
+    width: 28px !important;
+    min-width: 28px !important;
+    max-width: 28px !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    max-height: 28px !important;
+    flex: 0 0 28px !important;
+  }
+  html body[data-erp] #rcEstimateForm.rc-est-v2c button.gl-icon-act svg,
+  html body[data-erp] .rc-quotation-history button.gl-icon-act svg {
+    width: 14px !important;
+    height: 14px !important;
+  }
+}
 
 html body[data-erp] #rcEstimateForm.rc-est-v2c .rc-v2c-shell-card,
 html body[data-erp] .rc-quotation-history.rc-v2c-shell-card {
