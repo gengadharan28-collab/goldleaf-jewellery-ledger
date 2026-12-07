@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.00';
-  const CURRENT_BUILD = 'goldleaf-shell-v2651';
+  const CURRENT_VERSION = '2.39.01';
+  const CURRENT_BUILD = 'goldleaf-shell-v2652';
   const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.39.00',
+      version: '2.39.01',
       date: '07 Dec 2026',
       tag: 'Current',
+      category: '80mm Quotation Option D (Exact Estimation History Modal View · 13px Crisp Regular) Preset in POS Bill Designer & Print Templates',
+      title: 'Added Quotation Option D (Modal View · 13px Crisp Regular) as 4th 80mm Preset Across POS Bill Designer, Print Templates & Direct Thermal Print',
+      notes: [
+        'Added Quotation Option D (Modal View · 13px) alongside Options A, B (+1), and C (+2) in POS Bill Designer and Settings -> Print & PDF Templates with 1-click activation.',
+        'Reproduces the classic Estimation History Eye Icon Modal View slip 100% identically: crisp 400 regular weight with 0.16px stroke, left-aligned 6-column CSS grid (GROSS / LESS / NET / WST / RATE | MC) and 13px body proportions across Preview, Browser Print and Citizen CT-D150 Direct Print.'
+      ]
+    },
+    {
+      version: '2.39.00',
+      date: '07 Dec 2026',
+      tag: 'Previous',
       category: 'Product/Tag Advanced Toggle Wiring & Format Designer Sync + Products Master 100% JewelGrow End-to-End Parity',
       title: 'Full Product & Tag Advanced Toggle Integration with Print & Label Format Designer, Plus Complete Products Master End-to-End Parity',
       notes: [

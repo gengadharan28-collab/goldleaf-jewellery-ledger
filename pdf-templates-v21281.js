@@ -254,9 +254,9 @@ function pdfSettingsPanel(){
   const activeEstPId = c.estSizePreset || c.billDesign?.estSizePreset || 'plus2';
   const estPresetBarHtml = retail && window.GL_EST80_SIZE_PRESETS
     ? '<div style="margin:8px 0 10px;padding:10px 12px;border-radius:10px;border:1.5px solid #d4af37;background:linear-gradient(135deg,#fffdf5,#f2fbf6)">'
-      + '<div style="font-size:12.5px;font-weight:800;color:#0f4c32;margin-bottom:6px">🧾 Quotation 80mm Size Presets (Click Option A, B or C — Prints Selected Preset Immediately · Equal 6-Col Spaces)</div>'
+      + '<div style="font-size:12.5px;font-weight:800;color:#0f4c32;margin-bottom:6px">🧾 Quotation 80mm Size Presets (Click Option A, B, C or D — Prints Selected Preset Immediately)</div>'
       + '<div style="display:flex;flex-wrap:wrap;gap:7px">'
-      + ['standard', 'plus1', 'plus2'].map(pid => {
+      + ['standard', 'plus1', 'plus2', 'modalView'].map(pid => {
           const sp = window.GL_EST80_SIZE_PRESETS[pid];
           const isOn = activeEstPId === pid;
           return '<button type="button" data-est-preset="' + pid + '" onclick="glBillDesignerSelectEstPreset(\'' + pid + '\');render()" style="padding:7px 12px;border-radius:9px;border:1.5px solid ' + (isOn ? '#0f4c32' : '#d6cfc0') + ';background:' + (isOn ? '#0f4c32' : '#fff') + ';color:' + (isOn ? '#fff' : '#13251c') + ';font-size:12px;font-weight:800;cursor:pointer">'
@@ -265,7 +265,7 @@ function pdfSettingsPanel(){
       + '</div></div>'
     : '';
   const estimateSection = retail ? 
-    '<div class="pdf-settings-subhead"><h3>🔒 Estimation & Quotation Print Format (Option A · B · C)</h3><p class="hint">1:1 synced across 👁️ Modal View, POS Bill Designer, USB, Bluetooth, LAN, Cloud Print Station &amp; Browser Print. Saved exclusively for your shop.</p></div>'
+    '<div class="pdf-settings-subhead"><h3>🔒 Estimation & Quotation Print Format (Option A · B · C · D)</h3><p class="hint">1:1 synced across 👁️ Modal View, POS Bill Designer, USB, Bluetooth, LAN, Cloud Print Station &amp; Browser Print. Saved exclusively for your shop.</p></div>'
     + estPresetBarHtml
     +'<div class="pdf-choices pdf-estimate-choices">'+estimateCards+'</div>'
     +exchangeFieldChoices : '';
@@ -860,6 +860,15 @@ window.GL_EST80_SIZE_PRESETS = {
     desc: '+2 Size · 16.5px Body · 16.0px Equal 6-Col · 17.5px Totals',
     body: 16.5, rate: 15.5, grid: 16.0, gridLs: -0.85, sub: 13.5, subLs: -0.70, tot: 17.0, totR: 17.5, foot: 12.0, lh: 1.29,
     prevBody: 14.2, prevRate: 13.2, prevGrid: 13.6, prevSub: 11.4, prevTot: 14.8
+  },
+  modalView: {
+    id: 'modalView',
+    name: 'Quotation Option D (Modal View · 13px)',
+    short: 'Option D · Modal View',
+    desc: 'Exact Estimation History Modal View · 13.0px Crisp Regular · Left-Aligned 6-Col Grid',
+    body: 13.0, rate: 12.5, grid: 12.0, gridLs: -0.20, sub: 10.5, subLs: -0.15, tot: 13.5, totR: 13.5, foot: 10.0, lh: 1.38,
+    prevBody: 12.5, prevRate: 12.0, prevGrid: 11.5, prevSub: 10.0, prevTot: 13.0,
+    isModalView: true, fontWeight: 400, strokePx: '0.16px'
   }
 };
 window.glGetEst80SizePreset = function (cfgOrId) {
@@ -879,6 +888,23 @@ window.glBuildEst80PresetCss = function (cfgOrId, is58 = false, scopePrefix = ''
   const totPx = is58 ? (sp.tot * 0.72).toFixed(1) : (isPrev ? sp.prevTot.toFixed(1) : sp.tot.toFixed(1));
   const totRPx = is58 ? (sp.totR * 0.72).toFixed(1) : (isPrev ? sp.prevTot.toFixed(1) : sp.totR.toFixed(1));
   const footPx = is58 ? (sp.foot * 0.78).toFixed(1) : (isPrev ? (sp.foot * 0.88).toFixed(1) : sp.foot.toFixed(1));
+  if (sp.isModalView) {
+    return s + '.pdf-thermal-estimate-80 .pdf-thermal-80,' + s + '.pdf-thermal-estimate-58 .pdf-thermal-58,' + s + '.pdf-thermal-ticket,' + s + '.pdf-thermal-ticket *,'
+      + s + '.thermal-doc-title,' + s + '.thermal-row,' + s + '.thermal-item-main,' + s + '.thermal-items-head,' + s + '.thermal-col-lbl,' + s + '.thermal-col-val,' + s + '.thermal-col-sub,' + s + '.thermal-item-amt-bottom,' + s + '.thermal-total-highlight,' + s + '.thermal-footer-text{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-weight:400!important;-webkit-text-stroke:0.16px #000!important;color:#000!important;-webkit-text-fill-color:#000!important;text-shadow:none!important}'
+      + s + '.pdf-thermal-estimate-80 .pdf-thermal-80,' + s + '.pdf-thermal-estimate-58 .pdf-thermal-58,' + s + '.pdf-thermal-ticket{font-size:' + bodyPx + 'px!important;line-height:' + sp.lh + '!important}'
+      + s + '.thermal-doc-title,' + s + '.thermal-row,' + s + '.thermal-item-main,' + s + '.thermal-items-head{font-size:' + bodyPx + 'px!important;font-weight:400!important}'
+      + s + '.thermal-rate-row,' + s + '.thermal-rate-row span,' + s + '.thermal-rate-row .thermal-right{font-size:' + ratePx + 'px!important;white-space:nowrap!important;font-weight:400!important}'
+      + s + '.thermal-item-cols{display:grid!important;gap:2px!important;width:100%!important;box-sizing:border-box!important;padding:4px 0!important;border-top:1.2px dashed #000!important;border-bottom:1.2px dashed #000!important}'
+      + s + '.thermal-col{flex:initial!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;text-align:left!important;min-width:0!important;overflow:visible!important}'
+      + s + '.thermal-item-cols .thermal-col:last-child{align-items:flex-end!important;text-align:right!important}'
+      + s + '.thermal-col-lbl,' + s + '.thermal-col-val{font-size:' + gridPx + 'px!important;letter-spacing:' + (isPrev ? '-0.15' : sp.gridLs) + 'px!important;font-weight:400!important;line-height:1.25!important;white-space:nowrap!important}'
+      + s + '.thermal-col-sub{font-size:' + subPx + 'px!important;letter-spacing:' + (isPrev ? '-0.10' : sp.subLs) + 'px!important;font-weight:400!important;line-height:1.15!important;white-space:nowrap!important}'
+      + s + '.thermal-item-amt-bottom,' + s + '.thermal-total-highlight{font-size:' + totPx + 'px!important;font-weight:400!important}'
+      + s + '.thermal-item-amt-bottom .thermal-right,' + s + '.thermal-row .thermal-right,' + s + '.thermal-item-main .thermal-right{font-size:' + totRPx + 'px!important;font-weight:400!important;white-space:nowrap!important;flex-shrink:0!important}'
+      + s + '.thermal-divider.is-single{border-top:1.2px dashed #000!important;height:0!important;margin:4px 0!important}'
+      + s + '.thermal-divider.is-double{border-top:3px double #000!important;height:0!important;margin:5px 0!important}'
+      + s + '.thermal-footer-text{font-size:' + footPx + 'px!important;line-height:1.28!important;font-weight:400!important}';
+  }
   return s + '.pdf-thermal-estimate-80 .pdf-thermal-80,' + s + '.pdf-thermal-estimate-58 .pdf-thermal-58,' + s + '.pdf-thermal-ticket{font-size:' + bodyPx + 'px!important;line-height:' + sp.lh + '!important}'
     + s + '.thermal-doc-title,' + s + '.thermal-row,' + s + '.thermal-item-main,' + s + '.thermal-items-head{font-size:' + bodyPx + 'px!important;font-weight:600!important}'
     + s + '.thermal-rate-row,' + s + '.thermal-rate-row span,' + s + '.thermal-rate-row .thermal-right{font-size:' + ratePx + 'px!important;white-space:nowrap!important}'
@@ -914,7 +940,7 @@ window.glBillDesignerSelectEstPreset = function (presetId) {
   document.querySelectorAll('[data-est-preset]').forEach(btn => btn.classList.toggle('is-on', btn.dataset.estPreset === sp.id));
   document.querySelectorAll('[data-bd-group="docType"] [data-doc="bill"]').forEach(btn => btn.classList.remove('is-on'));
   if (typeof window.glBillDesignerRenderPreview === 'function') window.glBillDesignerRenderPreview();
-  if (typeof say === 'function') say('✓ Active 80mm Print Preset: ' + sp.name + ' (Equal 6-Col Spaces) — Ready to print!');
+  if (typeof say === 'function') say('✓ Active 80mm Print Preset: ' + sp.name + (sp.isModalView ? ' (Exact Modal View)' : ' (Equal 6-Col Spaces)') + ' — Ready to print!');
 };
 function glApplyCustomBillFormatCss() {
   try {
@@ -1611,15 +1637,16 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<button type="button" data-doc="estimate" data-est-preset="standard" class="gl-td-pill ' + (isEstDoc && (b.estSizePreset || 'plus2') === 'standard' ? 'is-on' : '') + '" onclick="glBillDesignerSelectEstPreset(\'standard\')">🧾 Quotation Option A</button>'
     + '<button type="button" data-doc="estimate" data-est-preset="plus1" class="gl-td-pill ' + (isEstDoc && (b.estSizePreset || 'plus2') === 'plus1' ? 'is-on' : '') + '" onclick="glBillDesignerSelectEstPreset(\'plus1\')">🧾 Quotation Option B (+1)</button>'
     + '<button type="button" data-doc="estimate" data-est-preset="plus2" class="gl-td-pill ' + (isEstDoc && (b.estSizePreset || 'plus2') === 'plus2' ? 'is-on' : '') + '" onclick="glBillDesignerSelectEstPreset(\'plus2\')">🧾 Quotation Option C (+2)</button>'
+    + '<button type="button" data-doc="estimate" data-est-preset="modalView" class="gl-td-pill ' + (isEstDoc && (b.estSizePreset || 'plus2') === 'modalView' ? 'is-on' : '') + '" onclick="glBillDesignerSelectEstPreset(\'modalView\')">🧾 Quotation Option D (Modal View)</button>'
     + '<button type="button" data-doc="bill" class="gl-td-pill ' + (!isEstDoc ? 'is-on' : '') + '" onclick="glBillDesignerSetDocType(\'bill\',this)">📄 Sales Bill (A4 / A5 / POS)</button>'
     + '</div>'
     + '<div class="gl-td-pills" data-bd-group="paperFormat" style="margin-bottom:6px">'
     + billFormats.map(([id, lbl]) => '<button type="button" data-pf="' + id + '" class="gl-td-pill ' + ((b.paperFormat || 'thermal-80') === id ? 'is-on' : '') + '" onclick="glBillDesignerPillPick(\'paperFormat\',\'' + id + '\',this,\'' + esc(lbl) + '\')">' + lbl + '</button>').join('')
     + '</div>'
     + '<div style="padding:6px 7px;border-radius:8px;border:1.5px solid #d4af37;background:linear-gradient(135deg,#fffdf5,#f2fbf6);margin-bottom:6px">'
-    + '<div style="font-size:10px;font-weight:800;color:#0f4c32;margin-bottom:4px">🖨️ Quotation 80mm Presets (Click Option A / B / C to Print Instantly · Equal 6-Col)</div>'
+    + '<div style="font-size:10px;font-weight:800;color:#0f4c32;margin-bottom:4px">🖨️ Quotation 80mm Presets (Click Option A / B / C / D to Print Instantly)</div>'
     + '<div class="gl-td-pills" style="gap:4px">'
-    + ['standard', 'plus1', 'plus2'].map(pid => {
+    + ['standard', 'plus1', 'plus2', 'modalView'].map(pid => {
         const sp = window.GL_EST80_SIZE_PRESETS[pid];
         const act = (b.estSizePreset || 'plus2') === pid;
         return '<button type="button" data-est-preset="' + pid + '" class="gl-td-pill ' + (act ? 'is-on' : '') + '" style="min-height:25px;height:auto;padding:3px 8px;font-size:10.3px" onclick="glBillDesignerSelectEstPreset(\'' + pid + '\')" title="' + esc(sp.desc) + '">🖨️ ' + esc(sp.name) + '</button>';
@@ -1784,7 +1811,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<button type="button" onclick="glBillDesignerSaveNamed()" style="min-height:27px;height:27px;padding:0 9px;font-size:10.8px;font-weight:750;border-radius:6px">💾 Save Preset</button>'
     + '</div>'
     + '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px">'
-    + ['standard', 'plus1', 'plus2'].map(pid => {
+    + ['standard', 'plus1', 'plus2', 'modalView'].map(pid => {
         const sp = window.GL_EST80_SIZE_PRESETS[pid];
         const act = (b.estSizePreset || 'plus2') === pid;
         return '<button type="button" data-est-preset="' + pid + '" class="gl-td-pill ' + (act ? 'is-on' : '') + '" style="border-radius:999px;padding:2px 9px;min-height:23px;font-size:10.2px" onclick="glBillDesignerSelectEstPreset(\'' + pid + '\')" title="Click to activate & print ' + esc(sp.name) + '">🖨️ ' + esc(sp.name) + '</button>';
@@ -4509,8 +4536,8 @@ window.glBillDesignerRenderPreview = function () {
     const activeEstPreset = window.glGetEst80SizePreset(b.estSizePreset || curCfg.estSizePreset || curCfg.billDesign?.estSizePreset || 'plus2');
     const sc = 1;
     const bdDark = Math.max(1, Math.min(15, Math.round(Number(b.printDarkness ?? 10) || 10)));
-    const bdStroke = bdDark <= 6 ? '0.10px' : (bdDark <= 10 ? (0.15 + (bdDark - 6) * 0.025).toFixed(2) + 'px' : (0.25 + (bdDark - 10) * 0.065).toFixed(2) + 'px');
-    const bdWt = bdDark >= 13 ? '700' : '600';
+    const bdStroke = activeEstPreset.isModalView ? '0.16px' : (bdDark <= 6 ? '0.10px' : (bdDark <= 10 ? (0.15 + (bdDark - 6) * 0.025).toFixed(2) + 'px' : (0.25 + (bdDark - 10) * 0.065).toFixed(2) + 'px'));
+    const bdWt = activeEstPreset.isModalView ? '400' : (bdDark >= 13 ? '700' : '600');
     const paperW = is58 ? '276px' : '376px';
     if (typeof window.glApplyCustomBillFormatCss === 'function') window.glApplyCustomBillFormatCss();
 
@@ -4522,11 +4549,12 @@ window.glBillDesignerRenderPreview = function () {
     const ptRd = document.getElementById('glBdSecPtReadout'); if (ptRd) ptRd.textContent = activeEstPreset.short + ' · ' + activeEstPreset.body.toFixed(1) + 'px';
     const fBadge = document.getElementById('glBdActiveFontBadge'); if (fBadge) fBadge.textContent = 'Preset: ' + activeEstPreset.short;
     if (lblEl && infoEl && ctrlEl) {
-      lblEl.textContent = '🔒 ' + activeEstPreset.name + ' (Equal 6-Col · Ready to Print)';
+      lblEl.textContent = '🔒 ' + activeEstPreset.name + (activeEstPreset.isModalView ? ' (Exact Modal View · Ready to Print)' : ' (Equal 6-Col · Ready to Print)');
       infoEl.textContent = dimText + ' · ' + activeEstPreset.desc + ' · Ink ' + bdDark + '/15';
       ctrlEl.innerHTML = '<button type="button" data-est-preset="standard" class="gl-td-pill ' + (activeEstPreset.id === 'standard' ? 'is-on' : '') + '" onclick="glBillDesignerSelectEstPreset(\'standard\')">🧾 Quotation Option A (14.5px)</button>'
         + '<button type="button" data-est-preset="plus1" class="gl-td-pill ' + (activeEstPreset.id === 'plus1' ? 'is-on' : '') + '" onclick="glBillDesignerSelectEstPreset(\'plus1\')">🧾 Quotation Option B (+1 · 15.5px)</button>'
         + '<button type="button" data-est-preset="plus2" class="gl-td-pill ' + (activeEstPreset.id === 'plus2' ? 'is-on' : '') + '" onclick="glBillDesignerSelectEstPreset(\'plus2\')">🧾 Quotation Option C (+2 · 16.5px)</button>'
+        + '<button type="button" data-est-preset="modalView" class="gl-td-pill ' + (activeEstPreset.id === 'modalView' ? 'is-on' : '') + '" onclick="glBillDesignerSelectEstPreset(\'modalView\')">🧾 Quotation Option D (Modal View · 13px)</button>'
         + '<button type="button" class="gl-td-pill ' + (!is58 ? 'is-on' : '') + '" onclick="glBillDesignerPillPick(\'paperFormat\',\'thermal-80\',null,\'80mm POS\')">80mm</button>'
         + '<button type="button" class="gl-td-pill ' + (is58 ? 'is-on' : '') + '" onclick="glBillDesignerPillPick(\'paperFormat\',\'thermal-58\',null,\'58mm Roll\')">58mm</button>'
         + '<button type="button" class="gl-td-pill ' + (b.showStones ? 'is-on' : '') + '" onclick="glBillDesignerUpdate(\'showStones\',' + (!b.showStones) + ')">Stone ₹</button>'
@@ -4543,7 +4571,7 @@ window.glBillDesignerRenderPreview = function () {
       + '</div>'
       + (showBdOverlay ? '<img class="gl-bd-ref-overlay" src="' + bdRef.dataUrl + '" alt="Sample Bill Overlay" style="position:absolute;inset:0;width:100%;height:100%;object-fit:fill;opacity:' + bdOp.toFixed(2) + ';pointer-events:none;mix-blend-mode:multiply">' : '')
       + '<div style="padding:7px 12px;background:#f8f6f0;border-top:1px solid #e4ded0;display:flex;justify-content:space-between;align-items:center;font-family:Inter,system-ui,sans-serif;font-size:11px;color:#172a21">'
-      + '<span style="padding:2px 8px;border-radius:999px;background:#eaf1ec;font-weight:750">' + esc(activeEstPreset.name) + ' · Equal 6-Col</span>'
+      + '<span style="padding:2px 8px;border-radius:999px;background:#eaf1ec;font-weight:750">' + esc(activeEstPreset.name) + (activeEstPreset.isModalView ? ' · Exact Modal View' : ' · Equal 6-Col') + '</span>'
       + '<span style="font-size:10.5px;font-weight:700;color:#0f4c32">👁️ Exact Eye Icon Match</span>'
       + '</div></div>';
     box.innerHTML = showBdSide

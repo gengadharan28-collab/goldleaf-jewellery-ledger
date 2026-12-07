@@ -293,12 +293,14 @@
     // Locked Option A Quotation/Estimation format: ALWAYS match 👁️ Eye Icon Modal View & Format Designer 1:1 across USB, Bluetooth, LAN & Cloud Print!
     const effTemplate = sharpEstimate ? (is58 ? 'thermal-estimate-58' : 'thermal-estimate-80') : template;
     const cfg = sharpEstimate ? Object.assign({}, rawCfg, { estimateTemplate: effTemplate }) : rawCfg;
+    const activeEstPreset = (typeof window.glGetEst80SizePreset === 'function') ? window.glGetEst80SizePreset(cfg) : null;
+    const isModalOptD = !!(sharpEstimate && activeEstPreset?.isModalView);
     const billDark = Math.max(1, Math.min(15, Math.round(Number(cfg?.billDesign?.printDarkness ?? 10) || 10)));
-    // Locked Option A Estimation ALWAYS renders at exact +1 Darker (+1 Size) Modal View 1:1 proportions -> 560 dots (70.0mm centered symmetrically in 576-dot head!)
+    // Locked Option A/B/C/D Estimation ALWAYS renders at exact 1:1 proportions -> 560 dots (70.0mm centered symmetrically in 576-dot head!)
     const fontScale = sharpEstimate ? 1 : (Math.max(75, Math.min(125, Number(cfg?.billDesign?.fontScale) || 100)) / 100);
-    // +1 point darker crisp stroke (0.25px at default darkness 10) matching Modal View 1:1!
-    const thermalStrokePx = billDark <= 6 ? '0.10px' : (billDark <= 10 ? (0.15 + (billDark - 6) * 0.025).toFixed(2) + 'px' : (0.25 + (billDark - 10) * 0.065).toFixed(2) + 'px');
-    const thermalExtraWt = billDark >= 13 ? 'font-weight:700!important;' : 'font-weight:600!important;';
+    // Crisp Modal View Option D uses 0.16px / weight 400; Options A/B/C use +1 darker stroke & weight 600
+    const thermalStrokePx = isModalOptD ? '0.16px' : (billDark <= 6 ? '0.10px' : (billDark <= 10 ? (0.15 + (billDark - 6) * 0.025).toFixed(2) + 'px' : (0.25 + (billDark - 10) * 0.065).toFixed(2) + 'px'));
+    const thermalExtraWt = isModalOptD ? 'font-weight:400!important;' : (billDark >= 13 ? 'font-weight:700!important;' : 'font-weight:600!important;');
     // Exact 1:1 203-DPI print-head dot width: 560 dots (70.0mm symmetrically centered inside 576-dot 72mm head) / 384 dots (48.0mm on 58mm roll).
     // cssW=344px gives generous breathing room for +1px larger 14px 6-column grid (GROSS|LESS|NET|WST|RATE|MC) with ZERO overlap!
     const targetDots = is58 ? 384 : 560;
@@ -327,7 +329,7 @@
       + '.thermal-total-highlight,.grid80-top,.grid80-product-total,.grid80-summary-row.grid80-highlight,.est-plain-head,.est-plain-highlight{border-top-width:1.3px!important;border-bottom-width:1.3px!important;border-color:#000!important}'
       + '.grid80-meta,.grid80-plain-item,.grid80-sec-label,.est-plain-item,.est-plain-section{border-color:#000!important;border-width:1.3px!important}'
       + (sharpEstimate
-        ? '.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-lbl,.thermal-col-val,.thermal-col-sub,.thermal-item-amt-bottom,.thermal-row,.thermal-rate-row,.thermal-bold,.thermal-total-highlight,.thermal-footer-text{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:' + (billDark >= 13 ? '700' : '600') + '!important;-webkit-text-stroke:' + thermalStrokePx + ' #000!important;text-shadow:none!important;text-rendering:geometricPrecision!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}'
+        ? '.gl-pdf,.gl-pdf *,.gl-pdf b,.gl-pdf strong,.gl-pdf th,.gl-pdf td,.gl-pdf h1,.gl-pdf h2,.gl-pdf h3,.gl-pdf small,.gl-pdf span,.thermal-doc-title,.thermal-items-head,.thermal-item-main,.thermal-col-lbl,.thermal-col-val,.thermal-col-sub,.thermal-item-amt-bottom,.thermal-row,.thermal-rate-row,.thermal-bold,.thermal-total-highlight,.thermal-footer-text{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;color:#000!important;-webkit-text-fill-color:#000!important;font-weight:' + (isModalOptD ? '400' : (billDark >= 13 ? '700' : '600')) + '!important;-webkit-text-stroke:' + thermalStrokePx + ' #000!important;text-shadow:none!important;text-rendering:geometricPrecision!important;background-color:transparent!important}.gl-pdf{background-color:#fff!important}'
           + (typeof window.glBuildEst80PresetCss === 'function' ? window.glBuildEst80PresetCss(cfg?.estSizePreset || cfg?.billDesign?.estSizePreset || 'plus2', is58) : '')
         : '.gl-pdf b,.gl-pdf strong,.thermal-title,.thermal-doc-title,.thermal-bold,.thermal-total-highlight{font-weight:700!important;-webkit-text-stroke:' + thermalStrokePx + ' #000!important}')
       + '</style></head><body>' + pdfDocument(model, cfg, effTemplate) + '</body></html>');
