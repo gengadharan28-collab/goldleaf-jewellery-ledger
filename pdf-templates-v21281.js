@@ -1080,7 +1080,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<label class="gl-td-f"><span>1D Barcode</span><select id="glTdBarType" onchange="glTagDesignerUpdate(\'barcodeType\',this.value)"><option value="code128" ' + ((d.barcodeType || 'code128') === 'code128' ? 'selected' : '') + '>Code 128</option><option value="code39" ' + (d.barcodeType === 'code39' ? 'selected' : '') + '>Code 39</option></select></label>'
     + '<label class="gl-td-f"><span>Feed Dir</span><select id="glTdFeedDir" onchange="glTagDesignerUpdate(\'feedDirection\',this.value)"><option value="1" ' + (Number(d.feedDirection ?? 1) !== 0 ? 'selected' : '') + '>Normal</option><option value="0" ' + (Number(d.feedDirection) === 0 ? 'selected' : '') + '>Reverse 180°</option></select></label>'
     + '<label class="gl-td-f"><span>Print Head Width</span><select id="glTdHeadW" onchange="glTagDesignerUpdate(\'headWidthMm\',this.value)">'
-    + [[0, 'Auto (By Protocol)'], [48, '48mm (2" Mini / Seznik)'], [56, '56mm (58mm Label Full)'], [72, '72mm (3" 80mm)'], [80, '80mm Label Full'], [104, '104mm (4" Barcode)']].map(([v, l]) => '<option value="' + v + '" ' + (Number(d.headWidthMm || 0) === v ? 'selected' : '') + '>' + l + '</option>').join('')
+    + [[0, 'Auto (By Printer & Roll)'], [48, '48mm (2" BT / Seznik / Mini)'], [54, '54mm (2" Wide Label)'], [56, '56mm (58mm Desktop Label)'], [72, '72mm (3" 80mm BT)'], [80, '80mm Label Full'], [104, '104mm (4" Barcode)']].map(([v, l]) => '<option value="' + v + '" ' + (Number(d.headWidthMm || 0) === v ? 'selected' : '') + '>' + l + '</option>').join('')
     + '</select></label>'
     + '</div>'
     + '<div class="gl-td-inline-bar" style="margin-bottom:6px">'
@@ -1824,15 +1824,16 @@ window.glTagPrintableHeadMm = function (rollW, draftOverride) {
   const d = draftOverride || window._glTagDesignerDraft || {};
   const explicit = Number(d.headWidthMm || 0);
   if (explicit >= 32 && explicit <= 110) return explicit;
+  const dev = window.goldleafDirectPrint?.getDevicePrinterPref?.() || {};
+  const nm = (d.lockedPrinterChannel === 'bluetooth' && d.lockedPrinterName)
+    ? d.lockedPrinterName
+    : (d.lockedPrinterName || dev?.sizeRoutes?.Tag?.printerName || dev?.printerName || '');
   let proto = String(d.protocol || 'auto').toLowerCase();
   if (proto === 'auto' && typeof window.goldleafDirectPrint?.resolveBtProtocol === 'function') {
-    const dev = window.goldleafDirectPrint?.getDevicePrinterPref?.() || {};
-    const nm = (d.lockedPrinterChannel === 'bluetooth' && d.lockedPrinterName)
-      ? d.lockedPrinterName
-      : (d.lockedPrinterName || dev?.sizeRoutes?.Tag?.printerName || dev?.printerName || '');
     proto = window.goldleafDirectPrint.resolveBtProtocol(nm, 'auto', true);
   }
-  const isLabelHead = proto === 'tspl' || proto === 'zpl' || proto === 'cpcl';
+  const isPortable2In = /xp-?p\d|pt-?\d|gp-?m|m110|m220|rpp\d|rpp-|bp02|srs58|spp-?r2|hm-?[at]2|zq1|zq2|p50|b21|mpt-?ii|mtp-?2|mini|pocket/i.test(String(nm || ''));
+  const isLabelHead = (proto === 'tspl' || proto === 'zpl' || proto === 'cpcl') && !isPortable2In;
   const rw = Number(rollW || 58);
   if (rw <= 60) return isLabelHead ? 56 : 48;
   if (rw <= 82) return isLabelHead ? 80 : 72;

@@ -34,6 +34,10 @@
     'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
     '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
     'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f',
+    '38eb4a80-c570-11e3-9507-0002a5d5c51b',
+    '0000ff80-0000-1000-8000-00805f9b34fb',
+    '000018f1-0000-1000-8000-00805f9b34fb',
+    '0000ae00-0000-1000-8000-00805f9b34fb',
     '00001101-0000-1000-8000-00805f9b34fb'
   ];
   let _btReconnectingPromise = null;
@@ -419,16 +423,16 @@
     }
   }
   const TAG_LABEL_PRESETS = [
-    { id: '25x15_2up_qr_jewel', label: '⭐ 25×15 mm · 2/Row (58mm · Left QR + Tag/GW/NW/HUID)', w: 25, h: 15, layout: 'standard', columns: 2, colGap: 2, rollW: 58, rotateEachTag90: false, fit100: true, codeType: 'qr', codePos: 'left', tagCodePos: 'above-product', headerStyle: 'none', boldAll: true, fontFamily: 'Arial, Helvetica, sans-serif', fields: { shopName: false, tagCode: true, product: false, metalPurity: false, grossWeight: true, netWeight: true, lessWeight: false, wastage: false, makingCharge: false, size: false, pieces: false, huid: true, rate: false, totalAmount: false, tagDate: false, location: false, model: false } },
+    { id: '25x15_2up_qr_jewel', label: '⭐ 25×15 mm · 2/Row (58mm · Left QR + Tag/GW/NW/HUID)', w: 25, h: 15, layout: 'standard', columns: 2, colGap: 0.2, rollW: 58, rotateEachTag90: false, fit100: true, codeType: 'qr', codePos: 'left', tagCodePos: 'above-product', headerStyle: 'none', boldAll: true, fontFamily: 'Arial, Helvetica, sans-serif', fields: { shopName: false, tagCode: true, product: false, metalPurity: false, grossWeight: true, netWeight: true, lessWeight: false, wastage: false, makingCharge: false, size: false, pieces: false, huid: true, rate: false, totalAmount: false, tagDate: false, location: false, model: false } },
     { id: '50x25', label: '50 × 25 mm · Single (1/row · 58mm roll)', w: 50, h: 25, layout: 'standard', columns: 1, colGap: 2, rollW: 58, rotateEachTag90: false },
-    { id: '50x25_2up_58', label: '50×25 mm · 2 Tags ↻90° (2/row · 58mm)', w: 50, h: 25, layout: 'standard', columns: 2, colGap: 2, rollW: 58, rotateEachTag90: true },
-    { id: '25x50_2up', label: '25×50 mm · 2 Tags Vertical (2/row · 58mm)', w: 25, h: 50, layout: 'standard', columns: 2, colGap: 2, rollW: 58, rotateEachTag90: false },
+    { id: '50x25_2up_58', label: '50×25 mm · 2 Tags ↻90° (2/row · 58mm)', w: 50, h: 25, layout: 'standard', columns: 2, colGap: 0.2, rollW: 58, rotateEachTag90: true },
+    { id: '25x50_2up', label: '25×50 mm · 2 Tags Vertical (2/row · 58mm)', w: 25, h: 50, layout: 'standard', columns: 2, colGap: 0.2, rollW: 58, rotateEachTag90: false },
     { id: '25x50', label: '25 × 50 mm · Vertical Single (1/row · 58mm roll)', w: 25, h: 50, layout: 'standard', columns: 1, colGap: 2, rollW: 58, rotateEachTag90: false },
     { id: '25x12_5', label: '25 × 12.5 mm · Jewellery Mini Single (1/row · 58mm)', w: 25, h: 12.5, layout: 'standard', columns: 1, colGap: 2, rollW: 58, rotateEachTag90: false },
     { id: '12_5x25', label: '12.5 × 25 mm · Jewellery Mini Vertical (1/row · 58mm)', w: 12.5, h: 25, layout: 'standard', columns: 1, colGap: 2, rollW: 58, rotateEachTag90: false },
-    { id: '25x12_5_2up', label: '25 × 12.5 mm · Mini Side-by-Side (2/row · 58mm)', w: 25, h: 12.5, layout: 'standard', columns: 2, colGap: 2, rollW: 58, rotateEachTag90: false },
+    { id: '25x12_5_2up', label: '25 × 12.5 mm · Mini Side-by-Side (2/row · 58mm)', w: 25, h: 12.5, layout: 'standard', columns: 2, colGap: 0.2, rollW: 58, rotateEachTag90: false },
     { id: '12_5x25_2up', label: '12.5 × 25 mm · Vertical Mini Double (2/row · 58mm)', w: 12.5, h: 25, layout: 'standard', columns: 2, colGap: 2, rollW: 58, rotateEachTag90: false },
-    { id: '25x15_2up', label: '25 × 15 mm · Double Side-by-Side (2/row · 58mm roll)', w: 25, h: 15, layout: 'standard', columns: 2, colGap: 2, rollW: 58 },
+    { id: '25x15_2up', label: '25 × 15 mm · Double Side-by-Side (2/row · 58mm roll)', w: 25, h: 15, layout: 'standard', columns: 2, colGap: 0.2, rollW: 58 },
     { id: '22x12_2up', label: '22 × 12 mm · Double Side-by-Side (2/row · 58mm roll)', w: 22, h: 12, layout: 'standard', columns: 2, colGap: 2, rollW: 58 },
     { id: '35x20_2up', label: '35 × 20 mm · Double Side-by-Side (2/row · 80mm roll)', w: 35, h: 20, layout: 'standard', columns: 2, colGap: 2, rollW: 80 },
     { id: '38x25_2up', label: '38 × 25 mm · Double Side-by-Side (2/row · 80mm roll)', w: 38, h: 25, layout: 'standard', columns: 2, colGap: 2, rollW: 80 },
@@ -578,7 +582,8 @@
     const marginTopMm = Math.max(0, Math.min(15, Number(src.marginTopMm ?? 0) || 0));
     const marginBottomMm = Math.max(0, Math.min(15, Number(src.marginBottomMm ?? 0) || 0));
     const rollWidthMm = Math.max(20, Math.min(110, Number(src.rollWidthMm ?? 58) || 58));
-    const headWidthMm = [0, 48, 56, 72, 80, 104].includes(Number(src.headWidthMm)) ? Number(src.headWidthMm) : 0;
+    const rawHeadW = Number(src.headWidthMm || 0);
+    const headWidthMm = (rawHeadW >= 32 && rawHeadW <= 110) ? Math.round(rawHeadW) : 0;
     return {
       preset,
       rollWidthMm,
@@ -702,11 +707,14 @@
     const p = String(prefProto || 'auto').toLowerCase();
     if (['detong', 'tspl', 'escpos-label', 'cpcl', 'zpl', 'escpos'].includes(p)) return p;
     const nm = String(printerName || '').toLowerCase();
-    // Seznik LD0801 / DeTong / DothanTech / WePrint / Newyes pocket labelers use native DothanTech 0x1F raster (NOT TSPL!)
-    if (/seznik|ld08|ld-08|detong|dothan|dp2|dp3|dtp|weprint|newyes/.test(nm)) return 'detong';
-    if (/zebra|zd\d|zq\d|gk\d|gx\d|zpl/.test(nm)) return 'zpl';
-    if (/bixolon|hprt|urovo|cpcl/.test(nm)) return 'cpcl';
-    if (/tsc|xprinter|xp-|everycom|tvs|munbyn|rongta|honeywell|rugtek|shreyans|godex|argox|cl-s|cl-e|gprinter|gp-|lp-|gainscha|hoin|bar-?code|label/.test(nm)) return 'tspl';
+    // Seznik LD0801 / DeTong / DothanTech / WePrint / Newyes / DP-series pocket labelers use native DothanTech 0x1F raster
+    if (/seznik|ld08|ld-08|detong|dothan|dp-?2\d|dp-?3\d|dtp-?\d|weprint|newyes/.test(nm)) return 'detong';
+    // Zebra ZPL family (ZD, ZQ, ZT, GK, GX, GC, GT, QL, iMZ)
+    if (/zebra|zd\d|zq\d|zt\d|gk\d|gx\d|gc420|gt800|ql\d|imz|zpl/.test(nm)) return 'zpl';
+    // Bixolon / HPRT / iDPRT / Urovo / Sewoo mobile CPCL labelers
+    if (/bixolon|spp-?[rl]|hprt|hm-?[at]\d|idprt-?hm|urovo|k319|k329|sewoo|lk-?p|cpcl/.test(nm)) return 'cpcl';
+    // Universal TSPL / TSPL2 label printers (TSC, Xprinter, Everycom, TVS, Munbyn, Rongta, Honeywell, Rugtek, Shreyans, Godex, Argox, Citizen, Gprinter, Gainscha, 4Barcode, Deli, Nelko, Jadens, Polono, Phomemo M110/M220, Vevor, Postek, SNBC, SPRT)
+    if (/tsc|te2\d\d|ttp-?\d|tdp-?\d|alpha-?\d|xprinter|xp-|everycom|ec-|tvs|lp-?\d\d|munbyn|rongta|rp\d\d\d|rp-?\d|honeywell|pc42|rugtek|shreyans|godex|argox|citizen|cl-s|cl-e|gprinter|gp-|gainscha|gs-\d|hoin|4barcode|4b-|deli|dl-|nelko|pl\d\d|jadens|polono|idprt|phomemo|m110|m220|vevor|zenpert|snbc|btp-|sprt|sp-tl|postek|bar-?code|label|tspl/.test(nm)) return 'tspl';
     return isTag ? 'escpos-label' : 'escpos';
   }
   function canvasToMonoRows(canvas, dotW, invertForTspl = false, threshold = 185, forcedDotH = 0) {
@@ -773,19 +781,23 @@
   function dotsPerMmFor(opts) {
     return Number(opts?.dpi) === 300 ? 12 : 8;
   }
-  function resolveHeadDotCap(opts = {}, proto = '') {
+  function isPortable2InchHeadPrinter(printerName = '') {
+    return /xp-?p\d|pt-?\d|gp-?m|m110|m220|rpp\d|rpp-|bp02|srs58|spp-?r2|hm-?[at]2|zq1|zq2|p50|b21|mpt-?ii|mtp-?2|mini|pocket/i.test(String(printerName || ''));
+  }
+  function resolveHeadDotCap(opts = {}, proto = '', printerName = '') {
     const dpm = dotsPerMmFor(opts);
     const explicitHead = Number(opts?.headWidthMm || 0);
     if (explicitHead >= 32 && explicitHead <= 110) {
       return Math.floor((explicitHead * dpm) / 8) * 8;
     }
     const rollW = Number(opts?.rollWidthMm || 0);
-    const isLabelHead = proto === 'tspl' || proto === 'zpl' || proto === 'cpcl';
-    // 58mm TSPL/ZPL/CPCL label printers (Xprinter XP-235B, Everycom, Rugtek, TVS, TSC) have a 56mm (448-dot) thermal head so 25+2+25 = 52mm prints 100% FULL!
-    // 58mm DeTong (Seznik LD0801) & 2" ESC/POS receipt printers have a 48mm (384-dot) thermal head!
+    const nm = String(printerName || opts?.lockedPrinterName || _btDevice?.name || '');
+    const isLabelHead = (proto === 'tspl' || proto === 'zpl' || proto === 'cpcl') && !isPortable2InchHeadPrinter(nm);
+    // Desktop 58mm TSPL/ZPL/CPCL label printers (Xprinter XP-235B, Everycom, Rugtek desktop, TVS, TSC) have a 56mm (448-dot) thermal head;
+    // Portable 2-inch Bluetooth printers (Seznik LD0801, XP-P201A, GP-M322, M110/M220, RPP210, BP02) & 2" ESC/POS have a 48mm (384-dot) thermal head!
     if (rollW > 0 && rollW <= 60) {
-      if (isLabelHead) return dpm === 12 ? 672 : 448; // 56mm full 58mm label head
-      return dpm === 12 ? 576 : 384; // 48mm 2-inch mini head
+      if (isLabelHead) return dpm === 12 ? 672 : 448; // 56mm full 58mm desktop label head
+      return dpm === 12 ? 576 : 384; // 48mm 2-inch portable Bluetooth head
     }
     if (rollW > 60 && rollW <= 82) {
       if (isLabelHead) return dpm === 12 ? 960 : 640; // 80mm label head
@@ -796,15 +808,15 @@
   }
   function resolveEffectiveTagHeadDots(cfg = {}, pref = null) {
     const dev = pref || getDevicePrinterPref();
+    const sizeRoutes = dev?.sizeRoutes || {};
+    const btRoute = (cfg?.lockedPrinterChannel === 'bluetooth' && cfg?.lockedPrinterName)
+      ? cfg.lockedPrinterName
+      : (cfg?.lockedPrinterName || (sizeRoutes['Tag']?.printerName) || (_btDevice?.name) || dev?.printerName || '');
     let proto = String(cfg?.protocol || 'auto').toLowerCase();
     if (proto === 'auto') {
-      const sizeRoutes = dev?.sizeRoutes || {};
-      const btRoute = (cfg?.lockedPrinterChannel === 'bluetooth' && cfg?.lockedPrinterName)
-        ? cfg.lockedPrinterName
-        : (cfg?.lockedPrinterName || (sizeRoutes['Tag']?.printerName) || (_btDevice?.name) || dev?.printerName || '');
       proto = resolveBtProtocol(btRoute, 'auto', true);
     }
-    return resolveHeadDotCap(cfg, proto);
+    return resolveHeadDotCap(cfg, proto, btRoute);
   }
   function resolveLabelDotWidth(wMm, opts = {}, proto = '') {
     const dpm = dotsPerMmFor(opts);
@@ -861,11 +873,12 @@
       return { baseCropX: marginLeftPx, centerCropX, mode: 'left', bounds: null };
     }
     const cols = Math.max(1, Math.min(3, Number(opts?.columns) || 1));
-    // Auto multi-column rows have symmetric safe padding around centerCropX; keep them centered symmetrically across head
-    if (cols > 1 && bounds.minX >= centerCropX + 2 && bounds.maxX < centerCropX + dotW - 2) {
+    const colGap = Number(opts?.columnGapMm ?? 2);
+    // Wide-gap (>0.5mm) Auto multi-column rows (e.g. 52mm on 48mm head) keep symmetric [8..375] head centering so outer borders never touch head edges
+    if (!opts?.freeLayout && cols > 1 && colGap > 0.5 && bounds.minX >= centerCropX + 2 && bounds.maxX < centerCropX + dotW - 2) {
       return { baseCropX: centerCropX, centerCropX, mode: 'auto-centered', bounds };
     }
-    // Free / 1-Up layouts starting inside left head edge keep exact 1:1 left-to-right mapping (zero silent left chop!)
+    // Kiss-cut (<=0.5mm slit), Free-Layout edits & 1-Up labels ALWAYS keep exact 1:1 Nozzle-0 origin (zero hidden left chop!)
     return { baseCropX: marginLeftPx, centerCropX, mode: bounds.maxX < marginLeftPx + dotW ? 'left-exact' : 'left-overhang', bounds };
   }
   function applyRollCenterCanvas(canvas, dotW, forcedDotH, opts = {}, headDots = 0) {
@@ -886,13 +899,12 @@
     return { srcCanvas: centered, outDotW: headDots };
   }
   function prepareLabelCanvasForHead(canvas, dotW, forcedDotH, opts = {}, headDots = 0, explicitProto = '') {
-    const cols = Math.max(1, Math.min(3, Number(opts?.columns) || 1));
     const proto = String(explicitProto || opts?.protocol || '').toLowerCase();
     const dpm = Math.max(4, Number(opts?.printDpi) || 203) / 25.4;
     const targetH = forcedDotH > 0 ? Math.max(1, Math.round(forcedDotH)) : canvas.height;
     const offXDots = Math.round((Number(opts?.offsetXMm) || 0) * dpm);
-    // Hardware Offset X applies via crop/shift here for DeTong/ESC-POS/CPCL on multi-col rows, while 1-Up DeTong uses canvas ox
-    const applyOffXHere = (cols > 1 && (proto === 'detong' || proto === 'escpos-label' || proto === 'cpcl'));
+    // Universal horizontal Offset X (+/-) handled cleanly at pixel-exact head level for DeTong, TSPL, CPCL & ESC/POS-Label (ZPL uses ^LS)
+    const applyOffXHere = (proto === 'detong' || proto === 'tspl' || proto === 'escpos-label' || proto === 'cpcl');
     const effOffXDots = applyOffXHere ? offXDots : 0;
 
     // 1:1 Horizontal Head Crop when ANY row/label (1-Up or 2/3-Up) exceeds physical printhead width -> NEVER horizontally squashes labels!
@@ -1116,9 +1128,8 @@
     const density = Math.max(1, Math.min(15, Math.round(Number(opts.darkness ?? 10) || 10)));
     const speed = Math.max(1, Math.min(6, Math.round(Number(opts.printSpeed ?? 3) || 3)));
     const dir = Number(opts.feedDirection) === 0 ? 0 : 1;
-    // Hardware vertical & horizontal offset: pulls print UP cleanly into blank top gap with ZERO image chopping!
+    // Hardware vertical offset via TSPL SHIFT; horizontal offset (+/-) is already applied 1:1 in prepareLabelCanvasForHead so negative & positive Offset X work identically across all TSPL models!
     const shiftDots = Math.round((Number(opts.offsetYMm) || 0) * dpm);
-    const refXDots = Math.max(0, Math.round((Number(opts.offsetXMm) || 0) * dpm));
     const postModeCmd = opts.postPrintMode === 'peel'
       ? 'SET PEEL ON\r\nSET TEAR OFF\r\nSET CUTTER OFF\r\n'
       : (opts.postPrintMode === 'cut' ? 'SET CUTTER 1\r\nSET PEEL OFF\r\nSET TEAR OFF\r\n' : 'SET TEAR ON\r\nSET PEEL OFF\r\nSET CUTTER OFF\r\n');
@@ -1134,7 +1145,7 @@
       + 'SPEED ' + speed + '\r\n'
       + 'DENSITY ' + density + '\r\n'
       + 'DIRECTION ' + dir + ',0\r\n'
-      + 'REFERENCE ' + refXDots + ',0\r\n'
+      + 'REFERENCE 0,0\r\n'
       + postModeCmd
       + 'CLS\r\n'
       + 'BITMAP 0,0,' + rowBytes + ',' + dotH + ',0,'
@@ -1151,8 +1162,19 @@
     const dpiVal = dpm === 12 ? 300 : 200;
     const { srcCanvas, outDotW } = prepareLabelCanvasForHead(canvas, dotW, forcedDotH, opts, headDots, 'cpcl');
     const { dotH, rowBytes, data } = canvasToMonoRows(srcCanvas, outDotW, false, darknessToThreshold(opts.darkness ?? 10, 185), forcedDotH);
+    const offYDots = Math.round((Number(opts.offsetYMm) || 0) * dpm);
+    const shifted = offYDots === 0 ? data : (() => {
+      const buf = new Uint8Array(data.length);
+      for (let y = 0; y < dotH; y++) {
+        const sy = y - offYDots;
+        if (sy >= 0 && sy < dotH) {
+          buf.set(data.subarray(sy * rowBytes, (sy + 1) * rowBytes), y * rowBytes);
+        }
+      }
+      return buf;
+    })();
     let hex = '';
-    for (let i = 0; i < data.length; i++) hex += data[i].toString(16).padStart(2, '0').toUpperCase();
+    for (let i = 0; i < shifted.length; i++) hex += shifted[i].toString(16).padStart(2, '0').toUpperCase();
     const media = String(opts.mediaType || 'gap');
     const speed = Math.max(1, Math.min(5, Math.round(Number(opts.printSpeed ?? 3) || 3)));
     const sense = media === 'continuous' ? '' : (media === 'blackmark' ? 'BAR-SENSE\r\nFORM\r\n' : 'GAP-SENSE\r\nFORM\r\n');
@@ -1482,10 +1504,11 @@
         if (_btChar && _btDevice?.gatt?.connected) {
           const canNoResp = !!_btChar.properties.writeWithoutResponse;
           const useNoResp = canNoResp;
-          let chunkSz = useNoResp ? 20 : 128;
+          const hasFlowChar = !_btFlowStatusOnly && !!(_btFlowChar || _btFlowNotifyActive);
+          let chunkSz = useNoResp ? (hasFlowChar ? 20 : 120) : 128;
           _btFlowInFlight = 0;
           _btFlowCreditSeen = false;
-          let flowWaitOn = !_btFlowStatusOnly && !!(_btFlowChar || _btFlowNotifyActive);
+          let flowWaitOn = hasFlowChar;
           let retryLeft = 2;
           const nowClock = () => (typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : Date.now();
           const txStartAt = nowClock();
@@ -3210,7 +3233,7 @@
     const overhangPx = (effHeadDots > 0 && rowW > effHeadDots) ? Math.ceil((rowW - effHeadDots) / 2) : 0;
     const slotSafeX = overhangPx > 0
       ? (cols > 1
-          ? (colGapMm <= 0.5 ? Math.min(18, Math.max(overhangPx + 2, 8)) : Math.min(Math.floor(singleW * 0.22), Math.max(overhangPx + 4, 24)))
+          ? (colGapMm <= 0.5 ? 8 : Math.min(Math.floor(singleW * 0.22), Math.max(overhangPx + 4, 24)))
           : Math.min(20, Math.max(overhangPx + 4, 10)))
       : (singleW >= 120 ? 5 : 4);
     const slotSafeY = drawH <= 144 ? 9 : 6;
@@ -3493,12 +3516,10 @@
     return rows;
   }
 
-  function resolveTagHwOffsetFlags(proto, cfg = {}) {
+  function resolveTagHwOffsetFlags(proto) {
     const p = String(proto || '').toLowerCase();
-    const cols = Math.max(1, Math.min(3, Number(cfg?.columns) || 1));
-    const offX = Number(cfg?.offsetXMm) || 0;
-    const useHwY = p === 'tspl' || p === 'zpl' || p === 'escpos-label' || p === 'detong';
-    const useHwX = p === 'zpl' || (p === 'tspl' && offX >= 0) || (cols > 1 && (p === 'detong' || p === 'escpos-label' || p === 'cpcl'));
+    const useHwY = p === 'tspl' || p === 'zpl' || p === 'cpcl' || p === 'escpos-label' || p === 'detong';
+    const useHwX = p === 'tspl' || p === 'zpl' || p === 'cpcl' || p === 'escpos-label' || p === 'detong';
     return { useHwX, useHwY };
   }
 

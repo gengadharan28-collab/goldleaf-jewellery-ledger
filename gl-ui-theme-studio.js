@@ -50,9 +50,10 @@
       if (ctx) {
         if (ctx.is_super_admin === true) return true;
         if (window.glLoginRole === 'staff') return false;
-        const r = String(ctx.role || '').toLowerCase();
+        const r = String(ctx.role || '').trim().toLowerCase();
         if (r === 'owner' || r === 'admin' || r === 'shop_admin') return true;
-        // Staff / team member login: allow ONLY if explicitly assigned an Admin role in retail-user / Login Users docs
+        if (!r) return true; // Demo or legacy owner context without explicit member role
+        // Staff / team member login ('user' | 'staff'): allow ONLY if explicitly assigned an Admin role in retail-user / Login Users docs
         const email = String((typeof session !== 'undefined' && session?.user?.email) || window.session?.user?.email || '').trim().toLowerCase();
         if (email && typeof db !== 'undefined' && Array.isArray(db?.retailDocuments)) {
           const uDoc = db.retailDocuments.find(x => x && (

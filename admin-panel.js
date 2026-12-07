@@ -963,11 +963,13 @@ window.render=function(){
     session = { user: { id: 'demo-shop-1', email: 'owner@goldleaf.com' }, access_token: 'demo' };
     goldleafContext = {
       shop_id: 'demo-shop-1',
+      role: window.glLoginRole === 'staff' ? 'staff' : 'owner',
       has_access: true,
       is_super_admin: false,
       retail_enabled: true,
       wholesale_enabled: true,
-      shop_name: 'Goldleaf Jewellery Atelier'
+      shop_name: 'Goldleaf Jewellery Atelier',
+      shop_modules: platformGetModulePrefs('demo-shop-1').modules
     };
     db = init();
     try {

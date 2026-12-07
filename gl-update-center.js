@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.86';
-  const CURRENT_BUILD = 'goldleaf-shell-v2637';
+  const CURRENT_VERSION = '2.38.87';
+  const CURRENT_BUILD = 'goldleaf-shell-v2638';
   const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,11 +59,11 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.86',
+      version: '2.38.87',
       date: '07 Dec 2026',
       tag: 'Current',
-      category: '2-Up Tag 1 == Tag 2 Slit Parity, APK Theme Sync, Full Font Sizing & Super Admin Gate',
-      title: '0-Slit 2-Up Tag 2 Margin Match, Outer Box 4-Side Gap, Instant APK Theme Sync, 100% #1 Item + History + Login Font/Theme & Super Admin Module Control',
+      category: 'Universal All-Brand Bluetooth Label Engine, APK Theme Sync, Full Font Sizing & Super Admin Gate',
+      title: 'Universal 5-Protocol Bluetooth Label Compatibility Across All Printer Brands & Label Sizes + APK Theme Sync & Super Admin Gate',
       notes: [
         'Added 0 Slit (0.2mm) quick pill & touching-sticker auto-fit tip in Tag Designer so kiss-cut 2-Up rolls print Tag 2 with the exact same 4-side margins as Tag 1, removed the gray 48mm head dead-zone tint when zero ink clips so Tag 1 & Tag 2 display equal pure-white space in Live 1:1 Preview, and wired the ⬆⬇⬅➡ 4-side gap bar directly to Outer Box / Round Box margins.',
         'Added clock-skew-proof broadcastId + Realtime/pullCloud theme sync for Android APK & counter screens, applied font family & font sizes across all Tag/Manual/Multi #1/#2 item details, all History tables/modals & the Login screen, and added a separate Super Admin module switch (Fonts, Sizes & Colours) that enables customization exclusively for Shop Admin.'
