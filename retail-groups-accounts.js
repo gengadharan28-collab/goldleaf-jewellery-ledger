@@ -1769,7 +1769,7 @@
     if (!effId || effId === '__ALL__') return null;
     return window.glBranches().find(b => b.id === effId) || null;
   };
-  window.glSetActiveBranch = function(branchId) {
+  window.glSetActiveBranch = function(branchId, openHoDash) {
     if (typeof window.glShopHasFeature === 'function' && !window.glShopHasFeature('multi_branch')) {
       window.glActiveBranchId = '__ALL__';
       sessionStorage.setItem('goldleaf-active-branch', '__ALL__');
@@ -1787,7 +1787,20 @@
     window.glActiveBranchId = branchId || '__ALL__';
     sessionStorage.setItem('goldleaf-active-branch', window.glActiveBranchId);
     const b = window.glActiveBranchObj();
-    if (typeof say === 'function') say(b ? 'Switched branch to ' + b.name + ' (' + (b.code || 'BR') + ') · Separate branch data active' : 'Switched to Head Office · All Branches Consolidated View');
+    const isHoAll = window.glActiveBranchId === '__ALL__' || !!(b && b.isHeadOffice);
+    if (window.glActiveBranchId === '__ALL__') window.__glHoCounterOnly = false;
+    if (typeof say === 'function') {
+      say(b && window.glActiveBranchId !== '__ALL__'
+        ? ('Switched branch to ' + b.name + ' (' + (b.code || 'BR') + ') · Separate branch data active')
+        : '🏛️ Head Office · All Branches Consolidated Dashboard active');
+    }
+    const curPg = typeof page !== 'undefined' ? String(page || '') : '';
+    const keepReportPage = ['Reports', 'All Reports', 'Summary', 'Ledger'].includes(curPg);
+    const hasDirtyEntry = !!document.querySelector('form[data-entry-dirty="1"]');
+    if (isHoAll && (openHoDash === true || (!keepReportPage && !hasDirtyEntry && curPg !== 'Dashboard')) && typeof go === 'function') {
+      go('Dashboard');
+      return;
+    }
     render();
   };
   window.glOpenAnnouncements = function() {
@@ -3133,7 +3146,7 @@
   const RGA_SETTINGS_HUB = [
     ['Shop & App', [
       ['Defaults (GST, Billing & Entry)', 'Defaults', 'Default GST ON/OFF (Estimation & Sales), GST %, metal, purity, entry mode, wastage/MC, round-off, payment & print defaults'],
-      ['Fonts, Sizes & Colours', 'Appearance', '20 fonts, full typography styles, sizes, zoom, layout shape & 12 software-wide colours (compact mobile + web)'],
+      ['Fonts, Sizes & Colours (This Device / App)', 'Appearance', 'Independent Desktop vs Mobile/APK fonts, sticky live preview, Step 3 (Old/Return/Chit/Paid/Disc) sizes & 12 colours'],
       ['App', 'App & Rules', 'Top Rate Board (24K/22K/Silver/Diamond), limits, printing & auto-lock'],
       ['Printer', 'Printer', 'Live online printers (USB / Wi-Fi / Bluetooth), toggle & roll size'],
       ['Barcode & QR Scanner (USB / BT)', 'Barcode Scanner', 'Connect Bluetooth & USB Barcode / QR Scanners, Phone Camera Lens & Live Test'],
@@ -3516,7 +3529,9 @@
 
   function rgaEnabledSettingsHub() {
     const mbEnabled = typeof window.glShopHasFeature === 'function' ? window.glShopHasFeature('multi_branch') : false;
-    const themeEnabled = typeof window.glCanAccessAppearanceStudio === 'function' ? window.glCanAccessAppearanceStudio() : false;
+    const themeEnabled = typeof window.glCanAccessDeviceAppearance === 'function'
+      ? window.glCanAccessDeviceAppearance()
+      : (typeof window.glCanAccessAppearanceStudio === 'function' ? window.glCanAccessAppearanceStudio() : true);
     const fdEnabled = typeof window.glCanAccessFormatDesigner === 'function' ? window.glCanAccessFormatDesigner() : false;
     const backupEnabled = typeof window.glShopHasFeature !== 'function' || window.glShopHasFeature('backup_drive');
     const loanEnabled = typeof goldleafContext === 'undefined' || !goldleafContext || goldleafContext.jewel_loan_enabled !== false;
@@ -3606,22 +3621,9 @@
       if (active === 'Defaults') {
         body = rgaDefaultsView();
       } else if (active === 'Appearance') {
-        if (typeof window.glCanAccessAppearanceStudio === 'function' && !window.glCanAccessAppearanceStudio()) {
-          const modOn = typeof window.glShopHasFeature === 'function' && window.glShopHasFeature('theme_studio') === true;
-          body = '<section class="panel" style="border-left:4px solid #d4af37">'
-            + '<h2 style="margin-top:0">🔒 Fonts, Sizes &amp; Colours — Access Restricted</h2>'
-            + '<p>' + (modOn
-              ? 'Only the <b>Shop Admin</b> account can customize fonts, sizes &amp; colours for this showroom. Staff logins inherit the saved showroom theme automatically.'
-              : 'This module must be enabled by <b>Super Admin</b> under <b>Super Admin → Shops &amp; access → Fonts, Sizes &amp; Colours</b>. Once enabled by Super Admin, it works exclusively for the Shop Admin.') + '</p>'
-            + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'
-            + '<button type="button" class="primary" onclick="rgaState.settingsActive=\'\';render()">← Back to All Settings</button>'
-            + (typeof goldleafContext !== 'undefined' && goldleafContext?.is_super_admin ? '<button type="button" onclick="platformOpen(\'Shops & access\')">◈ Open Super Admin → Shops &amp; access</button>' : '')
-            + '</div></section>';
-        } else {
-          body = typeof window.glBuildAppearanceStudioHtml === 'function'
-            ? window.glBuildAppearanceStudioHtml()
-            : '<section class="panel"><p class="muted">Loading Fonts, Sizes &amp; Colours Studio…</p></section>';
-        }
+        body = typeof window.glBuildAppearanceStudioHtml === 'function'
+          ? window.glBuildAppearanceStudioHtml()
+          : '<section class="panel"><p class="muted">Loading Fonts, Sizes &amp; Colours Studio…</p></section>';
       } else if (active === 'Format Designer') {
         if (typeof window.glCanAccessFormatDesigner === 'function' && !window.glCanAccessFormatDesigner()) {
           const modOn = typeof window.glShopHasFeature === 'function' && window.glShopHasFeature('format_designer') === true;

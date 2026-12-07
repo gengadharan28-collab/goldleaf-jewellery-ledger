@@ -4809,6 +4809,42 @@ body.dark .rb-total-history tbody tr:last-child {
   }
 }
 
+/* Fix Desktop Purchase Entry full-page visibility: never clip #rpDocumentForm, GST/totals, or Save button */
+@media screen and (min-width: 761px) {
+  body.rp-active .layout {
+    min-height: 100dvh !important;
+    height: auto !important;
+    grid-template-rows: var(--erp-toolbar) minmax(0, 1fr) !important;
+    overflow-x: hidden !important;
+    overflow-y: visible !important;
+  }
+  body.rp-active #app.main {
+    height: auto !important;
+    min-height: calc(100dvh - var(--erp-toolbar, 58px)) !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 12px 15px 36px !important;
+  }
+  body.rp-active .rp-screen,
+  #rpDocumentForm.rp-form {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  #rpDocumentForm .rp-main-scroll,
+  #rpDocumentForm .rp-totals,
+  #rpDocumentForm .rp-controls,
+  #rpDocumentForm .rb-totals-scroll {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}
+
 @media screen and (min-width: 761px) {
   #rpDocumentForm .rp-document-columns.rp-invoice-settlement-cols {
     display: grid !important;

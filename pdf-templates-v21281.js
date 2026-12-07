@@ -527,10 +527,9 @@ function glInferPrinterChannel(connectionType, port, name, isLan) {
 }
 function glDefaultSizeForPrinter(p) {
   const nm = String(p?.name || '').toLowerCase();
-  if (p?.channel === 'bluetooth' && /tag|label|barcode/i.test(nm)) return 'Tag';
+  if (/tag|label|barcode|seznik|ld08|detong|tsc|zebra|niimbot|phomemo|\bdp-|\blp-/i.test(nm)) return 'Tag';
   if (p?.channel === 'bluetooth' && /58|2\s*inch|portable|mini/i.test(nm)) return '58mm';
   if (/laser|deskjet|inkjet|ecotank|officejet|lbp|a4|hp |canon|brother/i.test(nm)) return 'A4';
-  if (/tag|label|tsc|zebra|barcode/i.test(nm)) return 'Tag';
   return '80mm';
 }
 window.glGetEffectiveSizeRoutes = function (cfgArg) {
@@ -544,15 +543,19 @@ window.glGetEffectiveSizeRoutes = function (cfgArg) {
     if (r && r.printerName) out[s.id] = Object.assign({}, r);
   });
   const explicitlyConfigured = !!(devPref?.sizeRoutesConfigured || cfg?.sizeRoutesConfigured);
-  // Seed backward-compat from legacy thermalPrinterName / a4PrinterName ONLY if sizeRoutes were never explicitly configured
-  if (!Object.keys(out).length && !explicitlyConfigured) {
-    const defP = String(devPref.printerName || cfg.thermalPrinterName || '').trim();
-    if (defP) {
+  const thermalTurnedOff = !!(devPref?.thermalExplicitlyOff || cfg?.thermalExplicitlyOff);
+  // Preserve existing 80mm/58mm thermal printer (e.g. CITIZEN CT-D150) even when user turns ON a Bluetooth Tag printer (LD0801)!
+  if (!out['80mm'] && !out['58mm'] && !thermalTurnedOff) {
+    const usedNames = new Set(Object.values(out).map(r => r?.printerName).filter(Boolean));
+    const defP = String((!explicitlyConfigured ? devPref.printerName : '') || cfg.thermalPrinterName || '').trim();
+    if (defP && !usedNames.has(defP) && glDefaultSizeForPrinter({ name: defP }) !== 'Tag') {
       const legacySize = (devPref.widthMm === 58 || cfg.thermalSize === '2inch') ? '58mm' : '80mm';
       const isLan = /\d{1,3}(?:\.\d{1,3}){3}/.test(defP);
-      const ch = (devPref.channel && devPref.channel !== 'auto') ? devPref.channel : glInferPrinterChannel('', '', defP, isLan);
-      out[legacySize] = { printerName: defP, channel: ch, connectionType: ch.toUpperCase(), port: devPref.port || '' };
+      const ch = (devPref.channel && devPref.channel !== 'auto' && devPref.channel !== 'bluetooth') ? devPref.channel : glInferPrinterChannel('', '', defP, isLan);
+      out[legacySize] = { printerName: defP, channel: ch, connectionType: ch.toUpperCase(), port: devPref.port || '', docs: glDefaultDocsForSize(legacySize) };
     }
+  }
+  if (!out['A4'] && !explicitlyConfigured) {
     const defA4 = String(cfg.a4PrinterName || '').trim();
     if (defA4 && (!out['80mm'] || out['80mm'].printerName !== defA4) && (!out['58mm'] || out['58mm'].printerName !== defA4)) {
       const chA4 = glInferPrinterChannel('', '', defA4, /\d{1,3}(?:\.\d{1,3}){3}/.test(defA4));
@@ -586,12 +589,14 @@ function glPersistSizeRoutes(sizeRoutes, activeChannelOverride) {
   const nextActiveCh = (activeChannelOverride !== undefined && activeChannelOverride !== null)
     ? activeChannelOverride
     : (devPrev.activeChannel || primaryAny?.channel || 'lan');
+  // CRITICAL: Thermal receipt channel/printerName must NEVER fall back to 'Tag' (e.g. LD0801) or 'A4'!
+  // Otherwise turning ON LD0801 for Tag Labels would hijack 80mm Estimation printing over Bluetooth!
   window.goldleafDirectPrint?.setDevicePrinterPref?.({
-    channel: primaryThermal ? primaryThermal.channel : (primaryAny ? primaryAny.channel : 'auto'),
+    channel: primaryThermal ? primaryThermal.channel : 'auto',
     activeChannel: nextActiveCh,
-    printerName: primaryThermal ? primaryThermal.printerName : (primaryAny ? primaryAny.printerName : ''),
-    connectionType: primaryThermal ? primaryThermal.connectionType : (primaryAny ? primaryAny.connectionType : ''),
-    port: primaryThermal ? primaryThermal.port : (primaryAny ? primaryAny.port : ''),
+    printerName: primaryThermal ? primaryThermal.printerName : '',
+    connectionType: primaryThermal ? primaryThermal.connectionType : '',
+    port: primaryThermal ? primaryThermal.port : '',
     widthMm: clean['80mm'] ? 80 : (clean['58mm'] ? 58 : 0),
     sizeRoutes: clean,
     sizeRoutesConfigured: true
@@ -615,11 +620,18 @@ function glPersistSizeRoutes(sizeRoutes, activeChannelOverride) {
   if (clean['80mm']) {
     nextSettings.thermalPrinterName = clean['80mm'].printerName;
     nextSettings.thermalSize = '3inch';
+    nextSettings.thermalExplicitlyOff = false;
   } else if (clean['58mm']) {
     nextSettings.thermalPrinterName = clean['58mm'].printerName;
     nextSettings.thermalSize = '2inch';
-  } else {
+    nextSettings.thermalExplicitlyOff = false;
+  } else if (cur.printerSizeRoutes?.['80mm'] || cur.printerSizeRoutes?.['58mm']) {
+    // Only clear thermalPrinterName if an active 80mm/58mm route was explicitly turned OFF
     nextSettings.thermalPrinterName = '';
+    nextSettings.thermalExplicitlyOff = true;
+  } else {
+    // Keep existing Citizen / 80mm thermalPrinterName intact when user only toggled Tag (LD0801) or A4!
+    nextSettings.thermalPrinterName = String(cur.thermalPrinterName || '').trim();
   }
   nextSettings.a4PrinterName = clean['A4'] ? clean['A4'].printerName : '';
   nextSettings.tagPrinterName = clean['Tag'] ? clean['Tag'].printerName : '';
@@ -725,6 +737,8 @@ window.glDarknessLabel = glDarknessLabel;
 
 function glBuildBillFormatCssString(bd, forThermal = false) {
   if (!bd || typeof bd !== 'object') return '';
+  if (forThermal && typeof forThermal === 'object' && forThermal.isEstimate) return '';
+  const isThermalBool = forThermal === true;
   const fam = String(bd.fontFamily || '').replace(/[;{}]/g, '');
   const accent = /^#[0-9a-f]{3,8}$/i.test(String(bd.accentColor || '')) ? bd.accentColor : '#0f4c32';
   const scale = Math.max(75, Math.min(125, Number(bd.fontScale) || 100)) / 100;
@@ -735,19 +749,19 @@ function glBuildBillFormatCssString(bd, forThermal = false) {
   const strokePx = dark <= 7 ? '0px' : (dark <= 10 ? ((dark - 7) * 0.055).toFixed(2) + 'px' : (0.16 + (dark - 10) * 0.09).toFixed(2) + 'px');
   const borderW = dark <= 5 ? '0.8px' : (dark <= 10 ? '1.15px' : (dark <= 13 ? '1.5px' : '1.85px'));
   const bodyWtCss = dark >= 13 ? 'font-weight:650!important;' : (dark >= 11 ? 'font-weight:550!important;' : '');
-  const darkPrintCss = forThermal
+  const darkPrintCss = isThermalBool
     ? '.gl-pdf,.gl-pdf *{color:' + inkColor + '!important;-webkit-text-fill-color:' + inkColor + '!important;-webkit-text-stroke:' + strokePx + ' ' + inkColor + '!important;' + bodyWtCss + '}'
     : '.gl-pdf:not(.gl-pdf-thermal),.gl-pdf:not(.gl-pdf-thermal) p,.gl-pdf:not(.gl-pdf-thermal) td,.gl-pdf:not(.gl-pdf-thermal) th,.gl-pdf:not(.gl-pdf-thermal) span,.gl-pdf:not(.gl-pdf-thermal) small{color:' + inkColor + '!important;-webkit-text-stroke:' + strokePx + ' ' + inkColor + '!important;' + bodyWtCss + '}'
       + '@media print{.gl-pdf:not(.gl-pdf-thermal),.gl-pdf:not(.gl-pdf-thermal) *:not(.pdf-sample){color:' + inkColor + '!important;-webkit-text-fill-color:' + inkColor + '!important;-webkit-text-stroke:' + strokePx + ' ' + inkColor + '!important;' + bodyWtCss + '}.gl-pdf:not(.gl-pdf-thermal) th,.gl-pdf:not(.gl-pdf-thermal) td{border-width:' + borderW + '!important;border-color:' + inkColor + '!important}}';
   const borderCss = bd.tableStyle === 'horizontal'
-    ? '.gl-pdf table th,.gl-pdf table td{border-left:0!important;border-right:0!important;border-top:0!important;border-bottom:' + borderW + ' solid ' + (dark >= 11 ? '#000' : '#cbd5e1') + '!important}'
+    ? '.gl-pdf:not(.gl-pdf-thermal) table th,.gl-pdf:not(.gl-pdf-thermal) table td{border-left:0!important;border-right:0!important;border-top:0!important;border-bottom:' + borderW + ' solid ' + (dark >= 11 ? '#000' : '#cbd5e1') + '!important}'
     : bd.tableStyle === 'minimal'
-      ? '.gl-pdf table,.gl-pdf table th,.gl-pdf table td{border-color:transparent!important}.gl-pdf table thead th{border-bottom:1.5px solid ' + accent + '!important}'
+      ? '.gl-pdf:not(.gl-pdf-thermal) table,.gl-pdf:not(.gl-pdf-thermal) table th,.gl-pdf:not(.gl-pdf-thermal) table td{border-color:transparent!important}.gl-pdf:not(.gl-pdf-thermal) table thead th{border-bottom:1.5px solid ' + accent + '!important}'
       : bd.tableStyle === 'bold-rules'
-        ? '.gl-pdf table thead th{border-top:2px solid ' + accent + '!important;border-bottom:2px solid ' + accent + '!important}.gl-pdf table td{border-bottom:' + borderW + ' solid ' + (dark >= 11 ? '#000' : '#94a3b8') + '!important}'
-        : '.gl-pdf table th,.gl-pdf table td{border:' + borderW + ' solid ' + (dark >= 11 ? '#000' : '#cbd5e1') + '!important}';
+        ? '.gl-pdf:not(.gl-pdf-thermal) table thead th{border-top:2px solid ' + accent + '!important;border-bottom:2px solid ' + accent + '!important}.gl-pdf:not(.gl-pdf-thermal) table td{border-bottom:' + borderW + ' solid ' + (dark >= 11 ? '#000' : '#94a3b8') + '!important}'
+        : '.gl-pdf:not(.gl-pdf-thermal) table th,.gl-pdf:not(.gl-pdf-thermal) table td{border:' + borderW + ' solid ' + (dark >= 11 ? '#000' : '#cbd5e1') + '!important}';
   const pageBreakMode = ['auto-clean', 'fit-single', 'continuous'].includes(bd.pageBreakMode) ? bd.pageBreakMode : 'auto-clean';
-  const pageBreakCss = forThermal
+  const pageBreakCss = isThermalBool
     ? ''
     : '@media print{'
       + '.gl-pdf thead{display:table-header-group!important}'
@@ -872,7 +886,7 @@ window.glEnsurePrintFormatDesignerDraft = function (sampleTagArg = null, forceRe
       sectionOffsets: {},
       previewZoomMode: 'fit'
     }, curPdf.billDesign || {}, {
-      docType: curPdf.billDesign?.docType || 'estimate',
+      docType: (/thermal/i.test(curPdf.billDesign?.paperFormat || 'thermal-80') ? 'estimate' : (curPdf.billDesign?.docType || 'estimate')),
       shopName: curPdf.shopName || goldleafContext?.shop_name || 'GOLDLEAF JEWELLERY',
       headerText: curPdf.headerText || '',
       footerText: curPdf.estimateBottomMargin || curPdf.footerText || '',
@@ -3913,18 +3927,26 @@ window.glBillDesignerSetDocType = function (docType, btnEl) {
 window.glBillDesignerPillPick = function (key, val, btnEl, titleLabel) {
   const b = window._glBillDesignerDraft || {};
   b[key] = val;
-  if (key === 'paperFormat' && !/thermal/i.test(val) && b.docType === 'estimate') {
-    // Option A Quotation is locked to 80mm/58mm Thermal; selecting A4/A5 switches preview to Sales Bill
-    b.docType = 'bill';
-    document.querySelectorAll('[data-bd-group="docType"] .gl-td-pill').forEach(el => el.classList.toggle('is-on', el.dataset.doc === 'bill'));
+  if (key === 'paperFormat') {
+    if (!/thermal/i.test(val) && b.docType === 'estimate') {
+      // Option A Quotation is locked to 80mm/58mm Thermal; selecting A4/A5 switches preview to Sales Bill
+      b.docType = 'bill';
+      document.querySelectorAll('[data-bd-group="docType"] .gl-td-pill').forEach(el => el.classList.toggle('is-on', el.dataset.doc === 'bill'));
+    } else if (/thermal/i.test(val)) {
+      // Selecting 80mm POS / 58mm Roll in POS Bill Designer ALWAYS shows the Locked Option A 80mm/58mm layout!
+      b.docType = 'estimate';
+      document.querySelectorAll('[data-bd-group="docType"] .gl-td-pill').forEach(el => el.classList.toggle('is-on', el.dataset.doc === 'estimate'));
+    }
   }
   window._glBillDesignerDraft = b;
   if (btnEl && btnEl.parentElement) {
     btnEl.parentElement.querySelectorAll('.gl-td-pill').forEach(el => el.classList.toggle('is-on', el === btnEl));
+  } else if (key === 'paperFormat') {
+    document.querySelectorAll('[data-bd-group="paperFormat"] .gl-td-pill').forEach(el => el.classList.toggle('is-on', el.dataset.pf === val));
   }
   if (key === 'paperFormat' && titleLabel) {
     const h4 = document.getElementById('glBdPreviewTitle');
-    if (h4) h4.textContent = (b.docType === 'estimate') ? ('Live Quotation (Option A · ' + titleLabel + ') Preview') : ('Live ' + titleLabel + ' Preview');
+    if (h4) h4.textContent = (b.docType === 'estimate' || /thermal/i.test(val)) ? ('🔒 Locked Option A (' + titleLabel + ') Preview') : ('Live ' + titleLabel + ' Preview');
   }
   window.glBillDesignerRenderPreview();
 };
@@ -4303,8 +4325,8 @@ window.glBillDesignerRenderPreview = function () {
   const dimBadge = document.getElementById('glBdDimBadge');
   if (dimBadge) dimBadge.textContent = dimText;
 
-  if (isEstDoc && typeof pdfDocument === 'function') {
-    // 1:1 EXACT OPTION A QUOTATION / ESTIMATION PREVIEW (identical to Eye Icon Modal View & Print!)
+  if ((isEstDoc || isThermal) && typeof pdfDocument === 'function') {
+    // 1:1 EXACT LOCKED OPTION A 80mm / 58mm PREVIEW (identical across Eye Icon Modal View, POS Bill Designer & Print!)
     const curCfg = pdfConfig('retail');
     const liveCfg = Object.assign({}, curCfg, {
       estimateTemplate: is58 ? 'thermal-estimate-58' : 'thermal-estimate-80',
@@ -4328,11 +4350,12 @@ window.glBillDesignerRenderPreview = function () {
     const estModel = window.glBillDesignerBuildOptionASampleModel(b);
     const estTpl = is58 ? 'thermal-estimate-58' : 'thermal-estimate-80';
     const slipHtml = pdfDocument(estModel, liveCfg, estTpl);
-    const sc = Math.max(75, Math.min(125, Number(b.fontScale) || 100)) / 100;
+    // Locked Option A 80mm/58mm ALWAYS uses 100% native Citizen sizes (never shrunk by A4 fontScale!)
+    const sc = 1;
     const bdDark = Math.max(1, Math.min(15, Math.round(Number(b.printDarkness ?? 10) || 10)));
     const bdStroke = bdDark <= 7 ? '0px' : (bdDark <= 10 ? ((bdDark - 7) * 0.055).toFixed(2) + 'px' : (0.16 + (bdDark - 10) * 0.08).toFixed(2) + 'px');
     const bdWt = bdDark >= 13 ? '600' : (bdDark >= 11 ? '500' : '400');
-    const paperW = is58 ? '286px' : '364px';
+    const paperW = is58 ? '276px' : '376px';
 
     const lblEl = document.getElementById('glBdSelSectionLbl');
     const infoEl = document.getElementById('glBdSelSizeInfo');
@@ -4719,15 +4742,11 @@ window.glBillDesignerMatchFromPhoto = function (inputEl) {
         const topLine = bandInkRatio(0, Math.max(3, Math.round(h * 0.035))) > 0.18;
         const bottomLine = bandInkRatio(Math.max(0, h - Math.max(3, Math.round(h * 0.035))), h) > 0.14;
 
-        // 3. Determine Document Type & Paper Format from aspect ratio + optional native detectors
+        // 3. Determine Document Type & Paper Format from aspect ratio (NEVER overwrite Locked 80mm Option A Estimation!)
         let docType = 'bill';
         let paperFormat = 'classic';
         let fontFamily = 'Arial, Helvetica, sans-serif';
-        if (aspect < 0.56) {
-          paperFormat = aspect < 0.36 ? 'thermal-58' : 'thermal-80';
-          docType = colWeight < 400 ? 'estimate' : 'bill';
-          fontFamily = 'Consolas, "Lucida Console", monospace';
-        } else if (aspect > 1.24) {
+        if (aspect > 1.24) {
           docType = 'bill';
           paperFormat = (aspect > 1.38 || vLineCols >= 6) ? 'detailed' : 'compact-a5-l';
         } else {
@@ -4751,8 +4770,7 @@ window.glBillDesignerMatchFromPhoto = function (inputEl) {
             const td = new window.TextDetector();
             const blocks = await td.detect(canvas);
             const fullTxt = (blocks || []).map(b => b.rawValue || '').join(' ').toUpperCase();
-            if (/ESTIMATE|QUOTATION|ROUGH/.test(fullTxt) && !/TAX\s*INVOICE/.test(fullTxt) && aspect < 0.65) docType = 'estimate';
-            if (/TAX\s*INVOICE|GSTIN/.test(fullTxt) && aspect >= 0.56) docType = 'bill';
+            if (/TAX\s*INVOICE|GSTIN/.test(fullTxt)) docType = 'bill';
           }
         } catch (_) {}
 
@@ -5181,10 +5199,17 @@ window.glTogglePrinterDocType = function (printerName, docId) {
   const mySize = Object.keys(sizeRoutes).find(sz => sizeRoutes[sz]?.printerName === printerName);
   if (!mySize) return;
   const r = sizeRoutes[mySize];
+  const dObj = GL_PRINTER_DOC_TYPES.find(d => d.id === docId);
+  const dLabel = dObj ? dObj.label : docId;
   const curDocs = new Set(Array.isArray(r.docs) && r.docs.length ? r.docs : glDefaultDocsForSize(mySize));
   if (curDocs.has(docId)) {
     if (curDocs.size <= 1) {
-      glRerenderPrinterCardInPlace('Keep at least 1 document type assigned, or turn the printer OFF.');
+      // Already the ONLY document selected (e.g. clicking Tag to print ONLY Tags!) — confirm & persist explicitly!
+      r.docs = [docId];
+      glPersistSizeRoutes(sizeRoutes, r.channel);
+      const onlyMsg = '✓ Confirmed: ' + printerName + ' (' + mySize + ') is set to print ONLY "' + dLabel + '".';
+      glRerenderPrinterCardInPlace(onlyMsg);
+      if (typeof say === 'function') say(onlyMsg);
       return;
     }
     curDocs.delete(docId);
@@ -5199,8 +5224,26 @@ window.glTogglePrinterDocType = function (printerName, docId) {
   }
   r.docs = [...curDocs];
   glPersistSizeRoutes(sizeRoutes, r.channel);
+  const msg = '✓ Updated Print For on ' + printerName + ' (' + mySize + '): ' + r.docs.map(id => GL_PRINTER_DOC_TYPES.find(x => x.id === id)?.label || id).join(', ') + '.';
+  glRerenderPrinterCardInPlace(msg);
+  if (typeof say === 'function') say(msg);
+};
+window.glSetPrinterOnlyDocType = function (printerName, docId) {
+  const sizeRoutes = window.glGetEffectiveSizeRoutes();
+  const mySize = Object.keys(sizeRoutes).find(sz => sizeRoutes[sz]?.printerName === printerName);
+  if (!mySize) return;
+  const r = sizeRoutes[mySize];
+  Object.keys(sizeRoutes).forEach(sz => {
+    if (sz !== mySize && Array.isArray(sizeRoutes[sz]?.docs)) {
+      sizeRoutes[sz].docs = sizeRoutes[sz].docs.filter(d => d !== docId);
+    }
+  });
+  r.docs = [docId];
+  glPersistSizeRoutes(sizeRoutes, r.channel);
   const dObj = GL_PRINTER_DOC_TYPES.find(d => d.id === docId);
-  glRerenderPrinterCardInPlace('✓ Updated "' + (dObj ? dObj.label : docId) + '" for ' + printerName + ' (' + mySize + ').');
+  const msg = '✓ ' + printerName + ' (' + mySize + ') locked to print ONLY "' + (dObj ? dObj.label : docId) + '"!';
+  glRerenderPrinterCardInPlace(msg);
+  if (typeof say === 'function') say(msg);
 };
 window.glTogglePrinterEnable = function (printerName, enabled, channel, connectionType, port) {
   const sizeRoutes = window.glGetEffectiveSizeRoutes();
@@ -5234,27 +5277,34 @@ window.glTogglePrinterEnable = function (printerName, enabled, channel, connecti
 window.glAssignPrinterPaperSize = function (printerName, sizeId, channel, connectionType, port) {
   const sizeRoutes = window.glGetEffectiveSizeRoutes();
   const currentOwner = sizeRoutes[sizeId]?.printerName || '';
-  // STRICT RULE: If ANOTHER printer already holds this paper size, DO NOT allow clicking/stealing it!
-  if (currentOwner && currentOwner !== printerName) {
-    const msg = '🔒 ' + sizeId + ' is locked to "' + currentOwner + '". Select another paper size or turn OFF "' + currentOwner + '" first.';
-    glRerenderPrinterCardInPlace(msg);
-    say(msg);
-    return;
-  }
-  // Toggle OFF if clicking the same size already active on this printer
+  // Toggle OFF only if clicking the same size already active on THIS printer
   if (currentOwner === printerName) {
     delete sizeRoutes[sizeId];
     glPersistSizeRoutes(sizeRoutes, channel);
     glRerenderPrinterCardInPlace('Removed ' + sizeId + ' from ' + printerName + '.');
     return;
   }
-  // STRICT 1-SIZE-PER-PRINTER RULE: Remove any previous size held by THIS printer before assigning the new one
+  // Remove any previous size held by THIS printer (1 paper size per printer) and cleanly reassign sizeId to THIS printer
   Object.keys(sizeRoutes).forEach(sz => {
     if (sizeRoutes[sz]?.printerName === printerName) delete sizeRoutes[sz];
   });
-  sizeRoutes[sizeId] = { printerName, channel, connectionType: connectionType || channel.toUpperCase(), port: port || '' };
+  const defaultDocs = glDefaultDocsForSize(sizeId);
+  Object.keys(sizeRoutes).forEach(sz => {
+    if (sz !== sizeId && Array.isArray(sizeRoutes[sz]?.docs)) {
+      sizeRoutes[sz].docs = sizeRoutes[sz].docs.filter(d => !defaultDocs.includes(d));
+    }
+  });
+  sizeRoutes[sizeId] = {
+    printerName,
+    channel,
+    connectionType: connectionType || channel.toUpperCase(),
+    port: port || '',
+    docs: defaultDocs
+  };
   glPersistSizeRoutes(sizeRoutes, channel);
-  glRerenderPrinterCardInPlace('✓ ' + printerName + ' → ' + sizeId + ' saved & auto-synced to Print & PDF Templates.');
+  const msg = '✓ ' + printerName + ' → ' + sizeId + ' (' + defaultDocs.map(id => GL_PRINTER_DOC_TYPES.find(x => x.id === id)?.label || id).join(', ') + ' only) saved!';
+  glRerenderPrinterCardInPlace(msg);
+  if (typeof say === 'function') say(msg);
 };
 window.glSaveNamedTemplatePreset = function () {
   const inp = document.getElementById('glPresetNameInput');
@@ -5451,11 +5501,11 @@ function glRenderOnlinePrintersRows(detectedDetails) {
 
     const sizePills = GL_PRINTER_SIZES.map(sz => {
       const isMine = mySize === sz.id;
-      const lockedBy = sizeRoutes[sz.id]?.printerName && sizeRoutes[sz.id].printerName !== p.name ? sizeRoutes[sz.id].printerName : '';
-      return '<button type="button" class="gl-sz-pill ' + (isMine ? 'is-active' : lockedBy ? 'is-locked' : '') + '" '
-        + (lockedBy ? 'disabled aria-disabled="true" title="Locked: ' + esc(sz.label) + ' is already active on ' + esc(lockedBy) + '. Choose another paper size."' : 'title="Assign ' + esc(sz.label) + ' to ' + esc(p.name) + '"')
+      const otherOwner = sizeRoutes[sz.id]?.printerName && sizeRoutes[sz.id].printerName !== p.name ? sizeRoutes[sz.id].printerName : '';
+      return '<button type="button" class="gl-sz-pill ' + (isMine ? 'is-active' : '') + '" '
+        + 'title="' + (otherOwner ? ('Move ' + esc(sz.label) + ' from ' + esc(otherOwner) + ' to ' + esc(p.name)) : ('Assign ' + esc(sz.label) + ' to ' + esc(p.name))) + '"'
         + ' onclick="glAssignPrinterPaperSize(\'' + safeName + '\',\'' + sz.id + '\',\'' + p.channel + '\',\'' + safeConn + '\',\'' + safePort + '\')">'
-        + (isMine ? '✓ ' : lockedBy ? '🔒 ' : '') + esc(sz.label)
+        + (isMine ? '✓ ' : '') + esc(sz.label)
         + '</button>';
     }).join('');
 
@@ -6611,14 +6661,16 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
   }
 
   const bdPrint = c?.billDesign || null;
-  const estFontScale = Math.max(75, Math.min(125, Number(bdPrint?.fontScale) || 100)) / 100;
+  // Locked Option A Estimation NEVER shrinks below 100% native Citizen CT-D150 sizes even if A4 fontScale was reduced!
+  const estFontScale = 1;
   const estDark = Math.max(1, Math.min(15, Math.round(Number(bdPrint?.printDarkness ?? 10) || 10)));
   const estStroke = estDark <= 6 ? '0px' : (estDark <= 10 ? (0.06 + (estDark - 6) * 0.025).toFixed(2) + 'px' : (0.16 + (estDark - 10) * 0.065).toFixed(2) + 'px');
   const estZoomCss = isEstimate && thermalWidth
     ? ('.gl-pdf-thermal,.pdf-thermal-estimate-80,.pdf-thermal-estimate-58{width:' + (thermalWidth === 58 ? '248px' : '348px') + '!important;max-width:' + (thermalWidth === 58 ? '248px' : '348px') + '!important;zoom:' + (thermalWidth === 58 ? '0.73' : '0.781') + '!important}'
       + (Math.abs(estFontScale - 1) > 0.01 ? '.pdf-thermal-estimate-80 .pdf-thermal-80,.pdf-thermal-estimate-58 .pdf-thermal-58{font-size:' + (13.5 * estFontScale).toFixed(1) + 'px!important}.thermal-col-lbl,.thermal-col-val{font-size:' + (13 * estFontScale).toFixed(1) + 'px!important}.thermal-col-sub{font-size:' + (11.5 * estFontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom{font-size:' + (14 * estFontScale).toFixed(1) + 'px!important}.thermal-item-amt-bottom .thermal-right,.thermal-row .thermal-right,.thermal-item-main .thermal-right{font-size:' + (14.5 * estFontScale).toFixed(1) + 'px!important}' : ''))
     : '';
-  const customBillPrintCss = bdPrint ? glBuildBillFormatCssString(bdPrint, !!thermalWidth) : '';
+  // NEVER allow A4/A5 Bill Designer CSS to mutate the Locked 80mm/58mm Option A Estimation layout!
+  const customBillPrintCss = (!isEstimate && bdPrint) ? glBuildBillFormatCssString(bdPrint, !!thermalWidth) : '';
   const billMarginMm = !thermalWidth && bdPrint && bdPrint.pageMarginMm !== undefined ? Math.max(0, Math.min(25, Number(bdPrint.pageMarginMm) || 6)) : 0;
   const sharpThermalCss = thermalWidth
     ? ('.gl-pdf,.gl-pdf *{color:#000!important;-webkit-text-fill-color:#000!important;-webkit-text-stroke:' + estStroke + ' #000!important;text-shadow:none!important;text-rendering:geometricPrecision!important}'

@@ -7,9 +7,38 @@
   'use strict';
 
   const STORAGE_GLOBAL_KEY = 'goldleaf_ui_theme_studio_v1';
-  const STORAGE_DEVICE_PREFIX = 'goldleaf_ui_theme_device_v2';
+  const STORAGE_DEVICE_V2_PREFIX = 'goldleaf_ui_theme_device_v2';
+  const STORAGE_DEVICE_PREFIX = 'goldleaf_ui_theme_device_v3';
+  const DEVICE_INSTANCE_KEY = 'goldleaf_device_instance_id_v1';
   const CUSTOM_PRESETS_KEY = 'goldleaf_ui_theme_custom_presets_v2';
-  const LOGIN_THEME_CACHE_KEY = 'goldleaf_ui_theme_login_cache_v2';
+  const LOGIN_THEME_CACHE_PREFIX = 'goldleaf_ui_theme_login_cache_v3';
+
+  function getDeviceInstanceId() {
+    try {
+      let id = localStorage.getItem(DEVICE_INSTANCE_KEY);
+      if (!id || !/^[a-z0-9_-]{6,48}$/i.test(id)) {
+        id = 'dev_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+        localStorage.setItem(DEVICE_INSTANCE_KEY, id);
+      }
+      return id;
+    } catch (_) {
+      return 'dev_local';
+    }
+  }
+
+  // Strict platform split: 'app' (Android APK / Mobile App / Phone) vs 'desktop' (Desktop / Laptop Browser)
+  function getPlatformKind() {
+    try {
+      if (window.__glForcePlatformKind === 'app' || window.__glForcePlatformKind === 'desktop') {
+        return window.__glForcePlatformKind;
+      }
+      const ua = String(navigator?.userAgent || '');
+      if (/GoldleafAPK\/|; wv\)|Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return 'app';
+      if (typeof window !== 'undefined' && window.innerWidth <= 760 && Number(navigator?.maxTouchPoints || 0) > 0) return 'app';
+    } catch (_) {}
+    return 'desktop';
+  }
+  window.glGetAppearancePlatformKind = getPlatformKind;
 
   function getShopId() {
     try {
@@ -36,12 +65,13 @@
   }
 
   function getDeviceInfo() {
+    const plat = getPlatformKind();
     try {
       const ua = String(navigator?.userAgent || '');
-      if (/GoldleafAPK\/|; wv\)/i.test(ua)) return { id: 'app', icon: '📱', label: 'This Mobile App' };
-      if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return { id: 'mobile', icon: '📱', label: 'This Mobile Device' };
+      if (/GoldleafAPK\/|; wv\)/i.test(ua)) return { id: 'app', platform: 'app', icon: '📱', label: 'This Android App (APK)' };
+      if (plat === 'app') return { id: 'mobile', platform: 'app', icon: '📱', label: 'This Mobile Device' };
     } catch (_) {}
-    return { id: 'desktop', icon: '💻', label: 'This Desktop' };
+    return { id: 'desktop', platform: 'desktop', icon: '💻', label: 'This Desktop' };
   }
 
   function isAdminUser() {
@@ -71,9 +101,8 @@
     return false;
   }
 
-  // Separate Super Admin module gate + Admin-only role check:
-  // Works ONLY when Super Admin enables 'theme_studio' (Fonts, Sizes & Colours) for the shop AND current user is Admin!
-  function canAccessAppearanceStudio() {
+  // Shop-wide studio gate (Admin + module enabled) vs Personal Device / Downloaded APK access (always allowed for this device!)
+  function canManageShopAppearance() {
     try {
       const modAllowed = typeof window.glShopHasFeature === 'function'
         ? window.glShopHasFeature('theme_studio') === true
@@ -84,7 +113,15 @@
       return false;
     }
   }
-  window.glCanAccessAppearanceStudio = canAccessAppearanceStudio;
+  function canAccessDeviceAppearance() {
+    return true;
+  }
+  function canAccessAppearanceStudio() {
+    return canAccessDeviceAppearance();
+  }
+  window.glCanAccessDeviceAppearance = canAccessDeviceAppearance;
+  window.glCanManageShopAppearance = canManageShopAppearance;
+  window.glCanAccessAppearanceStudio = canAccessDeviceAppearance;
   window.glIsAppearanceAdminUser = isAdminUser;
 
   const FONT_OPTIONS = [
@@ -273,7 +310,9 @@
     }
   };
 
-  function defaultAppearanceConfig() {
+  function defaultAppearanceConfig(platformKind) {
+    const plat = platformKind || getPlatformKind();
+    const isApp = plat === 'app';
     const p = THEME_PRESETS.rateboard;
     return {
       enabled: true,
@@ -281,11 +320,14 @@
       fontId: 'inter',
       headingFontId: 'same',
       uiZoomPct: 100,
-      labelSizePx: 11,
-      bodySizePx: 13.5,
-      valueSizePx: 17,
-      headingSizePx: 19,
-      btnSizePx: 13,
+      labelSizePx: isApp ? 10.5 : 11,
+      bodySizePx: isApp ? 12.5 : 13.5,
+      valueSizePx: isApp ? 15.5 : 17,
+      headingSizePx: isApp ? 17 : 19,
+      btnSizePx: isApp ? 12 : 13,
+      step3PillSizePx: isApp ? 11.5 : 12.5,
+      step3HeadingSizePx: isApp ? 12 : 13,
+      step3InputSizePx: isApp ? 12.5 : 13,
       labelWeight: 600,
       bodyWeight: 600,
       valueWeight: 700,
@@ -316,12 +358,19 @@
     };
   }
 
-  function deviceStorageKey() {
-    return STORAGE_DEVICE_PREFIX + ':' + getShopId() + ':' + getUserId();
+  function deviceStorageKey(platformKind) {
+    const plat = platformKind || getPlatformKind();
+    return STORAGE_DEVICE_PREFIX + ':' + getShopId() + ':' + getUserId() + ':' + plat + ':' + getDeviceInstanceId();
   }
 
-  function customPresetsStorageKey() {
-    return CUSTOM_PRESETS_KEY + ':' + getShopId() + ':' + getUserId();
+  function loginCacheKey(platformKind) {
+    const plat = platformKind || getPlatformKind();
+    return LOGIN_THEME_CACHE_PREFIX + ':' + plat;
+  }
+
+  function customPresetsStorageKey(platformKind) {
+    const plat = platformKind || getPlatformKind();
+    return CUSTOM_PRESETS_KEY + ':' + getShopId() + ':' + getUserId() + ':' + plat;
   }
 
   function getCustomPresets() {
@@ -419,8 +468,8 @@
     return '#' + [mix(0), mix(2), mix(4)].map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('');
   }
 
-  function sanitizeAppearance(raw) {
-    const d = defaultAppearanceConfig();
+  function sanitizeAppearance(raw, platformKind) {
+    const d = defaultAppearanceConfig(platformKind);
     const s = (raw && typeof raw === 'object') ? raw : {};
     const preset = (THEME_PRESETS[s.preset] || (typeof s.preset === 'string' && s.preset.startsWith('custom:'))) ? s.preset : 'rateboard';
     const fontId = FONT_OPTIONS.some(f => f.id === s.fontId) ? s.fontId : d.fontId;
@@ -452,6 +501,9 @@
       valueSizePx: Number(clampNum(s.valueSizePx, 14, 26, d.valueSizePx).toFixed(1)),
       headingSizePx: Number(clampNum(s.headingSizePx, 16, 28, d.headingSizePx).toFixed(1)),
       btnSizePx: Number(clampNum(s.btnSizePx, 11, 16, d.btnSizePx).toFixed(1)),
+      step3PillSizePx: Number(clampNum(s.step3PillSizePx, 10, 18, d.step3PillSizePx).toFixed(1)),
+      step3HeadingSizePx: Number(clampNum(s.step3HeadingSizePx, 10.5, 20, d.step3HeadingSizePx).toFixed(1)),
+      step3InputSizePx: Number(clampNum(s.step3InputSizePx, 11, 19, d.step3InputSizePx).toFixed(1)),
       labelWeight: allowedWeights.includes(lw) ? lw : d.labelWeight,
       bodyWeight: allowedWeights.includes(bw) ? bw : d.bodyWeight,
       valueWeight: allowedWeights.includes(vw) ? vw : d.valueWeight,
@@ -482,18 +534,26 @@
     };
   }
 
-  function writeLoginThemeCache(cfg, meta = {}) {
+  function writeLoginThemeCache(cfg, meta = {}, platformKind) {
     try {
-      const clean = sanitizeAppearance(cfg);
-      localStorage.setItem(LOGIN_THEME_CACHE_KEY, JSON.stringify({
+      const plat = platformKind || getPlatformKind();
+      const clean = sanitizeAppearance(cfg, plat);
+      localStorage.setItem(loginCacheKey(plat), JSON.stringify({
         config: clean,
+        platform: plat,
         savedAt: Number(meta.savedAt) || Date.now(),
         broadcastId: String(meta.broadcastId || '')
       }));
     } catch (_) {}
   }
 
-  function readAppearanceResolution() {
+  // STRICT Platform- & Device-Isolated Resolution:
+  // 1) 'desktop' ONLY reads Desktop device/user/shop slots. Saving on Desktop NEVER affects Mobile/APK.
+  // 2) 'app' (Android APK / Mobile) ONLY reads Mobile/APK device/user/shop slots. Saving on Mobile/APK NEVER affects Desktop.
+  // 3) Any device with its own saved 'device' scope setting ALWAYS keeps its own setting (never overwritten by another device!).
+  function readAppearanceResolution(platformKind) {
+    const plat = platformKind || getPlatformKind();
+    const isApp = plat === 'app';
     const uid = getUserId();
     const hasSession = !!((typeof session !== 'undefined' && session?.user) || window.session?.user || localStorage.getItem('goldleaf_demo_active') === '1');
     let deviceEntry = null;
@@ -502,20 +562,31 @@
 
     if (hasSession) {
       try {
-        const rawDev = JSON.parse(localStorage.getItem(deviceStorageKey()) || 'null');
+        const rawDev = JSON.parse(localStorage.getItem(deviceStorageKey(plat)) || 'null');
         if (rawDev && typeof rawDev === 'object') {
           deviceEntry = rawDev.config ? rawDev : { config: rawDev, savedAt: Number(rawDev.savedAt) || 1, scope: 'device' };
+        } else if (!isApp) {
+          // One-time Desktop-only fallback from v2 ONLY if explicitly saved on Desktop (never cross-contaminate Mobile/APK)
+          const legacyKey = STORAGE_DEVICE_V2_PREFIX + ':' + getShopId() + ':' + uid;
+          const legDev = JSON.parse(localStorage.getItem(legacyKey) || 'null');
+          if (legDev && typeof legDev === 'object' && legDev.device === 'desktop' && legDev.scope === 'device') {
+            deviceEntry = legDev.config ? legDev : { config: legDev, savedAt: Number(legDev.savedAt) || 1, scope: 'device' };
+          }
         }
       } catch (_) {}
 
       try {
         const retail = typeof db !== 'undefined' ? db?.pdfSettings?.retail : null;
         if (retail) {
-          const uRaw = retail.uiThemeByUser && retail.uiThemeByUser[uid];
+          const userMap = isApp ? retail.uiThemeAppByUser : (retail.uiThemeDesktopByUser || retail.uiThemeByUser);
+          const uRaw = userMap && userMap[uid];
           if (uRaw && typeof uRaw === 'object') {
             userEntry = uRaw.config ? uRaw : { config: uRaw, savedAt: Number(uRaw.savedAt) || 1, scope: 'user' };
           }
-          const sRaw = retail.uiThemeShopDefault || retail.uiThemeStudio;
+          // STRICT: Mobile/APK ONLY reads uiThemeAppShopDefault; Desktop ONLY reads uiThemeDesktopShopDefault (or legacy Desktop uiThemeShopDefault)
+          const sRaw = isApp
+            ? retail.uiThemeAppShopDefault
+            : (retail.uiThemeDesktopShopDefault || retail.uiThemeShopDefault || retail.uiThemeStudio);
           if (sRaw && typeof sRaw === 'object') {
             shopEntry = sRaw.config ? sRaw : {
               config: sRaw,
@@ -529,134 +600,115 @@
       } catch (_) {}
     }
 
-    // Pick best personal entry: This Device / App takes priority over My User Account unless User Account was saved more recently
-    let personal = null;
-    let personalScope = 'default';
-    if (deviceEntry && userEntry) {
-      if ((Number(userEntry.savedAt) || 0) > (Number(deviceEntry.savedAt) || 0)) {
-        personal = userEntry;
-        personalScope = userEntry.scope === 'shop' ? 'shop' : 'user';
-      } else {
-        personal = deviceEntry;
-        personalScope = deviceEntry.scope === 'shop' ? 'shop' : 'device';
-      }
-    } else if (deviceEntry) {
-      personal = deviceEntry;
-      personalScope = deviceEntry.scope === 'shop' ? 'shop' : 'device';
-    } else if (userEntry) {
-      personal = userEntry;
-      personalScope = userEntry.scope === 'shop' ? 'shop' : 'user';
+    // Priority 1: Explicit 'device' customization on THIS specific Mobile/APK or THIS specific Desktop ALWAYS wins!
+    if (deviceEntry && deviceEntry.scope === 'device') {
+      const resolved = sanitizeAppearance(deviceEntry.config, plat);
+      writeLoginThemeCache(resolved, { savedAt: Number(deviceEntry.savedAt) || 0 }, plat);
+      return { config: resolved, scope: 'device', platform: plat, savedAt: Number(deviceEntry.savedAt) || 0 };
     }
 
-    // Clock-skew-proof shop-wide broadcast adoption (Web + Mobile + Android APK):
-    // Whenever Admin saves for "Entire Shop", a unique broadcastId is stamped.
-    // Any device/APK whose personal cache has NOT yet adopted that broadcastId immediately adopts the new shop theme!
-    const broadcastAt = Number(shopEntry?.shopBroadcastAt || 0);
-    const shopBroadcastId = String(shopEntry?.broadcastId || (broadcastAt > 0 ? ('ts_' + broadcastAt) : ''));
-    const personalAt = Number(personal?.savedAt || 0);
-    const personalAdoptedId = String(personal?.adoptedBroadcastId || '');
-    const isExplicitBroadcast = String(shopEntry?.broadcastId || '').startsWith('bc_');
-    const isUnadoptedBroadcast = !!(shopEntry && shopBroadcastId && personalAdoptedId !== shopBroadcastId && (
-      isExplicitBroadcast || personal?.adoptedBroadcastId !== undefined || broadcastAt > personalAt || personal?.scope === 'shop'
-    ));
+    // Priority 2: User account setting for THIS platform ('app' vs 'desktop')
+    if (userEntry && (!shopEntry || (Number(userEntry.savedAt) || 0) >= (Number(shopEntry.shopBroadcastAt) || 0))) {
+      const resolved = sanitizeAppearance(userEntry.config, plat);
+      writeLoginThemeCache(resolved, { savedAt: Number(userEntry.savedAt) || 0 }, plat);
+      return { config: resolved, scope: 'user', platform: plat, savedAt: Number(userEntry.savedAt) || 0 };
+    }
 
-    if (shopEntry && (!personal || isUnadoptedBroadcast || (broadcastAt > 0 && broadcastAt > personalAt))) {
-      const resolved = sanitizeAppearance(shopEntry.config);
-      if (hasSession && shopBroadcastId && deviceEntry?.adoptedBroadcastId !== shopBroadcastId) {
-        try {
-          localStorage.setItem(deviceStorageKey(), JSON.stringify({
-            config: resolved,
-            savedAt: Math.max(Date.now(), broadcastAt || 1),
-            scope: 'shop',
-            adoptedBroadcastId: shopBroadcastId,
-            device: getDeviceInfo().id,
-            userId: uid
-          }));
-        } catch (_) {}
-      }
-      writeLoginThemeCache(resolved, { savedAt: Number(shopEntry.savedAt) || broadcastAt, broadcastId: shopBroadcastId });
-      return { config: resolved, scope: 'shop', savedAt: Number(shopEntry.savedAt) || 0 };
+    // Priority 3: Platform-specific Shop Default (Desktop Shop Default for uncustomized Desktops; APK Shop Default for uncustomized APKs)
+    if (shopEntry) {
+      const resolved = sanitizeAppearance(shopEntry.config, plat);
+      writeLoginThemeCache(resolved, { savedAt: Number(shopEntry.savedAt) || 0, broadcastId: shopEntry.broadcastId }, plat);
+      return { config: resolved, scope: 'shop', platform: plat, savedAt: Number(shopEntry.savedAt) || 0 };
     }
-    if (personal) {
-      const resolved = sanitizeAppearance(personal.config);
-      writeLoginThemeCache(resolved, { savedAt: personalAt, broadcastId: personalAdoptedId });
-      return { config: resolved, scope: personalScope, savedAt: personalAt };
+
+    if (deviceEntry) {
+      const resolved = sanitizeAppearance(deviceEntry.config, plat);
+      return { config: resolved, scope: deviceEntry.scope || 'device', platform: plat, savedAt: Number(deviceEntry.savedAt) || 0 };
     }
-    // Login Screen (!session) & Cold APK Boot fallback: keep Login / Sign-up screen themed to the showroom's active theme!
+
+    // Priority 4: Platform-scoped Login Screen / Cold Boot cache
     try {
-      const loginCache = JSON.parse(localStorage.getItem(LOGIN_THEME_CACHE_KEY) || 'null');
+      const loginCache = JSON.parse(localStorage.getItem(loginCacheKey(plat)) || 'null');
       if (loginCache && typeof loginCache === 'object') {
         const cfgObj = loginCache.config || loginCache;
-        return { config: sanitizeAppearance(cfgObj), scope: 'login_cache', savedAt: Number(loginCache.savedAt) || 0 };
+        return { config: sanitizeAppearance(cfgObj, plat), scope: 'login_cache', platform: plat, savedAt: Number(loginCache.savedAt) || 0 };
       }
     } catch (_) {}
-    // Fallback to legacy device-only storage if present
-    try {
-      const legacy = JSON.parse(localStorage.getItem(STORAGE_GLOBAL_KEY) || 'null');
-      if (legacy && typeof legacy === 'object') {
-        return { config: sanitizeAppearance(legacy), scope: 'device', savedAt: 0 };
-      }
-    } catch (_) {}
-    return { config: defaultAppearanceConfig(), scope: 'default', savedAt: 0 };
+
+    if (!isApp) {
+      try {
+        const legacy = JSON.parse(localStorage.getItem(STORAGE_GLOBAL_KEY) || 'null');
+        if (legacy && typeof legacy === 'object') {
+          return { config: sanitizeAppearance(legacy, plat), scope: 'device', platform: plat, savedAt: 0 };
+        }
+      } catch (_) {}
+    }
+    return { config: defaultAppearanceConfig(plat), scope: 'default', platform: plat, savedAt: 0 };
   }
 
-  function getAppearanceConfig() {
-    return readAppearanceResolution().config;
+  function getAppearanceConfig(platformKind) {
+    return readAppearanceResolution(platformKind).config;
   }
 
-  // Scope: 'device' (this desktop/phone/app only for this user) | 'user' (this user account only across their devices) | 'shop' (Admin only: entire shop)
+  // Scope:
+  // - 'device' (DEFAULT): THIS specific Desktop OR THIS specific Mobile/APK ONLY (stored strictly in localStorage for this device + platform)
+  // - 'user': My user account on THIS platform ONLY ('desktop' vs 'app')
+  // - 'shop': Shop-wide default for THIS platform ONLY ('desktop' vs 'app' — Admin only, never touches the other platform!)
   function persistAppearanceConfig(cfg, scope = 'device', opts = {}) {
-    const clean = sanitizeAppearance(cfg);
+    const plat = opts.platform || getPlatformKind();
+    const isApp = plat === 'app';
+    const clean = sanitizeAppearance(cfg, plat);
     const now = Date.now();
     const uid = getUserId();
-    const targetScope = (scope === 'shop' && !isAdminUser()) ? 'user' : (scope || 'device');
+    const targetScope = (scope === 'shop' && !canManageShopAppearance()) ? (scope === 'shop' ? 'device' : (scope || 'device')) : (scope || 'device');
     const curRetail = (typeof db !== 'undefined' && db) ? (typeof pdfConfig === 'function' ? pdfConfig('retail') : (db.pdfSettings?.retail || {})) : {};
-    const curShopEntry = curRetail?.uiThemeShopDefault || null;
+    const shopSlotKey = isApp ? 'uiThemeAppShopDefault' : 'uiThemeDesktopShopDefault';
+    const userSlotKey = isApp ? 'uiThemeAppByUser' : 'uiThemeDesktopByUser';
+    const curShopEntry = curRetail?.[shopSlotKey] || null;
     const forceAll = opts.forceAll !== false;
     const nextBroadcastId = targetScope === 'shop'
       ? (forceAll
-          ? ('bc_' + now + '_' + Math.random().toString(36).slice(2, 7))
-          : String(curShopEntry?.broadcastId || (curShopEntry?.shopBroadcastAt ? 'ts_' + curShopEntry.shopBroadcastAt : '')))
-      : String(curShopEntry?.broadcastId || (curShopEntry?.shopBroadcastAt ? 'ts_' + curShopEntry.shopBroadcastAt : ''));
+          ? ('bc_' + plat + '_' + now + '_' + Math.random().toString(36).slice(2, 7))
+          : String(curShopEntry?.broadcastId || ''))
+      : String(curShopEntry?.broadcastId || '');
 
-    // Always update THIS device/app local cache + Login screen cache for zero-flicker boot across reloads & sign-out
+    // Save to THIS device's platform-isolated localStorage slot
     try {
       const devRec = {
         config: clean,
         savedAt: now,
         scope: targetScope,
+        platform: plat,
         adoptedBroadcastId: nextBroadcastId,
         device: getDeviceInfo().id,
+        deviceInstanceId: getDeviceInstanceId(),
         userId: uid
       };
-      localStorage.setItem(deviceStorageKey(), JSON.stringify(devRec));
+      localStorage.setItem(deviceStorageKey(plat), JSON.stringify(devRec));
     } catch (_) {}
-    writeLoginThemeCache(clean, { savedAt: now, broadcastId: nextBroadcastId });
+    writeLoginThemeCache(clean, { savedAt: now, broadcastId: nextBroadcastId }, plat);
 
-    // Persist to Cloud ONLY when saving to 'user' (strictly under this user's own slot) OR 'shop' (Admin shop-wide)
+    // Cloud sync ONLY for platform-isolated 'user' or 'shop' scope (never when saving for 'device'!)
     if (targetScope === 'user' || targetScope === 'shop') {
       try {
         if (typeof db !== 'undefined' && db) {
           const patch = { updatedAt: new Date(now).toISOString() };
           if (targetScope === 'user') {
-            const byUser = Object.assign({}, curRetail?.uiThemeByUser || {});
+            const byUser = Object.assign({}, curRetail?.[userSlotKey] || {});
             byUser[uid] = {
               config: clean,
               savedAt: now,
               scope: 'user',
+              platform: plat,
               adoptedBroadcastId: nextBroadcastId,
               updatedBy: getUserDisplay()
             };
-            patch.uiThemeByUser = byUser;
+            patch[userSlotKey] = byUser;
           } else if (targetScope === 'shop') {
-            if (forceAll && curRetail?.uiThemeByUser && curRetail.uiThemeByUser[uid]) {
-              const byUser = Object.assign({}, curRetail.uiThemeByUser);
-              delete byUser[uid];
-              patch.uiThemeByUser = byUser;
-            }
-            patch.uiThemeShopDefault = {
+            patch[shopSlotKey] = {
               config: clean,
               savedAt: now,
+              platform: plat,
               shopBroadcastAt: forceAll ? now : (Number(curShopEntry?.shopBroadcastAt) || 0),
               broadcastId: nextBroadcastId,
               scope: 'shop',
@@ -678,7 +730,9 @@
       } catch (_) {}
     }
 
-    applyAppearanceToDom(clean);
+    if (plat === getPlatformKind()) {
+      applyAppearanceToDom(clean);
+    }
     return clean;
   }
 
@@ -696,12 +750,16 @@
     const allVars = [
       '--gl-ui-font', '--gl-ui-heading-font', '--gl-ui-label-size', '--gl-ui-body-size',
       '--gl-ui-value-size', '--gl-ui-heading-size', '--gl-ui-sec-size', '--gl-ui-btn-size',
+      '--gl-ui-step3-pill-size', '--gl-ui-step3-input-size', '--gl-ui-step3-label-size',
       '--gl-ui-label-weight', '--gl-ui-body-weight', '--gl-ui-value-weight',
       '--gl-ui-label-style', '--gl-ui-label-variant', '--gl-ui-body-style',
       '--gl-ui-label-case', '--gl-ui-label-spacing', '--gl-ui-line-height',
       '--gl-ui-num-variant', '--gl-ui-radius', '--gl-ui-label-color',
       '--gl-ui-value-color', '--gl-ui-accent', '--gl-ui-positive', '--gl-ui-danger',
-      '--gl-ui-page-bg', '--gl-ui-card-bg', '--gl-ui-soft-bg', '--gl-ui-input-bg', '--gl-ui-border'
+      '--gl-ui-page-bg', '--gl-ui-card-bg', '--gl-ui-soft-bg', '--gl-ui-input-bg', '--gl-ui-border',
+      '--gl-ths-prev-page', '--gl-ths-prev-card', '--gl-ths-prev-soft', '--gl-ths-prev-inp',
+      '--gl-ths-prev-lbl', '--gl-ths-prev-val', '--gl-ths-prev-acc', '--gl-ths-prev-acc-txt',
+      '--gl-ths-prev-pos', '--gl-ths-prev-dan', '--gl-ths-prev-bdr'
     ];
 
     if (!cfg.enabled) {
@@ -721,6 +779,7 @@
       document.head.appendChild(styleEl);
     }
 
+    const isAppPlat = getPlatformKind() === 'app';
     const mainStack = getFontStack(cfg.fontId);
     const headStack = cfg.headingFontId === 'same' ? mainStack : getFontStack(cfg.headingFontId);
     const scale = cfg.uiZoomPct / 100;
@@ -730,13 +789,22 @@
     const headSz = (cfg.headingSizePx * scale).toFixed(2) + 'px';
     const secSz = Math.max(13.5, cfg.headingSizePx * 0.78 * scale).toFixed(2) + 'px';
     const btnSz = (cfg.btnSizePx * scale).toFixed(2) + 'px';
-    const mobScale = scale * 0.92;
+    const step3PillSz = (cfg.step3PillSizePx * scale).toFixed(2) + 'px';
+    const step3HeadSz = (cfg.step3HeadingSizePx * scale).toFixed(2) + 'px';
+    const step3InputSz = (cfg.step3InputSizePx * scale).toFixed(2) + 'px';
+    const step3LblSz = Math.max(9.5, cfg.step3InputSizePx * 0.82 * scale).toFixed(2) + 'px';
+    // On Mobile / Android APK ('app'), apply the APK's own slider sizes 1:1 directly (no Desktop 0.92x carryover!)
+    const mobScale = isAppPlat ? scale : (scale * 0.94);
     const mobLblSz = Math.max(9.5, cfg.labelSizePx * mobScale).toFixed(2) + 'px';
-    const mobBodySz = Math.max(11.5, cfg.bodySizePx * mobScale).toFixed(2) + 'px';
-    const mobValSz = Math.max(13.5, cfg.valueSizePx * mobScale).toFixed(2) + 'px';
-    const mobHeadSz = Math.max(15.5, cfg.headingSizePx * mobScale).toFixed(2) + 'px';
-    const mobSecSz = Math.max(13, cfg.headingSizePx * 0.76 * mobScale).toFixed(2) + 'px';
-    const mobBtnSz = Math.max(11, cfg.btnSizePx * mobScale).toFixed(2) + 'px';
+    const mobBodySz = Math.max(11, cfg.bodySizePx * mobScale).toFixed(2) + 'px';
+    const mobValSz = Math.max(13, cfg.valueSizePx * mobScale).toFixed(2) + 'px';
+    const mobHeadSz = Math.max(15, cfg.headingSizePx * mobScale).toFixed(2) + 'px';
+    const mobSecSz = Math.max(12.5, cfg.headingSizePx * 0.76 * mobScale).toFixed(2) + 'px';
+    const mobBtnSz = Math.max(10.5, cfg.btnSizePx * mobScale).toFixed(2) + 'px';
+    const mobStep3PillSz = Math.max(10, cfg.step3PillSizePx * mobScale).toFixed(2) + 'px';
+    const mobStep3HeadSz = Math.max(10.5, cfg.step3HeadingSizePx * mobScale).toFixed(2) + 'px';
+    const mobStep3InputSz = Math.max(11, cfg.step3InputSizePx * mobScale).toFixed(2) + 'px';
+    const mobStep3LblSz = Math.max(9.5, cfg.step3InputSizePx * 0.82 * mobScale).toFixed(2) + 'px';
     const numVar = cfg.tabularNums ? 'tabular-nums' : 'normal';
     const lblFontStyle = cfg.labelStyle === 'italic' ? 'italic' : 'normal';
     const lblFontVariant = cfg.labelStyle === 'small-caps' ? 'small-caps' : 'normal';
@@ -780,6 +848,10 @@
     root.style.setProperty('--gl-ui-heading-size', headSz);
     root.style.setProperty('--gl-ui-sec-size', secSz);
     root.style.setProperty('--gl-ui-btn-size', btnSz);
+    root.style.setProperty('--gl-ui-step3-pill-size', step3PillSz);
+    root.style.setProperty('--gl-ui-step3-heading-size', step3HeadSz);
+    root.style.setProperty('--gl-ui-step3-input-size', step3InputSz);
+    root.style.setProperty('--gl-ui-step3-label-size', step3LblSz);
     root.style.setProperty('--gl-ui-label-weight', String(cfg.labelWeight));
     root.style.setProperty('--gl-ui-body-weight', String(cfg.bodyWeight));
     root.style.setProperty('--gl-ui-value-weight', String(cfg.valueWeight));
@@ -791,6 +863,19 @@
     root.style.setProperty('--gl-ui-line-height', cfg.lineHeight);
     root.style.setProperty('--gl-ui-num-variant', numVar);
     root.style.setProperty('--gl-ui-radius', radCard);
+    // Live Sticky Preview surface variables (update 60fps during slider/color drags without re-rendering DOM!)
+    const prevAcc = cfg.customColors ? cfg.accentColor : '#0f4c32';
+    root.style.setProperty('--gl-ths-prev-page', cfg.customColors ? cfg.pageBg : '#f8f6f1');
+    root.style.setProperty('--gl-ths-prev-card', cfg.customColors ? cfg.cardBg : '#fffefa');
+    root.style.setProperty('--gl-ths-prev-soft', cfg.customColors ? cfg.softBg : '#f3eee2');
+    root.style.setProperty('--gl-ths-prev-inp', cfg.customColors ? cfg.inputBg : '#ffffff');
+    root.style.setProperty('--gl-ths-prev-lbl', cfg.customColors ? cfg.labelColor : '#7b5f24');
+    root.style.setProperty('--gl-ths-prev-val', cfg.customColors ? cfg.valueColor : '#143d2b');
+    root.style.setProperty('--gl-ths-prev-acc', prevAcc);
+    root.style.setProperty('--gl-ths-prev-acc-txt', hexLuminance(prevAcc) > 0.56 ? '#0b1912' : '#ffffff');
+    root.style.setProperty('--gl-ths-prev-pos', cfg.customColors ? cfg.positiveColor : '#059669');
+    root.style.setProperty('--gl-ths-prev-dan', cfg.customColors ? cfg.dangerColor : '#b91c1c');
+    root.style.setProperty('--gl-ths-prev-bdr', cfg.customColors ? cfg.borderColor : '#e4ded0');
 
     if (cfg.customColors) {
       root.style.setProperty('--gl-ui-label-color', cfg.labelColor);
@@ -1278,6 +1363,35 @@
           fill: #ffffff !important;
         }
 
+        /* 6C. Dedicated Billing & Estimation Step 3 (Old Gold · Return · Chit · Paid · Discount) Buttons, Dropdown Headings & Drawer Fields */
+        ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay .rc-pos-pills-bar .rc-pos-pill,
+        ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm .rb-settlement .rb-adjustment-grid > button {
+          font-family: ${mainStack} !important;
+          font-size: ${step3PillSz} !important;
+          min-height: max(27px, calc(${step3PillSz} * 2.15)) !important;
+          height: auto !important;
+          padding: 4px 10px !important;
+        }
+        ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay :is(#rcPosDrawer_oldgold, #rcOldGoldDropdown, #glSalesReturnPanel, #rcPosDrawer_chit, #rcPosDrawer_advance, #rcPosDrawer_discount) :is(.rc-og-head-title, .rc-old-gold-credit-pill, .rc-old-gold-credit-pill b, .rc-adj-card-title, .rc-pos-payment-title, .rc-pos-payment-title b, .rb-return-head, .rb-return-title, .gl-sr-head, h3, h4),
+        ${P} #glSalesReturnPanel#glSalesReturnPanel :is(.rb-return-head, .rb-return-title, .gl-sr-head, h3, h4, header b),
+        ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm .rb-settlement :is(h3, h4, .rb-panel-title, #rbOldGoldSummaryBanner b) {
+          font-family: ${headStack} !important;
+          font-size: ${step3HeadSz} !important;
+          font-weight: 700 !important;
+        }
+        ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay :is(#rcPosDrawer_oldgold, #rcOldGoldDropdown, #glSalesReturnPanel, #rcPosDrawer_chit, #rcPosDrawer_advance, #rcPosDrawer_discount) :is(.rc-og-label-text, .rc-adj-label, .rc-pos-labels-row > span, label > span, th),
+        ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm .rb-settlement :is(.rb-direct-collection-panel .rb-field > span, .rb-discount-controls .rb-field > span) {
+          font-size: ${step3LblSz} !important;
+        }
+        ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay :is(#rcPosDrawer_oldgold, #rcOldGoldDropdown, #glSalesReturnPanel, #rcPosDrawer_chit, #rcPosDrawer_advance, #rcPosDrawer_discount) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, output, .rc-og-input, .rc-adj-input, #rcUseRemainingDiscount, td),
+        ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm .rb-settlement :is(.rb-direct-collection-panel input, .rb-direct-collection-panel select, .rb-direct-collection-panel b, .rb-discount-controls input, .rb-discount-controls select, #rbOldGoldSummaryBanner span),
+        ${P} :is(#oldGoldPanel#oldGoldPanel, #rbChitPanel#rbChitPanel, #rbCollectionsPanel#rbCollectionsPanel, #rbAdvancesPanel#rbAdvancesPanel) :is(input:not([type="checkbox"]):not([type="radio"]), select, output, .exchange-total b) {
+          font-family: ${mainStack} !important;
+          font-size: ${step3InputSz} !important;
+          min-height: max(30px, calc(${step3InputSz} * 1.9 + 4px)) !important;
+          height: auto !important;
+        }
+
         /* 7. Equal Uniform Responsive Scale on Mobile / Android APK (<= 760px) across ALL Pages, #1/#2 Items, History & Modals */
         @media (max-width: 760px) {
           html[data-gl-theme-active="1"][data-gl-theme-active="1"] {
@@ -1287,6 +1401,10 @@
             --gl-ui-heading-size: ${mobHeadSz} !important;
             --gl-ui-sec-size: ${mobSecSz} !important;
             --gl-ui-btn-size: ${mobBtnSz} !important;
+            --gl-ui-step3-pill-size: ${mobStep3PillSz} !important;
+            --gl-ui-step3-heading-size: ${mobStep3HeadSz} !important;
+            --gl-ui-step3-input-size: ${mobStep3InputSz} !important;
+            --gl-ui-step3-label-size: ${mobStep3LblSz} !important;
           }
           ${P} { font-size: ${mobBodySz} !important; }
           ${P}.gl-auth-active .c2-auth-card .c2-title,
@@ -1333,6 +1451,26 @@
           ${M}:not(${PRINT_EX}) :is(button:not(.gl-icon-act), .gl-dt-btn),
           ${A} :is(button:not(.gl-icon-act), .gl-set-rail-btn, .gl-set-hub-tile b, .rb-tabs > button, .rc-mtab, .rc-quote-mode-btn, .rc-pos-pill, .rga-roof-cat-btn, .rga-roof-pills button, .gl-dt-btn):not(${STUDIO_EX}),
           ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-quote-mode-tabs .rc-quote-mode-btn { font-size: ${mobBtnSz} !important; }
+          ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay .rc-pos-pills-bar .rc-pos-pill,
+          ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm .rb-settlement .rb-adjustment-grid > button {
+            font-size: ${mobStep3PillSz} !important;
+            min-height: max(28px, calc(${mobStep3PillSz} * 2.2)) !important;
+            height: auto !important;
+          }
+          ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay :is(#rcPosDrawer_oldgold, #rcOldGoldDropdown, #glSalesReturnPanel, #rcPosDrawer_chit, #rcPosDrawer_advance, #rcPosDrawer_discount) :is(.rc-og-head-title, .rc-old-gold-credit-pill, .rc-old-gold-credit-pill b, .rc-adj-card-title, .rc-pos-payment-title, .rc-pos-payment-title b, .rb-return-head, .rb-return-title, .gl-sr-head, h3, h4),
+          ${P} #glSalesReturnPanel#glSalesReturnPanel :is(.rb-return-head, .rb-return-title, .gl-sr-head, h3, h4, header b),
+          ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm .rb-settlement :is(h3, h4, .rb-panel-title, #rbOldGoldSummaryBanner b) {
+            font-size: ${mobStep3HeadSz} !important;
+          }
+          ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay :is(#rcPosDrawer_oldgold, #rcOldGoldDropdown, #glSalesReturnPanel, #rcPosDrawer_chit, #rcPosDrawer_advance, #rcPosDrawer_discount) :is(.rc-og-label-text, .rc-adj-label, .rc-pos-labels-row > span, label > span, th) {
+            font-size: ${mobStep3LblSz} !important;
+          }
+          ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c #rcAccPay :is(#rcPosDrawer_oldgold, #rcOldGoldDropdown, #glSalesReturnPanel, #rcPosDrawer_chit, #rcPosDrawer_advance, #rcPosDrawer_discount) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, output, .rc-og-input, .rc-adj-input, #rcUseRemainingDiscount, td),
+          ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm .rb-settlement :is(.rb-direct-collection-panel input, .rb-direct-collection-panel select, .rb-direct-collection-panel b, .rb-discount-controls input, .rb-discount-controls select) {
+            font-size: ${mobStep3InputSz} !important;
+            min-height: max(32px, calc(${mobStep3InputSz} * 1.95 + 4px)) !important;
+            height: auto !important;
+          }
           ${P} :is(#app#app#app#app, .retail-modal.retail-modal.retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions, .rco-row-actions, .rco-compact-actions, .platform-row-actions, .rc-quotation-history) button.gl-icon-act:not(.gl-icon-act-lg):not(${PRINT_EX}) { width: 28px !important; min-width: 28px !important; max-width: 28px !important; height: 28px !important; min-height: 28px !important; max-height: 28px !important; flex: 0 0 28px !important; }
           ${P} :is(#app#app#app#app, .retail-modal.retail-modal.retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions, .rco-row-actions, .rco-compact-actions, .platform-row-actions, .rc-quotation-history) button.gl-icon-act:not(.gl-icon-act-lg):not(${PRINT_EX}) svg { width: 14px !important; height: 14px !important; }
         }
@@ -1462,27 +1600,36 @@
 
     const resInfo = readAppearanceResolution();
     const devInfo = getDeviceInfo();
+    const isAppPlat = devInfo.platform === 'app';
     const adminFlag = isAdminUser();
+    const shopStudioFlag = canManageShopAppearance();
+    const isSticky = window.__glThsStickyPreview !== false;
+    const platBadgeText = isAppPlat
+      ? '📱 Mobile / Android App Mode — Isolated from Desktop'
+      : '💻 Desktop Mode — Isolated from Mobile / APK';
     const activeScopeText = resInfo.scope === 'shop'
-      ? '🏢 Entire Shop Default'
+      ? (isAppPlat ? '📱 Shop APK Default' : '💻 Shop Desktop Default')
       : resInfo.scope === 'user'
-        ? '👤 My User Account'
+        ? ('👤 My ' + (isAppPlat ? 'App' : 'Desktop') + ' Account')
         : resInfo.scope === 'device'
           ? (devInfo.icon + ' ' + devInfo.label + ' Only')
-          : '⭐ Goldleaf Default';
+          : ('⭐ Goldleaf ' + (isAppPlat ? 'App' : 'Desktop') + ' Default');
 
     return '<section class="panel gl-ths-wrap">'
       + '<style id="glThsScopedCss">'
-      + '.gl-ths-wrap{display:grid;gap:10px;padding:12px!important;min-width:0;box-sizing:border-box}'
+      + '.gl-set-shell,.gl-set-content,#app .gl-ths-wrap.panel{overflow:visible!important}'
+      + '.gl-ths-wrap{display:grid;gap:10px;padding:12px!important;min-width:0;box-sizing:border-box;position:relative}'
       + '.gl-ths-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--line,#e4ded0)}'
       + '.gl-ths-top h3{margin:0;font-size:15.5px;font-weight:700;line-height:1.2}'
       + '.gl-ths-top p{margin:2px 0 0;font-size:11px;color:var(--muted,#627068);line-height:1.3}'
-      + '.gl-ths-acts{display:grid;grid-template-columns:auto auto;gap:6px;align-items:center}'
+      + '.gl-ths-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}'
       + '.gl-ths-acts button{min-height:32px!important;height:32px!important;padding:4px 10px!important;font-size:12px!important;font-weight:700!important;white-space:nowrap}'
       + '.gl-ths-sec{padding:9px 10px;border-radius:10px;border:1px solid var(--line,#e4ded0);background:var(--erp-soft,#f7f4ec);display:grid;gap:7px;min-width:0}'
       + '.gl-ths-sec-head{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}'
       + '.gl-ths-sec h4{margin:0;font-size:12.5px;font-weight:700;letter-spacing:.01em}'
-      /* 1. Compact Multi-Col Theme Presets (Zero Truncation on Desktop + Mobile) */
+      + '.gl-ths-step3-box{padding:8px 9px;border-radius:9px;border:1.5px solid rgba(182,137,40,.5);background:rgba(255,251,235,.72);display:grid;gap:6px}'
+      + 'html[data-theme="dark"] .gl-ths-step3-box{background:rgba(42,35,20,.6);border-color:rgba(212,175,55,.4)}'
+      /* 1. Compact Multi-Col Theme Presets */
       + '#app .gl-ths-wrap .gl-ths-presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:5px}'
       + '#app .gl-ths-wrap .gl-ths-preset{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:6px!important;min-height:31px!important;height:31px!important;padding:3px 8px!important;border-radius:8px!important;border:1px solid var(--line,#d8cfbe);background:var(--white,#fff);color:var(--ink,#143d2b);font-size:11.5px!important;font-weight:600!important;cursor:pointer;min-width:0;text-align:left;white-space:nowrap!important}'
       + '#app .gl-ths-wrap .gl-ths-preset .gl-ng-ico{display:none!important}'
@@ -1496,12 +1643,18 @@
       + '#app .gl-ths-wrap .gl-ths-savebar{display:flex;align-items:center;gap:6px;margin-top:2px;min-width:0}'
       + '#app .gl-ths-wrap .gl-ths-savebar input{flex:1;min-width:0;height:30px!important;min-height:30px!important;padding:3px 8px!important;font-size:11.5px!important;font-weight:600!important;border-radius:7px!important}'
       + '#app .gl-ths-wrap .gl-ths-savebar button{flex:0 0 auto;height:30px!important;min-height:30px!important;padding:3px 10px!important;font-size:11.5px!important;font-weight:700!important;border-radius:7px!important;white-space:nowrap}'
-      /* Live Sample Preview */
-      + '.gl-ths-preview{padding:9px 10px;border-radius:' + d.radiusPx + 'px;border:1px solid ' + pBdr + ';background:' + pPage + ';font-family:' + escHtml(mainStack) + ';display:grid;gap:7px;min-width:0;overflow:hidden}'
+      /* Sticky Live Software Preview (stays pinned at top as user scrolls down through Fonts, Step 3 Sizes & Colours!) */
+      + '.gl-ths-preview{padding:9px 10px;border-radius:var(--gl-ui-radius,' + d.radiusPx + 'px);border:1.5px solid var(--gl-ths-prev-bdr,' + pBdr + ');background:var(--gl-ths-prev-page,' + pPage + ');font-family:var(--gl-ui-font,' + escHtml(mainStack) + ');display:grid;gap:6px;min-width:0;overflow:hidden;transition:box-shadow .16s ease}'
+      + '.gl-ths-preview.is-sticky{position:sticky;top:calc(var(--erp-toolbar,58px) + 4px);z-index:65;box-shadow:0 10px 26px rgba(10,25,18,.16)}'
       + '.gl-ths-pbar{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}'
       + '.gl-ths-pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;align-items:stretch}'
-      + '.gl-ths-pcard{padding:7px 8px;border-radius:' + d.radiusPx + 'px;background:' + pCard + ';border:1px solid ' + pBdr + ';min-width:0;overflow:hidden;display:flex;flex-direction:column;justify-content:center}'
-      /* Compact Side-by-Side Control Grids (Desktop 4-col / Laptop 3-col / Mobile 2-col!) */
+      + '.gl-ths-pcard{padding:6px 8px;border-radius:var(--gl-ui-radius,' + d.radiusPx + 'px);background:var(--gl-ths-prev-card,' + pCard + ');border:1px solid var(--gl-ths-prev-bdr,' + pBdr + ');min-width:0;overflow:hidden;display:flex;flex-direction:column;justify-content:center}'
+      + '.gl-ths-step3-prev{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px 8px;padding:5px 8px;border-radius:8px;background:var(--gl-ths-prev-card,' + pCard + ');border:1px dashed var(--gl-ths-prev-bdr,' + pBdr + ')}'
+      + '.gl-ths-step3-pills{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center}'
+      + '.gl-ths-step3-pill-sample{display:inline-flex;align-items:center;gap:3px;padding:3px 8px;border-radius:999px;border:1px solid var(--gl-ths-prev-bdr,' + pBdr + ');background:var(--gl-ths-prev-soft,' + pSoft + ');color:var(--gl-ths-prev-val,' + pVal + ');font-size:var(--gl-ui-step3-pill-size,' + d.step3PillSizePx + 'px)!important;font-weight:700;line-height:1.2;white-space:nowrap}'
+      + '.gl-ths-step3-inp-sample{display:inline-flex;align-items:center;gap:4px;font-size:var(--gl-ui-step3-label-size,11px)!important;font-weight:700;color:var(--gl-ths-prev-lbl,' + pLbl + ')}'
+      + '.gl-ths-step3-inp-sample input{width:78px!important;min-width:0!important;padding:2px 6px!important;border-radius:6px!important;border:1px solid var(--gl-ths-prev-bdr,' + pBdr + ')!important;background:var(--gl-ths-prev-inp,' + pInp + ')!important;color:var(--gl-ths-prev-val,' + pVal + ')!important;font-size:var(--gl-ui-step3-input-size,' + d.step3InputSizePx + 'px)!important;font-weight:700!important;height:auto!important;min-height:26px!important;text-align:right}'
+      /* Compact Side-by-Side Control Grids */
       + '#app .gl-ths-wrap .gl-ths-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 7px;min-width:0}'
       + '#app .gl-ths-wrap .gl-ths-cgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;min-width:0}'
       + '#app .gl-ths-wrap .gl-ths-f{display:flex;flex-direction:column;gap:3px;min-width:0;padding:5px 7px;border-radius:8px;background:var(--white,#fff);border:1px solid var(--line,#e4ded0)}'
@@ -1521,11 +1674,12 @@
       + '.gl-ths-scope{font-size:10.5px;color:var(--muted,#627068);background:var(--white,#fff);border:1px dashed var(--line,#d8cfbe);border-radius:8px;padding:6px 9px;line-height:1.35}'
       /* Tablet / Compact Laptop */
       + '@media(max-width:1320px){#app .gl-ths-wrap .gl-ths-grid{grid-template-columns:repeat(3,minmax(0,1fr))}#app .gl-ths-wrap .gl-ths-cgrid{grid-template-columns:repeat(3,minmax(0,1fr))}.gl-ths-pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}'
-      /* Mobile: STRICT Side-by-Side 2-Column Compact Grid (fits cleanly down to 340px!) */
+      /* Mobile / Android APK: STRICT Side-by-Side 2-Column Compact Grid */
+      + '@media(max-width:760px){.gl-ths-preview.is-sticky{top:6px;z-index:75}}'
       + '@media(max-width:680px){'
       + '.gl-ths-wrap{padding:8px!important;gap:8px}'
       + '.gl-ths-top{flex-direction:column;align-items:stretch;gap:6px}'
-      + '.gl-ths-acts{grid-template-columns:repeat(2,minmax(0,1fr));width:100%}'
+      + '.gl-ths-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}'
       + '.gl-ths-acts button{width:100%;font-size:11.5px!important;padding:4px 6px!important}'
       + '.gl-ths-sec{padding:7px!important;gap:6px}'
       + '#app .gl-ths-wrap .gl-ths-presets{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important}'
@@ -1542,18 +1696,59 @@
       + '}'
       + '.gl-ths-scope-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:6px 9px;border-radius:8px;background:var(--white,#fff);border:1px solid var(--line,#dfd8c8);font-size:11px;font-weight:600}'
       + '.gl-ths-scope-bar .gl-ths-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:var(--erp-soft,#f3eee2);border:1px solid var(--line,#dfd8c8);font-size:10.5px;font-weight:700}'
-      /* Header Bar */
       + '</style>'
       + '<div class="gl-ths-top">'
-      + '<div><h3>🎨 Fonts, Styles, Sizes &amp; Colours Studio</h3><p>Live changes preview only on your device until you Save — choose Device / App Only, My User Only, or Entire Shop (Admin).</p></div>'
+      + '<div><h3>🎨 ' + (isAppPlat ? 'Application (Mobile / APK) Fonts &amp; Sizes Studio' : 'Desktop Fonts, Styles, Sizes &amp; Colours Studio') + '</h3>'
+      + '<p>' + (isAppPlat
+        ? 'Changes made on this Mobile / APK apply <b>ONLY to this Mobile / APK</b> — Desktop fonts &amp; sizes stay 100% untouched.'
+        : 'Changes made on this Desktop apply <b>ONLY to this Desktop</b> — Mobile / Android APK fonts &amp; sizes stay 100% untouched.') + '</p></div>'
       + '<div class="gl-ths-acts gl-ths-ctrl">'
-      + '<button type="button" onclick="glOpenAppearanceResetModal()">↺ Reset Default</button>'
-      + '<button type="button" class="primary" onclick="glOpenAppearanceSaveModal()">💾 Save Theme…</button>'
+      + '<button type="button" onclick="glOpenAppearanceResetModal()">↺ Reset</button>'
+      + '<button type="button" class="primary" onclick="glAppearanceSaveWithScope(\'device\')">💾 Save for ' + escHtml(devInfo.label) + '</button>'
+      + (shopStudioFlag ? '<button type="button" onclick="glOpenAppearanceSaveModal()" title="More save options (Account / Platform Shop Default)">⋯ More</button>' : '')
       + '</div></div>'
       + '<div class="gl-ths-scope-bar">'
-      + '<span>👤 <b>' + escHtml(getUserDisplay()) + '</b>' + (adminFlag ? ' <small style="opacity:.75">(Admin)</small>' : ' <small style="opacity:.75">(Personal)</small>') + ' · ' + devInfo.icon + ' ' + escHtml(devInfo.label) + '</span>'
+      + '<span><b>' + escHtml(platBadgeText) + '</b> · 👤 ' + escHtml(getUserDisplay()) + '</span>'
       + '<span class="gl-ths-pill">Active: ' + escHtml(activeScopeText) + '</span>'
       + '</div>'
+
+      /* Sticky Live Sample Preview Strip (Pinned at top while scrolling down through Fonts, Step 3 & Colours!) */
+      + '<div id="glThsLivePreviewBox" class="gl-ths-preview' + (isSticky ? ' is-sticky' : '') + '">'
+      + '<div class="gl-ths-pbar">'
+      + '<span style="font-family:var(--gl-ui-heading-font,' + escHtml(headStack) + ');font-size:var(--gl-ui-label-size,' + d.labelSizePx + 'px);font-weight:var(--gl-ui-label-weight,' + d.labelWeight + ');font-style:var(--gl-ui-label-style,' + pLblStyle + ');font-variant:var(--gl-ui-label-variant,' + pLblVar + ');text-transform:var(--gl-ui-label-case,' + d.labelCase + ');letter-spacing:var(--gl-ui-label-spacing,' + d.labelSpacing + ');color:var(--gl-ths-prev-lbl,' + pLbl + ')">📌 Live Software Preview (Stays Visible While Scrolling)</span>'
+      + '<div class="gl-ths-ctrl" style="display:inline-flex;gap:5px;align-items:center">'
+      + '<button type="button" onclick="glToggleThsStickyPreview()" style="min-height:24px!important;height:24px!important;padding:1px 8px!important;border-radius:999px!important;font-size:10.5px!important;font-weight:700!important;cursor:pointer">' + (isSticky ? '📌 Sticky ON' : '📍 Pin Preview') + '</button>'
+      + '<span style="padding:2px 7px;border-radius:999px;background:var(--gl-ths-prev-soft,' + pSoft + ');border:1px solid var(--gl-ths-prev-bdr,' + pBdr + ');color:var(--gl-ths-prev-dan,' + pDan + ');font-size:10.5px;font-weight:700">Due Alert</span>'
+      + '<button type="button" style="min-height:25px!important;height:25px!important;padding:2px 9px!important;border-radius:' + Math.min(d.radiusPx, 10) + 'px!important;border:0!important;background:var(--gl-ths-prev-acc,' + pAcc + ')!important;color:var(--gl-ths-prev-acc-txt,' + pAccTxt + ')!important;font-size:var(--gl-ui-btn-size,' + d.btnSizePx + 'px)!important;font-weight:600!important;font-family:var(--gl-ui-font,' + escHtml(mainStack) + ')!important">✓ Primary</button>'
+      + '</div></div>'
+      + '<div class="gl-ths-pgrid">'
+      + '<div class="gl-ths-pcard"><div style="font-size:var(--gl-ui-label-size,' + d.labelSizePx + 'px);font-weight:var(--gl-ui-label-weight,' + d.labelWeight + ');font-style:var(--gl-ui-label-style,' + pLblStyle + ');font-variant:var(--gl-ui-label-variant,' + pLblVar + ');text-transform:var(--gl-ui-label-case,' + d.labelCase + ');letter-spacing:var(--gl-ui-label-spacing,' + d.labelSpacing + ');color:var(--gl-ths-prev-lbl,' + pLbl + ')">22K Gold Rate</div><div style="font-family:var(--gl-ui-heading-font,' + escHtml(headStack) + ');font-size:var(--gl-ui-value-size,' + d.valueSizePx + 'px);font-weight:var(--gl-ui-value-weight,' + d.valueWeight + ');color:var(--gl-ths-prev-val,' + pVal + ');margin-top:1px;font-variant-numeric:var(--gl-ui-num-variant,tabular-nums)">₹ 11,550 / g</div></div>'
+      + '<div class="gl-ths-pcard"><div style="font-size:var(--gl-ui-label-size,' + d.labelSizePx + 'px);font-weight:var(--gl-ui-label-weight,' + d.labelWeight + ');font-style:var(--gl-ui-label-style,' + pLblStyle + ');font-variant:var(--gl-ui-label-variant,' + pLblVar + ');text-transform:var(--gl-ui-label-case,' + d.labelCase + ');letter-spacing:var(--gl-ui-label-spacing,' + d.labelSpacing + ');color:var(--gl-ths-prev-lbl,' + pLbl + ')">Net Payable</div><div style="font-size:var(--gl-ui-value-size,' + d.valueSizePx + 'px);font-weight:var(--gl-ui-value-weight,' + d.valueWeight + ');color:var(--gl-ths-prev-pos,' + pPos + ');margin-top:1px;font-variant-numeric:var(--gl-ui-num-variant,tabular-nums)">₹ 3,73,208</div></div>'
+      + '<div class="gl-ths-pcard"><div style="font-size:var(--gl-ui-label-size,' + d.labelSizePx + 'px);font-weight:var(--gl-ui-label-weight,' + d.labelWeight + ');font-style:var(--gl-ui-label-style,' + pLblStyle + ');font-variant:var(--gl-ui-label-variant,' + pLblVar + ');text-transform:var(--gl-ui-label-case,' + d.labelCase + ');letter-spacing:var(--gl-ui-label-spacing,' + d.labelSpacing + ');color:var(--gl-ths-prev-lbl,' + pLbl + ')">Customer Input</div><input readonly value="Ananya · 98401" style="margin-top:2px;width:100%;box-sizing:border-box;min-height:26px!important;height:26px!important;padding:2px 6px!important;font-size:var(--gl-ui-body-size,' + d.bodySizePx + 'px)!important;font-weight:var(--gl-ui-body-weight,' + d.bodyWeight + ')!important;font-style:var(--gl-ui-body-style,' + d.bodyStyle + ')!important;color:var(--gl-ths-prev-val,' + pVal + ')!important;background:var(--gl-ths-prev-inp,' + pInp + ')!important;border:1px solid var(--gl-ths-prev-bdr,' + pBdr + ')!important;border-radius:' + Math.min(d.radiusPx, 10) + 'px!important"></div>'
+      + '<div class="gl-ths-pcard" style="background:var(--gl-ths-prev-soft,' + pSoft + ')"><div style="font-size:var(--gl-ui-label-size,' + d.labelSizePx + 'px);font-weight:var(--gl-ui-label-weight,' + d.labelWeight + ');font-style:var(--gl-ui-label-style,' + pLblStyle + ');font-variant:var(--gl-ui-label-variant,' + pLblVar + ');text-transform:var(--gl-ui-label-case,' + d.labelCase + ');letter-spacing:var(--gl-ui-label-spacing,' + d.labelSpacing + ');color:var(--gl-ths-prev-lbl,' + pLbl + ')">Table Row Sample</div><div style="font-size:var(--gl-ui-body-size,' + d.bodySizePx + 'px);font-weight:var(--gl-ui-body-weight,' + d.bodyWeight + ');font-style:var(--gl-ui-body-style,' + d.bodyStyle + ');color:var(--gl-ths-prev-val,' + pVal + ');margin-top:2px;line-height:var(--gl-ui-line-height,' + d.lineHeight + ');font-variant-numeric:var(--gl-ui-num-variant,tabular-nums)">916 Ring · 8.450 g</div></div>'
+      + '</div>'
+      + '<div class="gl-ths-step3-prev">'
+      + '<div class="gl-ths-step3-pills"><b style="font-size:10px;text-transform:uppercase;color:var(--gl-ths-prev-lbl,' + pLbl + ');margin-right:2px">Billing / Step 3:</b>'
+      + '<span class="gl-ths-step3-pill-sample">🪙 Old ▾</span>'
+      + '<span class="gl-ths-step3-pill-sample">↩ Return ▾</span>'
+      + '<span class="gl-ths-step3-pill-sample">💎 Chit ▾</span>'
+      + '<span class="gl-ths-step3-pill-sample">💰 Paid ▾</span>'
+      + '<span class="gl-ths-step3-pill-sample">🏷️ Disc ▾</span></div>'
+      + '<div style="display:inline-flex;gap:8px;flex-wrap:wrap;align-items:center">'
+      + '<b style="font-size:var(--gl-ui-step3-heading-size,' + d.step3HeadingSizePx + 'px);color:var(--gl-ths-prev-val,' + pVal + ')">Old Exchange · Chit Plan · Payment</b>'
+      + '<span class="gl-ths-step3-inp-sample">Wt <input readonly value="8.450 g"></span>'
+      + '<span class="gl-ths-step3-inp-sample">Paid ₹ <input readonly value="25,000"></span>'
+      + '</div></div>'
+      + '</div>'
+
+      /* Dedicated Billing & Estimation Step 3 Section (Old Gold · Return · Chit · Paid · Discount Dropdown Headings & Fields) */
+      + '<div id="glThsBillingStep3Sec" class="gl-ths-sec" style="border:1.5px solid #d4af37;background:linear-gradient(135deg,rgba(212,175,55,0.08),rgba(15,76,50,0.04))">'
+      + '<div class="gl-ths-sec-head"><h4 style="color:#8a5a19">🧾 Billing &amp; Estimation (Step 3) · Old Gold, Return, Chit, Paid &amp; Discount Dropdown Sizes</h4><span class="gl-ths-lbl">Billing / Quotation Step 3</span></div>'
+      + '<div class="gl-ths-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">'
+      + rangeFieldHtml('step3PillSizePx', 'Step 3 Buttons (Old ▾ / Return ▾ / Chit ▾ / Paid ▾ / Disc ▾)', 10, 18, 0.5, d.step3PillSizePx, 'px')
+      + rangeFieldHtml('step3HeadingSizePx', 'Dropdown Headings (Old Exchange / Return / Chit / Payment / Disc)', 10.5, 20, 0.5, d.step3HeadingSizePx, 'px')
+      + rangeFieldHtml('step3InputSizePx', 'Dropdown Field Labels & Values (Weight / Rate / Paid ₹ / Disc ₹)', 11, 19, 0.5, d.step3InputSizePx, 'px')
+      + '</div></div>'
 
       /* Section 1: Quick Theme Presets + Save My Custom Preset */
       + '<div class="gl-ths-sec"><div class="gl-ths-sec-head"><h4>1 · Quick Theme Presets (1-Click)</h4><span class="gl-ths-lbl">' + totalPresetCount + ' Presets' + (customPresets.length ? ' · ' + customPresets.length + ' Saved' : '') + '</span></div>'
@@ -1561,21 +1756,6 @@
       + '<div class="gl-ths-savebar gl-ths-ctrl">'
       + '<input id="glThsPresetNameInput" type="text" maxlength="28" placeholder="Name your current fonts &amp; colours (e.g. Showroom Gold)…" onkeydown="if(event.key===\'Enter\'){event.preventDefault();glAppearanceSaveCustomPreset();}">'
       + '<button type="button" class="primary" onclick="glAppearanceSaveCustomPreset()">+ Save Preset</button>'
-      + '</div></div>'
-
-      /* Compact Live Sample Preview Strip */
-      + '<div class="gl-ths-preview">'
-      + '<div class="gl-ths-pbar">'
-      + '<span style="font-family:' + escHtml(headStack) + ';font-size:var(--gl-ui-label-size,' + d.labelSizePx + 'px);font-weight:var(--gl-ui-label-weight,' + d.labelWeight + ');font-style:' + pLblStyle + ';font-variant:' + pLblVar + ';text-transform:var(--gl-ui-label-case,' + d.labelCase + ');letter-spacing:var(--gl-ui-label-spacing,' + d.labelSpacing + ');color:' + pLbl + '">Live Software Preview · Heading &amp; Body</span>'
-      + '<div style="display:inline-flex;gap:5px;align-items:center">'
-      + '<span style="padding:2px 7px;border-radius:999px;background:' + pSoft + ';border:1px solid ' + pBdr + ';color:' + pDan + ';font-size:10.5px;font-weight:700">Due Alert</span>'
-      + '<button type="button" style="min-height:26px!important;height:26px!important;padding:2px 9px!important;border-radius:' + Math.min(d.radiusPx, 10) + 'px!important;border:0!important;background:' + pAcc + '!important;color:' + pAccTxt + '!important;font-size:var(--gl-ui-btn-size,' + d.btnSizePx + 'px)!important;font-weight:600!important;font-family:' + escHtml(mainStack) + '!important">✓ Primary</button>'
-      + '</div></div>'
-      + '<div class="gl-ths-pgrid">'
-      + '<div class="gl-ths-pcard"><div style="font-size:var(--gl-ui-label-size,' + d.labelSizePx + 'px);font-weight:var(--gl-ui-label-weight,' + d.labelWeight + ');font-style:' + pLblStyle + ';font-variant:' + pLblVar + ';text-transform:var(--gl-ui-label-case,' + d.labelCase + ');letter-spacing:var(--gl-ui-label-spacing,' + d.labelSpacing + ');color:' + pLbl + '">22K Gold Rate</div><div style="font-family:' + escHtml(headStack) + ';font-size:var(--gl-ui-value-size,' + d.valueSizePx + 'px);font-weight:var(--gl-ui-value-weight,' + d.valueWeight + ');color:' + pVal + ';margin-top:1px;font-variant-numeric:' + (d.tabularNums ? 'tabular-nums' : 'normal') + '">₹ 11,550 / g</div></div>'
-      + '<div class="gl-ths-pcard"><div style="font-size:var(--gl-ui-label-size,' + d.labelSizePx + 'px);font-weight:var(--gl-ui-label-weight,' + d.labelWeight + ');font-style:' + pLblStyle + ';font-variant:' + pLblVar + ';text-transform:var(--gl-ui-label-case,' + d.labelCase + ');letter-spacing:var(--gl-ui-label-spacing,' + d.labelSpacing + ');color:' + pLbl + '">Net Payable</div><div style="font-size:var(--gl-ui-value-size,' + d.valueSizePx + 'px);font-weight:var(--gl-ui-value-weight,' + d.valueWeight + ');color:' + pPos + ';margin-top:1px;font-variant-numeric:' + (d.tabularNums ? 'tabular-nums' : 'normal') + '">₹ 3,73,208</div></div>'
-      + '<div class="gl-ths-pcard"><div style="font-size:var(--gl-ui-label-size,' + d.labelSizePx + 'px);font-weight:var(--gl-ui-label-weight,' + d.labelWeight + ');font-style:' + pLblStyle + ';font-variant:' + pLblVar + ';text-transform:var(--gl-ui-label-case,' + d.labelCase + ');letter-spacing:var(--gl-ui-label-spacing,' + d.labelSpacing + ');color:' + pLbl + '">Customer Input</div><input readonly value="Ananya · 98401" style="margin-top:2px;width:100%;box-sizing:border-box;min-height:26px!important;height:26px!important;padding:2px 6px!important;font-size:var(--gl-ui-body-size,' + d.bodySizePx + 'px)!important;font-weight:var(--gl-ui-body-weight,' + d.bodyWeight + ')!important;font-style:' + d.bodyStyle + '!important;color:' + pVal + '!important;background:' + pInp + '!important;border:1px solid ' + pBdr + '!important;border-radius:' + Math.min(d.radiusPx, 10) + 'px!important"></div>'
-      + '<div class="gl-ths-pcard" style="background:' + pSoft + '"><div style="font-size:var(--gl-ui-label-size,' + d.labelSizePx + 'px);font-weight:var(--gl-ui-label-weight,' + d.labelWeight + ');font-style:' + pLblStyle + ';font-variant:' + pLblVar + ';text-transform:var(--gl-ui-label-case,' + d.labelCase + ');letter-spacing:var(--gl-ui-label-spacing,' + d.labelSpacing + ');color:' + pLbl + '">Table Row Sample</div><div style="font-size:var(--gl-ui-body-size,' + d.bodySizePx + 'px);font-weight:var(--gl-ui-body-weight,' + d.bodyWeight + ');font-style:' + d.bodyStyle + ';color:' + pVal + ';margin-top:2px;line-height:' + d.lineHeight + ';font-variant-numeric:' + (d.tabularNums ? 'tabular-nums' : 'normal') + '">916 Ring · 8.450 g</div></div>'
       + '</div></div>'
 
       /* Section 2: Font Family & Style Options (12 Options, Side-by-Side) */
@@ -1595,8 +1775,8 @@
       + '<label class="gl-ths-f gl-ths-ctrl"><span class="gl-ths-lbl">Text Crispness</span><select onchange="glAppearanceUpdate(\'textCrisp\', this.value, true)">' + mkOpts([['antialiased', 'Smooth (Soft)'], ['crisp', 'Clear Subpixel'], ['sharp_edge', 'Sharp HD (+0.12)'], ['ultra_sharp', 'Ultra-Sharp (+0.22)'], ['laser_crisp', 'Max Laser (+0.32)']], d.textCrisp) + '</select></label>'
       + '</div></div>'
 
-      /* Section 3: Sizes, Zoom & UI Layout Style (10 Controls, Side-by-Side) */
-      + '<div class="gl-ths-sec"><div class="gl-ths-sec-head"><h4>3 · Text Sizes, Zoom &amp; UI Layout Style</h4><span class="gl-ths-lbl">Live Sliders + Shape</span></div>'
+      /* Section 3: Sizes, Zoom, Step 3 (Old/Return/Chit/Paid/Discount) & UI Layout Style */
+      + '<div class="gl-ths-sec"><div class="gl-ths-sec-head"><h4>3 · Text Sizes, Zoom, Step 3 &amp; UI Layout Style</h4><span class="gl-ths-lbl">Live Sliders + Step 3 Controls</span></div>'
       + '<div class="gl-ths-grid">'
       + rangeFieldHtml('uiZoomPct', 'Screen Zoom', 85, 125, 1, d.uiZoomPct, '%')
       + rangeFieldHtml('labelSizePx', 'Heading / Label', 9.5, 14.5, 0.5, d.labelSizePx, 'px')
@@ -1608,7 +1788,15 @@
       + '<label class="gl-ths-f gl-ths-ctrl"><span class="gl-ths-lbl">Layout Density</span><select onchange="glAppearanceUpdate(\'density\', this.value, true)">' + mkOpts([['compact', 'Ultra-Compact'], ['standard', 'Standard'], ['comfortable', 'Comfortable']], d.density) + '</select></label>'
       + '<label class="gl-ths-f gl-ths-ctrl"><span class="gl-ths-lbl">Card Shadow</span><select onchange="glAppearanceUpdate(\'shadowMode\', this.value, true)">' + mkOpts([['flat', 'Flat (No Shadow)'], ['soft', 'Soft Subtle'], ['elevated', 'Elevated Depth']], d.shadowMode) + '</select></label>'
       + '<label class="gl-ths-f gl-ths-ctrl"><span class="gl-ths-lbl">Table Row Stripe</span><select onchange="glAppearanceUpdate(\'tableZebra\', this.value===\'true\', true)">' + mkOpts([['false', 'Off (Clean)'], ['true', 'Subtle Zebra']], String(d.tableZebra)) + '</select></label>'
+      + '</div>'
+      + '<div class="gl-ths-step3-box">'
+      + '<div class="gl-ths-sec-head"><h4 style="color:#8a5a19">Billing / Step 3 · Old Gold, Return, Chit, Paid &amp; Discount (Quick Mirror)</h4><span class="gl-ths-lbl">Synced with Billing Section above</span></div>'
+      + '<div class="gl-ths-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">'
+      + rangeFieldHtml('step3PillSizePx', 'Step 3 Buttons (Old / Return / Chit / Paid / Disc)', 10, 18, 0.5, d.step3PillSizePx, 'px')
+      + rangeFieldHtml('step3HeadingSizePx', 'Dropdown Headings (Old / Return / Chit / Paid / Disc)', 10.5, 20, 0.5, d.step3HeadingSizePx, 'px')
+      + rangeFieldHtml('step3InputSizePx', 'Dropdown Inputs & Fields (Old / Paid / Disc)', 11, 19, 0.5, d.step3InputSizePx, 'px')
       + '</div></div>'
+      + '</div>'
 
       /* Section 4: 12 Universal Background & Entire Software Colour Pickers */
       + '<div class="gl-ths-sec"><div class="gl-ths-sec-head">'
@@ -1634,6 +1822,24 @@
       + '</section>';
   };
 
+  function rerenderStudioPreservingScroll() {
+    if (typeof render !== 'function') return;
+    const sy = typeof window !== 'undefined' ? (window.scrollY || window.pageYOffset || 0) : 0;
+    const appEl = typeof document !== 'undefined' ? document.getElementById('app') : null;
+    const appTop = appEl ? appEl.scrollTop : 0;
+    render();
+    if (typeof window !== 'undefined') window.scrollTo(0, sy);
+    const appElAfter = typeof document !== 'undefined' ? document.getElementById('app') : null;
+    if (appElAfter && appTop > 0) appElAfter.scrollTop = appTop;
+  }
+
+  window.glToggleThsStickyPreview = function () {
+    window.__glThsStickyPreview = window.__glThsStickyPreview === false ? true : false;
+    const box = document.getElementById('glThsLivePreviewBox');
+    if (box) box.classList.toggle('is-sticky', window.__glThsStickyPreview !== false);
+    rerenderStudioPreservingScroll();
+  };
+
   window.glAppearanceUpdate = function (key, val, rerenderPanel) {
     if (!requireStudioAccess()) return;
     const cur = sanitizeAppearance(_studioDraft || getAppearanceConfig());
@@ -1641,7 +1847,7 @@
     cur[key] = val;
     _studioDraft = sanitizeAppearance(cur);
     persistAppearanceConfig(_studioDraft, 'device');
-    if (rerenderPanel && typeof render === 'function') render();
+    if (rerenderPanel) rerenderStudioPreservingScroll();
   };
 
   window.glAppearanceSetNum = function (key, rawVal, min, max, inputEl, commit) {
@@ -1669,7 +1875,17 @@
     cur[key] = hex;
     _studioDraft = sanitizeAppearance(cur);
     persistAppearanceConfig(_studioDraft, 'device');
-    if (typeof render === 'function') render();
+    const pair = typeof document !== 'undefined' ? document.activeElement?.closest?.('.gl-ths-cpair') : null;
+    if (pair) {
+      const txt = pair.querySelector('input[type="text"]');
+      const col = pair.querySelector('input[type="color"]');
+      if (txt && document.activeElement !== txt) txt.value = hex.toUpperCase();
+      if (col && document.activeElement !== col) col.value = hex;
+      const customChk = document.querySelector('.gl-ths-wrap input[type="checkbox"][onchange*="customColors"]');
+      if (customChk) customChk.checked = true;
+    } else {
+      rerenderStudioPreservingScroll();
+    }
   };
 
   window.glAppearanceApplyPreset = function (presetId) {
@@ -1757,30 +1973,31 @@
     if (!requireStudioAccess()) return;
     closeScopeModal();
     const dev = getDeviceInfo();
-    const admin = isAdminUser();
+    const isAppPlat = dev.platform === 'app';
+    const platName = isAppPlat ? 'Mobile / Android APK' : 'Desktop';
+    const admin = canManageShopAppearance();
     const userLbl = getUserDisplay();
     const bd = document.createElement('div');
     bd.id = 'glAppearanceScopeModal';
     bd.className = 'retail-modal-backdrop';
     bd.style.cssText = 'position:fixed;inset:0;z-index:2147482600;display:grid;place-items:center;padding:14px;background:rgba(10,20,16,.56);backdrop-filter:blur(3px)';
     bd.onclick = (e) => { if (e.target === bd) closeScopeModal(); };
-    bd.innerHTML = '<div class="retail-modal" role="dialog" aria-modal="true" aria-label="Save Theme Scope" style="width:min(440px,100%);border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35)">'
-      + '<div class="retail-modal-head" style="display:flex;align-items:center;justify-content:space-between;padding:12px 15px"><div><h2 style="margin:0;font-size:15px">💾 Save Fonts, Sizes &amp; Theme</h2><p style="margin:2px 0 0;font-size:11.5px;opacity:.9">Choose who &amp; which device should receive these settings</p></div><button type="button" onclick="document.getElementById(\'glAppearanceScopeModal\')?.remove()" style="min-height:28px;height:28px;width:28px;padding:0;border-radius:8px;cursor:pointer">✕</button></div>'
+    bd.innerHTML = '<div class="retail-modal" role="dialog" aria-modal="true" aria-label="Save Theme Scope" style="width:min(450px,100%);border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35)">'
+      + '<div class="retail-modal-head" style="display:flex;align-items:center;justify-content:space-between;padding:12px 15px"><div><h2 style="margin:0;font-size:15px">💾 Save ' + platName + ' Fonts &amp; Sizes</h2><p style="margin:2px 0 0;font-size:11.5px;opacity:.9">Strictly isolated to ' + platName + ' — never alters ' + (isAppPlat ? 'Desktop' : 'Mobile / APK') + '!</p></div><button type="button" onclick="document.getElementById(\'glAppearanceScopeModal\')?.remove()" style="min-height:28px;height:28px;width:28px;padding:0;border-radius:8px;cursor:pointer">✕</button></div>'
       + '<div style="padding:13px 15px;display:grid;gap:8px">'
-      + '<button type="button" onclick="glAppearanceSaveWithScope(\'device\')" style="display:grid;gap:2px;text-align:left;padding:10px 12px;border-radius:10px;cursor:pointer">'
-      + '<b style="font-size:13px">' + dev.icon + ' ' + escHtml(dev.label) + ' Only (Recommended for Personal Device)</b>'
-      + '<small style="font-size:11px;opacity:.8">Saves ONLY on this current desktop / phone / mobile app for ' + escHtml(userLbl) + '. Other users &amp; other devices stay untouched.</small>'
+      + '<button type="button" class="primary" onclick="glAppearanceSaveWithScope(\'device\')" style="display:grid;gap:2px;text-align:left;padding:10px 12px;border-radius:10px;cursor:pointer">'
+      + '<b style="font-size:13px">' + dev.icon + ' ' + escHtml(dev.label) + ' Only (Recommended)</b>'
+      + '<small style="font-size:11px;opacity:.9">Saves ONLY on this specific ' + platName + ' screen. Other mobiles &amp; other desktops stay 100% untouched.</small>'
       + '</button>'
       + '<button type="button" onclick="glAppearanceSaveWithScope(\'user\')" style="display:grid;gap:2px;text-align:left;padding:10px 12px;border-radius:10px;cursor:pointer">'
-      + '<b style="font-size:13px">👤 Only My User Account (' + escHtml(userLbl) + ')</b>'
-      + '<small style="font-size:11px;opacity:.8">Saves to your personal login across your devices. No other staff member\'s theme is changed.</small>'
+      + '<b style="font-size:13px">👤 My ' + platName + ' Login (' + escHtml(userLbl) + ')</b>'
+      + '<small style="font-size:11px;opacity:.8">Saves to your account for ' + platName + ' only (' + (isAppPlat ? 'Desktop' : 'Mobile / APK') + ' stays separate).</small>'
       + '</button>'
       + (admin
         ? '<div style="border-top:1px dashed var(--line,#d8cfbe);margin:2px 0"></div>'
-          + '<label style="display:inline-flex;align-items:center;gap:7px;font-size:11.5px;font-weight:600;padding:2px 2px"><input id="glThsForceAllChk" type="checkbox" checked> <span>Apply immediately to ALL users &amp; devices (they can still customize their own device later)</span></label>'
-          + '<button type="button" class="primary" onclick="glAppearanceSaveWithScope(\'shop\')" style="display:grid;gap:2px;text-align:left;padding:10px 12px;border-radius:10px;cursor:pointer">'
-          + '<b style="font-size:13px">🏢 Entire Shop (All Users, Counters &amp; Apps)</b>'
-          + '<small style="font-size:11px;opacity:.92">Admin option: Updates the showroom-wide default font, size &amp; colour theme for everyone.</small>'
+          + '<button type="button" onclick="glAppearanceSaveWithScope(\'shop\')" style="display:grid;gap:2px;text-align:left;padding:10px 12px;border-radius:10px;cursor:pointer">'
+          + '<b style="font-size:13px">' + dev.icon + ' Shop ' + platName + ' Default (Admin)</b>'
+          + '<small style="font-size:11px;opacity:.85">Sets default ONLY for uncustomized ' + platName + ' devices in this shop. Never alters ' + (isAppPlat ? 'Desktop' : 'Mobile / APK') + ' or personally customized devices.</small>'
           + '</button>'
         : '')
       + '</div></div>';
@@ -1791,21 +2008,23 @@
     if (!requireStudioAccess()) return;
     const forceAll = document.getElementById('glThsForceAllChk')?.checked !== false;
     closeScopeModal();
+    const dev = getDeviceInfo();
+    const isAppPlat = dev.platform === 'app';
+    const platName = isAppPlat ? 'Mobile / APK' : 'Desktop';
     const cur = sanitizeAppearance(_studioDraft || getAppearanceConfig());
     cur.enabled = true;
-    const effScope = (scope === 'shop' && !isAdminUser()) ? 'user' : (scope || 'device');
+    const effScope = (scope === 'shop' && !canManageShopAppearance()) ? 'device' : (scope || 'device');
     _studioDraft = persistAppearanceConfig(cur, effScope, { forceAll });
-    const dev = getDeviceInfo();
     const labelMap = {
-      device: dev.label + ' only (personal)',
-      user: 'your user account (' + getUserDisplay() + ') only',
-      shop: forceAll ? 'Entire Shop (all users & devices)' : 'Entire Shop default (new/uncustomized users)'
+      device: dev.label + ' only (' + (isAppPlat ? 'Desktop untouched' : 'Mobile/APK untouched') + ')',
+      user: 'your ' + platName + ' account (' + getUserDisplay() + ') only',
+      shop: 'Shop ' + platName + ' Default (' + (isAppPlat ? 'Desktop untouched' : 'Mobile/APK untouched') + ')'
     };
     if (effScope === 'shop' && typeof window.glRecordActivity === 'function') {
-      try { window.glRecordActivity('Shop Appearance Updated', 'Scope: ' + labelMap[effScope] + ' · Font: ' + cur.fontId + ' · Zoom: ' + cur.uiZoomPct + '%'); } catch (_) {}
+      try { window.glRecordActivity('Shop ' + platName + ' Appearance Updated', 'Scope: ' + labelMap[effScope] + ' · Font: ' + cur.fontId + ' · Zoom: ' + cur.uiZoomPct + '%'); } catch (_) {}
     }
-    if (typeof say === 'function') say('✓ Saved Fonts, Sizes & Colours for ' + (labelMap[effScope] || dev.label) + '!');
-    if (typeof render === 'function') render();
+    if (typeof say === 'function') say('✓ Saved Fonts & Sizes for ' + (labelMap[effScope] || dev.label) + '!');
+    rerenderStudioPreservingScroll();
   };
 
   window.glOpenAppearanceResetModal = function () {

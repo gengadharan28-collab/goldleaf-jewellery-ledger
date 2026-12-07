@@ -2699,7 +2699,8 @@ function rcOpenQuickSlipModalForQuote(q, isLiveDraft=false){
     : '<div style="padding:12px;font-weight:700">ESTIMATION · ' + esc(m.reference || '') + ' · ' + esc(rateMoney(q.amount)) + '</div>';
 
   const bd = cfg.billDesign || {};
-  const sc = Math.max(75, Math.min(125, Number(bd.fontScale) || 100)) / 100;
+  // Locked Option A Modal View ALWAYS stays 100% native Citizen size (never shrunk by A4 fontScale)
+  const sc = 1;
   const dk = Math.max(1, Math.min(15, Math.round(Number(bd.printDarkness ?? 10) || 10)));
   const strokePx = dk <= 7 ? '0px' : (dk <= 10 ? ((dk - 7) * 0.055).toFixed(2) + 'px' : (0.16 + (dk - 10) * 0.08).toFixed(2) + 'px');
   const modalW = chosenTpl === 'thermal-estimate-58' ? 'min(300px, 95vw)' : 'min(378px, 95vw)';

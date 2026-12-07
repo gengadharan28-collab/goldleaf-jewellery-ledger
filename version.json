@@ -1,13 +1,14 @@
 {
-  "version": "2.38.90",
-  "build": "goldleaf-shell-v2641",
+  "version": "2.38.91",
+  "build": "goldleaf-shell-v2642",
   "releasedAt": "2026-12-07",
   "apkVersionCode": 8,
   "apkVersion": "2.38.44",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
-  "title": "Tag Scanner & Load Bar, Full Lot-to-Tag Auto-Fill, Tag Edit Sync, Diamond Ring Workflow & Photo-to-Format Designer (Bills + Barcode Labels)",
+  "title": "Locked 80mm Option A Parity (Modal + POS Designer + Print), Independent Desktop vs Mobile/APK Fonts + Sticky Preview & Step 3 Sizes, JewelGrow-Style Head Office Dashboard & Full-Page Purchase/PDF",
   "highlights": [
+    "Locked 80mm Option A Estimation Parity + Independent Desktop vs Mobile/APK Fonts (Sticky Live Preview & Step 3 Sliders) + JewelGrow-Style Head Office All-Branch Dashboard + Full-Page Purchase & PDF Guide: Locked the confirmed 80mm Option A Estimation format 1:1 across Eye Icon Modal View, POS Bill Designer (80mm POS) & Direct Thermal Print while isolating LD0801 Tag Label printers from receipt routing; separated Desktop vs Mobile/APK font & size settings per device with a pinned Sticky Live Preview and dedicated Step 3 (Old, Return, Chit, Paid & Discount) size sliders; built a 4-tab Head Office All-Branch Dashboard (Overview, Branches, Business Matrix & Analytics); and fixed full-page Purchase Entry scrolling and uncropped Step-by-Step PDF Manual pages.",
     "Tag Entry Scanner & Load Button + Full Lot-to-Tag Auto-Load + Tag Edit Persistence + Sample Diamond Ring Workflow + Photo-to-Format Auto-Match (Bills & Barcode Labels): Restored embedded QR/Barcode Scanner icon and ＋ Load Tag button in Estimation Tag Entry, auto-loaded all Ornament/Group/Product/Purity/Rate/Stone/MC/Wastage fields when clicking any Lot, fixed partial/stock tag edits (e.g. GL-0003) reverting on save, added end-to-end Diamond Ring Purchase -> Lot -> Tag -> Sample Quotation, and added Upload Existing Bill Photo & Upload Existing Barcode/Tag Photo in Format Designer with smart layout auto-detection and Side-by-Side / Ghost Trace Overlay live preview.",
     "100% Exact Test 1 Row == Print Selected QR (2 / 4 / N) Alignment & Batching: Unified Stock & Tagging Print Selected QR, Single Print, Save & Print Tag, and Format Designer Test 1 Row into glDispatchTagPrintItems across all 4 channels (Bluetooth, USB, LAN, Wi-Fi), locked template font-slot scaling for Silver/non-HUID tags, stabilized multi-column head crop centering, and preserved exact selection order for automatic 2/4/N-tag multi-row batching.",
     "Super Admin Print & Label Format Designer Gate + Permanent Format Persistence + Compact Settings Rail & Defaults Hub: Added Super Admin module switch for Print & Label Format Designer while keeping saved Tag/Bill formats 100% permanently active even after access is turned off, isolated Format Designer from global Fonts/Sizes/Colours, compacted the Settings left rail with 1-click collapse, added true A4/A5/POS live preview with draggable Logo & Full Header Banner upload, and added Settings -> Defaults (GST, Billing & Entry).",

@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.90';
-  const CURRENT_BUILD = 'goldleaf-shell-v2641';
+  const CURRENT_VERSION = '2.38.91';
+  const CURRENT_BUILD = 'goldleaf-shell-v2642';
   const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.90',
+      version: '2.38.91',
       date: '07 Dec 2026',
       tag: 'Current',
+      category: 'Locked 80mm Option A Parity, Separate Desktop vs Mobile/APK Fonts (Sticky Preview + Step 3), Head Office Dashboard & Full Purchase/PDF',
+      title: '1:1 Locked 80mm Option A Across Modal + POS Designer + Print, Independent Desktop vs Mobile/APK Fonts with Sticky Preview & Step 3 Sliders, Head Office All-Branch Dashboard & Full-Page Purchase/PDF',
+      notes: [
+        'Locked the confirmed Option A 80mm Quotation format 1:1 across Eye Icon Modal View, POS Bill Designer (80mm POS) and Direct Thermal Print (immune to A4/A5 CSS & Photo Match), and isolated Bluetooth Tag Label printers (e.g. LD0801 / Seznik) strictly to Tag Labels.',
+        'Separated Desktop vs Mobile / Android APK font & size settings per device (available to all downloaded APK users for their own screen), pinned the Live Software Preview sticky at the top while scrolling, and added dedicated Step 3 (Old Gold, Return, Chit, Paid & Discount) button & field size sliders.',
+        'Built a comprehensive Head Office · All Branches Dashboard (Overview, Branches Scorecard, Received Amount Payment Matrix & Analytics) and fixed full-page Purchase Entry scrolling + uncropped A4 Step-by-Step PDF Manual screenshots.'
+      ]
+    },
+    {
+      version: '2.38.90',
+      date: '07 Dec 2026',
+      tag: 'Previous',
       category: 'Step-by-Step Illustrated Tamil + English PDF Guide, 4-Card Product/Model/Cost-Structure Bar & Sample Slabs',
       title: 'Added Illustrated Step-by-Step PDF User Manual (Product, Model, Code, Cost Structure, Settings & Purchase) + 4-Card Workflow Bar',
       notes: [

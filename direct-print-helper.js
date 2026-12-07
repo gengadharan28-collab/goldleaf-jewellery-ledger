@@ -231,11 +231,15 @@
     const widthMm = explicit58 ? 58 : (explicit80 ? 80 : (cfg?.thermalSize === '2inch' ? 58 : 80));
     const defaultPrinter = isRenuga ? 'CITIZEN CT-D150' : '';
     let printerName = String(cfg?.thermalPrinterName || defaultPrinter || '').trim() || (isRenuga ? 'CITIZEN CT-D150' : '');
-    // Respect Admin's per-printer Online Toggle & Document Assignment (printerRoutes)
+    // Respect Admin's per-printer Online Toggle & Document Assignment (printerRoutes) — NEVER route 80mm receipts to a Tag/A4 printer!
     const routes = cfg?.printerRoutes;
     if (routes && typeof routes === 'object') {
       const docCat = resolveDocCategory(model, template);
-      const assigned = Object.entries(routes).find(([, r]) => r && r.enabled && Array.isArray(r.docs) && r.docs.includes(docCat));
+      const assigned = Object.entries(routes).find(([pName, r]) =>
+        r && r.enabled && r.size !== 'Tag' && r.size !== 'A4' &&
+        !/seznik|ld08|detong|niimbot|phomemo/i.test(String(pName || '')) &&
+        Array.isArray(r.docs) && r.docs.includes(docCat)
+      );
       if (assigned && assigned[0]) printerName = assigned[0];
     }
     const driverProfile = cfg?.thermalDriverProfile || (isRenuga ? 'citizen-ctd150' : 'auto');
@@ -289,7 +293,8 @@
     const effTemplate = sharpEstimate ? (is58 ? 'thermal-estimate-58' : 'thermal-estimate-80') : template;
     const cfg = sharpEstimate ? Object.assign({}, rawCfg, { estimateTemplate: effTemplate }) : rawCfg;
     const billDark = Math.max(1, Math.min(15, Math.round(Number(cfg?.billDesign?.printDarkness ?? 10) || 10)));
-    const fontScale = Math.max(75, Math.min(125, Number(cfg?.billDesign?.fontScale) || 100)) / 100;
+    // Locked Option A Estimation ALWAYS renders at 100% native Citizen CT-D150 sizes (348px -> 544 dots, zero shrinking!)
+    const fontScale = sharpEstimate ? 1 : (Math.max(75, Math.min(125, Number(cfg?.billDesign?.fontScale) || 100)) / 100);
     const thermalStrokePx = billDark <= 6 ? '0px' : (billDark <= 10 ? (0.06 + (billDark - 6) * 0.025).toFixed(2) + 'px' : (0.16 + (billDark - 10) * 0.065).toFixed(2) + 'px');
     const thermalExtraWt = billDark >= 13 ? 'font-weight:600!important;' : '';
     // Exact native 203-DPI print-head dot width: 544 dots (68mm on 80mm roll) / 368 dots (46mm on 58mm roll).
@@ -307,7 +312,7 @@
       + 'html{margin:0!important;padding:0!important;width:' + cssW + 'px!important;background:#fff!important;-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;}'
       + 'body{margin:0!important;padding:0!important;width:' + cssW + 'px!important;box-sizing:border-box!important;background:#fff!important;color:#000!important;overflow:hidden!important;-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;}'
       + PDF_DOCUMENT_CSS
-      + (typeof window.glBuildBillFormatCssString === 'function' ? window.glBuildBillFormatCssString(cfg?.billDesign || {}) : '')
+      + (!sharpEstimate && typeof window.glBuildBillFormatCssString === 'function' ? window.glBuildBillFormatCssString(cfg?.billDesign || {}) : '')
       + '.gl-pdf-thermal,.pdf-thermal-ticket,.pdf-thermal-estimate-grid-80,.pdf-thermal-estimate-80,.pdf-thermal-estimate-58,.pdf-thermal-80,.pdf-thermal-58{display:block!important;position:relative!important;margin:0!important;width:' + cssW + 'px!important;max-width:' + cssW + 'px!important;height:auto!important;padding:0!important;border:' + (sharpEstimate ? '0' : '1.5px solid #000') + '!important;box-sizing:border-box!important;box-shadow:none!important;background:#fff!important;color:#000!important;overflow:hidden!important;}'
       + '.gl-pdf,.gl-pdf *{color:#000!important;-webkit-text-fill-color:#000!important;-webkit-text-stroke:' + thermalStrokePx + ' #000!important;' + thermalExtraWt + 'text-shadow:none!important;text-rendering:geometricPrecision!important}'
       + '.thermal-row,.thermal-item-main{gap:4px!important;align-items:baseline!important}'
@@ -3685,8 +3690,16 @@
     const jobSizeKey = (opts.widthMm === 58 || /58/.test(tplStr)) ? '58mm' : '80mm';
     const sizeRoute = devPref?.sizeRoutes?.[jobSizeKey] || cfg?.printerSizeRoutes?.[jobSizeKey]
       || devPref?.sizeRoutes?.[jobSizeKey === '80mm' ? '58mm' : '80mm'] || cfg?.printerSizeRoutes?.[jobSizeKey === '80mm' ? '58mm' : '80mm'] || null;
-    const activeChannel = sizeRoute?.channel || devPref?.channel || 'auto';
-    const targetPrinter = sizeRoute?.printerName || devPref?.printerName || opts.printerName;
+    // Strict guard: never route an 80mm/58mm receipt or Option A Estimation to a Tag Label printer (e.g. LD0801 / Seznik) or A4 printer!
+    const tagPrinterName = devPref?.sizeRoutes?.['Tag']?.printerName || cfg?.printerSizeRoutes?.['Tag']?.printerName || '';
+    const a4PrinterName = devPref?.sizeRoutes?.['A4']?.printerName || cfg?.printerSizeRoutes?.['A4']?.printerName || '';
+    const isNonReceiptDevPref = !sizeRoute && devPref?.printerName && (
+      devPref.printerName === tagPrinterName
+      || devPref.printerName === a4PrinterName
+      || /tag|label|barcode|seznik|ld08|detong|tsc|zebra/i.test(String(devPref.printerName))
+    );
+    const activeChannel = sizeRoute?.channel || (isNonReceiptDevPref ? 'auto' : (devPref?.channel || 'auto'));
+    const targetPrinter = sizeRoute?.printerName || (isNonReceiptDevPref ? '' : devPref?.printerName) || opts.printerName;
     if (!explicitTplWidth && !devPref?.widthMm && sizeRoute) {
       if (devPref?.sizeRoutes?.['58mm']?.printerName === targetPrinter && !devPref?.sizeRoutes?.['80mm']) opts.widthMm = 58;
       else if (devPref?.sizeRoutes?.['80mm']?.printerName === targetPrinter) opts.widthMm = 80;
