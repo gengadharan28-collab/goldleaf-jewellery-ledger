@@ -429,10 +429,40 @@ function v2MergeCloudLedgers(remote,local,preferLocal=true){
   merged.pdfSettings=Object.assign({},remotePdf);
   for(const mode of ['retail','wholesale']){
     const remoteMode=remotePdf[mode],localMode=localPdf[mode];
-    if(!remoteMode&&localMode)merged.pdfSettings[mode]=localMode;
+    if(!remoteMode&&localMode)merged.pdfSettings[mode]=Object.assign({},localMode);
     else if(remoteMode&&localMode){
       const remoteTime=Date.parse(remoteMode.updatedAt||'')||0,localTime=Date.parse(localMode.updatedAt||'')||0;
-      if(localTime>remoteTime||(preferLocal&&localTime===remoteTime))merged.pdfSettings[mode]=localMode;
+      const base=(localTime>remoteTime||(preferLocal&&localTime===remoteTime))?Object.assign({},remoteMode,localMode):Object.assign({},localMode,remoteMode);
+      if(mode==='retail'){
+        const rShop=remoteMode.uiThemeShopDefault,lShop=localMode.uiThemeShopDefault;
+        if(rShop||lShop){
+          const rTs=Number(rShop?.shopBroadcastAt||rShop?.savedAt||0),lTs=Number(lShop?.shopBroadcastAt||lShop?.savedAt||0);
+          base.uiThemeShopDefault=(lTs>rTs||(preferLocal&&lTs===rTs&&lShop))?lShop:(rShop||lShop);
+        }
+        if(remoteMode.uiThemeByUser||localMode.uiThemeByUser){
+          const byU={};
+          for(const uid of new Set([...Object.keys(remoteMode.uiThemeByUser||{}),...Object.keys(localMode.uiThemeByUser||{})])){
+            const ru=remoteMode.uiThemeByUser?.[uid],lu=localMode.uiThemeByUser?.[uid];
+            byU[uid]=(Number(lu?.savedAt||0)>=Number(ru?.savedAt||0))?(lu||ru):(ru||lu);
+          }
+          base.uiThemeByUser=byU;
+        }
+        if(Array.isArray(remoteMode.uiThemeCustomPresets)||Array.isArray(localMode.uiThemeCustomPresets)){
+          const pm=new Map();
+          for(const p of [...(remoteMode.uiThemeCustomPresets||[]),...(localMode.uiThemeCustomPresets||[])]){if(p&&p.id)pm.set(p.id,p);}
+          base.uiThemeCustomPresets=[...pm.values()].slice(0,24);
+        }
+        if(remoteMode.uiThemeCustomPresetsByUser||localMode.uiThemeCustomPresetsByUser){
+          const pbu={};
+          for(const uid of new Set([...Object.keys(remoteMode.uiThemeCustomPresetsByUser||{}),...Object.keys(localMode.uiThemeCustomPresetsByUser||{})])){
+            const pm=new Map();
+            for(const p of [...(remoteMode.uiThemeCustomPresetsByUser?.[uid]||[]),...(localMode.uiThemeCustomPresetsByUser?.[uid]||[])]){if(p&&p.id)pm.set(p.id,p);}
+            pbu[uid]=[...pm.values()].slice(0,24);
+          }
+          base.uiThemeCustomPresetsByUser=pbu;
+        }
+      }
+      merged.pdfSettings[mode]=base;
     }
   }
   const ratesA=merged.rates||{},ratesB=current.rates||{};merged.rates=Date.parse(ratesB.updatedAt||'')>Date.parse(ratesA.updatedAt||'')?Object.assign({},ratesA,ratesB):Object.assign({},ratesB,ratesA);
@@ -521,11 +551,23 @@ window.setupGoldleafRealtimeSync = function(){
           window.pullCloud();
         }
       })
+      .on('broadcast', { event: 'theme_or_access_updated' }, () => {
+        if(goldleafContext?.shop_id === shopId){
+          window.v2CheckCloudForChanges(true);
+        }
+      })
       .subscribe();
   } catch(e){ window.goldleafRealtimeActive = false; window.goldleafRealtimeShopId = ''; }
 };
+window.glNotifyShopRealtime = function(){
+  try {
+    if (window._glRealtimeChannel && typeof window._glRealtimeChannel.send === 'function') {
+      window._glRealtimeChannel.send({ type: 'broadcast', event: 'theme_or_access_updated', payload: { at: Date.now() } });
+    }
+  } catch(_){}
+};
 window.settingsView=(function(previous){return function(){const html=previous(),end=html.indexOf('</header>');if(end<0)return html;const status=session?'Signed in · '+esc(session.user.email):'Not signed in · data stays on this device';const syncPanel='<section class="panel v2-cloud-guide"><h2>Always sync and merge phone and laptop</h2><p><b>'+status+'</b></p><ol><li>Sign in to the same Goldleaf cloud account with the same email on both devices.</li><li>Phone and laptop records merge automatically on save; the other device refreshes while the app is open.</li><li>Updates are sent immediately when saved. The other active device checks about every 10 seconds; reopen the app to sync when a device was closed.</li></ol><p class="hint">Sync and merge combines records from this device and the cloud. Existing cloud records are kept; no device copy is used to replace the other.</p>'+(session?'':'<button class="primary" type="button" onclick="document.getElementById(\'auth\')?.classList.remove(\'hidden\')">Sign in to cloud</button>')+'</section>';return html.slice(0,end+9)+syncPanel+html.slice(end+9)}})(window.settingsView);
-window.addEventListener('online',()=>{if(session)v2CheckCloudForChanges()});window.addEventListener('focus',()=>{if(session)v2CheckCloudForChanges()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&session)v2CheckCloudForChanges()});
+window.addEventListener('online',()=>{if(session)window.v2CheckCloudForChanges(true)});window.addEventListener('focus',()=>{if(session)window.v2CheckCloudForChanges(true)});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&session)window.v2CheckCloudForChanges(true)});
 window.setInterval(()=>window.v2CheckCloudForChanges(),10000);
 
 const v2Style=document.createElement('style');v2Style.textContent=`
@@ -721,8 +763,11 @@ window.saveRateBook=async function(event){
     else say(live?'✓ Manual shop rate override saved & synced to cloud.':'✓ Shop manual rates saved & synced to cloud.');
     return;
   }
-  const {error}=await client.rpc('goldleaf_admin_set_shared_rates',{p_rates:rates});if(error)return say('Could not update shared rates: '+error.message);
-  db.sharedRates=Object.assign({},rates);db.rates=rates;db.rateHistory.unshift({id:crypto.randomUUID(),date:rates.entryDate,time:istDateTime(new Date()).time,slot:rates.entrySlot,createdAt:rates.updatedAt,rates:Object.assign({},rates)});db.rateHistory=db.rateHistory.slice(0,100);localStorage.setItem(dbkey,JSON.stringify(db));try{localStorage.setItem('goldleaf-cached-public-rates',JSON.stringify(rates));}catch{}await pushCloud();render();say('Shared rates (including Cash Rate) updated for all enabled shops.');
+  let existingMeta=db.sharedRates&&db.sharedRates._shopModulePrefs?{_shopModulePrefs:db.sharedRates._shopModulePrefs}:{};
+  try{if(!existingMeta._shopModulePrefs){const curSr=await client.rpc('goldleaf_get_shared_rates');if(curSr?.data?._shopModulePrefs)existingMeta={_shopModulePrefs:curSr.data._shopModulePrefs};}}catch{}
+  const fullShared=Object.assign({},existingMeta,rates);
+  const {error}=await client.rpc('goldleaf_admin_set_shared_rates',{p_rates:fullShared});if(error)return say('Could not update shared rates: '+error.message);
+  db.sharedRates=Object.assign({},fullShared);db.rates=rates;db.rateHistory.unshift({id:crypto.randomUUID(),date:rates.entryDate,time:istDateTime(new Date()).time,slot:rates.entrySlot,createdAt:rates.updatedAt,rates:Object.assign({},rates)});db.rateHistory=db.rateHistory.slice(0,100);localStorage.setItem(dbkey,JSON.stringify(db));try{localStorage.setItem('goldleaf-cached-public-rates',JSON.stringify(fullShared));}catch{}await pushCloud();render();say('Shared rates (including Cash Rate) updated for all enabled shops.');
 };
 const glPrevFocusedEdit=window.v2HasFocusedEdit;
 window.v2HasFocusedEdit=function(){

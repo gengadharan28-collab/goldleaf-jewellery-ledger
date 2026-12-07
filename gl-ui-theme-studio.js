@@ -9,6 +9,7 @@
   const STORAGE_GLOBAL_KEY = 'goldleaf_ui_theme_studio_v1';
   const STORAGE_DEVICE_PREFIX = 'goldleaf_ui_theme_device_v2';
   const CUSTOM_PRESETS_KEY = 'goldleaf_ui_theme_custom_presets_v2';
+  const LOGIN_THEME_CACHE_KEY = 'goldleaf_ui_theme_login_cache_v2';
 
   function getShopId() {
     try {
@@ -47,24 +48,43 @@
     try {
       const ctx = (typeof goldleafContext !== 'undefined' && goldleafContext) || window.goldleafContext || null;
       if (ctx) {
-        if (ctx.is_super_admin) return true;
+        if (ctx.is_super_admin === true) return true;
+        if (window.glLoginRole === 'staff') return false;
         const r = String(ctx.role || '').toLowerCase();
         if (r === 'owner' || r === 'admin' || r === 'shop_admin') return true;
-        if (r === 'user' || r === 'staff') {
-          // Check if explicitly assigned an Admin role in retail-user docs
-          const email = String((typeof session !== 'undefined' && session?.user?.email) || '').toLowerCase();
-          if (email && typeof db !== 'undefined' && Array.isArray(db?.retailDocuments)) {
-            const uDoc = db.retailDocuments.find(x => x && x.kind === 'retail-user' && String(x.email || '').toLowerCase() === email);
-            if (uDoc && /admin/i.test(String(uDoc.role || ''))) return true;
-          }
-          return false;
+        // Staff / team member login: allow ONLY if explicitly assigned an Admin role in retail-user / Login Users docs
+        const email = String((typeof session !== 'undefined' && session?.user?.email) || window.session?.user?.email || '').trim().toLowerCase();
+        if (email && typeof db !== 'undefined' && Array.isArray(db?.retailDocuments)) {
+          const uDoc = db.retailDocuments.find(x => x && (
+            (x.kind === 'retail-user' && String(x.email || '').trim().toLowerCase() === email) ||
+            ((x.kind === 'retail-master-item' || x.type === 'retail-master-item') && x.masterCat === 'Login Users' && String(x.code || '').trim().toLowerCase() === email)
+          ));
+          if (uDoc && /admin|owner/i.test(String(uDoc.role || uDoc.subGroup || uDoc.description || ''))) return true;
         }
+        return false;
       }
-      if (localStorage.getItem('goldleaf_demo_active') === '1') return true;
-      if (typeof session === 'undefined' || !session) return true;
+      if (localStorage.getItem('goldleaf_demo_active') === '1') {
+        return window.glLoginRole !== 'staff';
+      }
     } catch (_) {}
-    return true;
+    return false;
   }
+
+  // Separate Super Admin module gate + Admin-only role check:
+  // Works ONLY when Super Admin enables 'theme_studio' (Fonts, Sizes & Colours) for the shop AND current user is Admin!
+  function canAccessAppearanceStudio() {
+    try {
+      const modAllowed = typeof window.glShopHasFeature === 'function'
+        ? window.glShopHasFeature('theme_studio') === true
+        : false;
+      if (!modAllowed) return false;
+      return isAdminUser() === true;
+    } catch (_) {
+      return false;
+    }
+  }
+  window.glCanAccessAppearanceStudio = canAccessAppearanceStudio;
+  window.glIsAppearanceAdminUser = isAdminUser;
 
   const FONT_OPTIONS = [
     { id: 'inter', group: 'Modern Sans', label: 'Inter / Segoe UI (Default)', stack: 'Inter, "Segoe UI", Arial, sans-serif' },
@@ -461,32 +481,52 @@
     };
   }
 
+  function writeLoginThemeCache(cfg, meta = {}) {
+    try {
+      const clean = sanitizeAppearance(cfg);
+      localStorage.setItem(LOGIN_THEME_CACHE_KEY, JSON.stringify({
+        config: clean,
+        savedAt: Number(meta.savedAt) || Date.now(),
+        broadcastId: String(meta.broadcastId || '')
+      }));
+    } catch (_) {}
+  }
+
   function readAppearanceResolution() {
     const uid = getUserId();
+    const hasSession = !!((typeof session !== 'undefined' && session?.user) || window.session?.user || localStorage.getItem('goldleaf_demo_active') === '1');
     let deviceEntry = null;
     let userEntry = null;
     let shopEntry = null;
 
-    try {
-      const rawDev = JSON.parse(localStorage.getItem(deviceStorageKey()) || 'null');
-      if (rawDev && typeof rawDev === 'object') {
-        deviceEntry = rawDev.config ? rawDev : { config: rawDev, savedAt: Number(rawDev.savedAt) || 1, scope: 'device' };
-      }
-    } catch (_) {}
+    if (hasSession) {
+      try {
+        const rawDev = JSON.parse(localStorage.getItem(deviceStorageKey()) || 'null');
+        if (rawDev && typeof rawDev === 'object') {
+          deviceEntry = rawDev.config ? rawDev : { config: rawDev, savedAt: Number(rawDev.savedAt) || 1, scope: 'device' };
+        }
+      } catch (_) {}
 
-    try {
-      const retail = typeof db !== 'undefined' ? db?.pdfSettings?.retail : null;
-      if (retail) {
-        const uRaw = retail.uiThemeByUser && retail.uiThemeByUser[uid];
-        if (uRaw && typeof uRaw === 'object') {
-          userEntry = uRaw.config ? uRaw : { config: uRaw, savedAt: Number(uRaw.savedAt) || 1, scope: 'user' };
+      try {
+        const retail = typeof db !== 'undefined' ? db?.pdfSettings?.retail : null;
+        if (retail) {
+          const uRaw = retail.uiThemeByUser && retail.uiThemeByUser[uid];
+          if (uRaw && typeof uRaw === 'object') {
+            userEntry = uRaw.config ? uRaw : { config: uRaw, savedAt: Number(uRaw.savedAt) || 1, scope: 'user' };
+          }
+          const sRaw = retail.uiThemeShopDefault || retail.uiThemeStudio;
+          if (sRaw && typeof sRaw === 'object') {
+            shopEntry = sRaw.config ? sRaw : {
+              config: sRaw,
+              savedAt: Number(sRaw.savedAt) || 1,
+              shopBroadcastAt: Number(sRaw.shopBroadcastAt) || 0,
+              broadcastId: String(sRaw.broadcastId || ''),
+              scope: 'shop'
+            };
+          }
         }
-        const sRaw = retail.uiThemeShopDefault || retail.uiThemeStudio;
-        if (sRaw && typeof sRaw === 'object') {
-          shopEntry = sRaw.config ? sRaw : { config: sRaw, savedAt: Number(sRaw.savedAt) || 1, shopBroadcastAt: Number(sRaw.shopBroadcastAt) || 0, scope: 'shop' };
-        }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
 
     // Pick best personal entry: This Device / App takes priority over My User Account unless User Account was saved more recently
     let personal = null;
@@ -507,15 +547,48 @@
       personalScope = 'user';
     }
 
-    // If Admin explicitly pushed a Shop-Wide Broadcast AFTER this user's personal save, adopt the new Shop-Wide theme
+    // Clock-skew-proof shop-wide broadcast adoption (Web + Mobile + Android APK):
+    // Whenever Admin saves for "Entire Shop", a unique broadcastId is stamped.
+    // Any device/APK whose personal cache has NOT yet adopted that broadcastId immediately adopts the new shop theme!
     const broadcastAt = Number(shopEntry?.shopBroadcastAt || 0);
+    const shopBroadcastId = String(shopEntry?.broadcastId || (broadcastAt > 0 ? ('ts_' + broadcastAt) : ''));
     const personalAt = Number(personal?.savedAt || 0);
-    if (shopEntry && (!personal || (broadcastAt > 0 && broadcastAt > personalAt))) {
-      return { config: sanitizeAppearance(shopEntry.config), scope: 'shop', savedAt: Number(shopEntry.savedAt) || 0 };
+    const personalAdoptedId = String(personal?.adoptedBroadcastId || '');
+    const isExplicitBroadcast = String(shopEntry?.broadcastId || '').startsWith('bc_');
+    const isUnadoptedBroadcast = !!(shopEntry && shopBroadcastId && personalAdoptedId !== shopBroadcastId && (
+      isExplicitBroadcast || personal?.adoptedBroadcastId !== undefined || broadcastAt > personalAt || personal?.scope === 'shop'
+    ));
+
+    if (shopEntry && (!personal || isUnadoptedBroadcast || (broadcastAt > 0 && broadcastAt > personalAt))) {
+      const resolved = sanitizeAppearance(shopEntry.config);
+      if (hasSession && shopBroadcastId && deviceEntry?.adoptedBroadcastId !== shopBroadcastId) {
+        try {
+          localStorage.setItem(deviceStorageKey(), JSON.stringify({
+            config: resolved,
+            savedAt: Math.max(Date.now(), broadcastAt || 1),
+            scope: 'shop',
+            adoptedBroadcastId: shopBroadcastId,
+            device: getDeviceInfo().id,
+            userId: uid
+          }));
+        } catch (_) {}
+      }
+      writeLoginThemeCache(resolved, { savedAt: Number(shopEntry.savedAt) || broadcastAt, broadcastId: shopBroadcastId });
+      return { config: resolved, scope: 'shop', savedAt: Number(shopEntry.savedAt) || 0 };
     }
     if (personal) {
-      return { config: sanitizeAppearance(personal.config), scope: personalScope, savedAt: personalAt };
+      const resolved = sanitizeAppearance(personal.config);
+      writeLoginThemeCache(resolved, { savedAt: personalAt, broadcastId: personalAdoptedId });
+      return { config: resolved, scope: personalScope, savedAt: personalAt };
     }
+    // Login Screen (!session) & Cold APK Boot fallback: keep Login / Sign-up screen themed to the showroom's active theme!
+    try {
+      const loginCache = JSON.parse(localStorage.getItem(LOGIN_THEME_CACHE_KEY) || 'null');
+      if (loginCache && typeof loginCache === 'object') {
+        const cfgObj = loginCache.config || loginCache;
+        return { config: sanitizeAppearance(cfgObj), scope: 'login_cache', savedAt: Number(loginCache.savedAt) || 0 };
+      }
+    } catch (_) {}
     // Fallback to legacy device-only storage if present
     try {
       const legacy = JSON.parse(localStorage.getItem(STORAGE_GLOBAL_KEY) || 'null');
@@ -536,29 +609,50 @@
     const now = Date.now();
     const uid = getUserId();
     const targetScope = (scope === 'shop' && !isAdminUser()) ? 'user' : (scope || 'device');
+    const curRetail = (typeof db !== 'undefined' && db) ? (typeof pdfConfig === 'function' ? pdfConfig('retail') : (db.pdfSettings?.retail || {})) : {};
+    const curShopEntry = curRetail?.uiThemeShopDefault || null;
+    const forceAll = opts.forceAll !== false;
+    const nextBroadcastId = targetScope === 'shop'
+      ? (forceAll
+          ? ('bc_' + now + '_' + Math.random().toString(36).slice(2, 7))
+          : String(curShopEntry?.broadcastId || (curShopEntry?.shopBroadcastAt ? 'ts_' + curShopEntry.shopBroadcastAt : '')))
+      : String(curShopEntry?.broadcastId || (curShopEntry?.shopBroadcastAt ? 'ts_' + curShopEntry.shopBroadcastAt : ''));
 
-    // Always update THIS device/app local cache for this user so UI renders immediately with zero flicker
+    // Always update THIS device/app local cache + Login screen cache for zero-flicker boot across reloads & sign-out
     try {
-      const devRec = { config: clean, savedAt: now, scope: targetScope, device: getDeviceInfo().id, userId: uid };
+      const devRec = {
+        config: clean,
+        savedAt: now,
+        scope: targetScope,
+        adoptedBroadcastId: nextBroadcastId,
+        device: getDeviceInfo().id,
+        userId: uid
+      };
       localStorage.setItem(deviceStorageKey(), JSON.stringify(devRec));
     } catch (_) {}
+    writeLoginThemeCache(clean, { savedAt: now, broadcastId: nextBroadcastId });
 
     // Persist to Cloud ONLY when saving to 'user' (strictly under this user's own slot) OR 'shop' (Admin shop-wide)
     if (targetScope === 'user' || targetScope === 'shop') {
       try {
         if (typeof db !== 'undefined' && db) {
-          const curRetail = (typeof pdfConfig === 'function' ? pdfConfig('retail') : (db.pdfSettings?.retail || {}));
-          const patch = { updatedAt: new Date().toISOString() };
+          const patch = { updatedAt: new Date(now).toISOString() };
           if (targetScope === 'user') {
             const byUser = Object.assign({}, curRetail?.uiThemeByUser || {});
-            byUser[uid] = { config: clean, savedAt: now, scope: 'user', updatedBy: getUserDisplay() };
+            byUser[uid] = {
+              config: clean,
+              savedAt: now,
+              scope: 'user',
+              adoptedBroadcastId: nextBroadcastId,
+              updatedBy: getUserDisplay()
+            };
             patch.uiThemeByUser = byUser;
           } else if (targetScope === 'shop') {
-            const forceAll = opts.forceAll !== false;
             patch.uiThemeShopDefault = {
               config: clean,
               savedAt: now,
-              shopBroadcastAt: forceAll ? now : (Number(curRetail?.uiThemeShopDefault?.shopBroadcastAt) || 0),
+              shopBroadcastAt: forceAll ? now : (Number(curShopEntry?.shopBroadcastAt) || 0),
+              broadcastId: nextBroadcastId,
               scope: 'shop',
               updatedBy: getUserDisplay()
             };
@@ -566,7 +660,14 @@
           db.pdfSettings = Object.assign({}, db.pdfSettings || {}, {
             retail: Object.assign({}, curRetail, patch)
           });
-          if (typeof save === 'function') save();
+          if (typeof save === 'function') {
+            const saveRes = save();
+            if (targetScope === 'shop') {
+              Promise.resolve(saveRes).finally(() => {
+                try { window.glNotifyShopRealtime?.(); } catch (_) {}
+              });
+            }
+          }
         }
       } catch (_) {}
     }
@@ -588,7 +689,7 @@
     let styleEl = document.getElementById('glUiThemeStudioLiveCss');
     const allVars = [
       '--gl-ui-font', '--gl-ui-heading-font', '--gl-ui-label-size', '--gl-ui-body-size',
-      '--gl-ui-value-size', '--gl-ui-heading-size', '--gl-ui-btn-size',
+      '--gl-ui-value-size', '--gl-ui-heading-size', '--gl-ui-sec-size', '--gl-ui-btn-size',
       '--gl-ui-label-weight', '--gl-ui-body-weight', '--gl-ui-value-weight',
       '--gl-ui-label-style', '--gl-ui-label-variant', '--gl-ui-body-style',
       '--gl-ui-label-case', '--gl-ui-label-spacing', '--gl-ui-line-height',
@@ -671,6 +772,7 @@
     root.style.setProperty('--gl-ui-body-size', bodySz);
     root.style.setProperty('--gl-ui-value-size', valSz);
     root.style.setProperty('--gl-ui-heading-size', headSz);
+    root.style.setProperty('--gl-ui-sec-size', secSz);
     root.style.setProperty('--gl-ui-btn-size', btnSz);
     root.style.setProperty('--gl-ui-label-weight', String(cfg.labelWeight));
     root.style.setProperty('--gl-ui-body-weight', String(cfg.bodyWeight));
@@ -732,6 +834,8 @@
     ` : '';
 
     const P = 'html[data-gl-theme-active="1"] body[data-erp][data-erp]';
+    const A = P + ' #app#app#app#app';
+    const M = P + ' :is(.retail-modal.retail-modal.retail-modal, #rcMultiTagModal#rcMultiTagModal#rcMultiTagModal#rcMultiTagModal)';
 
     const colorCss = cfg.customColors ? `
       :root, html[data-theme="light"], html[data-theme="dark"] {
@@ -749,9 +853,46 @@
         --line: ${cfg.borderColor} !important;
       }
       ${P},
+      ${P}.gl-auth-active,
       ${P} #app#app.main {
         background: ${cfg.pageBg} !important;
         color: ${cfg.valueColor} !important;
+      }
+      /* Login / Sign-up / Super Admin Auth Card */
+      ${P}.gl-auth-active .c2-auth-card {
+        background: ${cfg.cardBg} !important;
+        border-color: ${cfg.borderColor} !important;
+        color: ${cfg.valueColor} !important;
+      }
+      ${P}.gl-auth-active .c2-rate-bar,
+      ${P}.gl-auth-active .c2-tabs,
+      ${P}.gl-auth-active .c2-live-pill {
+        background: ${cfg.softBg} !important;
+        border-color: ${cfg.borderColor} !important;
+        color: ${cfg.labelColor} !important;
+      }
+      ${P}.gl-auth-active .c2-rate-items b,
+      ${P}.gl-auth-active .c2-title {
+        color: ${cfg.valueColor} !important;
+      }
+      ${P}.gl-auth-active .c2-sub,
+      ${P}.gl-auth-active .c2-label,
+      ${P}.gl-auth-active .c2-tab:not(.active),
+      ${P}.gl-auth-active .c2-links {
+        color: ${cfg.labelColor} !important;
+        border-color: ${cfg.borderColor} !important;
+      }
+      ${P}.gl-auth-active .c2-tab.active,
+      ${P}.gl-auth-active .c2-btn {
+        background: ${cfg.accentColor} !important;
+        border-color: ${cfg.accentColor} !important;
+        color: ${accentText} !important;
+      }
+      ${P}.gl-auth-active .c2-links a {
+        color: ${cfg.accentColor} !important;
+      }
+      ${P}.gl-auth-active .c2-msg {
+        color: ${cfg.dangerColor} !important;
       }
       /* Left Sidebar */
       ${P} .side.side {
@@ -989,12 +1130,13 @@
 
     styleEl.textContent = `
       @media screen {
-        /* 1. Universal Font Family, Line Height & Text Crispness across ENTIRE Software */
+        /* 1. Universal Font Family, Line Height & Text Crispness across ENTIRE Software + Login Screen + Modals */
         ${P},
-        ${P} #app#app :is(p, span, div, label, a, li, button, input, select, textarea, th, td, b, strong, small, output):not(${PRINT_EX}),
+        ${P}.gl-auth-active .c2-auth-card :is(p, span, div, label, a, button, input, select, textarea, b, strong, small),
+        ${A} :is(p, span, div, label, a, li, button, input, select, textarea, th, td, b, strong, small, code, output):not(${PRINT_EX}),
         ${P} .side.side :is(button, span, small, input, a),
         ${P} #erpWorkbar#erpWorkbar :is(button, span, small, b),
-        ${P} .retail-modal:not(${PRINT_EX}) :is(p, span, label, button, input, select, textarea, th, td, b, small) {
+        ${M}:not(${PRINT_EX}) :is(p, span, div, label, a, li, button, input, select, textarea, th, td, b, strong, small, code, output) {
           font-family: ${mainStack} !important;
           ${crispCss}
         }
@@ -1003,39 +1145,37 @@
           line-height: ${cfg.lineHeight} !important;
         }
 
-        /* 2. Universal Heading / Page Title Font, Size & Boldness */
-        ${P} #app#app :is(h1, .top h1, .rb-header h1, .retail-title h1):not(${PRINT_EX}) {
+        /* 2. Universal Heading / Page Title & Login Title Font, Size & Boldness */
+        ${P}.gl-auth-active .c2-auth-card .c2-title,
+        ${A} :is(h1, .top h1, .rb-header h1, .retail-title h1):not(${PRINT_EX}) {
           font-family: ${headStack} !important;
           font-size: ${headSz} !important;
           font-weight: ${cfg.valueWeight} !important;
           font-style: ${lblFontStyle} !important;
           ${cfg.customColors ? `color: ${cfg.valueColor} !important;` : ''}
         }
-        ${P} #app#app :is(h2, h3, .panel h2, .panel h3, .rb-section-head h2, .erp-panel-heading h2, .rc-section-title, .rc-acc-head, .rc-acc-head > span:first-child, .rc-v2c-hist-head > b, .rco-section-card h3, .gl-set-hub-cat h3, .retail-modal-head h2):not(${STUDIO_EX}),
-        ${P} #customerSaleForm#customerSaleForm .rb-section-head h2,
-        ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head,
-        ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head > span:first-child {
+        ${A} :is(h2, h3, .panel h2, .panel h3, .rb-section-head h2, .erp-panel-heading h2, .rc-section-title, .rc-acc-head, .rc-acc-head > span:first-child, .rc-v2c-hist-head > b, .rco-section-card h3, .gl-set-hub-cat h3, .retail-modal-head h2, .release-note h3):not(${STUDIO_EX}),
+        ${M}:not(${PRINT_EX}) :is(h2, h3, .retail-modal-head h2),
+        ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm .rb-section-head h2,
+        ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head,
+        ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head > span:first-child {
           font-family: ${headStack} !important;
           font-size: ${secSz} !important;
           font-weight: ${cfg.valueWeight} !important;
           ${cfg.customColors ? `color: ${cfg.valueColor} !important;` : ''}
         }
-        ${P} #customerSaleForm#customerSaleForm #rbItemsTable .rb-index {
-          font-size: ${lblSz} !important;
-          white-space: nowrap !important;
-        }
         ${P} .side.side .erp-brand-name {
           font-family: ${headStack} !important;
         }
 
-        /* 3. Universal Field Labels, Column Headers & Eyebrows across EVERY Page (incl. Tag/Manual/Multi, #1/#2 mobile labels & Modals) */
-        ${P} #app#app :is(.field > label, label.field > span:first-child, .rco-field > span:first-child, .rp-detail-field > span:first-child, .rb-field > span, .rb-field label, .rc-grid label, .rc-master-form > label, .gl-cust-add-field > span, .card > label, .eyebrow, .erp-metric > span, .erp-period-tag, .gl-dt-fitem, .gl-dt-pill, .gl-set-rail-cat-lbl, .rga-inline-kpi small, .table thead th, table thead th, .rc-quote-meta-lbl, .rc-v2c-manual-grid label > span, .rc-totals .rc-tk, .rc-2box-stat small, .rc-2box-sub-lbl, .rc-og-label-text, .rc-pos-labels-row > span, .rc-v2c-hist-head > span, .rc-hist-tot-lbl):not(${STUDIO_EX}),
-        ${P} .retail-modal:not(${PRINT_EX}) :is(th, .rc-multitag-tools label, .field > label),
-        ${P} #rcMultiTagModal#rcMultiTagModal .rc-multitag-table th,
-        ${P} #customerSaleForm#customerSaleForm :is(.rb-field > span, .rb-field label, .rb-total-row > span, #rbItemsTable th, #saleBalanceLabel),
-        ${P} #rpDocumentForm#rpDocumentForm :is(.rp-detail-field > span, #rpItemsTable th, #rpBalanceLabel),
-        ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c :is(.rc-quote-meta-lbl, .rc-v2c-manual-grid label > span, .rc-totals.rc-v2c-totals .rc-tk, .rc-2box-stat small, .rc-2box-sub-lbl, .rc-og-label-text, .rc-pos-labels-row > span, #rcQuoteTable th),
-        ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable#rcQuoteTable tr.rc-quote-row > td::before {
+        /* 3. Universal Field Labels, Column Headers, #1/#2 Item Badges & Mobile ::before Labels, History Pills & Login Labels */
+        ${P}.gl-auth-active .c2-auth-card :is(.c2-sub, .c2-label, .c2-rate-bar, .c2-live-pill, .c2-links),
+        ${A} :is(.field > label, label.field > span:first-child, .rco-field > span:first-child, .rp-detail-field > span:first-child, .rb-field > span, .rb-field label, .rc-grid label, .rc-master-form > label, .gl-cust-add-field > span, .card > label, .eyebrow, .erp-metric > span, .erp-period-tag, .gl-dt-fitem, .gl-dt-pill, .pill:not(label), .badge, .rco-badge, .gl-set-rail-cat-lbl, .rga-inline-kpi small, .table thead th, table thead th, .table thead th *, table thead th *, .rc-quote-meta-lbl, .rc-v2c-manual-grid label > span, .rc-totals .rc-tk, .rc-2box-stat small, .rc-2box-sub-lbl, .rc-og-label-text, .rc-pos-labels-row > span, .rc-v2c-hist-head > span, .rc-hist-tot-lbl, .rc-q-idx-badge, .rb-index, .rb-index-badge, .rc-tag-row label > span, .rc-tag-row .rc-index):not(${STUDIO_EX}),
+        ${A} :is(table, .table):not(${PRINT_EX}) :is(tbody td::before, tfoot td::before),
+        ${M}:not(${PRINT_EX}) :is(thead th, thead th *, tbody td::before, tfoot td::before, .rc-multitag-tools label, .field > label, .gl-dt-fitem, .gl-dt-pill, .pill:not(label), .badge, .rco-badge),
+        ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm :is(.rb-field > span, .rb-field label, .rb-total-row > span, #rbItemsTable th, #rbItemsTable .rb-index, #rbItemsTable .rb-index-badge, #rbItemsTable tr > td::before, tr.rb-item-details .rb-detail-grid .rb-field > span, tr.rb-item-details .rb-detail-grid label > span, #saleBalanceLabel),
+        ${P} #rpDocumentForm#rpDocumentForm#rpDocumentForm#rpDocumentForm :is(.rp-detail-field > span, #rpItemsTable th, #rpItemsTable .rb-index, #rpItemsTable .rb-index-badge, #rpItemsTable tr > td::before, tr.rp-item-detail-row .rp-detail-field > span, #rpBalanceLabel),
+        ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c :is(.rc-quote-meta-lbl, .rc-v2c-manual-grid label > span, .rc-totals.rc-v2c-totals .rc-tk, .rc-2box-stat small, .rc-2box-sub-lbl, .rc-og-label-text, .rc-pos-labels-row > span, .rc-acc-step, #rcQuoteTable th, #rcQuoteTable .rc-q-idx-badge, #rcQuoteTable tr.rc-quote-row > td::before, #rcQuoteTable .rc-quote-tfoot td::before, #rcOldGoldDropdown th, #rcOldGoldDropdown tr.rc-og-table-row td::before) {
           font-family: ${mainStack} !important;
           font-size: ${lblSz} !important;
           font-weight: ${cfg.labelWeight} !important;
@@ -1046,14 +1186,15 @@
           ${cfg.customColors ? `color: ${cfg.labelColor} !important;` : ''}
         }
 
-        /* 4. Universal Inputs, Dropdowns, Textareas & Table Body Cells across EVERY Page (incl. Tag/Manual/Multi, #1/#2 items & Modals) */
-        ${P} #app#app :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, .table tbody td, table tbody td, .rc-v2c-cust-opt, .rc-v2c-multi-bar > span):not(${STUDIO_EX}),
-        ${P} .retail-modal:not(${PRINT_EX}) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, td),
-        ${P} #rcMultiTagModal#rcMultiTagModal .rc-multitag-table tbody td,
-        ${P} #customerSaleForm#customerSaleForm :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, #rbItemsTable td),
-        ${P} #rpDocumentForm#rpDocumentForm :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, #rpItemsTable td),
-        ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, .rc-v2c-multi-bar > span, #rcQuoteTable td, #rcQuoteTable .rc-q-ratetax, #rcQuoteTable .rc-q-purity-na),
-        ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable#rcQuoteTable .rc-q-lineamount {
+        /* 4. Universal Inputs, Dropdowns, #1/#2 Item Details (Tag/Manual/Multi) & ALL History Table Cells + Inner Spans/Bold/Code */
+        ${P}.gl-auth-active .c2-auth-card :is(.c2-input, input:not([type="hidden"]), textarea, .c2-rate-items b, .c2-msg),
+        ${A} :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, output, .table tbody td, table tbody td, .table tfoot td, table tfoot td, .rc-v2c-cust-opt, .rc-v2c-multi-bar > span, .gl-dt-search, .gl-dt-fitem input, .gl-dt-fitem select, .release-note p, .release-note li):not(${STUDIO_EX}),
+        ${A} :is(table, .table):not(${PRINT_EX}) :is(tbody td, tfoot td) :is(b, strong, span:not(.pill):not(.badge):not(.rco-badge):not(.rc-q-idx-badge):not(.rb-index-badge):not(.rc-hist-tot-lbl), div:not(.gl-icon-act-bar):not(.rb-history-actions):not(.rc-history-actions):not(.rco-row-actions):not(.rco-compact-actions):not(.platform-row-actions), small, code, a, output):not(.gl-icon-act):not(.gl-icon-act *),
+        ${M}:not(${PRINT_EX}) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, output, tbody td, tfoot td, .gl-dt-search, .gl-dt-fitem input, .gl-dt-fitem select),
+        ${M}:not(${PRINT_EX}) :is(tbody td, tfoot td) :is(b, strong, span:not(.pill):not(.badge):not(.rco-badge), div:not(.gl-icon-act-bar):not(.rb-history-actions):not(.rc-history-actions):not(.rco-row-actions):not(.rco-compact-actions), small, code, a, output):not(.gl-icon-act):not(.gl-icon-act *),
+        ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, output, #rbItemsTable td, #rbItemsTable td input, #rbItemsTable td select, #rbItemsTable td output, #rbItemsTable .rb-line-amount, tr.rb-item-details input, tr.rb-item-details select, tr.rb-item-details output),
+        ${P} #rpDocumentForm#rpDocumentForm#rpDocumentForm#rpDocumentForm :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, output, #rpItemsTable td, #rpItemsTable td input, #rpItemsTable td select, #rpItemsTable td output, tr.rp-item-detail-row input, tr.rp-item-detail-row select, tr.rp-item-detail-row output),
+        ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, output, .rc-v2c-multi-bar > span, #rcQuoteTable td, #rcQuoteTable td input, #rcQuoteTable td select, #rcQuoteTable .rc-q-ratetax, #rcQuoteTable .rc-q-purity-na, #rcQuoteTable .rc-quote-tfoot td, #rcQuoteTable .rc-quote-tfoot b, #rcOldGoldDropdown td, #rcOldGoldDropdown tr.rc-og-table-row td, #rcOldGoldDropdown .rc-og-net-output) {
           font-family: ${mainStack} !important;
           font-size: ${bodySz} !important;
           font-weight: ${cfg.bodyWeight} !important;
@@ -1062,33 +1203,55 @@
           font-variant-numeric: ${numVar} !important;
           ${cfg.customColors ? `color: ${cfg.valueColor} !important;` : ''}
         }
-        ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable#rcQuoteTable .rc-q-lineamount {
+        /* Keep #1/#2 Item Row Inputs & History Filter Inputs Tall Enough for Larger Font Sizes (Zero Vertical Clipping!) */
+        ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable td :is(input:not([type="checkbox"]):not([type="radio"]), select),
+        ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm #rbItemsTable td :is(input:not([type="checkbox"]):not([type="radio"]), select),
+        ${P} #rpDocumentForm#rpDocumentForm#rpDocumentForm#rpDocumentForm #rpItemsTable td :is(input:not([type="checkbox"]):not([type="radio"]), select),
+        ${A} .rc-tag-row :is(input:not([type="checkbox"]):not([type="radio"]), select) {
+          height: auto !important;
+          min-height: max(30px, calc(${bodySz} * 1.85 + 4px)) !important;
+        }
+        ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable .rc-q-lineamount,
+        ${A} :is(table, .table):not(${PRINT_EX}) :is(b.rc-hist-tot-amt, .rb-line-amount),
+        ${M}:not(${PRINT_EX}) :is(b.rc-hist-tot-amt, .rb-line-amount) {
+          font-size: calc(${bodySz} * 1.06) !important;
+          font-weight: ${cfg.valueWeight} !important;
+          ${cfg.customColors ? `color: ${cfg.positiveColor} !important;` : ''}
+        }
+        ${A} :is(table, .table):not(${PRINT_EX}) tbody td :is(b, strong):not(.rc-hist-tot-amt):not(.rc-q-lineamount),
+        ${M}:not(${PRINT_EX}) tbody td :is(b, strong):not(.rc-hist-tot-amt) {
           font-weight: ${cfg.valueWeight} !important;
         }
 
         /* 5. Universal KPI Numbers, Card Totals & Financial Amounts across EVERY Page */
-        ${P} #app#app :is(.card > b, .erp-metric > b, .retail-summary-grid b, .rga-inline-kpi b, .rb-total-row b, .rb-balance > b, #saleBalanceAmount, #rpBalanceValue, .rc-totals b, .rc-2box-stat b, .rc-2box-sub-val):not(${STUDIO_EX}),
-        ${P} #customerSaleForm#customerSaleForm :is(.rb-total-row b, .rb-balance > b, #saleBalanceAmount),
-        ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b {
+        ${A} :is(.card > b, .erp-metric > b, .retail-summary-grid b, .rga-inline-kpi b, .rb-total-row b, .rb-balance > b, #saleBalanceAmount, #rpBalanceValue, .rc-totals b, .rc-2box-stat b, .rc-2box-sub-val):not(${STUDIO_EX}),
+        ${M}:not(${PRINT_EX}) :is(.card > b, .rga-inline-kpi b),
+        ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm :is(.rb-total-row b, .rb-balance > b, #saleBalanceAmount),
+        ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b {
           font-size: ${valSz} !important;
           font-weight: ${cfg.valueWeight} !important;
           font-variant-numeric: ${numVar} !important;
           ${cfg.customColors ? `color: ${cfg.valueColor} !important;` : ''}
         }
+        ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-v2c-net-amt {
+          font-size: calc(${valSz} * 1.15) !important;
+          font-weight: ${cfg.valueWeight} !important;
+        }
 
-        /* 6. Universal Sidebar Menu, Submenu, Tabs & Button Text Size (incl. Tag/Manual/Multi & Modals) */
+        /* 6. Universal Sidebar Menu, Submenu, Tabs, Login Buttons & History Toolbar Buttons */
+        ${P}.gl-auth-active .c2-auth-card :is(.c2-tab, .c2-btn),
         ${P} .side.side .nav > button:not(.more-button),
         ${P} .side.side .rga-sidebar-sub button,
         ${P} #erpWorkbar#erpWorkbar .erp-page-tab,
-        ${P} .retail-modal:not(${PRINT_EX}) .retail-modal-actions button,
-        ${P} #app#app :is(button:not(.gl-icon-act), .gl-set-rail-btn, .gl-set-hub-tile b, .rb-tabs > button, .rc-mtab, .rc-quote-mode-btn, .rc-pos-pill, .rga-roof-cat-btn, .rga-roof-pills button, .gl-dt-btn):not(${STUDIO_EX}),
-        ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-quote-mode-tabs .rc-quote-mode-btn {
+        ${M}:not(${PRINT_EX}) :is(button:not(.gl-icon-act), .gl-dt-btn),
+        ${A} :is(button:not(.gl-icon-act), .gl-set-rail-btn, .gl-set-hub-tile b, .rb-tabs > button, .rc-mtab, .rc-quote-mode-btn, .rc-pos-pill, .rga-roof-cat-btn, .rga-roof-pills button, .gl-dt-btn):not(${STUDIO_EX}),
+        ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-quote-mode-tabs .rc-quote-mode-btn {
           font-family: ${mainStack} !important;
           font-size: ${btnSz} !important;
         }
 
         /* 6B. Exact Uniform Quotation History Action Icon Size Across ENTIRE Platform — #app + ALL Modals (30px desktop / 28px mobile) */
-        ${P} :is(#app#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions, .rco-row-actions, .rco-compact-actions, .platform-row-actions, .rc-quotation-history) button.gl-icon-act:not(.gl-icon-act-lg):not(${PRINT_EX}) {
+        ${P} :is(#app#app#app#app, .retail-modal.retail-modal.retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions, .rco-row-actions, .rco-compact-actions, .platform-row-actions, .rc-quotation-history) button.gl-icon-act:not(.gl-icon-act-lg):not(${PRINT_EX}) {
           display: inline-flex !important;
           width: 30px !important;
           min-width: 30px !important;
@@ -1103,48 +1266,79 @@
           margin: 0 !important;
           color: #ffffff !important;
         }
-        ${P} :is(#app#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions, .rco-row-actions, .rco-compact-actions, .platform-row-actions, .rc-quotation-history) button.gl-icon-act:not(.gl-icon-act-lg):not(${PRINT_EX}) svg {
+        ${P} :is(#app#app#app#app, .retail-modal.retail-modal.retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions, .rco-row-actions, .rco-compact-actions, .platform-row-actions, .rc-quotation-history) button.gl-icon-act:not(.gl-icon-act-lg):not(${PRINT_EX}) svg {
           width: 15px !important;
           height: 15px !important;
           fill: #ffffff !important;
         }
 
-        /* 7. Equal Uniform Responsive Scale on Mobile (<= 760px) across ALL Pages */
+        /* 7. Equal Uniform Responsive Scale on Mobile / Android APK (<= 760px) across ALL Pages, #1/#2 Items, History & Modals */
         @media (max-width: 760px) {
+          html[data-gl-theme-active="1"][data-gl-theme-active="1"] {
+            --gl-ui-label-size: ${mobLblSz} !important;
+            --gl-ui-body-size: ${mobBodySz} !important;
+            --gl-ui-value-size: ${mobValSz} !important;
+            --gl-ui-heading-size: ${mobHeadSz} !important;
+            --gl-ui-sec-size: ${mobSecSz} !important;
+            --gl-ui-btn-size: ${mobBtnSz} !important;
+          }
           ${P} { font-size: ${mobBodySz} !important; }
-          ${P} #app#app :is(h1, .top h1, .rb-header h1, .retail-title h1):not(${PRINT_EX}) { font-size: ${mobHeadSz} !important; }
-          ${P} #app#app :is(h2, h3, .panel h2, .panel h3, .rb-section-head h2, .erp-panel-heading h2, .rc-section-title, .rc-acc-head, .rc-acc-head > span:first-child, .rc-v2c-hist-head > b, .rco-section-card h3, .gl-set-hub-cat h3, .retail-modal-head h2):not(${STUDIO_EX}),
-          ${P} #customerSaleForm#customerSaleForm .rb-section-head h2,
-          ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head,
-          ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head > span:first-child { font-size: ${mobSecSz} !important; }
-          ${P} #app#app :is(.field > label, label.field > span:first-child, .rco-field > span:first-child, .rp-detail-field > span:first-child, .rb-field > span, .rb-field label, .rc-grid label, .rc-master-form > label, .gl-cust-add-field > span, .card > label, .eyebrow, .erp-metric > span, .erp-period-tag, .gl-dt-fitem, .gl-dt-pill, .gl-set-rail-cat-lbl, .rga-inline-kpi small, .table thead th, table thead th, .rc-quote-meta-lbl, .rc-v2c-manual-grid label > span, .rc-totals .rc-tk, .rc-2box-stat small, .rc-2box-sub-lbl, .rc-og-label-text, .rc-pos-labels-row > span, .rc-v2c-hist-head > span, .rc-hist-tot-lbl):not(${STUDIO_EX}),
-          ${P} #customerSaleForm#customerSaleForm :is(.rb-field > span, .rb-field label, .rb-total-row > span, #rbItemsTable th, #saleBalanceLabel),
-          ${P} #rpDocumentForm#rpDocumentForm :is(.rp-detail-field > span, #rpItemsTable th, #rpBalanceLabel),
-          ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c :is(.rc-quote-meta-lbl, .rc-v2c-manual-grid label > span, .rc-totals.rc-v2c-totals .rc-tk, .rc-2box-stat small, .rc-2box-sub-lbl, .rc-og-label-text, .rc-pos-labels-row > span, #rcQuoteTable th) { font-size: ${mobLblSz} !important; }
-          ${P} #app#app :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, .table tbody td, table tbody td, .rc-v2c-cust-opt):not(${STUDIO_EX}),
-          ${P} #customerSaleForm#customerSaleForm :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, #rbItemsTable td),
-          ${P} #rpDocumentForm#rpDocumentForm :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, #rpItemsTable td),
-          ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, #rcQuoteTable td) { font-size: ${mobBodySz} !important; }
-          ${P} #app#app :is(.card > b, .erp-metric > b, .retail-summary-grid b, .rga-inline-kpi b, .rb-total-row b, .rb-balance > b, #saleBalanceAmount, #rpBalanceValue, .rc-totals b, .rc-2box-stat b, .rc-2box-sub-val):not(${STUDIO_EX}),
-          ${P} #customerSaleForm#customerSaleForm :is(.rb-total-row b, .rb-balance > b, #saleBalanceAmount),
-          ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b { font-size: ${mobValSz} !important; }
+          ${P}.gl-auth-active .c2-auth-card .c2-title,
+          ${A} :is(h1, .top h1, .rb-header h1, .retail-title h1):not(${PRINT_EX}) { font-size: ${mobHeadSz} !important; }
+          ${A} :is(h2, h3, .panel h2, .panel h3, .rb-section-head h2, .erp-panel-heading h2, .rc-section-title, .rc-acc-head, .rc-acc-head > span:first-child, .rc-v2c-hist-head > b, .rco-section-card h3, .gl-set-hub-cat h3, .retail-modal-head h2, .release-note h3):not(${STUDIO_EX}),
+          ${M}:not(${PRINT_EX}) :is(h2, h3, .retail-modal-head h2),
+          ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm .rb-section-head h2,
+          ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head,
+          ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-acc-head > span:first-child { font-size: ${mobSecSz} !important; }
+          ${P}.gl-auth-active .c2-auth-card :is(.c2-sub, .c2-label, .c2-rate-bar, .c2-live-pill, .c2-links),
+          ${A} :is(.field > label, label.field > span:first-child, .rco-field > span:first-child, .rp-detail-field > span:first-child, .rb-field > span, .rb-field label, .rc-grid label, .rc-master-form > label, .gl-cust-add-field > span, .card > label, .eyebrow, .erp-metric > span, .erp-period-tag, .gl-dt-fitem, .gl-dt-pill, .pill:not(label), .badge, .rco-badge, .gl-set-rail-cat-lbl, .rga-inline-kpi small, .table thead th, table thead th, .table thead th *, table thead th *, .rc-quote-meta-lbl, .rc-v2c-manual-grid label > span, .rc-totals .rc-tk, .rc-2box-stat small, .rc-2box-sub-lbl, .rc-og-label-text, .rc-pos-labels-row > span, .rc-v2c-hist-head > span, .rc-hist-tot-lbl, .rc-q-idx-badge, .rb-index, .rb-index-badge, .rc-tag-row label > span, .rc-tag-row .rc-index):not(${STUDIO_EX}),
+          ${A} :is(table, .table):not(${PRINT_EX}) :is(tbody td::before, tfoot td::before),
+          ${M}:not(${PRINT_EX}) :is(thead th, thead th *, tbody td::before, tfoot td::before, .rc-multitag-tools label, .field > label, .gl-dt-fitem, .gl-dt-pill, .pill:not(label), .badge, .rco-badge),
+          ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm :is(.rb-field > span, .rb-field label, .rb-total-row > span, #rbItemsTable th, #rbItemsTable .rb-index, #rbItemsTable .rb-index-badge, #rbItemsTable tr > td::before, tr.rb-item-details .rb-detail-grid .rb-field > span, tr.rb-item-details .rb-detail-grid label > span, #saleBalanceLabel),
+          ${P} #rpDocumentForm#rpDocumentForm#rpDocumentForm#rpDocumentForm :is(.rp-detail-field > span, #rpItemsTable th, #rpItemsTable .rb-index, #rpItemsTable .rb-index-badge, #rpItemsTable tr > td::before, tr.rp-item-detail-row .rp-detail-field > span, #rpBalanceLabel),
+          ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c :is(.rc-quote-meta-lbl, .rc-v2c-manual-grid label > span, .rc-totals.rc-v2c-totals .rc-tk, .rc-2box-stat small, .rc-2box-sub-lbl, .rc-og-label-text, .rc-pos-labels-row > span, .rc-acc-step, #rcQuoteTable th, #rcQuoteTable .rc-q-idx-badge, #rcQuoteTable tr.rc-quote-row > td::before, #rcQuoteTable .rc-quote-tfoot td::before, #rcOldGoldDropdown th, #rcOldGoldDropdown tr.rc-og-table-row td::before) { font-size: ${mobLblSz} !important; }
+          ${P}.gl-auth-active .c2-auth-card :is(.c2-input, input:not([type="hidden"]), textarea, .c2-rate-items b, .c2-msg),
+          ${A} :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, output, .table tbody td, table tbody td, .table tfoot td, table tfoot td, .rc-v2c-cust-opt, .rc-v2c-multi-bar > span, .gl-dt-search, .gl-dt-fitem input, .gl-dt-fitem select, .release-note p, .release-note li):not(${STUDIO_EX}),
+          ${A} :is(table, .table):not(${PRINT_EX}) :is(tbody td, tfoot td) :is(b, strong, span:not(.pill):not(.badge):not(.rco-badge):not(.rc-q-idx-badge):not(.rb-index-badge):not(.rc-hist-tot-lbl), div:not(.gl-icon-act-bar):not(.rb-history-actions):not(.rc-history-actions):not(.rco-row-actions):not(.rco-compact-actions):not(.platform-row-actions), small, code, a, output):not(.gl-icon-act):not(.gl-icon-act *),
+          ${M}:not(${PRINT_EX}) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, output, tbody td, tfoot td, .gl-dt-search, .gl-dt-fitem input, .gl-dt-fitem select),
+          ${M}:not(${PRINT_EX}) :is(tbody td, tfoot td) :is(b, strong, span:not(.pill):not(.badge):not(.rco-badge), div:not(.gl-icon-act-bar):not(.rb-history-actions):not(.rc-history-actions):not(.rco-row-actions):not(.rco-compact-actions), small, code, a, output):not(.gl-icon-act):not(.gl-icon-act *),
+          ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, output, #rbItemsTable td, #rbItemsTable td input, #rbItemsTable td select, #rbItemsTable td output, #rbItemsTable .rb-line-amount, tr.rb-item-details input, tr.rb-item-details select, tr.rb-item-details output),
+          ${P} #rpDocumentForm#rpDocumentForm#rpDocumentForm#rpDocumentForm :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, output, #rpItemsTable td, #rpItemsTable td input, #rpItemsTable td select, #rpItemsTable td output, tr.rp-item-detail-row input, tr.rp-item-detail-row select, tr.rp-item-detail-row output),
+          ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, output, .rc-v2c-multi-bar > span, #rcQuoteTable td, #rcQuoteTable td input, #rcQuoteTable td select, #rcQuoteTable .rc-q-ratetax, #rcQuoteTable .rc-q-purity-na, #rcQuoteTable .rc-quote-tfoot td, #rcQuoteTable .rc-quote-tfoot b, #rcOldGoldDropdown td, #rcOldGoldDropdown tr.rc-og-table-row td, #rcOldGoldDropdown .rc-og-net-output) { font-size: ${mobBodySz} !important; }
+          ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable td :is(input:not([type="checkbox"]):not([type="radio"]), select),
+          ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm #rbItemsTable td :is(input:not([type="checkbox"]):not([type="radio"]), select),
+          ${P} #rpDocumentForm#rpDocumentForm#rpDocumentForm#rpDocumentForm #rpItemsTable td :is(input:not([type="checkbox"]):not([type="radio"]), select),
+          ${A} .rc-tag-row :is(input:not([type="checkbox"]):not([type="radio"]), select) {
+            height: auto !important;
+            min-height: max(32px, calc(${mobBodySz} * 1.9 + 4px)) !important;
+          }
+          ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable .rc-q-lineamount,
+          ${A} :is(table, .table):not(${PRINT_EX}) :is(b.rc-hist-tot-amt, .rb-line-amount),
+          ${M}:not(${PRINT_EX}) :is(b.rc-hist-tot-amt, .rb-line-amount) { font-size: calc(${mobBodySz} * 1.06) !important; }
+          ${A} :is(.card > b, .erp-metric > b, .retail-summary-grid b, .rga-inline-kpi b, .rb-total-row b, .rb-balance > b, #saleBalanceAmount, #rpBalanceValue, .rc-totals b, .rc-2box-stat b, .rc-2box-sub-val):not(${STUDIO_EX}),
+          ${M}:not(${PRINT_EX}) :is(.card > b, .rga-inline-kpi b),
+          ${P} #customerSaleForm#customerSaleForm#customerSaleForm#customerSaleForm :is(.rb-total-row b, .rb-balance > b, #saleBalanceAmount),
+          ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b { font-size: ${mobValSz} !important; }
+          ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-v2c-net-amt { font-size: calc(${mobValSz} * 1.15) !important; }
+          ${P}.gl-auth-active .c2-auth-card :is(.c2-tab, .c2-btn),
           ${P} .side.side .nav > button:not(.more-button),
           ${P} .side.side .rga-sidebar-sub button,
           ${P} #erpWorkbar#erpWorkbar .erp-page-tab,
-          ${P} #app#app :is(button:not(.gl-icon-act), .gl-set-rail-btn, .gl-set-hub-tile b, .rb-tabs > button, .rc-mtab, .rc-quote-mode-btn, .rc-pos-pill, .rga-roof-cat-btn, .rga-roof-pills button, .gl-dt-btn):not(${STUDIO_EX}),
-          ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-quote-mode-tabs .rc-quote-mode-btn { font-size: ${mobBtnSz} !important; }
-          ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable#rcQuoteTable tr.rc-quote-row > td::before { font-size: ${mobLblSz} !important; }
-          ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable#rcQuoteTable :is(.rc-q-ratetax, .rc-q-lineamount) { font-size: ${mobBodySz} !important; }
-          ${P} :is(#app#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions, .rco-row-actions, .rco-compact-actions, .platform-row-actions, .rc-quotation-history) button.gl-icon-act:not(.gl-icon-act-lg):not(${PRINT_EX}) { width: 28px !important; min-width: 28px !important; max-width: 28px !important; height: 28px !important; min-height: 28px !important; max-height: 28px !important; flex: 0 0 28px !important; }
-          ${P} :is(#app#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions, .rco-row-actions, .rco-compact-actions, .platform-row-actions, .rc-quotation-history) button.gl-icon-act:not(.gl-icon-act-lg):not(${PRINT_EX}) svg { width: 14px !important; height: 14px !important; }
+          ${M}:not(${PRINT_EX}) :is(button:not(.gl-icon-act), .gl-dt-btn),
+          ${A} :is(button:not(.gl-icon-act), .gl-set-rail-btn, .gl-set-hub-tile b, .rb-tabs > button, .rc-mtab, .rc-quote-mode-btn, .rc-pos-pill, .rga-roof-cat-btn, .rga-roof-pills button, .gl-dt-btn):not(${STUDIO_EX}),
+          ${P} #rcEstimateForm#rcEstimateForm#rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-quote-mode-tabs .rc-quote-mode-btn { font-size: ${mobBtnSz} !important; }
+          ${P} :is(#app#app#app#app, .retail-modal.retail-modal.retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions, .rco-row-actions, .rco-compact-actions, .platform-row-actions, .rc-quotation-history) button.gl-icon-act:not(.gl-icon-act-lg):not(${PRINT_EX}) { width: 28px !important; min-width: 28px !important; max-width: 28px !important; height: 28px !important; min-height: 28px !important; max-height: 28px !important; flex: 0 0 28px !important; }
+          ${P} :is(#app#app#app#app, .retail-modal.retail-modal.retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions, .rco-row-actions, .rco-compact-actions, .platform-row-actions, .rc-quotation-history) button.gl-icon-act:not(.gl-icon-act-lg):not(${PRINT_EX}) svg { width: 14px !important; height: 14px !important; }
         }
 
-        /* 7. Universal Corner Roundness & Card Shadow Depth */
-        ${P} #app#app :is(.panel, .card, .erp-metric, .erp-hub-actions > button, .rc-v2c-shell-card, .rco-section-card, .gl-set-hub-tile, .gl-set-rail, .gl-product-card, .rga-compact-roof, .retail-modal):not(${PRINT_EX}) {
+        /* 8. Universal Corner Roundness & Card Shadow Depth */
+        ${P}.gl-auth-active .c2-auth-card,
+        ${A} :is(.panel, .card, .erp-metric, .erp-hub-actions > button, .rc-v2c-shell-card, .rco-section-card, .gl-set-hub-tile, .gl-set-rail, .gl-product-card, .rga-compact-roof, .retail-modal):not(${PRINT_EX}) {
           border-radius: ${radCard} !important;
           box-shadow: ${shadowVal} !important;
         }
-        ${P} #app#app :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, button:not(.gl-icon-act)):not(${STUDIO_EX}) {
+        ${P}.gl-auth-active .c2-auth-card :is(.c2-input, input:not([type="hidden"]), textarea, .c2-btn),
+        ${A} :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, button:not(.gl-icon-act)):not(${STUDIO_EX}) {
           border-radius: ${radCtrl} !important;
         }
 
@@ -1194,7 +1388,27 @@
       + '</div></div>';
   }
 
+  function requireStudioAccess() {
+    if (canAccessAppearanceStudio()) return true;
+    const modOn = typeof window.glShopHasFeature === 'function' && window.glShopHasFeature('theme_studio') === true;
+    if (typeof say === 'function') {
+      say(modOn
+        ? 'Only Shop Admin can customize Fonts, Sizes & Colours.'
+        : 'Enable "Fonts, Sizes & Colours" in Super Admin → Shops & access first.');
+    }
+    return false;
+  }
+
   window.glBuildAppearanceStudioHtml = function () {
+    if (!canAccessAppearanceStudio()) {
+      const modOn = typeof window.glShopHasFeature === 'function' && window.glShopHasFeature('theme_studio') === true;
+      return '<section class="panel" style="border-left:4px solid #d4af37">'
+        + '<h2 style="margin-top:0">🔒 Fonts, Sizes &amp; Colours — Access Restricted</h2>'
+        + '<p>' + (modOn
+          ? 'Only the <b>Shop Admin</b> account can customize fonts, sizes &amp; colours for this showroom. Staff accounts inherit the showroom theme automatically.'
+          : 'This module must be enabled in <b>Super Admin → Shops &amp; access → Fonts, Sizes &amp; Colours</b>. Once enabled by Super Admin, it works exclusively for the Shop Admin.') + '</p>'
+        + '</section>';
+    }
     _studioDraft = sanitizeAppearance(_studioDraft || getAppearanceConfig());
     const d = _studioDraft;
 
@@ -1415,6 +1629,7 @@
   };
 
   window.glAppearanceUpdate = function (key, val, rerenderPanel) {
+    if (!requireStudioAccess()) return;
     const cur = sanitizeAppearance(_studioDraft || getAppearanceConfig());
     cur.enabled = true;
     cur[key] = val;
@@ -1439,6 +1654,7 @@
   };
 
   window.glAppearanceSetColor = function (key, rawVal) {
+    if (!requireStudioAccess()) return;
     const hex = cleanHex(rawVal, '');
     if (!hex) return;
     const cur = sanitizeAppearance(_studioDraft || getAppearanceConfig());
@@ -1451,6 +1667,7 @@
   };
 
   window.glAppearanceApplyPreset = function (presetId) {
+    if (!requireStudioAccess()) return;
     const dev = getDeviceInfo();
     if (typeof presetId === 'string' && presetId.startsWith('custom:')) {
       const cid = presetId.slice(7);
@@ -1489,6 +1706,7 @@
   };
 
   window.glAppearanceSaveCustomPreset = function (nameOverride) {
+    if (!requireStudioAccess()) return;
     const inp = typeof document !== 'undefined' ? document.getElementById('glThsPresetNameInput') : null;
     const list = getCustomPresets();
     const rawName = String(nameOverride !== undefined ? nameOverride : (inp?.value || '')).trim();
@@ -1512,6 +1730,7 @@
 
   window.glAppearanceDeleteCustomPreset = function (customId, ev) {
     if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    if (!requireStudioAccess()) return;
     const list = getCustomPresets();
     const target = list.find(p => p.id === customId);
     const nextList = list.filter(p => p.id !== customId);
@@ -1529,6 +1748,7 @@
   }
 
   window.glOpenAppearanceSaveModal = function () {
+    if (!requireStudioAccess()) return;
     closeScopeModal();
     const dev = getDeviceInfo();
     const admin = isAdminUser();
@@ -1562,6 +1782,7 @@
   };
 
   window.glAppearanceSaveWithScope = function (scope) {
+    if (!requireStudioAccess()) return;
     const forceAll = document.getElementById('glThsForceAllChk')?.checked !== false;
     closeScopeModal();
     const cur = sanitizeAppearance(_studioDraft || getAppearanceConfig());
@@ -1582,6 +1803,7 @@
   };
 
   window.glOpenAppearanceResetModal = function () {
+    if (!requireStudioAccess()) return;
     if (!isAdminUser()) {
       window.glAppearanceResetDefault('device');
       return;
@@ -1608,6 +1830,7 @@
   };
 
   window.glAppearanceResetDefault = function (scope) {
+    if (!requireStudioAccess()) return;
     closeScopeModal();
     const effScope = (scope === 'shop' && !isAdminUser()) ? 'device' : (scope || 'device');
     const def = defaultAppearanceConfig();

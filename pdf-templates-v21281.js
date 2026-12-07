@@ -909,7 +909,7 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '</div>'
     + '<div class="gl-td-row-3">'
     + '<label class="gl-td-f"><span>⬅ Left (mm) <b id="glTdLiveML" style="color:#0f4c32"></b></span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'marginLeftMm\',-0.5)">−</button><input id="glTdML" type="number" min="0" max="20" step="0.5" value="' + esc(mLeft) + '" oninput="glTagDesignerUpdate(\'marginLeftMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'marginLeftMm\',0.5)">+</button></div></label>'
-    + '<label class="gl-td-f"><span>⬌ Mid Gap</span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'columnGapMm\',-0.5)">−</button><input id="glTdColGap" type="number" min="0" max="15" step="0.5" value="' + esc(d.columnGapMm ?? 2) + '" oninput="glTagDesignerUpdate(\'columnGapMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'columnGapMm\',0.5)">+</button></div></label>'
+    + '<label class="gl-td-f"><span style="display:flex;align-items:center;justify-content:space-between;gap:2px"><span>⬌ Mid Gap</span><span style="display:inline-flex;gap:2px"><button type="button" class="gl-td-pill" style="min-height:16px;height:16px;padding:0 4px;font-size:8.8px" title="Kiss-cut 2-Up stickers touching in middle (0.2mm slit) — makes Tag 2 Left margin identical to Tag 1!" onclick="glTagDesignerSetMidGap(0.2)">0 Slit</button><button type="button" class="gl-td-pill" style="min-height:16px;height:16px;padding:0 4px;font-size:8.8px" onclick="glTagDesignerSetMidGap(2)">2mm</button></span></span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'columnGapMm\',-0.2)">−</button><input id="glTdColGap" type="number" min="0" max="15" step="0.2" value="' + esc(d.columnGapMm ?? 2) + '" oninput="glTagDesignerUpdate(\'columnGapMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'columnGapMm\',0.2)">+</button></div></label>'
     + '<label class="gl-td-f"><span>➡ Right (mm) <b id="glTdLiveMR" style="color:#0f4c32"></b></span><div class="gl-td-nudge"><button type="button" onclick="glTagDesignerNudge(\'marginRightMm\',-0.5)">−</button><input id="glTdMR" type="number" min="0" max="20" step="0.5" value="' + esc(mRight) + '" oninput="glTagDesignerUpdate(\'marginRightMm\',this.value)"><button type="button" onclick="glTagDesignerNudge(\'marginRightMm\',0.5)">+</button></div></label>'
     + '</div>'
     + '<div class="gl-td-row-3">'
@@ -1131,6 +1131,10 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<div id="glTdHeadClipWarn" style="display:none;margin-top:4px;padding:4px 7px;border-radius:6px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-size:10px;font-weight:800;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">'
     + '<span id="glTdHeadClipTxt"></span>'
     + '<button type="button" onclick="glTagDesignerFitHeadWidth()" style="border:1px solid #b91c1c;background:#fff;color:#991b1b;border-radius:5px;padding:2px 7px;font-size:9.8px;font-weight:800;cursor:pointer;white-space:nowrap">⚡ Fit in Head</button>'
+    + '</div>'
+    + '<div id="glTdKissCutTip" style="display:' + (cols > 1 && Number(d.columnGapMm ?? 2) > 0.5 ? 'flex' : 'none') + ';margin-top:4px;padding:3px 7px;border-radius:6px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;font-size:9.8px;font-weight:750;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap">'
+    + '<span>💡 Touching 2-Up stickers (no middle strip)?</span>'
+    + '<button type="button" onclick="glTagDesignerSetMidGap(0.2)" style="border:1px solid #d97706;background:#fff;color:#92400e;border-radius:5px;padding:1.5px 6px;font-size:9.5px;font-weight:800;cursor:pointer;white-space:nowrap">⚡ Match Tag 2 = Tag 1 (0 Slit)</button>'
     + '</div>'
     + '</div>'
     // Live 4-Side Sticker Edge Space Readout + Auto-Shift Bar (measures exact mm free space at Top/Bot/Left/Right!)
@@ -2471,12 +2475,37 @@ window.glTagDesignerPushNonOverlap = function (grownIds, prevRects) {
   }
   return movedAny;
 };
+window.glTagDesignerSetMidGap = function (val) {
+  const num = Math.max(0, Math.min(15, Number(Number(val || 0).toFixed(2))));
+  const el = document.getElementById('glTdColGap');
+  if (el) el.value = num;
+  window.glTagDesignerUpdate('columnGapMm', num);
+  if (typeof say === 'function') {
+    say(num <= 0.5
+      ? '✓ Kiss-cut Mid Slit (' + num + 'mm) set — Tag 2 Left/Right space now matches Tag 1 100%! Click Save Format to persist.'
+      : '✓ Mid Gap set to ' + num + 'mm.');
+  }
+};
 window.glTagDesignerSetEdgeSpace = function (side, rawMm) {
   const targetMm = Number(rawMm);
   if (!Number.isFinite(targetMm) || targetMm < 0) return;
   const d = window._glTagDesignerDraft || {};
   const meta = window._glTagInteractiveMeta || {};
   window.glTagDesignerPushHistory();
+  const clampedTarget = Math.max(0, Math.min(30, Number(targetMm.toFixed(1))));
+  // When Outer Border Box is enabled, 4-side edge inputs directly set the Outer Box 4-side gap!
+  if (d.borderStyle && d.borderStyle !== 'none') {
+    d.exactBorderGap = true;
+    const adj = Math.max(0, Number((clampedTarget - 0.15).toFixed(1)));
+    const mapKey = side === 'left' ? 'marginLeftMm' : side === 'right' ? 'marginRightMm' : side === 'top' ? 'marginTopMm' : 'marginBottomMm';
+    const mapIn = side === 'left' ? 'glTdML' : side === 'right' ? 'glTdMR' : side === 'top' ? 'glTdMT' : 'glTdMB';
+    d[mapKey] = adj;
+    const inp = document.getElementById(mapIn);
+    if (inp) inp.value = adj;
+    window._glTagDesignerDraft = d;
+    window.glTagDesignerRenderPreview();
+    return;
+  }
   if (!d.freeLayout) {
     window.glTagDesignerRenderPreview();
     window.glTagDesignerCaptureExactAutoToFree(d);
@@ -2484,7 +2513,6 @@ window.glTagDesignerSetEdgeSpace = function (side, rawMm) {
     window.glTagDesignerSyncFieldCheckboxes();
   }
   const ink = meta.inkSpace || { leftMm: 0, rightMm: 0, topMm: 0, bottomMm: 0 };
-  const clampedTarget = Math.max(0, Math.min(30, Number(targetMm.toFixed(1))));
   let dispDxMm = 0, dispDyMm = 0;
   if (side === 'left') dispDxMm = clampedTarget - Number(ink.leftMm || 0);
   else if (side === 'right') dispDxMm = Number(ink.rightMm || 0) - clampedTarget;
@@ -3282,6 +3310,10 @@ window.glTagDesignerRenderPreview = function () {
       } else {
         hcWarn.style.display = 'none';
       }
+    }
+    const kissTip = document.getElementById('glTdKissCutTip');
+    if (kissTip) {
+      kissTip.style.display = (cols > 1 && Number(draft.columnGapMm ?? 2) > 0.5) ? 'flex' : 'none';
     }
     document.querySelectorAll('#glTdFieldGrid [data-field-chip]').forEach(el => {
       el.classList.toggle('is-editing', draft.freeLayout && selIds.includes(el.dataset.fieldChip));

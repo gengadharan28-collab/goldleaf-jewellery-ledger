@@ -3386,12 +3386,14 @@
 
   function rgaEnabledSettingsHub() {
     const mbEnabled = typeof window.glShopHasFeature === 'function' ? window.glShopHasFeature('multi_branch') : false;
+    const themeEnabled = typeof window.glCanAccessAppearanceStudio === 'function' ? window.glCanAccessAppearanceStudio() : false;
     const backupEnabled = typeof window.glShopHasFeature !== 'function' || window.glShopHasFeature('backup_drive');
     const loanEnabled = typeof goldleafContext === 'undefined' || !goldleafContext || goldleafContext.jewel_loan_enabled !== false;
     return RGA_SETTINGS_HUB.map(([catName, items]) => {
       if (catName === 'Jewel Loan Setup' && !loanEnabled) return null;
       const allowed = items.filter(([, key]) => {
         if (key === 'Branch' && !mbEnabled) return false;
+        if (key === 'Appearance' && !themeEnabled) return false;
         if (key === 'Backup' && !backupEnabled) return false;
         return true;
       });
@@ -3460,9 +3462,22 @@
     if (active) {
       let body = '';
       if (active === 'Appearance') {
-        body = typeof window.glBuildAppearanceStudioHtml === 'function'
-          ? window.glBuildAppearanceStudioHtml()
-          : '<section class="panel"><p class="muted">Loading Fonts, Sizes &amp; Colours Studio…</p></section>';
+        if (typeof window.glCanAccessAppearanceStudio === 'function' && !window.glCanAccessAppearanceStudio()) {
+          const modOn = typeof window.glShopHasFeature === 'function' && window.glShopHasFeature('theme_studio') === true;
+          body = '<section class="panel" style="border-left:4px solid #d4af37">'
+            + '<h2 style="margin-top:0">🔒 Fonts, Sizes &amp; Colours — Access Restricted</h2>'
+            + '<p>' + (modOn
+              ? 'Only the <b>Shop Admin</b> account can customize fonts, sizes &amp; colours for this showroom. Staff logins inherit the saved showroom theme automatically.'
+              : 'This module must be enabled by <b>Super Admin</b> under <b>Super Admin → Shops &amp; access → Fonts, Sizes &amp; Colours</b>. Once enabled by Super Admin, it works exclusively for the Shop Admin.') + '</p>'
+            + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'
+            + '<button type="button" class="primary" onclick="rgaState.settingsActive=\'\';render()">← Back to All Settings</button>'
+            + (typeof goldleafContext !== 'undefined' && goldleafContext?.is_super_admin ? '<button type="button" onclick="platformOpen(\'Shops & access\')">◈ Open Super Admin → Shops &amp; access</button>' : '')
+            + '</div></section>';
+        } else {
+          body = typeof window.glBuildAppearanceStudioHtml === 'function'
+            ? window.glBuildAppearanceStudioHtml()
+            : '<section class="panel"><p class="muted">Loading Fonts, Sizes &amp; Colours Studio…</p></section>';
+        }
       } else if (active === 'Format Designer') {
         body = typeof window.glBuildPrintFormatDesignerPageHtml === 'function'
           ? window.glBuildPrintFormatDesignerPageHtml()

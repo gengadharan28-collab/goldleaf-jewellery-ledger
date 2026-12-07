@@ -20,7 +20,9 @@ function platformShopExpiryState(s) {
   return { ms, isExpired, statusActive, hasWorkspace, canEnter: statusActive && !isExpired && hasWorkspace };
 }
 const platformShopLoanEnabled = shop => !!(shop && (platformLoanEntitlements.has(shop.id) ? platformLoanEntitlements.get(shop.id) : shop.jewel_loan_enabled));
-const platformModules = shop => [shop.retail_enabled && 'Retail', shop.wholesale_enabled && 'Wholesale', platformShopLoanEnabled(shop) && 'Jewel Loan'].filter(Boolean).join(' + ') || 'Awaiting approval';
+const platformShopThemeStudioEnabled = shop => !!(shop?.id && typeof platformGetModulePrefs === 'function' && platformGetModulePrefs(shop.id).modules.theme_studio === true);
+window.platformShopThemeStudioEnabled = platformShopThemeStudioEnabled;
+const platformModules = shop => [shop.retail_enabled && 'Retail', shop.wholesale_enabled && 'Wholesale', platformShopLoanEnabled(shop) && 'Jewel Loan', platformShopThemeStudioEnabled(shop) && 'Fonts & Theme'].filter(Boolean).join(' + ') || 'Awaiting approval';
 const platformIsDemo = () => session?.user?.id === 'demo-shop-1' && session.access_token === 'demo';
 const platformLink = () => location.origin + location.pathname;
 const platformInput = (label, name, type = 'text', value = '', extra = '') => `<div class="field"><label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label></div>`;
@@ -184,6 +186,7 @@ window.platformSetLoanAccess=async function(input){
 };
 const PLATFORM_MODULE_LIST = [
   ['multi_branch', 'Multi-Branch Access', 'Branch switcher, separate branch data, HO overview & transfers', false],
+  ['theme_studio', 'Fonts, Sizes & Colours', 'Allow Shop Admin to customize fonts, sizes & colours', false],
   ['sales_billing', 'Sales Billing & Returns', 'Retail bills, receipts & sales returns', true],
   ['estimation', 'Estimation / Quotation', 'Quick slips, quotation history & conversion', true],
   ['purchases_suppliers', 'Purchase & Suppliers', 'Retail purchase, old gold & supplier ledgers', true],
@@ -231,8 +234,9 @@ function platformGetModulePrefs(shopId) {
     const rec = all[shopId];
     if (rec && typeof rec === 'object') {
       const mergedMods = Object.assign({}, baseMods, rec.modules || {});
-      // Multi-branch is strictly opt-in: must be explicitly true
+      // Multi-branch & Theme Studio are strictly opt-in: must be explicitly true
       mergedMods.multi_branch = rec.modules?.multi_branch === true;
+      mergedMods.theme_studio = rec.modules?.theme_studio === true;
       const mergedMb = Object.assign({}, baseMb, rec.multiBranch || {}, {
         branchLimit: Math.max(1, Number(rec.branchLimit ?? rec.multiBranch?.branchLimit) || (mergedMods.multi_branch ? 2 : 1))
       });
@@ -247,6 +251,7 @@ function platformSaveModulePrefs(shopId, branchLimit, modules, multiBranch) {
     const all = JSON.parse(localStorage.getItem('goldleaf_admin_shop_modules') || '{}');
     const mergedMods = Object.assign({}, PLATFORM_DEFAULT_MODULES, modules || {});
     mergedMods.multi_branch = mergedMods.multi_branch === true;
+    mergedMods.theme_studio = mergedMods.theme_studio === true;
     const lim = Math.max(mergedMods.multi_branch ? 2 : 1, Number(branchLimit) || (mergedMods.multi_branch ? 2 : 1));
     const mb = Object.assign({}, PLATFORM_DEFAULT_MB_CFG, multiBranch || {}, { branchLimit: lim });
     all[shopId] = { branchLimit: lim, modules: mergedMods, multiBranch: mb, updatedAt: new Date().toISOString() };
@@ -260,6 +265,103 @@ function platformSaveModulePrefs(shopId, branchLimit, modules, multiBranch) {
   } catch {}
 }
 window.platformSaveModulePrefs = platformSaveModulePrefs;
+window.platformIngestCloudModulePrefs = function(cloudMap) {
+  let changed = false;
+  try {
+    if (cloudMap && typeof cloudMap === 'object') {
+      const localAll = JSON.parse(localStorage.getItem('goldleaf_admin_shop_modules') || '{}');
+      for (const [sid, cRec] of Object.entries(cloudMap)) {
+        if (!sid || !cRec || typeof cRec !== 'object') continue;
+        const lRec = localAll[sid];
+        const cTs = Date.parse(cRec.updatedAt || '') || 0;
+        const lTs = Date.parse(lRec?.updatedAt || '') || 0;
+        if (!lRec || cTs > lTs || (cTs === lTs && JSON.stringify(cRec.modules || {}) !== JSON.stringify(lRec.modules || {}))) {
+          localAll[sid] = cRec;
+          changed = true;
+        }
+      }
+      if (changed) localStorage.setItem('goldleaf_admin_shop_modules', JSON.stringify(localAll));
+    }
+    if (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id) {
+      const prefs = platformGetModulePrefs(goldleafContext.shop_id);
+      goldleafContext.shop_modules = prefs.modules;
+      goldleafContext.multi_branch_enabled = prefs.modules.multi_branch === true;
+      goldleafContext.branch_limit = prefs.branchLimit;
+      goldleafContext.multi_branch_config = prefs.multiBranch;
+    }
+  } catch {}
+  return changed;
+};
+window.platformSyncModulePrefsToCloud = async function() {
+  if (!client || !goldleafContext?.is_super_admin || platformIsDemo()) return null;
+  try {
+    const localAll = JSON.parse(localStorage.getItem('goldleaf_admin_shop_modules') || '{}');
+    let baseShared = Object.assign({}, (typeof db === 'object' && db?.sharedRates) ? db.sharedRates : {});
+    try {
+      const latest = await client.rpc('goldleaf_get_shared_rates');
+      if (!latest?.error && latest?.data && typeof latest.data === 'object') {
+        baseShared = Object.assign({}, baseShared, latest.data);
+      }
+    } catch {}
+    const mergedMap = Object.assign({}, (baseShared._shopModulePrefs && typeof baseShared._shopModulePrefs === 'object') ? baseShared._shopModulePrefs : {});
+    for (const [sid, lRec] of Object.entries(localAll)) {
+      if (!sid || !lRec || typeof lRec !== 'object') continue;
+      const cRec = mergedMap[sid];
+      const lTs = Date.parse(lRec.updatedAt || '') || 0;
+      const cTs = Date.parse(cRec?.updatedAt || '') || 0;
+      if (!cRec || lTs >= cTs) mergedMap[sid] = lRec;
+    }
+    const nextShared = Object.assign({}, baseShared, { _shopModulePrefs: mergedMap });
+    const { error } = await client.rpc('goldleaf_admin_set_shared_rates', { p_rates: nextShared });
+    if (error) return error;
+    if (typeof db === 'object' && db) db.sharedRates = nextShared;
+    try { localStorage.setItem('goldleaf-cached-public-rates', JSON.stringify(nextShared)); } catch {}
+    try {
+      window._glGlobalEntChannel?.send?.({ type: 'broadcast', event: 'entitlements_updated', payload: { at: Date.now() } });
+    } catch {}
+    return null;
+  } catch (err) {
+    return err;
+  }
+};
+window.setupGlobalEntitlementsRealtime = function() {
+  if (!client || window._glGlobalEntChannel) return;
+  try {
+    window._glGlobalEntChannel = client.channel('public:goldleaf_global_entitlements')
+      .on('broadcast', { event: 'entitlements_updated' }, () => {
+        if (session) window.v2CheckCloudForChanges?.(true);
+      })
+      .subscribe();
+  } catch (_) {}
+};
+window.platformSetThemeStudioAccess = async function(input) {
+  const shopId = input?.dataset?.shopId;
+  const enabled = !!input?.checked;
+  const form = input?.closest?.('form');
+  if (form) {
+    const mbCb = form.querySelector('input[name="mod_multi_branch"]');
+    if (mbCb) window.platformToggleMultiBranchCard(mbCb);
+  }
+  if (!shopId || !goldleafContext?.is_super_admin) return;
+  input.disabled = true;
+  try {
+    const cur = platformGetModulePrefs(shopId);
+    const nextMods = Object.assign({}, cur.modules, { theme_studio: enabled });
+    platformSaveModulePrefs(shopId, cur.branchLimit, nextMods, cur.multiBranch);
+    if (!platformIsDemo()) {
+      const err = await window.platformSyncModulePrefsToCloud();
+      if (err) throw err;
+    }
+    const shop = (typeof goldleafAdminShops !== 'undefined' && Array.isArray(goldleafAdminShops)) ? goldleafAdminShops.find(s => s.id === shopId) : null;
+    platformLogAudit('Fonts & Theme Module Access', shop?.shop_name || shopId, enabled ? 'Enabled for Shop Admin' : 'Disabled');
+    say('Fonts, Sizes & Colours access ' + (enabled ? 'enabled' : 'disabled') + (shop?.shop_name ? ' for ' + shop.shop_name : '') + '.');
+  } catch (error) {
+    input.checked = !enabled;
+    say(error?.message || 'Could not save Fonts, Sizes & Colours access.');
+  } finally {
+    input.disabled = false;
+  }
+};
 window.glShopHasFeature = function(key) {
   if (!key) return true;
   const ctx = typeof goldleafContext !== 'undefined' ? goldleafContext : null;
@@ -270,6 +372,15 @@ window.glShopHasFeature = function(key) {
     if (sid) {
       const prefs = platformGetModulePrefs(sid);
       return prefs.modules.multi_branch === true;
+    }
+    return false;
+  }
+  if (key === 'theme_studio') {
+    if (ctx?.shop_modules && typeof ctx.shop_modules.theme_studio === 'boolean') return ctx.shop_modules.theme_studio === true;
+    const sid = ctx?.shop_id;
+    if (sid) {
+      const prefs = platformGetModulePrefs(sid);
+      return prefs.modules.theme_studio === true;
     }
     return false;
   }
@@ -528,9 +639,10 @@ function platformAccessFields(shop = {}) {
   const customerApp=shop.id===platformCustomerAppShop?`<label class="platform-access-toggle"><input type="checkbox" role="switch" name="customer_app" data-shop-id="${esc(shop.id)}" ${platformCustomerAppEnabled===true?'checked':''} ${platformCustomerAppEnabled===null||platformCustomerAppSaving?'disabled':''} onchange="platformSetCustomerAppAccess(this)"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Customer App</b><small>Allow staff setup and customer passbooks</small></span></label>`:'';
   const modPrefs = shop.id ? platformGetModulePrefs(shop.id) : { branchLimit: 1, modules: Object.assign({}, PLATFORM_DEFAULT_MODULES), multiBranch: Object.assign({}, PLATFORM_DEFAULT_MB_CFG, { branchLimit: 1 }) };
   const mbOn = modPrefs.modules.multi_branch === true;
+  const themeStudioOn = modPrefs.modules.theme_studio === true;
   const mb = modPrefs.multiBranch || PLATFORM_DEFAULT_MB_CFG;
-  const enabledCount = PLATFORM_MODULE_LIST.filter(([k]) => k === 'multi_branch' ? modPrefs.modules[k] === true : modPrefs.modules[k] !== false).length;
-  const otherMods = PLATFORM_MODULE_LIST.filter(([k]) => k !== 'multi_branch');
+  const enabledCount = PLATFORM_MODULE_LIST.filter(([k]) => (k === 'multi_branch' || k === 'theme_studio') ? modPrefs.modules[k] === true : modPrefs.modules[k] !== false).length;
+  const otherMods = PLATFORM_MODULE_LIST.filter(([k]) => k !== 'multi_branch' && k !== 'theme_studio');
   const mbConfigBox = `<div class="platform-mb-config" ${mbOn ? '' : 'hidden'} style="grid-column:1/-1;margin-top:8px;padding:12px;border:1.5px solid #d4af37;border-radius:11px;background:rgba(212,175,55,0.06)">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px">
       <b style="font-size:13px">🏢 Multi-Branch &amp; Head Office Access Controls</b>
@@ -559,7 +671,8 @@ function platformAccessFields(shop = {}) {
     </summary>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:7px;margin-top:10px">${otherMods.map(([k, lbl, help]) => `<label class="platform-access-toggle" style="padding:7px 9px"><input type="checkbox" name="mod_${k}" ${modPrefs.modules[k] !== false ? 'checked' : ''} onchange="platformToggleMultiBranchCard(this.form?.querySelector('input[name=mod_multi_branch]'))"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b style="font-size:12px">${lbl}</b><small style="font-size:10.5px">${help || ''}</small></span></label>`).join('')}</div>
   </details>`;
-  return `<div class="platform-checks">${toggle('retail','Retail',!!shop.retail_enabled,'Customer workspace')}${toggle('wholesale','Wholesale',!!shop.wholesale_enabled,'Party workspace')}${toggle('shared_rates','Live shared rate',shop.shared_rates_enabled!==false,'Auto-update from Super Admin')}${toggle('mod_multi_branch','Multi-Branch Access',mbOn,'Off by default · Show Branch Switcher & HO Overview','onchange="platformToggleMultiBranchCard(this)"')}${shop.id?`<label class="platform-access-toggle"><input type="checkbox" name="jewel_loan" data-shop-id="${esc(shop.id)}" ${loanChecked?'checked':''} onchange="platformSetLoanAccess(this)"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Jewel Loan &amp; Auction</b><small>Allow Jewel Loan &amp; Auction module</small></span></label>`:''}${customerApp}</div>${mbConfigBox}${granularHtml}`;
+  const themeStudioToggle = `<label class="platform-access-toggle"><input type="checkbox" name="mod_theme_studio" data-shop-id="${esc(shop.id || '')}" ${themeStudioOn ? 'checked' : ''} onchange="${shop.id ? 'platformSetThemeStudioAccess(this)' : 'platformToggleMultiBranchCard(this.form?.querySelector(\'input[name=mod_multi_branch]\'))'}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Fonts, Sizes &amp; Colours</b><small>Admin-only theme, font &amp; size studio</small></span></label>`;
+  return `<div class="platform-checks">${toggle('retail','Retail',!!shop.retail_enabled,'Customer workspace')}${toggle('wholesale','Wholesale',!!shop.wholesale_enabled,'Party workspace')}${toggle('shared_rates','Live shared rate',shop.shared_rates_enabled!==false,'Auto-update from Super Admin')}${toggle('mod_multi_branch','Multi-Branch Access',mbOn,'Off by default · Show Branch Switcher & HO Overview','onchange="platformToggleMultiBranchCard(this)"')}${themeStudioToggle}${shop.id?`<label class="platform-access-toggle"><input type="checkbox" name="jewel_loan" data-shop-id="${esc(shop.id)}" ${loanChecked?'checked':''} onchange="platformSetLoanAccess(this)"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Jewel Loan &amp; Auction</b><small>Allow Jewel Loan &amp; Auction module</small></span></label>`:''}${customerApp}</div>${mbConfigBox}${granularHtml}`;
 }
 function platformDashboard() {
   const shops = goldleafAdminShops, paid = shops.filter(s => s.payment_count > 0), active = shops.filter(s => ['active','trial'].includes(s.subscription_status) && Date.parse(s.expires_at) > Date.now());
@@ -705,6 +818,10 @@ window.platformSaveAccess = async function(event) {
       branchUserLock: f.has('mb_branch_user_lock')
     };
     platformSaveModulePrefs(shopId, mbCfg.branchLimit, mods, mbCfg);
+    if (!platformIsDemo()) {
+      const modErr = await window.platformSyncModulePrefsToCloud?.();
+      if (modErr) { say(modErr.message || 'Could not sync module access to cloud.'); return; }
+    }
     const loanEnabled = f.has('jewel_loan');
     if (!platformIsDemo()) {
       const loanErr = await window.platformSaveLoanEntitlement(shopId, loanEnabled);
@@ -717,7 +834,7 @@ window.platformSaveAccess = async function(event) {
       shop.branch_limit = mbCfg.branchLimit;
     }
   }
-  platformLogAudit('Shop Access Updated', shop?.shop_name || shopId, `Status=${status}, Retail=${f.has('retail')}, Wholesale=${f.has('wholesale')}, MultiBranch=${f.has('mod_multi_branch')}, Seats=${f.get('user_seats')}/${f.get('owner_seats')}`);
+  platformLogAudit('Shop Access Updated', shop?.shop_name || shopId, `Status=${status}, Retail=${f.has('retail')}, Wholesale=${f.has('wholesale')}, MultiBranch=${f.has('mod_multi_branch')}, ThemeStudio=${f.has('mod_theme_studio')}, Seats=${f.get('user_seats')}/${f.get('owner_seats')}`);
   if (platformIsDemo()) {
     if (shop) { shop.retail_enabled = f.has('retail'); shop.wholesale_enabled = f.has('wholesale'); shop.shared_rates_enabled = f.has('shared_rates'); shop.subscription_status = status; shop.user_seats = n(f.get('user_seats')); shop.owner_seats = n(f.get('owner_seats')); }
     say('Demo shop access saved.'); render(); return;
@@ -966,12 +1083,18 @@ window.glTryInstantHydrate=function(sess){
       }
       try{
         const sr=JSON.parse(localStorage.getItem('goldleaf-cached-public-rates')||'null');
-        if(sr&&Number(sr.gold24)>0){
-          db.sharedRates=sr;
-          if(typeof glApplySharedOrShopRates==='function')glApplySharedOrShopRates(sr);
-          else if(goldleafContext.shared_rates_enabled!==false)db.rates=Object.assign({},sr);
+        if(sr&&typeof sr==='object'){
+          window.platformIngestCloudModulePrefs?.(sr._shopModulePrefs);
+          if(Number(sr.gold24)>0){
+            db.sharedRates=sr;
+            if(typeof glApplySharedOrShopRates==='function')glApplySharedOrShopRates(sr);
+            else if(goldleafContext.shared_rates_enabled!==false)db.rates=Object.assign({},sr);
+          }
+        }else{
+          window.platformIngestCloudModulePrefs?.(null);
         }
       }catch{}
+      window.glApplySavedAppearance?.();
       setCloudStatus('Cloud · '+(goldleafContext.shop_name||sess.user.email));
     }
     return true;
@@ -1125,6 +1248,7 @@ function glUiSyncSignature() {
     return JSON.stringify({
       r: db.rates || {},
       sr: db.sharedRates || {},
+      pdf: [db.pdfSettings?.retail?.updatedAt || '', db.pdfSettings?.retail?.uiThemeShopDefault?.broadcastId || '', db.pdfSettings?.retail?.uiThemeShopDefault?.savedAt || 0],
       p: (db.parties || []).length,
       c: (db.customers || []).length,
       s: (db.sales || []).length,
@@ -1134,7 +1258,7 @@ function glUiSyncSignature() {
       wl: (db.wholesaleLots || []).length,
       wps: (db.wholesalePacketSales || []).length,
       wpr: (db.wholesalePacketReturns || []).length,
-      ctx: goldleafContext ? [goldleafContext.has_access, goldleafContext.retail_enabled, goldleafContext.wholesale_enabled, goldleafContext.shared_rates_enabled, goldleafContext.shop_name] : null,
+      ctx: goldleafContext ? [goldleafContext.has_access, goldleafContext.retail_enabled, goldleafContext.wholesale_enabled, goldleafContext.shared_rates_enabled, goldleafContext.shop_name, goldleafContext.shop_modules || null] : null,
       scr: window.glScreenState ? !!window.glScreenState.allowed : true
     });
   } catch (_) {
@@ -1175,6 +1299,8 @@ window.pullCloud=async function(){
     }
     platformWriteContextCache();
     if(shared.error)throw shared.error;
+    window.platformIngestCloudModulePrefs?.(shared.data?._shopModulePrefs);
+    window.setupGlobalEntitlementsRealtime?.();
     if(shared.data&&Number(shared.data.gold24)>0 && goldleafContext?.shared_rates_enabled!==false)try{localStorage.setItem('goldleaf-cached-public-rates',JSON.stringify(shared.data));}catch{}
     if(!goldleafContext.has_access||!goldleafContext.retail_enabled&&!goldleafContext.wholesale_enabled){db.rates=shared.data||{};platformError='';setCloudStatus((goldleafContext.has_access?'Awaiting workspace · ':'Subscription expired · ')+(goldleafContext.shop_name||session.user.email));if(glUiSyncSignature()!==beforeSig)render();return;}
     if(response.error)throw response.error;
@@ -1188,8 +1314,8 @@ window.pullCloud=async function(){
       db=local&&(!remote.payload?.recordsResetToken||local.recordsResetToken===remote.payload.recordsResetToken)?v2MergeCloudLedgers(remote.payload,local,true):Object.assign(init(),remote.payload||{});
       platformLedgerShop=shop;if(JSON.stringify(db)!==JSON.stringify(remote.payload||{}))localStorage.setItem(V2_CLOUD_PENDING_KEY,'1');
     }else if(previous?.retail_enabled!==goldleafContext.retail_enabled||previous?.wholesale_enabled!==goldleafContext.wholesale_enabled){db=Object.assign(init(),remote.payload||{});localStorage.removeItem(V2_CLOUD_PENDING_KEY);}
-    else if(!unchangedHydrated){const pending=localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1';db=v2MergeCloudLedgers(remote.payload,db,pending);if(JSON.stringify(db.retailDocuments||[])!==JSON.stringify(remote.payload?.retailDocuments||[])||JSON.stringify(db.retailSuppliers||[])!==JSON.stringify(remote.payload?.retailSuppliers||[])||JSON.stringify(db.wholesaleLots||[])!==JSON.stringify(remote.payload?.wholesaleLots||[])||JSON.stringify(db.wholesalePacketSales||[])!==JSON.stringify(remote.payload?.wholesalePacketSales||[]))localStorage.setItem(V2_CLOUD_PENDING_KEY,'1');}
-    ensureExtendedData();window.glIndexExistingRecordIds?.();window.glApplyCustomBillFormatCss?.();db.sharedRates=shared.data||{};if(typeof glApplySharedOrShopRates==='function')glApplySharedOrShopRates(db.sharedRates);else db.rates=goldleafContext?.shared_rates_enabled!==false?Object.assign({},db.sharedRates):(db.shopRates?.enabled?Object.assign({},db.shopRates):db.rates);if(goldleafContext?.shared_rates_enabled===false && db.shopRates?.enabled && Number(db.shopRates.gold24)>0){try{localStorage.setItem('goldleaf-cached-public-rates',JSON.stringify(db.shopRates));}catch{}}v2LastCloudUpdatedAt=remote.updated_at||'';window.glLastContextSyncAt=Date.now();platformStoreLedger();platformWriteContextCache();platformError='';
+    else if(!unchangedHydrated){const pending=localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1';db=v2MergeCloudLedgers(remote.payload,db,pending);if(JSON.stringify(db.retailDocuments||[])!==JSON.stringify(remote.payload?.retailDocuments||[])||JSON.stringify(db.retailSuppliers||[])!==JSON.stringify(remote.payload?.retailSuppliers||[])||JSON.stringify(db.wholesaleLots||[])!==JSON.stringify(remote.payload?.wholesaleLots||[])||JSON.stringify(db.wholesalePacketSales||[])!==JSON.stringify(remote.payload?.wholesalePacketSales||[])||JSON.stringify(db.pdfSettings?.retail?.uiThemeShopDefault||null)!==JSON.stringify(remote.payload?.pdfSettings?.retail?.uiThemeShopDefault||null))localStorage.setItem(V2_CLOUD_PENDING_KEY,'1');}
+    ensureExtendedData();window.glIndexExistingRecordIds?.();window.glApplyCustomBillFormatCss?.();window.glApplySavedAppearance?.();db.sharedRates=shared.data||{};if(typeof glApplySharedOrShopRates==='function')glApplySharedOrShopRates(db.sharedRates);else db.rates=goldleafContext?.shared_rates_enabled!==false?Object.assign({},db.sharedRates):(db.shopRates?.enabled?Object.assign({},db.shopRates):db.rates);if(goldleafContext?.shared_rates_enabled===false && db.shopRates?.enabled && Number(db.shopRates.gold24)>0){try{localStorage.setItem('goldleaf-cached-public-rates',JSON.stringify(Object.assign({},db.shopRates,shared.data?._shopModulePrefs?{_shopModulePrefs:shared.data._shopModulePrefs}:{})));}catch{}}v2LastCloudUpdatedAt=remote.updated_at||'';window.glLastContextSyncAt=Date.now();platformStoreLedger();platformWriteContextCache();platformError='';
     if (!goldleafContext.is_super_admin && typeof window.glClaimScreenSlot === 'function') await window.glClaimScreenSlot(false);
     if (typeof window.setupGoldleafRealtimeSync === 'function') window.setupGoldleafRealtimeSync();
     setCloudStatus(localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1'?'Entry saved here · waiting to sync':'Cloud · '+goldleafContext.shop_name);
@@ -1225,14 +1351,14 @@ window.pushCloud=async function(){
   }catch(error){const rawMsg=String(error?.message||'');const needsSql=/Retail supplier is missing/i.test(rawMsg)&&(db.retailDocuments||[]).some(d=>d?.kind==='retail-product-group'||d?.kind==='retail-model');platformError=needsSql?'Cloud Retail schema needs supabase_retail_features.sql update to sync Product Group / Model records.':rawMsg;window.v2LastSyncError=platformError;const cloudEl=document.getElementById('cloudState');if(cloudEl)cloudEl.title=platformError;setCloudStatus('Entry saved here · waiting to sync');}
   finally{v2CloudBusy=false;if(resolvePush)resolvePush();window.v2PushPromise=null;}
 };
-window.v2CheckCloudForChanges=async function(){
+window.v2CheckCloudForChanges=async function(forceNow = false){
   if(!session||!client||platformIsDemo()||v2CloudBusy||v2CloudCheckBusy||document.visibilityState!=='visible')return;
   v2CloudCheckBusy=true;
   try{
     const hasPending=localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1';
     const deniedKey=goldleafContext?.shop_id?'gl_direct_ledger_denied_'+goldleafContext.shop_id:'';
     if(deniedKey&&!window.__glDirectLedgerSelectDenied){try{if(sessionStorage.getItem(deniedKey)==='1')window.__glDirectLedgerSelectDenied=true;}catch(_){}}
-    if(!hasPending&&goldleafContext?.shop_id&&v2LastCloudUpdatedAt){
+    if(!forceNow&&!hasPending&&goldleafContext?.shop_id&&v2LastCloudUpdatedAt){
       const pollWait=(window.__glDirectLedgerSelectDenied||window.goldleafRealtimeActive)?120000:45000;
       if((Date.now()-(window.glLastContextSyncAt||0))<pollWait)return;
       if(!window.__glDirectLedgerSelectDenied){

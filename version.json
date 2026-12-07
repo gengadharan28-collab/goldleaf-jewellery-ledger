@@ -1,13 +1,15 @@
 {
-  "version": "2.38.85",
-  "build": "goldleaf-shell-v2636",
+  "version": "2.38.86",
+  "build": "goldleaf-shell-v2637",
   "releasedAt": "2026-12-07",
   "apkVersionCode": 8,
   "apkVersion": "2.38.44",
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
   "apkDirectUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8",
-  "title": "1:1 Tag Preview to Print 4-Side Space Parity Across All Label Sizes, Rotations & Printheads",
+  "title": "2-Up Tag 1 == Tag 2 Slit Parity, Outer Box 4-Side Gap, APK Theme Sync, Full #1 Item + History Font Sizing, Login Theme & Super Admin Gate",
   "highlights": [
+    "2-Up Tag 1 == Tag 2 Margin Parity, Pure-White Preview & Exact Outer Box 4-Side Gap: Added 0 Slit (0.2mm) quick pill & touching-sticker auto-fit tip for kiss-cut 2-Up rolls so Tag 2 prints with the exact same left/right margins as Tag 1, removed the gray 48mm head dead-zone tint when zero ink clips so Tag 1 & Tag 2 show equal pure-white sticker space in Live 1:1 Preview, and wired the ⬆⬇⬅➡ 4-side gap bar directly to Outer Box / Round Box margins.",
+    "APK Shop-Wide Theme Sync, 100% #1 Item + History Font Sizing, Login Theme & Super Admin Module Gate: Added clock-skew-proof broadcastId + Realtime/pullCloud theme adoption so Entire-Shop theme saves update Android APK & all devices immediately, applied font family & font sizes across all Tag/Manual/Multi #1/#2 item details, all History tables/modals & the Login screen, and added a separate Super Admin module switch (Fonts, Sizes & Colours) that enables customization exclusively for Shop Admin.",
     "Exact 1:1 4-Side Label Space Parity (Preview == Physical Print Across All Sizes & Rotations): Removed the asymmetric -5 dot Seznik head crop shift that jammed Sticker 1 left margins against Nozzle 0, added non-destructive optical gap Y-stop compensation (-4 dots) so Top/Bottom whitespace stays symmetric instead of shifting downward, fixed 1-Up Gap/Black-mark Left/Right margins to inset cleanly inside physical label width instead of expanding roll width (across 0°/90°/180°/270° rotations), prevented 1-Up wide labels (e.g. 50×25) from squashing on 48mm thermal heads, fixed Offset X on narrow multi-column rows, and added a Live Printhead Overhang / Clip Warning Banner with 1-click Fit in Head auto-fit.",
     "100% Uniform Quotation History Action Icons Everywhere (All 5 Sales History Icons + All Tables & Modals, Desktop 30×30px / Mobile 28×28px): Fixed the hidden Slate 80mm POS Print icon on Sales History, Purchase History, Supplier Ledger & CRM Orders; fixed pale-pink .rb-delete-btn & green .primary View overrides so Edit=Blue, View=Purple, Print=Slate, WhatsApp=Green, Convert=Amber & Delete=Red match Quotation History 100% identically across every module; upgraded Purchase Inward Items, Customer/Wholesale Ledger, Orders, Repairs, Accounts, Products, Stock, Chit & Admin tables; fixed gl-vue-shell.js data-gl-ico collision and mobile CSS button stretch.",
     "100% Identical Quotation History Action Icons Platform-Wide: Upgraded Sales History (inline + modal, now with Blue Edit, Purple View PDF, Slate Print 80mm, Green WhatsApp & Red Delete), Sales item rows, Sales Return/Receipt/Advance histories, Purchase History (including Lot/Return/Cancel/Delete icons), Supplier Register & Ledger modals, and all other ERP tables to exact 30×30px (28×28px mobile) circular solid-gradient SVG icons with crisp white glyphs.",

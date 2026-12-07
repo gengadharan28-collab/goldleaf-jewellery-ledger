@@ -639,6 +639,7 @@
       wrapText: !!src.wrapText,
       textAlign: ['left', 'center', 'right'].includes(src.textAlign) ? src.textAlign : 'left',
       borderStyle: ['none', 'thin', 'thick', 'rounded'].includes(src.borderStyle) ? src.borderStyle : 'none',
+      exactBorderGap: !!src.exactBorderGap,
       headerStyle: ['line', 'dashed', 'inverted', 'none'].includes(src.headerStyle) ? src.headerStyle : 'line',
       topLine: !!src.topLine,
       bottomLine: !!src.bottomLine,
@@ -2416,8 +2417,8 @@
     const safePadX = Number(cfgOverride?._safePadXPx) > 0 ? Math.round(Number(cfgOverride._safePadXPx)) : (minDim >= 120 ? 5 : 4);
     const safePadY = Number(cfgOverride?._safePadYPx) > 0 ? Math.round(Number(cfgOverride._safePadYPx)) : (dotH <= 144 ? 8 : (minDim >= 120 ? 6 : 5));
     const bLineW = cfg.borderStyle === 'thick' ? 3 : 2;
-    const bEdgeX = safePadX;
-    const bEdgeY = safePadY;
+    const bEdgeX = cfg.exactBorderGap ? 1 : safePadX;
+    const bEdgeY = cfg.exactBorderGap ? 1 : safePadY;
     const bInsetX = cfg.borderStyle === 'none' ? 0 : (bEdgeX + bLineW + 3);
     const bInsetY = cfg.borderStyle === 'none' ? 0 : (bEdgeY + bLineW + 2);
     const bInset = cfg.borderStyle === 'none' ? 0 : Math.max(bInsetX, bInsetY);
@@ -3208,7 +3209,9 @@
     const effHeadDots = effHeadDotsRaw > 0 ? Math.round(effHeadDotsRaw * (8 / dotsPerMmFor(cfg))) : 0;
     const overhangPx = (effHeadDots > 0 && rowW > effHeadDots) ? Math.ceil((rowW - effHeadDots) / 2) : 0;
     const slotSafeX = overhangPx > 0
-      ? (cols > 1 ? Math.min(Math.floor(singleW * 0.22), Math.max(overhangPx + 4, 24)) : Math.min(20, Math.max(overhangPx + 4, 10)))
+      ? (cols > 1
+          ? (colGapMm <= 0.5 ? Math.min(18, Math.max(overhangPx + 2, 8)) : Math.min(Math.floor(singleW * 0.22), Math.max(overhangPx + 4, 24)))
+          : Math.min(20, Math.max(overhangPx + 4, 10)))
       : (singleW >= 120 ? 5 : 4);
     const slotSafeY = drawH <= 144 ? 9 : 6;
 
@@ -3410,24 +3413,24 @@
 
     if (showPreviewGuides) {
       const hc = interactiveMeta?.headClip;
-      if (hc && finalCanvas.width > hc.headDots) {
+      if (hc && hc.anyClipInk && finalCanvas.width > hc.headDots) {
         const hctx = finalCanvas.getContext('2d');
         hctx.save();
         const lClipW = Math.max(0, Math.min(finalCanvas.width, hc.cropX));
         const rClipX = Math.max(0, Math.min(finalCanvas.width, hc.endX));
         const rClipW = Math.max(0, finalCanvas.width - rClipX);
-        if (lClipW > 0) {
-          hctx.fillStyle = hc.leftClipInk > 0 ? 'rgba(220, 38, 38, 0.16)' : 'rgba(100, 116, 139, 0.10)';
+        if (lClipW > 0 && hc.leftClipInk > 0) {
+          hctx.fillStyle = 'rgba(220, 38, 38, 0.16)';
           hctx.fillRect(0, 0, lClipW, finalCanvas.height);
-          hctx.strokeStyle = hc.leftClipInk > 0 ? 'rgba(220, 38, 38, 0.78)' : 'rgba(100, 116, 139, 0.5)';
+          hctx.strokeStyle = 'rgba(220, 38, 38, 0.78)';
           hctx.setLineDash([3, 2]);
           hctx.lineWidth = 1;
           hctx.beginPath(); hctx.moveTo(lClipW + 0.5, 0); hctx.lineTo(lClipW + 0.5, finalCanvas.height); hctx.stroke();
         }
-        if (rClipW > 0) {
-          hctx.fillStyle = hc.rightClipInk > 0 ? 'rgba(220, 38, 38, 0.16)' : 'rgba(100, 116, 139, 0.10)';
+        if (rClipW > 0 && hc.rightClipInk > 0) {
+          hctx.fillStyle = 'rgba(220, 38, 38, 0.16)';
           hctx.fillRect(rClipX, 0, rClipW, finalCanvas.height);
-          hctx.strokeStyle = hc.rightClipInk > 0 ? 'rgba(220, 38, 38, 0.78)' : 'rgba(100, 116, 139, 0.5)';
+          hctx.strokeStyle = 'rgba(220, 38, 38, 0.78)';
           hctx.setLineDash([3, 2]);
           hctx.lineWidth = 1;
           hctx.beginPath(); hctx.moveTo(rClipX - 0.5, 0); hctx.lineTo(rClipX - 0.5, finalCanvas.height); hctx.stroke();
