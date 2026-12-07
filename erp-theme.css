@@ -1139,7 +1139,7 @@ button.gl-icon-act svg {
   flex-shrink: 0;
 }
 @media (max-width: 680px) {
-  body[data-erp] #app table td button.gl-icon-act {
+  body[data-erp] :is(#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions) button.gl-icon-act {
     width: 28px !important;
     min-width: 28px !important;
     max-width: 28px !important;
@@ -1148,7 +1148,7 @@ button.gl-icon-act svg {
     max-height: 28px !important;
     flex: 0 0 28px !important;
   }
-  body[data-erp] #app table td button.gl-icon-act svg {
+  body[data-erp] :is(#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions) button.gl-icon-act svg {
     width: 14px !important;
     height: 14px !important;
   }

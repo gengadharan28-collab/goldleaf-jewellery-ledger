@@ -1641,7 +1641,7 @@ window.rpSuppliers=function(id=''){
   const keys=['supplierNo','name','hallmarkLicense','supplierCode','phone','ornamentsType','businessType','city','address'];
   const list=table([...columns,'Actions'],db.retailSuppliers.map(supplier=>[
     ...keys.map(key=>esc(supplier[key]||'—')),
-    '<button type="button" onclick="rpSuppliers(\''+esc(supplier.id)+'\')">Edit</button>'
+    '<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act" data-gl-ico="edit" title="Edit Supplier" aria-label="Edit Supplier" onclick="rpSuppliers(\''+esc(supplier.id)+'\')">✏️</button></div>'
   ]));
   const sortOptions=columns.map((label,index)=>'<option value="'+index+'">'+label+'</option>').join('');
   const pagination='<nav aria-label="Supplier pages">'+['First Page','Previous Page','Next Page','Last Page'].map((label,index)=>'<button type="button" data-supplier-page="'+index+'" onclick="rpSupplierPage(this)" disabled>'+label+'</button>').join(' ')+' <output id="rpSupplierPageStatus" aria-live="polite"></output></nav>';
@@ -1653,7 +1653,7 @@ window.rpSuppliers=function(id=''){
     +'<button type="submit">Filter</button><button type="button" onclick="this.form.reset();rpFilterSupplierRegister(this.form)">Reset</button></form>';
   const display='<details><summary>Display Columns</summary>'+columns.map((label,index)=>'<label><input type="checkbox" checked onchange="rpToggleSupplierColumn('+index+',this.checked)"> '+label+'</label>').join(' ')+'</details>';
   document.body.insertAdjacentHTML('beforeend',rbModal('rpSupplierPanel',x.id?'Edit supplier / seller':'Supplier register','<form id="rpSupplierForm" onsubmit="rpSaveSupplier(event)"><input type="hidden" name="id" value="'+esc(x.id||'')+'"><div class="rb-record-grid">'+fields+'</div><div class="right"><button class="primary">Save supplier</button></div></form><p class="hint">Positive opening balances are payable to the supplier. Negative balances are supplier credit. A linked customer allows an unpaid old purchase to be applied as a sales exchange.</p>'+filters+display+'<div id="rpSupplierRegister" class="row">'+list+'</div>'+pagination));
-  rbDialog('rpSupplierPanel');
+  rbDialog('rpSupplierPanel');if(typeof window.glIconifyTableActions==='function')window.glIconifyTableActions();
   const supplierRows=document.querySelectorAll('#rpSupplierRegister tbody tr');
   db.retailSuppliers.forEach((supplier,index)=>{
     if(supplierRows[index])supplierRows[index].dataset.supplierCreated=String(supplier.createdAt||'').slice(0,10);
@@ -1788,7 +1788,7 @@ function rpLedgerContent(id){
       ?'<a href="javascript:void(0)" onclick="rpPrintDocument(\''+esc(docId)+'\')" title="View PDF" style="font-weight:700;text-decoration:underline;color:#18392a">'+esc(cell)+'</a>'
       :esc(cell));
     cells.push(docId
-      ?'<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act" title="View / Print PDF" aria-label="View or Print PDF" onclick="rpPrintDocument(\''+esc(docId)+'\')">📄</button><button type="button" class="gl-icon-act" title="Print 80mm POS" aria-label="Print 80mm POS" onclick="rpPrintDocument(\''+esc(docId)+'\',\'thermal-80\')">🧾</button></div>'
+      ?'<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act" data-gl-ico="view" title="View / Print PDF" aria-label="View or Print PDF" onclick="rpPrintDocument(\''+esc(docId)+'\')">👁️</button><button type="button" class="gl-icon-act" data-gl-ico="print" title="Print 80mm POS" aria-label="Print 80mm POS" onclick="rpPrintDocument(\''+esc(docId)+'\',\'thermal-80\')">🖨️</button></div>'
       :'—');
     return cells;
   });
@@ -1804,7 +1804,7 @@ window.rpLedger=function(){
   document.getElementById('rpLedgerPanel')?.remove();
   const id=document.getElementById('rpDocumentForm')?.elements.supplierId.value||rpSupplierFilter;
   document.body.insertAdjacentHTML('beforeend',rbModal('rpLedgerPanel','Supplier ledger','<label class="rb-field"><span>Supplier / seller</span><select onchange="rpSupplierFilter=this.value;document.getElementById(\'rpLedgerContent\').innerHTML=rpLedgerContent(this.value)">'+rpSupplierOptions(id)+'</select></label><div id="rpLedgerContent">'+rpLedgerContent(id)+'</div>'));
-  rbDialog('rpLedgerPanel');
+  rbDialog('rpLedgerPanel');if(typeof window.glIconifyTableActions==='function')window.glIconifyTableActions();
 };
 window.rpPrintLedger=function(id){
   const model=rpLedgerModel(id);
@@ -2278,15 +2278,15 @@ window.rpHistory=function(){
     ...(billSection?[rateMoney(n(d.paidAmount)+rpBillCashApplied(d)),rateMoney(rpBillReturnCredit(d)),rateMoney(rpBillRemainingAmount(d))]:[]),
     ...(billHistory?[esc(d.supplierBillNo||'—'),esc(d.reference||'—'),d.createdAt?whenShow(d.createdAt):'—',d.updatedAt?whenShow(d.updatedAt):'—']:[]),
     ...(returnHistory?[esc(d.returnMode==='direct'?'Direct return':rpDocs().find(source=>source.id===d.sourceId)?.documentNo||'—'),[n(d.returnQuantity)?n(d.returnQuantity)+' units':'',n(d.returnWeight)?fmt(d.returnWeight)+' g':''].filter(Boolean).join(' · ')||'—',rateMoney(d.refundReceived),rateMoney(n(d.creditAmount)-n(d.refundReceived))]:[]),
-    d.originalVoucherId?'<button type="button" onclick="rpPrintDocument(\''+esc(d.id)+'\')">View cancelled voucher</button>':
+    d.originalVoucherId?'<div class="rb-history-actions gl-icon-act-bar"><button type="button" class="gl-icon-act" data-gl-ico="view" title="View cancelled voucher" aria-label="View cancelled voucher" onclick="rpPrintDocument(\''+esc(d.id)+'\')">👁️</button></div>':
     '<div class="rb-history-actions gl-icon-act-bar">'
-    +'<button type="button" class="gl-icon-act" title="Edit Entry" aria-label="Edit Entry" onclick="rbDialog(\'rpHistoryPanel\',false);rpEditDocument(\''+d.id+'\')">✏️</button>'
-    +'<button type="button" class="gl-icon-act" title="View / Print PDF" aria-label="View or Print PDF" onclick="rpPrintDocument(\''+d.id+'\')">📄</button>'
-    +'<button type="button" class="gl-icon-act" title="Print 80mm POS" aria-label="Print 80mm POS" onclick="rpPrintDocument(\''+d.id+'\',\'thermal-80\')">🧾</button>'
-    +(kind==='purchase'?'<button type="button" title="Create Lot from Purchase" aria-label="Create Lot" onclick="rbDialog(\'rpHistoryPanel\',false);if(typeof rvApplyPurchaseToLot===\'function\'){rvStockOpen(\'lot-entry\');rvApplyPurchaseToLot(\''+esc(d.id)+'\');}">＋ Lot</button>':'')
-    +(billSection?'<button type="button" title="Start return" aria-label="Start return" onclick="rpStartReturn(\''+esc(d.id)+'\')">Start return</button>':'')
-    +'<button type="button" class="gl-icon-act danger rb-delete-btn" title="Delete Entry" aria-label="Delete Entry" onclick="rpDeleteDocument(\''+d.id+'\')">🗑️</button>'
-    +(paged||billSection?'<button type="button" title="Cancel voucher" onclick="rpCancelVoucher(\''+esc(d.id)+'\')">Cancel voucher</button>':'')
+    +'<button type="button" class="gl-icon-act" data-gl-ico="edit" title="Edit Entry" aria-label="Edit Entry" onclick="rbDialog(\'rpHistoryPanel\',false);rpEditDocument(\''+d.id+'\')">✏️</button>'
+    +'<button type="button" class="gl-icon-act" data-gl-ico="view" title="View / Print PDF" aria-label="View or Print PDF" onclick="rpPrintDocument(\''+d.id+'\')">👁️</button>'
+    +'<button type="button" class="gl-icon-act" data-gl-ico="print" title="Print 80mm POS" aria-label="Print 80mm POS" onclick="rpPrintDocument(\''+d.id+'\',\'thermal-80\')">🖨️</button>'
+    +(kind==='purchase'?'<button type="button" class="gl-icon-act primary" data-gl-ico="tag" title="Create Lot from Purchase" aria-label="Create Lot from Purchase" onclick="rbDialog(\'rpHistoryPanel\',false);if(typeof rvApplyPurchaseToLot===\'function\'){rvStockOpen(\'lot-entry\');rvApplyPurchaseToLot(\''+esc(d.id)+'\');}">🏷️</button>':'')
+    +(billSection?'<button type="button" class="gl-icon-act" data-gl-ico="ret" title="Start return" aria-label="Start return" onclick="rpStartReturn(\''+esc(d.id)+'\')">↩️</button>':'')
+    +'<button type="button" class="gl-icon-act danger" data-gl-ico="del" title="Delete Entry" aria-label="Delete Entry" onclick="rpDeleteDocument(\''+d.id+'\')">🗑️</button>'
+    +(paged||billSection?'<button type="button" class="gl-icon-act danger" data-gl-ico="close" title="Cancel voucher" aria-label="Cancel voucher" onclick="rpCancelVoucher(\''+esc(d.id)+'\')">✕</button>':'')
     +'</div>'
   ]);
   if(rows.length)rows.push(rpHistoryTotals(kind,docs));
@@ -2318,7 +2318,7 @@ window.rpHistory=function(){
     +(paymentSection?'<details><summary>New payment</summary>'+rpQuickPaymentButtons()+'</details>':'')
     +'</div>';
   const columnPicker='<details><summary>Display Columns</summary>'+columns.map((column,index)=>'<label style="display:inline-flex;gap:4px;margin:4px 12px 4px 0"><input type="checkbox" checked onchange="rpToggleHistoryColumn('+index+',this.checked)"> '+column+'</label>').join('')+'</details>';
-  document.body.insertAdjacentHTML('beforeend',rbModal('rpHistoryPanel',rpSection+' history',rows.length?searchBar+exports+columnPicker+'<div class="rb-total-history">'+table(columns,rows)+'</div>':exports+'<div class="empty">No saved entries in this section yet.</div>'));
+  document.body.insertAdjacentHTML('beforeend',rbModal('rpHistoryPanel',rpSection+' history',rows.length?searchBar+exports+columnPicker+'<div class="rb-total-history">'+table(columns,rows)+'</div>':exports+'<div class="empty">No saved entries in this section yet.</div>'));if(typeof window.glIconifyTableActions==='function')window.glIconifyTableActions();
   document.querySelectorAll('#rpHistoryPanel tbody tr').forEach((row,index)=>{
     const entry=docs[index];
     if(!entry)return;

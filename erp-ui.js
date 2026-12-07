@@ -651,34 +651,41 @@ render();
   }
   function isActionHeader(th){
     const t=(th?.textContent||'').replace(/[⇅↑↓▲▼↕]/g,'').trim().toLowerCase();
-    return t==='actions'||t==='action'||t==='receipt'||t==='manage'||t==='options'||t==='controls'||t==='செயல்கள்'||t==='';
+    return t==='actions'||t==='action'||t==='user actions'||t==='receipt'||t==='manage'||t==='options'||t==='controls'||t==='decision'||t==='செயல்கள்'||t==='';
   }
   let busy=false;
   window.glIconifyTableActions=function(){
     if(busy)return;
     busy=true;
     try{
-      // 1. Upgrade any existing .gl-icon-act button that still has emoji text to solid filled SVG + color key
+      // 1. Upgrade EVERY existing .gl-icon-act button across BOTH #app and all modals (Sales History, Purchase History, Ledger, etc.)
       document.querySelectorAll('button.gl-icon-act').forEach(btn=>{
         if(btn.closest('#pdfPrintArea,#rcTagPrintSheet,.gl-pdf'))return;
-        if(btn.querySelector('svg:not(.gl-ng-ico)')&&btn.dataset.glIco)return;
-        const txt=(btn.textContent||'').trim();
-        const key=EMOJI_MAP[txt]||btn.dataset.glIco;
+        btn.classList.remove('gl-ng-has-ico');
+        const hasRealSvg=!!btn.querySelector('svg:not(.gl-ng-ico)');
+        if(hasRealSvg&&btn.dataset.glIco)return;
+        const txt=(btn.textContent||'').replace(/\s+/g,' ').trim();
+        const key=btn.dataset.glIco||EMOJI_MAP[txt]||(matchIcon(txt)?.key)||(matchIcon(btn.getAttribute('title')||btn.getAttribute('aria-label')||'')||{}).key;
         if(key&&ICONS[key]){
           btn.dataset.glIco=key;
           btn.innerHTML=ICONS[key];
+          if(key==='del'||key==='close')btn.classList.add('danger');
+          if(key==='wa')btn.classList.add('wa');
+          if(key==='convert')btn.classList.add('convert');
         }
       });
-      // 2. Convert ALL table Actions column text buttons across the entire platform to exact Quotation History circular SVG .gl-icon-act
-      document.querySelectorAll('#app table').forEach(tbl=>{
+      // 2. Convert ALL table Actions column buttons across BOTH #app AND all .retail-modal history/register dialogs!
+      document.querySelectorAll('#app table, .retail-modal table, .retail-modal-backdrop table').forEach(tbl=>{
         if(tbl.closest('#pdfPrintArea,#rcTagPrintSheet,.gl-pdf,.gl-ths-wrap'))return;
         if(tbl.id==='rcQuoteTable'||tbl.id==='rbItemsTable'||tbl.id==='rpItemsTable')return;
-        const ths=[...tbl.querySelectorAll('thead tr:last-child th')];
+        let ths=[...tbl.querySelectorAll('thead tr:last-child th')];
+        if(!ths.length)ths=[...tbl.querySelectorAll('tr:first-child > th')];
         if(!ths.length)return;
         const actionIdx=[];
         ths.forEach((th,i)=>{if(isActionHeader(th))actionIdx.push(i);});
         if(!actionIdx.length)return;
         tbl.querySelectorAll('tbody tr').forEach(tr=>{
+          if(tr.classList.contains('gl-drill-row'))return;
           const tds=tr.children;
           for(const idx of actionIdx){
             const td=tds[idx];
@@ -688,8 +695,8 @@ render();
             for(const btn of btns){
               if(btn.querySelector('input,select,svg:not(.gl-ng-ico)'))continue;
               const origText=(btn.textContent||'').replace(/\s+/g,' ').trim();
-              if(!origText||origText.length>36)continue;
-              const mapped=matchIcon(origText);
+              if(!origText||origText.length>42)continue;
+              const mapped=matchIcon(origText)||matchIcon(btn.getAttribute('title')||btn.getAttribute('aria-label')||'');
               if(!mapped||!ICONS[mapped.key])continue;
               if(!btn.getAttribute('title'))btn.setAttribute('title',mapped.label);
               if(!btn.getAttribute('aria-label'))btn.setAttribute('aria-label',mapped.label);

@@ -977,7 +977,7 @@
       ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable#rcQuoteTable .rc-q-lineamount {
         color: ${cfg.positiveColor} !important;
       }
-      ${P} #app#app :is(.erp-metric-balance > b, .rb-balance-due b, .rco-badge-cancel, .rb-delete-btn):not(${PRINT_EX}),
+      ${P} #app#app :is(.erp-metric-balance > b, .rb-balance-due b, .rco-badge-cancel, .rb-delete-btn:not(.gl-icon-act)):not(${PRINT_EX}),
       ${P} #customerSaleForm#customerSaleForm .rb-balance.rb-balance-due > b,
       ${P} #customerSaleForm#customerSaleForm .rb-balance.rb-balance-due #saleBalanceAmount {
         color: ${cfg.dangerColor} !important;
@@ -1087,8 +1087,8 @@
           font-size: ${btnSz} !important;
         }
 
-        /* 6B. Exact Uniform Quotation History Action Icon Size Across ENTIRE Platform (30px desktop / 28px mobile) */
-        ${P} #app#app table td button.gl-icon-act:not(${PRINT_EX}) {
+        /* 6B. Exact Uniform Quotation History Action Icon Size Across ENTIRE Platform — #app + ALL Modals (30px desktop / 28px mobile) */
+        ${P} :is(#app#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions) button.gl-icon-act:not(${PRINT_EX}) {
           width: 30px !important;
           min-width: 30px !important;
           max-width: 30px !important;
@@ -1098,10 +1098,12 @@
           flex: 0 0 30px !important;
           border-radius: 999px !important;
           padding: 0 !important;
+          color: #ffffff !important;
         }
-        ${P} #app#app table td button.gl-icon-act:not(${PRINT_EX}) svg {
+        ${P} :is(#app#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions) button.gl-icon-act:not(${PRINT_EX}) svg {
           width: 15px !important;
           height: 15px !important;
+          fill: #ffffff !important;
         }
 
         /* 7. Equal Uniform Responsive Scale on Mobile (<= 760px) across ALL Pages */
@@ -1130,8 +1132,8 @@
           ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-quote-mode-tabs .rc-quote-mode-btn { font-size: ${mobBtnSz} !important; }
           ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable#rcQuoteTable tr.rc-quote-row > td::before { font-size: ${mobLblSz} !important; }
           ${P} #rcEstimateForm#rcEstimateForm.rc-est-v2c #rcQuoteTable#rcQuoteTable :is(.rc-q-ratetax, .rc-q-lineamount) { font-size: ${mobBodySz} !important; }
-          ${P} #app#app table td button.gl-icon-act:not(${PRINT_EX}) { width: 28px !important; min-width: 28px !important; max-width: 28px !important; height: 28px !important; min-height: 28px !important; max-height: 28px !important; flex: 0 0 28px !important; }
-          ${P} #app#app table td button.gl-icon-act:not(${PRINT_EX}) svg { width: 14px !important; height: 14px !important; }
+          ${P} :is(#app#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions) button.gl-icon-act:not(${PRINT_EX}) { width: 28px !important; min-width: 28px !important; max-width: 28px !important; height: 28px !important; min-height: 28px !important; max-height: 28px !important; flex: 0 0 28px !important; }
+          ${P} :is(#app#app, .retail-modal) :is(table td, .gl-icon-act-bar, .rb-history-actions, .rc-history-actions) button.gl-icon-act:not(${PRINT_EX}) svg { width: 14px !important; height: 14px !important; }
         }
 
         /* 7. Universal Corner Roundness & Card Shadow Depth */
@@ -1310,7 +1312,7 @@
       + '#app .gl-ths-wrap .gl-ths-f,#app .gl-ths-wrap .gl-ths-citem{padding:5px!important}'
       + '#app .gl-ths-wrap .gl-ths-lbl{font-size:9.5px!important}'
       + '#app .gl-ths-wrap .gl-ths-f select{font-size:11px!important;height:30px!important;min-height:30px!important;padding:2px 18px 2px 5px!important}'
-      + '#app .gl-ths-wrap .gl-ths-range input.gl-ths-num{width:40px!important;min-width:40px!important;max-width:40px!important;flex:0 0 40px!important;height:24px!important;min-height:24px!important;font-size:10.5px!important;padding:1px 3px!important}'
+      + '#app .gl-ths-wrap .gl-ths-range input.gl-ths-num{width:44px!important;min-width:44px!important;max-width:44px!important;flex:0 0 44px!important;height:24px!important;min-height:24px!important;font-size:10.5px!important;padding:1px 3px!important}'
       + '#app .gl-ths-wrap .gl-ths-unit{font-size:9.5px!important}'
       + '#app .gl-ths-wrap .gl-ths-cpair input[type="color"]{width:24px!important;min-width:24px!important;flex:0 0 24px!important;height:25px!important;min-height:25px!important}'
       + '#app .gl-ths-wrap .gl-ths-cpair input[type="text"]{font-size:10.5px!important;height:25px!important;min-height:25px!important;padding:1px 4px!important}'

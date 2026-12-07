@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.82';
-  const CURRENT_BUILD = 'goldleaf-shell-v2633';
+  const CURRENT_VERSION = '2.38.83';
+  const CURRENT_BUILD = 'goldleaf-shell-v2634';
   const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.82',
+      version: '2.38.83',
       date: '07 Dec 2026',
       tag: 'Current',
+      category: '100% Identical Quotation History Action Icons Across Sales, Purchase & All Modals',
+      title: 'Exact Same 30×30px Quotation History Action Icons Across Sales History, Purchase History & Every Table Platform-Wide',
+      notes: [
+        'Upgraded Sales History (inline + View All modal), Sales Return / Receipt / Advance histories, Sales item rows, Purchase History (Edit, View PDF, Print 80mm, Create Lot, Start Return, Cancel, Delete), Supplier Register & Supplier Ledger modals to use the exact same circular Quotation History SVG action icons (Blue Edit, Purple View, Slate Print, Green WhatsApp, Orange Return/Convert, Emerald Tag, Red Delete).',
+        'Fixed the global iconifier to cover ALL modal tables (.retail-modal) as well as #app tables, fixed red-on-red .rb-delete-btn color override, and locked uniform 30×30px (desktop) / 28×28px (mobile) circular white-SVG icon sizing across every page.'
+      ]
+    },
+    {
+      version: '2.38.82',
+      date: '07 Dec 2026',
+      tag: 'Previous',
       category: 'Per-User / Per-Device Theme Scope + Uniform Quotation Action Icons Platform-Wide',
       title: 'Per-User & Per-Device/App Fonts & Themes (With Admin Scope Choice) + Exact Same Action Icons Across All Pages',
       notes: [
