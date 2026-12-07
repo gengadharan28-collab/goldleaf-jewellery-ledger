@@ -546,7 +546,7 @@ function rbValidateBill(form,t,forSave=true){
   for(const x of t.exchange)if(!x.product||!x.purity||x.weight<=0||x.testingPurity<1||x.testingPurity>100||x.rate<=0)return 'Complete each old gold item. Testing purity must be from 1 to 100.';
   if(t.chitMappingId){const m=rcDocs('retail-chit-mapping').find(x=>x.id===t.chitMappingId);if(!m||m.customerId!==customer)return 'Selected chit passbook does not belong to this customer.';if((m.status||'Active')==='Closed'&&m.settledBySaleId!==id)return 'Chit passbook '+m.chitNumber+' is already closed/redeemed.';if(t.chitBonus<0||t.chitDeduction<0)return 'Chit bonus and deduction cannot be negative.';}
   if(t.collections.some(x=>x.amount<0||!RB_METHODS.includes(x.method)))return 'Check each collection amount and method.';
-  for(const sr of (t.salesReturnItems||[])){if(n(sr.amount)<=0)return 'Sales return credit must be greater than zero.';if(sr.invoiceId&&sr.sourceItemId){const origSale=rbCustomerSales().find(x=>x.id===sr.invoiceId);if(origSale){const lim=rbReturnLimit(origSale,sr.sourceItemId,sr.returnId||'');if(n(sr.returnWeight)>lim.weight+.0005||n(sr.amount)>lim.amount+.05)return 'Sales return exceeds the remaining returnable weight or value on bill '+(origSale.documentNo||'')+'.';}}}
+  for(const sr of (t.salesReturnItems||[])){if(n(sr.amount)<=0)return 'Sales return credit must be greater than zero.';if(sr.invoiceId&&sr.sourceItemId){const origSale=rbCustomerSales().find(x=>x.id===sr.invoiceId);if(origSale){const lim=rbReturnLimit(origSale,sr.sourceItemId,sr.returnId||sr.localKey||'',form);const srRate=n(origSale.gstRate)||3;const maxSrAmt=(!origSale.gstEnabled&&sr.gstEnabled)?rbRound(lim.amount*(1+srRate/100)):lim.amount;if(n(sr.returnWeight)>lim.weight+.0005||n(sr.amount)>maxSrAmt+.05)return 'Sales return exceeds the remaining returnable weight or value on bill '+(origSale.documentNo||'')+'.';}}}
   for(const a of t.advanceAllocations){const p=db.payments.find(x=>x.id===a.paymentId&&x.partyId===customer&&(x.retailKind==='advance'||x.retailKind==='return'));const avail=p?(p.retailKind==='return'?window.rbReturnUnallocatedCredit(p,id):rbRound(n(p.amount)-rbCashUsed(p.id,id))):0;if(!p||a.amount<0||a.amount>avail+.001)return 'An amount advance or return credit exceeds the available customer credit. Reopen Apply advances.';}
   for(const a of t.metalAllocations){const p=db.payments.find(x=>x.id===a.paymentId&&x.partyId===customer&&x.retailKind==='metal');if(!p||a.pureGrams<0||a.rate<=0||a.pureGrams>rbGrams(n(p.pureGrams)-rbMetalUsed(p.id,id))+.0001)return 'A metal advance exceeds the available pure weight, or its agreed rate is missing.';}
   if(t.cashAdvance>Math.max(0,t.amount)+.001||t.collectedAmount>Math.max(0,rbRound(t.amount-t.cashAdvance))+.001)return 'Advance applied plus collection cannot exceed the bill payable.';
@@ -563,7 +563,27 @@ window.saveSale=async function(event){if(!event.target?.dataset.retailBill)retur
 function rbInvoiceOptions(customer,id='',empty='Customer account · no bill link'){return '<option value="">'+empty+'</option>'+rbCustomerSales(customer).map(x=>'<option value="'+x.id+'" '+(x.id===id?'selected':'')+'>'+esc((x.documentNo||x.id.slice(0,8))+' · '+x.product)+' · '+rateMoney(rbInvoiceBalance(x))+'</option>').join('');}
 function rbScope(el){return el?.closest?.('#rbRecordForm,[data-rb-record-form]')||el?.form||document.getElementById('rbRecordForm');}
 function rbField(scope,name){return scope?.querySelector?.('[name="'+name+'"]')||null;}
-function rbReturnLimit(invoice,itemId,exclude=''){const items=rbInvoiceItems(invoice),item=items.find(x=>x.id===itemId);if(!item)return {weight:0,amount:0,pieces:0};const returns=rbRecords('return',invoice.partyId).filter(x=>x.invoiceId===invoice.id&&x.sourceItemId===itemId&&x.id!==exclude),subtotal=n(invoice.subtotal)||items.reduce((s,x)=>s+n(x.subtotal),0),billNet=n(invoice.saleBeforeRound)>0?n(invoice.saleBeforeRound):(n(invoice.saleAmount)>0?Math.max(0,n(invoice.saleAmount)-n(invoice.roundOff)):subtotal),lineValue=subtotal>0?rbRound(billNet*n(item.subtotal)/subtotal):rbRound(n(item.subtotal));return {weight:rbGrams(Math.max(0,n(item.netWeight)-returns.reduce((s,x)=>s+n(x.returnWeight),0))),amount:rbRound(Math.max(0,lineValue-returns.reduce((s,x)=>s+n(x.amount),0))),pieces:Math.max(0,(n(item.pieces)||0)-returns.reduce((s,x)=>s+n(x.returnPieces),0)),item,lineValue};}
+function rbReturnLimit(invoice,itemId,exclude='',hostForm=null){
+  const items=rbInvoiceItems(invoice),item=items.find(x=>x.id===itemId);
+  if(!item)return {weight:0,amount:0,pieces:0,taxableLineValue:0,gstRate:0,lineValue:0,item:null};
+  const staged=(hostForm&&typeof window.glGetContextSalesReturns==='function'?window.glGetContextSalesReturns(hostForm):[]).filter(x=>x&&x.invoiceId===invoice.id&&x.sourceItemId===itemId&&(!exclude||(x.returnId!==exclude&&x.localKey!==exclude)));
+  const returns=rbRecords('return',invoice.partyId).filter(x=>x.invoiceId===invoice.id&&x.sourceItemId===itemId&&x.id!==exclude);
+  const allRet=[...returns,...staged.filter(s=>!s.returnId||!returns.some(r=>r.id===s.returnId))];
+  const subtotal=n(invoice.subtotal)||items.reduce((s,x)=>s+n(x.subtotal),0);
+  const billNet=n(invoice.saleBeforeRound)>0?n(invoice.saleBeforeRound):(n(invoice.saleAmount)>0?Math.max(0,n(invoice.saleAmount)-n(invoice.roundOff)):subtotal);
+  const lineValue=subtotal>0?rbRound(billNet*n(item.subtotal)/subtotal):rbRound(n(item.subtotal));
+  const gstRate=invoice.gstEnabled?(n(invoice.gstRate)||3):0;
+  const taxableLineValue=invoice.gstEnabled?rbRound(lineValue/(1+gstRate/100)):lineValue;
+  return {
+    weight:rbGrams(Math.max(0,n(item.netWeight)-allRet.reduce((s,x)=>s+n(x.returnWeight),0))),
+    amount:rbRound(Math.max(0,lineValue-allRet.reduce((s,x)=>{const credit=(!invoice.gstEnabled&&x.gstEnabled)?n(x.taxableValue??x.amount):n(x.amount);return s+credit;},0))),
+    pieces:Math.max(0,(n(item.pieces)||0)-allRet.reduce((s,x)=>s+n(x.returnPieces),0)),
+    item,
+    lineValue,
+    taxableLineValue,
+    gstRate
+  };
+}
 function rbSoldTagOptions(customer='',selectedCode=''){
   const allTags=typeof rcDocs==='function'?rcDocs('retail-tagging'):(db.retailDocuments||[]).filter(d=>d&&(d.kind==='retail-tagging'||d.type==='retail-tagging'));
   const sold=allTags.filter(t=>t.status==='Sold'||t.status==='Partially Sold'||(t.partialSales&&t.partialSales.length)||(selectedCode&&String(t.tagCode||'').toLowerCase()===String(selectedCode).toLowerCase()));
@@ -576,11 +596,14 @@ function rbSoldTagOptions(customer='',selectedCode=''){
 }
 function rbRecordView(returnPanel=false,returnId=''){
   const kind={'Sales Return':'return','Receipt':'receipt','Advance Amount':'advance','Metal Weight Advance':'metal'}[returnPanel?'Sales Return':rbSection],record=returnPanel?rbRecords('return').find(row=>row.id===returnId):db.payments.find(x=>x.id===edit&&ownerType(x)==='customer'),ret=kind==='return',metal=kind==='metal',title=returnPanel?'Sales Return':rbSection,x=record||{},customer=x.partyId||(returnPanel?(document.querySelector('#rcEstimateForm [name="customerId"],#customerSaleForm [name="partyId"]')?.value||''):'');
-  const fields=rbInput('Entry number · optional','documentNo',x.documentNo||'')+rbInput('Date & time *','when',x.when||rbNow(),'datetime-local','required')+'<label class="rb-field"><span>Customer *</span><select name="partyId" required onchange="rbRecordCustomer(this)">'+rbCustomerOptions(customer)+'</select></label>'+(ret||kind==='receipt'?'<label class="rb-field"><span>'+(ret?'Original sales bill (or use Sold Tag / Direct)':'Apply receipt to bill · optional')+'</span><select name="invoiceId" onchange="rbReturnItems(this)">'+rbInvoiceOptions(customer,x.invoiceId,ret?'No bill link · Sold Tag / Direct Return':'Customer account · no bill link')+'</select></label>':'');
+  const billLookupField=ret?'<label class="rb-field"><span>Quick Bill No lookup</span><div class="rc-scan-wrap"><input name="returnBillSearch" type="search" value="'+esc(x.invoiceNo||'')+'" placeholder="Bill No (e.g. S-...) & Enter" onkeydown="if(event.key===\'Enter\'){event.preventDefault();rbReturnLookupBillNo(this,this.value);}"><button type="button" class="gl-scan-btn gl-scan-btn-sm" onclick="rbReturnLookupBillNo(this,this.previousElementSibling.value)" title="Load Sales Bill">🔍</button></div></label>':'';
+  const fields=rbInput('Entry number · optional','documentNo',x.documentNo||'')+rbInput('Date & time *','when',x.when||rbNow(),'datetime-local','required')+'<label class="rb-field"><span>Customer *</span><select name="partyId" required onchange="rbRecordCustomer(this)">'+rbCustomerOptions(customer)+'</select></label>'+billLookupField+(ret||kind==='receipt'?'<label class="rb-field"><span>'+(ret?'Original sales bill (or use Sold Tag / Direct)':'Apply receipt to bill · optional')+'</span><select name="invoiceId" onchange="rbReturnItems(this)">'+rbInvoiceOptions(customer,x.invoiceId,ret?'No bill link · Sold Tag / Direct Return':'Customer account · no bill link')+'</select></label>':'');
   let entry='';
   if(ret){
     const sale=rbCustomerSales().find(s=>s.id===x.invoiceId),prods=rbAllAvailableProducts(x.product||'');
     const defRate=n(x.rate)||v2RateForPurity(22)||0;
+    const initGstChecked=x.id?(x.gstEnabled!==false):(sale?!!sale.gstEnabled:true);
+    const initGstRate=n(sale?.gstRate||x.gstRate)||3;
     entry='<label class="rb-field"><span>Sold Tag / HUID lookup</span><select name="soldTagPicker" onchange="rbReturnSoldTagPicked(this,this.value)">'+rbSoldTagOptions(customer,x.tagCode||'')+'</select></label>'
       +'<label class="rb-field"><span>Tag / HUID code</span><div class="rc-scan-wrap"><input name="tagCode" type="text" value="'+esc(x.tagCode||'')+'" placeholder="Scan or type tag / HUID" onchange="rbReturnSoldTagPicked(this,this.value)"><button type="button" class="gl-scan-btn gl-scan-btn-sm" onclick="openQrScannerForTagRow(this)" title="Scan QR / Barcode" aria-label="Scan QR">'+(window.glScanIconSvg||'▣')+'</button></div></label>'
       +'<label class="rb-field '+(sale?'rb-wide':'')+'"><span>'+(sale?'Original jewellery item *':'Product / Ornament *')+'</span>'
@@ -591,7 +614,7 @@ function rbRecordView(returnPanel=false,returnId=''){
       +rbInput('Return net weight · g *','returnWeight',x.returnWeight||'','number','required min=".001" step=".001" oninput="rbReturnCalc(this,true)"')
       +rbInput('Pieces returned','returnPieces',x.returnPieces||1,'number','min="0" step="1" oninput="rbReturnCalc(this,false)"')
       +rbInput('Return credit (incl. GST) · ₹ *','amount',x.amount||'','number','required min=".01" step=".01" oninput="rbReturnCalc(this,false)"')
-      +'<label class="rb-field" style="display:flex;align-items:center;gap:8px;padding-top:14px"><input type="checkbox" name="returnGstEnabled" '+(x.gstEnabled!==false?'checked':'')+' onchange="rbReturnCalc(this,true)"><span>Include 3% GST reversal</span></label>'
+      +'<label class="rb-field" style="display:flex;align-items:center;gap:8px;padding-top:14px"><input type="checkbox" name="returnGstEnabled" '+(initGstChecked?'checked':'')+' onchange="rbReturnCalc(this,true)"><span id="rbReturnGstLabel">Include '+initGstRate+'% GST reversal</span></label>'
       +(!sale?'<label class="rb-field" style="display:flex;align-items:center;gap:8px;padding-top:14px"><input type="checkbox" name="createLotEntry" '+(x.createLotEntry!==false?'checked':'')+'><span>Add untagged item to Lot Stock</span></label>':'')
       +'<p id="rbReturnLimit" class="hint rb-wide" style="margin:2px 0"></p>'
       +(!returnPanel?'<label class="rb-field"><span>Refund paid now · ₹ (0 = keep credit)</span><input name="refundAmount" type="number" min="0" step=".01" value="'+(n(x.refundAmount)>0?x.refundAmount:'')+'" placeholder="0.00 (Account credit)" oninput="rbReturnCalc(this,false)"></label><label class="rb-field"><span>Refund method</span><select name="refundMethod">'+rbOptions(RB_METHODS,x.refundMethod||'Cash')+'</select></label>'+rbInput('Refund ref / UPI / Cheque','refundReference',x.refundReference||''):'')
@@ -666,12 +689,43 @@ window.rbReturnSoldTagPicked=function(el,rawCode){
   rbReturnCalc(scope,false);
   window.glNotifyHostReturnChanged(scope);
 };
+window.rbReturnLookupBillNo=function(el,rawNo){
+  const scope=rbScope(el);if(!scope||scope.dataset.kind!=='return')return;
+  const q=String(rawNo||'').trim().toLowerCase();
+  if(!q)return say('Enter a Sales Bill number to search.');
+  const allSales=rbCustomerSales();
+  const sale=allSales.find(s=>String(s.documentNo||'').trim().toLowerCase()===q)||allSales.find(s=>String(s.documentNo||'').trim().toLowerCase().includes(q));
+  if(!sale)return say('No saved sales bill matching "'+rawNo+'".');
+  const partyEl=rbField(scope,'partyId'),invEl=rbField(scope,'invoiceId'),searchEl=rbField(scope,'returnBillSearch');
+  if(partyEl&&sale.partyId){
+    partyEl.value=sale.partyId;
+    const hostBill=scope.closest('#customerSaleForm');
+    if(hostBill&&!hostBill.elements.partyId.value){hostBill.elements.partyId.value=sale.partyId;syncSaleAccount(hostBill);}
+  }
+  if(invEl){
+    invEl.innerHTML=rbInvoiceOptions(partyEl?.value||sale.partyId,sale.id,'No bill link · Sold Tag / Direct Return');
+    invEl.value=sale.id;
+  }
+  if(searchEl)searchEl.value=sale.documentNo||rawNo;
+  rbReturnItems(invEl||scope);
+  say('Loaded bill '+(sale.documentNo||'')+' ('+(sale.gstEnabled?((n(sale.gstRate)||3)+'% GST ON'):'GST OFF')+').');
+};
 window.rbReturnItems=function(el){
   const scope=rbScope(el);if(!scope||scope.dataset.kind!=='return')return;
-  const invEl=rbField(scope,'invoiceId'),wtEl=rbField(scope,'returnWeight'),pcsEl=rbField(scope,'returnPieces'),amtEl=rbField(scope,'amount'),sale=rbCustomerSales().find(x=>x.id===invEl?.value);
+  const hostForm=scope.closest('#customerSaleForm,#rcEstimateForm');
+  const invEl=rbField(scope,'invoiceId'),wtEl=rbField(scope,'returnWeight'),pcsEl=rbField(scope,'returnPieces'),amtEl=rbField(scope,'amount'),gstEl=rbField(scope,'returnGstEnabled'),sale=rbCustomerSales().find(x=>x.id===invEl?.value);
   let srcEl=rbField(scope,'sourceItemId'),prodEl=rbField(scope,'product'),rateWrap=rbField(scope,'returnRate')?.closest('label');
   const srcContainer=srcEl?.closest('label')||prodEl?.closest('label');
+  const gstLbl=scope.querySelector('#rbReturnGstLabel');
   if(sale){
+    const partyEl=rbField(scope,'partyId');
+    if(partyEl&&!partyEl.value&&sale.partyId){
+      partyEl.value=sale.partyId;
+      const hostBill=scope.closest('#customerSaleForm');
+      if(hostBill&&!hostBill.elements.partyId.value){hostBill.elements.partyId.value=sale.partyId;syncSaleAccount(hostBill);}
+    }
+    if(gstEl)gstEl.checked=!!sale.gstEnabled;
+    if(gstLbl)gstLbl.textContent='Include '+(n(sale.gstRate)||3)+'% GST reversal'+(sale.gstEnabled?'':' (Bill was No-GST)');
     if(srcContainer){
       srcContainer.classList.add('rb-wide');
       const sp=srcContainer.querySelector('span');if(sp)sp.textContent='Original jewellery item *';
@@ -684,13 +738,16 @@ window.rbReturnItems=function(el){
     }
     if(rateWrap)rateWrap.classList.add('hidden');
     if(srcEl?.value){
-      const lim=rbReturnLimit(sale,srcEl.value,rbField(scope,'id')?.value||'');
+      const exclKey=rbField(scope,'id')?.value||scope.dataset.localKey||'';
+      const lim=rbReturnLimit(sale,srcEl.value,exclKey,hostForm);
       if(wtEl)wtEl.value=lim.weight>0?lim.weight:'';
       if(pcsEl)pcsEl.value=lim.pieces>0?lim.pieces:1;
       const tc=rbField(scope,'tagCode');if(tc&&lim.item?.tagCode)tc.value=lim.item.tagCode;
       rbReturnCalc(scope,true);
     }
   }else{
+    if(gstEl)gstEl.checked=true;
+    if(gstLbl)gstLbl.textContent='Include 3% GST reversal';
     if(srcContainer){
       const sp=srcContainer.querySelector('span');if(sp)sp.textContent='Product / Ornament *';
       const sel=srcContainer.querySelector('select[name="sourceItemId"]');if(sel){sel.innerHTML='<option value="">Direct return</option>';sel.value='';sel.classList.add('hidden');}
@@ -707,14 +764,20 @@ window.rbReturnItems=function(el){
 };
 window.rbReturnCalc=function(el,fill=false){
   const scope=rbScope(el);if(!scope||scope.dataset.kind!=='return')return;
+  const hostForm=scope.closest('#customerSaleForm,#rcEstimateForm');
   const invEl=rbField(scope,'invoiceId'),srcEl=rbField(scope,'sourceItemId'),idEl=rbField(scope,'id'),wtEl=rbField(scope,'returnWeight'),pcsEl=rbField(scope,'returnPieces'),amtEl=rbField(scope,'amount'),rateEl=rbField(scope,'returnRate'),gstEl=rbField(scope,'returnGstEnabled'),refEl=rbField(scope,'refundAmount'),node=scope.querySelector('#rbReturnLimit'),sale=rbCustomerSales().find(x=>x.id===invEl?.value);
   const weight=n(wtEl?.value),pieces=n(pcsEl?.value),gstOn=gstEl?!!gstEl.checked:(sale?!!sale.gstEnabled:true);
   if(sale){
-    const limit=rbReturnLimit(sale,srcEl?.value,idEl?.value||'');
-    const max=limit.item?(n(limit.item.netWeight)>0?rbRound(limit.lineValue*weight/n(limit.item.netWeight)):(n(limit.item.pieces)>0?rbRound(limit.lineValue*pieces/n(limit.item.pieces)):limit.amount)):0;
-    if(fill&&amtEl)amtEl.value=(weight>0?Math.min(limit.amount,max):0).toFixed(2);
-    const curAmt=n(amtEl?.value),gstRate=gstOn?(n(sale.gstRate)||3):0,taxable=gstOn?rbRound(curAmt/(1+gstRate/100)):curAmt,gstAmt=rbRound(curAmt-taxable),refund=n(refEl?.value);
-    if(node)node.textContent='Available: '+fmt(limit.weight)+' g · '+limit.pieces+' pcs · Max '+rateMoney(limit.amount)+(curAmt>0?' | Taxable '+rateMoney(taxable)+(gstOn?' + GST '+rateMoney(gstAmt):'')+(refEl?' · Credit '+rateMoney(Math.max(0,curAmt-refund)):''):'');
+    const exclKey=idEl?.value||scope.dataset.localKey||'';
+    const limit=rbReturnLimit(sale,srcEl?.value,exclKey,hostForm);
+    const saleGstRate=n(sale.gstRate)||3;
+    const targetLine=sale.gstEnabled?(gstOn?limit.lineValue:limit.taxableLineValue):(gstOn?rbRound(limit.lineValue*(1+saleGstRate/100)):limit.lineValue);
+    const max=limit.item?(n(limit.item.netWeight)>0?rbRound(targetLine*weight/n(limit.item.netWeight)):(n(limit.item.pieces)>0?rbRound(targetLine*pieces/n(limit.item.pieces)):targetLine)):0;
+    const cap=sale.gstEnabled?(gstOn?limit.amount:rbRound(limit.amount/(1+saleGstRate/100))):(gstOn?rbRound(limit.amount*(1+saleGstRate/100)):limit.amount);
+    if(fill&&amtEl)amtEl.value=(weight>0?Math.min(cap,max):0).toFixed(2);
+    const curAmt=n(amtEl?.value),gstRate=gstOn?saleGstRate:0,taxable=gstOn?rbRound(curAmt/(1+gstRate/100)):curAmt,gstAmt=rbRound(curAmt-taxable),refund=n(refEl?.value);
+    const taxSplitTxt=gstOn?(sale.gstMode==='igst'?(' + IGST '+rateMoney(gstAmt)):(' + CGST '+rateMoney(rbRound(gstAmt/2))+' + SGST '+rateMoney(rbRound(gstAmt-rbRound(gstAmt/2))))):' · No GST';
+    if(node)node.textContent='Available: '+fmt(limit.weight)+' g · '+limit.pieces+' pcs · Max '+rateMoney(cap)+(curAmt>0?' | Taxable '+rateMoney(taxable)+taxSplitTxt+(refEl?' · Credit '+rateMoney(Math.max(0,curAmt-refund)):''):'');
   }else{
     const rate=n(rateEl?.value)||v2RateForPurity(22)||0;
     if(fill&&amtEl&&weight>0&&rate>0){
@@ -722,7 +785,7 @@ window.rbReturnCalc=function(el,fill=false){
       amtEl.value=(gstOn?rbRound(base*1.03):base).toFixed(2);
     }
     const curAmt=n(amtEl?.value),taxable=gstOn?rbRound(curAmt/1.03):curAmt,gstAmt=rbRound(curAmt-taxable),refund=n(refEl?.value);
-    if(node)node.textContent=curAmt>0?('Rate Book / Direct Return · Taxable '+rateMoney(taxable)+(gstOn?' · CGST '+rateMoney(gstAmt/2)+' + SGST '+rateMoney(gstAmt/2):' · No GST')+(refEl?' · Customer Credit '+rateMoney(Math.max(0,curAmt-refund)):'')):'Select an original bill, pick a Sold Tag, or enter weight & rate.';
+    if(node)node.textContent=curAmt>0?('Rate Book / Direct Return · Taxable '+rateMoney(taxable)+(gstOn?' · CGST '+rateMoney(rbRound(gstAmt/2))+' + SGST '+rateMoney(rbRound(gstAmt-rbRound(gstAmt/2))):' · No GST')+(refEl?' · Customer Credit '+rateMoney(Math.max(0,curAmt-refund)):'')):'Select an original bill, pick a Sold Tag, or enter weight & rate.';
   }
   window.glNotifyHostReturnChanged(scope);
 };
@@ -742,8 +805,11 @@ window.rbSaveRecord=async function(event){
     if(draft.invoiceId&&draft.sourceItemId){
       const sale=rbCustomerSales().find(x=>x.id===draft.invoiceId);
       if(sale){
-        const limit=rbReturnLimit(sale,draft.sourceItemId,draft.returnId||'');
-        if(!limit.item||draft.returnWeight>limit.weight+.0005||draft.amount>limit.amount+.05)return say('Return weight or credit exceeds the remaining original item value ('+rateMoney(limit.amount)+').');
+        const excl=draft.returnId||(draft.localKey&&draft.localKey!=='draft'?draft.localKey:'');
+        const limit=rbReturnLimit(sale,draft.sourceItemId,excl,hostForm);
+        const sRate=n(sale.gstRate)||3;
+        const maxAmt=(!sale.gstEnabled&&draft.gstEnabled)?rbRound(limit.amount*(1+sRate/100)):limit.amount;
+        if(!limit.item||draft.returnWeight>limit.weight+.0005||draft.amount>maxAmt+.05)return say('Return weight or credit exceeds the remaining original item value ('+rateMoney(maxAmt)+').');
       }
     }
     const existingList=window.glGetContextSalesReturns(hostForm);
@@ -772,8 +838,8 @@ window.rbSaveRecord=async function(event){
     if(id&&rbRound(amount-refundAmount)+.01<window.rbReturnUsed(id))return say('This sales return credit is already applied to a sales bill. Keep enough credit to cover the applied amount.');
     let product=get('product').trim()||'Jewellery',tagCode=get('tagCode').trim(),hsn='7113',metalType='Gold',grossWeight=returnWeight,lessWeight=0,rate=n(get('returnRate'));
     if(sale){
-      const limit=rbReturnLimit(sale,sourceItemId,id),max=limit.item?(n(limit.item.netWeight)>0?rbRound(limit.lineValue*returnWeight/n(limit.item.netWeight)):(n(limit.item.pieces)>0?rbRound(limit.lineValue*returnPieces/n(limit.item.pieces)):limit.amount)):0;
-      if(!limit.item||returnWeight>limit.weight+.0005||returnPieces<0||!Number.isInteger(returnPieces)||returnPieces>limit.pieces||amount>limit.amount+.05||amount>max+.05)return say('Return weight, pieces or credit exceeds the remaining original item value.');
+      const limit=rbReturnLimit(sale,sourceItemId,id),gstOnRec=rbField(scope,'returnGstEnabled')?!!rbField(scope,'returnGstEnabled').checked:!!sale.gstEnabled,sRate=n(sale.gstRate)||3,targetLine=sale.gstEnabled?(gstOnRec?limit.lineValue:limit.taxableLineValue):(gstOnRec?rbRound(limit.lineValue*(1+sRate/100)):limit.lineValue),maxAmt=(!sale.gstEnabled&&gstOnRec)?rbRound(limit.amount*(1+sRate/100)):limit.amount,max=limit.item?(n(limit.item.netWeight)>0?rbRound(targetLine*returnWeight/n(limit.item.netWeight)):(n(limit.item.pieces)>0?rbRound(targetLine*returnPieces/n(limit.item.pieces)):maxAmt)):0;
+      if(!limit.item||returnWeight>limit.weight+.0005||returnPieces<0||!Number.isInteger(returnPieces)||returnPieces>limit.pieces||amount>maxAmt+.05||amount>max+.05)return say('Return weight, pieces or credit exceeds the remaining original item value.');
       product=limit.item.product||product;
       tagCode=tagCode||limit.item.tagCode||'';
       hsn=limit.item.hsn||'7113';

@@ -1,5 +1,5 @@
 {
-  "version": "2.39.01",
+  "version": "2.39.02",
   "releaseDate": "07 Dec 2026",
-  "notes": "Added Quotation Option D (Exact Estimation History Modal View · 13px Crisp Regular) 80mm Preset in POS Bill Designer, Print Templates, Modal View & Direct Thermal Print"
+  "notes": "Added Dedicated Quotation Return in Estimation (JewelGrow-matched GST calculation & partial/full item credit) + Sales Return End-to-End Audit across Sales, Ledger, Stock & GSTR Reports"
 }

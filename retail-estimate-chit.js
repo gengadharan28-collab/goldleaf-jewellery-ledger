@@ -1954,7 +1954,10 @@ function rcQuoteForm(){
   const quoteDiscount = n(q?.discount||0),
         quoteGstOn = q?.gstEnabled !== undefined ? !!q.gstEnabled : !!quoteGstDefaults.enabled,
         quoteGstRate = n(q?.gstRate !== undefined ? q.gstRate : quoteGstDefaults.rate) || 3,
+        quoteQReturnItems = Array.isArray(q?.quotationReturnItems) ? q.quotationReturnItems : [],
+        quoteQReturnAmt = n(q?.quotationReturnAmount) || rbRound(quoteQReturnItems.reduce((s,x)=>s+n(x.amount),0)),
         quoteSalesReturnAmt = n(q?.salesReturnAmount) || rbRound((q?.salesReturnItems||[]).reduce((s,x)=>s+n(x.amount),0)),
+        quoteTotalReturnAmt = rbRound(quoteQReturnAmt + quoteSalesReturnAmt),
         quoteChitId = q?.chitMappingId || '',
         quoteConsiderChit = q?.considerChitWeight,
         quoteChitBonus = q?.chitBonus,
@@ -1966,7 +1969,7 @@ function rcQuoteForm(){
           gstEnabled: quoteGstOn,
           gstRate: quoteGstRate,
           exchangeAmount: oldGoldCredit,
-          salesReturnAmount: quoteSalesReturnAmt,
+          salesReturnAmount: quoteTotalReturnAmt,
           chitMappingId: quoteChitId,
           considerChitWeight: quoteConsiderChit,
           chitBonus: quoteChitBonus,
@@ -2001,6 +2004,7 @@ function rcQuoteForm(){
   return '<form id="rcEstimateForm" class="rc-form rc-est-v2c" oninput="rcRecalc()" onchange="rcRecalc()" onsubmit="rcSaveEstimate(event)">'
     +'<input type="hidden" name="id" value="'+esc(q?.id||'')+'">'
     +'<input type="hidden" name="salesReturnItemsJson" value="'+esc(JSON.stringify(q?.salesReturnItems||[]))+'">'
+    +'<input type="hidden" name="quotationReturnItemsJson" value="'+esc(JSON.stringify(quoteQReturnItems))+'">'
     +'<div id="rcEstSplitHost" class="rc-split-host">'
     +'<div class="rc-split-left">'
     +'<div class="rc-v2c-shell-card">'
@@ -2122,7 +2126,7 @@ function rcQuoteForm(){
     // Clean Single-Row Adjustment Pills Strip (GST ON/OFF lives cleanly inside the GST Totals Card below; Default GST lives in Settings -> Defaults)
     +'<div class="rc-pos-pills-bar">'
     +'<button type="button" id="rcPill_oldgold" class="rc-pos-pill '+(hasOldGold?'has-value':'')+'" onclick="rcTogglePosDrawer(\'oldgold\')">'+(oldGoldCredit>0?'🪙 Old ('+rateMoney(oldGoldCredit)+') ▾':'🪙 Old ▾')+'</button>'
-    +'<button type="button" class="rc-pos-pill '+(quoteSalesReturnAmt>0?'has-value':'')+'" aria-expanded="false" data-quote-return aria-controls="glSalesReturnPanel" onclick="rbOpenReturnPanel(this)">'+(quoteSalesReturnAmt>0?'↩ Return (−'+rateMoney(quoteSalesReturnAmt)+') ▾':'↩ Return ▾')+'</button>'
+    +'<button type="button" id="rcPill_qreturn" class="rc-pos-pill '+(quoteTotalReturnAmt>0?'has-value':'')+'" onclick="rcTogglePosDrawer(\'qreturn\')">'+(quoteTotalReturnAmt>0?'↩ Q.Return (−'+rateMoney(quoteTotalReturnAmt)+') ▾':'↩ Q.Return ▾')+'</button>'
     +'<button type="button" id="rcPill_chit" class="rc-pos-pill '+(q?.chitMappingId?'has-value':'')+'" onclick="rcTogglePosDrawer(\'chit\')">'+(q?.chitMappingId?'💎 Chit (−'+rateMoney(initBill.chitAmount||0)+') ▾':'💎 Chit ▾')+'</button>'
     +'<button type="button" id="rcPill_advance" class="rc-pos-pill '+((q?.collectedAmount||0)>0?'has-value active':'')+'" onclick="rcTogglePosDrawer(\'advance\')">'+((q?.collectedAmount||0)>0?'💰 Paid ('+rateMoney(q.collectedAmount)+') ▾':'💰 Paid ▾')+'</button>'
     +'<button type="button" id="rcPill_discount" class="rc-pos-pill '+(q?.discount>0?'has-value':'')+'" onclick="rcTogglePosDrawer(\'discount\')">'+(q?.discount>0?'🏷️ Disc ('+rateMoney(q.discount)+') ▾':'🏷️ Disc ▾')+'</button>'
@@ -2141,6 +2145,23 @@ function rcQuoteForm(){
     +'</div>'
     +'</div>'
     +'<input name="gstRate" type="hidden" value="'+quoteGstRate+'">'
+
+    // Quotation Return Drawer (Dedicated Estimation Return matching JewelGrow GST model)
+    +'<div id="rcPosDrawer_qreturn" class="rc-adj-card rc-qret-drawer rc-pos-drawer">'
+    +'<div class="rc-pos-drawer-head">'
+    +'<div class="rc-qret-head-left"><span class="rc-adj-card-title">↩ Quotation Return</span> <span class="rc-old-gold-credit-pill"><b id="rcQRetHeaderAmt">'+(quoteTotalReturnAmt>0?'− '+rateMoney(quoteTotalReturnAmt):rateMoney(0))+'</b></span></div>'
+    +'<button type="button" class="gl-icon-act danger" data-gl-ico="close" onclick="rcTogglePosDrawer(\'qreturn\')" title="Close Quotation Return" aria-label="Close Quotation Return">✕</button>'
+    +'</div>'
+    +'<div class="rc-qret-lookup-row" oninput="event.stopPropagation()" onchange="event.stopPropagation()">'
+    +'<input id="rcQRetSearchNo" type="search" autocomplete="off" placeholder="Enter Quotation No (e.g. Q-...) or customer" aria-label="Search Quotation No for return" onkeydown="if(event.key===\'Enter\'){event.preventDefault();event.stopPropagation();rcQRetLookupByNo(this.value);}">'
+    +'<button type="button" class="rc-qret-load-btn" onclick="rcQRetLookupByNo(document.getElementById(\'rcQRetSearchNo\')?.value)">🔍 Load</button>'
+    +'</div>'
+    +'<div class="rc-qret-select-row" oninput="event.stopPropagation()" onchange="event.stopPropagation()">'
+    +'<select id="rcQRetSelectQuote" aria-label="Select previous quotation" onchange="rcQRetSelectChanged(this.value)">'+rcQRetQuoteOptions(q?.id||'')+'</select>'
+    +'</div>'
+    +'<div id="rcQRetSourceItems" class="rc-qret-source-items" oninput="event.stopPropagation()" onchange="event.stopPropagation()"></div>'
+    +'<div id="rcQRetAppliedList" class="rc-qret-applied-list">'+rcRenderQRetAppliedMarkup(quoteQReturnItems, q?.salesReturnItems||[])+'</div>'
+    +'</div>'
 
     // Chit Drawer (inline right inside Section 3!)
     +'<div id="rcPosDrawer_chit" class="rc-adj-card rc-pos-drawer">'
@@ -2218,7 +2239,7 @@ function rcQuoteForm(){
     +'<div id="rcGstTotalCard" class="rc-gst-total-card'+(quoteGstOn?' is-gst-on':'')+'"><div class="rc-gst-card-top"><span class="rc-tk">GST ('+quoteGstRate+'%)</span><label class="rc-gst-card-sw-wrap" onclick="event.stopPropagation()" title="Toggle GST ON / OFF"><input name="gstEnabled" class="rc-gst-card-sw" type="checkbox" role="switch" aria-label="Toggle GST ON or OFF" '+(quoteGstOn?'checked':'')+' onchange="rcRecalc()"><small id="rcGstCardState" class="rc-gst-card-state">'+(quoteGstOn?'ON':'OFF')+'</small></label></div><b id="rcGST" class="'+(quoteGstOn?'rc-tv-em':'')+'">'+rateMoney(quoteGst)+'</b></div>'
     +'<div><span class="rc-tk">Purchase Value</span><b id="rcPurchaseVal">'+rateMoney(quotePurchaseValue)+'</b></div>'
     +'<div><span class="rc-tk">Discount</span><b id="rcDiscount">'+rateMoney(quoteDiscount)+'</b></div>'
-    +'<div id="rcSalesReturnWrap" class="'+(quoteSalesReturnAmt>0?'':'hidden')+'"><span class="rc-tk">Sales Return</span><b id="rcSalesReturnVal" class="rc-tv-teal">'+(quoteSalesReturnAmt>0?'− '+rateMoney(quoteSalesReturnAmt):'₹ 0.00')+'</b></div>'
+    +'<div id="rcSalesReturnWrap" class="'+(quoteTotalReturnAmt>0?'':'hidden')+'"><span id="rcSalesReturnLabel" class="rc-tk">'+(quoteQReturnAmt>0?(quoteSalesReturnAmt>0?'Return Credit':'Quotation Return'):'Sales Return')+'</span><b id="rcSalesReturnVal" class="rc-tv-teal">'+(quoteTotalReturnAmt>0?'− '+rateMoney(quoteTotalReturnAmt):'₹ 0.00')+'</b></div>'
     +'<div id="rcChitCreditWrap" class="'+(initBill.chitAmount>0||initBill.chitUsedWeight>0||n(initBill.chitTotalBenefit)!==0?'':'hidden')+'"><span class="rc-tk">Chit Less</span><b id="rcChitCredit" class="rc-tv-em">'+(initBill.chitAmount>0?'− '+rateMoney(initBill.chitAmount):'₹ 0.00')+'</b><small id="rcChitSavingsSub" class="rc-tk-sub" style="color:'+(n(initBill.chitTotalBenefit)<0?'#b45309':'#166534')+'">'+rcChitSavingsShortText(initBill)+'</small></div>'
     +'<div><span class="rc-tk">Net Payable</span><b id="rcFinal" class="rc-tv-em">'+rateMoney(quoteFinalVal)+'</b></div>'
     +'<div><span class="rc-tk">Collected</span><b id="rcCollected" class="rc-tv-em">'+rateMoney(q?.collectedAmount||0)+'</b></div>'
@@ -2373,6 +2394,11 @@ function rcEstimateRead(form){
   const chitBonus = f.chitBonus ? f.chitBonus.value : undefined;
   const chitDeduction = f.chitDeduction ? f.chitDeduction.value : undefined;
   const srData = typeof window.glComputeLiveSalesReturnData === 'function' ? window.glComputeLiveSalesReturnData(form) : { items: [], total: 0 };
+  const qRetItems = rcGetQuotationReturnItems(form);
+  const qRetTotal = rbRound(qRetItems.reduce((s, x) => s + n(x.amount), 0));
+  const qRetTaxable = rbRound(qRetItems.reduce((s, x) => s + n(x.taxableValue ?? x.amount), 0));
+  const qRetGst = rbRound(qRetItems.reduce((s, x) => s + n(x.gstAmount), 0));
+  const combinedReturnTotal = rbRound(qRetTotal + srData.total);
 
   const billCalc = rbBillCalc(items, {
     discountValue: discount,
@@ -2380,7 +2406,7 @@ function rcEstimateRead(form){
     gstEnabled: gstOn,
     gstRate: gstRate,
     exchangeAmount: goldCredit,
-    salesReturnAmount: srData.total,
+    salesReturnAmount: combinedReturnTotal,
     chitMappingId: chitMappingId,
     considerChitWeight: considerChitWeight,
     chitBonus: chitBonus,
@@ -2437,6 +2463,10 @@ function rcEstimateRead(form){
     exchangePureRate: ogData.items[0]?.pureRate || n(f.exchangePureRate?.value) || n(f.goldRate?.value),
     exchangeTesting: ogData.avgTesting,
     exchangeAmount: goldCredit,
+    quotationReturnItems: qRetItems,
+    quotationReturnAmount: qRetTotal,
+    quotationReturnTaxable: qRetTaxable,
+    quotationReturnGst: qRetGst,
     salesReturnAmount: srData.total,
     salesReturnItems: srData.items,
     goldRate: n(f.goldRate.value),
@@ -2513,6 +2543,23 @@ window.rcSaveEstimate = async function(e){
   if(d.discount < 0 || d.discount > d.discountBase + .001){
     return say('Discount cannot exceed net payable before discount.');
   }
+  const qRetList = Array.isArray(d.quotationReturnItems) ? d.quotationReturnItems : [];
+  for(let qIdx = 0; qIdx < qRetList.length; qIdx++){
+    const qr = qRetList[qIdx];
+    if(n(qr.amount) <= 0) return say('Quotation return credit must be greater than zero.');
+    const srcQ = rcDocs('retail-estimate').find(x => x.id === qr.sourceQuoteId);
+    if(srcQ){
+      const lim = rcCalcSourceQuoteItemReturnLimit(srcQ, qr.sourceItemIdx, d.id, qRetList.slice(0, qIdx));
+      if(!lim.item) return say('Returned item was not found on quotation ' + (srcQ.documentNo || '') + '.');
+      if(lim.origNetWeight > 0 && n(qr.returnWeight) > lim.remWeight + 0.0005){
+        return say('Quotation return weight for ' + lim.item.product + ' exceeds remaining ' + fmt(lim.remWeight) + ' g on ' + (srcQ.documentNo || '') + '.');
+      }
+      const maxAllowed = (!lim.srcGstOn && qr.gstEnabled) ? rbRound(lim.remAmount * (1 + (n(qr.gstRate)||3)/100)) : lim.remAmount;
+      if(n(qr.amount) > maxAllowed + 0.05){
+        return say('Quotation return credit for ' + lim.item.product + ' exceeds remaining ' + rateMoney(maxAllowed) + ' on ' + (srcQ.documentNo || '') + '.');
+      }
+    }
+  }
   const isEstEdit = !!f.elements.id.value;
   if(isEstEdit && !(await glModalConfirm('Save changes to this quotation?'))) return;
   const i = db.retailDocuments.findIndex(x=>x.id===d.id);
@@ -2567,8 +2614,14 @@ function rcQuoteModel(q){
         ogCreditFromItems = rbRound(ogItems.reduce((s, x) => s + n(x.amount), 0)),
         exchangeCredit = ogCreditFromItems > 0 ? ogCreditFromItems : (n(q.exchangeAmount) > 0 ? n(q.exchangeAmount) : rbRound(n(q.exchangeGross) * n(q.exchangeTesting||91.6) / 100 * n(q.exchangeRate))),
         ogLabel = ogItems.length > 0 ? ogItems.map(x => x.product || 'Old Gold').join(', ') : (q.exchangeProduct || 'Gold'),
+        qRetItems = Array.isArray(q.quotationReturnItems) ? q.quotationReturnItems : [],
+        qRetAmount = n(q.quotationReturnAmount) || rbRound(qRetItems.reduce((s,x)=>s+n(x.amount),0)),
+        qRetQuotes = [...new Set(qRetItems.map(x => x.sourceQuoteNo).filter(Boolean))],
+        qRetProds = qRetItems.map(x => x.product).filter(Boolean),
+        qRetLabel = qRetQuotes.length ? (qRetQuotes.join(', ') + (qRetProds.length === 1 ? ' · ' + qRetProds[0] : (qRetProds.length > 1 ? ' · ' + qRetProds.length + ' items' : ''))) : qRetProds.join(', '),
         srAmount = n(q.salesReturnAmount) || rbRound((q.salesReturnItems||[]).reduce((s,x)=>s+n(x.amount),0)),
         srLabel = (q.salesReturnItems||[]).map(x => x.product || 'Return').filter(Boolean).join(', '),
+        totalReturnCredit = rbRound(qRetAmount + srAmount),
         bill = rbBillCalc(items, {
           discountValue: n(q.discount),
           discountOnNet: q.discountOnNet === true,
@@ -2576,7 +2629,7 @@ function rcQuoteModel(q){
           gstEnabled: !!q.gstEnabled,
           gstRate: q.gstEnabled ? n(q.gstRate||3) : 0,
           exchangeAmount: exchangeCredit,
-          salesReturnAmount: srAmount,
+          salesReturnAmount: totalReturnCredit,
           chitMappingId: q.chitMappingId || '',
           considerChitWeight: q.considerChitWeight,
           chitBonus: q.chitBonus,
@@ -2600,7 +2653,8 @@ function rcQuoteModel(q){
     ...(bill.gstEnabled ? [['GST ' + (bill.gstRate) + '%', rateMoney(bill.gstAmount)]] : []),
     ['Purchase value', rateMoney(bill.saleWithGST)],
     ...(bill.discount > 0 ? [['Discount', '− ' + rateMoney(bill.discount)]] : []),
-    ...(bill.salesReturnAmount > 0 ? [['Sales return credit' + (srLabel ? ' (' + srLabel + ')' : ''), '− ' + rateMoney(bill.salesReturnAmount)]] : []),
+    ...(qRetAmount > 0 ? [['Quotation return' + (qRetLabel ? ' (' + qRetLabel + ')' : ''), '− ' + rateMoney(qRetAmount)]] : []),
+    ...(srAmount > 0 ? [['Sales return credit' + (srLabel ? ' (' + srLabel + ')' : ''), '− ' + rateMoney(srAmount)]] : []),
     ...(bill.chitAmount > 0 ? [['Chit deduction' + (bill.chitNumber ? ' (' + bill.chitNumber + ')' : ''), '− ' + rateMoney(bill.chitAmount)]] : []),
     ...(bill.roundOff ? [['Round off', rateMoney(bill.roundOff)]] : []),
     ['NET ESTIMATE PAYABLE', rateMoney(bill.amount), true],
@@ -2963,8 +3017,16 @@ window.rcConvert = async function(id){
       const totIn = f.querySelector('#rbTotalCollectedInput');
       if(totIn) totIn.value = cappedTotal;
     }
-    if(Array.isArray(q.salesReturnItems) && q.salesReturnItems.length > 0 && typeof window.glSetContextSalesReturns === 'function'){
-      window.glSetContextSalesReturns(f, q.salesReturnItems);
+    const combinedRetItems = [
+      ...(Array.isArray(q.salesReturnItems) ? q.salesReturnItems : []),
+      ...(Array.isArray(q.quotationReturnItems) ? q.quotationReturnItems.map(x => Object.assign({}, x, {
+        returnId: '',
+        localKey: 'from-qr-' + (x.id || Date.now()),
+        reason: 'Quotation Return (' + (x.sourceQuoteNo || q.documentNo || '') + ')'
+      })) : [])
+    ];
+    if(combinedRetItems.length > 0 && typeof window.glSetContextSalesReturns === 'function'){
+      window.glSetContextSalesReturns(f, combinedRetItems);
     }
     rbMarkDirty(f);
     rbRecalc(f);
@@ -3557,6 +3619,368 @@ window.rcAddCollection = function(){
   if(allAmounts.length > 0) allAmounts[allAmounts.length - 1].focus();
 };
 
+function rcGetQuotationReturnItems(form){
+  const f = form || document.getElementById('rcEstimateForm');
+  if(!f) return [];
+  try {
+    const raw = f.elements?.quotationReturnItemsJson?.value || '[]';
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  } catch(_) {
+    return [];
+  }
+}
+
+function rcSetQuotationReturnItems(form, items){
+  const f = form || document.getElementById('rcEstimateForm');
+  if(!f) return;
+  const list = Array.isArray(items) ? items : [];
+  if(f.elements?.quotationReturnItemsJson){
+    f.elements.quotationReturnItemsJson.value = JSON.stringify(list);
+  }
+  f.dataset.entryDirty = '1';
+  const srData = typeof window.glComputeLiveSalesReturnData === 'function' ? window.glComputeLiveSalesReturnData(f) : { items: [], total: 0 };
+  const appliedBox = document.getElementById('rcQRetAppliedList');
+  if(appliedBox){
+    appliedBox.innerHTML = rcRenderQRetAppliedMarkup(list, srData.items);
+  }
+  const srcBox = document.getElementById('rcQRetSourceItems');
+  if(srcBox && srcBox.dataset.srcQuoteId){
+    const srcQ = rcDocs('retail-estimate').find(x => x.id === srcBox.dataset.srcQuoteId);
+    if(srcQ) rcRenderQRetSourceItems(srcQ, f);
+  }
+  rcRecalc();
+}
+
+function rcQRetQuoteOptions(excludeId=''){
+  const all = rcDocs('retail-estimate')
+    .filter(x => x && x.id !== excludeId)
+    .sort((a,b) => String(b.when || b.createdAt || '').localeCompare(String(a.when || a.createdAt || '')));
+  return '<option value="">Select previous quotation...</option>' + all.map(q => {
+    const cust = accountName(q.customerId, 'customer') || 'Walk-in';
+    const gstLbl = q.gstEnabled ? ('GST ' + (n(q.gstRate)||3) + '%') : 'No GST';
+    const dt = String(q.when || q.createdAt || '').slice(0, 10);
+    const lbl = [q.documentNo || q.id.slice(0,8), cust, rateMoney(q.amount), gstLbl, dt].filter(Boolean).join(' · ');
+    return '<option value="' + esc(q.id) + '">' + esc(lbl) + '</option>';
+  }).join('');
+}
+
+function rcCalcSourceQuoteItemReturnLimit(srcQ, itemIdx, excludeQuoteId='', stagedItems=[]){
+  const calcItems = (srcQ?.items || []).map(x => rbItemCalc(x));
+  const idx = Number(itemIdx);
+  const item = calcItems[idx];
+  if(!item){
+    return { item: null, origNetWeight: 0, origGrossWeight: 0, origPieces: 0, srcGstOn: false, srcGstRate: 0, taxableFull: 0, gstFull: 0, fullVal: 0, returnedWeight: 0, returnedPieces: 0, returnedAmount: 0, remWeight: 0, remPieces: 0, remAmount: 0 };
+  }
+  const srcSubtotal = rbRound(calcItems.reduce((s, x) => s + n(x.subtotal), 0));
+  const srcGstOn = !!srcQ.gstEnabled;
+  const srcGstRate = srcGstOn ? (n(srcQ.gstRate) || 3) : 0;
+  const discShare = srcSubtotal > 0 ? rbRound(n(srcQ.discount) * n(item.subtotal) / srcSubtotal) : 0;
+  let taxableFull, gstFull, fullVal;
+  if(srcQ.discountOnNet === false){
+    taxableFull = Math.max(0, rbRound(n(item.subtotal) - discShare));
+    gstFull = srcGstOn ? rbRound(taxableFull * srcGstRate / 100) : 0;
+    fullVal = rbRound(taxableFull + gstFull);
+  } else {
+    const itemGstRaw = srcGstOn ? rbRound(n(item.subtotal) * srcGstRate / 100) : 0;
+    fullVal = Math.max(0, rbRound(n(item.subtotal) + itemGstRaw - discShare));
+    taxableFull = srcGstOn ? rbRound(fullVal / (1 + srcGstRate / 100)) : fullVal;
+    gstFull = rbRound(fullVal - taxableFull);
+  }
+  const prior = [];
+  for(const doc of rcDocs('retail-estimate')){
+    if(!doc || doc.id === excludeQuoteId) continue;
+    for(const qr of (doc.quotationReturnItems || [])){
+      if(qr && qr.sourceQuoteId === srcQ.id && Number(qr.sourceItemIdx) === idx) prior.push(qr);
+    }
+  }
+  for(const qr of (stagedItems || [])){
+    if(qr && qr.sourceQuoteId === srcQ.id && Number(qr.sourceItemIdx) === idx) prior.push(qr);
+  }
+  const origNetWeight = rbGrams(n(item.netWeight));
+  const origGrossWeight = rbGrams(n(item.grossWeight));
+  const origPieces = n(item.pieces) || 1;
+  const returnedWeight = rbGrams(prior.reduce((s, x) => s + n(x.returnWeight), 0));
+  const returnedPieces = prior.reduce((s, x) => s + n(x.returnPieces), 0);
+  const returnedAmount = rbRound(prior.reduce((s, x) => {
+    const creditTowardSource = (!srcGstOn && x.gstEnabled) ? n(x.taxableValue ?? x.amount) : n(x.amount);
+    return s + creditTowardSource;
+  }, 0));
+  return {
+    item,
+    origNetWeight,
+    origGrossWeight,
+    origPieces,
+    srcGstOn,
+    srcGstRate: n(srcQ.gstRate) || 3,
+    taxableFull,
+    gstFull,
+    fullVal,
+    returnedWeight,
+    returnedPieces,
+    returnedAmount,
+    remWeight: rbGrams(Math.max(0, origNetWeight - returnedWeight)),
+    remPieces: Math.max(0, origPieces - returnedPieces),
+    remAmount: rbRound(Math.max(0, fullVal - returnedAmount))
+  };
+}
+
+function rcRenderQRetSourceItems(srcQ, form){
+  const f = form || document.getElementById('rcEstimateForm');
+  const box = document.getElementById('rcQRetSourceItems');
+  if(!box || !srcQ || !f) return;
+  box.dataset.srcQuoteId = srcQ.id;
+  if(!f.elements.customerId?.value && srcQ.customerId){
+    const cust = (db.customers || []).find(c => c.id === srcQ.customerId);
+    if(cust){
+      f.elements.customerId.value = cust.id;
+      const inp = document.getElementById('rcQuoteCustInput');
+      if(inp) inp.value = [cust.name, cust.mobile || cust.phone || cust.alternatePhone, cust.city].filter(Boolean).join(' · ');
+      if(typeof window.rcEstimateCustomerChanged === 'function') window.rcEstimateCustomerChanged(f.elements.customerId);
+    }
+  }
+  const excludeId = f.elements?.id?.value || '';
+  const staged = rcGetQuotationReturnItems(f);
+  const custName = accountName(srcQ.customerId, 'customer') || 'Walk-in';
+  const gstBanner = srcQ.gstEnabled ? ('GST ' + (n(srcQ.gstRate)||3) + '% ON (Return includes GST)') : 'GST OFF on source quote';
+  const srcItems = Array.isArray(srcQ.items) ? srcQ.items : [];
+  if(!srcItems.length){
+    box.innerHTML = '<div class="rc-qret-empty">No items found inside quotation ' + esc(srcQ.documentNo || '') + '.</div>';
+    return;
+  }
+  const cards = srcItems.map((rawIt, idx) => {
+    const lim = rcCalcSourceQuoteItemReturnLimit(srcQ, idx, excludeId, staged);
+    const it = lim.item;
+    if(!it) return '';
+    const isSil = String(it.metalType || '').toLowerCase() === 'silver' || String(it.product || '').toLowerCase().includes('silver');
+    const purLbl = isSil ? 'Silver' : ((n(it.purity) || 22) + (n(it.purity) > 24 ? '%' : 'K'));
+    const done = lim.remAmount <= 0.05 || (lim.origNetWeight > 0 && lim.remWeight <= 0.0005);
+    const valNote = lim.srcGstOn
+      ? ('Orig: ' + rateMoney(lim.taxableFull) + ' + GST ' + rateMoney(lim.gstFull) + ' = <b>' + rateMoney(lim.fullVal) + '</b>')
+      : ('Orig: <b>' + rateMoney(lim.fullVal) + '</b> (No GST)');
+    const defaultGstOn = lim.srcGstOn;
+    const defaultAmt = defaultGstOn ? lim.remAmount : (lim.origNetWeight > 0 ? rbRound(lim.taxableFull * lim.remWeight / lim.origNetWeight) : lim.remAmount);
+    const defaultTaxable = defaultGstOn ? rbRound(defaultAmt / (1 + lim.srcGstRate / 100)) : defaultAmt;
+    const defaultGstAmt = rbRound(defaultAmt - defaultTaxable);
+    const dCg = rbRound(defaultGstAmt / 2), dSg = rbRound(defaultGstAmt - dCg);
+    const taxPreview = defaultGstOn
+      ? ('Taxable ' + rateMoney(defaultTaxable) + ' + CGST ' + rateMoney(dCg) + ' + SGST ' + rateMoney(dSg))
+      : 'Taxable ' + rateMoney(defaultTaxable) + ' · No GST';
+
+    if(done){
+      return '<div class="rc-qret-item-card is-done">'
+        + '<div class="rc-qret-item-top"><div><b>' + esc(it.product || 'Jewellery') + '</b>' + (it.tagCode ? ' <span class="rc-qret-tag">' + esc(it.tagCode) + '</span>' : '') + ' <small class="muted">· ' + esc(purLbl) + ' · ' + fmt(lim.origNetWeight) + ' g · ' + lim.origPieces + ' pcs</small></div><span class="rc-qret-done-badge">✓ Fully Returned</span></div>'
+        + '</div>';
+    }
+    return '<div class="rc-qret-item-card" data-src-quote-id="' + esc(srcQ.id) + '" data-item-idx="' + idx + '">'
+      + '<div class="rc-qret-item-top">'
+      + '<div class="rc-qret-item-title"><b>#' + (idx + 1) + ' ' + esc(it.product || 'Jewellery') + '</b>' + (it.tagCode ? ' <span class="rc-qret-tag">' + esc(it.tagCode) + '</span>' : '') + ' <small class="muted">(' + esc(purLbl) + ')</small></div>'
+      + '<span class="rc-qret-rem-pill">Rem: ' + fmt(lim.remWeight) + ' g · Max ' + rateMoney(lim.remAmount) + '</span>'
+      + '</div>'
+      + '<div class="rc-qret-orig-meta">' + fmt(lim.origNetWeight) + ' g net (' + lim.origPieces + ' pcs) · ' + valNote + '</div>'
+      + '<div class="rc-qret-item-grid">'
+      + '<label class="rc-og-field"><span class="rc-og-label-text">Ret Wt (g)</span><input type="number" class="rc-og-input" data-qr-wt min="0" step="0.001" max="' + lim.remWeight + '" value="' + (lim.origNetWeight > 0 ? lim.remWeight.toFixed(3) : '0') + '" ' + (lim.origNetWeight <= 0 ? 'readonly' : '') + ' oninput="rcQRetRecalcRow(this,\'wt\')"></label>'
+      + '<label class="rc-og-field"><span class="rc-og-label-text">Pcs</span><input type="number" class="rc-og-input" data-qr-pcs min="0" step="1" max="' + Math.max(1, lim.remPieces) + '" value="' + (lim.remPieces || 1) + '" oninput="rcQRetRecalcRow(this,\'pcs\')"></label>'
+      + '<label class="rc-og-field"><span class="rc-og-label-text">Return Credit ₹</span><input type="number" class="rc-og-input" data-qr-amt min="0.01" step="0.01" value="' + defaultAmt.toFixed(2) + '" oninput="rcQRetRecalcRow(this,\'amt\')"></label>'
+      + '<div class="rc-qret-item-acts"><label class="rc-qret-gst-chk"><input type="checkbox" data-qr-gst ' + (defaultGstOn ? 'checked' : '') + ' onchange="rcQRetRecalcRow(this,\'gst\')"><span>Incl. ' + lim.srcGstRate + '% GST</span></label>'
+      + '<button type="button" class="rc-qret-add-btn" onclick="rcQRetAddItem(\'' + esc(srcQ.id) + '\',' + idx + ',this)">＋ Return</button></div>'
+      + '</div>'
+      + '<div class="rc-qret-tax-info" data-qr-tax-info>' + taxPreview + '</div>'
+      + '</div>';
+  }).join('');
+  box.innerHTML = '<div class="rc-qret-src-head"><b>' + esc(srcQ.documentNo || srcQ.id.slice(0,8)) + '</b> · ' + esc(custName) + ' · <span class="rc-qret-src-gst">' + esc(gstBanner) + '</span></div>' + cards;
+}
+
+window.rcQRetLookupByNo = function(rawQuery){
+  const form = document.getElementById('rcEstimateForm');
+  const box = document.getElementById('rcQRetSourceItems');
+  const sel = document.getElementById('rcQRetSelectQuote');
+  if(!form || !box) return;
+  const qStr = String(rawQuery || '').trim().toLowerCase();
+  const excludeId = form.elements?.id?.value || '';
+  const all = rcDocs('retail-estimate')
+    .filter(x => x && x.id !== excludeId)
+    .sort((a,b) => String(b.when || b.createdAt || '').localeCompare(String(a.when || a.createdAt || '')));
+  if(!qStr){
+    box.innerHTML = '<div class="rc-qret-empty">Enter a Quotation No (e.g. Q-...) or pick one from the dropdown above.</div>';
+    return;
+  }
+  const match = all.find(x => String(x.documentNo || '').trim().toLowerCase() === qStr)
+    || all.find(x => String(x.documentNo || '').trim().toLowerCase().includes(qStr))
+    || all.find(x => {
+      const cust = (db.customers || []).find(c => c.id === x.customerId);
+      const hay = [x.documentNo, cust?.name, cust?.phone, cust?.mobile].filter(Boolean).join(' ').toLowerCase();
+      return hay.includes(qStr);
+    });
+  if(!match){
+    delete box.dataset.srcQuoteId;
+    box.innerHTML = '<div class="rc-qret-empty">No saved quotation matching "' + esc(rawQuery) + '".</div>';
+    return;
+  }
+  if(sel) sel.value = match.id;
+  rcRenderQRetSourceItems(match, form);
+};
+
+window.rcQRetSelectChanged = function(quoteId){
+  const form = document.getElementById('rcEstimateForm');
+  const box = document.getElementById('rcQRetSourceItems');
+  const inp = document.getElementById('rcQRetSearchNo');
+  if(!form || !box) return;
+  if(!quoteId){
+    delete box.dataset.srcQuoteId;
+    box.innerHTML = '';
+    return;
+  }
+  const excludeId = form.elements?.id?.value || '';
+  const match = rcDocs('retail-estimate').find(x => x && x.id === quoteId && x.id !== excludeId);
+  if(!match){
+    box.innerHTML = '<div class="rc-qret-empty">Quotation not found.</div>';
+    return;
+  }
+  if(inp) inp.value = match.documentNo || '';
+  rcRenderQRetSourceItems(match, form);
+};
+
+window.rcQRetRecalcRow = function(el, source='wt'){
+  const card = el?.closest?.('.rc-qret-item-card');
+  const form = document.getElementById('rcEstimateForm');
+  if(!card || !form) return;
+  const srcQ = rcDocs('retail-estimate').find(x => x.id === card.dataset.srcQuoteId);
+  if(!srcQ) return;
+  const lim = rcCalcSourceQuoteItemReturnLimit(srcQ, Number(card.dataset.itemIdx), form.elements?.id?.value || '', rcGetQuotationReturnItems(form));
+  if(!lim.item) return;
+  const wtEl = card.querySelector('[data-qr-wt]');
+  const pcsEl = card.querySelector('[data-qr-pcs]');
+  const amtEl = card.querySelector('[data-qr-amt]');
+  const gstEl = card.querySelector('[data-qr-gst]');
+  const infoEl = card.querySelector('[data-qr-tax-info]');
+  const retWt = rbGrams(n(wtEl?.value));
+  const retPcs = n(pcsEl?.value);
+  const inclGst = !!gstEl?.checked;
+  if(source !== 'amt' && amtEl){
+    const ratio = lim.origNetWeight > 0
+      ? Math.min(1, Math.max(0, retWt) / lim.origNetWeight)
+      : (lim.origPieces > 0 ? Math.min(1, Math.max(0, retPcs) / lim.origPieces) : 1);
+    let targetVal = 0;
+    if(lim.srcGstOn){
+      const lineBase = inclGst ? lim.fullVal : lim.taxableFull;
+      targetVal = rbRound(lineBase * ratio);
+      const maxForMode = inclGst ? lim.remAmount : rbRound(lim.remAmount / (1 + lim.srcGstRate / 100));
+      targetVal = Math.min(maxForMode, targetVal);
+    } else {
+      const baseAmt = Math.min(lim.remAmount, rbRound(lim.fullVal * ratio));
+      targetVal = inclGst ? rbRound(baseAmt * (1 + lim.srcGstRate / 100)) : baseAmt;
+    }
+    amtEl.value = (ratio > 0 ? targetVal : 0).toFixed(2);
+  }
+  const curAmt = rbRound(n(amtEl?.value));
+  const taxable = inclGst ? rbRound(curAmt / (1 + lim.srcGstRate / 100)) : curAmt;
+  const gstAmt = rbRound(curAmt - taxable);
+  const cgst = rbRound(gstAmt / 2), sgst = rbRound(gstAmt - cgst);
+  if(infoEl){
+    infoEl.textContent = curAmt > 0
+      ? (inclGst ? ('Taxable ' + rateMoney(taxable) + ' + CGST ' + rateMoney(cgst) + ' + SGST ' + rateMoney(sgst)) : ('Taxable ' + rateMoney(taxable) + ' · No GST'))
+      : 'Enter return weight or credit amount.';
+  }
+};
+
+window.rcQRetAddItem = function(srcQuoteId, itemIdx, btn){
+  const form = document.getElementById('rcEstimateForm');
+  const card = btn?.closest?.('.rc-qret-item-card');
+  if(!form || !card) return;
+  const srcQ = rcDocs('retail-estimate').find(x => x.id === srcQuoteId);
+  if(!srcQ) return say('Source quotation not found.');
+  const cur = rcGetQuotationReturnItems(form);
+  const lim = rcCalcSourceQuoteItemReturnLimit(srcQ, itemIdx, form.elements?.id?.value || '', cur);
+  if(!lim.item) return say('Quotation item not found.');
+  const retWt = rbGrams(n(card.querySelector('[data-qr-wt]')?.value));
+  const retPcs = Math.max(0, Math.round(n(card.querySelector('[data-qr-pcs]')?.value)));
+  const retAmt = rbRound(n(card.querySelector('[data-qr-amt]')?.value));
+  const inclGst = !!card.querySelector('[data-qr-gst]')?.checked;
+  if(lim.origNetWeight > 0 && retWt <= 0) return say('Enter positive return weight (g).');
+  if(lim.origNetWeight > 0 && retWt > lim.remWeight + 0.0005){
+    return say('Return weight (' + fmt(retWt) + ' g) exceeds remaining ' + fmt(lim.remWeight) + ' g.');
+  }
+  if(retPcs > lim.remPieces && lim.origPieces > 0){
+    return say('Return pieces (' + retPcs + ') exceeds remaining ' + lim.remPieces + ' pcs.');
+  }
+  if(retAmt <= 0) return say('Enter positive return credit amount.');
+  const maxAllowed = (!lim.srcGstOn && inclGst) ? rbRound(lim.remAmount * (1 + lim.srcGstRate / 100)) : lim.remAmount;
+  if(retAmt > maxAllowed + 0.05){
+    return say('Return credit (' + rateMoney(retAmt) + ') exceeds remaining ' + rateMoney(maxAllowed) + '.');
+  }
+  const gstRate = inclGst ? lim.srcGstRate : 0;
+  const taxableValue = inclGst ? rbRound(retAmt / (1 + gstRate / 100)) : retAmt;
+  const gstAmount = rbRound(retAmt - taxableValue);
+  const cgst = rbRound(gstAmount / 2), sgst = rbRound(gstAmount - cgst);
+  const ratio = lim.origNetWeight > 0 ? Math.min(1, retWt / lim.origNetWeight) : 1;
+  const grossWeight = rbGrams(lim.origGrossWeight * ratio) || retWt;
+  const entry = {
+    id: 'qr-' + Date.now().toString(36) + '-' + itemIdx,
+    sourceQuoteId: srcQ.id,
+    sourceQuoteNo: srcQ.documentNo || srcQ.id.slice(0, 8),
+    sourceItemIdx: Number(itemIdx),
+    sourceItemId: lim.item.id || '',
+    tagCode: lim.item.tagCode || '',
+    huid: lim.item.huid || '',
+    hsn: lim.item.hsn || '7113',
+    metalType: lim.item.metalType || 'Gold',
+    product: lim.item.product || 'Jewellery',
+    grossWeight,
+    lessWeight: rbGrams(Math.max(0, grossWeight - retWt)),
+    returnWeight: retWt,
+    returnPieces: retPcs || 1,
+    rate: n(lim.item.rate),
+    wastage: n(lim.item.wastage),
+    makingTotal: rbRound(n(lim.item.makingTotal) * ratio),
+    gstEnabled: inclGst,
+    gstRate,
+    taxableValue,
+    gstAmount,
+    cgst,
+    sgst,
+    igst: 0,
+    amount: retAmt
+  };
+  rcSetQuotationReturnItems(form, [...cur, entry]);
+  say('Quotation Return (' + entry.sourceQuoteNo + ' · −' + rateMoney(retAmt) + ') applied.');
+};
+
+window.rcQRetRemoveItem = function(entryId){
+  const form = document.getElementById('rcEstimateForm');
+  if(!form) return;
+  const cur = rcGetQuotationReturnItems(form);
+  const next = cur.filter(x => String(x.id) !== String(entryId));
+  rcSetQuotationReturnItems(form, next);
+};
+
+function rcRenderQRetAppliedMarkup(qRetItems=[], legacySrItems=[]){
+  const qList = Array.isArray(qRetItems) ? qRetItems : [];
+  const sList = Array.isArray(legacySrItems) ? legacySrItems : [];
+  if(!qList.length && !sList.length){
+    return '<div class="rc-qret-empty-applied muted">Load a previous Quotation above and tap <b>＋ Return</b> on the returned item(s).</div>';
+  }
+  const qTot = rbRound(qList.reduce((s,x)=>s+n(x.amount),0));
+  const qTax = rbRound(qList.reduce((s,x)=>s+n(x.taxableValue ?? x.amount),0));
+  const qGst = rbRound(qList.reduce((s,x)=>s+n(x.gstAmount),0));
+  let html = '';
+  if(qList.length){
+    html += '<div class="rc-qret-applied-box">'
+      + '<div class="rc-qret-applied-head"><b>✓ Applied Quotation Return (' + qList.length + ')</b><b>− ' + rateMoney(qTot) + '</b></div>'
+      + '<div class="rc-qret-applied-sub">Taxable ' + rateMoney(qTax) + (qGst > 0 ? (' + GST ' + rateMoney(qGst) + ' (CGST ' + rateMoney(qGst/2) + ' + SGST ' + rateMoney(qGst/2) + ')') : ' · No GST') + '</div>'
+      + qList.map(it => '<div class="rc-qret-applied-row">'
+        + '<span><b>' + esc(it.sourceQuoteNo || '') + '</b> · ' + esc(it.product || 'Item') + (it.tagCode ? ' [' + esc(it.tagCode) + ']' : '') + ' · ' + fmt(it.returnWeight) + ' g' + (it.gstEnabled ? (' <small>(Incl. ' + (n(it.gstRate)||3) + '% GST)</small>') : '') + ' · <b>−' + rateMoney(it.amount) + '</b></span>'
+        + '<button type="button" class="rc-qret-rem-btn" onclick="rcQRetRemoveItem(\'' + esc(it.id) + '\')" title="Remove returned item" aria-label="Remove returned item">✕</button>'
+        + '</div>').join('')
+      + '</div>';
+  }
+  if(sList.length){
+    const sTot = rbRound(sList.reduce((s,x)=>s+n(x.amount),0));
+    html += '<div class="rc-qret-applied-box" style="margin-top:5px"><div class="rc-qret-applied-head"><b>Legacy Return Credit (' + sList.length + ')</b><b>− ' + rateMoney(sTot) + '</b></div></div>';
+  }
+  return html;
+}
+
 window.rcTogglePosDrawer = function(type){
   const drawer = document.getElementById('rcPosDrawer_' + type);
   const pill = document.getElementById('rcPill_' + type);
@@ -3574,6 +3998,18 @@ window.rcTogglePosDrawer = function(type){
       d.classList.remove('rc-drawer-open');
       document.getElementById('rcPill_' + otherType)?.classList.remove('active');
     });
+    if(type === 'qreturn'){
+      const sel = document.getElementById('rcQRetSelectQuote');
+      const form = document.getElementById('rcEstimateForm');
+      if(sel && form){
+        const prev = sel.value;
+        sel.innerHTML = rcQRetQuoteOptions(form.elements?.id?.value || '');
+        if(prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+      }
+      const srData = typeof window.glComputeLiveSalesReturnData === 'function' ? window.glComputeLiveSalesReturnData(form) : { items: [], total: 0 };
+      const appliedBox = document.getElementById('rcQRetAppliedList');
+      if(appliedBox && form) appliedBox.innerHTML = rcRenderQRetAppliedMarkup(rcGetQuotationReturnItems(form), srData.items);
+    }
     drawer.classList.add('rc-drawer-open');
     if(pill) pill.classList.add('active');
     rcRecalc();
@@ -3710,7 +4146,9 @@ function rcRecalc(){
 
   // Exact Sales Entry Bill calculation engine
   const srData = typeof window.glComputeLiveSalesReturnData === 'function' ? window.glComputeLiveSalesReturnData(form) : { items: [], total: 0 };
-  const salesReturnCredit = srData.total;
+  const qRetItems = rcGetQuotationReturnItems(form);
+  const qRetTotal = rbRound(qRetItems.reduce((s, x) => s + n(x.amount), 0));
+  const salesReturnCredit = rbRound(qRetTotal + srData.total);
   const bill = rbBillCalc(items, {
     discountValue: discount,
     discountMode: 'amount',
@@ -3771,8 +4209,19 @@ function rcRecalc(){
   if(elGold) elGold.textContent = bill.exchangeAmount > 0 ? '− ' + rateMoney(bill.exchangeAmount) : rateMoney(0);
   const elSrWrap = document.getElementById('rcSalesReturnWrap');
   if(elSrWrap) elSrWrap.classList.toggle('hidden', !(bill.salesReturnAmount > 0));
+  const elSrLbl = document.getElementById('rcSalesReturnLabel');
+  if(elSrLbl) elSrLbl.textContent = qRetTotal > 0 ? (srData.total > 0 ? 'Return Credit' : 'Quotation Return') : 'Sales Return';
   const elSrVal = document.getElementById('rcSalesReturnVal');
   if(elSrVal) elSrVal.textContent = bill.salesReturnAmount > 0 ? '− ' + rateMoney(bill.salesReturnAmount) : rateMoney(0);
+  const elQRetHdr = document.getElementById('rcQRetHeaderAmt');
+  if(elQRetHdr) elQRetHdr.textContent = bill.salesReturnAmount > 0 ? ('− ' + rateMoney(bill.salesReturnAmount)) : rateMoney(0);
+  const qRetPill = document.getElementById('rcPill_qreturn');
+  if(qRetPill){
+    const drawerOpen = document.getElementById('rcPosDrawer_qreturn')?.classList.contains('rc-drawer-open');
+    const caret = drawerOpen ? ' ▴' : ' ▾';
+    qRetPill.textContent = bill.salesReturnAmount > 0 ? ('↩ Q.Return (−' + rateMoney(bill.salesReturnAmount) + ')' + caret) : ('↩ Q.Return' + caret);
+    qRetPill.classList.toggle('has-value', bill.salesReturnAmount > 0);
+  }
   form.querySelectorAll('[data-quote-return]').forEach(btn => {
     const caret = btn.getAttribute('aria-expanded') === 'true' ? ' ▴' : ' ▾';
     btn.textContent = bill.salesReturnAmount > 0 ? ('↩ Return (−' + rateMoney(bill.salesReturnAmount) + ')' + caret) : ('↩ Return' + caret);
@@ -5762,6 +6211,13 @@ window.settingsView = function(){
         if (f.elements.excessReturnReference && d.excessReturnReference !== undefined) f.elements.excessReturnReference.value = d.excessReturnReference;
         if (f.elements.salesReturnItemsJson && Array.isArray(d.salesReturnItems)) {
           f.elements.salesReturnItemsJson.value = JSON.stringify(d.salesReturnItems);
+        }
+        if (f.elements.quotationReturnItemsJson && Array.isArray(d.quotationReturnItems)) {
+          f.elements.quotationReturnItemsJson.value = JSON.stringify(d.quotationReturnItems);
+          const appliedBox = document.getElementById('rcQRetAppliedList');
+          if (appliedBox && typeof rcRenderQRetAppliedMarkup === 'function') {
+            appliedBox.innerHTML = rcRenderQRetAppliedMarkup(d.quotationReturnItems, d.salesReturnItems || []);
+          }
         }
         const cList = document.getElementById('rcCollectionsList');
         if (cList && Array.isArray(d.collections) && d.collections.length && typeof rcCollectionRow === 'function') {

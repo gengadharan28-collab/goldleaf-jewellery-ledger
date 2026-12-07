@@ -374,11 +374,14 @@
       const retGstOf = r => r.gstAmount !== undefined ? n(r.gstAmount) : (r.gstEnabled === false ? 0 : rbRound(n(r.amount) - n(r.amount)/1.03));
       const retTax = returns.reduce((a,r)=>a+retGstOf(r),0);
       const retTot = returns.reduce((a,r)=>a+n(r.amount),0);
+      const retIgst = returns.reduce((a,r)=>a+(n(r.igst)>0?n(r.igst):0),0);
+      const retCgst = returns.reduce((a,r)=>{ const g=retGstOf(r); return a+(n(r.igst)>0?0:(r.cgst!==undefined?n(r.cgst):rbRound(g/2))); },0);
+      const retSgst = returns.reduce((a,r)=>{ const g=retGstOf(r); const c=(r.cgst!==undefined?n(r.cgst):rbRound(g/2)); return a+(n(r.igst)>0?0:(r.sgst!==undefined?n(r.sgst):rbRound(g-c))); },0);
       const rows = [
         ['4A, 4B, 4C, 6B, 6C - B2B Invoices', sumBucket(b2b)],
         ['5A, 5B - B2C (Large) Invoices (> ₹2.5L)', sumBucket(b2cLarge)],
         ['7 - B2C (Small) Invoices (≤ ₹2.5L)', sumBucket(b2cSmall)],
-        ['9B - Credit / Debit Notes (Sales Returns)', { cnt: returns.length, taxable: Math.max(0,retTot-retTax), cgst: retTax/2, sgst: retTax/2, igst:0, cess:0, tot: retTot }]
+        ['9B - Credit / Debit Notes (Sales Returns)', { cnt: returns.length, taxable: Math.max(0,retTot-retTax), cgst: retCgst, sgst: retSgst, igst: retIgst, cess:0, tot: retTot }]
       ];
       const allB = sumBucket(sales);
       subToolbar = '<button type="button" class="'+(rarState.gstrMissingHsn?'primary':'')+'" onclick="rarState.gstrMissingHsn=!rarState.gstrMissingHsn;render()">Missing HSN ('+missingHsnRows.length+')</button> <button type="button" class="primary" onclick="rarDownloadGstr1Json()">⬇ Download GSTR1 JSON</button> <button type="button" onclick="rarOpen(\'GSTR1 JSON Report\')">View JSON</button>';
@@ -387,7 +390,7 @@
       } else {
         content = rarTable(['Section','Vouchers','Taxable Value ₹','CGST ₹','SGST ₹','IGST ₹','Cess ₹','Total Tax ₹','Total Invoice ₹'], [
           ...rows.map(([lbl,b])=>['<b>'+esc(lbl)+'</b>', b.cnt, rateMoney(b.taxable), rateMoney(b.cgst), rateMoney(b.sgst), rateMoney(b.igst), rateMoney(b.cess||0), rateMoney(b.cgst+b.sgst+b.igst), '<b>'+rateMoney(b.tot)+'</b>']),
-          ['<b>Net Outward Liability (Sales − Returns)</b>', sales.length+returns.length, rateMoney(allB.taxable-Math.max(0,retTot-retTax)), rateMoney(allB.cgst-retTax/2), rateMoney(allB.sgst-retTax/2), rateMoney(allB.igst), rateMoney(0), rateMoney(allB.cgst+allB.sgst+allB.igst-retTax), '<b>'+rateMoney(allB.tot-retTot)+'</b>']
+          ['<b>Net Outward Liability (Sales − Returns)</b>', sales.length+returns.length, rateMoney(allB.taxable-Math.max(0,retTot-retTax)), rateMoney(allB.cgst-retCgst), rateMoney(allB.sgst-retSgst), rateMoney(allB.igst-retIgst), rateMoney(0), rateMoney(allB.cgst+allB.sgst+allB.igst-retTax), '<b>'+rateMoney(allB.tot-retTot)+'</b>']
         ]);
       }
     }
@@ -547,8 +550,9 @@
       let totWt=0, totTax=0, totCgst=0, totSgst=0, totIgst=0, totVal=0;
       returns.forEach(r => {
         const c = getCust(r.partyId), val = n(r.amount), gst = r.gstAmount !== undefined ? n(r.gstAmount) : (r.gstEnabled === false ? 0 : rbRound(val - val/1.03)), tax = r.taxableValue !== undefined ? n(r.taxableValue) : Math.max(0, val - gst), wt = n(r.returnWeight||r.weight);
-        totWt+=wt; totTax+=tax; totCgst+=gst/2; totSgst+=gst/2; totVal+=val;
-        rows.push([esc(dayOf(r.when||r.date||r.createdAt)),'<b>'+esc(r.documentNo||r.reference||r.id.slice(0,8))+'</b>','Sales Return',esc(r.invoiceNo||r.invoiceId||(r.appliedToBillNo?'Adj: '+r.appliedToBillNo:'—')),esc(c.name||'Customer'),esc(c.gst||'Unregistered'),esc(r.hsn||'7113'),esc(r.product||'Jewellery'),fmt(wt)+' g',rateMoney(tax),rateMoney(gst/2),rateMoney(gst/2),rateMoney(0),'<b>'+rateMoney(val)+'</b>']);
+        const igst = n(r.igst) > 0 ? n(r.igst) : 0, cgst = igst ? 0 : (r.cgst !== undefined ? n(r.cgst) : rbRound(gst/2)), sgst = igst ? 0 : (r.sgst !== undefined ? n(r.sgst) : rbRound(gst - cgst));
+        totWt+=wt; totTax+=tax; totCgst+=cgst; totSgst+=sgst; totIgst+=igst; totVal+=val;
+        rows.push([esc(dayOf(r.when||r.date||r.createdAt)),'<b>'+esc(r.documentNo||r.reference||r.id.slice(0,8))+'</b>','Sales Return',esc(r.invoiceNo||r.invoiceId||(r.appliedToBillNo?'Adj: '+r.appliedToBillNo:'—')),esc(c.name||'Customer'),esc(c.gst||'Unregistered'),esc(r.hsn||'7113'),esc(r.product||'Jewellery'),fmt(wt)+' g',rateMoney(tax),rateMoney(cgst),rateMoney(sgst),rateMoney(igst),'<b>'+rateMoney(val)+'</b>']);
       });
       purchRet.forEach(r => {
         const s = getSup(r.supplierId), val = n(r.creditAmount||r.amount), gst = r.returnTax ? n(r.returnTax.cgst)+n(r.returnTax.sgst)+n(r.returnTax.igst) : rbRound(val - val/1.03), tax = Math.max(0, val - gst - (r.returnTax?n(r.returnRoundOff):0)), wt = n(r.returnWeight||r.weight);
@@ -1296,7 +1300,7 @@
         const net = sales.reduce((a,s)=>a+n(s.amount),0) - unadjRet;
         const wt = sales.reduce((a,s)=>a+n(s.weight),0);
         content = rarTable(['Particulars','Bills / Vouchers','Weight (g)','Amount ₹'], [
-          ['Total Gross Sales', sales.length, fmt(wt)+' g', rateMoney(grossSales)],
+          ['Total Gross Sales (incl. GST)', sales.length, fmt(wt)+' g', rateMoney(grossSales)],
           ['Less: Bill Discount', '—', '—', '− '+rateMoney(disc)],
           ['CGST @ 1.5%', '—', '—', rateMoney(gst/2)],
           ['SGST @ 1.5%', '—', '—', rateMoney(gst/2)],
@@ -2495,16 +2499,16 @@
       } else if(name === 'Estimation / Quotation Register'){
         const estWt = e => n(e.weight||e.totalNetWt||(e.invoiceItems||e.items||[]).reduce((a,x)=>a+n(x.netWeight||x.weight),0));
         const ests = [...docs('retail-estimate'), ...docs('estimate')].filter((e, idx, arr) => arr.findIndex(x => x.id === e.id) === idx && inRange(e.when||e.date||e.createdAt));
-        let totWt=0, totOg=0, totAmt=0;
+        let totWt=0, totOg=0, totQRet=0, totAmt=0;
         const rows = ests.map(e=>{
           const c = getCust(e.partyId||e.customerId), wt = estWt(e);
-          const og = n(e.exchangeAmount), amt = n(e.amount||e.totalAmount||e.netAmount);
-          totWt+=wt; totOg+=og; totAmt+=amt;
+          const og = n(e.exchangeAmount), qRet = n(e.quotationReturnAmount), amt = n(e.amount||e.totalAmount||e.netAmount);
+          totWt+=wt; totOg+=og; totQRet+=qRet; totAmt+=amt;
           const conv = e.convertedSaleId || e.status==='Converted';
-          return [esc(dayOf(e.when||e.date||e.createdAt)),'<b>'+esc(e.documentNo||e.estimateNo||e.id?.slice(0,8))+'</b>','<b>'+esc(e.customerName||c.name||'Walk-in Customer')+'</b>',esc(e.mobile||c.phone||'—'),(e.invoiceItems||e.items||[]).length||1,fmt(wt)+' g',rateMoney(og),'<b>'+rateMoney(amt)+'</b>',conv?'<span class="rco-badge rco-badge-open">Converted</span>':'<span class="rco-badge rco-badge-wait">Open Quote</span>'];
+          return [esc(dayOf(e.when||e.date||e.createdAt)),'<b>'+esc(e.documentNo||e.estimateNo||e.id?.slice(0,8))+'</b>','<b>'+esc(e.customerName||c.name||'Walk-in Customer')+'</b>',esc(e.mobile||c.phone||'—'),(e.invoiceItems||e.items||[]).length||1,fmt(wt)+' g',rateMoney(og),rateMoney(qRet),'<b>'+rateMoney(amt)+'</b>',conv?'<span class="rco-badge rco-badge-open">Converted</span>':'<span class="rco-badge rco-badge-wait">Open Quote</span>'];
         });
-        rows.push(['<b>Total ('+ests.length+' Quotations)</b>','','','','',fmt(totWt)+' g',rateMoney(totOg),'<b>'+rateMoney(totAmt)+'</b>','']);
-        content = rarTable(['Date','Estimate No','Customer','Mobile','Items','Net Wt g','Old Gold Credit ₹','Quotation Value ₹','Status'], rows);
+        rows.push(['<b>Total ('+ests.length+' Quotations)</b>','','','','',fmt(totWt)+' g',rateMoney(totOg),rateMoney(totQRet),'<b>'+rateMoney(totAmt)+'</b>','']);
+        content = rarTable(['Date','Estimate No','Customer','Mobile','Items','Net Wt g','Old Gold Credit ₹','Quote Return ₹','Quotation Value ₹','Status'], rows);
       } else {
         const estWt = e => n(e.weight||e.totalNetWt||(e.invoiceItems||e.items||[]).reduce((a,x)=>a+n(x.netWeight||x.weight),0));
         const ests = [...docs('retail-estimate'), ...docs('estimate')].filter((e, idx, arr) => arr.findIndex(x => x.id === e.id) === idx && inRange(e.when||e.date||e.createdAt));

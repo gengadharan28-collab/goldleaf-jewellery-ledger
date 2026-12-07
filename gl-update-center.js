@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.01';
-  const CURRENT_BUILD = 'goldleaf-shell-v2652';
+  const CURRENT_VERSION = '2.39.02';
+  const CURRENT_BUILD = 'goldleaf-shell-v2653';
   const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.39.01',
+      version: '2.39.02',
       date: '07 Dec 2026',
       tag: 'Current',
+      category: 'Dedicated Quotation Return (JewelGrow GST Model) + Full Sales Return End-to-End Audit',
+      title: 'Added Dedicated Quotation Return Inside Estimation/Quotation (Separate from Sales Return) + Complete Sales Return Workflow & GSTR/Accounts Audit',
+      notes: [
+        'Added dedicated Quotation Return drawer inside Estimation Step 3 (↩ Q.Return): lookup by Quotation No or picker, inspect all original quotation items with Taxable + CGST/SGST breakdown, choose full or partial weight return with per-row GST inclusion toggle matching JewelGrow, block double-returns, persist across multi-tab switch and Convert to Sales Bill, and print cleanly on 80mm Options A/B/C/D & Modal View.',
+        'Kept Sales Return inside Sales Entry strictly for Sales Bills and completed full end-to-end audit fixes: Quick Bill No lookup, auto-syncing GST reversal flag with source bill (GST ON vs No-GST), staged multi-row double-return prevention, IGST/CGST/SGST accuracy in GSTR1/HSN Return reports, and Quotation Return tracking in Estimation Register.'
+      ]
+    },
+    {
+      version: '2.39.01',
+      date: '07 Dec 2026',
+      tag: 'Previous',
       category: '80mm Quotation Option D (Exact Estimation History Modal View · 13px Crisp Regular) Preset in POS Bill Designer & Print Templates',
       title: 'Added Quotation Option D (Modal View · 13px Crisp Regular) as 4th 80mm Preset Across POS Bill Designer, Print Templates & Direct Thermal Print',
       notes: [
