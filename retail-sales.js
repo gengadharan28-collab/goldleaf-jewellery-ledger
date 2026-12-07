@@ -11,7 +11,9 @@ const rbNow=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOS
 function rbItemCalc(x){
   const grossWeight=n(x.grossWeight??x.weight),lessWeight=n(x.lessWeight??x.stoneWeight??0),netWeight=rbGrams(grossWeight-lessWeight),pieces=n(x.pieces||1),purity=n(x.purity||22),rate=n(x.rate??x.ratePerGram),wastage=n(x.wastage),wastageMode=x.wastageMode==='grams'?'grams':'percent',wastageGrams=wastageMode==='grams'?wastage:netWeight*wastage/100;
   const prodLower=String(x.product||'').toLowerCase(),grpLower=String(x.productGroup||'').toLowerCase(),metalType=x.metalType||(prodLower.includes('silver')||grpLower.includes('silver')?'Silver':prodLower.includes('platinum')||grpLower.includes('platinum')?'Platinum':'Gold');
-  const makingMode=['piece','gram','fixed','percent'].includes(x.makingMode)?x.makingMode:'piece',makingRate=n(x.makingRate??x.makingPerPiece),goldAmount=rbRound(netWeight*rate),wastageAmount=rbRound(wastageGrams*rate),makingTotal=rbRound(makingMode==='percent'?(goldAmount*makingRate/100):(makingRate*(makingMode==='piece'?pieces:makingMode==='gram'?netWeight:1))),stoneAmount=rbRound(n(x.stoneAmount??(n(x.stoneWeight)*n(x.stoneRate)+n(x.certificateCharge)))),otherAmount=n(x.otherAmount),wastageGramsRounded=rbGrams(wastageGrams),subtotal=rbRound(goldAmount+wastageAmount+makingTotal+stoneAmount+otherAmount);
+  const calcProd=typeof window.glFindProductRecord==='function'?window.glFindProductRecord(x.product,x.productId):null;
+  const rawStone=calcProd?.isDiamondPcsCalc&&n(x.stoneWeight)<=0&&n(x.stonePieces)>0&&n(x.stoneRate)>0?(n(x.stonePieces)*n(x.stoneRate)+n(x.certificateCharge)):(n(x.stoneWeight)*n(x.stoneRate)+n(x.certificateCharge));
+  const makingMode=['piece','gram','fixed','percent'].includes(x.makingMode)?x.makingMode:'piece',makingRate=n(x.makingRate??x.makingPerPiece),goldAmount=rbRound(netWeight*rate),wastageAmount=rbRound(wastageGrams*rate),makingTotal=rbRound(makingMode==='percent'?(goldAmount*makingRate/100):(makingRate*(makingMode==='piece'?pieces:makingMode==='gram'?netWeight:1))),stoneAmount=rbRound(n(x.stoneAmount??rawStone)),otherAmount=n(x.otherAmount),wastageGramsRounded=rbGrams(wastageGrams),subtotal=rbRound(goldAmount+wastageAmount+makingTotal+stoneAmount+otherAmount);
   return Object.assign({},x,{id:x.id||crypto.randomUUID(),product:String(x.product||'').trim(),metalType,grossWeight,lessWeight,netWeight,weight:netWeight,pieces,purity,rate,wastage,wastageMode,wastageGrams:wastageGramsRounded,rawWastageGrams:wastageGramsRounded,makingMode,makingRate,goldAmount,rawGoldAmount:goldAmount,wastageAmount,rawWastageAmount:wastageAmount,makingTotal,rawMakingTotal:makingTotal,stoneAmount,otherAmount,chitWeight:0,chitCoveredWeight:0,nonChitWeight:netWeight,chitPaidAmount:0,chitRateBenefit:0,wastageDiscountGrams:0,wastageDiscountAmount:0,makingDiscountAmount:0,pureGold:(metalType.toLowerCase()==='silver'?0:netWeight*(purity>24?purity/100:purity/24)),rawSubtotal:subtotal,subtotal});
 }
 function rbApplyChitToRows(rawRows,options={}){
@@ -478,7 +480,44 @@ function rbValidateBill(form,t,forSave=true){
   const f=form.elements,id=f.id.value,customer=f.partyId.value;if(!account(customer,'customer'))return 'Select a registered customer.';
   if(t.voucher?.error)return t.voucher.error;
   if(!t.rows.length)return 'Add at least one jewellery item.';
-  for(let i=0;i<t.rows.length;i++){const x=t.rows[i];const hasServiceCharge=(n(x.makingTotal)+n(x.stoneAmount)+n(x.otherAmount))>0;if(!x.product||x.grossWeight<=0||x.lessWeight<0||x.netWeight<=0||x.purity<=0||x.purity>100||!Number.isInteger(x.pieces)||x.pieces<1||(x.rate<=0&&!hasServiceCharge)||x.wastage<0||x.makingRate<0||n(x.stoneWeight)<0||n(x.stoneRate)<0||n(x.certificateCharge)<0||x.otherAmount<0)return 'Check product, weight, purity, pieces and charges in item '+(i+1)+'.';}
+  for(let i=0;i<t.rows.length;i++){
+    const x=t.rows[i];
+    const prod=typeof window.glFindProductRecord==='function'?window.glFindProductRecord(x.product,x.productId):null;
+    const hasServiceCharge=(n(x.makingTotal)+n(x.stoneAmount)+n(x.otherAmount))>0;
+    const allowZero=!!prod?.isAllowZeroValue,isRepair=!!prod?.isRepairProduct;
+    if(!x.product||(!isRepair&&(x.grossWeight<=0||x.netWeight<=0))||(isRepair&&x.grossWeight<0)||(isRepair&&x.grossWeight===0&&!hasServiceCharge&&!allowZero)||x.lessWeight<0||x.purity<=0||x.purity>100||!Number.isInteger(x.pieces)||x.pieces<1||(x.rate<=0&&!hasServiceCharge&&!allowZero)||x.wastage<0||x.makingRate<0||n(x.stoneWeight)<0||n(x.stoneRate)<0||n(x.certificateCharge)<0||x.otherAmount<0)return 'Check product, weight, purity, pieces and charges in item '+(i+1)+'.';
+    if(prod){
+      if(prod.huidMandatory&&!String(x.huid||'').trim())return 'Item '+(i+1)+' ('+x.product+') requires a HUID code (HUID mandatory).';
+      if(n(prod.minRate)>0&&x.rate>0&&x.rate<n(prod.minRate))return 'Item '+(i+1)+' ('+x.product+') rate ₹'+x.rate+' is below minimum rate ₹'+n(prod.minRate)+'.';
+      const touchPct=x.purity<=24?(x.purity*100/24):x.purity;
+      if(n(prod.minTouch)>0&&x.purity>0&&touchPct<n(prod.minTouch)-0.05)return 'Item '+(i+1)+' ('+x.product+') purity/touch '+touchPct.toFixed(1)+'% is below minimum '+n(prod.minTouch)+'%.';
+      if(n(prod.minMcAmount)>0&&n(x.makingTotal)<n(prod.minMcAmount))return 'Item '+(i+1)+' ('+x.product+') making charge ₹'+n(x.makingTotal)+' is below minimum ₹'+n(prod.minMcAmount)+'.';
+      if(n(prod.minMcRate)>0&&x.makingMode==='gram'&&n(x.makingRate)<n(prod.minMcRate))return 'Item '+(i+1)+' ('+x.product+') making rate ₹'+n(x.makingRate)+'/g is below minimum ₹'+n(prod.minMcRate)+'/g.';
+      if(n(prod.salesMaxLess)>0&&x.lessWeight>0){
+        if(prod.salesMaxLessType==='grams'){
+          if(x.lessWeight>n(prod.salesMaxLess)+0.0005)return 'Item '+(i+1)+' ('+x.product+') less weight '+x.lessWeight.toFixed(3)+' g exceeds max '+n(prod.salesMaxLess)+' g.';
+        }else if(x.grossWeight>0){
+          const lessPct=(x.lessWeight/x.grossWeight)*100;
+          if(lessPct>n(prod.salesMaxLess)+0.05)return 'Item '+(i+1)+' ('+x.product+') less weight '+lessPct.toFixed(1)+'% exceeds max '+n(prod.salesMaxLess)+'%.';
+        }
+      }
+      if(Array.isArray(prod.salesRequiredFields)&&prod.salesRequiredFields.length){
+        const reqMissing=prod.salesRequiredFields.find(req=>{
+          if(req==='Tag / Barcode')return !String(x.tagCode||'').trim();
+          if(req==='HUID')return !String(x.huid||'').trim();
+          if(req==='Pieces')return n(x.pieces)<1;
+          if(req==='Gross weight')return n(x.grossWeight)<=0;
+          if(req==='Less weight')return n(x.lessWeight)<=0;
+          if(req==='Purity')return n(x.purity)<=0;
+          if(req==='Wastage')return n(x.wastage)<=0;
+          if(req==='Making charge')return n(x.makingTotal)<=0&&n(x.makingRate)<=0;
+          if(req==='Stone details')return n(x.stoneWeight)<=0&&n(x.stonePieces)<=0&&n(x.stoneAmount)<=0;
+          return false;
+        });
+        if(reqMissing)return 'Item '+(i+1)+' ('+x.product+') requires "'+reqMissing+'" per Product settings.';
+      }
+    }
+  }
   const tagCodes=t.rows.map(x=>String(x.tagCode||'').trim().toLowerCase()).filter(Boolean);if(new Set(tagCodes).size!==tagCodes.length)return 'The same tag cannot appear twice on one bill.';
   for(const row of t.rows){
     const code=String(row.tagCode||'').trim().toLowerCase();
@@ -1087,7 +1126,9 @@ window.rbApplyTagData = function(row, tag) {
   const isSilver = metal === 'Silver';
   const resolvedGroup = tag.group || product?.group || (isSilver ? 'Silver' : metal === 'Platinum' ? 'Platinum' : 'Gold jewellery');
   const purity = n(tag.purity ?? product?.purity ?? (isSilver ? 92.5 : 22));
-  const liveRate = typeof rcRateForMetal === 'function' ? rcRateForMetal(metal,purity,product?.rateType,product?.manualRate) : v2RateForPurity(purity);
+  const liveRate = (typeof window.glRateForProduct === 'function' && product)
+    ? window.glRateForProduct(product, purity)
+    : (typeof rcRateForMetal === 'function' ? rcRateForMetal(metal,purity,product?.rateType,product?.manualRate) : v2RateForPurity(purity));
   row.dataset.metalType = metal;
   row.querySelectorAll('[data-item="tagCode"]').forEach(el=>el.value=tag.tagCode||'');
   row.querySelectorAll('[data-item="huid"]').forEach(el=>el.value=tag.huid??product?.huid??'');
@@ -1116,6 +1157,7 @@ window.rbApplyTagData = function(row, tag) {
   set('rate',liveRate);
   const stoneChargeVal = n(tag.stoneCharge ?? tag.stoneAmount ?? 0);
   for(const [key,value] of [['description',tag.printName||product?.printName||''],['hsn',tag.hsn||product?.hsn||''],['stonePieces',n(tag.stonePieces)],['stoneWeight',n(tag.stoneCarat)],['stoneAmount',stoneChargeVal],['certificateCharge',stoneChargeVal]]) set(key,value);
+  window.glApplyProductSalesHideFlags?.(row, product);
   rbMarkDirty(form);
   rbRecalc(form);
 };

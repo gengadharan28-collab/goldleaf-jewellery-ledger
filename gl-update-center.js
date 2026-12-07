@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.38.99';
-  const CURRENT_BUILD = 'goldleaf-shell-v2650';
+  const CURRENT_VERSION = '2.39.00';
+  const CURRENT_BUILD = 'goldleaf-shell-v2651';
   const CURRENT_DATE = '07 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.44-apk8';
 
@@ -59,9 +59,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.38.93',
+      version: '2.39.00',
       date: '07 Dec 2026',
       tag: 'Current',
+      category: 'Product/Tag Advanced Toggle Wiring & Format Designer Sync + Products Master 100% JewelGrow End-to-End Parity',
+      title: 'Full Product & Tag Advanced Toggle Integration with Print & Label Format Designer, Plus Complete Products Master End-to-End Parity',
+      notes: [
+        'Wired all Product Advanced Behaviour, Sales Hide, Print Hide, Rate Add (% / Rs), Min Rate/Touch/MC, Sales Max Less, HUID Mandatory, Zero Value, Repair Product & Diamond Pcs switches end-to-end across Tag Label Printing, Bill/Quotation Printing, Sales Entry, Estimation and Tagging.',
+        'Synced Print & Label Format Designer (Tag Designer + Bill Designer + Print & PDF Templates) with new Stone Chg, Other Charges, Value Added (VA), Model Name and Respect Product Advanced Print-Hide Flags switches, preserving exact 80mm Option A/B/C 6-column equal spacing.',
+        'Upgraded Products Master (Product Group, Product, Model) to 100% JewelGrow parity: duplicate-name & circular-parent guards, rename cascades across Groups/Products/Models/Tags/Cost Structures, Prev/Next/Create/Edit/Delete detail views, and live duplicate-toggle syncing.'
+      ]
+    },
+    {
+      version: '2.38.93',
+      date: '07 Dec 2026',
+      tag: 'Previous',
       category: 'Zero-Clip 72mm/80mm Option A Print (LAN/USB/BT), Tagging Size Dropdown & Quick Size Matrix (5-12) + Full Gold/Silver Hierarchy PDF',
       title: 'Fixed Zero-Clip Full-Width 72mm/80mm Option A Print Across LAN/USB/Bluetooth, Added Tagging Size Dropdown + Quick Size Matrix (5-12 & Chains) & Expanded Step-by-Step PDF Manual',
       notes: [

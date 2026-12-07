@@ -480,7 +480,10 @@
     { key: 'totalAmount', label: 'Total Amount / MRP', def: false },
     { key: 'tagDate', label: 'Tag Date', def: false },
     { key: 'location', label: 'Counter / Tray / Loc', def: false },
-    { key: 'model', label: 'Model / Reference', def: false }
+    { key: 'model', label: 'Model / Reference', def: false },
+    { key: 'stoneCharge', label: 'Stone / Diamond Chg', def: false },
+    { key: 'otherCharges', label: 'Other Charges', def: false },
+    { key: 'valueAdded', label: 'Value Added (VA ₹)', def: false }
   ];
   function defaultTagLabelConfig() {
     const fields = {};
@@ -554,6 +557,7 @@
       prefixHuid: 'HUID:',
       shopShortName: '',
       footerText: '',
+      respectProductPrintFlags: true,
       fields
     };
   }
@@ -663,6 +667,7 @@
       prefixHuid: String(src.prefixHuid !== undefined ? src.prefixHuid : 'HUID:').slice(0, 12),
       shopShortName: String(src.shopShortName || '').slice(0, 32),
       footerText: String(src.footerText || '').slice(0, 40),
+      respectProductPrintFlags: src.respectProductPrintFlags !== false,
       savedAt: Number(src.savedAt) > 0 ? Number(src.savedAt) : 0,
       fields
     };
@@ -2259,6 +2264,9 @@
   }
   function buildTagTextLines(t, cfg) {
     const f = cfg.fields || {};
+    const pf = (cfg.respectProductPrintFlags !== false && typeof window.glGetProductPrintFlags === 'function')
+      ? window.glGetProductPrintFlags(t)
+      : {};
     const lines = [];
     // Only inject dummy placeholder values on the synthetic fallback sample (NEVER on real stock tags!) -> 100% WYSIWYG Preview == Print!
     const isDummy = !!t._isDummySample;
@@ -2268,12 +2276,12 @@
     const pNw = cfg.prefixNw !== undefined ? cfg.prefixNw : 'NW:';
     const pHuid = cfg.prefixHuid !== undefined ? cfg.prefixHuid : 'HUID:';
     if (f.product) {
-      const nm = String(t.printName || t.product || 'Jewellery').trim();
+      const nm = String(t.printName || pf.tagPrintName || t.product || 'Jewellery').trim();
       if (nm) lines.push({ text: tx(nm), bold: true, lg: true, sep: '', parts: [{ id: 'product', text: tx(nm) }] });
     }
     const wtParts = [];
-    if (f.grossWeight) wtParts.push({ id: 'grossWeight', text: tx(pGw + (Number(t.grossWeight) || 0).toFixed(3) + 'g') });
-    if (f.netWeight) wtParts.push({ id: 'netWeight', text: tx(pNw + (Number(t.netWeight ?? t.grossWeight) || 0).toFixed(3) + 'g') });
+    if (f.grossWeight && !pf.hideWeight) wtParts.push({ id: 'grossWeight', text: tx(pGw + (Number(t.grossWeight) || 0).toFixed(3) + 'g') });
+    if (f.netWeight && !pf.hideWeight) wtParts.push({ id: 'netWeight', text: tx(pNw + (Number(t.netWeight ?? t.grossWeight) || 0).toFixed(3) + 'g') });
     if (wtParts.length) {
       if ((Number(cfg.columns) > 1 || Number(cfg.widthMm) <= 34) && wtParts.length > 1) {
         wtParts.forEach(wp => lines.push({ text: wp.text, bold: true, sep: '', parts: [wp] }));
@@ -2282,9 +2290,9 @@
       }
     }
     const extraWt = [];
-    if (f.lessWeight && (Number(t.lessWeight) > 0 || isDummy)) extraWt.push({ id: 'lessWeight', text: tx('LW:' + (Number(t.lessWeight) || 0.15).toFixed(3) + 'g') });
-    if (f.wastage && (Number(t.wastage) > 0 || isDummy)) extraWt.push({ id: 'wastage', text: tx('VA:' + (Number(t.wastage) || 12) + (t.wastageMode === 'grams' ? 'g' : '%')) });
-    if (f.makingCharge && (Number(t.makingRate) > 0 || isDummy)) extraWt.push({ id: 'makingCharge', text: tx('MC:' + Math.round(Number(t.makingRate) || 450)) });
+    if (f.lessWeight && !pf.hideWeight && (Number(t.lessWeight) > 0 || isDummy)) extraWt.push({ id: 'lessWeight', text: tx('LW:' + (Number(t.lessWeight) || 0.15).toFixed(3) + 'g') });
+    if (f.wastage && !pf.hideWastage && !pf.hideVa && (Number(t.wastage) > 0 || isDummy)) extraWt.push({ id: 'wastage', text: tx('VA:' + (Number(t.wastage) || 12) + (t.wastageMode === 'grams' ? 'g' : '%')) });
+    if (f.makingCharge && !pf.hideMc && (Number(t.makingRate) > 0 || isDummy)) extraWt.push({ id: 'makingCharge', text: tx('MC:' + Math.round(Number(t.makingRate) || 450)) });
     if (extraWt.length) lines.push({ text: extraWt.map(p => p.text).join(' '), bold: false, sep: ' ', parts: extraWt });
     const meta = [];
     if (f.metalPurity) meta.push({ id: 'metalPurity', text: tx((t.metalType || 'Gold') + (isSil ? '' : (' ' + (Number(t.purity) || 91.6) + '%'))) });
@@ -2295,12 +2303,22 @@
       const ht = tx(pHuid + String(t.huid || 'AB12CD').trim());
       lines.push({ text: ht, bold: true, sep: '', parts: [{ id: 'huid', text: ht }] });
     }
+    const chargeParts = [];
+    if (f.stoneCharge && !pf.hideOtherCharges && (Number(t.stoneCharge) > 0 || isDummy)) chargeParts.push({ id: 'stoneCharge', text: tx('Stn:Rs.' + Math.round(Number(t.stoneCharge) || 1200)) });
+    if (f.otherCharges && !pf.hideOtherCharges && (Number(t.otherCharges || t.otherAmount) > 0 || isDummy)) chargeParts.push({ id: 'otherCharges', text: tx('Oth:Rs.' + Math.round(Number(t.otherCharges || t.otherAmount) || 500)) });
+    if (f.valueAdded && !pf.hideVa && !pf.hideWastage) {
+      const vaAmtRaw = t.wastageMode === 'grams'
+        ? (Number(t.wastage) || 0) * (Number(t.rate) || 0)
+        : (Number(t.netWeight ?? t.grossWeight ?? 0) * (Number(t.wastage) || 0) / 100) * (Number(t.rate) || 0);
+      if (vaAmtRaw > 0 || isDummy) chargeParts.push({ id: 'valueAdded', text: tx('VA:Rs.' + Math.round(vaAmtRaw || 3500)) });
+    }
+    if (chargeParts.length) lines.push({ text: chargeParts.map(p => p.text).join(' · '), bold: false, sep: ' · ', parts: chargeParts });
     const priceParts = [];
-    if (f.rate && (Number(t.rate) > 0 || isDummy)) priceParts.push({ id: 'rate', text: tx('Rs.' + Math.round(Number(t.rate) || 7850) + '/g') });
+    if (f.rate && !pf.hideRate && (Number(t.rate) > 0 || isDummy)) priceParts.push({ id: 'rate', text: tx('Rs.' + Math.round(Number(t.rate) || 7850) + '/g') });
     if (f.totalAmount && (Number(t.totalAmount) > 0 || isDummy)) priceParts.push({ id: 'totalAmount', text: tx('Amt:Rs.' + Math.round(Number(t.totalAmount) || 36800)) });
     if (priceParts.length) lines.push({ text: priceParts.map(p => p.text).join(' · '), bold: true, isTotal: true, sep: ' · ', parts: priceParts });
     const misc = [];
-    if (f.model && (t.model || t.reference1 || isDummy)) misc.push({ id: 'model', text: tx(String(t.model || t.reference1 || 'MOD-01').trim()) });
+    if (f.model && !pf.hideModel && (t.model || t.reference1 || isDummy)) misc.push({ id: 'model', text: tx(String(t.model || t.reference1 || 'MOD-01').trim()) });
     if (f.location && (t.counter || t.tray || t.location || isDummy)) misc.push({ id: 'location', text: tx(String(t.counter || t.tray || t.location || 'C-1').trim()) });
     if (f.tagDate && (t.tagDate || isDummy)) misc.push({ id: 'tagDate', text: tx(String(t.tagDate || new Date().toISOString()).slice(0, 10)) });
     if (misc.length) lines.push({ text: misc.map(p => p.text).join(' · '), bold: false, sep: ' · ', parts: misc });
@@ -2312,6 +2330,9 @@
   }
   function buildFreeElementList(t, cfg) {
     const f = cfg.fields || {};
+    const pf = (cfg.respectProductPrintFlags !== false && typeof window.glGetProductPrintFlags === 'function')
+      ? window.glGetProductPrintFlags(t)
+      : {};
     const tx = s => cfg.uppercase ? String(s || '').toUpperCase() : String(s || '');
     const isSil = t.metalType === 'Silver' || /silver/i.test(String(t.product || ''));
     const shopRaw = String(cfg.shopShortName || (typeof goldleafContext !== 'undefined' ? goldleafContext?.shop_name : window.goldleafContext?.shop_name) || 'GOLDLEAF').trim();
@@ -2341,19 +2362,27 @@
       els.push({ id, label, kind: 'text', text: tx(text), bold: !!bold, isTotal: !!isTotal, def: { x: textX, y: Math.min(84, curY), size: isTotal ? (cfg.totalFontScale || 115) : (cols > 1 ? 90 : 100), align: cfg.textAlign || 'left' } });
       curY += step;
     };
-    if (f.product) addTxt('product', 'Product Name', String(t.printName || t.product || 'Jewellery').trim(), true, false, true);
-    if (f.grossWeight) addTxt('grossWeight', 'Gross Weight (GW)', pGw + (Number(t.grossWeight) || 0).toFixed(3) + 'g', true, false, true);
-    if (f.netWeight) addTxt('netWeight', 'Net Weight (NW)', pNw + (Number(t.netWeight ?? t.grossWeight) || 0).toFixed(3) + 'g', true, false, true);
-    if (f.lessWeight) addTxt('lessWeight', 'Less Wt', (Number(t.lessWeight) > 0 || isDummy) ? ('LW:' + (Number(t.lessWeight) || 0.15).toFixed(3) + 'g') : '', false, false, true);
-    if (f.wastage) addTxt('wastage', 'Wastage (VA)', (Number(t.wastage) > 0 || isDummy) ? ('VA:' + (Number(t.wastage) || 12) + (t.wastageMode === 'grams' ? 'g' : '%')) : '', false, false, true);
-    if (f.makingCharge) addTxt('makingCharge', 'Making Charge', (Number(t.makingRate) > 0 || isDummy) ? ('MC:Rs.' + Math.round(Number(t.makingRate) || 450)) : '', false, false, true);
+    if (f.product) addTxt('product', 'Product Name', String(t.printName || pf.tagPrintName || t.product || 'Jewellery').trim(), true, false, true);
+    if (f.grossWeight && !pf.hideWeight) addTxt('grossWeight', 'Gross Weight (GW)', pGw + (Number(t.grossWeight) || 0).toFixed(3) + 'g', true, false, true);
+    if (f.netWeight && !pf.hideWeight) addTxt('netWeight', 'Net Weight (NW)', pNw + (Number(t.netWeight ?? t.grossWeight) || 0).toFixed(3) + 'g', true, false, true);
+    if (f.lessWeight && !pf.hideWeight) addTxt('lessWeight', 'Less Wt', (Number(t.lessWeight) > 0 || isDummy) ? ('LW:' + (Number(t.lessWeight) || 0.15).toFixed(3) + 'g') : '', false, false, true);
+    if (f.wastage && !pf.hideWastage && !pf.hideVa) addTxt('wastage', 'Wastage (VA)', (Number(t.wastage) > 0 || isDummy) ? ('VA:' + (Number(t.wastage) || 12) + (t.wastageMode === 'grams' ? 'g' : '%')) : '', false, false, true);
+    if (f.makingCharge && !pf.hideMc) addTxt('makingCharge', 'Making Charge', (Number(t.makingRate) > 0 || isDummy) ? ('MC:Rs.' + Math.round(Number(t.makingRate) || 450)) : '', false, false, true);
     if (f.metalPurity) addTxt('metalPurity', 'Metal & Purity', (t.metalType || 'Gold') + (isSil ? '' : (' ' + (Number(t.purity) || 91.6) + '%')), false, false, true);
     if (f.pieces) addTxt('pieces', 'Pieces', (Number(t.pieces) > 0 || isDummy) ? ((Number(t.pieces) || 1) + ' pcs') : '', false, false, true);
     if (f.size) addTxt('size', 'Size', (t.size || isDummy) ? ('Sz:' + String(t.size || '14').trim()) : '', false, false, true);
     if (f.huid) addTxt('huid', 'HUID Code', (t.huid || isDummy) ? (pHuid + String(t.huid || 'AB12CD').trim()) : '', true, false, true);
-    if (f.rate) addTxt('rate', 'Rate /g', (Number(t.rate) > 0 || isDummy) ? ('Rs.' + Math.round(Number(t.rate) || 7850) + '/g') : '', true, true, true);
+    if (f.stoneCharge && !pf.hideOtherCharges) addTxt('stoneCharge', 'Stone Chg', (Number(t.stoneCharge) > 0 || isDummy) ? ('Stn:Rs.' + Math.round(Number(t.stoneCharge) || 1200)) : '', false, false, true);
+    if (f.otherCharges && !pf.hideOtherCharges) addTxt('otherCharges', 'Other Charges', (Number(t.otherCharges || t.otherAmount) > 0 || isDummy) ? ('Oth:Rs.' + Math.round(Number(t.otherCharges || t.otherAmount) || 500)) : '', false, false, true);
+    if (f.valueAdded && !pf.hideVa && !pf.hideWastage) {
+      const vaAmtRaw = t.wastageMode === 'grams'
+        ? (Number(t.wastage) || 0) * (Number(t.rate) || 0)
+        : (Number(t.netWeight ?? t.grossWeight ?? 0) * (Number(t.wastage) || 0) / 100) * (Number(t.rate) || 0);
+      addTxt('valueAdded', 'Value Added', (vaAmtRaw > 0 || isDummy) ? ('VA:Rs.' + Math.round(vaAmtRaw || 3500)) : '', false, false, true);
+    }
+    if (f.rate && !pf.hideRate) addTxt('rate', 'Rate /g', (Number(t.rate) > 0 || isDummy) ? ('Rs.' + Math.round(Number(t.rate) || 7850) + '/g') : '', true, true, true);
     if (f.totalAmount) addTxt('totalAmount', 'Total Amount', (Number(t.totalAmount) > 0 || isDummy) ? ('Amt:Rs.' + Math.round(Number(t.totalAmount) || 36800)) : '', true, true, true);
-    if (f.model) addTxt('model', 'Model / Ref', (t.model || t.reference1 || isDummy) ? String(t.model || t.reference1 || 'MOD-01').trim() : '', false, false, true);
+    if (f.model && !pf.hideModel) addTxt('model', 'Model / Ref', (t.model || t.reference1 || isDummy) ? String(t.model || t.reference1 || 'MOD-01').trim() : '', false, false, true);
     if (f.location) addTxt('location', 'Counter / Loc', (t.counter || t.tray || t.location || isDummy) ? String(t.counter || t.tray || t.location || 'C-1').trim() : '', false, false, true);
     if (f.tagDate) addTxt('tagDate', 'Tag Date', (t.tagDate || isDummy) ? String(t.tagDate || new Date().toISOString()).slice(0, 10) : '', false, false, true);
     if (cfg.footerText) addTxt('footerText', 'Footer Note', String(cfg.footerText).trim(), false, false);
@@ -4074,6 +4103,7 @@
     buildTagProtocolBytes,
     resolveBtProtocol,
     groupItemsIntoLabelRows,
+    buildTagTextLines,
     buildFreeElementList,
     getTagLabelConfig,
     saveTagLabelConfig,

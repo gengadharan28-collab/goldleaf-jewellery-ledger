@@ -193,7 +193,7 @@ function glProductDetailView(){
     +'<div style="display:flex;gap:6px;flex-wrap:wrap">'
     +'<button type="button" onclick="glViewKind=\'\';glViewId=\'\';rcProductEdit=\'\';render()">＋ Create</button>'
     +'<button type="button" class="primary" onclick="glViewKind=\'\';glViewId=\'\';rcEditProduct(\''+esc(p.id)+'\')">Edit</button>'
-    +'<button type="button" class="rb-delete-btn" onclick="glDeleteMasterDoc(\'retail-product\',\''+esc(p.id)+'\',\'Product\').then(()=>{glViewKind=\'\';glViewId=\'\';render();})">Delete</button>'
+    +'<button type="button" class="rb-delete-btn" onclick="glDeleteMasterDoc(\'retail-product\',\''+esc(p.id)+'\',\'Product\').then(ok=>{if(ok){glViewKind=\'\';glViewId=\'\';render();}})">Delete</button>'
     +'<button type="button" onclick="glViewKind=\'\';glViewId=\'\';render()">← Back</button>'
     +'</div></div>'
     +'<div class="rco-tabs" style="margin-top:10px">'
@@ -203,13 +203,20 @@ function glProductDetailView(){
   let body='';
   if(glViewTab==='Details'){
     const kv=(k,v)=>'<div style="padding:7px 10px;border:1px solid var(--line,#e6dfd0);border-radius:8px;background:var(--paper,#faf8f3)"><small class="muted" style="display:block;font-size:10.5px;font-weight:700;text-transform:uppercase">'+esc(k)+'</small><b style="font-size:12.8px">'+esc(v||'—')+'</b></div>';
+    const boolList=(items)=>items.filter(([,on])=>on).map(([lbl])=>lbl).join(' · ')||'None';
+    const behaviourOn=boolList([['Special',p.isSpecial],['Dashboard Stock',p.stockReflectDashboard!==false],['Rate Display',p.isRateDisplaySaleBill!==false],['Non-Tag',p.isNonTagItem],['Partial Sale',p.isAllowPartialSales||p.isPartialSaleProduct],['Zero Value',p.isAllowZeroValue],['Repair Item',p.isRepairProduct],['Diamond Pcs',p.isDiamondPcsCalc],['Track Inventory',p.trackInventory!==false],['HUID Mandatory',p.huidMandatory],['E-Com',p.isEcommerce]]);
+    const salesHideOn=boolList([['Weight',p.salesHideWeight],['MC',p.salesHideMc],['Wastage',p.salesHideWastage],['Other Charges',p.salesHideOtherCharges],['VA',p.salesHideVa]]);
+    const printHideOn=boolList([['Weight',p.printHideWeight||p.isHideWeightPrint],['MC',p.printHideMc||p.isHideMcPrint],['Wastage',p.printHideWastage],['Other Charges',p.printHideOtherCharges],['VA',p.printHideVa],['Hide Rate',p.isRateDisplaySaleBill===false]]);
+    const rateRules=[n(p.minRate)>0?'Min ₹'+n(p.minRate):'',n(p.minTouch)>0?'Min Touch '+n(p.minTouch)+'%':'',n(p.minMcAmount)>0?'Min MC ₹'+n(p.minMcAmount):'',n(p.minMcRate)>0?'Min MC ₹'+n(p.minMcRate)+'/g':'',n(p.rateAddAmount)?'Add ₹'+n(p.rateAddAmount):'',n(p.rateAddPercent)?'Add '+n(p.rateAddPercent)+'%':''].filter(Boolean).join(' · ')||'None';
     body='<section class="panel"><h3 style="margin:0 0 10px">Product Details</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px">'
       +kv('Product Name',p.name)+kv('Product Code / SKU',p.productCode)+kv('Product Group',p.group)+kv('Sub-Group / Category',[p.subGroup,p.category].filter(Boolean).join(' / '))
-      +kv('Metal / Ornament',p.metalType||'Gold')+kv('Product Type',p.productType==='ITEM_BASED'?'Item Based':'Gram Based')+kv('Purity %',n(p.purity)+'%')+kv('HSN / SAC',p.hsn)
-      +kv('Default Wastage',(p.wastageMode==='grams'?'g ':'% ')+n(p.wastage)+' (Min '+n(p.minWastage)+' · Max '+n(p.maxWastage)+')')+kv('Making Charge',(p.makingMode||'piece')+' · '+rateMoney(p.makingRate))
+      +kv('Print / Tag Name',[p.printName||p.name,p.tagPrintName].filter(Boolean).join(' / '))+kv('Metal / Ornament',p.metalType||'Gold')+kv('Product Type',p.productType==='ITEM_BASED'?'Item Based':'Gram Based')+kv('Purity %',n(p.purity)+'%')
+      +kv('HSN / SAC',p.hsn)+kv('GST %',(p.gstRate??3)+'%')+kv('Default Wastage',(p.wastageMode==='grams'?'g ':'% ')+n(p.wastage)+' (Min '+n(p.minWastage)+' · Max '+n(p.maxWastage)+')')+kv('Making Charge',(p.makingMode||'piece')+' · '+rateMoney(p.makingRate))
       +kv('Closing Valuation',p.closingValuation||'FIFO')+kv('Default Counter / Tray',[p.defaultCounter,p.defaultTray].filter(Boolean).join(' / '))
       +kv('Opening Stock',n(p.openingPieces)+' pcs · '+fmt(p.openingNet)+' g')+kv('Live Tag Stock',st.pcs+' pcs · '+fmt(st.net)+' g ('+st.tags+' tags)')
-      +kv('Partial Sales',p.isAllowPartialSales||p.isPartialSaleProduct?'Allowed':'No')+kv('Special / Status',(p.isSpecial?'Special · ':'')+(p.status||'Active'))
+      +kv('Rate / Min Constraints',rateRules)+kv('Special / Status',(p.isSpecial?'Special · ':'')+(p.status||'Active'))
+      +'</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin-top:10px">'
+      +kv('Behaviour Switches ON',behaviourOn)+kv('Sales Screen Hide Flags',salesHideOn)+kv('Bill / Tag Print Hide Flags',printHideOn)
       +'</div></section>';
   }else if(glViewTab==='Stock Transactions'){
     const {obQty,obWt,rows,counters}=window.glCollectProductStockTxs(p,glProdTxFilter);
@@ -253,21 +260,43 @@ function glProductDetailView(){
   return headerBar+body;
 }
 function glGroupDetailView(){
-  const g=glGroupRows().find(x=>x.id===glViewId);
+  const all=glGroupRows(),idx=all.findIndex(x=>x.id===glViewId),g=all[idx];
   if(!g){glViewKind='';glViewId='';return glGroupPage();}
+  const prevId=idx>0?all[idx-1].id:'',nextId=idx>=0&&idx<all.length-1?all[idx+1].id:'';
   const linked=glProductRows().filter(p=>String(p.group||'').toLowerCase()===String(g.name||'').toLowerCase());
-  return '<section class="panel" style="padding:12px 14px"><div class="rc-section-title" style="margin:0;flex-wrap:wrap;gap:8px"><h2>Product Group :: '+esc(g.name)+'</h2><div style="display:flex;gap:6px"><button type="button" class="primary" onclick="glViewKind=\'\';glViewId=\'\';glEditGroup(\''+esc(g.id)+'\')">Edit</button><button type="button" onclick="glViewKind=\'\';glViewId=\'\';render()">← Back</button></div></div>'
+  return '<section class="panel" style="padding:12px 14px"><div class="rc-section-title" style="margin:0;flex-wrap:wrap;gap:8px">'
+    +'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
+    +'<button type="button" '+(prevId?'':'disabled')+' onclick="glViewGroup(\''+esc(prevId)+'\',\''+esc(glViewTab)+'\')" title="Previous Group">‹</button>'
+    +'<button type="button" '+(nextId?'':'disabled')+' onclick="glViewGroup(\''+esc(nextId)+'\',\''+esc(glViewTab)+'\')" title="Next Group">›</button>'
+    +'<h2 style="margin:0">Product Group :: '+esc(g.name)+'</h2></div>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap">'
+    +'<button type="button" onclick="glViewKind=\'\';glViewId=\'\';glGroupEdit=\'\';render()">＋ Create</button>'
+    +'<button type="button" class="primary" onclick="glViewKind=\'\';glViewId=\'\';glEditGroup(\''+esc(g.id)+'\')">Edit</button>'
+    +'<button type="button" class="rb-delete-btn" onclick="glDeleteMasterDoc(\'retail-product-group\',\''+esc(g.id)+'\',\'Product group\').then(ok=>{if(ok){glViewKind=\'\';glViewId=\'\';render();}})">Delete</button>'
+    +'<button type="button" onclick="glViewKind=\'\';glViewId=\'\';render()">← Back</button>'
+    +'</div></div>'
     +'<div class="rco-tabs" style="margin-top:10px">'+['Details','Products ('+linked.length+')','History'].map((lbl,i)=>{const k=['Details','Products','History'][i];return '<button type="button" class="'+(glViewTab===k?'active':'')+'" onclick="glViewTab=\''+k+'\';render()">'+esc(lbl)+'</button>';}).join('')+'</div></section>'
     +(glViewTab==='Details'?'<section class="panel"><p><b>Group Code:</b> '+esc(g.groupCode||'—')+'</p><p><b>Parent Group:</b> '+esc(g.parentGroup||'Top-level')+'</p><p><b>Ornament / Metal:</b> '+esc(g.metalType||'Gold')+'</p><p><b>HSN / SAC:</b> '+esc(g.hsn||'—')+'</p><p><b>Sizes:</b> '+esc(g.size||g.productSize||'—')+'</p><p><b>Status:</b> '+esc(g.status||'Active')+'</p><p><b>Notes:</b> '+esc(g.remarks||'—')+'</p></section>'
       :glViewTab==='Products'?'<section class="panel">'+(linked.length?table(['Product','Metal','Purity','Wastage','Making','Actions'],linked.map(p=>['<b>'+esc(p.name)+'</b>',esc(p.metalType||'Gold'),n(p.purity)+'%',n(p.wastage)+(p.wastageMode==='grams'?' g':'%'),rateMoney(p.makingRate),'<button type="button" class="primary" onclick="glViewProduct(\''+esc(p.id)+'\',\'Stock Transactions\')">View History</button>'])):'<p class="empty">No products in this group yet.</p>')+'</section>'
       :glRenderActivityHistoryCard(g,'product group'));
 }
 function glModelDetailView(){
-  const m=glModelRows().find(x=>x.id===glViewId);
+  const all=glModelRows(),idx=all.findIndex(x=>x.id===glViewId),m=all[idx];
   if(!m){glViewKind='';glViewId='';return glModelPage();}
-  return '<section class="panel" style="padding:12px 14px"><div class="rc-section-title" style="margin:0;flex-wrap:wrap;gap:8px"><h2>Model :: '+esc(m.name)+'</h2><div style="display:flex;gap:6px"><button type="button" class="primary" onclick="glViewKind=\'\';glViewId=\'\';glEditModel(\''+esc(m.id)+'\')">Edit</button><button type="button" onclick="glViewKind=\'\';glViewId=\'\';render()">← Back</button></div></div>'
+  const prevId=idx>0?all[idx-1].id:'',nextId=idx>=0&&idx<all.length-1?all[idx+1].id:'';
+  return '<section class="panel" style="padding:12px 14px"><div class="rc-section-title" style="margin:0;flex-wrap:wrap;gap:8px">'
+    +'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
+    +'<button type="button" '+(prevId?'':'disabled')+' onclick="glViewModel(\''+esc(prevId)+'\',\''+esc(glViewTab)+'\')" title="Previous Model">‹</button>'
+    +'<button type="button" '+(nextId?'':'disabled')+' onclick="glViewModel(\''+esc(nextId)+'\',\''+esc(glViewTab)+'\')" title="Next Model">›</button>'
+    +'<h2 style="margin:0">Model :: '+esc(m.name)+'</h2></div>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap">'
+    +'<button type="button" onclick="glViewKind=\'\';glViewId=\'\';glModelEdit=\'\';render()">＋ Create</button>'
+    +'<button type="button" class="primary" onclick="glViewKind=\'\';glViewId=\'\';glEditModel(\''+esc(m.id)+'\')">Edit</button>'
+    +'<button type="button" class="rb-delete-btn" onclick="glDeleteMasterDoc(\'retail-model\',\''+esc(m.id)+'\',\'Model\').then(ok=>{if(ok){glViewKind=\'\';glViewId=\'\';render();}})">Delete</button>'
+    +'<button type="button" onclick="glViewKind=\'\';glViewId=\'\';render()">← Back</button>'
+    +'</div></div>'
     +'<div class="rco-tabs" style="margin-top:10px">'+['Details','History'].map(k=>'<button type="button" class="'+(glViewTab===k?'active':'')+'" onclick="glViewTab=\''+k+'\';render()">'+esc(k)+'</button>').join('')+'</div></section>'
-    +(glViewTab==='Details'?'<section class="panel"><p><b>Product Group:</b> '+esc(m.group||'—')+'</p><p><b>Product:</b> '+esc(m.productName||'—')+'</p><p><b>Code:</b> '+esc(m.code||'—')+'</p><p><b>Metal / Purity:</b> '+esc(m.metalType||'Gold')+' · '+n(m.purity)+'%</p><p><b>Wastage:</b> '+n(m.minWastage)+' – '+n(m.maxWastage)+'</p><p><b>Making:</b> '+(m.makingMode||'piece')+' · '+rateMoney(m.makingRate)+'</p><p><b>Status:</b> '+esc(m.status||'Active')+'</p></section>'
+    +(glViewTab==='Details'?'<section class="panel"><p><b>Product Group:</b> '+esc(m.group||'—')+'</p><p><b>Product:</b> '+esc(m.productName||'—')+'</p><p><b>Code:</b> '+esc(m.code||'—')+'</p><p><b>Metal / Purity:</b> '+esc(m.metalType||'Gold')+' · '+n(m.purity)+'%</p><p><b>Wastage:</b> '+n(m.minWastage)+' – '+n(m.maxWastage)+'</p><p><b>Making:</b> '+(m.makingMode||'piece')+' · '+rateMoney(m.makingRate)+'</p><p><b>Show in Print:</b> '+(m.isShownInPrint!==false?'Yes':'No')+'</p><p><b>Status:</b> '+esc(m.status||'Active')+'</p></section>'
       :glRenderActivityHistoryCard(m,'model'));
 }
 const glDocs=kind=>rcDocs(kind);
@@ -334,15 +363,15 @@ window.glMasterDocUsageSummary=function(kind,row){
 };
 window.glDeleteMasterDoc=async function(kind,id,label){
   const row=(db.retailDocuments||[]).find(x=>x&&x.id===id);
-  if(!row)return;
+  if(!row)return false;
   const usage=window.glMasterDocUsageSummary(kind,row);
   if(usage.blocked){
     const msg='Cannot delete '+label+' "'+row.name+'" because it is still linked to '+usage.reasons.join(', ')+'. Remove or reassign those records first.';
     say(msg);
     if(typeof glModalAlert==='function')await glModalAlert(msg,'Delete Blocked · Stock & Master Protected');
-    return;
+    return false;
   }
-  if(!(await glModalConfirm('Delete '+label+' "'+row.name+'"? This cannot be undone.')))return;
+  if(!(await glModalConfirm('Delete '+label+' "'+row.name+'"? This cannot be undone.')))return false;
   if(!Array.isArray(db.deletedRetailDocumentIds))db.deletedRetailDocumentIds=[];
   if(!db.deletedRetailDocumentIds.includes(String(id)))db.deletedRetailDocumentIds.push(String(id));
   db.retailDocuments=(db.retailDocuments||[]).filter(x=>x&&x.id!==id);
@@ -350,13 +379,18 @@ window.glDeleteMasterDoc=async function(kind,id,label){
   if(rcProductEdit===id)rcProductEdit='';
   if(glModelEdit===id)glModelEdit='';
   const pending=save();render();rcSaveStatus(pending,label+' deleted');
+  return true;
 };
-function glLiveTagStockMap(){
+function glLiveTagStockMap(forDashboard=false){
   if(typeof window.rvSyncAllPartialTags==='function')window.rvSyncAllPartialTags();
   const map=new Map();
   for(const t of glDocs('retail-tagging')){
     const sellable=typeof window.rvIsTagSellable==='function'?window.rvIsTagSellable(t):(t.status||'In stock')==='In stock';
     if(!sellable)continue;
+    if(forDashboard){
+      const prod=glFindProduct(t.product,t.productId);
+      if(prod&&(prod.stockReflectDashboard===false||prod.trackInventory===false))continue;
+    }
     const key=String(t.productId||t.product||'').toLowerCase();
     const cur=map.get(key)||{tags:0,pcs:0,net:0};
     cur.tags++;cur.pcs+=n(t.pieces)||1;cur.net+=n(t.netWeight??(n(t.grossWeight)-n(t.lessWeight)));
@@ -409,8 +443,52 @@ function glGroupPage(){
     +'<div class="filters" style="margin-bottom:10px"><div class="field"><label>Search</label><input type="search" placeholder="Code, name, HSN..." value="'+esc(glProdFilter.groupSearch)+'" oninput="glProdFilter.groupSearch=this.value;render()"></div><div class="field"><label>Metal</label><select onchange="glProdFilter.groupMetal=this.value;render()">'+glOption([['','All Metals'],['Gold','Gold'],['Silver','Silver'],['Diamond','Diamond'],['Platinum','Platinum'],['Alloy','Alloy'],['Stone','Stone'],['Gift Item','Gift Item'],['Other','Other']],glProdFilter.groupMetal)+'</select></div><div class="field"><label>Status</label><select onchange="glProdFilter.groupStatus=this.value;render()">'+glOption([['','All Status'],['Active','Active'],['Disabled','Disabled']],glProdFilter.groupStatus)+'</select></div><button type="button" onclick="glProdFilter.groupSearch=glProdFilter.groupMetal=glProdFilter.groupStatus=\'\';render()">Reset</button></div>'
     +(rows.length?table(['Code','Group','Parent','Products','Ornament','HSN','Sizes','E-Com','Status','Actions'],rows.map(g=>[esc(g.groupCode||'—'),'<b>'+esc(g.name)+'</b>',g.parentGroup?esc(g.parentGroup):'<i>Top-level</i>',String(prodCountByGroup.get(String(g.name||'').toLowerCase())||0),esc(g.metalType||'Gold'),esc(g.hsn||'—'),esc(g.size||g.productSize||'—'),g.isEcommerce!==false?'Yes':'No',esc(g.status||'Active'),'<span style="white-space:nowrap"><button type="button" class="primary" onclick="glViewGroup(\''+esc(g.id)+'\')">View</button> <button type="button" onclick="glEditGroup(\''+esc(g.id)+'\')">Edit</button> <button type="button" class="rb-delete-btn" onclick="glDeleteMasterDoc(\'retail-product-group\',\''+esc(g.id)+'\',\'Product group\')">×</button></span>'])):'<p class="muted">No matching product groups.</p>')+'</section>';
 }
-window.glEditGroup=id=>{glGroupEdit=id;render()};
-window.glSaveGroup=async function(e){e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f)),name=String(d.name||'').trim(),code=String(d.groupCode||'').trim(),old=glGroupRows().find(x=>x.id===d.id);if(!name)return say('Enter a group name.');if(glGroupRows().some(x=>x.id!==d.id&&x.name.toLowerCase()===name.toLowerCase()))return say('That product group already exists.');if(code&&glGroupRows().some(x=>x.id!==d.id&&String(x.groupCode||'').toLowerCase()===code.toLowerCase()))return say('That group code is already in use.');if(d.id&&!(await glModalConfirm('Save changes to this product group?')))return;const isParent=!!f.elements.isParent?.checked,now=new Date().toISOString(),row={...(old||{}),id:d.id||crypto.randomUUID(),kind:'retail-product-group',accountType:'customer',name,groupCode:code,isParent,parentGroup:isParent?'':String(d.parentGroup||'').trim(),printName:String(d.printName||'').trim(),metalType:d.metalType||'Gold',hsn:String(d.hsn||'').trim(),size:String(d.size||d.productSize||'').trim(),productSize:String(d.size||d.productSize||'').trim(),isEcommerce:!!f.elements.isEcommerce?.checked,status:d.status||'Active',remarks:String(d.remarks||'').trim(),createdAt:old?.createdAt||now,updatedAt:now};delete row.productType;row.activityHistory=[glBuildActivityEntry(old,row,'product group',name,[['name','Group Name'],['groupCode','Code'],['metalType','Metal'],['hsn','HSN'],['status','Status']]),...(Array.isArray(old?.activityHistory)?old.activityHistory.slice(0,49):[])];glGroupEdit='';glSaveDoc('retail-product-group',row,'Retail product group')};
+window.glEditGroup=id=>{glGroupEdit=id;glProductStep='Group';sessionStorage.setItem('gl-product-step','Group');glViewKind='';glViewId='';render();window.scrollTo?.({top:0,behavior:'smooth'})};
+window.rcEditProduct=id=>{rcProductEdit=id;glProductStep='Product';sessionStorage.setItem('gl-product-step','Product');glViewKind='';glViewId='';render();window.scrollTo?.({top:0,behavior:'smooth'})};
+window.glSaveGroup=async function(e){
+  e.preventDefault();
+  const f=e.target,d=Object.fromEntries(new FormData(f)),name=String(d.name||'').trim(),code=String(d.groupCode||'').trim(),allGroups=glGroupRows(),old=allGroups.find(x=>x.id===d.id);
+  if(!name)return say('Enter a group name.');
+  if(allGroups.some(x=>x.id!==d.id&&String(x.name||'').trim().toLowerCase()===name.toLowerCase()))return say('That product group already exists.');
+  if(code&&allGroups.some(x=>x.id!==d.id&&String(x.groupCode||'').trim().toLowerCase()===code.toLowerCase()))return say('That group code is already in use.');
+  const isParent=!!f.elements.isParent?.checked,parentGroup=isParent?'':String(d.parentGroup||'').trim();
+  if(parentGroup){
+    const seen=new Set([String(old?.name||name).trim().toLowerCase(),name.toLowerCase()]);
+    let cur=parentGroup;
+    while(cur){
+      const curLow=cur.toLowerCase();
+      if(seen.has(curLow))return say('Circular parent group is not allowed.');
+      seen.add(curLow);
+      cur=String(allGroups.find(g=>g.id!==d.id&&String(g.name||'').trim().toLowerCase()===curLow)?.parentGroup||'').trim();
+    }
+  }
+  if(d.id&&!(await glModalConfirm('Save changes to this product group?')))return;
+  const now=new Date().toISOString(),row={...(old||{}),id:d.id||crypto.randomUUID(),kind:'retail-product-group',accountType:'customer',name,groupCode:code,isParent,parentGroup,printName:String(d.printName||'').trim(),metalType:d.metalType||'Gold',hsn:String(d.hsn||'').trim(),size:String(d.size||d.productSize||'').trim(),productSize:String(d.size||d.productSize||'').trim(),isEcommerce:!!f.elements.isEcommerce?.checked,status:d.status||'Active',remarks:String(d.remarks||'').trim(),createdAt:old?.createdAt||now,updatedAt:now};
+  delete row.productType;
+  row.activityHistory=[glBuildActivityEntry(old,row,'product group',name,[['name','Group Name'],['groupCode','Code'],['parentGroup','Parent Group'],['metalType','Metal'],['hsn','HSN'],['size','Sizes'],['isEcommerce','E-Commerce'],['status','Status']]),...(Array.isArray(old?.activityHistory)?old.activityHistory.slice(0,49):[])];
+  if(old&&old.name!==name){
+    const oldLow=String(old.name||'').trim().toLowerCase();
+    (db.retailDocuments||[]).forEach(doc=>{
+      if(!doc)return;
+      if(doc.kind==='retail-product-group'&&doc.id!==row.id&&String(doc.parentGroup||'').trim().toLowerCase()===oldLow){doc.parentGroup=name;doc.updatedAt=now;}
+      if(doc.kind==='retail-product'&&String(doc.group||'').trim().toLowerCase()===oldLow){doc.group=name;doc.updatedAt=now;}
+      if(doc.kind==='retail-model'&&String(doc.group||'').trim().toLowerCase()===oldLow){doc.group=name;doc.updatedAt=now;}
+      if(doc.kind==='retail-tagging'){
+        let ch=false;
+        if(String(doc.group||'').trim().toLowerCase()===oldLow){doc.group=name;ch=true;}
+        if(String(doc.productGroup||'').trim().toLowerCase()===oldLow){doc.productGroup=name;ch=true;}
+        if(ch)doc.updatedAt=now;
+      }
+      if(doc.kind==='retail-cost-structure'){
+        let ch=false;
+        if(String(doc.group||'').trim().toLowerCase()===oldLow){doc.group=name;ch=true;}
+        if(String(doc.productGroup||'').trim().toLowerCase()===oldLow){doc.productGroup=name;ch=true;}
+        if(ch)doc.updatedAt=now;
+      }
+    });
+  }
+  glGroupEdit='';glSaveDoc('retail-product-group',row,'Retail product group');
+};
 window.glProductGroupChanged=function(sel){const g=glGroupRows().find(x=>x.name===sel.value),f=sel.form;if(!g||!f)return;if(g.metalType&&f.elements.metalType)f.elements.metalType.value=g.metalType;if(g.hsn&&f.elements.hsn&&!f.elements.hsn.value)f.elements.hsn.value=g.hsn;if((g.size||g.productSize)&&f.elements.size&&!f.elements.size.value){f.elements.size.value=g.size||g.productSize||''}};
 window.glToggleReqDropdown=function(btn){if(window.innerWidth>760)return;const grp=btn?.closest('.gl-req-group');if(!grp)return;const isOpen=grp.classList.toggle('is-open');btn.setAttribute('aria-expanded',String(isOpen));const caret=btn.querySelector('.gl-req-caret');if(caret)caret.textContent=isOpen?'▴':'▾'};
 window.glUpdateReqCount=function(chk){const grp=chk?.closest('.gl-req-group');if(!grp)return;const count=grp.querySelectorAll('input[type="checkbox"]:checked').length;const badge=grp.querySelector('.gl-req-count-badge');if(badge){badge.textContent=count>0?(count+' selected'):'0 selected';badge.classList.toggle('has-selected',count>0)}};
@@ -429,6 +507,8 @@ function glProductPage(){
     return true;
   });
   const chk=(k,def=false)=>((x?.[k]!==undefined?x[k]:def)?'checked':'');
+  const chkAny=(keys,def=false)=>{for(const k of keys){if(x?.[k]!==undefined)return x[k]?'checked':'';}return def?'checked':'';};
+  const syncPair=(otherName)=>` onchange="if(this.form?.elements.${otherName})this.form.elements.${otherName}.checked=this.checked;"`;
   const advSettings='<details class="rc-wide" style="border:1px solid var(--line,#ddd);border-radius:10px;padding:10px 12px;background:var(--surface,#faf8f3)"><summary style="cursor:pointer;font-weight:700;font-size:13px">⚙ Advanced Jewellery, Less Config, Sales/Print Hide Flags, Valuation, Tax &amp; E-Commerce Settings</summary>'
     +'<div style="display:grid;gap:12px;margin-top:10px">'
     +'<div><div style="font-size:12px;font-weight:700;margin-bottom:6px;color:var(--muted,#666)">Product Behaviour Switches</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px">'
@@ -436,12 +516,12 @@ function glProductPage(){
     +'<label class="rc-check"><input name="stockReflectDashboard" type="checkbox" '+chk('stockReflectDashboard',true)+'> Stock reflect in dashboard</label>'
     +'<label class="rc-check"><input name="isRateDisplaySaleBill" type="checkbox" '+chk('isRateDisplaySaleBill',true)+'> Rate display on sale bill</label>'
     +'<label class="rc-check"><input name="isNonTagItem" type="checkbox" '+chk('isNonTagItem')+'> Non-tag item</label>'
-    +'<label class="rc-check"><input name="isAllowPartialSales" type="checkbox" '+chk('isAllowPartialSales')+'> Allow partial sales</label>'
-    +'<label class="rc-check"><input name="isPartialSaleProduct" type="checkbox" '+chk('isPartialSaleProduct')+'> Partial sale product</label>'
+    +'<label class="rc-check"><input name="isAllowPartialSales" type="checkbox" '+chkAny(['isAllowPartialSales','isPartialSaleProduct'])+syncPair('isPartialSaleProduct')+'> Allow partial sales</label>'
+    +'<label class="rc-check"><input name="isPartialSaleProduct" type="checkbox" '+chkAny(['isPartialSaleProduct','isAllowPartialSales'])+syncPair('isAllowPartialSales')+'> Partial sale product</label>'
     +'<label class="rc-check"><input name="isAllowZeroValue" type="checkbox" '+chk('isAllowZeroValue')+'> Allow zero value</label>'
     +'<label class="rc-check"><input name="isRepairProduct" type="checkbox" '+chk('isRepairProduct')+'> Repair product</label>'
-    +'<label class="rc-check"><input name="isHideWeightPrint" type="checkbox" '+chk('isHideWeightPrint')+'> Hide weight in print</label>'
-    +'<label class="rc-check"><input name="isHideMcPrint" type="checkbox" '+chk('isHideMcPrint')+'> Hide MC in print</label>'
+    +'<label class="rc-check"><input name="isHideWeightPrint" type="checkbox" '+chkAny(['isHideWeightPrint','printHideWeight'])+syncPair('printHideWeight')+'> Hide weight in print</label>'
+    +'<label class="rc-check"><input name="isHideMcPrint" type="checkbox" '+chkAny(['isHideMcPrint','printHideMc'])+syncPair('printHideMc')+'> Hide MC in print</label>'
     +'<label class="rc-check"><input name="isDiamondPcsCalc" type="checkbox" '+chk('isDiamondPcsCalc')+'> Diamond pcs in diamond calc</label>'
     +'<label class="rc-check"><input name="trackInventory" type="checkbox" '+chk('trackInventory',true)+'> Track inventory for item</label>'
     +'</div></div>'
@@ -479,12 +559,12 @@ function glProductPage(){
     +'<label class="rc-check"><input name="salesHideVa" type="checkbox" '+chk('salesHideVa')+'> Hide Value Added</label>'
     +'</div></div>'
     +'<div><div style="font-size:12px;font-weight:700;margin-bottom:6px;color:var(--muted,#666)">Bill / Tag Print Hide Flags</div><div style="display:flex;flex-wrap:wrap;gap:10px">'
-    +'<label class="rc-check"><input name="printHideWeight" type="checkbox" '+chk('printHideWeight')+'> Hide Print Weight</label>'
-    +'<label class="rc-check"><input name="printHideMc" type="checkbox" '+chk('printHideMc')+'> Hide Print MC</label>'
+    +'<label class="rc-check"><input name="printHideWeight" type="checkbox" '+chkAny(['printHideWeight','isHideWeightPrint'])+syncPair('isHideWeightPrint')+'> Hide Print Weight</label>'
+    +'<label class="rc-check"><input name="printHideMc" type="checkbox" '+chkAny(['printHideMc','isHideMcPrint'])+syncPair('isHideMcPrint')+'> Hide Print MC</label>'
     +'<label class="rc-check"><input name="printHideWastage" type="checkbox" '+chk('printHideWastage')+'> Hide Print Wastage</label>'
     +'<label class="rc-check"><input name="printHideOtherCharges" type="checkbox" '+chk('printHideOtherCharges')+'> Hide Print Other Charges</label>'
     +'<label class="rc-check"><input name="printHideVa" type="checkbox" '+chk('printHideVa')+'> Hide Print Value Added</label>'
-    +'</div></div>'
+    +'</div><div style="margin-top:8px;padding:7px 10px;border-radius:8px;border:1px dashed #b88728;background:#fffcf5;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><span style="font-size:11.5px;color:#5c4d35">These flags automatically hide fields per product when <b>Respect Product Print-Hide Flags</b> is ON in Tag &amp; Bill Format Designer.</span><button type="button" onclick="window.glOpenPrintFormatDesigner&&glOpenPrintFormatDesigner(\'tag\')" style="min-height:28px;padding:4px 10px;font-size:11.5px;font-weight:750">🎨 Open Print &amp; Label Format Designer →</button></div></div>'
     +'</div></details>';
   return '<section class="panel"><div class="rc-section-title"><div><h2>'+(x?'Edit product':'Product master')+'</h2><p class="muted">Product details, metal rates, stock and charge defaults carry into tags, Retail bills and quotations.</p></div><div style="display:flex;gap:6px;align-items:center"><span>'+allRows.length+' products</span><button type="button" onclick="go(\'Cost Structure\')">Cost Structure</button></div></div><form class="rc-grid rc-master-form" onsubmit="glSaveProduct(event)"><input type="hidden" name="id" value="'+esc(x?.id||'')+'"><label>Item type<select name="itemKind">'+glOption([['Product','Product'],['Service','Service']],x?.itemKind||'Product')+'</select></label><label>Product code / SKU<input name="productCode" maxlength="40" value="'+esc(x?.productCode||'')+'" placeholder="Optional unique code"></label><label>Product group *<select name="group" required onchange="glProductGroupChanged(this)"><option value="">Select group</option>'+groupNames.map(g=>'<option '+(g===selectedGroup?'selected':'')+'>'+esc(g)+'</option>').join('')+'</select></label><label>Sub-group / brand<input name="subGroup" value="'+esc(x?.subGroup||'')+'" placeholder="Optional sub-group"></label><label>Category<input name="category" value="'+esc(x?.category||'')+'" placeholder="Ring, chain, bangle"></label><label>Product name *<input name="name" required maxlength="100" value="'+esc(x?.name||'')+'"></label><label>Bill print name<input name="printName" value="'+esc(x?.printName||'')+'"></label><label>Tag print name<input name="tagPrintName" value="'+esc(x?.tagPrintName||'')+'" placeholder="Short label for tag"></label><label>Default qty<input name="defaultQty" type="number" min="1" step="1" value="'+(x?.defaultQty??1)+'"></label><label>Metal / ornament *<select name="metalType">'+glOption([['Gold','Gold'],['Silver','Silver'],['Diamond','Diamond'],['Platinum','Platinum'],['Alloy','Alloy'],['Stone','Stone'],['Gift Item','Gift Item'],['Other','Other']],x?.metalType||groups.find(g=>g.name===selectedGroup)?.metalType||'Gold')+'</select></label><label>Product type<select name="productType">'+glOption([['GRAM_BASED','Gram based'],['ITEM_BASED','Item based']],x?.productType||'GRAM_BASED')+'</select></label><label>Base unit<select name="unit">'+glOption([['piece','Piece'],['gram','Gram'],['pair','Pair'],['set','Set']],x?.unit||'piece')+'</select></label><label>Purity · %<input name="purity" type="number" min="1" max="100" step=".01" value="'+(x?.purity??92)+'"></label><label>Rate source<select name="rateType">'+glOption([['metal-default','Use metal rate'],['silver-board','Silver board rate'],['silver-pure','Silver pure rate'],['manual','Manual product rate']],x?.rateType||'metal-default')+'</select></label><label>Manual rate · ₹/g<input name="manualRate" type="number" min="0" step=".01" value="'+(x?.manualRate??'')+'"></label><label>Default weight · g<input name="defaultWeight" type="number" min="0" step=".001" value="'+(x?.defaultWeight??'')+'"></label><label>HSN / SAC<input name="hsn" value="'+esc(x?.hsn||groups.find(g=>g.name===selectedGroup)?.hsn||'')+'"></label><label>Product size<input name="size" value="'+esc(x?.size||groups.find(g=>g.name===selectedGroup)?.size||groups.find(g=>g.name===selectedGroup)?.productSize||'')+'"></label><label>HUID default<input name="huid" value="'+esc(x?.huid||'')+'"></label><label>Default counter<input name="defaultCounter" value="'+esc(x?.defaultCounter||'')+'" placeholder="e.g. Gold Counter 1"></label><label>Default tray<input name="defaultTray" value="'+esc(x?.defaultTray||'')+'" placeholder="e.g. Tray A1"></label><label>Tag prefix / series<input name="tagPrefix" value="'+esc(x?.tagPrefix||'')+'"></label><label>Next tag number<input name="tagNextNumber" type="number" min="0" step="1" value="'+(x?.tagNextNumber??'')+'"></label><label>Status<select name="status">'+glOption([['Active','Active'],['Disabled','Disabled']],x?.status||'Active')+'</select></label><label>Wastage minimum<input name="minWastage" type="number" min="0" step=".01" value="'+(x?.minWastage??x?.wastage??0)+'"></label><label>Wastage maximum<input name="maxWastage" type="number" min="0" step=".01" value="'+(x?.maxWastage??x?.wastage??0)+'"></label><label>Wastage type<select name="wastageMode">'+glOption([['percent','Percentage (%)'],['grams','Weight (g)']],x?.wastageMode||'percent')+'</select></label><label>Default wastage<input name="wastage" type="number" min="0" step=".001" value="'+(x?.wastage||0)+'"></label><label>Making charge type<select name="makingMode">'+glOption([['fixed','Fixed amount'],['piece','Per piece'],['gram','Per gram'],['percent','Percentage'],['percent-gram','Percentage per gram']],x?.makingMode||'piece')+'</select></label><label>Making charge value<input name="makingRate" type="number" min="0" step=".01" value="'+(x?.makingRate||0)+'"></label><label>Stone type<select name="stoneType">'+glOption([['none','None'],['diamond','Diamond'],['stone','Stone'],['other','Other']],x?.stoneType||'none')+'</select></label><label>Stone / diamond pieces<input name="stonePieces" type="number" min="0" step="1" value="'+(x?.stonePieces||0)+'"></label><label>Stone / diamond carats<input name="stoneCarat" type="number" min="0" step=".001" value="'+(x?.stoneCarat||0)+'"></label><label>Stone / certificate charge · ₹<input name="stoneCharge" type="number" min="0" step=".01" value="'+(x?.stoneCharge||0)+'"></label><label>Ornament purity / touch<input name="ornamentPurity" type="number" min="0" max="100" step=".01" value="'+(x?.ornamentPurity??'')+'"></label><label>Opening stock · pieces<input name="openingPieces" type="number" min="0" step="1" value="'+(x?.openingPieces||0)+'"></label><label>Opening gross · g<input name="openingGross" type="number" min="0" step=".001" value="'+(x?.openingGross||0)+'"></label><label>Opening net · g<input name="openingNet" type="number" min="0" step=".001" value="'+(x?.openingNet||0)+'"></label>'+glRenderReqDropdowns('data-gl-required',x,'Old jewellery required fields')+advSettings+'<label class="rc-check"><input name="huidMandatory" type="checkbox" '+(x?.huidMandatory?'checked':'')+'> HUID mandatory</label><label class="rc-check"><input name="isEcommerce" type="checkbox" '+(x?.isEcommerce?'checked':'')+'> Available for e-commerce</label><label class="rc-wide">Description / remarks<input name="description" value="'+esc(x?.description||'')+'"></label><div class="rc-actions rc-wide"><button class="primary">'+(x?'Update product':'Save product')+'</button><button type="button" onclick="rcProductEdit=\'\';render()">Clear</button></div></form></section>'
     +'<section class="panel"><div class="rc-section-title" style="flex-wrap:wrap;gap:8px"><h2>Product list · '+rows.length+(rows.length!==allRows.length?' of '+allRows.length:'')+'</h2><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" onclick="glExportProductsCsv()">Export CSV</button></div></div>'
@@ -500,9 +580,41 @@ window.rcProductsView=function(){
   if(glViewKind==='Model'&&glViewId)return '<div class="gl-product-page">'+glProductTabs()+glModelDetailView()+'</div>';
   return '<div class="gl-product-page">'+glProductTabs()+(glProductStep==='Group'?glGroupPage():glProductStep==='Model'?glModelPage():glProductPage())+'</div>';
 };
-window.glSaveProduct=async function(e){e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f)),name=String(d.name||'').trim(),group=String(d.group||'').trim(),purity=n(d.purity),old=glProductRows().find(p=>p.id===d.id);if(!group||!name)return say('Select a product group and enter the product name.');if(purity<1||purity>100)return say('Enter product purity from 1 to 100%.');if(d.productCode&&glProductRows().some(p=>p.id!==d.id&&String(p.productCode||'').toLowerCase()===d.productCode.trim().toLowerCase()))return say('That product code is already in use.');if(d.id&&!(await glModalConfirm('Save changes to this product?')))return;const required=key=>[...f.querySelectorAll('[data-gl-required="'+key+'"]:checked')].map(el=>el.value),bool=k=>!!f.elements[k]?.checked,now=new Date().toISOString(),p={...(old||{}),id:d.id||crypto.randomUUID(),kind:'retail-product',accountType:'customer',itemKind:d.itemKind||'Product',productCode:String(d.productCode||'').trim(),group,subGroup:String(d.subGroup||'').trim(),category:String(d.category||'').trim(),name,printName:String(d.printName||'').trim(),tagPrintName:String(d.tagPrintName||'').trim(),defaultQty:Math.max(1,n(d.defaultQty)||1),metalType:d.metalType||'Gold',productType:d.productType||'GRAM_BASED',unit:d.unit||'piece',purity,rateType:d.rateType||'metal-default',manualRate:n(d.manualRate),defaultWeight:n(d.defaultWeight),hsn:String(d.hsn||'').trim(),size:String(d.size||'').trim(),huid:String(d.huid||'').trim(),defaultCounter:String(d.defaultCounter||'').trim(),defaultTray:String(d.defaultTray||'').trim(),tagPrefix:String(d.tagPrefix||'').trim(),tagNextNumber:n(d.tagNextNumber),status:d.status||'Active',minWastage:n(d.minWastage),maxWastage:n(d.maxWastage),wastage:n(d.wastage),wastageMode:d.wastageMode==='grams'?'grams':'percent',makingRate:n(d.makingRate),makingMode:d.makingMode||'piece',stoneType:d.stoneType||'none',stonePieces:n(d.stonePieces),stoneCarat:n(d.stoneCarat),stoneCharge:n(d.stoneCharge),ornamentPurity:n(d.ornamentPurity),openingPieces:n(d.openingPieces),openingGross:n(d.openingGross),openingNet:n(d.openingNet),salesRequiredFields:required('salesRequiredFields'),purchaseRequiredFields:required('purchaseRequiredFields'),oldJewelRequiredFields:required('oldJewelRequiredFields'),huidMandatory:bool('huidMandatory'),isEcommerce:bool('isEcommerce'),isSpecial:bool('isSpecial'),stockReflectDashboard:bool('stockReflectDashboard'),isRateDisplaySaleBill:bool('isRateDisplaySaleBill'),isNonTagItem:bool('isNonTagItem'),isAllowPartialSales:bool('isAllowPartialSales'),isPartialSaleProduct:bool('isPartialSaleProduct'),isAllowZeroValue:bool('isAllowZeroValue'),isRepairProduct:bool('isRepairProduct'),isHideWeightPrint:bool('isHideWeightPrint'),isHideMcPrint:bool('isHideMcPrint'),isDiamondPcsCalc:bool('isDiamondPcsCalc'),trackInventory:bool('trackInventory'),salesMaxLessType:d.salesMaxLessType||'percent',salesMaxLess:n(d.salesMaxLess),purchaseMaxLessType:d.purchaseMaxLessType||'percent',purchaseMaxLess:n(d.purchaseMaxLess),oldMinLessType:d.oldMinLessType||'percent',oldMinLess:n(d.oldMinLess),oldMaxLessType:d.oldMaxLessType||'percent',oldMaxLess:n(d.oldMaxLess),closingValuation:d.closingValuation||'FIFO',mcSaleRate:n(d.mcSaleRate),mcPurchaseRate:n(d.mcPurchaseRate),minRate:n(d.minRate),minTouch:n(d.minTouch),minMcAmount:n(d.minMcAmount),minMcRate:n(d.minMcRate),rateAddAmount:n(d.rateAddAmount),rateAddPercent:n(d.rateAddPercent),section:String(d.section||'').trim(),gstRate:n(d.gstRate??3),reference:String(d.reference||'').trim(),occasion:String(d.occasion||'').trim(),metalColor:String(d.metalColor||'').trim(),design:String(d.design||'').trim(),gender:String(d.gender||'').trim(),salesHideWeight:bool('salesHideWeight'),salesHideMc:bool('salesHideMc'),salesHideWastage:bool('salesHideWastage'),salesHideOtherCharges:bool('salesHideOtherCharges'),salesHideVa:bool('salesHideVa'),printHideWeight:bool('printHideWeight'),printHideMc:bool('printHideMc'),printHideWastage:bool('printHideWastage'),printHideOtherCharges:bool('printHideOtherCharges'),printHideVa:bool('printHideVa'),description:String(d.description||'').trim(),createdAt:old?.createdAt||now,updatedAt:now};p.activityHistory=[glBuildActivityEntry(old,p,'product',name,[['name','Product Name'],['group','Group'],['metalType','Metal'],['purity','Purity %'],['wastage','Wastage'],['makingRate','Making Rate'],['openingNet','Opening Net g'],['status','Status']]),...(Array.isArray(old?.activityHistory)?old.activityHistory.slice(0,49):[])];rcProductEdit='';glSaveDoc('retail-product',p,'Retail product')};
+window.glSaveProduct=async function(e){
+  e.preventDefault();
+  const f=e.target,d=Object.fromEntries(new FormData(f)),name=String(d.name||'').trim(),group=String(d.group||'').trim(),purity=n(d.purity),allProds=glProductRows(),old=allProds.find(p=>p.id===d.id);
+  if(!group||!name)return say('Select a product group and enter the product name.');
+  if(purity<1||purity>100)return say('Enter product purity from 1 to 100%.');
+  if(allProds.some(p=>p.id!==d.id&&String(p.name||'').trim().toLowerCase()===name.toLowerCase()))return say('A product with this name already exists.');
+  if(d.productCode&&allProds.some(p=>p.id!==d.id&&String(p.productCode||'').trim().toLowerCase()===d.productCode.trim().toLowerCase()))return say('That product code is already in use.');
+  if(d.id&&!(await glModalConfirm('Save changes to this product?')))return;
+  const required=key=>[...f.querySelectorAll('[data-gl-required="'+key+'"]:checked')].map(el=>el.value),bool=k=>!!f.elements[k]?.checked,pickSync=(a,b)=>{const va=bool(a),vb=bool(b);if(va===vb)return va;const was=!!(old?.[a]??old?.[b]);return va!==was?va:vb;},allowPartial=pickSync('isAllowPartialSales','isPartialSaleProduct'),hideWtPrint=pickSync('isHideWeightPrint','printHideWeight'),hideMcPrint=pickSync('isHideMcPrint','printHideMc'),now=new Date().toISOString();
+  const p={...(old||{}),id:d.id||crypto.randomUUID(),kind:'retail-product',accountType:'customer',itemKind:d.itemKind||'Product',productCode:String(d.productCode||'').trim(),group,subGroup:String(d.subGroup||'').trim(),category:String(d.category||'').trim(),name,printName:String(d.printName||'').trim(),tagPrintName:String(d.tagPrintName||'').trim(),defaultQty:Math.max(1,n(d.defaultQty)||1),metalType:d.metalType||'Gold',productType:d.productType||'GRAM_BASED',unit:d.unit||'piece',purity,rateType:d.rateType||'metal-default',manualRate:n(d.manualRate),defaultWeight:n(d.defaultWeight),hsn:String(d.hsn||'').trim(),size:String(d.size||'').trim(),huid:String(d.huid||'').trim(),defaultCounter:String(d.defaultCounter||'').trim(),defaultTray:String(d.defaultTray||'').trim(),tagPrefix:String(d.tagPrefix||'').trim(),tagNextNumber:n(d.tagNextNumber),status:d.status||'Active',minWastage:n(d.minWastage),maxWastage:n(d.maxWastage),wastage:n(d.wastage),wastageMode:d.wastageMode==='grams'?'grams':'percent',makingRate:n(d.makingRate),makingMode:d.makingMode||'piece',stoneType:d.stoneType||'none',stonePieces:n(d.stonePieces),stoneCarat:n(d.stoneCarat),stoneCharge:n(d.stoneCharge),ornamentPurity:n(d.ornamentPurity),openingPieces:n(d.openingPieces),openingGross:n(d.openingGross),openingNet:n(d.openingNet),salesRequiredFields:required('salesRequiredFields'),purchaseRequiredFields:required('purchaseRequiredFields'),oldJewelRequiredFields:required('oldJewelRequiredFields'),huidMandatory:bool('huidMandatory'),isEcommerce:bool('isEcommerce'),isSpecial:bool('isSpecial'),stockReflectDashboard:bool('stockReflectDashboard'),isRateDisplaySaleBill:bool('isRateDisplaySaleBill'),isNonTagItem:bool('isNonTagItem'),isAllowPartialSales:allowPartial,isPartialSaleProduct:allowPartial,isAllowZeroValue:bool('isAllowZeroValue'),isRepairProduct:bool('isRepairProduct'),isHideWeightPrint:hideWtPrint,isHideMcPrint:hideMcPrint,isDiamondPcsCalc:bool('isDiamondPcsCalc'),trackInventory:bool('trackInventory'),salesMaxLessType:d.salesMaxLessType||'percent',salesMaxLess:n(d.salesMaxLess),purchaseMaxLessType:d.purchaseMaxLessType||'percent',purchaseMaxLess:n(d.purchaseMaxLess),oldMinLessType:d.oldMinLessType||'percent',oldMinLess:n(d.oldMinLess),oldMaxLessType:d.oldMaxLessType||'percent',oldMaxLess:n(d.oldMaxLess),closingValuation:d.closingValuation||'FIFO',mcSaleRate:n(d.mcSaleRate),mcPurchaseRate:n(d.mcPurchaseRate),minRate:n(d.minRate),minTouch:n(d.minTouch),minMcAmount:n(d.minMcAmount),minMcRate:n(d.minMcRate),rateAddAmount:n(d.rateAddAmount),rateAddPercent:n(d.rateAddPercent),section:String(d.section||'').trim(),gstRate:n(d.gstRate??3),reference:String(d.reference||'').trim(),occasion:String(d.occasion||'').trim(),metalColor:String(d.metalColor||'').trim(),design:String(d.design||'').trim(),gender:String(d.gender||'').trim(),salesHideWeight:bool('salesHideWeight'),salesHideMc:bool('salesHideMc'),salesHideWastage:bool('salesHideWastage'),salesHideOtherCharges:bool('salesHideOtherCharges'),salesHideVa:bool('salesHideVa'),printHideWeight:hideWtPrint,printHideMc:hideMcPrint,printHideWastage:bool('printHideWastage'),printHideOtherCharges:bool('printHideOtherCharges'),printHideVa:bool('printHideVa'),description:String(d.description||'').trim(),createdAt:old?.createdAt||now,updatedAt:now};
+  p.activityHistory=[glBuildActivityEntry(old,p,'product',name,[
+    ['name','Product Name'],['group','Group'],['metalType','Metal'],['purity','Purity %'],
+    ['wastage','Wastage'],['makingRate','Making Rate'],['openingNet','Opening Net g'],
+    ['huidMandatory','HUID Mandatory'],['isAllowZeroValue','Allow Zero Value'],['isRepairProduct','Repair Product'],
+    ['isRateDisplaySaleBill','Rate Display Bill'],['isHideWeightPrint','Hide Weight Print'],['isHideMcPrint','Hide MC Print'],
+    ['printHideWastage','Hide Wastage Print'],['printHideOtherCharges','Hide Other Print'],['printHideVa','Hide VA Print'],
+    ['salesHideWeight','Sales Hide Weight'],['salesHideMc','Sales Hide MC'],
+    ['stockReflectDashboard','Dashboard Stock'],['trackInventory','Track Inventory'],
+    ['minRate','Min Rate'],['rateAddAmount','Rate Add Amt'],['rateAddPercent','Rate Add %'],['gstRate','GST %'],['status','Status']
+  ]),...(Array.isArray(old?.activityHistory)?old.activityHistory.slice(0,49):[])];
+  if(old&&old.name!==name){
+    const oldLow=String(old.name||'').trim().toLowerCase();
+    (db.retailDocuments||[]).forEach(doc=>{
+      if(!doc)return;
+      if(doc.kind==='retail-model'&&(doc.productId===p.id||String(doc.productName||'').trim().toLowerCase()===oldLow)){doc.productName=name;doc.updatedAt=now;}
+      if(doc.kind==='retail-tagging'&&(doc.productId===p.id||String(doc.product||'').trim().toLowerCase()===oldLow)){doc.product=name;doc.updatedAt=now;}
+      if(doc.kind==='retail-cost-structure'&&(doc.productId===p.id||String(doc.product||'').trim().toLowerCase()===oldLow||String(doc.productName||'').trim().toLowerCase()===oldLow)){doc.product=name;doc.productName=name;doc.updatedAt=now;}
+    });
+  }
+  rcProductEdit='';glSaveDoc('retail-product',p,'Retail product');
+};
 function glModelPage(){
   const allRows=glModelRows(),x=allRows.find(m=>m.id===glModelEdit),products=glProductRows(),groups=[...new Set([...glGroupRows().map(g=>g.name),...products.map(p=>p.group)].filter(Boolean))];
+  const selModelGrp=String(x?.group||'').trim();
+  const modelProducts=selModelGrp?products.filter(p=>String(p.group||'').trim().toLowerCase()===selModelGrp.toLowerCase()||p.id===x?.productId):products;
   const q=glProdFilter.modelSearch.trim().toLowerCase();
   const rows=allRows.filter(m=>{
     if(q&&![m.name,m.printName,m.code,m.group,m.productName].join(' ').toLowerCase().includes(q))return false;
@@ -511,34 +623,113 @@ function glModelPage(){
     if(!glProdFilter.modelShowDisabled&&(m.status||'Active')==='Disabled')return false;
     return true;
   });
-  return '<section class="panel"><div class="rc-section-title"><div><h2>'+(x?'Edit model':'Create model')+'</h2><p class="muted">Models connect to a Product and carry standard print, purity, wastage, making charge and tag defaults.</p></div><span>'+allRows.length+' models</span></div><form class="rc-grid rc-master-form" onsubmit="glSaveModel(event)"><input type="hidden" name="id" value="'+esc(x?.id||'')+'"><label>Product group *<select name="group" required><option value="">Select group</option>'+groups.map(g=>'<option '+(g===(x?.group||'')?'selected':'')+'>'+esc(g)+'</option>').join('')+'</select></label><label>Product *<select name="productId" required onchange="glModelProductChanged(this)"><option value="">Select product</option>'+products.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===x?.productId?'selected':'')+'>'+esc(p.name)+' · '+esc(p.metalType||'Gold')+'</option>').join('')+'</select></label><label>Model name *<input name="name" required maxlength="100" value="'+esc(x?.name||'')+'"></label><label>Model print name<input name="printName" value="'+esc(x?.printName||'')+'"></label><label>Model code<input name="code" maxlength="30" value="'+esc(x?.code||'')+'"></label><label>Metal<select name="metalType">'+glOption([['Gold','Gold'],['Silver','Silver'],['Diamond','Diamond'],['Platinum','Platinum'],['Alloy','Alloy'],['Stone','Stone'],['Gift Item','Gift Item'],['Other','Other']],x?.metalType||'Gold')+'</select></label><label>Ornament purity · %<input name="purity" type="number" min="1" max="100" step=".01" value="'+(x?.purity??92)+'"></label><label>Default weight · g<input name="defaultWeight" type="number" min="0" step=".001" value="'+(x?.defaultWeight??'')+'"></label><label>Minimum wastage<input name="minWastage" type="number" min="0" step=".01" value="'+(x?.minWastage??0)+'"></label><label>Minimum wastage type<select name="minWastageType">'+glOption([['percent','Percentage (%)'],['grams','Weight (g)']],x?.minWastageType||'percent')+'</select></label><label>Maximum wastage<input name="maxWastage" type="number" min="0" step=".01" value="'+(x?.maxWastage??0)+'"></label><label>Maximum wastage type<select name="maxWastageType">'+glOption([['percent','Percentage (%)'],['grams','Weight (g)']],x?.maxWastageType||'percent')+'</select></label><label>Default MC type<select name="makingMode">'+glOption([['piece','Per piece'],['gram','Per gram'],['fixed','Fixed amount'],['percent','Percentage']],x?.makingMode||'piece')+'</select></label><label>Default MC value<input name="makingRate" type="number" min="0" step=".01" value="'+(x?.makingRate??0)+'"></label><label>Tag prefix<input name="tagPrefix" value="'+esc(x?.tagPrefix||'')+'"></label><label>Tag next number<input name="tagNextNumber" type="number" min="0" step="1" value="'+(x?.tagNextNumber??'')+'"></label><label>Status<select name="status">'+glOption([['Active','Active'],['Disabled','Disabled']],x?.status||'Active')+'</select></label><label class="rc-check"><input name="isShownInPrint" type="checkbox" '+(x?.isShownInPrint!==false?'checked':'')+'> Show model in print</label><label class="rc-wide">Remarks<input name="remarks" value="'+esc(x?.remarks||'')+'" placeholder="Optional model notes"></label>'+glRenderReqDropdowns('data-gl-model-required',x,'Old jewellery required fields')+'<div class="rc-actions rc-wide"><button class="primary">'+(x?'Update model':'Save model')+'</button><button type="button" onclick="glModelEdit=\'\';render()">Clear</button></div></form></section>'
+  return '<section class="panel"><div class="rc-section-title"><div><h2>'+(x?'Edit model':'Create model')+'</h2><p class="muted">Models connect to a Product and carry standard print, purity, wastage, making charge and tag defaults.</p></div><span>'+allRows.length+' models</span></div><form class="rc-grid rc-master-form" onsubmit="glSaveModel(event)"><input type="hidden" name="id" value="'+esc(x?.id||'')+'"><label>Product group *<select name="group" required onchange="glModelGroupChanged(this)"><option value="">Select group</option>'+groups.map(g=>'<option '+(g===(x?.group||'')?'selected':'')+'>'+esc(g)+'</option>').join('')+'</select></label><label>Product *<select name="productId" required onchange="glModelProductChanged(this)"><option value="">Select product</option>'+modelProducts.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===x?.productId?'selected':'')+'>'+esc(p.name)+' · '+esc(p.metalType||'Gold')+'</option>').join('')+'</select></label><label>Model name *<input name="name" required maxlength="100" value="'+esc(x?.name||'')+'"></label><label>Model print name<input name="printName" value="'+esc(x?.printName||'')+'"></label><label>Model code<input name="code" maxlength="30" value="'+esc(x?.code||'')+'"></label><label>Metal<select name="metalType">'+glOption([['Gold','Gold'],['Silver','Silver'],['Diamond','Diamond'],['Platinum','Platinum'],['Alloy','Alloy'],['Stone','Stone'],['Gift Item','Gift Item'],['Other','Other']],x?.metalType||'Gold')+'</select></label><label>Ornament purity · %<input name="purity" type="number" min="1" max="100" step=".01" value="'+(x?.purity??92)+'"></label><label>Default weight · g<input name="defaultWeight" type="number" min="0" step=".001" value="'+(x?.defaultWeight??'')+'"></label><label>Minimum wastage<input name="minWastage" type="number" min="0" step=".01" value="'+(x?.minWastage??0)+'"></label><label>Minimum wastage type<select name="minWastageType">'+glOption([['percent','Percentage (%)'],['grams','Weight (g)']],x?.minWastageType||'percent')+'</select></label><label>Maximum wastage<input name="maxWastage" type="number" min="0" step=".01" value="'+(x?.maxWastage??0)+'"></label><label>Maximum wastage type<select name="maxWastageType">'+glOption([['percent','Percentage (%)'],['grams','Weight (g)']],x?.maxWastageType||'percent')+'</select></label><label>Default MC type<select name="makingMode">'+glOption([['piece','Per piece'],['gram','Per gram'],['fixed','Fixed amount'],['percent','Percentage']],x?.makingMode||'piece')+'</select></label><label>Default MC value<input name="makingRate" type="number" min="0" step=".01" value="'+(x?.makingRate??0)+'"></label><label>Tag prefix<input name="tagPrefix" value="'+esc(x?.tagPrefix||'')+'"></label><label>Tag next number<input name="tagNextNumber" type="number" min="0" step="1" value="'+(x?.tagNextNumber??'')+'"></label><label>Status<select name="status">'+glOption([['Active','Active'],['Disabled','Disabled']],x?.status||'Active')+'</select></label><label class="rc-check"><input name="isShownInPrint" type="checkbox" '+(x?.isShownInPrint!==false?'checked':'')+'> Show model in print</label><label class="rc-wide">Remarks<input name="remarks" value="'+esc(x?.remarks||'')+'" placeholder="Optional model notes"></label>'+glRenderReqDropdowns('data-gl-model-required',x,'Old jewellery required fields')+'<div class="rc-actions rc-wide"><button class="primary">'+(x?'Update model':'Save model')+'</button><button type="button" onclick="glModelEdit=\'\';render()">Clear</button></div></form></section>'
     +'<section class="panel"><div class="rc-section-title" style="flex-wrap:wrap;gap:8px"><h2>Model list · '+rows.length+(rows.length!==allRows.length?' of '+allRows.length:'')+'</h2><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" onclick="glExportModelsCsv()">Export CSV</button></div></div>'
     +'<div class="filters" style="margin-bottom:10px"><div class="field"><label>Search</label><input type="search" placeholder="Model, code, product..." value="'+esc(glProdFilter.modelSearch)+'" oninput="glProdFilter.modelSearch=this.value;render()"></div><div class="field"><label>Group</label><select onchange="glProdFilter.modelGroup=this.value;render()"><option value="">All Groups</option>'+groups.map(g=>'<option '+(g===glProdFilter.modelGroup?'selected':'')+'>'+esc(g)+'</option>').join('')+'</select></div><div class="field"><label>Status</label><select onchange="glProdFilter.modelStatus=this.value;render()">'+glOption([['','All Status'],['Active','Active'],['Disabled','Disabled']],glProdFilter.modelStatus)+'</select></div><label style="display:inline-flex;align-items:center;gap:5px;font-size:12px"><input type="checkbox" '+(glProdFilter.modelShowDisabled?'checked':'')+' onchange="glProdFilter.modelShowDisabled=this.checked;render()"> Show Disabled</label><button type="button" onclick="glProdFilter.modelSearch=glProdFilter.modelGroup=glProdFilter.modelStatus=\'\';glProdFilter.modelShowDisabled=false;render()">Reset</button></div>'
     +(rows.length?table(['Group','Product','Model','Print Name','Code','Metal','Purity','Wastage','MC','Tag next','Status','Actions'],rows.map(m=>[esc(m.group||'—'),esc(products.find(p=>p.id===m.productId)?.name||m.productName||'—'),'<b>'+esc(m.name)+'</b>',esc(m.printName||'—'),esc(m.code||'—'),esc(m.metalType||'Gold'),n(m.purity)+'%',n(m.minWastage)+'–'+n(m.maxWastage)+(m.maxWastageType==='grams'?' g':'%'),n(m.makingRate)?rateMoney(m.makingRate):'—',esc(m.tagNextNumber||m.tagPrefix||'—'),esc(m.status||'Active'),'<span style="white-space:nowrap"><button type="button" class="primary" onclick="glViewModel(\''+esc(m.id)+'\')">View</button> <button type="button" onclick="glEditModel(\''+esc(m.id)+'\')">Edit</button> <button type="button" class="rb-delete-btn" onclick="glDeleteMasterDoc(\'retail-model\',\''+esc(m.id)+'\',\'Model\')">×</button></span>'])):'<p class="muted">Create a Product first, then add its models here.</p>')+'</section>';
 }
+window.glModelGroupChanged=function(sel){
+  const f=sel?.form;if(!f||!f.elements.productId)return;
+  const gLow=String(sel.value||'').trim().toLowerCase(),pSel=f.elements.productId,curVal=pSel.value;
+  const all=glProductRows(),list=gLow?all.filter(p=>String(p.group||'').trim().toLowerCase()===gLow):all;
+  const optsList=list.length?list:all;
+  pSel.innerHTML='<option value="">Select product</option>'+optsList.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+esc(p.metalType||'Gold')+'</option>').join('');
+  if(curVal&&optsList.some(p=>p.id===curVal))pSel.value=curVal;
+  else pSel.value='';
+};
 window.glModelProductChanged=function(s){const p=glProductRows().find(x=>x.id===s.value),f=s.form;if(!p)return;f.elements.group.value=p.group||'';f.elements.metalType.value=p.metalType||'Gold';f.elements.purity.value=p.purity||92;f.elements.minWastage.value=p.minWastage??p.wastage??0;f.elements.maxWastage.value=p.maxWastage??p.wastage??0;f.elements.minWastageType.value=p.wastageMode||'percent';f.elements.maxWastageType.value=p.wastageMode||'percent';if(f.elements.makingMode)f.elements.makingMode.value=p.makingMode||'piece';if(f.elements.makingRate)f.elements.makingRate.value=p.makingRate??0;f.elements.tagPrefix.value=p.tagPrefix||'';f.elements.tagNextNumber.value=p.tagNextNumber||''};
-window.glEditModel=id=>{glModelEdit=id;glProductStep='Model';render()};
-window.glSaveModel=async function(e){e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f)),name=String(d.name||'').trim(),p=glProductRows().find(x=>x.id===d.productId),old=glModelRows().find(x=>x.id===d.id);if(!p||!name)return say('Select a Product and enter a Model name.');const code=String(d.code||'').trim();if(code&&glModelRows().some(x=>x.id!==d.id&&String(x.code||'').toLowerCase()===code.toLowerCase()))return say('That model code is already in use.');if(d.id&&!(await glModalConfirm('Save changes to this model?')))return;const picked=key=>[...f.querySelectorAll('[data-gl-model-required="'+key+'"]:checked')].map(el=>el.value),now=new Date().toISOString(),row={...(old||{}),id:d.id||crypto.randomUUID(),kind:'retail-model',accountType:'customer',group:String(d.group||p.group||'').trim(),productId:p.id,productName:p.name,name,printName:String(d.printName||'').trim(),code,metalType:d.metalType||p.metalType||'Gold',purity:n(d.purity),defaultWeight:n(d.defaultWeight),minWastage:n(d.minWastage),minWastageType:d.minWastageType||'percent',maxWastage:n(d.maxWastage),maxWastageType:d.maxWastageType||'percent',makingMode:d.makingMode||'piece',makingRate:n(d.makingRate),tagPrefix:String(d.tagPrefix||'').trim(),tagNextNumber:n(d.tagNextNumber),isShownInPrint:!!f.elements.isShownInPrint?.checked,status:d.status||'Active',remarks:String(d.remarks||'').trim(),salesRequiredFields:picked('salesRequiredFields'),purchaseRequiredFields:picked('purchaseRequiredFields'),oldJewelRequiredFields:picked('oldJewelRequiredFields'),createdAt:old?.createdAt||now,updatedAt:now};row.activityHistory=[glBuildActivityEntry(old,row,'model',name,[['name','Model Name'],['productName','Product'],['metalType','Metal'],['purity','Purity %'],['makingRate','Making Rate'],['status','Status']]),...(Array.isArray(old?.activityHistory)?old.activityHistory.slice(0,49):[])];glModelEdit='';glSaveDoc('retail-model',row,'Retail model')};
+window.glEditModel=id=>{glModelEdit=id;glProductStep='Model';sessionStorage.setItem('gl-product-step','Model');glViewKind='';glViewId='';render();window.scrollTo?.({top:0,behavior:'smooth'})};
+window.glSaveModel=async function(e){
+  e.preventDefault();
+  const f=e.target,d=Object.fromEntries(new FormData(f)),name=String(d.name||'').trim(),p=glProductRows().find(x=>x.id===d.productId),allModels=glModelRows(),old=allModels.find(x=>x.id===d.id);
+  if(!p||!name)return say('Select a Product and enter a Model name.');
+  if(allModels.some(x=>x.id!==d.id&&x.productId===p.id&&String(x.name||'').trim().toLowerCase()===name.toLowerCase()))return say('That model already exists for this product.');
+  const code=String(d.code||'').trim();
+  if(code&&allModels.some(x=>x.id!==d.id&&String(x.code||'').trim().toLowerCase()===code.toLowerCase()))return say('That model code is already in use.');
+  if(d.id&&!(await glModalConfirm('Save changes to this model?')))return;
+  const picked=key=>[...f.querySelectorAll('[data-gl-model-required="'+key+'"]:checked')].map(el=>el.value),now=new Date().toISOString(),row={...(old||{}),id:d.id||crypto.randomUUID(),kind:'retail-model',accountType:'customer',group:String(d.group||p.group||'').trim(),productId:p.id,productName:p.name,name,printName:String(d.printName||'').trim(),code,metalType:d.metalType||p.metalType||'Gold',purity:n(d.purity),defaultWeight:n(d.defaultWeight),minWastage:n(d.minWastage),minWastageType:d.minWastageType||'percent',maxWastage:n(d.maxWastage),maxWastageType:d.maxWastageType||'percent',makingMode:d.makingMode||'piece',makingRate:n(d.makingRate),tagPrefix:String(d.tagPrefix||'').trim(),tagNextNumber:n(d.tagNextNumber),isShownInPrint:!!f.elements.isShownInPrint?.checked,status:d.status||'Active',remarks:String(d.remarks||'').trim(),salesRequiredFields:picked('salesRequiredFields'),purchaseRequiredFields:picked('purchaseRequiredFields'),oldJewelRequiredFields:picked('oldJewelRequiredFields'),createdAt:old?.createdAt||now,updatedAt:now};
+  row.activityHistory=[glBuildActivityEntry(old,row,'model',name,[['name','Model Name'],['productName','Product'],['metalType','Metal'],['purity','Purity %'],['makingRate','Making Rate'],['isShownInPrint','Show in Print'],['status','Status']]),...(Array.isArray(old?.activityHistory)?old.activityHistory.slice(0,49):[])];
+  if(old&&old.name!==name){
+    const oldLow=String(old.name||'').trim().toLowerCase();
+    (db.retailDocuments||[]).forEach(doc=>{
+      if(doc&&doc.kind==='retail-tagging'&&(doc.modelId===row.id||((!doc.productId||doc.productId===p.id)&&String(doc.model||'').trim().toLowerCase()===oldLow))){doc.model=name;doc.updatedAt=now;}
+    });
+  }
+  glModelEdit='';glSaveDoc('retail-model',row,'Retail model');
+};
 // Remember each product category in Retail tagging; product metal controls the
 // matching manual Retail rate (silver board/pure or purity-based gold).
 function glRateForProduct(product,purity){
+  let base=0;
   if(typeof window.rcRateForMetal==='function'){
     const m=product?.metalType||(String(product?.name||'').toLowerCase().includes('silver')?'Silver':'Gold');
-    return window.rcRateForMetal(m,purity||product?.purity,product?.rateType,product?.manualRate);
+    base=n(window.rcRateForMetal(m,purity||product?.purity,product?.rateType,product?.manualRate));
+  }else if(!product){
+    base=n(v2RateForPurity(purity));
+  }else if(product.rateType==='manual'&&n(product.manualRate)>0){
+    base=n(product.manualRate);
+  }else if(String(product.metalType||'').toLowerCase()==='silver'){
+    base=product.rateType==='silver-pure'?n(db.rates.silver):n(db.rates.silverBoard)||n(db.rates.silver);
+  }else{
+    base=n(v2RateForPurity(purity||product.purity||92));
   }
-  if(!product)return v2RateForPurity(purity);
-  if(product.rateType==='manual'&&n(product.manualRate)>0)return n(product.manualRate);
-  if(String(product.metalType||'').toLowerCase()==='silver')return product.rateType==='silver-pure'?n(db.rates.silver):n(db.rates.silverBoard)||n(db.rates.silver);
-  return v2RateForPurity(purity||product.purity||92);
+  if(product&&base>0){
+    const addPct=n(product.rateAddPercent),addAmt=n(product.rateAddAmount),minR=n(product.minRate);
+    if(addPct)base=base*(1+addPct/100);
+    if(addAmt)base=base+addAmt;
+    if(minR>0&&base<minR)base=minR;
+  }
+  return base;
 }
-function glFindProduct(name,id){return glProductRows().find(p=>id&&p.id===id)||glProductRows().find(p=>String(p.name).toLowerCase()===String(name||'').toLowerCase())}
+window.glRateForProduct=glRateForProduct;
+function glFindProduct(name,id){
+  if(name&&typeof name==='object'){id=id||name.productId;name=name.product||name.name;}
+  const list=glProductRows();
+  return list.find(p=>id&&p.id===id)||list.find(p=>String(p.name||'').trim().toLowerCase()===String(name||'').trim().toLowerCase())||null;
+}
+window.glFindProductRecord=glFindProduct;
+window.glGetProductPrintFlags=function(itemOrTag){
+  const item=itemOrTag||{};
+  const p=glFindProduct(item,item.productId);
+  const mName=String(item.model||'').trim().toLowerCase();
+  const m=mName?glModelRows().find(x=>(!p?.id||x.productId===p.id)&&String(x.name||'').trim().toLowerCase()===mName):null;
+  return {
+    product:p,
+    tagPrintName:String(p?.tagPrintName||'').trim(),
+    billPrintName:String(p?.printName||'').trim(),
+    hideWeight:!!(p?.printHideWeight||p?.isHideWeightPrint),
+    hideMc:!!(p?.printHideMc||p?.isHideMcPrint),
+    hideWastage:!!(p?.printHideWastage),
+    hideOtherCharges:!!(p?.printHideOtherCharges),
+    hideVa:!!(p?.printHideVa),
+    hideRate:p?(p.isRateDisplaySaleBill===false):false,
+    hideModel:m?(m.isShownInPrint===false):false
+  };
+};
+window.glApplyProductSalesHideFlags=function(row,product){
+  if(!row)return;
+  const p=typeof product==='string'?glFindProduct(product):product;
+  const setFlag=(selectors,hidden,titleText)=>{
+    selectors.forEach(sel=>{
+      row.querySelectorAll(sel).forEach(el=>{
+        el.classList.toggle('gl-prod-flag-hidden',!!hidden);
+        if(hidden)el.setAttribute('title',titleText);
+        else if(el.getAttribute('title')===titleText)el.removeAttribute('title');
+      });
+    });
+  };
+  setFlag(['.rb-gross-cell','.rb-less-cell','.rb-net-cell','.rc-q-cell-gross','.rc-q-cell-stone','.rc-q-cell-net','[data-rc="grossWeight"]','[data-rc="lessWeight"]','[data-rc="netWeight"]'],!!p?.salesHideWeight,'Hidden by Product Advanced Sales Hide Weight');
+  setFlag(['.rb-making-cell','.rb-making-rate-cell','.rc-q-cell-making','[data-rc="makingMode"]','[data-rc="makingRate"]'],!!p?.salesHideMc,'Hidden by Product Advanced Sales Hide MC');
+  setFlag(['.rb-wastage-cell','.rc-q-cell-wastage','[data-rc="wastageMode"]','[data-rc="wastage"]'],!!(p?.salesHideWastage||p?.salesHideVa),'Hidden by Product Advanced Sales Hide Wastage/VA');
+  setFlag(['[data-item="otherAmount"]','[data-item="stonePieces"]','[data-item="stoneWeight"]','[data-item="stoneRate"]','[data-item="certificateCharge"]'],!!p?.salesHideOtherCharges,'Hidden by Product Advanced Sales Hide Other Charges');
+};
 const glOldApplyProduct=window.rcApplyProduct;
-window.rcApplyProduct=function(select){glOldApplyProduct(select);const p=glFindProduct(select.value),row=select.closest('.rb-item');if(!p||!row)return;row.dataset.metalType=p.metalType||'Gold';const rate=row.querySelector('[data-item="rate"]');if(rate)rate.value=glRateForProduct(p,p.purity||row.querySelector('[data-item="purity"]')?.value).toFixed(2);for(const [k,v] of Object.entries({metalType:p.metalType||'Gold',rateType:p.rateType||'metal-default'})){let el=row.querySelector('[data-item="'+k+'"]');if(!el){row.insertAdjacentHTML('beforeend','<input type="hidden" data-item="'+k+'">');el=row.querySelector('[data-item="'+k+'"]')}el.value=v}rbMarkDirty(select.form);rbRecalc(select.form)};
+window.rcApplyProduct=function(select){glOldApplyProduct(select);const p=glFindProduct(select.value),row=select.closest('.rb-item');if(!row)return;window.glApplyProductSalesHideFlags?.(row,p);if(!p)return;row.dataset.metalType=p.metalType||'Gold';const rate=row.querySelector('[data-item="rate"]');if(rate)rate.value=glRateForProduct(p,p.purity||row.querySelector('[data-item="purity"]')?.value).toFixed(2);for(const [k,v] of Object.entries({metalType:p.metalType||'Gold',rateType:p.rateType||'metal-default'})){let el=row.querySelector('[data-item="'+k+'"]');if(!el){row.insertAdjacentHTML('beforeend','<input type="hidden" data-item="'+k+'">');el=row.querySelector('[data-item="'+k+'"]')}el.value=v}rbMarkDirty(select.form);rbRecalc(select.form)};
 const glOldQuoteItemRow=window.rcItemRow;
 window.rcItemRow=function(x={}){const html=glOldQuoteItemRow(x);return html.replace('<select data-rc="product" required','<select data-rc="product" required onchange="glQuoteProductChanged(this)"')};
-window.glQuoteProductChanged=function(select){const p=glFindProduct(select.value),row=select.closest('.rc-item');if(!p||!row)return;const values={purity:p.ornamentPurity||p.purity||92,wastage:p.wastage||0,wastageMode:p.wastageMode||'percent',makingRate:p.makingRate||0,makingMode:p.makingMode||'piece',rate:glRateForProduct(p,p.ornamentPurity||p.purity)};for(const [key,value] of Object.entries(values)){let el=row.querySelector('[data-rc="'+key+'"]');if(el)el.value=value}row.dataset.metalType=p.metalType||'Gold';row.closest('form').dataset.entryDirty='1';rcRecalc()};
+window.glQuoteProductChanged=function(select){const p=glFindProduct(select.value),row=select.closest('.rc-item,.rc-quote-row');if(!row)return;window.glApplyProductSalesHideFlags?.(row,p);if(!p)return;const values={purity:p.ornamentPurity||p.purity||92,wastage:p.wastage||0,wastageMode:p.wastageMode||'percent',makingRate:p.makingRate||0,makingMode:p.makingMode||'piece',rate:glRateForProduct(p,p.ornamentPurity||p.purity)};for(const [key,value] of Object.entries(values)){let el=row.querySelector('[data-rc="'+key+'"]');if(el)el.value=value}row.dataset.metalType=p.metalType||'Gold';row.closest('form').dataset.entryDirty='1';rcRecalc()};
 const glOldApplyTag=window.rcApplyTag;
-window.rcApplyTag=function(select){glOldApplyTag(select);const tag=glDocs('retail-tagging').find(t=>t.tagCode===select.value),row=select.closest('.rc-item'),p=glFindProduct(tag?.product,tag?.productId);if(!tag||!row)return;const rate=row.querySelector('[data-rc="rate"]');if(rate)rate.value=glRateForProduct(p,tag.purity).toFixed(2);row.dataset.metalType=tag.metalType||p?.metalType||'Gold';row.closest('form').dataset.entryDirty='1';rcRecalc()};
+window.rcApplyTag=function(select){glOldApplyTag(select);const tag=glDocs('retail-tagging').find(t=>t.tagCode===select.value),row=select.closest('.rc-item,.rc-quote-row'),p=glFindProduct(tag?.product,tag?.productId);if(!tag||!row)return;window.glApplyProductSalesHideFlags?.(row,p);const rate=row.querySelector('[data-rc="rate"]');if(rate)rate.value=glRateForProduct(p,tag.purity).toFixed(2);row.dataset.metalType=tag.metalType||p?.metalType||'Gold';row.closest('form').dataset.entryDirty='1';rcRecalc()};
 // Tag scanning & rbApplyTagData are handled centrally by retail-sales.js (with Sold-tag & HUID protection).
 // Retail sales bill now has native rb-tag-field-unified directly in rbBillView
 const glProductStyle=document.createElement('style');glProductStyle.textContent=`
@@ -562,6 +753,7 @@ button.gl-product-card .gl-ng-ico{display:none!important}
 .gl-check-list label.gl-tick-chip input[type="checkbox"]{margin:0!important}
 .gl-check-list label.gl-tick-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gl-span-two{grid-column:span 2}
+.gl-prod-flag-hidden{opacity:.32;filter:grayscale(.6);transition:opacity .15s}
 @media(max-width:760px){
   .gl-product-switch{gap:6px;margin-bottom:8px}
   .gl-product-card{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;text-align:center!important;gap:4px!important;min-height:58px;padding:7px 4px;border-radius:10px;overflow:hidden}

@@ -97,6 +97,10 @@ function pdfConfig(mode=pdfMode()){
     showMaking: true,
     showHuid: true,
     showStones: true,
+    showOtherCharges: true,
+    showVa: true,
+    showModel: false,
+    respectProductPrintFlags: true,
     showExchange: true,
     showBankQR: true,
     showTerms: true,
@@ -283,6 +287,10 @@ function pdfSettingsPanel(){
     +'<label class="pdf-checkbox"><input type="checkbox" name="showMaking" '+(c.showMaking?'checked':'')+'> Making Charges / Labour</label>'
     +'<label class="pdf-checkbox"><input type="checkbox" name="showHuid" '+(c.showHuid?'checked':'')+'> HUID / Tag Barcode</label>'
     +'<label class="pdf-checkbox"><input type="checkbox" name="showStones" '+(c.showStones?'checked':'')+'> Stone & Diamond Breakup</label>'
+    +'<label class="pdf-checkbox"><input type="checkbox" name="showOtherCharges" '+(c.showOtherCharges!==false?'checked':'')+'> Other Charges</label>'
+    +'<label class="pdf-checkbox"><input type="checkbox" name="showVa" '+(c.showVa!==false?'checked':'')+'> Value Added (VA)</label>'
+    +'<label class="pdf-checkbox"><input type="checkbox" name="showModel" '+(c.showModel?'checked':'')+'> Model / Design Name</label>'
+    +'<label class="pdf-checkbox"><input type="checkbox" name="respectProductPrintFlags" '+(c.respectProductPrintFlags!==false?'checked':'')+'> 🔒 Respect Product Print-Hide Flags</label>'
     +'<label class="pdf-checkbox"><input type="checkbox" name="showExchange" '+(c.showExchange?'checked':'')+'> Old Exchange Details</label>'
     +'<label class="pdf-checkbox"><input type="checkbox" name="showBankQR" '+(c.showBankQR?'checked':'')+'> Bank Details & UPI Payment QR</label>'
     +'<label class="pdf-checkbox"><input type="checkbox" name="showTerms" '+(c.showTerms?'checked':'')+'> Terms & Signature Blocks</label>'
@@ -440,6 +448,10 @@ function pdfReadSettingsForm(){
     showMaking: f.has('showMaking'),
     showHuid: f.has('showHuid'),
     showStones: f.has('showStones'),
+    showOtherCharges: f.has('showOtherCharges'),
+    showVa: f.has('showVa'),
+    showModel: f.has('showModel'),
+    respectProductPrintFlags: f.has('respectProductPrintFlags'),
     showExchange: f.has('showExchange'),
     showBankQR: f.has('showBankQR'),
     showTerms: f.has('showTerms'),
@@ -998,6 +1010,10 @@ window.glEnsurePrintFormatDesignerDraft = function (sampleTagArg = null, forceRe
       showRate: curPdf.showRate !== false,
       showHuid: curPdf.showHuid !== false,
       showStones: curPdf.showStones !== false,
+      showOtherCharges: curPdf.showOtherCharges !== false,
+      showVa: curPdf.showVa !== false,
+      showModel: !!curPdf.showModel,
+      respectProductPrintFlags: curPdf.respectProductPrintFlags !== false,
       showExchange: curPdf.showExchange !== false,
       showBankQR: curPdf.showBankQR !== false,
       showTerms: curPdf.showTerms !== false,
@@ -1324,6 +1340,8 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
         + '<button type="button" onclick="glTagDesignerEditField(\'' + fd.key + '\')" title="Edit ' + esc(fd.label) + '" style="border:1px solid var(--line,#d6cfc0);background:rgba(15,76,50,.08);color:#0f4c32;border-radius:5px;min-height:20px;height:20px;padding:0 5px;font-size:10px;font-weight:800;cursor:pointer;flex:0 0 auto">✎</button>'
         + '</div>').join('')
     + '</div>'
+    + '<label class="gl-td-chk" style="margin-top:6px;background:rgba(15,76,50,.06);border-color:#0f4c32;padding:4px 7px"><input type="checkbox" id="glTdRespectProdFlags" ' + (d.respectProductPrintFlags !== false ? 'checked' : '') + ' onchange="glTagDesignerUpdate(\'respectProductPrintFlags\',this.checked)"><span style="font-size:10.3px;font-weight:750">🔒 Respect Product Advanced Print-Hide Flags (Wt / MC / Wastage / Other / VA / Rate)</span></label>'
+    + '<div id="glTdProdFlagHint" style="font-size:9.8px;color:#92400e;margin-top:3px"></div>'
     + '<div class="gl-td-row-3" style="margin-top:6px">'
     + '<label class="gl-td-f"><span>GW Prefix</span><input type="text" maxlength="10" value="' + esc(d.prefixGw ?? 'GW:') + '" oninput="glTagDesignerUpdate(\'prefixGw\',this.value)"></label>'
     + '<label class="gl-td-f"><span>NW Prefix</span><input type="text" maxlength="10" value="' + esc(d.prefixNw ?? 'NW:') + '" oninput="glTagDesignerUpdate(\'prefixNw\',this.value)"></label>'
@@ -1716,12 +1734,14 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<div class="gl-td-chk-grid">'
     + [
         ['showGrossLess', 'Gross / Less Wt'], ['showNetWeight', 'Net Weight'], ['showWastage', 'Wastage (VA)'],
-        ['showWastageAmount', 'Wastage Amt'], ['showMaking', 'Making Charge'], ['showRate', 'Metal Rate /g'],
-        ['showHuid', 'HUID Code'], ['showStones', 'Stone Details'], ['showExchange', 'Old Exchange'],
+        ['showWastageAmount', 'Wastage Amt'], ['showVa', 'Value Added (VA)'], ['showMaking', 'Making Charge'],
+        ['showRate', 'Metal Rate /g'], ['showHuid', 'HUID Code'], ['showModel', 'Model / Design'],
+        ['showStones', 'Stone Details'], ['showOtherCharges', 'Other Charges'], ['showExchange', 'Old Exchange'],
         ['showBankQR', 'Bank & UPI QR'], ['showEstCustomerName', 'Customer Name'], ['showEstCustomerPhone', 'Customer Phone'],
         ['showTerms', 'Footer Terms']
-      ].map(([k, lbl]) => '<label class="gl-td-chk"><input type="checkbox" ' + (b[k] ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'' + k + '\',this.checked)"><span>' + lbl + '</span></label>').join('')
+      ].map(([k, lbl]) => '<label class="gl-td-chk"><input type="checkbox" ' + ((k === 'showModel' ? !!b[k] : b[k] !== false) ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'' + k + '\',this.checked)"><span>' + lbl + '</span></label>').join('')
     + '</div>'
+    + '<label class="gl-td-chk" style="margin-top:6px;background:rgba(15,76,50,.06);border-color:#0f4c32;padding:4px 7px"><input type="checkbox" id="glBdRespectProdFlags" ' + (b.respectProductPrintFlags !== false ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'respectProductPrintFlags\',this.checked)"><span style="font-size:10.3px;font-weight:750">🔒 Respect Product Advanced Print-Hide Flags (Per-Item Wt / MC / Wastage / Other / VA / Rate)</span></label>'
     + '<div class="gl-td-row" style="margin-top:6px;margin-bottom:0">'
     + '<label class="gl-td-f"><span>Shop Name</span><input type="text" value="' + esc(b.shopName || '') + '" oninput="glBillDesignerUpdate(\'shopName\',this.value)"></label>'
     + '<label class="gl-td-f"><span>Header Tagline</span><input type="text" placeholder="e.g. 916 BIS Hallmarked" value="' + esc(b.headerText || '') + '" oninput="glBillDesignerUpdate(\'headerText\',this.value)"></label>'
@@ -3522,6 +3542,22 @@ window.glTagDesignerRenderPreview = function () {
   }
   const fBtn = document.getElementById('glTdFit100Btn');
   if (fBtn) fBtn.classList.toggle('is-on', !!draft.fit100);
+  const flagHint = document.getElementById('glTdProdFlagHint');
+  if (flagHint) {
+    const pf = (draft.respectProductPrintFlags !== false && typeof window.glGetProductPrintFlags === 'function')
+      ? window.glGetProductPrintFlags(s1)
+      : null;
+    if (pf?.product) {
+      const hidden = [pf.hideWeight && 'Weight', pf.hideMc && 'MC', pf.hideWastage && 'Wastage', pf.hideOtherCharges && 'Other/Stone', pf.hideVa && 'VA', pf.hideRate && 'Rate', pf.hideModel && 'Model'].filter(Boolean);
+      flagHint.textContent = hidden.length
+        ? ('🔒 Active Product ("' + pf.product.name + '") Print-Hide Flags ON: ' + hidden.join(', '))
+        : ('✓ Active Product ("' + pf.product.name + '") has no Print-Hide flags blocking fields.');
+    } else {
+      flagHint.textContent = draft.respectProductPrintFlags === false
+        ? '⚠️ Override active: printing all selected Designer fields regardless of Product Print-Hide flags.'
+        : '';
+    }
+  }
   const qrVal = draft.freeLayout && draft.elementLayout?.qr?.size ? Number(draft.elementLayout.qr.size) : Number(draft.codeScale || 100);
   const qrSl = document.getElementById('glTdCodeSzRange'); if (qrSl && document.activeElement !== qrSl) qrSl.value = Math.min(180, Math.max(50, qrVal));
   const qrVl = document.getElementById('glTdCodeSzVal'); if (qrVl) qrVl.textContent = qrVal + '%';
@@ -3777,7 +3813,7 @@ window.glTagDesignerUpdate = function (key, val, markCustom) {
     d[key] = Math.max(10, Math.min(110, numVal));
   } else if (['marginLeftMm', 'marginRightMm', 'marginTopMm', 'marginBottomMm', 'columns', 'columnGapMm', 'copiesPerTag', 'startColOffset', 'gapMm', 'headWidthMm', 'qrThickness', 'darkness', 'dpi', 'printSpeed', 'feedDirection', 'rotation', 'offsetXMm', 'offsetYMm', 'fontScale', 'headerFontScale', 'totalFontScale', 'contentScale', 'codeScale', 'lineSpacing'].includes(key)) {
     d[key] = Number(val) || 0;
-  } else if (['boldAll', 'italic', 'uppercase', 'topLine', 'bottomLine', 'showCodeDivider', 'rowDividers', 'singleTagFillRow', 'lockToPrinter', 'mirrorPrint'].includes(key)) {
+  } else if (['boldAll', 'italic', 'uppercase', 'topLine', 'bottomLine', 'showCodeDivider', 'rowDividers', 'singleTagFillRow', 'lockToPrinter', 'mirrorPrint', 'respectProductPrintFlags'].includes(key)) {
     d[key] = !!val;
   } else {
     d[key] = String(val || '');
@@ -4457,6 +4493,10 @@ window.glBillDesignerRenderPreview = function () {
       showRate: !!b.showRate,
       showHuid: !!b.showHuid,
       showStones: !!b.showStones,
+      showOtherCharges: b.showOtherCharges !== false,
+      showVa: b.showVa !== false,
+      showModel: !!b.showModel,
+      respectProductPrintFlags: b.respectProductPrintFlags !== false,
       showExchange: !!b.showExchange,
       showBankQR: false,
       showTerms: !!b.showTerms,
@@ -4574,26 +4614,29 @@ window.glBillDesignerRenderPreview = function () {
   if (b.showNetWeight) cols.push('Net Wt g');
   if (!isThermal) cols.push('Purity');
   if (b.showRate) cols.push('Rate / g ₹');
-  if (b.showWastage) cols.push('Wastage');
+  if (b.showWastage && b.showVa !== false) cols.push('Wastage');
   if (b.showMaking) cols.push('Making ₹');
+  if (b.showOtherCharges !== false) cols.push('Other / Stn ₹');
   cols.push('Amount ₹');
-  const row1 = ['Gold Necklace Set 916' + (b.showHuid ? ' · HUID: AB12CD' : '')];
+  const row1 = ['Gold Necklace Set 916' + (b.showModel ? ' (Haram-01)' : '') + (b.showHuid ? ' · HUID: AB12CD' : '')];
   if (!isThermal) row1.push('1');
   if (b.showGrossLess) row1.push('25.450 / 1.250');
   if (b.showNetWeight) row1.push('24.200 g');
   if (!isThermal) row1.push('22K (916)');
   if (b.showRate) row1.push('₹12,100.00');
-  if (b.showWastage) row1.push('12.5%' + (b.showWastageAmount ? ' (₹36,603)' : ''));
+  if (b.showWastage && b.showVa !== false) row1.push('12.5%' + (b.showWastageAmount ? ' (₹36,603)' : ''));
   if (b.showMaking) row1.push('₹18,500.00');
+  if (b.showOtherCharges !== false) row1.push(b.showStones ? '₹4,500.00' : '₹0.00');
   row1.push('₹3,47,923.00');
-  const row2 = ['Gold Ring Studded' + (b.showHuid ? ' · HUID: XY98ZW' : '')];
+  const row2 = ['Gold Ring Studded' + (b.showModel ? ' (Casting-R)' : '') + (b.showHuid ? ' · HUID: XY98ZW' : '')];
   if (!isThermal) row2.push('1');
   if (b.showGrossLess) row2.push('4.250 / 0.150');
   if (b.showNetWeight) row2.push('4.100 g');
   if (!isThermal) row2.push('22K (916)');
   if (b.showRate) row2.push('₹12,100.00');
-  if (b.showWastage) row2.push('10%' + (b.showWastageAmount ? ' (₹4,961)' : ''));
+  if (b.showWastage && b.showVa !== false) row2.push('10%' + (b.showWastageAmount ? ' (₹4,961)' : ''));
   if (b.showMaking) row2.push('₹2,400.00');
+  if (b.showOtherCharges !== false) row2.push(b.showStones ? '₹1,200.00' : '₹0.00');
   row2.push('₹56,971.00');
 
   const lblEl = document.getElementById('glBdSelSectionLbl');
@@ -5190,6 +5233,10 @@ window.glBillDesignerSaveCloud = function () {
     showRate: !!b.showRate,
     showHuid: !!b.showHuid,
     showStones: !!b.showStones,
+    showOtherCharges: b.showOtherCharges !== false,
+    showVa: b.showVa !== false,
+    showModel: !!b.showModel,
+    respectProductPrintFlags: b.respectProductPrintFlags !== false,
     showExchange: !!b.showExchange,
     showBankQR: !!b.showBankQR,
     showTerms: !!b.showTerms,
@@ -6046,51 +6093,81 @@ function pdfBillChitTag(item){
 function pdfBillColumns(item,template,retail,c={}){
   const showGrossLess = c.showGrossLess ?? true;
   const showNet = c.showNetWeight ?? true;
-  const showWst = c.showWastage ?? true;
+  const showWst = (c.showWastage ?? true) && (c.showVa !== false);
+  const showRate = c.showRate !== false;
   const showMc = c.showMaking ?? true;
   const showHuid = c.showHuid ?? true;
+  const showOther = c.showOtherCharges !== false;
+  const pf = (c.respectProductPrintFlags !== false && typeof window.glGetProductPrintFlags === 'function')
+    ? window.glGetProductPrintFlags(item)
+    : {};
+  const dispName = String(item.printName || pf.billPrintName || item.product || 'Jewellery').trim()
+    + (c.showModel && item.model && !pf.hideModel ? (' (' + item.model + ')') : '');
+  const dispGross = pf.hideWeight ? '—' : fmt(item.grossWeight||item.weight);
+  const dispLess = pf.hideWeight ? '—' : fmt(item.lessWeight||0);
+  const dispNet = pf.hideWeight ? '—' : fmt(item.netWeight||item.weight);
+  const dispRate = pf.hideRate ? '—' : pdfMoney(item.rate);
+  const dispWst = (pf.hideWastage || pf.hideVa) ? '—' : (item.wastage||'0');
+  const dispMc = pf.hideMc ? '—' : pdfMoney(item.makingTotal||item.making||0);
+  const otherAmt = n(item.otherAmount || 0);
+  const otherNote = showOther && !pf.hideOtherCharges && otherAmt > 0 ? (' · Other ' + pdfMoney(otherAmt)) : '';
 
   if(!retail){
-    if(template==='compact-a5-p' || template==='compact-a5-l')return {heads:['Product','Weight / purity / wastage','Pcs','Pure payable g','Hallmark ₹'],row:[item.product,fmt(item.weight)+' g · '+item.purity+'% + '+item.wastage+'%',item.pieces,fmt(item.pure),pdfMoney(item.hallmark)]};
-    if(template==='modern')return {heads:['Jewellery','Gross g','Purity %','Wastage %','Pure payable g','Hallmark type','Hallmark ₹'],row:[item.product,fmt(item.weight),item.purity,item.wastage,fmt(item.pure),item.hallmarkType||'—',pdfMoney(item.hallmark)]};
-    return {heads:['Product','Weight g','Pcs','Purity %','Wastage %','Pure payable g','Hallmark','Fee / pc ₹','Hallmark total ₹'],row:[item.product,fmt(item.weight),item.pieces,item.purity,item.wastage,fmt(item.pure),item.hallmarkType||'—',pdfMoney(item.hallmarkRate),pdfMoney(item.hallmark)]};
+    if(template==='compact-a5-p' || template==='compact-a5-l')return {heads:['Product','Weight / purity / wastage','Pcs','Pure payable g','Hallmark ₹'],row:[dispName,dispGross+' g · '+item.purity+'% + '+dispWst+'%',item.pieces,fmt(item.pure),pdfMoney(item.hallmark)]};
+    if(template==='modern')return {heads:['Jewellery','Gross g','Purity %','Wastage %','Pure payable g','Hallmark type','Hallmark ₹'],row:[dispName,dispGross,item.purity,dispWst,fmt(item.pure),item.hallmarkType||'—',pdfMoney(item.hallmark)]};
+    return {heads:['Product','Weight g','Pcs','Purity %','Wastage %','Pure payable g','Hallmark','Fee / pc ₹','Hallmark total ₹'],row:[dispName,dispGross,item.pieces,item.purity,dispWst,fmt(item.pure),item.hallmarkType||'—',pdfMoney(item.hallmarkRate),pdfMoney(item.hallmark)]};
   }
 
   const chitTag = pdfBillChitTag(item);
 
   if(template==='detailed' || template==='detailed-estimate'){
     const heads=['Item / Description'];
-    const row=[item.product + (showHuid && item.huid ? ' [HUID: ' + item.huid + ']' : (showHuid && item.tagCode ? ' [' + item.tagCode + ']' : '')) + chitTag];
+    const row=[dispName + (showHuid && item.huid ? ' [HUID: ' + item.huid + ']' : (showHuid && item.tagCode ? ' [' + item.tagCode + ']' : '')) + otherNote + chitTag];
     if(item.hsn){ heads.push('HSN'); row.push(item.hsn); }
     heads.push('Pcs'); row.push(item.pieces||1);
-    if(showGrossLess){ heads.push('Gross g','Less g'); row.push(fmt(item.grossWeight||item.weight), fmt(item.lessWeight||0)); }
-    if(showNet){ heads.push('Net g'); row.push(fmt(item.netWeight||item.weight)); }
+    if(showGrossLess){ heads.push('Gross g','Less g'); row.push(dispGross, dispLess); }
+    if(showNet){ heads.push('Net g'); row.push(dispNet); }
     heads.push('Purity'); row.push(item.purity ? item.purity + (String(item.purity).includes('%')||String(item.purity).includes('K')?'':'K') : '22K');
-    heads.push('Rate / g ₹'); row.push(pdfMoney(item.rate));
-    if(showWst){ heads.push('Wst %'); row.push(item.wastage||'0'); }
-    if(showMc){ heads.push('Making ₹'); row.push(pdfMoney(item.makingTotal||item.making||0)); }
+    if(showRate){ heads.push('Rate / g ₹'); row.push(dispRate); }
+    if(showWst){ heads.push('Wst %'); row.push(dispWst); }
+    if(showMc){ heads.push('Making ₹'); row.push(dispMc); }
     heads.push('Subtotal ₹'); row.push(pdfMoney(item.subtotal));
     return { heads, row };
   }
 
   if(template==='compact-a5-p' || template==='compact-a5-l' || template==='compact-estimate-a5' || template==='compact-estimate-a5l'){
-    return {heads:['Item','Weight / Purity','Pcs','Making ₹','Value ₹'],row:[item.product + (showHuid && item.huid ? ' ('+item.huid+')' : '') + chitTag,fmt(item.netWeight||item.weight)+' g · '+(item.purity||22)+'K',item.pieces||1,pdfMoney(item.makingTotal||item.making||0),pdfMoney(item.subtotal)]};
+    const heads=['Item'];
+    const row=[dispName + (showHuid && item.huid ? ' ('+item.huid+')' : '') + otherNote + chitTag];
+    if(showNet){ heads.push('Weight / Purity'); row.push((pf.hideWeight ? '—' : (dispNet+' g'))+' · '+(item.purity||22)+'K'); }
+    else { heads.push('Purity'); row.push((item.purity||22)+'K'); }
+    heads.push('Pcs'); row.push(item.pieces||1);
+    if(showMc){ heads.push('Making ₹'); row.push(dispMc); }
+    heads.push('Value ₹'); row.push(pdfMoney(item.subtotal));
+    return { heads, row };
   }
 
   if(template==='modern'){
-    return {heads:['Jewellery','Net Weight g','Purity','Rate / g ₹','Wastage %','Making ₹','Value ₹'],row:[item.product + chitTag,fmt(item.netWeight||item.weight),(item.purity||22)+'K',pdfMoney(item.rate),item.wastage||'0',pdfMoney(item.makingTotal||item.making||0),pdfMoney(item.subtotal)]};
+    const heads=['Jewellery'];
+    const row=[dispName + (showHuid && item.huid ? ' · HUID: '+item.huid : '') + otherNote + chitTag];
+    if(showNet){ heads.push('Net Weight g'); row.push(dispNet); }
+    heads.push('Purity'); row.push((item.purity||22)+'K');
+    if(showRate){ heads.push('Rate / g ₹'); row.push(dispRate); }
+    if(showWst){ heads.push('Wastage %'); row.push(dispWst); }
+    if(showMc){ heads.push('Making ₹'); row.push(dispMc); }
+    heads.push('Value ₹'); row.push(pdfMoney(item.subtotal));
+    return { heads, row };
   }
 
   // Classic default
   const heads=['Description'];
-  const row=[item.product + (showHuid && item.huid ? ' · HUID: '+item.huid : '') + chitTag];
+  const row=[dispName + (showHuid && item.huid ? ' · HUID: '+item.huid : '') + otherNote + chitTag];
   heads.push('Pcs'); row.push(item.pieces||1);
-  if(showGrossLess){ heads.push('Gross g'); row.push(fmt(item.grossWeight||item.weight)); }
-  if(showNet){ heads.push('Net g'); row.push(fmt(item.netWeight||item.weight)); }
+  if(showGrossLess){ heads.push('Gross g'); row.push(dispGross); }
+  if(showNet){ heads.push('Net g'); row.push(dispNet); }
   heads.push('Purity'); row.push((item.purity||22)+'K');
-  heads.push('Rate / g ₹'); row.push(pdfMoney(item.rate));
-  if(showWst){ heads.push('Wst %'); row.push(item.wastage||'0'); }
-  if(showMc){ heads.push('Making ₹'); row.push(pdfMoney(item.makingTotal||item.making||0)); }
+  if(showRate){ heads.push('Rate / g ₹'); row.push(dispRate); }
+  if(showWst){ heads.push('Wst %'); row.push(dispWst); }
+  if(showMc){ heads.push('Making ₹'); row.push(dispMc); }
   heads.push('Value ₹'); row.push(pdfMoney(item.subtotal));
   return { heads, row };
 }
@@ -6156,11 +6233,15 @@ function pdfThermalMarkup(model,c,size='80mm'){
 
   for(let itemIdx = 0; itemIdx < items.length; itemIdx++){
     const it = items[itemIdx];
+    const pf = (c.respectProductPrintFlags !== false && typeof window.glGetProductPrintFlags === 'function')
+      ? window.glGetProductPrintFlags(it)
+      : {};
     if(isEstThermal){
-      const rawName = String(it.product || 'Jewellery Item')
+      const rawBase = String(it.printName || pf.billPrintName || it.product || 'Jewellery Item')
         .replace(/\s*\[HUID:[^\]]*\]/gi, '')
         .replace(/^(?:\d+(?:\.\d+)?[Kk%]\s+)+/, '')
         .trim() || String(it.product || 'Item');
+      const rawName = rawBase + (c.showModel && it.model && !pf.hideModel ? (' · ' + it.model) : '');
       const netWt = n(it.netWeight || it.weight);
       const grossWt = n(it.grossWeight || it.weight);
       const lessWt = n(it.lessWeight || 0);
@@ -6171,37 +6252,43 @@ function pdfThermalMarkup(model,c,size='80mm'){
       const wstLabel = wstPct + (it.wastageMode === 'grams' ? 'g' : '%');
       const moneyShort = v => '₹' + Math.round(n(v)).toLocaleString('en-IN');
       const showCol = (flag) => flag !== false;
+      const hideWstCol = c.showVa === false || pf.hideWastage || pf.hideVa;
       const estCols = [];
-      if (showCol(c.showGrossLess)) estCols.push({ lbl:'Gross', val:fmt(grossWt), fr:'1.05fr' });
-      if (showCol(c.showGrossLess)) estCols.push({ lbl:'Less', val:fmt(lessWt), fr:'0.90fr' });
-      if (showCol(c.showNetWeight)) estCols.push({ lbl:'Net', val:fmt(netWt), fr:'1.05fr' });
-      if (showCol(c.showWastage)) estCols.push({ lbl:'Wst', val:esc(wstLabel), sub:(c.showWastageAmount!==false && wstAmt>0?esc(moneyShort(wstAmt)):''), fr:'1.00fr' });
-      if (showCol(c.showRate)) estCols.push({ lbl:'Rate', val:(rateVal>0?esc(moneyShort(rateVal)):'—'), fr:'1.05fr' });
-      if (showCol(c.showMaking)) estCols.push({ lbl:'MC', val:(mcVal>0?esc(moneyShort(mcVal)):'₹0'), fr:'0.95fr' });
+      if (showCol(c.showGrossLess)) estCols.push({ lbl:'Gross', val:(pf.hideWeight?'—':fmt(grossWt)), fr:'1.05fr' });
+      if (showCol(c.showGrossLess)) estCols.push({ lbl:'Less', val:(pf.hideWeight?'—':fmt(lessWt)), fr:'0.90fr' });
+      if (showCol(c.showNetWeight)) estCols.push({ lbl:'Net', val:(pf.hideWeight?'—':fmt(netWt)), fr:'1.05fr' });
+      if (showCol(c.showWastage)) estCols.push({ lbl:'Wst', val:(hideWstCol?'—':esc(wstLabel)), sub:(!hideWstCol && c.showWastageAmount!==false && wstAmt>0?esc(moneyShort(wstAmt)):''), fr:'1.00fr' });
+      if (showCol(c.showRate)) estCols.push({ lbl:'Rate', val:(pf.hideRate?'—':(rateVal>0?esc(moneyShort(rateVal)):'—')), fr:'1.05fr' });
+      if (showCol(c.showMaking)) estCols.push({ lbl:'MC', val:(pf.hideMc?'—':(mcVal>0?esc(moneyShort(mcVal)):'₹0')), fr:'0.95fr' });
 
       const qtyPcs = Math.max(1, Math.round(n(it.pieces || 1)));
       const showQtyTag = qtyPcs > 1;
       const stoneAmtVal = n(it.stoneAmount || 0);
       const stoneWtVal = n(it.stoneWeight || it.lessWeight || 0);
+      const otherAmtVal = n(it.otherAmount || 0);
       html += '<div class="thermal-item-entry">'
         +'<div class="thermal-item-main"><span>Item '+(itemIdx+1)+' · '+esc(rawName)+(showQtyTag ? ' (×'+qtyPcs+')' : '')+'</span></div>'
         +(estCols.length ? '<div class="thermal-item-cols" style="grid-template-columns:'+estCols.map(col=>col.fr).join(' ')+'">'
           +estCols.map(col=>'<div class="thermal-col"><span class="thermal-col-lbl">'+col.lbl+'</span><span class="thermal-col-val">'+col.val+'</span>'+(col.sub?'<span class="thermal-col-sub">'+col.sub+'</span>':'')+'</div>').join('')
           +'</div>' : '')
-        +(c.showStones !== false && stoneAmtVal > 0 ? '<div class="thermal-row" style="font-size:12px;margin:2px 0 0"><span>Stone Charges'+(stoneWtVal > 0 ? ' ('+fmt(stoneWtVal)+'g)' : '')+'</span><span class="thermal-right">'+pdfMoney(stoneAmtVal)+'</span></div>' : '')
+        +(c.showStones !== false && !pf.hideOtherCharges && stoneAmtVal > 0 ? '<div class="thermal-row" style="font-size:12px;margin:2px 0 0"><span>Stone Charges'+(!pf.hideWeight && stoneWtVal > 0 ? ' ('+fmt(stoneWtVal)+'g)' : '')+'</span><span class="thermal-right">'+pdfMoney(stoneAmtVal)+'</span></div>' : '')
+        +(c.showOtherCharges !== false && !pf.hideOtherCharges && otherAmtVal > 0 ? '<div class="thermal-row" style="font-size:12px;margin:2px 0 0"><span>Other Charges</span><span class="thermal-right">'+pdfMoney(otherAmtVal)+'</span></div>' : '')
         +'<div class="thermal-item-amt-bottom"><span>Item Amount</span><span class="thermal-right">'+pdfMoney(it.subtotal)+'</span></div>'
         +'</div>';
       continue;
     }
     const qtyPcsStd = Math.max(1, Math.round(n(it.pieces || 1)));
-    const desc = it.product + (qtyPcsStd > 1 ? ' (×' + qtyPcsStd + ')' : '') + (c.showHuid && it.huid ? ' [HUID:'+it.huid+']' : '');
+    const prodTitle = String(it.printName || pf.billPrintName || it.product || '').trim()
+      + (c.showModel && it.model && !pf.hideModel ? (' (' + it.model + ')') : '');
+    const desc = prodTitle + (qtyPcsStd > 1 ? ' (×' + qtyPcsStd + ')' : '') + (c.showHuid && it.huid ? ' [HUID:'+it.huid+']' : '');
     const metaParts = [];
-    if(c.showGrossLess && (it.grossWeight || it.lessWeight)) metaParts.push('Gr:'+fmt(it.grossWeight||it.weight)+'g Less:'+fmt(it.lessWeight||0)+'g');
-    if(c.showNetWeight) metaParts.push('Net:'+fmt(it.netWeight||it.weight)+'g');
+    if(c.showGrossLess && !pf.hideWeight && (it.grossWeight || it.lessWeight)) metaParts.push('Gr:'+fmt(it.grossWeight||it.weight)+'g Less:'+fmt(it.lessWeight||0)+'g');
+    if(c.showNetWeight && !pf.hideWeight) metaParts.push('Net:'+fmt(it.netWeight||it.weight)+'g');
     if(it.purity) metaParts.push(it.purity + (String(it.purity).includes('%')||String(it.purity).includes('K')?'':'K'));
-    if(c.showRate !== false && it.rate) metaParts.push('@'+pdfMoney(it.rate));
-    if(c.showWastage && n(it.wastage)>0) metaParts.push('Wst:'+it.wastage+'%');
-    if(c.showMaking && n(it.makingTotal||it.making)>0) metaParts.push('MC:'+pdfMoney(it.makingTotal||it.making));
+    if(c.showRate !== false && !pf.hideRate && it.rate) metaParts.push('@'+pdfMoney(it.rate));
+    if(c.showWastage && c.showVa !== false && !pf.hideWastage && !pf.hideVa && n(it.wastage)>0) metaParts.push('Wst:'+it.wastage+'%');
+    if(c.showMaking && !pf.hideMc && n(it.makingTotal||it.making)>0) metaParts.push('MC:'+pdfMoney(it.makingTotal||it.making));
+    if(c.showOtherCharges !== false && !pf.hideOtherCharges && n(it.otherAmount)>0) metaParts.push('Oth:'+pdfMoney(it.otherAmount));
 
     html += '<div class="thermal-item-entry">'
       +'<div class="thermal-item-main"><b>'+esc(desc)+'</b><span class="thermal-right thermal-bold">'+pdfMoney(it.subtotal)+'</span></div>'
@@ -6386,36 +6473,46 @@ function pdfEstimatePlainMarkup(model,c){
   const items = model.invoiceItems?.length ? model.invoiceItems : (model.item ? [model.item] : []);
   const showGrossLess = c.showGrossLess ?? true;
   const showNet = c.showNetWeight ?? true;
-  const showWst = c.showWastage ?? true;
+  const showWst = (c.showWastage ?? true) && (c.showVa !== false);
+  const showRate = c.showRate !== false;
   const showMc = c.showMaking ?? true;
   const showHuid = c.showHuid ?? true;
   const showStones = c.showStones ?? true;
+  const showOther = c.showOtherCharges !== false;
 
   let html = '<div class="est-plain-body">';
   html += '<div class="est-plain-head"><span>ITEM / PARTICULARS</span><span>AMOUNT (₹)</span></div>';
 
   items.forEach((it, idx) => {
+    const pf = (c.respectProductPrintFlags !== false && typeof window.glGetProductPrintFlags === 'function')
+      ? window.glGetProductPrintFlags(it)
+      : {};
     const chitTag = pdfBillChitTag(it);
     const huidTxt = showHuid && it.huid ? ' [HUID: '+it.huid+']' : (showHuid && it.tagCode ? ' ['+it.tagCode+']' : '');
     const purityTxt = it.purity ? String(it.purity)+(String(it.purity).includes('%')||String(it.purity).includes('K')?'':'K') : '22K';
+    const prodDisp = String(it.printName || pf.billPrintName || it.product || 'Jewellery').trim()
+      + (c.showModel && it.model && !pf.hideModel ? (' (' + it.model + ')') : '');
     const specs = [];
     specs.push('Pcs: '+(it.pieces||1));
     specs.push('Purity: '+purityTxt);
-    if(showGrossLess){
+    if(showGrossLess && !pf.hideWeight){
       specs.push('Gross: '+fmt(it.grossWeight??it.weight)+' g');
       if(n(it.lessWeight)>0) specs.push('Less: '+fmt(it.lessWeight)+' g');
     }
-    if(showNet) specs.push('Net: '+fmt(it.netWeight??it.weight)+' g');
-    if(n(it.rate)>0) specs.push('Rate: '+pdfMoney(it.rate)+'/g');
-    if(showWst) specs.push('Wastage: '+(it.wastage||'0')+(it.wastageMode==='grams'?'g':'%')+(c.showWastageAmount!==false && n(it.wastageAmount)>0?' ('+pdfMoney(it.wastageAmount)+')':''));
-    if(showMc) specs.push('Making: '+pdfMoney(it.makingTotal??it.making??0));
-    if(showStones && (n(it.stoneWeight)>0 || n(it.stoneAmount||it.stoneCharge)>0)){
-      specs.push('Stone: '+(n(it.stoneWeight)>0?fmt(it.stoneWeight)+'g ':'')+pdfMoney(it.stoneAmount||it.stoneCharge||0));
+    if(showNet && !pf.hideWeight) specs.push('Net: '+fmt(it.netWeight??it.weight)+' g');
+    if(showRate && !pf.hideRate && n(it.rate)>0) specs.push('Rate: '+pdfMoney(it.rate)+'/g');
+    if(showWst && !pf.hideWastage && !pf.hideVa) specs.push('Wastage: '+(it.wastage||'0')+(it.wastageMode==='grams'?'g':'%')+(c.showWastageAmount!==false && n(it.wastageAmount)>0?' ('+pdfMoney(it.wastageAmount)+')':''));
+    if(showMc && !pf.hideMc) specs.push('Making: '+pdfMoney(it.makingTotal??it.making??0));
+    if(showStones && !pf.hideOtherCharges && (n(it.stoneWeight)>0 || n(it.stoneAmount||it.stoneCharge)>0)){
+      specs.push('Stone: '+(!pf.hideWeight && n(it.stoneWeight)>0?fmt(it.stoneWeight)+'g ':'')+pdfMoney(it.stoneAmount||it.stoneCharge||0));
+    }
+    if(showOther && !pf.hideOtherCharges && n(it.otherAmount)>0){
+      specs.push('Other: '+pdfMoney(it.otherAmount));
     }
     if(it.hsn) specs.push('HSN: '+it.hsn);
 
     html += '<div class="est-plain-item">'
-      + '<div class="est-plain-item-top"><span>'+(idx+1)+'. '+esc(it.product||'Jewellery')+esc(huidTxt)+esc(chitTag)+'</span><span>'+esc(pdfMoney(it.subtotal||0))+'</span></div>'
+      + '<div class="est-plain-item-top"><span>'+(idx+1)+'. '+esc(prodDisp)+esc(huidTxt)+esc(chitTag)+'</span><span>'+esc(pdfMoney(it.subtotal||0))+'</span></div>'
       + '<div class="est-plain-item-specs">'+specs.map(esc).join('   |   ')+'</div>'
       + '</div>';
   });

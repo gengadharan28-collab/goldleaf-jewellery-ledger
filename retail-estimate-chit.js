@@ -1637,9 +1637,12 @@ window.rcQuoteRowProductChanged = function(input){
     setVal('makingMode', p.makingMode || 'piece');
     setVal('makingRate', n(p.makingRate || 0));
   }
-  const rate = rcRateForMetal(metal, purity, p?.rateType, p?.manualRate);
+  const rate = (typeof window.glRateForProduct === 'function' && p)
+    ? window.glRateForProduct(p, purity)
+    : rcRateForMetal(metal, purity, p?.rateType, p?.manualRate);
   const rateIn = row.querySelector('[data-q="rate"]');
   if(rateIn) rateIn.value = rate > 0 ? rate.toFixed(2) : '';
+  window.glApplyProductSalesHideFlags?.(row, p);
   rcQuoteRowCalc(input);
 };
 
@@ -1686,10 +1689,13 @@ window.rcQuoteRowTagChanged = function(input){
   setVal('makingMode', tag.makingMode || p?.makingMode || 'piece');
   setVal('makingRate', n(tag.makingRate ?? p?.makingRate ?? 0));
   setVal('pieces', n(tag.pieces || 1));
-  const rate = rcRateForMetal(metal, purity, p?.rateType || tag.rateType, p?.manualRate || tag.manualRate);
+  const rate = (typeof window.glRateForProduct === 'function' && p)
+    ? window.glRateForProduct(p, purity)
+    : rcRateForMetal(metal, purity, p?.rateType || tag.rateType, p?.manualRate || tag.manualRate);
   setVal('rate', (rate > 0 ? rate : n(tag.rate || 0)).toFixed(2));
   const estForm = row.closest('form');
   if (estForm) estForm.dataset.entryDirty = '1';
+  window.glApplyProductSalesHideFlags?.(row, p);
   rcQuoteRowCalc(input);
   rcQuoteItemsCache = rcQuoteReadRows();
   say('Loaded tag ' + code + ' · ' + (tag.product || p?.name || 'Item'));
@@ -4428,6 +4434,8 @@ window.rcSaveTagBatch=async function(e,printAfter=false){
     if(isSilver&&purity<=0) purity=92.5;
     const gross=n(t.grossWeight),net=n(t.netWeight);
     if(!t.tagCode||!p||purity<1||purity>100||(rcTagMode==='gram'&&gross<=0)||(rcTagMode==='item'&&n(t.pieces)<1))return say('Complete each tag, product, pieces and purity; Gram based items also need gross weight.');
+    if(p.huidMandatory&&!String(t.huid||'').trim())return say('HUID is mandatory for product "'+p.name+'".');
+    if(p.isNonTagItem&&!(await glModalConfirm('"'+p.name+'" is marked as Non-Tag Item in Product settings. Save tag '+t.tagCode+' anyway?')))return;
     const code=t.tagCode.trim().toLowerCase();if(seen.has(code))return say('Each tag / barcode in this batch must be unique.');seen.add(code);
     if(rcDocs('retail-tagging').some(z=>z.id!==t.id&&String(z.tagCode).toLowerCase()===code))return say('Tag / barcode '+t.tagCode+' already exists.');
     const uid=String(t.rfidUid||'').trim().toLowerCase();if(uid){if(seenRfid.has(uid)||rcDocs('retail-tagging').some(z=>z.id!==t.id&&String(z.rfidUid||'').toLowerCase()===uid))return say('RFID UID '+t.rfidUid+' is already in use.');seenRfid.add(uid)}
