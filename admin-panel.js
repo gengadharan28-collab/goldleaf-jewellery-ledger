@@ -2792,6 +2792,13 @@ function glGetScreenMeta() {
   return { appType: isApk ? 'apk' : 'web', deviceLabel: `${os} · ${browser}` };
 }
 
+function glLoginSessionKey() {
+  try {
+    const tok = session?.access_token || '';
+    const sid = tok ? (JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).session_id || '') : '';
+    return 'gl_screen_ok_' + (session?.user?.id || '') + '_' + sid;
+  } catch (_) { return 'gl_screen_ok_' + (session?.user?.id || ''); }
+}
 window.glClaimScreenSlot = async function (forceRender = false) {
   if (!session || !client || !goldleafContext?.shop_id || goldleafContext.is_super_admin || platformIsDemo()) return true;
   const screenId = glGetScreenId();
@@ -2803,7 +2810,29 @@ window.glClaimScreenSlot = async function (forceRender = false) {
       p_device_label: meta.deviceLabel,
       p_app_type: meta.appType
     });
-    if (res.error || !res.data) return true;
+    if (res.error || !res.data) { try { console.warn('[Goldleaf] Screen limit RPC unavailable:', res.error?.message || 'no data'); } catch (_) {} return true; }
+    // Same login on a newer device wins: older device is signed out automatically.
+    if (res.data.allowed === false && !window.__glScreenTakeover) {
+      const okKey = glLoginSessionKey();
+      let hadSlot = false; try { hadSlot = localStorage.getItem(okKey) === '1'; } catch (_) {}
+      const me = String(session?.user?.email || '').toLowerCase();
+      if (hadSlot) {
+        // This device HAD a slot in this login but a newer device took it -> sign out automatically
+        try { localStorage.removeItem(okKey); } catch (_) {}
+        window.__glScreenTakeover = true;
+        try { say('You were signed out because this account was opened on another device.', { forceModal: true, title: 'Signed out' }); } catch (_) {}
+        setTimeout(() => { try { window.platformSignOut && window.platformSignOut(); } catch (_) {} }, 1200);
+        return false;
+      }
+      const mine = (Array.isArray(res.data.screens) ? res.data.screens : []).filter(sc => String(sc.user_email || '').toLowerCase() === me && sc.screen_id && sc.screen_id !== screenId);
+      if (mine.length && me) {
+        window.__glScreenTakeover = true;
+        for (const sc of mine) { try { await client.rpc('goldleaf_release_screen', { p_screen_id: sc.screen_id }); } catch (_) {} }
+        window.__glScreenTakeover = false;
+        return await window.glClaimScreenSlot(true);
+      }
+    }
+    if (res.data.allowed !== false) { try { localStorage.setItem(glLoginSessionKey(), '1'); } catch (_) {} }
     const prevAllowed = window.glScreenState.allowed;
     window.glScreenState = {
       checked: true,
