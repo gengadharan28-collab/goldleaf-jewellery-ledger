@@ -4252,6 +4252,11 @@
     if (typeof workspaceMode === 'undefined' || workspaceMode !== 'retail') {
       return typeof rgaPrevSettingsView === 'function' ? rgaPrevSettingsView() : '';
     }
+    const backupOnlyMode = typeof window.glShopHasFeature === 'function' && !window.glShopHasFeature('settings_access') && window.glShopHasFeature('backup_nav');
+    if (backupOnlyMode && rgaState.settingsActive !== 'Backup') {
+      rgaState.settingsActive = 'Backup';
+      rgaState.settingsLabel = 'Backup & Restore (Drive / Local)';
+    }
     const enabledHub = rgaEnabledSettingsHub();
     const totalCount = enabledHub.reduce((s, [, it]) => s + it.length, 0);
     const active = rgaState.settingsActive || '';
@@ -4470,9 +4475,9 @@
           setTimeout(() => window.glRefreshOnlinePrintersPanel(false), 60);
         }
       }
-      return header('Settings · ' + (rgaState.settingsLabel || active), '')
+      return header(backupOnlyMode ? 'Backup & Restore (Drive / Local)' : ('Settings · ' + (rgaState.settingsLabel || active)), '')
         + '<div class="gl-set-shell">'
-        + rgaSettingsSideRailHtml(enabledHub, active, rgaState.settingsLabel || active)
+        + (backupOnlyMode ? '' : rgaSettingsSideRailHtml(enabledHub, active, rgaState.settingsLabel || active))
         + '<div class="gl-set-content">' + body + '</div>'
         + '</div>';
     }
