@@ -1,9 +1,9 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.15';
-  const CURRENT_BUILD = 'goldleaf-shell-v2667';
+  const CURRENT_VERSION = '2.39.16';
+  const CURRENT_BUILD = 'goldleaf-shell-v2668';
   const CURRENT_DATE = '08 Dec 2026';
-  const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.15-apk11';
+  const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.16-apk11';
 
   function getInstalledApkCode() {
     try {
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
-      version: '2.39.15',
+      version: '2.39.16',
       date: '08 Dec 2026',
       tag: 'Current',
+      category: 'Clean Secure App Launch & Single-Tab WhatsApp Studio',
+      title: 'Minimal Secure App Open / Download UI + Shop Outgoing WhatsApp Sender Manager + Single-Tab Zero-Reload WhatsApp Dispatch',
+      notes: [
+        'Streamlined web Secure App prompts across Windows, Android, macOS, and Linux to show only clean Open Installed App and Download Secure App buttons with zero technical details.',
+        'Added Shop Outgoing WhatsApp Sender Number & QR Device Link manager plus built-in Single-Tab Zero-Reload WhatsApp Web dispatch.'
+      ]
+    },
+    {
+      version: '2.39.15',
+      date: '08 Dec 2026',
+      tag: 'Previous',
       category: 'Universal Cross-OS Hardware Anti-Recording & Shop WhatsApp Sender Manager',
       title: 'Windows DWM WDA_MONITOR Secure .exe + macOS Quartz .app + Linux Shield + Browser/PWA Gate + Shop Outgoing WhatsApp Sender Number & QR Link',
       notes: [

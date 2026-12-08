@@ -146,7 +146,7 @@ function run(argv) {
   var rect = $.NSMakeRect(screenFrame.origin.x, screenFrame.origin.y, Math.max(1200, screenFrame.size.width * 0.94), Math.max(780, screenFrame.size.height * 0.94));
   var style = $.NSWindowStyleMaskTitled | $.NSWindowStyleMaskClosable | $.NSWindowStyleMaskMiniaturizable | $.NSWindowStyleMaskResizable;
   var win = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer(rect, style, $.NSBackingStoreBuffered, false);
-  win.title = $('Goldleaf ERP · Secure macOS Edition (Hardware Screen-Recording Shield)');
+  win.title = $('Goldleaf ERP');
   // Enforce Apple Quartz WindowServer hardware capture block (NSWindowSharingNone = 0)
   win.sharingType = $.NSWindowSharingNone;
 

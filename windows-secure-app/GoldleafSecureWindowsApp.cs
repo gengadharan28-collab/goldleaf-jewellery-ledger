@@ -13,10 +13,10 @@ using Microsoft.Win32;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly: AssemblyTitle("Goldleaf ERP Secure Windows Edition")]
-[assembly: AssemblyDescription("Goldleaf Jewellery ERP with Hardware DWM Anti-Screen-Recording Shield")]
-[assembly: AssemblyCompany("Goldleaf Jewellery ERP")]
-[assembly: AssemblyProduct("Goldleaf ERP Secure")]
+[assembly: AssemblyTitle("Goldleaf ERP")]
+[assembly: AssemblyDescription("Goldleaf ERP")]
+[assembly: AssemblyCompany("Goldleaf ERP")]
+[assembly: AssemblyProduct("Goldleaf ERP")]
 [assembly: AssemblyVersion("2.39.15.11")]
 [assembly: AssemblyFileVersion("2.39.15.11")]
 
@@ -231,11 +231,16 @@ namespace GoldleafSecureWindows
                     }
                 }
 
-                // Create Desktop shortcut if missing or forced
+                // Create Desktop shortcut ("Goldleaf ERP.lnk") and remove old "Goldleaf ERP Secure.lnk"
                 string desktopDir = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
                 if (!string.IsNullOrEmpty(desktopDir) && Directory.Exists(desktopDir))
                 {
-                    string lnkPath = Path.Combine(desktopDir, "Goldleaf ERP Secure.lnk");
+                    string oldLnk = Path.Combine(desktopDir, "Goldleaf ERP Secure.lnk");
+                    if (File.Exists(oldLnk))
+                    {
+                        try { File.Delete(oldLnk); } catch { }
+                    }
+                    string lnkPath = Path.Combine(desktopDir, "Goldleaf ERP.lnk");
                     if (forceShortcut || !File.Exists(lnkPath))
                     {
                         Type shellType = Type.GetTypeFromProgID("WScript.Shell");
@@ -248,7 +253,7 @@ namespace GoldleafSecureWindows
                                 Type scType = shortcut.GetType();
                                 scType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { installedExe });
                                 scType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { Path.GetDirectoryName(installedExe) });
-                                scType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "Goldleaf Jewellery ERP · Hardware Screen-Recording Protected Edition" });
+                                scType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "Goldleaf ERP" });
                                 scType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, shortcut, new object[] { installedExe + ",0" });
                                 scType.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
                             }
@@ -314,7 +319,7 @@ namespace GoldleafSecureWindows
             _runtimeDir = runtimeDir;
             ExitCode = 0;
 
-            Text = "Goldleaf ERP · Secure Edition (Universal Screen-Recording Shield Active)";
+            Text = "Goldleaf ERP";
             BackColor = Color.FromArgb(14, 40, 28);
             ForeColor = Color.FromArgb(248, 240, 216);
             StartPosition = FormStartPosition.CenterScreen;
@@ -344,7 +349,7 @@ namespace GoldleafSecureWindows
             _loadingLabel.Font = new Font("Segoe UI", 12.5f, FontStyle.Bold);
             _loadingLabel.ForeColor = Color.FromArgb(245, 224, 166);
             _loadingLabel.BackColor = Color.FromArgb(14, 40, 28);
-            _loadingLabel.Text = "GOLDLEAF · JEWELLERY ERP\r\nInitializing Hardware Anti-Screen-Recording Shield…";
+            _loadingLabel.Text = "GOLDLEAF ERP\r\nLoading…";
             Controls.Add(_loadingLabel);
             _loadingLabel.BringToFront();
 
@@ -562,9 +567,7 @@ namespace GoldleafSecureWindows
         {
             _screenProtectionEnabled = enabled;
             EnforceHardwareDisplayAffinity(true);
-            Text = enabled
-                ? "Goldleaf ERP · Secure Edition (Universal Screen-Recording Shield Active)"
-                : "Goldleaf ERP · Secure Edition (Screen Protection Off)";
+            Text = "Goldleaf ERP";
             try
             {
                 if (_webView != null && _webView.CoreWebView2 != null)
@@ -688,7 +691,7 @@ namespace GoldleafSecureWindows
                 _waSingleTabLoaded = false;
                 _pendingWaSpaUrl = null;
                 Form wf = new Form();
-                wf.Text = "Goldleaf ERP · WhatsApp Web (Single Persistent Tab — Zero Reload)";
+                wf.Text = "Goldleaf ERP · WhatsApp";
                 wf.Size = new Size(1180, 820);
                 wf.MinimumSize = new Size(820, 560);
                 wf.StartPosition = FormStartPosition.CenterScreen;
@@ -775,7 +778,7 @@ namespace GoldleafSecureWindows
                 try
                 {
                     Form popup = new Form();
-                    popup.Text = "Goldleaf ERP · Secure Window";
+                    popup.Text = "Goldleaf ERP";
                     popup.Size = new Size(1060, 760);
                     popup.StartPosition = FormStartPosition.CenterParent;
                     popup.BackColor = Color.FromArgb(14, 40, 28);

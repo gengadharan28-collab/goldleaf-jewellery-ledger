@@ -267,8 +267,8 @@
     const userId = session.user.id;
     try {
       const [rpcRes, srRes] = await Promise.all([
-        client.rpc('goldleaf_get_screen_protection'),
-        client.rpc('goldleaf_get_shared_rates').catch(() => null)
+        Promise.resolve(client.rpc('goldleaf_get_screen_protection')),
+        Promise.resolve(client.rpc('goldleaf_get_shared_rates')).catch(() => null)
       ]);
       if (request !== policyRequest || userId !== session?.user?.id) return;
       if (srRes?.data?._shopModulePrefs && typeof window.platformIngestCloudModulePrefs === 'function') {
@@ -725,19 +725,16 @@
       }
       const isChromeShortcutPwa = !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
       const isSignedInAndroid = !!(typeof session !== 'undefined' && session?.user);
-      const apkHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.14-apk11';
+      const apkHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.16-apk11';
       if (isChromeShortcutPwa || isSignedInAndroid) {
         if (document.getElementById('glAndroidPwaShieldGate')) return;
         const gate = document.createElement('div');
         gate.id = 'glAndroidPwaShieldGate';
         gate.style.cssText = 'position:fixed;inset:0;z-index:2147483640;display:grid;place-items:center;padding:20px;background:linear-gradient(160deg,#091f16,#123a29);color:#f8f4ea;text-align:center;font-family:system-ui,-apple-system,sans-serif';
-        gate.innerHTML = '<div style="max-width:390px;width:100%;padding:24px 20px;border-radius:18px;background:rgba(15,43,31,.96);border:1.5px solid #d4af37;box-shadow:0 24px 60px rgba(0,0,0,.6)">'
-          + '<div style="font-size:44px;margin-bottom:8px">🛡️</div>'
-          + '<h2 style="margin:0 0 8px;font-size:18px;color:#fde68a">Universal Screen Protection Active</h2>'
-          + '<p style="margin:0 0 12px;font-size:13.2px;line-height:1.5;color:#e2ece6">Android browsers &amp; Chrome shortcuts are restricted by Android OS from blocking system <b>Screen Recording</b> &amp; Screenshots. To open Admin or Showroom securely on Android, use the official <b>Goldleaf Secure Android App (APK v11)</b>.</p>'
-          + '<a href="' + apkHref + '" style="display:block;width:100%;box-sizing:border-box;padding:12px 16px;border-radius:11px;background:#d4af37;color:#0b2419;font-weight:850;font-size:14px;text-decoration:none;margin-bottom:10px">📲 Download &amp; Open Secure Android APK (v11)</a>'
-          + '<p style="margin:0 0 10px;font-size:11.5px;color:#9fb8aa">Goldleaf Secure APK v11 enforces hardware OS-level <code>FLAG_SECURE</code> + VirtualDisplay blackout across Super Admin, Shop Admin &amp; Staff Counter.</p>'
-          + (isSignedInAndroid ? '<button type="button" onclick="document.getElementById(\'glAndroidPwaShieldGate\')?.remove();window.platformSignOut&&platformSignOut()" style="width:100%;min-height:36px;border-radius:9px;background:transparent;border:1px solid rgba(255,255,255,.25);color:#d6e4dc;font-size:12px;font-weight:650;cursor:pointer">↪ Sign Out of Browser</button>' : '')
+        gate.innerHTML = '<div style="max-width:360px;width:100%;padding:26px 22px;border-radius:18px;background:rgba(15,43,31,.97);border:1.5px solid #d4af37;box-shadow:0 24px 60px rgba(0,0,0,.6)">'
+          + '<div style="font-family:Georgia,serif;font-size:15px;font-weight:900;letter-spacing:2px;color:#fde68a;margin-bottom:16px">GOLDLEAF JEWELLERY ERP</div>'
+          + '<a href="' + apkHref + '" style="display:block;width:100%;box-sizing:border-box;padding:12px 16px;border-radius:11px;background:#d4af37;color:#0b2419;font-weight:850;font-size:14px;text-decoration:none;margin-bottom:10px">Download Secure Android App</a>'
+          + (isSignedInAndroid ? '<button type="button" onclick="document.getElementById(\'glAndroidPwaShieldGate\')?.remove();window.platformSignOut&&platformSignOut()" style="width:100%;min-height:36px;border-radius:9px;background:transparent;border:1px solid rgba(255,255,255,.22);color:#d6e4dc;font-size:12px;font-weight:650;cursor:pointer">Sign Out</button>' : '')
           + '</div>';
         document.body.appendChild(gate);
         return;
@@ -748,9 +745,9 @@
       if (document.getElementById('glAndroidApkSecBanner')) return;
       const bar = document.createElement('div');
       bar.id = 'glAndroidApkSecBanner';
-      bar.style.cssText = 'position:fixed;left:8px;right:8px;bottom:10px;z-index:15000;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:11px;background:linear-gradient(135deg,#0f3d28,#145338);color:#fff;border:1.5px solid #d4af37;box-shadow:0 10px 28px rgba(0,0,0,.35);font-size:11.8px;line-height:1.35';
-      bar.innerHTML = '<div style="min-width:0;flex:1"><b>🛡️ Screen Protection:</b> Chrome cannot block Android screenshots/recording. Install <b>Secure Android APK</b>.</div>'
-        + '<a href="' + apkHref + '" style="flex:0 0 auto;padding:6px 10px;border-radius:8px;background:#d4af37;color:#0b2419;font-weight:800;font-size:11.5px;text-decoration:none;white-space:nowrap">📲 Get APK</a>'
+      bar.style.cssText = 'position:fixed;left:8px;right:8px;bottom:10px;z-index:15000;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:11px;background:linear-gradient(135deg,#0f3d28,#145338);color:#fff;border:1.5px solid #d4af37;box-shadow:0 10px 28px rgba(0,0,0,.35);font-size:12px;line-height:1.35';
+      bar.innerHTML = '<div style="min-width:0;flex:1"><b>Goldleaf Secure Android App</b></div>'
+        + '<a href="' + apkHref + '" style="flex:0 0 auto;padding:6px 12px;border-radius:8px;background:#d4af37;color:#0b2419;font-weight:800;font-size:11.8px;text-decoration:none;white-space:nowrap">Download Secure Android App</a>'
         + '<button type="button" aria-label="Dismiss" style="flex:0 0 auto;background:transparent;border:0;color:#e2e8f0;font-size:16px;padding:2px 5px;cursor:pointer" onclick="try{localStorage.setItem(\'gl_android_apk_banner_dismissed\',String(Date.now()))}catch(_){};this.parentElement.remove()">✕</button>';
       document.body.appendChild(bar);
     } catch (_) {}
@@ -795,42 +792,28 @@
         || window.__glEnforceUniversalOsShield === true
         || !isExemptAutomationTestEnv();
       const protoHref = 'goldleaf://open?url=' + encodeURIComponent(location.href);
-      const winExeHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Windows.exe?v=2.39.15-win11';
-      const macZipHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-macOS.zip?v=2.39.15-mac11';
-      const linuxShHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Linux.sh?v=2.39.15-lin11';
+      const winExeHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Windows.exe?v=2.39.16-win11';
+      const macZipHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-macOS.zip?v=2.39.16-mac11';
+      const linuxShHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Linux.sh?v=2.39.16-lin11';
 
       if ((isSignedIn || isWebInstalledPwa) && enforceNow) {
         document.getElementById('glWindowsAppSecBanner')?.remove();
         const gateId = osKind === 'windows' ? 'glWindowsSecureAppGate' : (osKind === 'macos' ? 'glMacSecureAppGate' : 'glLinuxSecureAppGate');
         if (document.getElementById(gateId)) return;
         const dlHref = osKind === 'windows' ? winExeHref : (osKind === 'macos' ? macZipHref : linuxShHref);
-        const dlLabel = osKind === 'windows'
-          ? '💻 Download Secure Windows App (.exe · Zero Install)'
-          : (osKind === 'macos' ? '🍎 Download Secure macOS App (.zip · Quartz Shield)' : '🐧 Download Secure Linux App (.sh · Recorder Shield)');
         const osName = osKind === 'windows' ? 'Windows' : (osKind === 'macos' ? 'macOS' : 'Linux');
-        const techNote = osKind === 'windows'
-          ? 'Enforces Windows Kernel / DWM <code>SetWindowDisplayAffinity(WDA_MONITOR)</code> + 30+ Local Recorder Blocker — Windows Snipping Tool, OBS, Game Bar, ShareX, Zoom &amp; AnyDesk record <b>100% pure black screen</b>.'
-          : (osKind === 'macos'
-            ? 'Enforces Apple Quartz WindowServer <code>NSWindowSharingNone</code> + Local Recorder Blocker — QuickTime, Cmd+Shift+5, CleanShot X, OBS &amp; Zoom record <b>zero pixels</b>.'
-            : 'Enforces isolated Goldleaf Linux Desktop window + X11/Wayland/PipeWire local screen-recorder process blocker.');
+        const openLabel = 'Open Installed Goldleaf Secure ' + osName + ' App';
+        const dlLabel = 'Download Secure ' + osName + ' App';
         const gate = document.createElement('div');
         gate.id = gateId;
         gate.style.cssText = 'position:fixed;inset:0;z-index:2147483640;display:grid;place-items:center;padding:20px;background:linear-gradient(160deg,#091f16,#123a29);color:#f8f4ea;text-align:center;font-family:system-ui,-apple-system,sans-serif';
-        gate.innerHTML = '<div style="max-width:440px;width:100%;padding:26px 22px;border-radius:18px;background:rgba(15,43,31,.97);border:1.5px solid #d4af37;box-shadow:0 24px 60px rgba(0,0,0,.65)">'
-          + '<div style="font-size:42px;margin-bottom:6px">🛡️</div>'
-          + '<div style="font-family:Georgia,serif;font-size:13px;font-weight:900;letter-spacing:2px;color:#f3cf75;margin-bottom:4px">GOLDLEAF · JEWELLERY ERP</div>'
-          + '<h2 style="margin:0 0 8px;font-size:18px;color:#fde68a">Universal ' + osName + ' Screen Protection Active</h2>'
-          + '<p style="margin:0 0 14px;font-size:13px;line-height:1.52;color:#e2ece6">'
-          + (isWebInstalledPwa
-            ? ('Web-installed browser shortcuts on ' + osName + ' cannot activate OS hardware screen-recording blocks. Use the official <b>Goldleaf Secure ' + osName + ' App</b> below for complete hardware blackout against local screen recorders.')
-            : (osName + ' browsers cannot block external local screen recorders (Snipping Tool, OBS, Game Bar, ShareX). To access Super Admin or Showroom with Universal Screen Protection ON, open inside the <b>Goldleaf Secure ' + osName + ' App</b>.'))
-          + '</p>'
+        gate.innerHTML = '<div style="max-width:380px;width:100%;padding:26px 22px;border-radius:18px;background:rgba(15,43,31,.97);border:1.5px solid #d4af37;box-shadow:0 24px 60px rgba(0,0,0,.65)">'
+          + '<div style="font-family:Georgia,serif;font-size:15px;font-weight:900;letter-spacing:2px;color:#fde68a;margin-bottom:16px">GOLDLEAF JEWELLERY ERP</div>'
           + (osKind !== 'linux'
-            ? '<a href="' + protoHref + '" data-gl-action="open-secure-app" style="display:block;width:100%;box-sizing:border-box;padding:12px 16px;border-radius:11px;background:linear-gradient(135deg,#15803d,#0f4c32);border:1.5px solid #86efac;color:#ffffff;font-weight:850;font-size:14px;text-decoration:none;margin-bottom:9px">🚀 Open Installed Goldleaf Secure ' + osName + ' App</a>'
+            ? '<a href="' + protoHref + '" data-gl-action="open-secure-app" style="display:block;width:100%;box-sizing:border-box;padding:12px 16px;border-radius:11px;background:linear-gradient(135deg,#15803d,#0f4c32);border:1.5px solid #86efac;color:#ffffff;font-weight:850;font-size:14px;text-decoration:none;margin-bottom:10px">' + openLabel + '</a>'
             : '')
-          + '<a href="' + dlHref + '" data-gl-action="download-secure-app" style="display:block;width:100%;box-sizing:border-box;padding:12px 16px;border-radius:11px;background:#d4af37;color:#0b2419;font-weight:850;font-size:13.8px;text-decoration:none;margin-bottom:10px">' + dlLabel + '</a>'
-          + '<p style="margin:0 0 12px;font-size:11.4px;line-height:1.45;color:#a8c2b3">' + techNote + '</p>'
-          + (isSignedIn ? '<button type="button" data-gl-action="signout-browser" onclick="document.getElementById(\'' + gateId + '\')?.remove();window.platformSignOut&&platformSignOut()" style="width:100%;min-height:36px;border-radius:9px;background:transparent;border:1px solid rgba(255,255,255,.25);color:#d6e4dc;font-size:12px;font-weight:650;cursor:pointer">↪ Sign Out of Browser</button>' : '')
+          + '<a href="' + dlHref + '" data-gl-action="download-secure-app" style="display:block;width:100%;box-sizing:border-box;padding:12px 16px;border-radius:11px;background:#d4af37;color:#0b2419;font-weight:850;font-size:14px;text-decoration:none;margin-bottom:' + (isSignedIn ? '10px' : '0') + '">' + dlLabel + '</a>'
+          + (isSignedIn ? '<button type="button" data-gl-action="signout-browser" onclick="document.getElementById(\'' + gateId + '\')?.remove();window.platformSignOut&&platformSignOut()" style="width:100%;min-height:36px;border-radius:9px;background:transparent;border:1px solid rgba(255,255,255,.22);color:#d6e4dc;font-size:12px;font-weight:650;cursor:pointer">Sign Out</button>' : '')
           + '</div>';
         document.body.appendChild(gate);
         return;
@@ -844,14 +827,14 @@
       const dismissedAt = Number(localStorage.getItem('gl_desktop_secure_banner_dismissed') || 0);
       if (dismissedAt && (Date.now() - dismissedAt) < 12 * 3600 * 1000) return;
       if (document.getElementById('glWindowsAppSecBanner')) return;
+      const osName = osKind === 'windows' ? 'Windows' : (osKind === 'macos' ? 'macOS' : 'Linux');
       const dlHref = osKind === 'windows' ? winExeHref : (osKind === 'macos' ? macZipHref : linuxShHref);
-      const dlShort = osKind === 'windows' ? '💻 Get Windows .exe' : (osKind === 'macos' ? '🍎 Get Mac App' : '🐧 Get Linux App');
       const bar = document.createElement('div');
       bar.id = 'glWindowsAppSecBanner';
-      bar.style.cssText = 'position:fixed;left:10px;right:10px;bottom:10px;max-width:780px;margin:0 auto;z-index:15000;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:11px;background:linear-gradient(135deg,#0f3d28,#145338);color:#fff;border:1.5px solid #d4af37;box-shadow:0 10px 28px rgba(0,0,0,.35);font-size:12px;line-height:1.35';
-      bar.innerHTML = '<div style="min-width:0;flex:1"><b>🛡️ Universal Screen Protection:</b> Browsers cannot block OS Snipping Tool / screen recorders. Use <b>Goldleaf Secure Desktop App</b> for 100% hardware blackout.</div>'
-        + (osKind !== 'linux' ? '<a href="' + protoHref + '" style="flex:0 0 auto;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;font-weight:800;font-size:11.5px;text-decoration:none;white-space:nowrap">🚀 Open App</a>' : '')
-        + '<a href="' + dlHref + '" style="flex:0 0 auto;padding:6px 10px;border-radius:8px;background:#d4af37;color:#0b2419;font-weight:800;font-size:11.5px;text-decoration:none;white-space:nowrap">' + dlShort + '</a>'
+      bar.style.cssText = 'position:fixed;left:10px;right:10px;bottom:10px;max-width:680px;margin:0 auto;z-index:15000;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:11px;background:linear-gradient(135deg,#0f3d28,#145338);color:#fff;border:1.5px solid #d4af37;box-shadow:0 10px 28px rgba(0,0,0,.35);font-size:12px;line-height:1.35';
+      bar.innerHTML = '<div style="min-width:0;flex:1"><b>Goldleaf Secure ' + osName + ' App</b></div>'
+        + (osKind !== 'linux' ? '<a href="' + protoHref + '" style="flex:0 0 auto;padding:6px 11px;border-radius:8px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;font-weight:800;font-size:11.8px;text-decoration:none;white-space:nowrap">Open Installed App</a>' : '')
+        + '<a href="' + dlHref + '" style="flex:0 0 auto;padding:6px 12px;border-radius:8px;background:#d4af37;color:#0b2419;font-weight:800;font-size:11.8px;text-decoration:none;white-space:nowrap">Download Secure ' + osName + ' App</a>'
         + '<button type="button" aria-label="Dismiss" style="flex:0 0 auto;background:transparent;border:0;color:#e2e8f0;font-size:16px;padding:2px 5px;cursor:pointer" onclick="try{localStorage.setItem(\'gl_desktop_secure_banner_dismissed\',String(Date.now()))}catch(_){};this.parentElement.remove()">✕</button>';
       document.body.appendChild(bar);
     } catch (_) {}

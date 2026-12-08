@@ -697,7 +697,7 @@ window.platformSetHighAlertScreenProtection = async function(enabled) {
   const meta = platformSavePlatformSecurityMeta({ highAlert: !!enabled });
   try {
     if (!platformIsDemo() && client) {
-      if (enabled) await client.rpc('goldleaf_set_screen_protection', { p_enabled: true }).catch(() => {});
+      if (enabled) { try { await client.rpc('goldleaf_set_screen_protection', { p_enabled: true }); } catch (_) {} }
       await window.platformSyncModulePrefsToCloud?.();
     }
   } catch (_) {}
@@ -930,12 +930,12 @@ function platformAuditView() {
       <output id="glScreenProtectionStatus" class="muted" aria-live="polite" style="font-size:12px">${highAlertOn ? 'HIGH ALERT ACTIVE · Blank black screen forced everywhere' : 'Per-Admin Mode · New admins start ON by default'}</output>
     </div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 12px;margin:10px 0;border-radius:10px;background:rgba(15,76,50,.06);border:1px solid rgba(15,76,50,.22)">
-      <div style="font-size:12px"><b>🛡️ Universal Cross-OS Hardware Anti-Recording Apps:</b> <span class="muted">Blocks Windows Snipping Tool, OBS, Game Bar, Android Screen Recorder &amp; macOS QuickTime at OS kernel level.</span></div>
+      <div style="font-size:12px"><b>Goldleaf Secure Apps</b></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Windows.exe?v=2.39.15-win11" class="button primary" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:800;text-decoration:none">💻 Windows Secure .exe</a>
-        <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.15-apk11" class="button" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:750;text-decoration:none">📲 Android APK v11</a>
-        <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-macOS.zip?v=2.39.15-mac11" class="button" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:750;text-decoration:none">🍎 macOS .app</a>
-        <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Linux.sh?v=2.39.15-lin11" class="button" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:750;text-decoration:none">🐧 Linux .sh</a>
+        <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Windows.exe?v=2.39.16-win11" class="button primary" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:800;text-decoration:none">Download Secure Windows App</a>
+        <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.16-apk11" class="button" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:750;text-decoration:none">Download Secure Android App</a>
+        <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-macOS.zip?v=2.39.16-mac11" class="button" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:750;text-decoration:none">Download Secure macOS App</a>
+        <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Linux.sh?v=2.39.16-lin11" class="button" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:750;text-decoration:none">Download Secure Linux App</a>
       </div>
     </div>
     <h3 class="gl-sa-subh">Per-Admin Screen Protection (${goldleafAdminShops.length + 1} accounts)</h3>
@@ -1625,7 +1625,7 @@ window.platformDeletePendingInvite = async function(idx) {
     const delPatch = { ['em:' + inv.email]: Math.max(Date.now(), Date.parse(inv.created_at || '') || 0) };
     if (inv.token) delPatch['tok:' + inv.token] = Date.now();
     if (!platformIsDemo() && client) {
-      await client.rpc('goldleaf_admin_delete_onboarding', { p_token: inv.token || null, p_email: inv.email }).catch(() => {});
+      try { await client.rpc('goldleaf_admin_delete_onboarding', { p_token: inv.token || null, p_email: inv.email }); } catch (_) {}
     }
     await platformPersistPendingInviteMaps(null, delPatch, [inv.email]);
     platformInvites = platformInvites.filter(r => String(r?.email || '').trim().toLowerCase() !== inv.email && (!inv.token || r?.token !== inv.token));
@@ -1750,7 +1750,7 @@ window.platformSaveEditedPendingInvite = async function(event, idx) {
           await platformPersistPendingInviteMaps(null, oldDelPatch, [oldInv.email]);
         }
       } else {
-        await client.rpc('goldleaf_admin_delete_onboarding', { p_token: oldInv.token || null, p_email: oldInv.email }).catch(() => {});
+        try { await client.rpc('goldleaf_admin_delete_onboarding', { p_token: oldInv.token || null, p_email: oldInv.email }); } catch (_) {}
         await platformPersistPendingInviteMaps(null, oldDelPatch, email !== oldInv.email ? [oldInv.email] : []);
         if (password) {
           const rpcCred = await client.rpc('goldleaf_admin_create_shop_owner', {
