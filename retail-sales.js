@@ -1024,11 +1024,11 @@ window.rbShareSaleWhatsApp=async function(id,directMode=''){
     return window.pdfShareOrDownload(rbBillModel(sale),'retail',null,num,fname);
   }
   if(directMode==='sms'){
-    return window.glSendWhatsAppMessage?window.glSendWhatsAppMessage({ phone: num, text: msg, shopName: shop }):window.open('https://wa.me/'+num+'?text='+encodeURIComponent(msg),'_blank','noopener');
+    return window.glSendWhatsAppMessage?window.glSendWhatsAppMessage({ phone: num, text: msg, shopName: shop }):(window.glOpenSingleWhatsappTab?window.glOpenSingleWhatsappTab('https://web.whatsapp.com/send?phone='+num+'&text='+encodeURIComponent(msg),num,msg):window.open('https://web.whatsapp.com/send?phone='+num+'&text='+encodeURIComponent(msg),'gl_whatsapp_web'));
   }
   const modeInfo=typeof window.glGetWaDispatchMode==='function'?window.glGetWaDispatchMode():{apiConfigured:false,quickAction:'ask',modeLabel:'WhatsApp Web'};
   if(modeInfo.quickAction==='sms'){
-    return window.glSendWhatsAppMessage?window.glSendWhatsAppMessage({ phone: num, text: msg, shopName: shop }):window.open('https://wa.me/'+num+'?text='+encodeURIComponent(msg),'_blank','noopener');
+    return window.glSendWhatsAppMessage?window.glSendWhatsAppMessage({ phone: num, text: msg, shopName: shop }):(window.glOpenSingleWhatsappTab?window.glOpenSingleWhatsappTab('https://web.whatsapp.com/send?phone='+num+'&text='+encodeURIComponent(msg),num,msg):window.open('https://web.whatsapp.com/send?phone='+num+'&text='+encodeURIComponent(msg),'gl_whatsapp_web'));
   }
   if(modeInfo.quickAction==='pdf'&&typeof window.pdfShareOrDownload==='function'){
     return window.pdfShareOrDownload(rbBillModel(sale),'retail',null,num,fname);
@@ -1053,7 +1053,7 @@ window.rbShareSaleWhatsApp=async function(id,directMode=''){
   document.getElementById('rbWaSendSmsBtn').onclick=()=>{
     bd.remove();
     if(typeof window.glSendWhatsAppMessage==='function')window.glSendWhatsAppMessage({ phone: num, text: msg, shopName: shop });
-    else window.open('https://wa.me/'+num+'?text='+encodeURIComponent(msg),'_blank','noopener');
+    else if(window.glOpenSingleWhatsappTab)window.glOpenSingleWhatsappTab('https://web.whatsapp.com/send?phone='+num+'&text='+encodeURIComponent(msg),num,msg);else window.open('https://web.whatsapp.com/send?phone='+num+'&text='+encodeURIComponent(msg),'gl_whatsapp_web');
   };
   document.getElementById('rbWaSendPdfBtn').onclick=()=>{
     bd.remove();

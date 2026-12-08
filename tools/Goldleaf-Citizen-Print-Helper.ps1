@@ -1552,6 +1552,19 @@ try {
       if ($method -eq 'GET' -and $path -eq '/health') {
         Send-Response $stream 200 (@{ok=$true;version=$script:HelperVersion;lanSupport=$true;biometricSupport=$script:WinBioReady;security='hardened-origin-rfc1918-png';service='Goldleaf Secured USB + LAN Print Bridge'}|ConvertTo-Json -Compress); continue
       }
+      if ($method -eq 'GET' -and $path -eq '/security-status') {
+        $recNames = @('snippingtool','screenclippinghost','screensketch','obs64','obs32','obs','sharex','bdcam','bandicam','camrecorder','camtasiastudio','camtasiarecorder','loom','screenrec','icecreamscreenrecorder','flashbackrecorder','debut','xsplit.core','fraps','dxtory','apowerrec','movaviscreenrecorder','greenshot','lightshot','picpick','flameshot','gyazo')
+        $activeRecs = @()
+        try {
+          foreach ($proc in @(Get-Process -ErrorAction SilentlyContinue)) {
+            $pn = ([string]$proc.ProcessName).ToLowerInvariant()
+            if ($recNames -contains $pn) { $activeRecs += $proc.ProcessName }
+            elseif ($pn -eq 'gamebar' -and $proc.MainWindowHandle -ne [IntPtr]::Zero) { $activeRecs += 'Xbox Game Bar' }
+          }
+        } catch {}
+        $activeRecs = @($activeRecs | Select-Object -Unique)
+        Send-Response $stream 200 (@{ok=$true;recorders=$activeRecs;count=$activeRecs.Count}|ConvertTo-Json -Compress); continue
+      }
       if ($method -eq 'GET' -and $path -eq '/biometric/status') {
         $bst = Get-WindowsBiometricStatus
         Send-Response $stream 200 ($bst|ConvertTo-Json -Compress); continue

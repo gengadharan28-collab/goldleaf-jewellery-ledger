@@ -3229,7 +3229,7 @@ window.rcShareQuoteWhatsApp = function(id){
     if (typeof window.glSendWhatsAppMessage === 'function') {
       window.glSendWhatsAppMessage({ phone, text, shopName, successToast: '✓ Quotation sent to +' + phone + '.', fallbackToast: '⚡ WhatsApp opened with quotation for +' + phone + '.' });
     } else {
-      window.open('https://api.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(text),'_blank','noopener');
+      window.glOpenSingleWhatsappTab?window.glOpenSingleWhatsappTab('https://web.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(text),phone,text):window.open('https://web.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(text),'gl_whatsapp_web');
     }
   };
   document.getElementById('rcWaSendPdfBtn').onclick=()=>{
@@ -3238,7 +3238,7 @@ window.rcShareQuoteWhatsApp = function(id){
       window.pdfShareOrDownload(quoteModel,'retail',null,phone,fname);
     }else{
       pdfPrintModel(quoteModel,'retail',chosen);
-      window.open('https://wa.me/'+phone,'_blank','noopener');
+      window.glOpenSingleWhatsappTab?window.glOpenSingleWhatsappTab('https://web.whatsapp.com/send?phone='+phone,phone,''):window.open('https://web.whatsapp.com/send?phone='+phone,'gl_whatsapp_web');
     }
   };
   document.getElementById('rcWaVerifyNumBtn').onclick=()=>{
@@ -6120,7 +6120,7 @@ window.rcShareChitWhatsApp=async function(mappingId){
   if (typeof window.glSendWhatsAppMessage === 'function') {
     window.glSendWhatsAppMessage({ phone, text: msg, shopName: shop });
   } else {
-    window.open('https://api.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(msg),'_blank','noopener');
+    window.glOpenSingleWhatsappTab?window.glOpenSingleWhatsappTab('https://web.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(msg),phone,msg):window.open('https://web.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(msg),'gl_whatsapp_web');
   }
 };
 window.rcShareChitEntryWhatsApp=async function(entryId){
@@ -6151,7 +6151,7 @@ window.rcShareChitEntryWhatsApp=async function(entryId){
   if (typeof window.glSendWhatsAppMessage === 'function') {
     window.glSendWhatsAppMessage({ phone, text: msg, shopName: shop });
   } else {
-    window.open('https://api.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(msg),'_blank','noopener');
+    window.glOpenSingleWhatsappTab?window.glOpenSingleWhatsappTab('https://web.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(msg),phone,msg):window.open('https://web.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(msg),'gl_whatsapp_web');
   }
 };
 window.rcExportChitCsv=function(){

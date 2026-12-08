@@ -180,6 +180,7 @@
     updateWatermark();
     updateScreenProtectionControl();
     try { maybeShowAndroidSecureApkBanner(); } catch (_) {}
+    try { maybeShowUniversalDesktopSecureAppGate(); } catch (_) {}
   }
   function getShopModulePrefsMap() {
     try {
@@ -512,7 +513,7 @@
     const act = document.activeElement;
     const actTag = String(act?.tagName || '');
     const actType = String(act?.type || '').toLowerCase();
-    if (!document.hidden && isNativeApkWebView()) {
+    if (!document.hidden && isNativeProtectedWebView()) {
       return;
     }
     if (!document.hidden && window._glNativePickerUntil && Date.now() < window._glNativePickerUntil) {
@@ -540,7 +541,7 @@
   setInterval(function () {
     if (!screenProtectionEnabled || isPrinting || document.body?.classList.contains('printing-customer-bill')) return;
     if (window._glBioPromptBusy || document.getElementById('glPinLockOverlay')) return;
-    if (isNativeApkWebView() || (window._glNativePickerUntil && Date.now() < window._glNativePickerUntil)) return;
+    if (isNativeProtectedWebView() || (window._glNativePickerUntil && Date.now() < window._glNativePickerUntil)) return;
     if (document.hidden) { showCurtainNow(); return; }
     if (window.__glEnforceFocusWatchdog === true || !isExemptAutomationTestEnv()) {
       if (typeof document.hasFocus === 'function' && !document.hasFocus()) showCurtainNow();
@@ -551,6 +552,21 @@
   function isNativeApkWebView() {
     const ua = String(navigator.userAgent || '');
     return /GoldleafAPK\//i.test(ua) || (/Android/i.test(ua) && /; wv\)/i.test(ua));
+  }
+  function isNativeWindowsSecureApp() {
+    const ua = String(navigator.userAgent || '');
+    return /\bGoldleafWindowsApp\//i.test(ua) || window.__glWindowsHardwareProtected === true;
+  }
+  function isNativeMacSecureApp() {
+    const ua = String(navigator.userAgent || '');
+    return /\bGoldleafMacApp\//i.test(ua) || window.__glMacHardwareProtected === true;
+  }
+  function isNativeLinuxSecureApp() {
+    const ua = String(navigator.userAgent || '');
+    return /\bGoldleafLinuxApp\//i.test(ua) || window.__glLinuxHardwareProtected === true;
+  }
+  function isNativeProtectedWebView() {
+    return isNativeApkWebView() || isNativeWindowsSecureApp() || isNativeMacSecureApp() || isNativeLinuxSecureApp();
   }
   function isDisplayCaptureConstraint(c) {
     if (!c || typeof c !== 'object') return false;
@@ -741,4 +757,139 @@
   }
   window.addEventListener('DOMContentLoaded', () => setTimeout(maybeShowAndroidSecureApkBanner, 1200));
   setInterval(maybeShowAndroidSecureApkBanner, 15000);
+
+  // 12. Universal Cross-Platform OS Screen-Recording Protection Gate (Windows / macOS / Linux + Web-Installed PWAs)
+  // Browsers & web-installed Chrome/Edge/Safari PWAs are prohibited by OS kernels from calling SetWindowDisplayAffinity(WDA_MONITOR) or NSWindowSharingNone.
+  // When Screen Protection is ON, gate unprotected browser tabs & web-installed PWAs and launch/download the hardware-protected Native Secure App.
+  function removeDesktopSecureGates() {
+    document.getElementById('glWindowsSecureAppGate')?.remove();
+    document.getElementById('glMacSecureAppGate')?.remove();
+    document.getElementById('glLinuxSecureAppGate')?.remove();
+    document.getElementById('glWindowsAppSecBanner')?.remove();
+  }
+  function detectUnprotectedDesktopOs() {
+    if (isNativeProtectedWebView()) return '';
+    const ua = String(navigator.userAgent || '');
+    if (/Android/i.test(ua)) return '';
+    const isIpadDesktopUa = navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints || 0) > 1;
+    if (/iPhone|iPad|iPod/i.test(ua) || isIpadDesktopUa) return '';
+    if (/\bWindows\b/i.test(ua)) return 'windows';
+    if (/Macintosh|Mac OS X/i.test(ua)) return 'macos';
+    if (/\bLinux\b/i.test(ua)) return 'linux';
+    return '';
+  }
+  function maybeShowUniversalDesktopSecureAppGate() {
+    try {
+      if (!document.body) return;
+      const osKind = detectUnprotectedDesktopOs();
+      if (!osKind || !screenProtectionEnabled) {
+        removeDesktopSecureGates();
+        return;
+      }
+      const isWebInstalledPwa = !!(
+        (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: window-controls-overlay)').matches))
+        || navigator.standalone
+      );
+      const isSignedIn = !!(typeof session !== 'undefined' && session?.user);
+      const enforceNow = window.__glEnforceWindowsBrowserShield === true
+        || window.__glEnforceUniversalOsShield === true
+        || !isExemptAutomationTestEnv();
+      const protoHref = 'goldleaf://open?url=' + encodeURIComponent(location.href);
+      const winExeHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Windows.exe?v=2.39.15-win11';
+      const macZipHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-macOS.zip?v=2.39.15-mac11';
+      const linuxShHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Linux.sh?v=2.39.15-lin11';
+
+      if ((isSignedIn || isWebInstalledPwa) && enforceNow) {
+        document.getElementById('glWindowsAppSecBanner')?.remove();
+        const gateId = osKind === 'windows' ? 'glWindowsSecureAppGate' : (osKind === 'macos' ? 'glMacSecureAppGate' : 'glLinuxSecureAppGate');
+        if (document.getElementById(gateId)) return;
+        const dlHref = osKind === 'windows' ? winExeHref : (osKind === 'macos' ? macZipHref : linuxShHref);
+        const dlLabel = osKind === 'windows'
+          ? '💻 Download Secure Windows App (.exe · Zero Install)'
+          : (osKind === 'macos' ? '🍎 Download Secure macOS App (.zip · Quartz Shield)' : '🐧 Download Secure Linux App (.sh · Recorder Shield)');
+        const osName = osKind === 'windows' ? 'Windows' : (osKind === 'macos' ? 'macOS' : 'Linux');
+        const techNote = osKind === 'windows'
+          ? 'Enforces Windows Kernel / DWM <code>SetWindowDisplayAffinity(WDA_MONITOR)</code> + 30+ Local Recorder Blocker — Windows Snipping Tool, OBS, Game Bar, ShareX, Zoom &amp; AnyDesk record <b>100% pure black screen</b>.'
+          : (osKind === 'macos'
+            ? 'Enforces Apple Quartz WindowServer <code>NSWindowSharingNone</code> + Local Recorder Blocker — QuickTime, Cmd+Shift+5, CleanShot X, OBS &amp; Zoom record <b>zero pixels</b>.'
+            : 'Enforces isolated Goldleaf Linux Desktop window + X11/Wayland/PipeWire local screen-recorder process blocker.');
+        const gate = document.createElement('div');
+        gate.id = gateId;
+        gate.style.cssText = 'position:fixed;inset:0;z-index:2147483640;display:grid;place-items:center;padding:20px;background:linear-gradient(160deg,#091f16,#123a29);color:#f8f4ea;text-align:center;font-family:system-ui,-apple-system,sans-serif';
+        gate.innerHTML = '<div style="max-width:440px;width:100%;padding:26px 22px;border-radius:18px;background:rgba(15,43,31,.97);border:1.5px solid #d4af37;box-shadow:0 24px 60px rgba(0,0,0,.65)">'
+          + '<div style="font-size:42px;margin-bottom:6px">🛡️</div>'
+          + '<div style="font-family:Georgia,serif;font-size:13px;font-weight:900;letter-spacing:2px;color:#f3cf75;margin-bottom:4px">GOLDLEAF · JEWELLERY ERP</div>'
+          + '<h2 style="margin:0 0 8px;font-size:18px;color:#fde68a">Universal ' + osName + ' Screen Protection Active</h2>'
+          + '<p style="margin:0 0 14px;font-size:13px;line-height:1.52;color:#e2ece6">'
+          + (isWebInstalledPwa
+            ? ('Web-installed browser shortcuts on ' + osName + ' cannot activate OS hardware screen-recording blocks. Use the official <b>Goldleaf Secure ' + osName + ' App</b> below for complete hardware blackout against local screen recorders.')
+            : (osName + ' browsers cannot block external local screen recorders (Snipping Tool, OBS, Game Bar, ShareX). To access Super Admin or Showroom with Universal Screen Protection ON, open inside the <b>Goldleaf Secure ' + osName + ' App</b>.'))
+          + '</p>'
+          + (osKind !== 'linux'
+            ? '<a href="' + protoHref + '" data-gl-action="open-secure-app" style="display:block;width:100%;box-sizing:border-box;padding:12px 16px;border-radius:11px;background:linear-gradient(135deg,#15803d,#0f4c32);border:1.5px solid #86efac;color:#ffffff;font-weight:850;font-size:14px;text-decoration:none;margin-bottom:9px">🚀 Open Installed Goldleaf Secure ' + osName + ' App</a>'
+            : '')
+          + '<a href="' + dlHref + '" data-gl-action="download-secure-app" style="display:block;width:100%;box-sizing:border-box;padding:12px 16px;border-radius:11px;background:#d4af37;color:#0b2419;font-weight:850;font-size:13.8px;text-decoration:none;margin-bottom:10px">' + dlLabel + '</a>'
+          + '<p style="margin:0 0 12px;font-size:11.4px;line-height:1.45;color:#a8c2b3">' + techNote + '</p>'
+          + (isSignedIn ? '<button type="button" data-gl-action="signout-browser" onclick="document.getElementById(\'' + gateId + '\')?.remove();window.platformSignOut&&platformSignOut()" style="width:100%;min-height:36px;border-radius:9px;background:transparent;border:1px solid rgba(255,255,255,.25);color:#d6e4dc;font-size:12px;font-weight:650;cursor:pointer">↪ Sign Out of Browser</button>' : '')
+          + '</div>';
+        document.body.appendChild(gate);
+        return;
+      }
+
+      document.getElementById('glWindowsSecureAppGate')?.remove();
+      document.getElementById('glMacSecureAppGate')?.remove();
+      document.getElementById('glLinuxSecureAppGate')?.remove();
+
+      if (!enforceNow) return;
+      const dismissedAt = Number(localStorage.getItem('gl_desktop_secure_banner_dismissed') || 0);
+      if (dismissedAt && (Date.now() - dismissedAt) < 12 * 3600 * 1000) return;
+      if (document.getElementById('glWindowsAppSecBanner')) return;
+      const dlHref = osKind === 'windows' ? winExeHref : (osKind === 'macos' ? macZipHref : linuxShHref);
+      const dlShort = osKind === 'windows' ? '💻 Get Windows .exe' : (osKind === 'macos' ? '🍎 Get Mac App' : '🐧 Get Linux App');
+      const bar = document.createElement('div');
+      bar.id = 'glWindowsAppSecBanner';
+      bar.style.cssText = 'position:fixed;left:10px;right:10px;bottom:10px;max-width:780px;margin:0 auto;z-index:15000;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:11px;background:linear-gradient(135deg,#0f3d28,#145338);color:#fff;border:1.5px solid #d4af37;box-shadow:0 10px 28px rgba(0,0,0,.35);font-size:12px;line-height:1.35';
+      bar.innerHTML = '<div style="min-width:0;flex:1"><b>🛡️ Universal Screen Protection:</b> Browsers cannot block OS Snipping Tool / screen recorders. Use <b>Goldleaf Secure Desktop App</b> for 100% hardware blackout.</div>'
+        + (osKind !== 'linux' ? '<a href="' + protoHref + '" style="flex:0 0 auto;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;font-weight:800;font-size:11.5px;text-decoration:none;white-space:nowrap">🚀 Open App</a>' : '')
+        + '<a href="' + dlHref + '" style="flex:0 0 auto;padding:6px 10px;border-radius:8px;background:#d4af37;color:#0b2419;font-weight:800;font-size:11.5px;text-decoration:none;white-space:nowrap">' + dlShort + '</a>'
+        + '<button type="button" aria-label="Dismiss" style="flex:0 0 auto;background:transparent;border:0;color:#e2e8f0;font-size:16px;padding:2px 5px;cursor:pointer" onclick="try{localStorage.setItem(\'gl_desktop_secure_banner_dismissed\',String(Date.now()))}catch(_){};this.parentElement.remove()">✕</button>';
+      document.body.appendChild(bar);
+    } catch (_) {}
+  }
+  window.glCheckUniversalDesktopShield = maybeShowUniversalDesktopSecureAppGate;
+  window.addEventListener('DOMContentLoaded', () => setTimeout(maybeShowUniversalDesktopSecureAppGate, 400));
+  setInterval(maybeShowUniversalDesktopSecureAppGate, 1200);
+
+  // 13. iOS / Safari AirPlay, RemotePlayback & Multi-Touch Screenshot Guard + Local Windows Helper Recorder Poll
+  document.addEventListener('touchstart', function (e) {
+    if (!screenProtectionEnabled) return;
+    if (e.touches && e.touches.length >= 3) {
+      showCurtainNow();
+      setTimeout(() => { if (!document.hidden) hideCurtainNow(); }, 1200);
+    }
+  }, { passive: true, capture: true });
+
+  let localHelperProbeFailUntil = 0;
+  setTimeout(function () {
+    setInterval(async function () {
+      if (!screenProtectionEnabled || document.hidden || isNativeWindowsSecureApp()) return;
+      const ua = String(navigator.userAgent || '');
+      if (!/\bWindows\b/i.test(ua)) return;
+      if (Date.now() < localHelperProbeFailUntil) return;
+      try {
+        const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 400) : null;
+        const res = await fetch('http://127.0.0.1:17655/security-status', ctrl ? { signal: ctrl.signal } : {});
+        if (timer) clearTimeout(timer);
+        if (!res || !res.ok) { localHelperProbeFailUntil = Date.now() + 20000; return; }
+        const data = await res.json();
+        if (data && Array.isArray(data.recorders) && data.recorders.length > 0) {
+          const rec = String(data.recorders[0] || 'Local Recorder');
+          flashShield('External Windows screen recorder (' + rec + ') detected — Goldleaf screen locked.', 'Local Screen Recorder Blocked (' + rec + ')', 'CRITICAL');
+        }
+      } catch (_) {
+        localHelperProbeFailUntil = Date.now() + 25000;
+      }
+    }, 3500);
+  }, 4500);
 })();

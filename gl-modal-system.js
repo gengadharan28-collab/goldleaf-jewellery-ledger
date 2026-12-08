@@ -1118,8 +1118,12 @@
     let tpl = String(rawTemplateOverride || cfg[cfgKey] || window.GL_WA_DEFAULT_TEMPLATES[kind] || '').trim();
     if (!tpl) return '';
     const shop = String(vars.shop || (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || (typeof db !== 'undefined' && db?.shopName) || 'Goldleaf Jewellery').trim();
+    const activeSlot = cfg.waActiveSenderSlot === 'secondary' && String(cfg.waSenderPhone2 || '').replace(/\D+/g, '').length >= 10 ? 'secondary' : 'primary';
+    const rawSenderDigits = String((activeSlot === 'secondary' ? cfg.waSenderPhone2 : cfg.waSenderPhone) || (typeof db !== 'undefined' && db?.shopPhone) || (typeof goldleafContext !== 'undefined' && goldleafContext?.phone) || '').replace(/\D+/g, '').slice(-10);
+    const defaultSenderPhone = rawSenderDigits.length === 10 ? ('+91 ' + rawSenderDigits) : '';
     const map = Object.assign({
       shop,
+      senderPhone: defaultSenderPhone,
       customer: 'Customer',
       phone: '',
       code: '',
@@ -1137,7 +1141,8 @@
       scheme: 'Gold Plan',
       pdfLink: ''
     }, vars || {}, { shop });
-    let out = tpl.replace(/\{(shop|customer|phone|code|docNo|date|validUntil|items|itemsShort|netWeight|total|paid|balance|goldRate|silverRate|scheme|pdfLink)\}/g, (_, k) => String(map[k] ?? ''));
+    if (!map.senderPhone && defaultSenderPhone) map.senderPhone = defaultSenderPhone;
+    let out = tpl.replace(/\{(shop|senderPhone|customer|phone|code|docNo|date|validUntil|items|itemsShort|netWeight|total|paid|balance|goldRate|silverRate|scheme|pdfLink)\}/g, (_, k) => String(map[k] ?? ''));
     if (kind === 'verify' && map.code && !out.includes(String(map.code))) {
       out += ' *' + String(map.code) + '*';
     }
@@ -1159,6 +1164,9 @@
     let savedLaunch = '';
     try { savedLaunch = localStorage.getItem('gl_wa_launch_mode') || ''; } catch (_) {}
     const launchMode = (cfg.waLaunchMode === 'app' || savedLaunch === 'app') ? 'app' : 'web';
+    const activeSlot = cfg.waActiveSenderSlot === 'secondary' && String(cfg.waSenderPhone2 || '').replace(/\D+/g, '').length >= 10 ? 'secondary' : 'primary';
+    const senderDigits = String((activeSlot === 'secondary' ? cfg.waSenderPhone2 : cfg.waSenderPhone) || (typeof db !== 'undefined' && db?.shopPhone) || (typeof goldleafContext !== 'undefined' && goldleafContext?.phone) || '').replace(/\D+/g, '').slice(-10);
+    const senderLabel = String((activeSlot === 'secondary' ? cfg.waSenderLabel2 : cfg.waSenderLabel) || (activeSlot === 'secondary' ? 'Counter 2' : 'Main Showroom')).trim();
     return {
       cfg,
       hasWebhook,
@@ -1168,6 +1176,10 @@
       isMobileUa,
       launchMode,
       quickAction: cfg.waQuickAction || 'ask',
+      senderPhone: senderDigits,
+      senderFormatted: senderDigits.length === 10 ? ('+91 ' + senderDigits) : '',
+      senderLabel,
+      activeSlot,
       modeLabel: hasWebhook
         ? 'Automatic · Custom WhatsApp Sender API'
         : (hasMetaCloud
@@ -1184,6 +1196,49 @@
       if (timer) clearTimeout(timer);
     }
   }
+  window.glOpenSingleWhatsappTab = function (waUrl, intlPhone = '', fullText = '', preWin = null) {
+    const cleanUrl = String(waUrl || 'https://web.whatsapp.com/').trim();
+    const digits = String(intlPhone || '').replace(/\D+/g, '');
+    const msgText = String(fullText || '');
+    try {
+      // 1. Native Goldleaf Secure Windows App: built-in Single-Tab Zero-Reload WebView2 companion!
+      if (window.GoldleafSecurity && typeof window.GoldleafSecurity.openSingleWhatsApp === 'function') {
+        if (window.GoldleafSecurity.openSingleWhatsApp(digits, msgText, cleanUrl)) {
+          try { if (preWin && !preWin.closed) preWin.close(); } catch (_) {}
+          return { ok: true, method: 'native-single-tab' };
+        }
+      }
+      // 2. Goldleaf Chrome/Edge Single-Tab Extension: reuses already-open web.whatsapp.com tab in Chrome with ZERO reload!
+      if (document.documentElement?.dataset?.glWaSingleTabExt === '1') {
+        try { if (preWin && !preWin.closed) preWin.close(); } catch (_) {}
+        window.postMessage({ type: 'GL_WA_SINGLE_TAB_SEND', phone: digits, text: msgText, url: cleanUrl }, '*');
+        return { ok: true, method: 'chrome-ext-single-tab' };
+      }
+      // 3. Persistent single window reference + unified target name 'gl_whatsapp_web' (no noopener, no _blank)
+      if (preWin && !preWin.closed) {
+        preWin.location.href = cleanUrl;
+        try { preWin.focus(); } catch (_) {}
+        window._glSingleWaTabRef = preWin;
+        return { ok: true, method: 'prewin-reuse' };
+      }
+      if (window._glSingleWaTabRef && !window._glSingleWaTabRef.closed) {
+        try {
+          window._glSingleWaTabRef.location.href = cleanUrl;
+          window._glSingleWaTabRef.focus();
+          return { ok: true, method: 'handle-reuse' };
+        } catch (_) {}
+      }
+      const w = window.open(cleanUrl, 'gl_whatsapp_web');
+      if (w) {
+        window._glSingleWaTabRef = w;
+        try { w.focus(); } catch (_) {}
+      }
+      return { ok: true, method: 'named-single-tab' };
+    } catch (_) {
+      return { ok: false, method: 'error' };
+    }
+  };
+
   window.glSendWhatsAppMessage = async function (opts = {}) {
     const preWin = opts.waWin || null;
     if (!window.glCanAccessWhatsApp()) {
@@ -1209,7 +1264,7 @@
         const res = await glFetchWithTimeout(String(cfg.waSenderUrl).trim(), {
           method: 'POST',
           headers: Object.assign({ 'Content-Type': 'application/json' }, cfg.waCloudToken ? { 'Authorization': 'Bearer ' + String(cfg.waCloudToken).trim() } : {}),
-          body: JSON.stringify(Object.assign({ to: norm.intl, phone: norm.local10 || norm.intl, shopName, message: fullText }, opts.code ? { code: String(opts.code) } : {}, docUrl ? { documentUrl: docUrl, filename } : {}))
+          body: JSON.stringify(Object.assign({ from: mode.senderPhone ? ('91' + mode.senderPhone) : '', fromLabel: mode.senderLabel || '', to: norm.intl, phone: norm.local10 || norm.intl, shopName, message: fullText }, opts.code ? { code: String(opts.code) } : {}, docUrl ? { documentUrl: docUrl, filename } : {}))
         }, 4200);
         if (res && res.ok) {
           autoSent = true;
@@ -1265,15 +1320,16 @@
     }
     if (opts.autoOpenChat !== false) {
       try {
-        if (preWin && !preWin.closed) {
-          preWin.location.href = waUrl;
-        } else if (mode.isApkUa) {
+        if (mode.isApkUa) {
           window.location.href = waUrl;
         } else if (useAppProtocol) {
-          window.open(waUrl, '_self');
+          const a = document.createElement('a');
+          a.href = waUrl;
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => a.remove(), 250);
         } else {
-          // Reuse single warm 'gl_whatsapp_web' tab so WhatsApp Web does not cold-boot a new tab on every message!
-          window.open(waUrl, 'gl_whatsapp_web');
+          window.glOpenSingleWhatsappTab(waUrl, norm.intl, fullText, preWin);
         }
       } catch (_) {}
     }

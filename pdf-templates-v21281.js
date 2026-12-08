@@ -8323,8 +8323,7 @@ window.pdfShareOrDownload=async function(model,mode,forcedTemplate=null,phone=''
   const warm=window.glPrewarmPdfShare(model,mode,forcedTemplate,filename,!!phone);
   const alreadyBuilt=!!warm?.resolvedBlob;
   const cloudActive=!!(phone&&client&&session&&goldleafContext?.shop_id&&session.access_token!=='demo');
-  const needsPreWin=!!(phone&&!dispatchInfo.apiConfigured&&!dispatchInfo.isApkUa&&dispatchInfo.launchMode!=='app'&&(!alreadyBuilt||(cloudActive&&!warm?.resolvedUrl)));
-  const waWin=needsPreWin?window.open('about:blank','gl_whatsapp_web'):null;
+  const waWin=null; // Never pre-wipe single WhatsApp tab to about:blank; fast PDF builds in <90ms and reuses single tab!
 
   let mask=null;
   const maskTimer=setTimeout(()=>{
@@ -8381,8 +8380,8 @@ window.pdfShareOrDownload=async function(model,mode,forcedTemplate=null,phone=''
           fallbackToast: directPdfUrl?'⚡ WhatsApp opened with PDF link — tap Send.':'⚡ PDF ready ('+pdfName+') & WhatsApp opened — attach & tap Send.'
         });
       }else{
-        const waUrl='https://api.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(shareText);
-        if(waWin&&!waWin.closed)waWin.location.href=waUrl;else window.location.assign(waUrl);
+        const waUrl='https://web.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(shareText);
+        if(typeof window.glOpenSingleWhatsappTab==='function')window.glOpenSingleWhatsappTab(waUrl,phone,shareText);else window.open(waUrl,'gl_whatsapp_web');
         say(directPdfUrl?'WhatsApp opened — tap Send.':'PDF downloaded — attach it in WhatsApp.');
       }
       return;

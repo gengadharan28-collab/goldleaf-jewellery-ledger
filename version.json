@@ -1,8 +1,13 @@
 {
-  "version": "2.39.14",
+  "version": "2.39.15",
   "releaseDate": "08 Dec 2026",
-  "apkVersion": "2.39.14",
+  "apkVersion": "2.39.15",
   "apkVersionCode": 11,
-  "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.14-apk11",
-  "notes": "Super Admin Pending Invitations Links + Edit/Delete + Invite login fix + 1:1 Modal View / Format Designer / WhatsApp PDF sync + WhatsApp PDF & Bill Format Chooser + Universal Admin & APK v11 Screen Recording Protection"
+  "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.15-apk11",
+  "windowsAppVersion": "2.39.15",
+  "windowsAppUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Windows.exe?v=2.39.15-win11",
+  "macAppUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-macOS.zip?v=2.39.15-mac11",
+  "linuxAppUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Linux.sh?v=2.39.15-lin11",
+  "chromeWaSingleTabExtUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-WhatsApp-Single-Tab-Chrome-Extension.zip?v=2.39.15",
+  "notes": "Universal Cross-OS Hardware Screen-Recording Protection (Windows DWM WDA_MONITOR Secure .exe + Android APK v11 FLAG_SECURE + macOS Quartz NSWindowSharingNone .app + Linux Recorder Watchdog + Browser/PWA Shield Gate) + Shop Outgoing WhatsApp Sender Number & QR Device Link + Persistent Single-Tab Zero-Reload WhatsApp Dispatch"
 }

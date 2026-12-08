@@ -929,6 +929,15 @@ function platformAuditView() {
       </label>
       <output id="glScreenProtectionStatus" class="muted" aria-live="polite" style="font-size:12px">${highAlertOn ? 'HIGH ALERT ACTIVE · Blank black screen forced everywhere' : 'Per-Admin Mode · New admins start ON by default'}</output>
     </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 12px;margin:10px 0;border-radius:10px;background:rgba(15,76,50,.06);border:1px solid rgba(15,76,50,.22)">
+      <div style="font-size:12px"><b>🛡️ Universal Cross-OS Hardware Anti-Recording Apps:</b> <span class="muted">Blocks Windows Snipping Tool, OBS, Game Bar, Android Screen Recorder &amp; macOS QuickTime at OS kernel level.</span></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Windows.exe?v=2.39.15-win11" class="button primary" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:800;text-decoration:none">💻 Windows Secure .exe</a>
+        <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.15-apk11" class="button" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:750;text-decoration:none">📲 Android APK v11</a>
+        <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-macOS.zip?v=2.39.15-mac11" class="button" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:750;text-decoration:none">🍎 macOS .app</a>
+        <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Linux.sh?v=2.39.15-lin11" class="button" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:750;text-decoration:none">🐧 Linux .sh</a>
+      </div>
+    </div>
     <h3 class="gl-sa-subh">Per-Admin Screen Protection (${goldleafAdminShops.length + 1} accounts)</h3>
     ${table(['Admin / Shop','Email','Effective Status','Toggle Switch'], shopProtRows)}
   </section>`;

@@ -1,9 +1,9 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.14';
-  const CURRENT_BUILD = 'goldleaf-shell-v2666';
+  const CURRENT_VERSION = '2.39.15';
+  const CURRENT_BUILD = 'goldleaf-shell-v2667';
   const CURRENT_DATE = '08 Dec 2026';
-  const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.14-apk11';
+  const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.15-apk11';
 
   function getInstalledApkCode() {
     try {
@@ -59,9 +59,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.39.13',
+      version: '2.39.15',
       date: '08 Dec 2026',
       tag: 'Current',
+      category: 'Universal Cross-OS Hardware Anti-Recording & Shop WhatsApp Sender Manager',
+      title: 'Windows DWM WDA_MONITOR Secure .exe + macOS Quartz .app + Linux Shield + Browser/PWA Gate + Shop Outgoing WhatsApp Sender Number & QR Link',
+      notes: [
+        'Shipped native Goldleaf-ERP-Secure-Windows.exe enforcing Windows Kernel SetWindowDisplayAffinity(WDA_MONITOR) + 30+ Local Recorder Watchdog so Windows Snipping Tool (Video & Snip), OBS, Xbox Game Bar, ShareX, Zoom & AnyDesk record 100% pure black screen.',
+        'Shipped Goldleaf-ERP-Secure-macOS.zip (Quartz NSWindowSharingNone) and Goldleaf-ERP-Secure-Linux.sh, upgraded Web Install App across all OSes, and enforced Universal Browser & Web-Installed PWA Shield Gate whenever Screen Protection is ON.',
+        'Added Section 1 (Shop Outgoing WhatsApp Sender Number & Device Link) in Settings -> WhatsApp Integration with Primary & Secondary counter numbers, active sender switcher, 1-click WhatsApp Web QR / Desktop App connection, self-test verification & {senderPhone} template tag.'
+      ]
+    },
+    {
+      version: '2.39.13',
+      date: '08 Dec 2026',
+      tag: 'Previous',
       category: 'Lightning WhatsApp PDF & Message Format Studio',
       title: 'Zero-CDN Native Binary PDF Engine (<120ms) + 0ms Message Dispatch + Editable WhatsApp Format Studio with 17 Presets',
       notes: [
