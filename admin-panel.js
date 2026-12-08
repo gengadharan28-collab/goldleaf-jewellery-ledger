@@ -288,6 +288,8 @@ const PLATFORM_MODULE_LIST = [
   ['rate_book', 'Rate Book (Navigation)', 'Rate Book tab in navigation bar', true],
   ['update_history', 'Update History (Navigation)', 'Update History tab in navigation bar', true],
   ['settings_access', 'Settings (Navigation)', 'Settings tab in navigation bar', true],
+  ['lot_entry', 'Lot Entry (Navigation)', 'Lot Entry tab in navigation bar', true],
+  ['repairs', 'Repairs (Navigation)', 'Repairs tab in navigation bar', true],
   ['suppliers', 'Suppliers (Navigation)', 'Suppliers tab in navigation bar', true],
   ['cost_structure', 'Cost Structure (Navigation)', 'Cost Structure tab in navigation bar', true],
   ['sales_billing', 'Sales Billing & Returns', 'Retail bills, receipts & sales returns', true],
@@ -648,7 +650,7 @@ window.platformToggleMultiBranchCard = function(cb) {
     sumEl.textContent = onCount + '/' + cbs.length + ' modules enabled';
   }
 };
-window.PLATFORM_EST_ONLY_OFF = ['sales_billing','purchases_suppliers','products','stock_tagging','chit','orders_repairs','crm_vouchers','accounts','reports_gst','rfid_verification','gift_items','announcements','backup_drive','dashboard','customer_register','rate_book','update_history','suppliers','cost_structure'];
+window.PLATFORM_EST_ONLY_OFF = ['sales_billing','purchases_suppliers','products','stock_tagging','chit','orders_repairs','crm_vouchers','accounts','reports_gst','rfid_verification','gift_items','announcements','backup_drive','dashboard','customer_register','rate_book','update_history','suppliers','cost_structure','lot_entry','repairs'];
 window.platformIsEstOnlyMods = function(m) { return !!m && m.estimation !== false && window.PLATFORM_EST_ONLY_OFF.every(k => m[k] === false); };
 window.platformEstOnlyToggle = function(cb) {
   const f = cb?.closest?.('form'); if (!f || !cb.checked) return;

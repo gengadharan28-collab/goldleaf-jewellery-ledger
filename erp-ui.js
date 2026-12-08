@@ -309,9 +309,9 @@ window.erpApplyModuleEntitlementsBase=function(){
     [/^estimation|^quotation/i,'estimation'],
     [/^purchase/i,'purchases_suppliers'],[/^suppliers$/i,'suppliers'],
     [/^products$/i,'products'],[/^cost structure$/i,'cost_structure'],
-    [/^stock\s*&\s*tagging$|^tagging$|^lot entry$/i,'stock_tagging'],
+    [/^stock\s*&\s*tagging$|^tagging$/i,'stock_tagging'],[/^lot entry$/i,'lot_entry'],
     [/^chit$/i,'chit'],
-    [/^order tracking$|^crm\s*&\s*orders$|^repairs$/i,'orders_repairs'],
+    [/^order tracking$|^crm\s*&\s*orders$/i,'orders_repairs'],[/^repairs$/i,'repairs'],
     [/^crm$/i,'crm_vouchers'],
     [/^accounts$|^parent group$/i,'accounts'],
     [/^reports$|^summary$/i,'reports_gst'],
@@ -337,7 +337,7 @@ window.erpApplyModuleEntitlementsBase=function(){
   document.querySelectorAll('#nav > button[data-rc-sidebar], #nav > button[data-rga-sidebar]').forEach(checkBtn);
   // Page guard: if the open page belongs to a module that is OFF, move to the first allowed page
   try{
-    const pageRules={'Dashboard':'dashboard','Register':'customer_register','Rate Book':'rate_book','Update History':'update_history','Settings':'settings_access','Sales Entry':'sales_billing','Estimation / Quotation':'estimation','Purchase':'purchases_suppliers','Suppliers':'suppliers','Products':'products','Cost Structure':'cost_structure','Stock & Tagging':'stock_tagging','Tagging':'stock_tagging','Lot Entry':'stock_tagging','Chit':'chit','Order Tracking':'orders_repairs','CRM':'crm_vouchers','Accounts':'accounts','Parent Group':'accounts','Reports':'reports_gst','Stock Verification':'rfid_verification'};
+    const pageRules={'Dashboard':'dashboard','Register':'customer_register','Rate Book':'rate_book','Update History':'update_history','Settings':'settings_access','Sales Entry':'sales_billing','Estimation / Quotation':'estimation','Purchase':'purchases_suppliers','Suppliers':'suppliers','Products':'products','Cost Structure':'cost_structure','Stock & Tagging':'stock_tagging','Tagging':'stock_tagging','Lot Entry':'lot_entry','Chit':'chit','Order Tracking':'orders_repairs','CRM':'crm_vouchers','Accounts':'accounts','Parent Group':'accounts','Reports':'reports_gst','Stock Verification':'rfid_verification'};
     const need=pageRules[page];
     if(need&&!window.glShopHasFeature(need)&&!window.__glModGuard){
       window.__glModGuard=true;
