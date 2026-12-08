@@ -492,7 +492,8 @@ window.platformSyncModulePrefsToCloud = async function() {
     if (typeof db === 'object' && db) db.sharedRates = nextShared;
     try { localStorage.setItem('goldleaf-cached-public-rates', JSON.stringify(nextShared)); } catch {}
     try {
-      window._glGlobalEntChannel?.send?.({ type: 'broadcast', event: 'entitlements_updated', payload: { at: Date.now() } });
+      window.setupGlobalEntitlementsRealtime?.();
+      await window._glGlobalEntChannel?.send?.({ type: 'broadcast', event: 'entitlements_updated', payload: { at: Date.now() } });
     } catch {}
     return null;
   } catch (err) {
@@ -2951,6 +2952,33 @@ window.platformKickShopScreens = async function (shopId, shopName) {
   try { window.setupGlobalEntitlementsRealtime?.(); await window._glGlobalEntChannel?.send?.({ type: 'broadcast', event: 'kick_screen', payload: { screen_id: null, shop_id: shopId, at: Date.now() } }); } catch (_) {}
 };
 
+// ---- Live module sync: shop devices pick up Super Admin module/navigation switch changes within seconds ----
+if (!window.__glModuleLiveSyncStarted) {
+  window.__glModuleLiveSyncStarted = true;
+  let busy = false;
+  const syncModulesNow = async () => {
+    if (busy) return;
+    if (!session || !client || !goldleafContext?.shop_id || goldleafContext.is_super_admin || platformIsDemo()) return;
+    busy = true;
+    try {
+      const r = await client.rpc('goldleaf_get_shared_rates');
+      const sr = r && !r.error ? r.data : null;
+      if (!sr || !sr._shopModulePrefs) return;
+      const before = JSON.stringify(goldleafContext.shop_modules || {});
+      window.platformIngestCloudModulePrefs?.(sr._shopModulePrefs);
+      const after = JSON.stringify(goldleafContext.shop_modules || {});
+      if (before !== after) {
+        try { window.glApplyEffectiveScreenProtectionNow?.(); window.erpSyncUpdatePill?.(); window.glSyncWhatsappVisibility?.(); } catch (_) {}
+        if (typeof v2HasFocusedEdit !== 'function' || !v2HasFocusedEdit()) render();
+        else setTimeout(() => { try { render(); } catch (_) {} }, 4000);
+      }
+    } catch (_) {
+    } finally { busy = false; }
+  };
+  window.glSyncModulesNow = syncModulesNow;
+  setInterval(() => { if (document.visibilityState === 'visible') syncModulesNow(); }, 12000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncModulesNow(); });
+}
 if (!window.__glScreenHeartbeatStarted) {
   window.__glScreenHeartbeatStarted = true;
   setInterval(() => {
