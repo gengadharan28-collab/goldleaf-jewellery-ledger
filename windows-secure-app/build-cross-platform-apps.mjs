@@ -254,9 +254,9 @@ fs.writeFileSync(linuxShPath, linuxSh, { encoding: 'utf8', mode: 0o755 });
 // Build Official Goldleaf WhatsApp Single-Tab Zero-Reload Chrome/Edge Extension (.zip)
 const extManifest = JSON.stringify({
   manifest_version: 3,
-  name: 'Goldleaf ERP · WhatsApp Single-Tab Bridge (Zero Reload)',
-  version: '2.39.15',
-  description: 'Reuses your already-open WhatsApp Web tab in Chrome/Edge with zero new tabs and zero page reload when sending from Goldleaf ERP.',
+  name: 'Goldleaf ERP · WhatsApp Same-Tab Bridge',
+  version: '2.39.18',
+  description: 'Sends Goldleaf ERP WhatsApp messages in your already-open WhatsApp Web tab instead of opening new tabs.',
   permissions: ['tabs', 'scripting'],
   host_permissions: ['https://web.whatsapp.com/*'],
   background: { service_worker: 'background.js' },
@@ -290,43 +290,23 @@ const extContentJs = `(function(){
 })();
 `;
 
-const extBackgroundJs = `chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+const extBackgroundJs = String.raw`chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || msg.type !== 'GL_WA_SINGLE_TAB_SEND') return;
-  const phone = String(msg.phone || '').replace(/\\D+/g, '');
+  const phone = String(msg.phone || '').replace(/\D+/g, '');
   const text = String(msg.text || '');
-  const fallbackUrl = phone
-    ? ('https://web.whatsapp.com/send?phone=' + phone + (text ? '&text=' + encodeURIComponent(text) : ''))
-    : (text ? ('https://web.whatsapp.com/send?text=' + encodeURIComponent(text)) : 'https://web.whatsapp.com/');
-  const spaHref = (phone || text)
-    ? ('https://api.whatsapp.com/send?' + (phone ? 'phone=' + phone + '&' : '') + 'text=' + encodeURIComponent(text))
-    : '';
-
+  const sendUrl = (phone || text)
+    ? ('https://web.whatsapp.com/send?' + (phone ? 'phone=' + phone + '&' : '') + 'text=' + encodeURIComponent(text))
+    : 'https://web.whatsapp.com/';
   chrome.tabs.query({ url: 'https://web.whatsapp.com/*' }, (tabs) => {
-    if (tabs && tabs.length > 0) {
-      const targetTab = tabs[0];
-      // Close any accidental duplicate WhatsApp Web tabs if user had multiple open
-      chrome.tabs.update(targetTab.id, { active: true });
-      if (targetTab.windowId) chrome.windows.update(targetTab.windowId, { focused: true });
-      if (spaHref) {
-        chrome.scripting.executeScript({
-          target: { tabId: targetTab.id },
-          func: (href) => {
-            const a = document.createElement('a');
-            a.href = href;
-            a.style.display = 'none';
-            document.body.appendChild(a);
-            a.click();
-            setTimeout(() => a.remove(), 120);
-          },
-          args: [spaHref]
-        }).catch(() => {
-          chrome.tabs.update(targetTab.id, { url: fallbackUrl, active: true });
-        });
-      }
-      sendResponse({ ok: true, reusedTab: true });
+    const list = tabs || [];
+    const target = list.find(t => t.active) || list[0];
+    if (target) {
+      chrome.tabs.update(target.id, { url: sendUrl, active: true }, () => {
+        if (target.windowId) chrome.windows.update(target.windowId, { focused: true });
+        sendResponse({ ok: true, reusedTab: true });
+      });
     } else {
-      chrome.tabs.create({ url: fallbackUrl, active: true });
-      sendResponse({ ok: true, reusedTab: false });
+      chrome.tabs.create({ url: sendUrl, active: true }, () => sendResponse({ ok: true, reusedTab: false }));
     }
   });
   return true;
