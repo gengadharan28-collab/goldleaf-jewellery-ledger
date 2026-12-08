@@ -195,7 +195,7 @@
         const worker = async () => {
           while (idx < hosts.length) {
             const ip = hosts[idx++];
-            const r = await nativeLanCheck(ip, 9100);
+            const r = await nativeLanCheck(ip, 9100, 1);
             if (r && r.ok && r.online) put(ip, 9100, '', true);
           }
         };
