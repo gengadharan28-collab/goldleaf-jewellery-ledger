@@ -722,6 +722,15 @@ async function platformToggleShopPrefFlag(input, modKey, label, auditAction) {
     input.disabled = false;
   }
 }
+window.platformSetShopModule = function(input, key) {
+  try {
+    if (!input) return;
+    if (!input.dataset.shopId) input.dataset.shopId = input.form?.querySelector('input[name="shop_id"]')?.value || '';
+    const meta = PLATFORM_MODULE_LIST.find(m => m[0] === key);
+    const label = meta ? meta[1] : key;
+    return platformToggleShopPrefFlag(input, key, label, 'Module Switch');
+  } catch (_) {}
+};
 window.platformSetShopUpdatesAccess = input => platformToggleShopPrefFlag(input, 'app_updates', 'Software Updates', 'Shop Software Updates');
 window.platformSetShopScreenProtection = input => platformToggleShopPrefFlag(input, 'screen_protection', 'Screen Protection', 'Shop Screen Protection');
 window.platformSetShopLockSalesDelete = input => platformToggleShopPrefFlag(input, 'lock_sales_delete', 'Lock Sales Delete', 'Lock Sales Delete');
@@ -1046,7 +1055,7 @@ function platformAccessFields(shop = {}) {
         ${saIcon('chevronDown', 14, 'gl-sa-chev')}
       </span>
     </summary>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:7px;margin-top:10px">${otherMods.map(([k, lbl, help]) => `<label class="platform-access-toggle" style="padding:7px 9px"><input type="checkbox" name="mod_${k}" ${modPrefs.modules[k] !== false ? 'checked' : ''} onchange="platformToggleMultiBranchCard(this.form?.querySelector('input[name=mod_multi_branch]'))"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b style="font-size:12px">${lbl}</b><small style="font-size:10.5px">${help || ''}</small></span></label>`).join('')}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:7px;margin-top:10px">${otherMods.map(([k, lbl, help]) => `<label class="platform-access-toggle" style="padding:7px 9px"><input type="checkbox" name="mod_${k}" data-shop-id="${esc(shop.id || '')}" ${modPrefs.modules[k] !== false ? 'checked' : ''} onchange="${shop.id ? 'platformSetShopModule(this,\'' + k + '\');' : ''}platformToggleMultiBranchCard(this.form?.querySelector('input[name=mod_multi_branch]'))"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b style="font-size:12px">${lbl}</b><small style="font-size:10.5px">${help || ''}</small></span></label>`).join('')}</div>
   </details>`;
   const themeStudioToggle = `<label class="platform-access-toggle"><input type="checkbox" name="mod_theme_studio" data-shop-id="${esc(shop.id || '')}" ${themeStudioOn ? 'checked' : ''} onchange="${shop.id ? 'platformSetThemeStudioAccess(this)' : 'platformToggleMultiBranchCard(this.form?.querySelector(\'input[name=mod_multi_branch]\'))'}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Fonts, Sizes &amp; Colours</b><small>Admin-only theme, font &amp; size studio</small></span></label>`;
   const formatDesignerToggle = `<label class="platform-access-toggle"><input type="checkbox" name="mod_format_designer" data-shop-id="${esc(shop.id || '')}" ${formatDesignerOn ? 'checked' : ''} onchange="${shop.id ? 'platformSetFormatDesignerAccess(this)' : 'platformToggleMultiBranchCard(this.form?.querySelector(\'input[name=mod_multi_branch]\'))'}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Print &amp; Label Format Designer</b><small>Admin-only Tag Barcode &amp; A4/A5/POS Bill Designer</small></span></label>`;
@@ -1058,7 +1067,7 @@ function platformAccessFields(shop = {}) {
   const loanToggle = `<label class="platform-access-toggle"><input type="checkbox" name="jewel_loan" data-shop-id="${esc(shop.id || '')}" ${loanChecked ? 'checked' : ''} onchange="${shop.id ? 'platformSetLoanAccess(this)' : 'platformToggleMultiBranchCard(this.form?.querySelector(\'input[name=mod_multi_branch]\'))'}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Jewel Loan &amp; Auction</b><small>Allow Jewel Loan &amp; Auction module</small></span></label>`;
   const estOnlyNow = window.platformIsEstOnlyMods(modPrefs.modules);
   const estOnlyBar = `<div class="gl-sa-estonly-bar" style="grid-column:1/-1;margin:2px 0 8px;padding:9px 12px;border:1.5px dashed #0f4c32;border-radius:10px;background:rgba(15,76,50,.05);display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:12.5px">Retail workspace mode:</b><button type="button" class="${estOnlyNow ? 'primary' : ''} gl-sa-mini-btn" onclick="platformBulkModules(this,'estonly')">🧾 Estimation / Quotation Only</button><button type="button" class="gl-sa-mini-btn" onclick="platformBulkModules(this,'defaults')">Full Retail ERP</button><small class="muted">${estOnlyNow ? 'Currently: Estimation / Quotation Only — shop sees only this module.' : 'One click: Retail ON + only Estimation / Quotation. Navigation shows just Estimation.'}</small></div>`;
-  return `<div class="platform-checks">${toggle('retail','Retail',!!shop.retail_enabled,'Customer workspace')}${toggle('wholesale','Wholesale',!!shop.wholesale_enabled,'Party workspace')}${toggle('shared_rates','Live shared rate',shop.shared_rates_enabled!==false,'Auto-update from Super Admin')}${appUpdatesToggle}${screenProtToggle}${lockSalesDelToggle}${trialWatermarkToggle}${toggle('mod_multi_branch','Multi-Branch Access',mbOn,'Off by default · Show Branch Switcher & HO Overview','onchange="platformToggleMultiBranchCard(this)"')}${themeStudioToggle}${formatDesignerToggle}${whatsappToggle}${loanToggle}${customerApp}</div>${estOnlyBar}${mbConfigBox}${granularHtml}`;
+  return `<div class="platform-checks">${toggle('retail','Retail',!!shop.retail_enabled,'Customer workspace')}${toggle('wholesale','Wholesale',!!shop.wholesale_enabled,'Party workspace')}${toggle('shared_rates','Live shared rate',shop.shared_rates_enabled!==false,'Auto-update from Super Admin')}${appUpdatesToggle}${screenProtToggle}${lockSalesDelToggle}${trialWatermarkToggle}${toggle('mod_multi_branch','Multi-Branch Access',mbOn,'Off by default · Show Branch Switcher & HO Overview','onchange="platformToggleMultiBranchCard(this);' + (shop.id ? 'platformSetShopModule(this,\'multi_branch\')' : '') + '"')}${themeStudioToggle}${formatDesignerToggle}${whatsappToggle}${loanToggle}${customerApp}</div>${estOnlyBar}${mbConfigBox}${granularHtml}`;
 }
 window.platformCheckTrialEnds = function() {
   try {
