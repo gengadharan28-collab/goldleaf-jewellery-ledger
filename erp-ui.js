@@ -414,7 +414,7 @@ window.erpApplyBackupNav=function(){
     },0);
   }
 };
-window.addEventListener('gl:rendered',()=>{try{if(typeof session!=='undefined'&&session&&typeof window.erpApplyModuleEntitlements==='function')window.erpApplyModuleEntitlements();}catch(_){}try{window.erpApplyEstOnlyIsolation();}catch(_){}});
+window.addEventListener('gl:rendered',()=>{try{if(typeof session!=='undefined'&&session&&typeof window.erpApplyModuleEntitlements==='function')window.erpApplyModuleEntitlements();}catch(_){}try{window.erpApplyEstOnlyIsolation();}catch(_){}try{if(localStorage.getItem('goldleaf-lang')==='ta'&&typeof window.glTranslateApp==='function')window.glTranslateApp();}catch(_){}});
 (function(){ if(!document.getElementById('glFeatureOffCss')){ const st=document.createElement('style'); st.id='glFeatureOffCss'; st.textContent='body.gl-ent-lock #nav>button:not([data-gl-ent-ok="1"]),body.gl-ent-lock #moreMenu button:not([data-gl-ent-ok="1"]){display:none!important}#nav [hidden],#moreMenu [hidden],#erpWorkbar [hidden]{display:none!important}body.gl-off-chit .rc-v2c-chit-pick,body.gl-off-chit #rcEstChitBox,body.gl-off-chit #rcChitInfoCard,body.gl-off-chit .rc-est-chit-box,body.gl-off-chit [data-chit-only]{display:none!important}'; document.head.appendChild(st);} })();
 // Re-apply module switches whenever ANY script (re)builds the navigation bar after our render pass
 (function(){
@@ -1065,7 +1065,7 @@ render();
     'Summary':'சுருக்கம்','Reports':'அறிக்கைகள்','Stock & Tagging':'இருப்பு & டேக்கிங்','Tagging':'டேக்கிங்',
     'Products':'பொருட்கள்','Purchases':'கொள்முதல்','Chit':'சீட்டு','Jewel Loan':'நகை கடன்',
     'Accounts':'கணக்குகள்','Rate Book':'விலை பட்டியல்','Settings':'அமைப்புகள்','Update History':'புதுப்பிப்பு மையம்',
-    'Update Center':'புதுப்பிப்பு மையம்','CRM & Orders':'ஆர்டர்கள் & CRM','Cost Structure':'செலவு அமைப்பு',
+    'Update Center':'புதுப்பிப்பு மையம்','CRM & Orders':'ஆர்டர்கள் & CRM','Cost Structure':'செலவு அமைப்பு','Backup':'காப்பு (Backup)','Backup & Restore (Drive / Local)':'காப்பு மற்றும் மீட்டெடுப்பு (Drive / Local)','Jewel Loan & Auction':'நகைக் கடன் மற்றும் ஏலம்','Order Tracking':'ஆர்டர் கண்காணிப்பு','Stock & Tagging':'இருப்பு மற்றும் டேக்கிங்','Stock Verification':'இருப்பு சரிபார்ப்பு','All Settings':'அனைத்து அமைப்புகள்',
     'Menu':'பட்டியல்','Sign out':'வெளியேறு','Retail':'சில்லறை','Wholesale':'மொத்தம்',
     'Business balances':'வணிக நிலுவைகள்','Gold & hallmark balances':'தங்கம் & ஹால்மார்க் நிலுவைகள்',
     'Sales & receipts':'விற்பனை & வரவுகள்','Workspace actions':'விரைவு செயல்கள்',
