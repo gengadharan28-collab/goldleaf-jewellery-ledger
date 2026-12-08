@@ -413,7 +413,7 @@ window.erpApplyBackupNav=function(){
     },0);
   }
 };
-window.addEventListener('gl:rendered',()=>{try{window.erpApplyEstOnlyIsolation();}catch(_){}});
+window.addEventListener('gl:rendered',()=>{try{if(typeof session!=='undefined'&&session&&typeof window.erpApplyModuleEntitlements==='function')window.erpApplyModuleEntitlements();}catch(_){}try{window.erpApplyEstOnlyIsolation();}catch(_){}});
 (function(){ if(!document.getElementById('glFeatureOffCss')){ const st=document.createElement('style'); st.id='glFeatureOffCss'; st.textContent='#nav [hidden],#moreMenu [hidden],#erpWorkbar [hidden]{display:none!important}body.gl-off-chit .rc-v2c-chit-pick,body.gl-off-chit #rcEstChitBox,body.gl-off-chit #rcChitInfoCard,body.gl-off-chit .rc-est-chit-box,body.gl-off-chit [data-chit-only]{display:none!important}'; document.head.appendChild(st);} })();
 // Re-apply module switches whenever ANY script (re)builds the navigation bar after our render pass
 (function(){
