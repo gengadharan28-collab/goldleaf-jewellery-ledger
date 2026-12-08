@@ -449,7 +449,8 @@ window.glEnsureSampleDiamondRingWorkflow = function(force = false) {
     if (typeof db !== 'object' || !db) return false;
     const isDemo = typeof platformIsDemo === 'function' && platformIsDemo();
     const hasRetailShop = typeof session !== 'undefined' && session && typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id && !goldleafContext?.is_super_admin && goldleafContext?.retail_enabled !== false;
-    if (!isDemo && !hasRetailShop) return false;
+    // Sample Diamond Ring workflow (Priya Shankar quotation etc.) is for Demo sandbox only - real shops start clean.
+    if (!isDemo && !force) return false;
     const cloudReady = isDemo || (typeof v2CloudBusy !== 'undefined' && v2CloudBusy) || (typeof v2LastCloudUpdatedAt !== 'undefined' && !!v2LastCloudUpdatedAt) || (typeof client === 'undefined' || !client);
     if (!cloudReady && !force) return false;
     if (db.sampleSeeds?.diamondRingV1 && !force) return false;
