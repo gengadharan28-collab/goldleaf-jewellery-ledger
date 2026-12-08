@@ -2022,6 +2022,7 @@ function rcQuoteForm(){
     +'</div>'
     +'<div class="rc-v2c-cust-acts gl-icon-act-bar">'
     +'<button type="button" class="gl-icon-act primary" data-gl-ico="plus" onclick="rbOpenCustomerAdd()" title="Add New Customer" aria-label="Add New Customer">＋</button>'
+    +((typeof window.glCanAccessWhatsApp === 'function' && window.glCanAccessWhatsApp()) ? '<button type="button" id="rcEstCustWaBtn" class="gl-icon-act wa" data-gl-ico="wa" data-gl-wa-feature="1" onclick="rcQuoteCustomerWaClick()" title="WhatsApp Customer / Verify 4-Digit Mobile" aria-label="WhatsApp Customer">💬</button>' : '')
     +'<button type="button" class="gl-icon-act" data-gl-ico="note" onclick="document.getElementById(\'rcV2cMetaDrawer\')?.classList.toggle(\'hidden\')" title="Quotation No, Date, Valid Until &amp; 24K Rate" aria-label="More Details">📝</button>'
     +'</div>'
     +'</div>'
@@ -2273,7 +2274,7 @@ function rcQuoteForm(){
     +'<button type="button" class="gl-icon-act" data-gl-ico="plus" title="New Customer Tab" aria-label="New Tab" onclick="rcQuoteAddTab()">＋</button>'
     +'<button type="button" class="gl-icon-act" data-gl-ico="view" title="Modal View" aria-label="Modal View" onclick="rcViewCurrentEstimateSlip()">👁️</button>'
     +'<button type="button" class="gl-icon-act" data-gl-ico="pos" title="80mm Thermal / PDF" aria-label="Print" onclick="rcPrintEstimate()">🧾</button>'
-    +'<button type="button" class="gl-icon-act wa" data-gl-ico="wa" title="WhatsApp Customer" aria-label="WhatsApp Customer" onclick="rcShareQuoteWhatsApp('+(q?.id?'\''+esc(q.id)+'\'':'')+')">💬</button>'
+    +((typeof window.glCanAccessWhatsApp === 'function' && window.glCanAccessWhatsApp()) ? '<button type="button" class="gl-icon-act wa" data-gl-ico="wa" data-gl-wa-feature="1" title="WhatsApp Customer" aria-label="WhatsApp Customer" onclick="rcShareQuoteWhatsApp('+(q?.id?'\''+esc(q.id)+'\'':'')+')">💬</button>' : '')
     +(q?.id ? '<button type="button" class="gl-icon-act convert" data-gl-ico="convert" title="Convert to Sales Bill" aria-label="Convert to Sales Bill" onclick="rcConvert(\''+esc(q.id)+'\')">⚡</button>' : '')
     +'<button type="submit" class="gl-icon-act primary" data-gl-ico="save" title="'+(q?'Save Changes':'Save Quotation')+'" aria-label="'+(q?'Save Changes':'Save Quotation')+'">💾</button>'
     +'</div>'
@@ -2367,7 +2368,7 @@ function rcEstimateHistory(){
       + '<button type="button" class="gl-icon-act" data-gl-ico="edit" title="Edit Quotation" aria-label="Edit Quotation" onclick="rcEditEstimate(\'' + esc(q.id) + '\')">✏️</button>'
       + '<button type="button" class="gl-icon-act" data-gl-ico="view" title="View Quotation Slip" aria-label="View Quotation Slip" onclick="rcViewSavedEstimate(\'' + esc(q.id) + '\')">👁️</button>'
       + '<button type="button" class="gl-icon-act" data-gl-ico="print" title="Print / PDF" aria-label="Print or Save PDF" onclick="rcPrintSavedEstimate(\'' + esc(q.id) + '\')">🖨️</button>'
-      + '<button type="button" class="gl-icon-act wa" data-gl-ico="wa" title="WhatsApp Customer" aria-label="WhatsApp Customer" onclick="rcShareQuoteWhatsApp(\'' + esc(q.id) + '\')">💬</button>'
+      + ((typeof window.glCanAccessWhatsApp === 'function' && window.glCanAccessWhatsApp()) ? '<button type="button" class="gl-icon-act wa" data-gl-ico="wa" data-gl-wa-feature="1" title="WhatsApp Customer" aria-label="WhatsApp Customer" onclick="rcShareQuoteWhatsApp(\'' + esc(q.id) + '\')">💬</button>' : '')
       + '<button type="button" class="gl-icon-act qreturn" data-gl-ico="return" title="Return Items from this Quotation" aria-label="Return Items from this Quotation" onclick="rcStartReturnFromQuote(\'' + esc(q.id) + '\')">↩</button>'
       + '<button type="button" class="gl-icon-act convert" data-gl-ico="convert" title="Convert to Sales Bill" aria-label="Convert to Sales Bill" onclick="rcConvert(\'' + esc(q.id) + '\')">⚡</button>'
       + '<button type="button" class="gl-icon-act danger rc-history-delete" data-gl-ico="del" title="Delete Quotation" aria-label="Delete Quotation" onclick="rcDeleteEstimate(\'' + esc(q.id) + '\')">🗑️</button>'
@@ -2918,13 +2919,14 @@ function rcOpenQuickSlipModalForQuote(q, isLiveDraft=false){
   const backdrop = document.createElement('div');
   backdrop.id = 'rcQuickSlipBackdrop';
   backdrop.addEventListener('click', e => { if(e.target === backdrop) window.rcCloseQuickSlipModal(); });
+  const waOn = typeof window.glCanAccessWhatsApp === 'function' && window.glCanAccessWhatsApp();
   const footBtns = isLiveDraft
     ? '<button type="button" class="gl-icon-act" data-gl-ico="print" title="Print / PDF" aria-label="Print or Save PDF" onclick="rcCloseQuickSlipModal();rcPrintEstimate()">🖨️</button>'
-      + '<button type="button" class="gl-icon-act wa" data-gl-ico="wa" title="WhatsApp Customer" aria-label="WhatsApp Customer" onclick="rcCloseQuickSlipModal();rcShareQuoteWhatsApp(' + (q?.id ? '\'' + esc(q.id) + '\'' : '') + ')">💬</button>'
+      + (waOn ? '<button type="button" class="gl-icon-act wa" data-gl-ico="wa" data-gl-wa-feature="1" title="WhatsApp Customer" aria-label="WhatsApp Customer" onclick="rcCloseQuickSlipModal();rcShareQuoteWhatsApp(' + (q?.id ? '\'' + esc(q.id) + '\'' : '') + ')">💬</button>' : '')
       + '<button type="button" class="gl-icon-act danger" data-gl-ico="close" title="Close" aria-label="Close" onclick="rcCloseQuickSlipModal()">✕</button>'
     : '<button type="button" class="gl-icon-act" data-gl-ico="edit" title="Edit Quotation" aria-label="Edit Quotation" onclick="rcCloseQuickSlipModal();rcEditEstimate(\'' + esc(q.id) + '\')">✏️</button>'
       + '<button type="button" class="gl-icon-act" data-gl-ico="print" title="Print / PDF" aria-label="Print or Save PDF" onclick="rcCloseQuickSlipModal();rcPrintSavedEstimate(\'' + esc(q.id) + '\')">🖨️</button>'
-      + '<button type="button" class="gl-icon-act wa" data-gl-ico="wa" title="WhatsApp Customer" aria-label="WhatsApp Customer" onclick="rcCloseQuickSlipModal();rcShareQuoteWhatsApp(\'' + esc(q.id) + '\')">💬</button>'
+      + (waOn ? '<button type="button" class="gl-icon-act wa" data-gl-ico="wa" data-gl-wa-feature="1" title="WhatsApp Customer" aria-label="WhatsApp Customer" onclick="rcCloseQuickSlipModal();rcShareQuoteWhatsApp(\'' + esc(q.id) + '\')">💬</button>' : '')
       + '<button type="button" class="gl-icon-act danger" data-gl-ico="close" title="Close" aria-label="Close" onclick="rcCloseQuickSlipModal()">✕</button>';
 
   backdrop.innerHTML = '<div id="rcQuickSlipModal" role="dialog" aria-modal="true" aria-label="Quotation Slip ' + esc(m.reference || '') + '" style="width:' + modalW + '">'
@@ -3024,44 +3026,154 @@ function rcQuoteWhatsAppText(q,c){
   return lines.join('\n');
 }
 
+function rcResolveCustomerPhoneNorm(customer, fallbackSearchText='') {
+  const candidates = [customer?.whatsapp, customer?.phone, customer?.mobile, customer?.alternatePhone, fallbackSearchText];
+  for (const cand of candidates) {
+    const norm = typeof window.glNormalizeWaPhone === 'function' ? window.glNormalizeWaPhone(cand) : { raw: String(cand||'').replace(/\D+/g,''), local10: String(cand||'').replace(/\D+/g,'').slice(-10), intl: '', valid: false };
+    if (norm.valid) return norm;
+  }
+  return { raw: '', local10: '', intl: '', valid: false };
+}
+
+function rcPromptQuickWaPhone(customer, onDone) {
+  const modalId = 'rcWaEnterPhoneModal';
+  document.getElementById(modalId)?.remove();
+  const isDark = document.documentElement.dataset.theme === 'dark';
+  const ov = document.createElement('div');
+  ov.id = modalId;
+  ov.className = 'gl-u-backdrop';
+  ov.setAttribute('role', 'dialog');
+  ov.setAttribute('aria-modal', 'true');
+  ov.innerHTML = '<form id="rcWaEnterPhoneForm" style="background:' + (isDark ? '#18221d' : '#fff') + ';color:' + (isDark ? '#f3efe6' : '#13251c') + ';padding:20px 18px;border-radius:16px;border:2px solid #16a34a;width:min(360px,100%);box-shadow:0 22px 54px rgba(0,0,0,.45)">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><h3 style="margin:0;font-size:15px">💬 Customer WhatsApp Number</h3><button type="button" onclick="document.getElementById(\'' + modalId + '\')?.remove()" style="border:0;background:transparent;font-size:18px;cursor:pointer;color:inherit">×</button></div>'
+    + '<p class="muted" style="margin:0 0 10px;font-size:12px">' + (customer ? ('Enter 10-digit WhatsApp mobile for <b>' + esc(customer.name || 'Customer') + '</b>:') : 'Enter 10-digit customer WhatsApp number:') + '</p>'
+    + '<input name="waPhone" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" required placeholder="10-digit mobile" oninput="this.value=this.value.replace(/\\D+/g,\'\').slice(0,10)" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid #16a34a;border-radius:10px;font-size:16px;font-weight:700;margin-bottom:10px">'
+    + '<div style="display:flex;gap:8px"><button type="submit" class="primary" style="flex:1;min-height:38px">Continue WhatsApp →</button></div>'
+    + '</form>';
+  document.body.appendChild(ov);
+  const inp = ov.querySelector('input[name="waPhone"]');
+  setTimeout(() => inp?.focus(), 40);
+  ov.querySelector('#rcWaEnterPhoneForm').onsubmit = function(ev) {
+    ev.preventDefault();
+    const clean = String(inp.value || '').replace(/\D+/g, '').slice(0, 10);
+    if (clean.length !== 10) return say('Enter an exact 10-digit numeric mobile number.');
+    if (customer) {
+      customer.whatsapp = clean;
+      if (!customer.phone) customer.phone = clean;
+      if (!customer.mobile) customer.mobile = clean;
+      if (typeof save === 'function') save();
+    }
+    ov.remove();
+    onDone?.(clean);
+  };
+}
+
+window.rcQuoteCustomerWaClick = function() {
+  if (typeof window.glCanAccessWhatsApp === 'function' && !window.glCanAccessWhatsApp()) {
+    return say('🔒 WhatsApp Module is not enabled for this shop. Ask Super Admin to turn ON WhatsApp Module under Super Admin → Shops & access.');
+  }
+  const f = document.getElementById('rcEstimateForm');
+  const q = f ? rcEstimateRead(f) : null;
+  const cust = q?.customerId ? account(q.customerId, 'customer') : null;
+  const typedText = document.getElementById('rcQuoteCustInput')?.value || '';
+  const norm = rcResolveCustomerPhoneNorm(cust, typedText);
+  const validItems = (q?.items || []).filter(rcQuoteItemValid);
+  if (validItems.length && norm.valid) {
+    return window.rcShareQuoteWhatsApp('');
+  }
+  const runVerify = (digits10) => {
+    window.glTriggerCustomerWaVerify?.('estcust_' + (cust?.id || 'draft'), { value: digits10 }, ({ phone, verifiedAt }) => {
+      if (cust) {
+        cust.whatsappVerified = true;
+        cust.whatsappVerifiedPhone = phone;
+        cust.whatsappVerifiedAt = verifiedAt;
+        if (!cust.whatsapp) cust.whatsapp = phone;
+        if (!cust.phone) cust.phone = phone;
+        if (typeof save === 'function') save();
+        render();
+      }
+    });
+  };
+  if (norm.local10.length === 10) return runVerify(norm.local10);
+  return rcPromptQuickWaPhone(cust, runVerify);
+};
+
 window.rcShareQuoteWhatsApp = function(id){
-  const q=id?rcDocs('retail-estimate').find(x=>x.id===id):rcEstimateRead(document.getElementById('rcEstimateForm'));
-  if(!q)return say('Quotation not found.');
-  if(!q.customerId||!q.items?.length||q.items.some(item=>!rcQuoteItemValid(item)))return say('Select a customer and complete the jewellery items first.');
-  const customer=account(q.customerId,'customer');
-  const raw=String(customer?.whatsapp||customer?.phone||'').replace(/\D/g,'');
-  const phone=raw.length===10?'91'+raw:raw;
-  if(!/^\d{11,15}$/.test(phone))return say('Add a valid WhatsApp or mobile number to this customer.');
+  if (typeof window.glCanAccessWhatsApp === 'function' && !window.glCanAccessWhatsApp()) {
+    return say('🔒 WhatsApp Module is not enabled for this shop. Ask Super Admin to enable WhatsApp Module under Super Admin → Shops & access.');
+  }
+  const q = id ? rcDocs('retail-estimate').find(x=>x.id===id) : rcEstimateRead(document.getElementById('rcEstimateForm'));
+  if(!q) return say('Quotation not found.');
+  const validItems = (q.items || []).filter(rcQuoteItemValid);
+  if(!validItems.length) return say('Add at least one complete jewellery item first to share via WhatsApp.');
+
+  const typedSearch = (!id && document.getElementById('rcQuoteCustInput')?.value) || '';
+  let customer = q.customerId ? account(q.customerId, 'customer') : null;
+  let norm = rcResolveCustomerPhoneNorm(customer, !q.customerId ? typedSearch : '');
+  if(!customer && !norm.valid){
+    const custIn = document.getElementById('rcQuoteCustInput');
+    if (custIn) { custIn.focus(); rcQuoteCustSearchInput?.(custIn); }
+    return say('Select a customer (or type a 10-digit mobile number) before sending on WhatsApp.');
+  }
+  if(!norm.valid){
+    return rcPromptQuickWaPhone(customer, () => window.rcShareQuoteWhatsApp(id));
+  }
+  const customerObj = customer || { name: 'Customer', phone: norm.local10, whatsapp: norm.local10 };
+  const quoteForShare = Object.assign({}, q, { items: validItems });
+  const phone = norm.intl;
 
   document.getElementById('rcWaChoiceModal')?.remove();
   const cfg=pdfConfig('retail');
+  const modeInfo = typeof window.glGetWaDispatchMode === 'function' ? window.glGetWaDispatchMode() : { apiConfigured: false, modeLabel: 'WhatsApp Web / App Chat Pre-filled' };
+  const shopName = cfg.shopName || goldleafContext?.shop_name || db.shopName || 'Goldleaf Jewellery';
   const chosen=cfg.estimateTemplate||'detailed-estimate';
+  const isVerified = !!(customerObj.whatsappVerified && String(customerObj.whatsappVerifiedPhone || '') === norm.local10);
   const backdrop=document.createElement('div');
   backdrop.id='rcWaChoiceModal';
   backdrop.className='retail-modal-backdrop';
-  backdrop.innerHTML='<section class="retail-modal" role="dialog" aria-modal="true" aria-labelledby="rcWaChoiceTitle" style="width:min(420px,100%);padding:22px">'
-    +'<header class="retail-modal-head"><div><h2 id="rcWaChoiceTitle">WhatsApp Quotation</h2><p>Send <strong>'+esc(q.documentNo||'Quotation')+'</strong> to '+esc(customer?.name||'Customer')+' (+'+esc(phone)+')</p></div><button type="button" onclick="this.closest(\'.retail-modal-backdrop\').remove()">×</button></header>'
-    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px">'
+  backdrop.innerHTML='<section class="retail-modal" role="dialog" aria-modal="true" aria-labelledby="rcWaChoiceTitle" style="width:min(440px,100%);padding:22px">'
+    +'<header class="retail-modal-head"><div><h2 id="rcWaChoiceTitle">WhatsApp Quotation</h2><p>Send <strong>'+esc(quoteForShare.documentNo||'Quotation')+'</strong> to '+esc(customerObj.name||'Customer')+' (+'+esc(phone)+') '+(isVerified?'<span class="gl-wa-badge" style="display:inline-flex">✓ Verified</span>':'')+'</p></div><button type="button" onclick="this.closest(\'.retail-modal-backdrop\').remove()">×</button></header>'
+    +'<div style="font-size:11.5px;padding:7px 10px;border-radius:8px;margin-top:8px;background:'+(modeInfo.apiConfigured?'#f0fdf4':'#f8fafc')+';border:1px solid '+(modeInfo.apiConfigured?'#86efac':'#cbd5e1')+';color:'+(modeInfo.apiConfigured?'#166534':'#334155')+'">'+(modeInfo.apiConfigured?'✅ ':'📲 ')+esc(modeInfo.modeLabel)+'</div>'
+    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">'
     +'<button type="button" id="rcWaSendSmsBtn" class="primary" style="min-height:54px;font-weight:750">💬 SMS / Letter<br><small style="font-weight:500;opacity:.85">Direct text message</small></button>'
     +'<button type="button" id="rcWaSendPdfBtn" style="min-height:54px;font-weight:750;background:#143d2b;color:#f7eed6;border-color:#c89d3c">📄 PDF<br><small style="font-weight:500;opacity:.85">Settings format</small></button>'
+    +'</div>'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line,#e2e8f0)">'
+    +'<span class="muted" style="font-size:11px">4-digit customer number verification</span>'
+    +'<button type="button" id="rcWaVerifyNumBtn" style="min-height:32px;padding:4px 10px;font-size:11.5px;font-weight:700">🔒 Verify +91 '+esc(norm.local10)+'</button>'
     +'</div></section>';
   backdrop.addEventListener('click',e=>{if(e.target===backdrop)backdrop.remove();});
   document.body.append(backdrop);
 
-  document.getElementById('rcWaSendSmsBtn').onclick=()=>{
+  document.getElementById('rcWaSendSmsBtn').onclick=async ()=>{
     backdrop.remove();
-    const url='https://api.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(rcQuoteWhatsAppText(q,customer));
-    window.open(url,'_blank','noopener');
+    const text = rcQuoteWhatsAppText(quoteForShare, customerObj);
+    if (typeof window.glSendWhatsAppMessage === 'function') {
+      await window.glSendWhatsAppMessage({ phone, text, shopName, successToast: '✓ Quotation sent to +' + phone + '.', fallbackToast: 'WhatsApp opened with quotation for +' + phone + '.' });
+    } else {
+      window.open('https://api.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(text),'_blank','noopener');
+    }
   };
   document.getElementById('rcWaSendPdfBtn').onclick=()=>{
     backdrop.remove();
-    const fname=String(q.documentNo||'Quotation').replace(/[^A-Za-z0-9_-]+/g,'-')+'.pdf';
+    const fname=String(quoteForShare.documentNo||'Quotation').replace(/[^A-Za-z0-9_-]+/g,'-')+'.pdf';
     if(typeof window.pdfShareOrDownload==='function'){
-      window.pdfShareOrDownload(rcQuoteModel(q),'retail',null,phone,fname);
+      window.pdfShareOrDownload(rcQuoteModel(quoteForShare),'retail',null,phone,fname);
     }else{
-      pdfPrintModel(rcQuoteModel(q),'retail',chosen);
+      pdfPrintModel(rcQuoteModel(quoteForShare),'retail',chosen);
       window.open('https://wa.me/'+phone,'_blank','noopener');
     }
+  };
+  document.getElementById('rcWaVerifyNumBtn').onclick=()=>{
+    backdrop.remove();
+    window.glTriggerCustomerWaVerify?.('estcust_' + (customer?.id || 'draft'), { value: norm.local10 }, ({ phone: verPhone, verifiedAt }) => {
+      if (customer) {
+        customer.whatsappVerified = true;
+        customer.whatsappVerifiedPhone = verPhone;
+        customer.whatsappVerifiedAt = verifiedAt;
+        if (typeof save === 'function') save();
+      }
+    });
   };
 };
 
@@ -5904,27 +6016,41 @@ window.rcChitCollectDue=function(mappingId){
     document.getElementById('rcEntryAmount')?.focus();
   },20);
 };
-window.rcShareChitWhatsApp=function(mappingId){
+window.rcShareChitWhatsApp=async function(mappingId){
+  if (typeof window.glCanAccessWhatsApp === 'function' && !window.glCanAccessWhatsApp()) {
+    return say('🔒 WhatsApp Module is not enabled for this shop. Contact Super Admin.');
+  }
   const m=rcDocs('retail-chit-mapping').find(x=>x.id===mappingId);
   if(!m)return say('Chit passbook not found.');
   const c=account(m.customerId,'customer'),t=rcDocs('retail-chit-type').find(z=>z.id===m.typeId),s=rcChitSummary(m.id);
-  const raw=String(c?.whatsapp||c?.phone||'').replace(/\D/g,'');
+  const raw=String(c?.whatsapp||c?.phone||c?.mobile||'').replace(/\D/g,'');
   const phone=raw.length===10?'91'+raw:raw;
   if(!/^\d{11,15}$/.test(phone))return say('Add a valid mobile or WhatsApp number to this customer first.');
   const shop=db.shopName||goldleafContext?.shop_name||'Goldleaf Jewellery';
   const msg=['*'+shop.toUpperCase()+' · CHIT PASSBOOK UPDATE*','Customer: '+(c?.name||''),'Passbook No: '+m.chitNumber,'Scheme: '+(t?.name||'Standard'),'Dues Paid: '+(s?.duesPaid||0)+' / '+(s?.totalDues||m.totalDues||0),'Total Deposited: '+rateMoney(s?.paid||0),...(s?.metalWeight>0?['Accumulated Metal: '+fmt(s.metalWeight)+' g']:[]),'Status: '+(m.status||'Active'),'Thank you!'].join('\n');
-  window.open('https://api.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(msg),'_blank','noopener');
+  if (typeof window.glSendWhatsAppMessage === 'function') {
+    await window.glSendWhatsAppMessage({ phone, text: msg, shopName: shop });
+  } else {
+    window.open('https://api.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(msg),'_blank','noopener');
+  }
 };
-window.rcShareChitEntryWhatsApp=function(entryId){
+window.rcShareChitEntryWhatsApp=async function(entryId){
+  if (typeof window.glCanAccessWhatsApp === 'function' && !window.glCanAccessWhatsApp()) {
+    return say('🔒 WhatsApp Module is not enabled for this shop. Contact Super Admin.');
+  }
   const p=rcDocs('retail-chit-entry').find(x=>x.id===entryId);
   if(!p)return;
   const m=rcDocs('retail-chit-mapping').find(z=>z.id===p.mappingId),c=account(p.customerId,'customer'),s=m?rcChitSummary(m.id):null;
-  const raw=String(c?.whatsapp||c?.phone||'').replace(/\D/g,'');
+  const raw=String(c?.whatsapp||c?.phone||c?.mobile||'').replace(/\D/g,'');
   const phone=raw.length===10?'91'+raw:raw;
   if(!/^\d{11,15}$/.test(phone))return say('Add a valid mobile or WhatsApp number to this customer first.');
   const shop=db.shopName||goldleafContext?.shop_name||'Goldleaf Jewellery';
   const msg=['*'+shop.toUpperCase()+' · CHIT RECEIPT*','Customer: '+(c?.name||''),'Passbook: '+(m?.chitNumber||'—')+' · Due #'+p.installmentNo,'Date: '+pdfDateText(p.when),'Amount Received: '+rateMoney(p.amount)+' ('+(p.method||'Cash')+')',...(n(p.metalWeight)>0?['Credited Metal: '+fmt(p.metalWeight)+' g @ '+rateMoney(p.goldRate)+'/g']:[]),...(s?['Total Deposited: '+rateMoney(s.paid)+(s.metalWeight>0?' · '+fmt(s.metalWeight)+' g':'')]:[]),'Thank you!'].join('\n');
-  window.open('https://api.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(msg),'_blank','noopener');
+  if (typeof window.glSendWhatsAppMessage === 'function') {
+    await window.glSendWhatsAppMessage({ phone, text: msg, shopName: shop });
+  } else {
+    window.open('https://api.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(msg),'_blank','noopener');
+  }
 };
 window.rcExportChitCsv=function(){
   const tab=rcChitTab,q=v=>'"'+String(v??'').replaceAll('"','""')+'"';
@@ -5985,10 +6111,10 @@ function rcChitView(){
  if(rcChitTab==='Entry')entryForm='<form class="rc-grid" onsubmit="rcSaveChitEntry(event)"><input type="hidden" name="id" value="'+esc(x?.id||'')+'"><label>Customer *<select name="customerId" required onchange="rcEntryCustomer(this.value)"><option value="">Select customer</option>'+db.customers.map(c=>'<option value="'+esc(c.id)+'" '+(c.id===x?.customerId?'selected':'')+'>'+esc(c.name)+' · '+esc(c.phone||'No phone')+'</option>').join('')+'</select></label><label>Chit passbook *<select id="rcEntryMapping" name="mappingId" required onchange="rcEntryPlan(this.value)"><option value="">Select chit passbook</option>'+maps.map(m=>'<option value="'+esc(m.id)+'" data-customer="'+esc(m.customerId)+'" '+(m.id===x?.mappingId?'selected':'')+'>'+esc(m.chitNumber)+' · '+esc(accountName(m.customerId,'customer'))+(m.status&&m.status!=='Active'?' ['+esc(m.status)+']':'')+'</option>').join('')+'</select></label><div id="rcChitInfoCard" class="rc-wide rc-chit-card hidden"><div class="rc-chit-card-head"><div><small>Active Scheme</small><b id="rcCardScheme">—</b></div><div><small>Plan Instalment</small><b id="rcCardInst">—</b></div><div><small>Due Progress</small><b id="rcCardDues">—</b></div></div><div class="rc-chit-card-body"><div class="rc-chit-stat"><span class="rc-chit-stat-lbl">Total Deposited ₹:</span><b id="rcCardPaid">—</b></div><div class="rc-chit-stat"><span class="rc-chit-stat-lbl">Accumulated Metal:</span><b id="rcCardWeight" style="color:#2e7d32">—</b></div><div class="rc-chit-stat"><span class="rc-chit-stat-lbl">Board Rate / Mode:</span><b id="rcCardRate" style="color:#b45309">—</b></div></div></div><label>Entry type<select name="entryType">'+rbOptions(['Instalment','Advance Due Payment','Penalty Payment','Bonus Credit','Refund','Closure'], x?.entryType||'Instalment')+'</select></label><label>Payment date *<input name="when" type="date" required value="'+esc(x?.when||new Date().toISOString().slice(0,10))+'"></label><label>Due / instalment no. *<input id="rcEntryInstNo" name="installmentNo" type="number" min="1" step="1" required value="'+(x?.installmentNo||1)+'"></label><label>Amount paid ₹ *<input id="rcEntryAmount" name="amount" type="number" min=".01" step=".01" required value="'+(x?.amount||'')+'" oninput="rcRecalcEntryMetal()"></label><label>Applicable metal rate ₹/g<input id="rcEntryGoldRate" name="goldRate" type="number" min="0" step=".01" value="'+(x?.goldRate||'')+'" oninput="this.dataset.manual=\'1\';rcRecalcEntryMetal()" placeholder="Board rate"></label><label>Gold / silver weight g<input id="rcEntryMetalWeight" name="metalWeight" type="number" min="0" step=".001" value="'+(x?.metalWeight||0)+'"></label><label>Manual testing purity %<input name="testingPurity" type="number" min="0" max="100" step=".01" value="'+(x?.testingPurity??'')+'" placeholder="Optional"></label><label>Payment method<select name="method">'+rbOptions(['Cash','Bank','Card','UPI','Advance Adjustment'],x?.method||'Cash')+'</select></label><label>Collection type<select name="collectionType">'+rbOptions(['Shop Collection','Field / Agent Collection','Online / UPI','Bank Transfer'],x?.collectionType||'Shop Collection')+'</select></label><label>Drawer / Bank ledger<select name="drawerLedger">'+rcChitLedgerOptions(x?.drawerLedger)+'</select></label><label>Attend by<input name="attendBy" value="'+val('attendBy')+'" placeholder="Counter staff"></label><label>Agent<input name="agent" value="'+val('agent')+'" placeholder="Collection agent"></label><label>Reference / receipt / UTR no.<input name="reference" value="'+val('reference')+'" placeholder="Bank ref, UTR, slip #"></label><label class="rc-wide">Remarks / receipt note<input name="remarks" value="'+val('remarks')+'" placeholder="Payment remarks"></label><div class="rc-wide rc-totals"><span>Plan instalment <b id="rcPlanAmount">—</b></span><span>Received to date <b id="rcPaidToDate">—</b></span><span>Remaining plan balance <b id="rcRemaining">—</b></span></div><button class="primary">'+(x?'Save entry changes':'Save chit entry')+'</button></form>';
  const headers=rcChitTab==='Group'?['Seq','Group','Code','Period','Members','Status','']:rcChitTab==='Type'?['Type','Scheme','Frequency','Mode','Instalment','Dues','Bonus / Benefits','']:rcChitTab==='Mapping'?['Chit no.','Customer','Group','Type','Instalment','Paid / Weight / Total','KYC / Nominee','Status','']:['Date','Customer','Chit','Entry','Due no.','Amount ₹','Rate ₹/g','Metal g','Method','Drawer / Ref','Receipt'];
  const actions=id=>'<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act" data-gl-ico="edit" title="Edit" aria-label="Edit" onclick="rcEditChit(\''+esc(id)+'\')">✏️</button><button type="button" class="gl-icon-act danger" data-gl-ico="del" title="Delete" aria-label="Delete" onclick="rcDeleteChitDoc(\''+esc(id)+'\',\''+esc(rcChitTab.toLowerCase())+'\')">🗑️</button></div>';
- const mappingActions=r=>'<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act primary" data-gl-ico="collect" onclick="rcChitCollectDue(\''+esc(r.id)+'\')" title="Collect Due" aria-label="Collect Due">💰</button><button type="button" class="gl-icon-act" data-gl-ico="edit" title="Edit Passbook" aria-label="Edit Passbook" onclick="rcEditChit(\''+esc(r.id)+'\')">✏️</button><button type="button" class="gl-icon-act" data-gl-ico="ledger" onclick="rcPrintChitPassbook(\''+esc(r.id)+'\')" title="Print Passbook Statement" aria-label="Print Passbook Statement">📒</button><button type="button" class="gl-icon-act wa" data-gl-ico="wa" onclick="rcShareChitWhatsApp(\''+esc(r.id)+'\')" title="Send WhatsApp Update" aria-label="Send WhatsApp Update">💬</button><button type="button" class="gl-icon-act rc-btn-settle" data-gl-ico="'+((r.status||'Active')==='Closed'?'lock':'check')+'" onclick="rcOpenSettleChit(\''+esc(r.id)+'\')" title="'+((r.status||'Active')==='Closed'?'Closed / View Settlement':'Settle &amp; Close Chit')+'" aria-label="Settle and Close Chit">'+((r.status||'Active')==='Closed'?'🔒':'✅')+'</button><button type="button" class="gl-icon-act danger" data-gl-ico="del" title="Delete Passbook" aria-label="Delete Passbook" onclick="rcDeleteChitDoc(\''+esc(r.id)+'\',\'passbook\')">🗑️</button></div>';
+ const mappingActions=r=>'<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act primary" data-gl-ico="collect" onclick="rcChitCollectDue(\''+esc(r.id)+'\')" title="Collect Due" aria-label="Collect Due">💰</button><button type="button" class="gl-icon-act" data-gl-ico="edit" title="Edit Passbook" aria-label="Edit Passbook" onclick="rcEditChit(\''+esc(r.id)+'\')">✏️</button><button type="button" class="gl-icon-act" data-gl-ico="ledger" onclick="rcPrintChitPassbook(\''+esc(r.id)+'\')" title="Print Passbook Statement" aria-label="Print Passbook Statement">📒</button>'+(typeof window.glCanAccessWhatsApp==='function'&&window.glCanAccessWhatsApp()?'<button type="button" class="gl-icon-act wa" data-gl-ico="wa" data-gl-wa-feature="1" onclick="rcShareChitWhatsApp(\''+esc(r.id)+'\')" title="Send WhatsApp Update" aria-label="Send WhatsApp Update">💬</button>':'')+'<button type="button" class="gl-icon-act rc-btn-settle" data-gl-ico="'+((r.status||'Active')==='Closed'?'lock':'check')+'" onclick="rcOpenSettleChit(\''+esc(r.id)+'\')" title="'+((r.status||'Active')==='Closed'?'Closed / View Settlement':'Settle &amp; Close Chit')+'" aria-label="Settle and Close Chit">'+((r.status||'Active')==='Closed'?'🔒':'✅')+'</button><button type="button" class="gl-icon-act danger" data-gl-ico="del" title="Delete Passbook" aria-label="Delete Passbook" onclick="rcDeleteChitDoc(\''+esc(r.id)+'\',\'passbook\')">🗑️</button></div>';
  const filteredAll=rcChitTab==='Mapping'&&rcChitStatusFilter!=='All'?all.filter(r=>(r.status||'Active')===rcChitStatusFilter):all;
  const rows=filteredAll.filter(r=>rcChitTab!=='Entry').map(r=>rcChitTab==='Group'?[esc(r.orderPosition||'—'),esc(r.name),esc(r.groupCode||'—'),esc([r.startDate,r.endDate].filter(Boolean).join(' – ')||'—'),esc(r.memberLimit||'—'),esc(r.status||'Active'),actions(r.id)]:rcChitTab==='Type'?[esc(r.name),esc(r.scheme||'Fixed'),esc(r.frequency),esc(r.mode||'Cash / Metal'),rateMoney(r.installmentAmount),esc(r.installments||'—'),esc((r.bonusType&&r.bonusType!=='None'?r.bonusType+' ':'')+(r.benefitPercent||r.bonusValue||0)+'%'+(r.wastageBenefitPercent?' · VA: '+r.wastageBenefitPercent+'%':'')+(r.noMakingChargeOnChit?' · Free MC':(r.mcBenefitRate?' · MC -₹'+r.mcBenefitRate+'/g':''))),actions(r.id)]:(()=>{let t=types.find(z=>z.id===r.typeId),s=rcChitSummary(r.id),totTarget=n(r.targetAmount)>0?n(r.targetAmount):n(r.installmentAmount||t?.installmentAmount||0)*n(r.totalDues||t?.installments||0);return [esc(r.chitNumber),esc(accountName(r.customerId,'customer')),esc(groups.find(g=>g.id===r.groupId)?.name||'—'),esc(t?.name||'—'),rateMoney(r.installmentAmount||t?.installmentAmount||0),rateMoney(s?.paid||0)+' / '+rateMoney(totTarget)+(s?.metalWeight>0?' <small style="color:#15803d;font-weight:700">· '+fmt(s.metalWeight)+' g @ '+rateMoney(s.avgRate)+'/g</small>':''),esc(r.nomineeName?'Nom: '+r.nomineeName:r.pan?'PAN: '+r.pan:'—'),esc(r.status||'Active'),mappingActions(r)]})());
- const entryRows=entries.sort(whenCmp).map(p=>{let m=maps.find(z=>z.id===p.mappingId);return [esc(whenShow(p)),esc(accountName(p.customerId,'customer')),esc(m?.chitNumber||'—'),esc(p.entryType||'Instalment'),p.installmentNo,rateMoney(p.amount),p.goldRate?rateMoney(p.goldRate):'—',fmt(p.metalWeight||0)+' g',esc(p.method||'—'),esc([p.drawerLedger,p.reference].filter(Boolean).join(' · ')||'—'),'<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act" data-gl-ico="edit" title="Edit Entry" aria-label="Edit Entry" onclick="rcEditChit(\''+esc(p.id)+'\')">✏️</button><button type="button" class="gl-icon-act" data-gl-ico="pos" title="Print Receipt" aria-label="Print Receipt" onclick="rcPrintChit(\''+esc(p.id)+'\')">🧾</button><button type="button" class="gl-icon-act wa" data-gl-ico="wa" onclick="rcShareChitEntryWhatsApp(\''+esc(p.id)+'\')" title="WhatsApp Receipt" aria-label="WhatsApp Receipt">💬</button><button type="button" class="gl-icon-act danger" data-gl-ico="del" title="Delete Entry" aria-label="Delete Entry" onclick="rcDeleteChitDoc(\''+esc(p.id)+'\',\'entry\')">🗑️</button></div>']});
+ const entryRows=entries.sort(whenCmp).map(p=>{let m=maps.find(z=>z.id===p.mappingId);return [esc(whenShow(p)),esc(accountName(p.customerId,'customer')),esc(m?.chitNumber||'—'),esc(p.entryType||'Instalment'),p.installmentNo,rateMoney(p.amount),p.goldRate?rateMoney(p.goldRate):'—',fmt(p.metalWeight||0)+' g',esc(p.method||'—'),esc([p.drawerLedger,p.reference].filter(Boolean).join(' · ')||'—'),'<div class="gl-icon-act-bar"><button type="button" class="gl-icon-act" data-gl-ico="edit" title="Edit Entry" aria-label="Edit Entry" onclick="rcEditChit(\''+esc(p.id)+'\')">✏️</button><button type="button" class="gl-icon-act" data-gl-ico="pos" title="Print Receipt" aria-label="Print Receipt" onclick="rcPrintChit(\''+esc(p.id)+'\')">🧾</button>'+(typeof window.glCanAccessWhatsApp==='function'&&window.glCanAccessWhatsApp()?'<button type="button" class="gl-icon-act wa" data-gl-ico="wa" data-gl-wa-feature="1" onclick="rcShareChitEntryWhatsApp(\''+esc(p.id)+'\')" title="WhatsApp Receipt" aria-label="WhatsApp Receipt">💬</button>':'')+'<button type="button" class="gl-icon-act danger" data-gl-ico="del" title="Delete Entry" aria-label="Delete Entry" onclick="rcDeleteChitDoc(\''+esc(p.id)+'\',\'entry\')">🗑️</button></div>']});
  const body=rcChitTab==='Entry'?entryForm:'<form class="rc-form rc-chit-definition-form rc-chit-'+rcChitTab.toLowerCase()+'-form" onsubmit="rcSaveChitDefinition(event)"><input type="hidden" name="id" value="'+esc(x?.id||'')+'">'+form+'<button class="primary">'+(x?'Save changes':'Save '+rcChitTab.toLowerCase())+'</button></form>';
  const payableEntries=entries.filter(p=>p.entryType!=='Closure');
  const chitAmount=payableEntries.reduce((s,p)=>s+(p.entryType==='Refund'?-1:1)*n(p.amount),0);

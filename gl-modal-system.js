@@ -1042,10 +1042,146 @@
     }, 2500);
   }
 
-  // Shared 4-digit Customer WhatsApp Mobile Verification (Shop Name + 4-digit code, zero "OTP" wording)
+  // Shared Per-Shop WhatsApp Module Gate, Unified Dispatcher & 4-Digit Verification
+  window.glCanAccessWhatsApp = function () {
+    try {
+      return typeof window.glShopHasFeature === 'function' && window.glShopHasFeature('whatsapp') === true;
+    } catch (_) {
+      return false;
+    }
+  };
+  window.glSyncWhatsappVisibility = function () {
+    const allow = window.glCanAccessWhatsApp();
+    document.querySelectorAll('.gl-icon-act.wa, .gl-wa-btn, [data-gl-wa-feature="1"]').forEach((el) => {
+      el.hidden = !allow;
+      el.style.display = allow ? '' : 'none';
+    });
+    if (!allow) {
+      document.querySelectorAll('.gl-wa-badge').forEach((el) => {
+        el.hidden = true;
+      });
+    }
+  };
+  window.glNormalizeWaPhone = function (raw) {
+    const digits = String(raw || '').replace(/\D+/g, '');
+    if (!digits) return { raw: '', local10: '', intl: '', valid: false };
+    let local10 = digits;
+    let intl = digits;
+    if (digits.length === 10) {
+      local10 = digits;
+      intl = '91' + digits;
+    } else if (digits.length === 12 && digits.startsWith('91')) {
+      local10 = digits.slice(2);
+      intl = digits;
+    } else if (digits.length > 10) {
+      local10 = digits.slice(-10);
+      intl = digits;
+    }
+    return { raw: digits, local10, intl, valid: /^\d{11,15}$/.test(intl) };
+  };
+  window.glGetWaDispatchMode = function () {
+    const cfg = typeof window.rgaGetAppConfig === 'function' ? (window.rgaGetAppConfig() || {}) : {};
+    const hasWebhook = !!(cfg.waSenderUrl && /^https?:\/\//i.test(String(cfg.waSenderUrl).trim()));
+    const hasMetaCloud = !!(String(cfg.waCloudPhoneId || '').trim() && String(cfg.waCloudToken || '').trim());
+    const isMobileUa = /Android|iPhone|iPad|Mobile|GoldleafAPK/i.test(navigator.userAgent || '');
+    return {
+      cfg,
+      hasWebhook,
+      hasMetaCloud,
+      apiConfigured: hasWebhook || hasMetaCloud,
+      isMobileUa,
+      modeLabel: hasWebhook
+        ? 'Automatic · Custom WhatsApp Sender API'
+        : (hasMetaCloud ? 'Automatic · Meta WhatsApp Cloud API' : 'WhatsApp Web / App Chat Pre-filled')
+    };
+  };
+  window.glSendWhatsAppMessage = async function (opts = {}) {
+    const preWin = opts.waWin || null;
+    if (!window.glCanAccessWhatsApp()) {
+      try { if (preWin && !preWin.closed) preWin.close(); } catch (_) {}
+      const lockedMsg = '🔒 WhatsApp Module is not enabled for this shop. Ask Super Admin to enable WhatsApp Integration under Super Admin → Shops & access.';
+      if (typeof say === 'function') say(lockedMsg, { forceModal: true, tone: 'warn', title: 'WhatsApp Module Locked' });
+      else alert(lockedMsg);
+      return { ok: false, blocked: true, autoSent: false };
+    }
+    const mode = window.glGetWaDispatchMode();
+    const cfg = mode.cfg;
+    const norm = window.glNormalizeWaPhone(opts.phone);
+    const shopName = String(opts.shopName || (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || (typeof db !== 'undefined' && db?.shopName) || 'Goldleaf Jewellery').trim();
+    const text = String(opts.text || '').trim();
+    const docUrl = String(opts.documentUrl || '').trim();
+    const filename = String(opts.filename || '').trim();
+    const fullText = docUrl && !text.includes(docUrl) ? ((text ? text + '\n' : '') + docUrl) : text;
+
+    let autoSent = false;
+    let dispatchMode = mode.modeLabel;
+    if (norm.valid && mode.hasWebhook) {
+      try {
+        const res = await fetch(String(cfg.waSenderUrl).trim(), {
+          method: 'POST',
+          headers: Object.assign({ 'Content-Type': 'application/json' }, cfg.waCloudToken ? { 'Authorization': 'Bearer ' + String(cfg.waCloudToken).trim() } : {}),
+          body: JSON.stringify(Object.assign({ to: norm.intl, phone: norm.local10 || norm.intl, shopName, message: fullText }, opts.code ? { code: String(opts.code) } : {}, docUrl ? { documentUrl: docUrl, filename } : {}))
+        });
+        if (res.ok) {
+          autoSent = true;
+          dispatchMode = 'Sent directly via configured WhatsApp Sender API';
+        }
+      } catch (_) {}
+    } else if (norm.valid && mode.hasMetaCloud) {
+      const apiUrl = 'https://graph.facebook.com/v20.0/' + encodeURIComponent(String(cfg.waCloudPhoneId).trim()) + '/messages';
+      const headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + String(cfg.waCloudToken).trim() };
+      try {
+        let res = null;
+        if (docUrl) {
+          res = await fetch(apiUrl, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ messaging_product: 'whatsapp', to: norm.intl, type: 'document', document: { link: docUrl, filename: filename || 'Document.pdf', caption: text || shopName } })
+          });
+        }
+        if (!res || !res.ok) {
+          res = await fetch(apiUrl, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ messaging_product: 'whatsapp', to: norm.intl, type: 'text', text: { body: fullText } })
+          });
+        }
+        if (res.ok) {
+          autoSent = true;
+          dispatchMode = 'Sent automatically via Meta WhatsApp Cloud API';
+        }
+      } catch (_) {}
+    }
+
+    if (autoSent) {
+      try { if (preWin && !preWin.closed) preWin.close(); } catch (_) {}
+      if (opts.successToast !== false) {
+        window.glShowWebPopup?.(opts.successToast || ('✓ WhatsApp sent to +' + norm.intl + '.'), { tone: 'ok', icon: '💬', title: 'WhatsApp Sent' });
+      }
+      return { ok: true, autoSent: true, dispatchMode, phone: norm.intl };
+    }
+
+    const baseWeb = mode.isMobileUa ? 'https://wa.me/' : 'https://web.whatsapp.com/send';
+    const waUrl = norm.intl
+      ? (mode.isMobileUa ? (baseWeb + norm.intl + '?text=' + encodeURIComponent(fullText)) : (baseWeb + '?phone=' + norm.intl + '&text=' + encodeURIComponent(fullText)))
+      : ('https://wa.me/?text=' + encodeURIComponent(fullText));
+    if (opts.autoOpenChat !== false) {
+      try {
+        if (preWin && !preWin.closed) preWin.location.href = waUrl;
+        else window.open(waUrl, '_blank', 'noopener');
+      } catch (_) {}
+    }
+    if (opts.successToast !== false) {
+      window.glShowWebPopup?.(opts.fallbackToast || opts.successToast || 'WhatsApp chat opened — tap Send.', { tone: 'info', icon: '💬', title: 'WhatsApp Ready' });
+    }
+    return { ok: true, autoSent: false, dispatchMode: 'WhatsApp Web / App Chat Pre-filled', waUrl, phone: norm.intl };
+  };
+
   window._glWaVerifyMap = window._glWaVerifyMap || {};
   function glResolveWaScope(scopeKey, inputSelector) {
-    const inp = typeof inputSelector === 'string' ? document.querySelector(inputSelector) : inputSelector;
+    const inp = typeof inputSelector === 'string'
+      ? document.querySelector(inputSelector)
+      : (inputSelector && typeof inputSelector === 'object' ? inputSelector : null);
     return { inp, key: String(scopeKey || 'default') };
   }
   window.glWaSvg = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.8 14.07c-.24.68-1.41 1.3-1.95 1.38-.51.08-1.16.11-1.87-.12-.43-.14-.99-.32-1.7-.63-2.99-1.29-4.94-4.32-5.09-4.52-.15-.2-1.22-1.62-1.22-3.09 0-1.47.77-2.19 1.04-2.49.27-.3.59-.38.79-.38.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.82 2.02.9 2.17.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.17-.31.38-.45.51-.15.15-.3.31-.13.6.17.3.76 1.26 1.64 2.04 1.13 1.01 2.08 1.32 2.38 1.47.3.15.47.12.64-.07.18-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.02.97.3.15.49.22.56.34.07.12.07.7-.17 1.38z"/></svg>';
@@ -1090,6 +1226,7 @@
   };
 
   window.glWaInlineBtnHtml = function (scopeKey, inputSelector, phoneInitial, verifiedInitial) {
+    if (!window.glCanAccessWhatsApp()) return '';
     injectModalStyles();
     const k = String(scopeKey || 'default').replace(/[^a-zA-Z0-9_-]/g, '');
     const clean = String(phoneInitial || '').replace(/\D+/g, '').slice(0, 10);
@@ -1097,7 +1234,12 @@
     if (ver) window.glSeedCustomerWaVerified(k, clean, true);
     return '<button type="button" id="glWaBtn_' + k + '" class="gl-wa-btn' + (ver ? ' is-verified' : '') + '" title="' + (ver ? ('WhatsApp verified (' + clean + ')') : 'Send 4-digit WhatsApp verification code') + '" aria-label="Verify WhatsApp Number" onclick="window.glTriggerCustomerWaVerify&&glTriggerCustomerWaVerify(\'' + k + '\',\'' + glEsc(inputSelector) + '\')">' + window.glWaSvg + '</button><span id="glWaBadge_' + k + '" class="gl-wa-badge"' + (ver ? '' : ' hidden') + '>' + (ver ? '✓ Verified' : '') + '</span>';
   };
-  window.glTriggerCustomerWaVerify = async function (scopeKey, inputSelector) {
+  window.glTriggerCustomerWaVerify = async function (scopeKey, inputSelector, onVerified) {
+    if (!window.glCanAccessWhatsApp()) {
+      const msg = '🔒 WhatsApp Module is not enabled for this shop. Ask Super Admin to enable WhatsApp Integration.';
+      window.glModalSay?.(msg) || alert(msg);
+      return false;
+    }
     const { inp, key } = glResolveWaScope(scopeKey, inputSelector);
     const digits = String(inp?.value || '').replace(/\D+/g, '').slice(0, 10);
     if (digits.length !== 10) {
@@ -1105,47 +1247,15 @@
       inp?.focus?.();
       return false;
     }
-    const cfg = typeof window.rgaGetAppConfig === 'function' ? (window.rgaGetAppConfig() || {}) : {};
     const shopName = String((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || (typeof db !== 'undefined' && db?.shopName) || 'Goldleaf Jewellery').trim();
     const code = String(Math.floor(1000 + Math.random() * 9000));
     window._glWaVerifyMap[key] = { code, phone: digits, verified: false, sentAt: new Date().toISOString(), autoSent: false };
 
     const msg = `Greetings from ${shopName}! Your customer verification code is: *${code}*. Please share this 4-digit verification number with our showroom desk.`;
-    let autoSent = false;
-    let dispatchMode = 'WhatsApp Web / App Chat Pre-filled';
-
-    // Optional Official WhatsApp Business Cloud API / Authorized Sender Webhook
-    if (cfg.waSenderUrl && /^https?:\/\//i.test(String(cfg.waSenderUrl))) {
-      try {
-        const res = await fetch(String(cfg.waSenderUrl).trim(), {
-          method: 'POST',
-          headers: Object.assign({ 'Content-Type': 'application/json' }, cfg.waCloudToken ? { 'Authorization': 'Bearer ' + cfg.waCloudToken } : {}),
-          body: JSON.stringify({ to: '91' + digits, phone: digits, code, shopName, message: msg })
-        });
-        if (res.ok) {
-          autoSent = true;
-          dispatchMode = 'Sent directly via configured WhatsApp Sender API';
-        }
-      } catch (_) {}
-    } else if (cfg.waCloudPhoneId && cfg.waCloudToken) {
-      try {
-        const res = await fetch('https://graph.facebook.com/v20.0/' + encodeURIComponent(String(cfg.waCloudPhoneId).trim()) + '/messages', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + String(cfg.waCloudToken).trim() },
-          body: JSON.stringify({ messaging_product: 'whatsapp', to: '91' + digits, type: 'text', text: { body: msg } })
-        });
-        if (res.ok) {
-          autoSent = true;
-          dispatchMode = 'Sent automatically via Meta WhatsApp Cloud API';
-        }
-      } catch (_) {}
-    }
-
-    if (!autoSent) {
-      const isMobileUa = /Android|iPhone|iPad|Mobile|GoldleafAPK/i.test(navigator.userAgent || '');
-      const waUrl = (isMobileUa ? 'https://wa.me/91' : 'https://web.whatsapp.com/send?phone=91') + digits + (isMobileUa ? '?text=' : '&text=') + encodeURIComponent(msg);
-      try { window.open(waUrl, '_blank', 'noopener'); } catch (_) {}
-    }
+    const sent = await window.glSendWhatsAppMessage({ phone: digits, text: msg, code, shopName, successToast: false });
+    if (sent?.blocked) return false;
+    const autoSent = !!sent?.autoSent;
+    const dispatchMode = String(sent?.dispatchMode || 'WhatsApp Web / App Chat Pre-filled');
     window._glWaVerifyMap[key].autoSent = autoSent;
 
     injectModalStyles();
@@ -1169,10 +1279,13 @@
       + '<div id="glWaVerifyErr" style="color:#dc2626;font-size:11.5px;font-weight:650;min-height:16px;margin-bottom:8px"></div>'
       + '<div style="display:flex;gap:8px">'
       + '<button type="submit" style="flex:1;min-height:40px;border-radius:10px;background:#15803d;color:#fff;font-weight:800;border:0;cursor:pointer">✓ Verify Number</button>'
-      + '<button type="button" onclick="glTriggerCustomerWaVerify(\'' + glEsc(key) + '\',\'' + glEsc(typeof inputSelector === 'string' ? inputSelector : '') + '\')" style="min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line,#cbd5e1);background:transparent;color:inherit;font-weight:650;cursor:pointer">Resend</button>'
+      + '<button type="button" id="glWaResendBtn" style="min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line,#cbd5e1);background:transparent;color:inherit;font-weight:650;cursor:pointer">Resend</button>'
       + '</div>'
       + '</form>';
     document.body.appendChild(ov);
+    ov.querySelector('#glWaResendBtn')?.addEventListener('click', () => {
+      window.glTriggerCustomerWaVerify(key, typeof inputSelector === 'string' ? inputSelector : { value: digits }, onVerified);
+    });
     const f = ov.querySelector('#glWaVerifyForm');
     const codeInp = ov.querySelector('#glWaCodeInput');
     const errEl = ov.querySelector('#glWaVerifyErr');
@@ -1191,6 +1304,7 @@
       st.verifiedAt = new Date().toISOString();
       window.glRenderWaBadgeState(key, digits, true);
       ov.remove();
+      if (typeof onVerified === 'function') try { onVerified({ phone: digits, verifiedAt: st.verifiedAt }); } catch (_) {}
       window.glShowWebPopup?.('Customer WhatsApp (' + digits + ') verified cleanly.', { tone: 'ok', icon: '✓', title: 'Verified' });
     };
     return true;

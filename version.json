@@ -1,8 +1,8 @@
 {
-  "version": "2.39.11",
+  "version": "2.39.12",
   "releaseDate": "08 Dec 2026",
   "apkVersion": "2.39.11",
   "apkVersionCode": 10,
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.11-apk10",
-  "notes": "Immediate PIN lockscreen on screenshot/capture (Web & APK v10) + Single-Admin AI Agent Shield + Built-in App OTP Master Toggle & Edit OTP + Designer top toast notifications + South India A4/A5/POS presets & unified dropdown in Format Designer"
+  "notes": "Super Admin per-shop WhatsApp Module control + Shop Settings WhatsApp Integration (API / Pre-filled Web) + Estimation/Quotation, Sales & Chit WhatsApp gating"
 }

@@ -3254,6 +3254,7 @@
       }
     }
     if (typeof window.erpApplyModuleEntitlements === 'function') window.erpApplyModuleEntitlements();
+    if (typeof window.glSyncWhatsappVisibility === 'function') window.glSyncWhatsappVisibility();
     if (typeof erpFilterNavigation === 'function') erpFilterNavigation(window.erpNavQuery || '');
   }
 
@@ -3293,6 +3294,7 @@
       ['Lookup', 'Lookups & Dropdowns', '47 customizable dropdown lists (Tray, City, Section, etc.)']
     ]],
     ['Print & Messages', [
+      ['WhatsApp Integration', 'WhatsApp', 'Official Cloud API / Sender Webhook, WhatsApp Web & 4-digit customer check'],
       ['Print & Label Format Designer', 'Format Designer', 'Visual studio for Tag Labels (1-Up / 2-Up Side-by-Side, Fonts, QR/Barcode, Lines) & A4 / A5 / Thermal Bills'],
       ['Print Footer Template', 'Print Footer Templates', 'Module-wise footer text & terms for bills and receipts']
     ]],
@@ -3586,6 +3588,98 @@
     say('✓ Showroom Defaults saved permanently to Cloud — applied automatically to all new Estimations & Sales Bills until changed!');
   };
 
+  window.rgaSaveWhatsappSettings = function(ev) {
+    ev.preventDefault();
+    const f = ev.target;
+    const cfg = window.rgaGetAppConfig();
+    const waSenderUrl = String(f.elements.waSenderUrl?.value || '').trim();
+    const waCloudPhoneId = String(f.elements.waCloudPhoneId?.value || '').trim();
+    const waCloudToken = String(f.elements.waCloudToken?.value || '').trim();
+    if (waSenderUrl && !/^https?:\/\//i.test(waSenderUrl)) {
+      return say('Custom Sender Webhook URL must start with https:// or http://');
+    }
+    const nextCfg = Object.assign({}, cfg, {
+      id: cfg.id || 'retail-app-config-main',
+      waSenderUrl,
+      waCloudPhoneId,
+      waCloudToken,
+      waAutoSendPdfLink: !!f.elements.waAutoSendPdfLink?.checked
+    });
+    rgaWriteAuthoritativeAppConfig(nextCfg);
+    if (typeof save === 'function') save();
+    render();
+    say('✓ WhatsApp Integration settings saved cleanly.');
+  };
+
+  window.rgaTestWhatsappConfig = function() {
+    const f = document.getElementById('rgaWhatsappForm');
+    if (!f) return;
+    const senderUrl = String(f.elements.waSenderUrl?.value || '').trim();
+    const phoneId = String(f.elements.waCloudPhoneId?.value || '').trim();
+    const token = String(f.elements.waCloudToken?.value || '').trim();
+    if (senderUrl && !/^https?:\/\//i.test(senderUrl)) {
+      return say('Enter a valid http:// or https:// Webhook URL first.');
+    }
+    const testInp = f.querySelector('#rgaWaTestPhone');
+    const cleanPhone = String(testInp?.value || '').replace(/\D+/g, '').slice(0, 10);
+    if (cleanPhone.length === 10) {
+      window.rgaSaveWhatsappSettings({ preventDefault: () => {}, target: f });
+      const shopName = (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || db?.shopName || 'Goldleaf Jewellery';
+      window.glTriggerCustomerWaVerify?.('watest', { value: cleanPhone });
+      return;
+    }
+    const modeMsg = senderUrl
+      ? 'Ready: Custom Sender Webhook configured (' + senderUrl + '). Enter a 10-digit test number to run a live check.'
+      : (phoneId && token)
+        ? 'Ready: Meta WhatsApp Cloud API configured (Phone ID ' + phoneId + '). Enter a 10-digit test number to send.'
+        : 'Ready: WhatsApp Web / App Chat Pre-filled mode active (no API key needed). Enter a 10-digit test number to preview.';
+    say(modeMsg);
+  };
+
+  function rgaWhatsappView() {
+    if (typeof window.glCanAccessWhatsApp === 'function' && !window.glCanAccessWhatsApp()) {
+      return '<section class="panel" style="border-left:4px solid #d4af37">'
+        + '<h2 style="margin-top:0">🔒 WhatsApp Integration — Module Not Enabled</h2>'
+        + '<p>WhatsApp Integration is controlled per shop by <b>Super Admin</b>. Enable <b>WhatsApp Module</b> under <b>Super Admin → Shops &amp; access</b> for this shop to unlock Estimation, Sales, Chit &amp; Customer 4-digit WhatsApp features.</p>'
+        + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'
+        + '<button type="button" class="primary" onclick="rgaState.settingsActive=\'\';render()">← Back to All Settings</button>'
+        + (typeof goldleafContext !== 'undefined' && goldleafContext?.is_super_admin ? '<button type="button" onclick="platformOpen(\'Shops & access\')">◈ Open Super Admin → Shops &amp; access</button>' : '')
+        + '</div></section>';
+    }
+    const cfg = window.rgaGetAppConfig();
+    const modeInfo = typeof window.glGetWaDispatchMode === 'function' ? window.glGetWaDispatchMode() : { apiConfigured: false, modeLabel: 'WhatsApp Web / App Chat Pre-filled' };
+    const shopName = String((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || (typeof db !== 'undefined' && db?.shopName) || 'Goldleaf Jewellery').trim();
+    return '<section class="panel" style="max-width:860px">'
+      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">'
+      + '<div><h2 style="margin:0;font-size:17px">💬 WhatsApp Integration &amp; Customer Verification</h2>'
+      + '<p class="muted" style="margin:2px 0 0;font-size:12px">Configure how Estimation / Quotation, Sales Bills, Chit Updates &amp; 4-Digit Customer Mobile Verification send on WhatsApp.</p></div>'
+      + '<span class="pill" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;font-weight:800">✓ ' + esc(modeInfo.modeLabel) + '</span>'
+      + '</div>'
+      + '<div style="padding:10px 12px;border-radius:10px;border:1px solid #bbf7d0;background:rgba(22,163,74,.07);font-size:12px;margin-bottom:12px">'
+      + '<b>2 Working Modes:</b><br>'
+      + '1. <b>WhatsApp Web / App Pre-filled (Zero Setup):</b> Leave API fields blank — clicking any WhatsApp icon in Estimation, Sales, Chit or Customer opens WhatsApp Web/App with full message &amp; 4-digit code pre-filled.<br>'
+      + '2. <b>Automatic Background API Send (Optional):</b> Enter your Meta WhatsApp Business Cloud API credentials or Custom Sender Webhook below to dispatch directly without manual tap.'
+      + '</div>'
+      + '<form id="rgaWhatsappForm" onsubmit="rgaSaveWhatsappSettings(event)" class="rco-section-card">'
+      + '<h3>Official API / Sender Webhook (Optional)</h3>'
+      + '<div class="rco-grid">'
+      + '<label class="rco-field wide"><span>Custom Sender Webhook URL (POST JSON)</span><input name="waSenderUrl" type="url" placeholder="https://your-server.com/api/send-whatsapp" value="' + esc(cfg.waSenderUrl || '') + '"></label>'
+      + '<label class="rco-field"><span>Meta Cloud Phone Number ID</span><input name="waCloudPhoneId" placeholder="e.g. 384920194827110" value="' + esc(cfg.waCloudPhoneId || '') + '"></label>'
+      + '<label class="rco-field"><span>Meta Cloud Bearer Token</span><input name="waCloudToken" type="password" autocomplete="off" placeholder="EAAG..." value="' + esc(cfg.waCloudToken || '') + '"></label>'
+      + '<label class="rco-check wide"><input type="checkbox" name="waAutoSendPdfLink" ' + (cfg.waAutoSendPdfLink !== false ? 'checked' : '') + '> Include direct Quotation / Bill PDF upload link when sharing PDF via WhatsApp</label>'
+      + '</div>'
+      + '<div style="margin-top:10px;padding:9px 11px;border-radius:8px;background:var(--paper,#faf8f3);border:1px dashed var(--line,#d6cfc0);font-size:11.8px">'
+      + '<b>4-Digit Verification Message Preview (No "OTP" wording):</b><br>'
+      + '<code>Greetings from ' + esc(shopName) + '! Your customer verification code is: *4829*. Please share this 4-digit verification number with our showroom desk.</code>'
+      + '</div>'
+      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px">'
+      + '<div style="display:flex;gap:6px;align-items:center"><input id="rgaWaTestPhone" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="10-digit test mobile" oninput="this.value=this.value.replace(/\\D+/g,\'\').slice(0,10)" style="width:170px;min-height:34px;height:34px;padding:4px 8px;border-radius:8px"><button type="button" onclick="rgaTestWhatsappConfig()">🧪 Test / Send 4-Digit Code</button></div>'
+      + '<button type="submit" class="primary">💾 Save WhatsApp Settings</button>'
+      + '</div>'
+      + '</form>'
+      + '</section>';
+  }
+
   function rgaDefaultsView() {
     const d = typeof window.glGetSystemDefaults === 'function' ? window.glGetSystemDefaults() : {};
     const estGst = !!d.estimateGstEnabled;
@@ -3660,6 +3754,7 @@
       ? window.glCanAccessDeviceAppearance()
       : (typeof window.glCanAccessAppearanceStudio === 'function' ? window.glCanAccessAppearanceStudio() : true);
     const fdEnabled = typeof window.glCanAccessFormatDesigner === 'function' ? window.glCanAccessFormatDesigner() : false;
+    const waEnabled = typeof window.glCanAccessWhatsApp === 'function' ? window.glCanAccessWhatsApp() : false;
     const backupEnabled = typeof window.glShopHasFeature !== 'function' || window.glShopHasFeature('backup_drive');
     const loanEnabled = typeof goldleafContext === 'undefined' || !goldleafContext || goldleafContext.jewel_loan_enabled !== false;
     return RGA_SETTINGS_HUB.map(([catName, items]) => {
@@ -3668,6 +3763,7 @@
         if (key === 'Branch' && !mbEnabled) return false;
         if (key === 'Appearance' && !themeEnabled) return false;
         if (key === 'Format Designer' && !fdEnabled) return false;
+        if (key === 'WhatsApp' && !waEnabled) return false;
         if (key === 'Backup' && !backupEnabled) return false;
         return true;
       });
@@ -3801,6 +3897,8 @@
           + '<button type="button" onclick="window.glVoiceCall&&glVoiceCall.previewConsentFlow()" style="min-height:38px;padding:6px 14px;font-size:12.5px;font-weight:750">🧪 Preview Call Flow</button>'
           + '</div>'
           + '</section>';
+      } else if (active === 'WhatsApp') {
+        body = rgaWhatsappView();
       } else if (active === 'PDF Templates') {
         body = typeof window.pdfSettingsPanel === 'function'
           ? window.pdfSettingsPanel()
@@ -3974,7 +4072,7 @@
       + '<section class="panel gl-set-hub-bar"><div class="rco-toolbar" style="padding:0;margin:0"><div class="rco-toolbar-left" style="flex:1 1 220px">'
       + '<input type="search" class="rco-search" placeholder="Search all ' + totalCount + ' settings…" value="' + esc(rgaState.settingsSearch || '') + '" oninput="rgaState.settingsSearch=this.value;render()" style="width:100%;max-width:420px;min-width:0">'
       + (q ? '<button type="button" onclick="rgaState.settingsSearch=\'\';render()">Reset</button>' : '')
-      + '</div><div class="rco-toolbar-right gl-set-quick-pills"><button type="button" onclick="rgaOpenSetting(\'Defaults\',\'Defaults (GST, Billing & Entry)\')" style="border-color:#0f4c32;font-weight:800">⚡ Defaults</button><button type="button" onclick="rgaLockAppWithPin()">🔒 Lock PIN</button>' + ((typeof window.glCanAccessAppearanceStudio === 'function' && window.glCanAccessAppearanceStudio()) ? '<button type="button" onclick="rgaOpenSetting(\'Appearance\',\'Fonts, Sizes & Colours\')" style="border-color:#7b5f24;font-weight:700">🎨 Fonts &amp; Colours</button>' : '') + ((typeof window.glCanAccessFormatDesigner === 'function' && window.glCanAccessFormatDesigner()) ? '<button type="button" onclick="window.glOpenPrintFormatDesigner&&glOpenPrintFormatDesigner(\'tag\')" style="border-color:#b88728;font-weight:750">🏷 Format Designer</button>' : '') + '<button type="button" onclick="rgaOpenSetting(\'PDF Templates\',\'Print & PDF Templates\')">🖨 Print &amp; PDF</button><button type="button" onclick="rgaOpenSetting(\'Login Users\',\'Login Users\')">👥 Users</button>' + (backupEnabled ? '<button type="button" class="primary" onclick="rgaOpenSetting(\'Backup\',\'Backup & Restore (Drive / Local)\')">💾 Backup</button>' : '') + '<button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">🏪 Shop</button><button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP & Security\')">🔐 OTP</button></div></div></section>'
+      + '</div><div class="rco-toolbar-right gl-set-quick-pills"><button type="button" onclick="rgaOpenSetting(\'Defaults\',\'Defaults (GST, Billing & Entry)\')" style="border-color:#0f4c32;font-weight:800">⚡ Defaults</button><button type="button" onclick="rgaLockAppWithPin()">🔒 Lock PIN</button>' + ((typeof window.glCanAccessAppearanceStudio === 'function' && window.glCanAccessAppearanceStudio()) ? '<button type="button" onclick="rgaOpenSetting(\'Appearance\',\'Fonts, Sizes & Colours\')" style="border-color:#7b5f24;font-weight:700">🎨 Fonts &amp; Colours</button>' : '') + ((typeof window.glCanAccessFormatDesigner === 'function' && window.glCanAccessFormatDesigner()) ? '<button type="button" onclick="window.glOpenPrintFormatDesigner&&glOpenPrintFormatDesigner(\'tag\')" style="border-color:#b88728;font-weight:750">🏷 Format Designer</button>' : '') + ((typeof window.glCanAccessWhatsApp === 'function' && window.glCanAccessWhatsApp()) ? '<button type="button" onclick="rgaOpenSetting(\'WhatsApp\',\'WhatsApp Integration\')" style="border-color:#15803d;color:#15803d;font-weight:750">💬 WhatsApp</button>' : '') + '<button type="button" onclick="rgaOpenSetting(\'PDF Templates\',\'Print & PDF Templates\')">🖨 Print &amp; PDF</button><button type="button" onclick="rgaOpenSetting(\'Login Users\',\'Login Users\')">👥 Users</button>' + (backupEnabled ? '<button type="button" class="primary" onclick="rgaOpenSetting(\'Backup\',\'Backup & Restore (Drive / Local)\')">💾 Backup</button>' : '') + '<button type="button" onclick="rgaOpenSetting(\'Account\',\'Account / Shop Profile\')">🏪 Shop</button><button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP & Security\')">🔐 OTP</button></div></div></section>'
       + filteredCats.map(([catName, items]) =>
         '<section class="rco-section-card gl-set-hub-cat"><h3>' + esc(catName) + ' <small class="muted">(' + items.length + ')</small></h3>'
         + '<div class="gl-set-hub-grid">'
@@ -4001,6 +4099,7 @@
       }
     }
     rgaNavigation();
+    if (typeof window.glSyncWhatsappVisibility === 'function') window.glSyncWhatsappVisibility();
     if (typeof window.glApplySavedAppearance === 'function') window.glApplySavedAppearance();
     if (typeof window.glIconifyTableActions === 'function') {
       requestAnimationFrame(() => window.glIconifyTableActions());

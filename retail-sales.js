@@ -983,26 +983,35 @@ function rbSavedSales(){
   return rbCustomerSales().sort((a,b)=>String(b.when||'').localeCompare(String(a.when||''))
     ||String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
 }
-window.rbShareSaleWhatsApp=function(id){
+window.rbShareSaleWhatsApp=async function(id){
+  if (typeof window.glCanAccessWhatsApp === 'function' && !window.glCanAccessWhatsApp()) {
+    return say('🔒 WhatsApp Module is not enabled for this shop. Contact Super Admin.');
+  }
   const sale=rbCustomerSales().find(x=>x.id===id);
   if(!sale)return say('Sales bill not found.');
   const cust=typeof account==='function'?account(sale.partyId,'customer'):null;
-  const phone=String(cust?.phone||'').replace(/\D/g,'');
-  const num=phone.length===10?'91'+phone:phone;
+  const raw=String(cust?.whatsapp||cust?.phone||cust?.mobile||cust?.alternatePhone||'').replace(/\D/g,'');
+  const num=raw.length===10?'91'+raw:raw;
+  if(!/^\d{11,15}$/.test(num)) return say('Add a valid 10-digit WhatsApp or mobile number to this customer first.');
   const shop=(typeof goldleafContext!=='undefined'&&goldleafContext?.shop_name)||db?.shopName||'Goldleaf Jewellery';
   const msg=shop+'\nSales Bill: '+(sale.documentNo||String(sale.id).slice(0,8))+'\nCustomer: '+(cust?.name||'Customer')+'\nItems: '+(sale.product||'Jewellery')+' ('+fmt(sale.weight)+' g)\nTotal: '+rateMoney(sale.saleAmount??sale.amount)+'\nCollected: '+rateMoney(sale.collectedAmount)+'\nBalance: '+rateMoney(rbInvoiceBalance(sale));
-  const url='https://wa.me/'+(num||'')+'?text='+encodeURIComponent(msg);
-  window.open(url,'_blank','noopener');
+  if (typeof window.glSendWhatsAppMessage === 'function') {
+    await window.glSendWhatsAppMessage({ phone: num, text: msg, shopName: shop });
+  } else {
+    const url='https://wa.me/'+(num||'')+'?text='+encodeURIComponent(msg);
+    window.open(url,'_blank','noopener');
+  }
 };
 function rbSalesHistoryTable(sales){
   if(!sales.length)return '<div class="empty">No sales bills yet.</div>';
+  const waOn = typeof window.glCanAccessWhatsApp === 'function' && window.glCanAccessWhatsApp();
   const rows=sales.map(sale=>{
     const id=esc(sale.id);
     const actions='<div class="rb-history-actions gl-icon-act-bar">'
       +'<button type="button" class="gl-icon-act" data-gl-ico="edit" title="Edit Sales Bill" aria-label="Edit Sales Bill" data-bill-id="'+id+'" onclick="rbEdit(this.dataset.billId)">✏️</button>'
       +'<button type="button" class="gl-icon-act" data-gl-ico="view" title="View / Print A4 PDF" aria-label="View or Print A4 PDF" data-bill-id="'+id+'" onclick="rbPrintSaved(this.dataset.billId)">👁️</button>'
       +'<button type="button" class="gl-icon-act" data-gl-ico="print" title="Print 80mm POS Receipt" aria-label="Print 80mm POS Receipt" data-bill-id="'+id+'" onclick="rbPrintSavedPos(this.dataset.billId)">🖨️</button>'
-      +'<button type="button" class="gl-icon-act wa" data-gl-ico="wa" title="WhatsApp Customer" aria-label="WhatsApp Customer" data-bill-id="'+id+'" onclick="rbShareSaleWhatsApp(this.dataset.billId)">💬</button>'
+      +(waOn?'<button type="button" class="gl-icon-act wa" data-gl-ico="wa" data-gl-wa-feature="1" title="WhatsApp Customer" aria-label="WhatsApp Customer" data-bill-id="'+id+'" onclick="rbShareSaleWhatsApp(this.dataset.billId)">💬</button>':'')
       +'<button type="button" class="gl-icon-act danger" data-gl-ico="del" title="Delete Sales Bill" aria-label="Delete Sales Bill" data-bill-id="'+id+'" onclick="rbDeleteSale(this.dataset.billId)">🗑️</button></div>';
     return [esc(sale.documentNo||String(sale.id).slice(0,8)),esc(String(sale.when||'').replace('T',' ')),
       esc(accountName(sale.partyId,'customer')),esc(sale.product),fmt(sale.weight)+' g',

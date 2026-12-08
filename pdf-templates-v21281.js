@@ -8073,14 +8073,19 @@ function pdfExportPage(template,canvas){
 }
 
 window.pdfShareOrDownload=async function(model,mode,forcedTemplate=null,phone='',filename='Quotation.pdf',options={}){
+  if(phone&&typeof window.glCanAccessWhatsApp==='function'&&!window.glCanAccessWhatsApp()){
+    return say('🔒 WhatsApp Module is not enabled for this shop. Contact Super Admin.');
+  }
   const isEstimate=model.kind==='estimate'||String(model.title||'').includes('ESTIMATION')||String(model.title||'').includes('QUOTATION');
-  const waWin=phone?window.open('about:blank','_blank'):null;
+  const waApiOn=!!(phone&&typeof window.glGetWaDispatchMode==='function'&&window.glGetWaDispatchMode().apiConfigured);
+  const waWin=(phone&&!waApiOn)?window.open('about:blank','_blank'):null;
   if(waWin)waWin.opener=null;
   const mask=document.createElement('div');
   mask.style.cssText='position:fixed;inset:0;z-index:2147483645;background:rgba(246,242,232,0.92);display:grid;place-items:center;font:700 14px Inter,sans-serif;color:#143d2b;';
   mask.textContent=phone?'Preparing PDF link…':'Preparing PDF…';
   document.body.append(mask);
   let template=forcedTemplate;
+  let lastBlob=null;
   try{
     await pdfLoadProfile();
     const c=pdfConfig(mode);
@@ -8091,19 +8096,45 @@ window.pdfShareOrDownload=async function(model,mode,forcedTemplate=null,phone=''
     const blob=await window.html2pdf().set({
       ...pdfExportPage(template,canvas),filename,image:{type:'png'}
     }).from(canvas,'canvas').outputPdf('blob');
+    lastBlob=blob;
     if(phone){
-      if(!client||!session||!goldleafContext?.shop_id)throw new Error('Sign in to send a direct PDF link.');
       const cleanName=String(filename||'Estimate.pdf').replace(/[^A-Za-z0-9._-]+/g,'-').replace(/^-+|-+$/g,'')||'Estimate.pdf';
       const pdfName=cleanName.toLowerCase().endsWith('.pdf')?cleanName:(cleanName+'.pdf');
-      const objectPath=goldleafContext.shop_id+'/'+Date.now()+'-'+pdfName;
-      const {error:upErr}=await client.storage.from('shared-pdfs').upload(objectPath,blob,{contentType:'application/pdf',upsert:true});
-      if(upErr)throw new Error(upErr.message||'Could not upload PDF link.');
-      const {data:pubData}=client.storage.from('shared-pdfs').getPublicUrl(objectPath);
-      const directPdfUrl=pubData?.publicUrl;
-      if(!directPdfUrl)throw new Error('Direct PDF URL unavailable.');
-      const waUrl='https://api.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent('View your jewellery '+(isEstimate?'estimate':'bill')+' PDF: '+directPdfUrl);
-      if(waWin&&!waWin.closed)waWin.location.href=waUrl;else window.location.assign(waUrl);
-      say('WhatsApp opened — tap Send.');
+      let directPdfUrl='';
+      if(client&&session&&goldleafContext?.shop_id&&session.access_token!=='demo'){
+        try{
+          const objectPath=goldleafContext.shop_id+'/'+Date.now()+'-'+pdfName;
+          const {error:upErr}=await client.storage.from('shared-pdfs').upload(objectPath,blob,{contentType:'application/pdf',upsert:true});
+          if(!upErr){
+            const {data:pubData}=client.storage.from('shared-pdfs').getPublicUrl(objectPath);
+            directPdfUrl=pubData?.publicUrl||'';
+          }
+        }catch(_){}
+      }
+      if(!directPdfUrl){
+        const dlUrl=URL.createObjectURL(blob);
+        const dlA=document.createElement('a');
+        dlA.href=dlUrl;dlA.download=pdfName;document.body.append(dlA);dlA.click();dlA.remove();
+        setTimeout(()=>URL.revokeObjectURL(dlUrl),4000);
+      }
+      const shareText=directPdfUrl
+        ?('View your jewellery '+(isEstimate?'estimate':'bill')+' PDF: '+directPdfUrl)
+        :('Jewellery '+(isEstimate?'Estimate':'Bill')+' ('+(model.reference||pdfName)+') — Total: '+(model.totals?.slice(-1)[0]?.[1]||''));
+      if(typeof window.glSendWhatsAppMessage==='function'){
+        await window.glSendWhatsAppMessage({
+          phone,
+          text: shareText,
+          documentUrl: directPdfUrl,
+          filename: pdfName,
+          waWin,
+          successToast: directPdfUrl?('✓ PDF sent via WhatsApp API to +'+phone):undefined,
+          fallbackToast: directPdfUrl?'WhatsApp opened — tap Send.':'PDF downloaded ('+pdfName+') & WhatsApp opened — attach the PDF and tap Send.'
+        });
+      }else{
+        const waUrl='https://api.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(shareText);
+        if(waWin&&!waWin.closed)waWin.location.href=waUrl;else window.location.assign(waUrl);
+        say(directPdfUrl?'WhatsApp opened — tap Send.':'PDF downloaded — attach it in WhatsApp.');
+      }
       return;
     }
     const file=new File([blob],filename,{type:'application/pdf'});
@@ -8119,7 +8150,14 @@ window.pdfShareOrDownload=async function(model,mode,forcedTemplate=null,phone=''
   }catch(err){
     if(waWin&&!waWin.closed)waWin.close();
     if(err&&err.name==='AbortError')return;
-    if(phone){say(err?.message||'Could not create direct PDF link.');return;}
+    if(phone){
+      if(typeof window.glSendWhatsAppMessage==='function'){
+        window.glSendWhatsAppMessage({ phone, text: 'Jewellery '+(isEstimate?'Estimate':'Bill')+' ('+(model.reference||filename)+')', fallbackToast: 'WhatsApp opened — share your estimate/bill.' });
+      }else{
+        say(err?.message||'Could not create direct PDF link.');
+      }
+      return;
+    }
     if(options.downloadOnly){say(err?.message||'Could not download PDF.');return;}
     pdfPrintModel(model,mode,template);
   }finally{

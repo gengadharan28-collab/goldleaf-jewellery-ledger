@@ -329,12 +329,16 @@ window.ledgerPage=function(type){
     const sale=row.type==='Sale',grossPay=!sale&&row.kind!=='Cash'?fmt(row.weight)+' g':!sale?'₹ '+n(row.amount).toFixed(2):'—',purity=sale?n(row.purity).toFixed(2)+'%':row.kind==='Cash'?'24K ₹ '+n(row.rate).toFixed(2)+'/g':n(row.purity).toFixed(2)+'%',payCredit=sale?'—':fmt(-row.amount)+' g';
     return [whenShow(row),esc(row.documentNo||(sale?'Sale':'Voucher')),sale?'<span class="pill">Sale</span>':'<span class="pill">Payment</span>',esc(sale?row.product:row.kind)+(sale?' <small>· '+n(row.wastage)+'% wastage</small>':''),sale?fmt(row.weight)+' g':'—',purity,sale?n(row.wastage).toFixed(2)+'%':'—',sale?fmt(row.amount)+' g':'—',grossPay,sale?'—':(row.kind==='Cash'?'₹ '+n(row.rate).toFixed(2)+'/g':n(row.purity).toFixed(2)+'%'),payCredit,'<b>'+fmt(closing)+' g</b>'];
   });
-  const actions='<div class="v2-ledger-actions"><button type="button" onclick="viewLedgerPdf(\''+type+'\')">📄 View PDF / Print</button><button type="button" class="primary" onclick="shareLedgerWhatsApp(\''+type+'\')">📲 Share via WhatsApp</button></div>';
+  const waOn=typeof window.glCanAccessWhatsApp==='function'&&window.glCanAccessWhatsApp();
+  const actions='<div class="v2-ledger-actions"><button type="button" onclick="viewLedgerPdf(\''+type+'\')">📄 View PDF / Print</button>'+(waOn?'<button type="button" class="primary" data-gl-wa-feature="1" onclick="shareLedgerWhatsApp(\''+type+'\')">📲 Share via WhatsApp</button>':'')+'</div>';
   const openingLabel=money?v2Money(opening):fmt(opening)+' g',closingLabel=money?v2Money(summaryClosing):fmt(summaryClosing)+' g';
   return header((money?'Customer':'Party')+' transaction report · '+(money?'amounts in rupees.':'pure gold balances in grams.'),actions)+'<section class="panel v2-ledger-panel"><div class="v2-ledger-title"><div><h2>'+esc(entity.name)+' · '+(money?'Customer ledger':'Party ledger')+'</h2><span class="muted">'+esc(accountCity(entity.id,type)||'')+'</span></div></div>'+controls(type)+'<div id="ledgerReportArea" class="v2-ledger-report"><div class="v2-ledger-report-head"><div><h2>Goldleaf · '+(money?'Customer':'Party')+' Ledger</h2><p>'+esc(entity.name)+(accountCity(entity.id,type)?' · '+esc(accountCity(entity.id,type)):'')+'</p></div><span>Period opening: <b>'+openingLabel+'</b></span></div>'+stats+table(headings,tableRows)+'<div class="v2-ledger-closing">Closing balance: <b>'+closingLabel+'</b></div></div></section>';
 };
 
-window.shareLedgerWhatsApp=function(type){
+window.shareLedgerWhatsApp=async function(type){
+  if(typeof window.glCanAccessWhatsApp==='function'&&!window.glCanAccessWhatsApp()){
+    return say('🔒 WhatsApp Module is not enabled for this shop. Contact Super Admin.');
+  }
   const key=type==='customer'?'customer':'party',entity=account(filter[key],type);
   if(!entity)return say('Select an account to share its ledger.');
   const money=type==='customer',rows=tx(entity.id,type),opening=accountOpening(entity,type)+openingBefore(entity.id,type),closing=opening+rows.reduce((sum,row)=>sum+row.amount,0);
@@ -348,9 +352,14 @@ window.shareLedgerWhatsApp=function(type){
   lines.push('*Outstanding Balance: '+(money?v2Money(closing):fmt(closing)+' g')+'*');
   lines.push('Thank you for choosing '+shop+'!');
   const text=lines.join('\n');
-  const phone=(entity.phone||'').replace(/[^0-9]/g,'');
-  const url=phone?('https://api.whatsapp.com/send?phone=91'+(phone.length===10?phone:phone.slice(-10))+'&text='+encodeURIComponent(text)):('https://api.whatsapp.com/send?text='+encodeURIComponent(text));
-  window.open(url,'_blank');
+  const phone=(entity.whatsapp||entity.phone||'').replace(/[^0-9]/g,'');
+  const intl=phone?(phone.length===10?'91'+phone:phone):'';
+  if (typeof window.glSendWhatsAppMessage === 'function') {
+    await window.glSendWhatsAppMessage({ phone: intl, text, shopName: shop });
+  } else {
+    const url=intl?('https://api.whatsapp.com/send?phone='+intl+'&text='+encodeURIComponent(text)):('https://api.whatsapp.com/send?text='+encodeURIComponent(text));
+    window.open(url,'_blank','noopener');
+  }
 };
 
 window.viewLedgerPdf=function(type){const report=document.getElementById('ledgerReportArea');if(!report)return say('Select an account to view its ledger PDF.');const copy=report.cloneNode(true);copy.querySelector('.v2-ledger-report-head')?.remove();copy.querySelector('.v2-ledger-stats')?.remove();let root=document.getElementById('ledgerPrintRoot');if(!root){root=document.createElement('div');root.id='ledgerPrintRoot';document.body.append(root)}root.innerHTML='<article class="v2-print-ledger"><h2>Goldleaf · '+(type==='customer'?'Customer':'Party')+' Ledger</h2><div>'+copy.innerHTML+'</div></article>';const article=root.querySelector('article'),table=article.querySelector('.table'),closing=article.querySelector('.v2-party-closing')||article.querySelector('.v2-ledger-closing');if(closing){closing.classList.add('v2-print-ending');if(table)table.after(closing)}document.body.classList.add('printing-ledger-report');window.addEventListener('afterprint',()=>document.body.classList.remove('printing-ledger-report'),{once:true});say('In the print preview, choose Save as PDF.');setTimeout(()=>window.print(),80)};

@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.11';
-  const CURRENT_BUILD = 'goldleaf-shell-v2662';
+  const CURRENT_VERSION = '2.39.12';
+  const CURRENT_BUILD = 'goldleaf-shell-v2664';
   const CURRENT_DATE = '08 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.11-apk10';
 
@@ -59,9 +59,21 @@
 
   const GL_RELEASES = [
     {
-      version: '2.39.11',
+      version: '2.39.12',
       date: '08 Dec 2026',
       tag: 'Current',
+      category: 'Per-Shop WhatsApp Module & Estimation Integration',
+      title: 'Super Admin Per-Shop WhatsApp Module Control + Settings Integration + Estimation/Sales/Chit WhatsApp Action Sync',
+      notes: [
+        'Added a dedicated opt-in WhatsApp Module toggle in Super Admin -> Shops & access & Create Shop so WhatsApp icons and Settings appear strictly for shops granted WhatsApp access.',
+        'Added Settings -> Print & Messages -> WhatsApp Integration form (Meta Cloud API / Sender Webhook + Zero-Setup WhatsApp Web pre-filled mode + 4-digit check preview).',
+        'Upgraded Estimation/Quotation Customer, Action Bar, Modal Slip & History WhatsApp buttons to handle 4-digit customer mobile verification, missing-phone quick entry, SMS/Letter & PDF link/download fallback cleanly.'
+      ]
+    },
+    {
+      version: '2.39.11',
+      date: '08 Dec 2026',
+      tag: 'Previous',
       category: 'Security PIN Lock, Built-in OTP & South India Bill Formats',
       title: 'Instant PIN Lockscreen on Capture + Single-Admin AI Shield + Built-in App OTP + Designer Top Toasts + South India A4/A5/POS Presets',
       notes: [

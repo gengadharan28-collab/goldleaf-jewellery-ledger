@@ -297,7 +297,8 @@ const PLATFORM_MODULE_LIST = [
   ['gift_items', 'Gift Items & Tagging', 'Promotional gifts purchase & tag stock', true],
   ['announcements', 'Announcements Bell', 'Header broadcast notification bell', true],
   ['backup_drive', 'Local & Google Drive Backup', 'JSON backup, restore & Drive export', true],
-  ['whatsapp_print', 'WhatsApp & Thermal Print', 'WhatsApp bill share & thermal receipts', true]
+  ['whatsapp_print', 'Thermal Print & Receipts', '80mm & 58mm thermal receipt printing', true],
+  ['whatsapp', 'WhatsApp Integration', 'Opt-in · WhatsApp icons (Estimation, Sales, Chit, Customer 4-digit check) & API Settings', false]
 ];
 window.PLATFORM_MODULE_LIST = PLATFORM_MODULE_LIST;
 const PLATFORM_DEFAULT_MODULES = Object.fromEntries(PLATFORM_MODULE_LIST.map(([k, , , def]) => [k, def !== false]));
@@ -330,12 +331,13 @@ function platformGetModulePrefs(shopId) {
     const rec = all[shopId];
     if (rec && typeof rec === 'object') {
       const mergedMods = Object.assign({}, baseMods, rec.modules || {});
-      // Multi-branch, Theme Studio, Format Designer, Lock Sales Delete & Trial Watermark are strictly opt-in
+      // Multi-branch, Theme Studio, Format Designer, Lock Sales Delete, Trial Watermark & WhatsApp are strictly opt-in
       mergedMods.multi_branch = rec.modules?.multi_branch === true;
       mergedMods.theme_studio = rec.modules?.theme_studio === true;
       mergedMods.format_designer = rec.modules?.format_designer === true;
       mergedMods.lock_sales_delete = rec.modules?.lock_sales_delete === true;
       mergedMods.trial_watermark = rec.modules?.trial_watermark === true;
+      mergedMods.whatsapp = rec.modules?.whatsapp === true;
       // Software Updates & Screen Protection default ON unless explicitly disabled
       mergedMods.app_updates = rec.modules?.app_updates !== false;
       mergedMods.screen_protection = rec.modules?.screen_protection !== false;
@@ -357,6 +359,7 @@ function platformSaveModulePrefs(shopId, branchLimit, modules, multiBranch) {
     mergedMods.format_designer = mergedMods.format_designer === true;
     mergedMods.lock_sales_delete = mergedMods.lock_sales_delete === true;
     mergedMods.trial_watermark = mergedMods.trial_watermark === true;
+    mergedMods.whatsapp = mergedMods.whatsapp === true;
     mergedMods.app_updates = mergedMods.app_updates !== false;
     mergedMods.screen_protection = mergedMods.screen_protection !== false;
     const lim = Math.max(mergedMods.multi_branch ? 2 : 1, Number(branchLimit) || (mergedMods.multi_branch ? 2 : 1));
@@ -496,9 +499,11 @@ window.setupGlobalEntitlementsRealtime = function() {
           window.glRefreshScreenProtectionControl?.();
           window.erpSyncUpdatePill?.();
           window.glApplyTrialWatermark?.();
+          window.glSyncWhatsappVisibility?.();
           if (typeof window.glIsShopUpdatesEnabled === 'function' && !window.glIsShopUpdatesEnabled()) {
             window.glCloseUpdatePrompt?.();
           }
+          if (typeof render === 'function' && !goldleafContext?.is_super_admin) render();
         }, 250);
       })
       .on('broadcast', { event: 'shared_rates_updated' }, (msg) => {
@@ -583,7 +588,7 @@ window.glShopHasFeature = function(key) {
     }
     return false;
   }
-  if (key === 'theme_studio' || key === 'format_designer' || key === 'lock_sales_delete' || key === 'trial_watermark') {
+  if (key === 'theme_studio' || key === 'format_designer' || key === 'lock_sales_delete' || key === 'trial_watermark' || key === 'whatsapp') {
     if (ctx?.shop_modules && typeof ctx.shop_modules[key] === 'boolean') return ctx.shop_modules[key] === true;
     const sid = ctx?.shop_id;
     if (sid) {
@@ -667,6 +672,7 @@ async function platformToggleShopPrefFlag(input, modKey, label, auditAction) {
     window.glApplyEffectiveScreenProtectionNow?.();
     if (typeof window.erpSyncUpdatePill === 'function') window.erpSyncUpdatePill();
     window.glApplyTrialWatermark?.();
+    window.glSyncWhatsappVisibility?.();
     say(label + ' ' + (enabled ? 'enabled' : 'disabled') + (shop?.shop_name ? ' for ' + shop.shop_name : '') + '.');
     if (platformPage === 'Audit & security' && modKey === 'screen_protection') render();
   } catch (error) {
@@ -680,6 +686,7 @@ window.platformSetShopUpdatesAccess = input => platformToggleShopPrefFlag(input,
 window.platformSetShopScreenProtection = input => platformToggleShopPrefFlag(input, 'screen_protection', 'Screen Protection', 'Shop Screen Protection');
 window.platformSetShopLockSalesDelete = input => platformToggleShopPrefFlag(input, 'lock_sales_delete', 'Lock Sales Delete', 'Lock Sales Delete');
 window.platformSetShopTrialWatermark = input => platformToggleShopPrefFlag(input, 'trial_watermark', 'Trial Watermark', 'Free Trial Watermark');
+window.platformSetShopWhatsappAccess = input => platformToggleShopPrefFlag(input, 'whatsapp', 'WhatsApp Integration', 'WhatsApp Module Access');
 window.platformSetHighAlertScreenProtection = async function(enabled) {
   if (!goldleafContext?.is_super_admin) return;
   if (!enabled && typeof window.glModalConfirm === 'function') {
@@ -956,10 +963,11 @@ function platformAccessFields(shop = {}) {
   const screenProtOn = modPrefs.modules.screen_protection !== false;
   const lockSalesDelOn = modPrefs.modules.lock_sales_delete === true;
   const trialWatermarkOn = modPrefs.modules.trial_watermark === true;
+  const whatsappOn = modPrefs.modules.whatsapp === true;
   const mb = modPrefs.multiBranch || PLATFORM_DEFAULT_MB_CFG;
-  const optInKeys = new Set(['multi_branch', 'theme_studio', 'format_designer', 'lock_sales_delete', 'trial_watermark']);
+  const optInKeys = new Set(['multi_branch', 'theme_studio', 'format_designer', 'lock_sales_delete', 'trial_watermark', 'whatsapp']);
   const enabledCount = PLATFORM_MODULE_LIST.filter(([k]) => optInKeys.has(k) ? modPrefs.modules[k] === true : modPrefs.modules[k] !== false).length;
-  const otherMods = PLATFORM_MODULE_LIST.filter(([k]) => !['multi_branch', 'theme_studio', 'format_designer', 'app_updates', 'screen_protection', 'lock_sales_delete', 'trial_watermark'].includes(k));
+  const otherMods = PLATFORM_MODULE_LIST.filter(([k]) => !['multi_branch', 'theme_studio', 'format_designer', 'app_updates', 'screen_protection', 'lock_sales_delete', 'trial_watermark', 'whatsapp'].includes(k));
   const mbConfigBox = `<div class="platform-mb-config" ${mbOn ? '' : 'hidden'} style="grid-column:1/-1;margin-top:8px;padding:12px;border:1.5px solid #d4af37;border-radius:11px;background:rgba(212,175,55,0.06)">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px">
       <b class="gl-sa-h2" style="font-size:13px">${saIcon('gitBranch', 14)}<span>Multi-Branch &amp; Head Office Access Controls</span></b>
@@ -996,8 +1004,9 @@ function platformAccessFields(shop = {}) {
   const screenProtToggle = `<label class="platform-access-toggle"><input type="checkbox" name="mod_screen_protection" data-shop-id="${esc(shop.id || '')}" ${screenProtOn ? 'checked' : ''} onchange="${shop.id ? 'platformSetShopScreenProtection(this)' : ''}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Screen Protection</b><small>Default ON · Can turn OFF when High Alert is OFF</small></span></label>`;
   const lockSalesDelToggle = `<label class="platform-access-toggle"><input type="checkbox" name="mod_lock_sales_delete" data-shop-id="${esc(shop.id || '')}" ${lockSalesDelOn ? 'checked' : ''} onchange="${shop.id ? 'platformSetShopLockSalesDelete(this)' : ''}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Lock Sales Delete</b><small>Block users from deleting sales bills</small></span></label>`;
   const trialWatermarkToggle = `<label class="platform-access-toggle"><input type="checkbox" name="mod_trial_watermark" data-shop-id="${esc(shop.id || '')}" ${trialWatermarkOn ? 'checked' : ''} onchange="${shop.id ? 'platformSetShopTrialWatermark(this)' : ''}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Free Trial Watermark</b><small>Manual ON/OFF trial watermark overlay</small></span></label>`;
+  const whatsappToggle = `<label class="platform-access-toggle"><input type="checkbox" name="mod_whatsapp" data-shop-id="${esc(shop.id || '')}" ${whatsappOn ? 'checked' : ''} onchange="${shop.id ? 'platformSetShopWhatsappAccess(this)' : 'platformToggleMultiBranchCard(this.form?.querySelector(\'input[name=mod_multi_branch]\'))'}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>WhatsApp Module</b><small>Opt-in per shop · Enable WhatsApp icons, 4-digit check &amp; Settings</small></span></label>`;
   const loanToggle = `<label class="platform-access-toggle"><input type="checkbox" name="jewel_loan" data-shop-id="${esc(shop.id || '')}" ${loanChecked ? 'checked' : ''} onchange="${shop.id ? 'platformSetLoanAccess(this)' : 'platformToggleMultiBranchCard(this.form?.querySelector(\'input[name=mod_multi_branch]\'))'}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Jewel Loan &amp; Auction</b><small>Allow Jewel Loan &amp; Auction module</small></span></label>`;
-  return `<div class="platform-checks">${toggle('retail','Retail',!!shop.retail_enabled,'Customer workspace')}${toggle('wholesale','Wholesale',!!shop.wholesale_enabled,'Party workspace')}${toggle('shared_rates','Live shared rate',shop.shared_rates_enabled!==false,'Auto-update from Super Admin')}${appUpdatesToggle}${screenProtToggle}${lockSalesDelToggle}${trialWatermarkToggle}${toggle('mod_multi_branch','Multi-Branch Access',mbOn,'Off by default · Show Branch Switcher & HO Overview','onchange="platformToggleMultiBranchCard(this)"')}${themeStudioToggle}${formatDesignerToggle}${loanToggle}${customerApp}</div>${mbConfigBox}${granularHtml}`;
+  return `<div class="platform-checks">${toggle('retail','Retail',!!shop.retail_enabled,'Customer workspace')}${toggle('wholesale','Wholesale',!!shop.wholesale_enabled,'Party workspace')}${toggle('shared_rates','Live shared rate',shop.shared_rates_enabled!==false,'Auto-update from Super Admin')}${appUpdatesToggle}${screenProtToggle}${lockSalesDelToggle}${trialWatermarkToggle}${toggle('mod_multi_branch','Multi-Branch Access',mbOn,'Off by default · Show Branch Switcher & HO Overview','onchange="platformToggleMultiBranchCard(this)"')}${themeStudioToggle}${formatDesignerToggle}${whatsappToggle}${loanToggle}${customerApp}</div>${mbConfigBox}${granularHtml}`;
 }
 function platformDashboard() {
   const shops = goldleafAdminShops, paid = shops.filter(s => s.payment_count > 0), active = shops.filter(s => ['active','trial'].includes(s.subscription_status) && Date.parse(s.expires_at) > Date.now());
