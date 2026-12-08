@@ -1020,7 +1020,7 @@ function platformAccessFields(shop = {}) {
       <label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" name="mb_branch_user_lock" ${mb.branchUserLock !== false ? 'checked' : ''}> Lock Staff Users to Assigned Branch Only</label>
     </div>
   </div>`;
-  const granularHtml = `<details style="grid-column:1/-1;margin-top:6px;padding:8px 10px;border:1px solid var(--line,#ddd);border-radius:10px" class="gl-sa-granular">
+  const granularHtml = `<details style="grid-column:1/-1;margin-top:6px;padding:8px 10px;border:1px solid var(--line,#ddd);border-radius:10px" class="gl-sa-granular" open>
     <summary class="gl-sa-collapse-sum" style="font-weight:750;font-size:12.5px">
       <span class="gl-sa-collapse-l">${saIcon('sliders', 14)}<span>Granular ERP Module Switches (<span class="platform-mod-summary">${enabledCount}/${PLATFORM_MODULE_LIST.length} modules enabled</span>)</span></span>
       <span class="gl-sa-inline-btns" onclick="event.preventDefault();event.stopPropagation()">
