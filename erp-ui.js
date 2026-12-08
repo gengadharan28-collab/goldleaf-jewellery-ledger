@@ -346,7 +346,8 @@ window.erpApplyModuleEntitlementsBase=function(){
   try{
     const pageRules={'Dashboard':'dashboard','Register':'customer_register','Rate Book':'rate_book','Update History':'update_history','Settings':'settings_access','Sales Entry':'sales_billing','Estimation / Quotation':'estimation','Purchase':'purchases_suppliers','Suppliers':'suppliers','Products':'products','Cost Structure':'cost_structure','Stock & Tagging':'stock_tagging','Tagging':'stock_tagging','Lot Entry':'lot_entry','Chit':'chit','Order Tracking':'orders_repairs','CRM':'crm_vouchers','Accounts':'accounts','Parent Group':'accounts','Reports':'reports_gst','Stock Verification':'rfid_verification'};
     const need=pageRules[page];
-    if(need&&!window.glShopHasFeature(need)&&!window.__glModGuard){
+    const allowBackupSub=page==='Settings'&&window.rgaState?.settingsActive==='Backup'&&window.glShopHasFeature('backup_nav');
+    if(need&&!allowBackupSub&&!window.glShopHasFeature(need)&&!window.__glModGuard){
       window.__glModGuard=true;
       const order=[['dashboard','Dashboard'],['estimation','Estimation / Quotation'],['sales_billing','Sales Entry'],['products','Products'],['stock_tagging','Stock & Tagging'],['chit','Chit'],['accounts','Accounts'],['reports_gst','Reports']];
       const next=order.find(([k])=>window.glShopHasFeature(k));
