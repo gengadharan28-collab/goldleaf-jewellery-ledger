@@ -1662,7 +1662,7 @@
         (async () => {
           if ('caches' in window) {
             const keys = await caches.keys().catch(() => []);
-            await Promise.all(keys.filter(k => k.startsWith('goldleaf-shell-')).map(k => caches.delete(k).catch(() => {})));
+            await Promise.all(keys.map(k => caches.delete(k).catch(() => {})));
           }
           if ('serviceWorker' in navigator) {
             let reg = window.glSwRegistration || await navigator.serviceWorker.getRegistration('./').catch(() => null);
@@ -1687,10 +1687,6 @@
   };
 
   window.glForceHardRefresh = async function () {
-    if (!window.glIsShopUpdatesEnabled()) {
-      if (typeof window.say === 'function') window.say('Updates are paused for this shop by Super Admin.');
-      return;
-    }
     try { localStorage.removeItem('gl_deferred_update_version'); } catch (_) {}
     showApplyingOverlay('Refreshing Goldleaf ERP…', 'Clearing cached files and loading the latest build.');
     try {
@@ -1698,7 +1694,7 @@
         (async () => {
           if ('caches' in window) {
             const keys = await caches.keys().catch(() => []);
-            await Promise.all(keys.filter(k => k.startsWith('goldleaf-shell-')).map(k => caches.delete(k).catch(() => {})));
+            await Promise.all(keys.map(k => caches.delete(k).catch(() => {})));
           }
           if ('serviceWorker' in navigator) {
             const reg = await navigator.serviceWorker.getRegistration('./').catch(() => null);
@@ -1867,7 +1863,7 @@
       + '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">'
       + (updateReady ? '<button type="button" class="primary" onclick="glShowUpdatePrompt(\'waiting\')">⚡ Install Update Now (v' + esc(updateState.remoteRelease?.version || CURRENT_VERSION) + ')</button>' : '')
       + (shopUpdatesOn ? '<button type="button" class="' + (updateReady ? '' : 'primary') + '" onclick="glCheckForUpdate(true)" ' + (updateState.status === 'checking' ? 'disabled' : '') + '>' + (updateState.status === 'checking' ? 'Checking…' : '↻ Check for Updates') + '</button>' : '')
-      + (shopUpdatesOn ? '<button type="button" onclick="glForceHardRefresh()" title="Clears cached shell files and reloads fresh from server">⚡ Force Refresh App</button>' : '')
+      + ('<button type="button" onclick="glForceHardRefresh()" title="Clears cached shell files and reloads fresh from server">⚡ Force Refresh App</button>')
       + '<button type="button" onclick="glDownloadApkUpdate()" title="Download Latest Secure Android APK (v' + esc(updateState.remoteRelease?.apkVersion || CURRENT_VERSION) + ' · Build ' + esc(updateState.remoteRelease?.apkVersionCode || 9) + ')" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#0f3d28,#196846);color:#fdf2d0;border:1.5px solid #d4af37;font-weight:800">📲 Latest Android APK (v' + esc(updateState.remoteRelease?.apkVersionCode || 9) + ')</button>'
       + '</div>'
       + '</div>'
