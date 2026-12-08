@@ -1373,6 +1373,7 @@ function platformShops() {
     const scrTone = liveShopScreens.length >= maxShopScreens ? 'warn' : 'ok';
     const screenBadge = `<span class="gl-sa-status gl-sa-status-${scrTone}" title="Live screens / allowed">${saIcon('monitor', 12)}<span>${liveShopScreens.length}/${maxShopScreens}</span></span>`
       + `<button type="button" class="gl-sa-mini-btn gl-sa-btn-call" onclick="event.stopPropagation();window.glVoiceCall&&glVoiceCall.startCall('${esc(s.id)}','${esc(s.shop_name)}')" title="Start 2-way consented live support voice call">${saIcon('phone', 12)}<span>Call</span></button>`
+      + (`<button type="button" class="gl-sa-mini-btn" style="border-color:#0f4c32;color:#0f4c32;font-weight:700" onclick="event.stopPropagation();platformLoginAsShop('${s.id}','${esc(s.email || '')}','${esc(s.shop_name)}')" title="Open this shop directly as Shop Admin"><span>🔑 Login</span></button>`)
       + (`<button type="button" class="gl-sa-mini-btn gl-sa-btn-danger" onclick="event.stopPropagation();platformKickShopScreens('${s.id}','${esc(s.shop_name)}')" title="Disconnect all screens of this shop (live now: ${liveShopScreens.length})">${saIcon('power', 12)}<span>Kick</span></button>`)
       + `<button type="button" class="gl-sa-mini-btn" onclick="event.stopPropagation();platformExportShopJson('${esc(s.id)}')" title="Export Tenant JSON">${saIcon('download', 12)}<span>JSON</span></button>`
       + `${saIcon('chevronDown', 15, 'gl-sa-chev')}`;
@@ -3002,6 +3003,23 @@ window.platformKickScreen = async function (screenId) {
   try { window.setupGlobalEntitlementsRealtime?.(); await window._glGlobalEntChannel?.send?.({ type: 'broadcast', event: 'kick_screen', payload: { screen_id: screenId, shop_id: null, at: Date.now() } }); } catch (_) {}
 };
 
+window.platformLoginAsShop = async function (shopId, email, shopName) {
+  if (!client || !session || !goldleafContext?.is_super_admin) { say('Super Admin session required.'); return; }
+  if (!email) { say('No owner email found for ' + (shopName || 'this shop') + '.'); return; }
+  try {
+    say('Opening ' + (shopName || email) + '…');
+    const res = await client.functions.invoke('super-admin-impersonate', { body: { shop_id: shopId, email } });
+    if (res.error) throw res.error;
+    const tokenHash = res.data?.hashed_token || res.data?.token_hash;
+    if (!tokenHash) throw new Error(res.data?.error || 'Impersonation token not returned. Deploy super-admin-impersonate Edge Function.');
+    try { localStorage.setItem('gl_sa_return_email', session.user?.email || ''); } catch (_) {}
+    const v = await client.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' });
+    if (v.error) throw v.error;
+    location.reload();
+  } catch (e) {
+    say(e?.message || 'Could not login as shop. Ensure super-admin-impersonate Edge Function is deployed.');
+  }
+};
 window.platformKickShopScreens = async function (shopId, shopName) {
   if (!shopId || !(await glModalConfirm(`Disconnect ALL currently open screens for ${shopName}?`))) return;
   const __ok2 = await platformMutation('goldleaf_admin_kick_screen', { p_screen_id: null, p_shop_id: shopId }, `All active screens disconnected for ${shopName}.`);
