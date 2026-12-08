@@ -326,7 +326,14 @@ window.erpApplyModuleEntitlementsBase=function(){
   const checkBtn=(btn)=>{
     const lbl=String(btn.getAttribute('aria-label')||btn.getAttribute('title')||btn.textContent||'').replace(/[▾▸]/g,'').replace(/^[^A-Za-z]+/,'').trim();
     const match=rules.find(([re])=>re.test(lbl));
-    if(!match)return;
+    if(!match){
+      // STRICT whitelist: a top-level nav heading that maps to no ON switch is hidden (only ON modules are visible)
+      const pid=btn.parentElement?.id||'';
+      const top=pid==='nav'||pid==='moreMenu'||btn.parentElement?.classList?.contains('erp-shortcuts');
+      const exempt=btn.classList.contains('more-button')||btn.dataset.glBackupNav||btn.dataset.retailLoanNav||btn.dataset.saNav||!lbl||/^(more|menu|sign out)$/i.test(lbl);
+      if(top&&!exempt){btn.hidden=true;btn.style.display='none';}
+      return;
+    }
     const allow=window.glShopHasFeature(match[1]);
     btn.hidden=!allow;
     btn.style.display=allow?'':'none';
