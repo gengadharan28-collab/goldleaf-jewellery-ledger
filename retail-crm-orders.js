@@ -1774,7 +1774,7 @@
     return '<div class="rco-family-card"><button type="button" class="rb-delete-btn" style="position:absolute;top:8px;right:8px" onclick="this.closest(\'.rco-family-card\').remove()">×</button>'
       + '<div class="rco-grid">'
       + '<label class="rco-field"><span>Member Name *</span><input name="fm_name" required value="'+esc(fm.name||'')+'"></label>'
-      + '<label class="rco-field"><span>Mobile No *</span><input name="fm_mobile" type="tel" required value="'+esc(fm.mobile||'')+'"></label>'
+      + '<label class="rco-field"><span>Mobile No *</span><input name="fm_mobile" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" title="Enter exact 10-digit numeric mobile number" placeholder="10-digit mobile" required value="'+esc(String(fm.mobile||'').replace(/\D/g,'').slice(0,10))+'" oninput="this.value=this.value.replace(/\\D+/g,\'\').slice(0,10)"></label>'
       + '<label class="rco-field"><span>Relationship *</span><select name="fm_rel" required>'+opts(['Spouse','Son','Daughter','Father','Mother','Guardian'], fm.relationship||'Spouse')+'</select></label>'
       + '<label class="rco-field"><span>Gender</span><select name="fm_gender">'+opts(['FEMALE','MALE','OTHER'], fm.gender||'FEMALE')+'</select></label>'
       + '<label class="rco-field"><span>Occupation *</span><input name="fm_occ" required value="'+esc(fm.occupation||'Homemaker')+'"></label>'
@@ -1790,36 +1790,48 @@
 
   window.rcoSaveRetailCustomer = (e) => {
     e.preventDefault(); const f = e.target;
-    const name = f.name.value.trim(), phone = f.phone.value.trim();
+    const name = f.name.value.trim(), rawPhone = f.phone.value.trim(), rawAlt = f.alternatePhone.value.trim(), rawWa = f.whatsapp.value.trim();
     if(!name) return say('Customer Name is required.');
+    const phone = rawPhone.replace(/\D/g,''), altPhone = rawAlt.replace(/\D/g,''), whatsapp = rawWa.replace(/\D/g,'');
+    if(rawPhone && (phone !== rawPhone || phone.length !== 10)) return say('Customer mobile number must be exact 10 numeric digits.');
+    if(rawAlt && (altPhone !== rawAlt || altPhone.length !== 10)) return say('Alternate number must be exact 10 numeric digits.');
+    if(rawWa && (whatsapp !== rawWa || whatsapp.length !== 10)) return say('WhatsApp number must be exact 10 numeric digits.');
     const allowDup = f.allowMobileDuplicate?.checked;
-    if(!allowDup && phone && db.customers.some(c=>c.id!==rcoState.custEditId && String(c.phone||c.mobile||'')===phone)){
+    if(!allowDup && phone && db.customers.some(c=>c.id!==rcoState.custEditId && String(c.phone||c.mobile||'').replace(/\D/g,'').slice(-10)===phone)){
       return say('Mobile number already registered. Tick "Is Allow Mobile Duplicate" if intentional.');
     }
     if(f.bankAccNo.value && f.bankAccNo.value !== f.bankAccConfirm.value){
       return say('Bank Account Numbers do not match.');
     }
     const family = [];
-    f.querySelectorAll('.rco-family-card').forEach(card => {
+    for (const card of f.querySelectorAll('.rco-family-card')) {
       const mName = card.querySelector('[name="fm_name"]')?.value?.trim();
-      if(mName) family.push({
-        nominee: !!card.querySelector('[name="fm_nominee"]')?.checked,
-        name: mName, mobile: card.querySelector('[name="fm_mobile"]')?.value||'',
-        gender: card.querySelector('[name="fm_gender"]')?.value||'', religion: card.querySelector('[name="fm_relig"]')?.value||'',
-        relationship: card.querySelector('[name="fm_rel"]')?.value||'', occupation: card.querySelector('[name="fm_occ"]')?.value||'',
-        dob: card.querySelector('[name="fm_dob"]')?.value||'', anniversary: card.querySelector('[name="fm_anniv"]')?.value||'',
-        bloodGroup: card.querySelector('[name="fm_blood"]')?.value||'', email: card.querySelector('[name="fm_email"]')?.value||'',
-        maritalStatus: card.querySelector('[name="fm_marital"]')?.value||'MARRIED'
-      });
-    });
+      if(mName) {
+        const rawFmMob = card.querySelector('[name="fm_mobile"]')?.value?.trim() || '';
+        const cleanFmMob = rawFmMob.replace(/\D/g,'');
+        if(rawFmMob && (cleanFmMob !== rawFmMob || cleanFmMob.length !== 10)) return say('Family member mobile number must be exact 10 numeric digits.');
+        family.push({
+          nominee: !!card.querySelector('[name="fm_nominee"]')?.checked,
+          name: mName, mobile: cleanFmMob,
+          gender: card.querySelector('[name="fm_gender"]')?.value||'', religion: card.querySelector('[name="fm_relig"]')?.value||'',
+          relationship: card.querySelector('[name="fm_rel"]')?.value||'', occupation: card.querySelector('[name="fm_occ"]')?.value||'',
+          dob: card.querySelector('[name="fm_dob"]')?.value||'', anniversary: card.querySelector('[name="fm_anniv"]')?.value||'',
+          bloodGroup: card.querySelector('[name="fm_blood"]')?.value||'', email: card.querySelector('[name="fm_email"]')?.value||'',
+          maritalStatus: card.querySelector('[name="fm_marital"]')?.value||'MARRIED'
+        });
+      }
+    }
     const old = rcoState.custEditId ? db.customers.find(c=>c.id===rcoState.custEditId) : null;
-    const row = Object.assign({}, old || {}, {
+    const waVer = (window.glReadCustomerWaVerified && glReadCustomerWaVerified('rcophone', phone))
+      || (window.glReadCustomerWaVerified && glReadCustomerWaVerified('rcowa', whatsapp))
+      || (old?.whatsappVerified ? { whatsappVerified: true, whatsappVerifiedPhone: old.whatsappVerifiedPhone, whatsappVerifiedAt: old.whatsappVerifiedAt } : null);
+    const row = Object.assign({}, old || {}, waVer || {}, {
       id: old?.id || crypto.randomUUID(),
       customerNo: f.customerNo.value.trim() || old?.customerNo || ('C-' + Date.now().toString().slice(-5)),
       salutation: f.salutation.value, name, printName: f.printName.value.trim() || name,
       doorNo: f.doorNo.value.trim(), address: f.address.value.trim(), city: f.city.value.trim(), area: f.area.value.trim(),
       pinCode: f.pinCode.value.trim(), district: f.district.value.trim(), state: f.state.value,
-      phone, mobile: phone, alternatePhone: f.alternatePhone.value.trim(), whatsapp: f.whatsapp.value.trim(), email: f.email.value.trim(),
+      phone, mobile: phone, alternatePhone: altPhone, whatsapp, email: f.email.value.trim(),
       team: f.team.value, relationType: f.relationType.value, relationName: f.relationName.value.trim(),
       allowMobileDuplicate: !!allowDup, isDnd: !!f.isDnd?.checked, isAddressVerified: !!f.isAddressVerified?.checked, isEnableLogin: !!f.isEnableLogin?.checked,
       dob: f.dob.value, gender: f.gender.value, bloodGroup: f.bloodGroup.value, anniversary: f.anniversary.value,
@@ -1889,9 +1901,9 @@
         + '<label class="rco-field"><span>Customer Name *</span><input name="name" required value="'+esc(c?.name||'')+'"></label>'
         + '<label class="rco-field"><span>Print Name</span><input name="printName" value="'+esc(c?.printName||'')+'"></label>'
         + '<label class="rco-field"><span>Customer Number</span><input name="customerNo" value="'+esc(c?.customerNo||'')+'" placeholder="Auto if blank"></label>'
-        + '<label class="rco-field"><span>Mobile Number</span><input name="phone" type="tel" value="'+esc(c?.phone||c?.mobile||'')+'"></label>'
-        + '<label class="rco-field"><span>Alternate Number</span><input name="alternatePhone" type="tel" value="'+esc(c?.alternatePhone||'')+'"></label>'
-        + '<label class="rco-field"><span>WhatsApp</span><input name="whatsapp" type="tel" value="'+esc(c?.whatsapp||'')+'"></label>'
+        + '<label class="rco-field"><span>Mobile Number</span><div class="gl-wa-wrap"><input name="phone" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" title="Enter exact 10-digit numeric mobile number" placeholder="10-digit mobile" value="'+esc(String(c?.phone||c?.mobile||'').replace(/\D/g,'').slice(0,10))+'" oninput="window.glOnWaPhoneEdit?glOnWaPhoneEdit(\'rcophone\',this):(this.value=this.value.replace(/\\D+/g,\'\').slice(0,10))">'+(window.glWaInlineBtnHtml?glWaInlineBtnHtml('rcophone','#app form input[name=phone]',c?.phone||c?.mobile||'',c?.whatsappVerified&&c?.whatsappVerifiedPhone===(c?.phone||c?.mobile||'')):'')+'</div></label>'
+        + '<label class="rco-field"><span>Alternate Number</span><input name="alternatePhone" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" title="Enter exact 10-digit numeric alternate number" placeholder="10-digit number" value="'+esc(String(c?.alternatePhone||'').replace(/\D/g,'').slice(0,10))+'" oninput="this.value=this.value.replace(/\\D+/g,\'\').slice(0,10)"></label>'
+        + '<label class="rco-field"><span>WhatsApp</span><div class="gl-wa-wrap"><input name="whatsapp" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" title="Enter exact 10-digit numeric WhatsApp number" placeholder="10-digit WhatsApp" value="'+esc(String(c?.whatsapp||'').replace(/\D/g,'').slice(0,10))+'" oninput="window.glOnWaPhoneEdit?glOnWaPhoneEdit(\'rcowa\',this):(this.value=this.value.replace(/\\D+/g,\'\').slice(0,10))">'+(window.glWaInlineBtnHtml?glWaInlineBtnHtml('rcowa','#app form input[name=whatsapp]',c?.whatsapp||'',c?.whatsappVerified&&c?.whatsappVerifiedPhone===(c?.whatsapp||'')):'')+'</div></label>'
         + '<label class="rco-field"><span>Email ID</span><input name="email" type="email" value="'+esc(c?.email||'')+'"></label>'
         + '<label class="rco-field"><span>Door No</span><input name="doorNo" value="'+esc(c?.doorNo||'')+'"></label>'
         + '<label class="rco-field"><span>Address / Street Name</span><input name="address" value="'+esc(c?.address||'')+'"></label>'

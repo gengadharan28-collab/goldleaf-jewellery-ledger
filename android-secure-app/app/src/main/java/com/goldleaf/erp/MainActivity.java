@@ -13,6 +13,8 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.Typeface;
 import android.hardware.display.DisplayManager;
 import android.net.Uri;
 import android.os.Build;
@@ -21,7 +23,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.util.Base64;
+import android.util.TypedValue;
 import android.view.Display;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -34,6 +38,9 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
@@ -64,7 +71,7 @@ public class MainActivity extends AppCompatActivity {
     private static final int REQ_WEB_PERM = 103;
     private static final int REQ_MIC_DIRECT = 104;
     private static final int REQ_NOTIF_PERM = 105;
-    private static final int APK_VERSION_CODE = 9;
+    private static final int APK_VERSION_CODE = 10;
     private boolean micPromptedOnce = false;
     private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private WebView webView;
@@ -142,6 +149,13 @@ public class MainActivity extends AppCompatActivity {
             ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
+        splashOverlay = buildSplashOverlay();
+        root.addView(splashOverlay, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        mainHandler.postDelayed(this::hideSplashOverlay, 3500);
+
         setContentView(root);
 
         // Auto-fit every phone's notch, camera cutout, status bar, nav bar & keyboard (Android 7 - Android 15+)
@@ -166,7 +180,7 @@ public class MainActivity extends AppCompatActivity {
         s.setAllowContentAccess(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " GoldleafAPK/9");
+        s.setUserAgentString(s.getUserAgentString() + " GoldleafAPK/" + APK_VERSION_CODE);
         try {
             android.content.SharedPreferences sp = getSharedPreferences("gl_apk_meta", MODE_PRIVATE);
             if (sp.getInt("last_apk_code", 0) < APK_VERSION_CODE) {
@@ -197,6 +211,12 @@ public class MainActivity extends AppCompatActivity {
                 }
                 startActivity(new Intent(Intent.ACTION_VIEW, uri));
                 return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                hideSplashOverlay();
             }
         });
 
@@ -274,9 +294,88 @@ public class MainActivity extends AppCompatActivity {
 
         GoldleafAlertService.ensureChannels(this);
         setupDisplayMonitor();
-        requestAppPermissions();
         webView.loadUrl(GOLDLEAF_URL);
         handleIntentRoute(getIntent());
+    }
+
+    private LinearLayout buildSplashOverlay() {
+        float dp = getResources().getDisplayMetrics().density;
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setGravity(Gravity.CENTER);
+        GradientDrawable bg = new GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            new int[]{ Color.parseColor("#184231"), Color.parseColor("#0F2E20"), Color.parseColor("#081911") }
+        );
+        container.setBackground(bg);
+
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.ic_splash_emblem);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int iconPx = Math.round(136 * dp);
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(iconPx, iconPx);
+        iconLp.bottomMargin = Math.round(18 * dp);
+        container.addView(icon, iconLp);
+
+        TextView brand = new TextView(this);
+        brand.setText("GOLDLEAF");
+        brand.setTextColor(Color.parseColor("#FDF2D0"));
+        brand.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
+        brand.setTypeface(Typeface.SERIF, Typeface.BOLD);
+        brand.setLetterSpacing(0.18f);
+        brand.setGravity(Gravity.CENTER);
+        container.addView(brand);
+
+        TextView sub = new TextView(this);
+        sub.setText("JEWELLERY ATELIER \u2022 ERP");
+        sub.setTextColor(Color.parseColor("#D4AF37"));
+        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        sub.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        sub.setLetterSpacing(0.20f);
+        sub.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        subLp.topMargin = Math.round(6 * dp);
+        container.addView(sub, subLp);
+        return container;
+    }
+
+    private void hideSplashOverlay() {
+        if (!splashVisible) return;
+        splashVisible = false;
+        View ov = splashOverlay;
+        splashOverlay = null;
+        if (ov != null) {
+            ov.animate().alpha(0f).setDuration(180).withEndAction(() -> {
+                ViewGroup parent = (ViewGroup) ov.getParent();
+                if (parent != null) parent.removeView(ov);
+                tryShowPendingBiometric();
+                scheduleDeferredPermissions();
+            }).start();
+        } else {
+            tryShowPendingBiometric();
+            scheduleDeferredPermissions();
+        }
+    }
+
+    private void scheduleDeferredPermissions() {
+        if (permsScheduled) return;
+        permsScheduled = true;
+        mainHandler.postDelayed(() -> {
+            if (isFinishing() || pendingBioCb != null) return;
+            if (webView == null) {
+                requestAppPermissions();
+                return;
+            }
+            webView.evaluateJavascript(
+                "(function(){return !document.getElementById('glPinLockOverlay')&&!window._glBioPromptBusy;})()",
+                val -> {
+                    if ("true".equals(val)) requestAppPermissions();
+                    else permsScheduled = false;
+                }
+            );
+        }, 1250);
     }
 
     @Override
@@ -392,7 +491,7 @@ public class MainActivity extends AppCompatActivity {
         if (webView == null) return;
         String t = (eventType == null ? "" : eventType).replace("\\", "\\\\").replace("'", "\\'");
         String d = (detail == null ? "" : detail).replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ");
-        String js = "window.glReportSecurityEvent && window.glReportSecurityEvent('" + t + "','" + d + "','CRITICAL');";
+        String js = "if(window.glTriggerSecurityPinLock){window.glTriggerSecurityPinLock('" + t + "','" + d + "','CRITICAL');}else if(window.glReportSecurityEvent){window.glReportSecurityEvent('" + t + "','" + d + "','CRITICAL',{silentLocal:true,lockScreen:true});}";
         webView.post(() -> webView.evaluateJavascript(js, null));
     }
 
@@ -424,6 +523,7 @@ public class MainActivity extends AppCompatActivity {
         if (hasFocus) {
             applyNativeSecureFlags(screenProtectionActive);
             checkCaptureDisplays();
+            mainHandler.postDelayed(this::tryShowPendingBiometric, 90);
         }
     }
 
@@ -456,7 +556,7 @@ public class MainActivity extends AppCompatActivity {
                 if (screenCaptureCallbackObj == null) {
                     android.app.Activity.ScreenCaptureCallback cb = () -> {
                         if (screenProtectionActive) {
-                            flashNativeBlackout(2200);
+                            flashNativeBlackout(180);
                             notifyWebSecurityEvent("Screenshot Blocked (Android OS)", "OS screenshot attempt blocked on " + Build.MANUFACTURER + " " + Build.MODEL);
                         }
                     };
@@ -820,6 +920,63 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private View splashOverlay;
+    private boolean splashVisible = true;
+    private boolean permsScheduled = false;
+    private String pendingBioTitle = null;
+    private String pendingBioSub = null;
+    private String pendingBioCb = null;
+
+    private void tryShowPendingBiometric() {
+        if (pendingBioCb == null || splashVisible || !hasWindowFocus() || isFinishing()) return;
+        String t = pendingBioTitle, sub = pendingBioSub, cb = pendingBioCb;
+        pendingBioTitle = null; pendingBioSub = null; pendingBioCb = null;
+        launchBiometricPromptNow(t, sub, cb);
+    }
+
+    private void launchBiometricPromptNow(final String title, final String subtitle, final String callbackId) {
+        try {
+            BiometricManager bm = BiometricManager.from(MainActivity.this);
+            int authMask = BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.BIOMETRIC_WEAK;
+            if (bm.canAuthenticate(authMask) != BiometricManager.BIOMETRIC_SUCCESS) {
+                dispatchBioResult(callbackId, false, "UNAVAILABLE");
+                return;
+            }
+            Executor executor = ContextCompat.getMainExecutor(MainActivity.this);
+            BiometricPrompt prompt = new BiometricPrompt(MainActivity.this, executor,
+                new BiometricPrompt.AuthenticationCallback() {
+                    @Override
+                    public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
+                        super.onAuthenticationSucceeded(result);
+                        dispatchBioResult(callbackId, true, "OK");
+                        scheduleDeferredPermissions();
+                    }
+
+                    @Override
+                    public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
+                        super.onAuthenticationError(errorCode, errString);
+                        dispatchBioResult(callbackId, false, errString != null ? errString.toString() : "CANCELLED");
+                    }
+
+                    @Override
+                    public void onAuthenticationFailed() {
+                        super.onAuthenticationFailed();
+                    }
+                });
+            String safeTitle = (title != null && !title.trim().isEmpty()) ? title.trim() : "Goldleaf Fingerprint Unlock";
+            String safeSub = (subtitle != null && !subtitle.trim().isEmpty()) ? subtitle.trim() : "Touch your fingerprint sensor";
+            BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
+                .setTitle(safeTitle)
+                .setSubtitle(safeSub)
+                .setNegativeButtonText("Use PIN")
+                .setAllowedAuthenticators(authMask)
+                .build();
+            prompt.authenticate(info);
+        } catch (Exception ex) {
+            dispatchBioResult(callbackId, false, ex.getMessage() != null ? ex.getMessage() : "ERROR");
+        }
+    }
+
     private class BiometricBridge {
         private int allowedAuth() {
             return BiometricManager.Authenticators.BIOMETRIC_STRONG
@@ -846,43 +1003,23 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void authenticate(final String title, final String subtitle, final String callbackId) {
             runOnUiThread(() -> {
-                try {
-                    if (!isAvailable()) {
-                        dispatchBioResult(callbackId, false, getStatus());
-                        return;
-                    }
-                    Executor executor = ContextCompat.getMainExecutor(MainActivity.this);
-                    BiometricPrompt prompt = new BiometricPrompt(MainActivity.this, executor,
-                        new BiometricPrompt.AuthenticationCallback() {
-                            @Override
-                            public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
-                                super.onAuthenticationSucceeded(result);
-                                dispatchBioResult(callbackId, true, "OK");
-                            }
-
-                            @Override
-                            public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
-                                super.onAuthenticationError(errorCode, errString);
-                                dispatchBioResult(callbackId, false, errString != null ? errString.toString() : "CANCELLED");
-                            }
-
-                            @Override
-                            public void onAuthenticationFailed() {
-                                super.onAuthenticationFailed();
-                            }
-                        });
-                    String safeTitle = (title != null && !title.trim().isEmpty()) ? title.trim() : "Goldleaf Fingerprint Unlock";
-                    String safeSub = (subtitle != null && !subtitle.trim().isEmpty()) ? subtitle.trim() : "Touch your fingerprint sensor";
-                    BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
-                        .setTitle(safeTitle)
-                        .setSubtitle(safeSub)
-                        .setNegativeButtonText("Use PIN")
-                        .setAllowedAuthenticators(allowedAuth())
-                        .build();
-                    prompt.authenticate(info);
-                } catch (Exception ex) {
-                    dispatchBioResult(callbackId, false, ex.getMessage() != null ? ex.getMessage() : "ERROR");
+                if (!isAvailable()) {
+                    dispatchBioResult(callbackId, false, getStatus());
+                    return;
                 }
+                if (splashVisible || !hasWindowFocus()) {
+                    pendingBioTitle = title;
+                    pendingBioSub = subtitle;
+                    pendingBioCb = callbackId;
+                    mainHandler.postDelayed(() -> {
+                        if (pendingBioCb != null && !splashVisible && hasWindowFocus()) {
+                            tryShowPendingBiometric();
+                        }
+                    }, 300);
+                    return;
+                }
+                pendingBioTitle = null; pendingBioSub = null; pendingBioCb = null;
+                launchBiometricPromptNow(title, subtitle, callbackId);
             });
         }
     }

@@ -1512,7 +1512,7 @@ window.rvSaveBranchTransfer = async function(e) {
   const fromBranchId = String(v.fromBranchId || '').trim(), toBranchId = String(v.toBranchId || '').trim();
   if (!fromBranchId || !toBranchId) return say('Select both From Branch and To Branch.');
   if (fromBranchId === toBranchId) return say('From Branch and To Branch must be different.');
-  const cfg = (db.retailDocuments || []).find(d => d && d.kind === 'retail-app-config') || {};
+  const cfg = typeof window.rgaGetAppConfig === 'function' ? window.rgaGetAppConfig() : ((db.retailDocuments || []).find(d => d && d.kind === 'retail-app-config') || {});
   if (cfg.otpBranchIssue) {
     if (typeof window.glRequireOtp === 'function' && cfg.otpMasterEnabled) {
       if (!(await window.glRequireOtp('otpBranchIssue', 'Branch Transfer Dispatch', fromBranchId + ' → ' + toBranchId))) return;

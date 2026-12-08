@@ -1,9 +1,9 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.10';
-  const CURRENT_BUILD = 'goldleaf-shell-v2661';
+  const CURRENT_VERSION = '2.39.11';
+  const CURRENT_BUILD = 'goldleaf-shell-v2662';
   const CURRENT_DATE = '08 Dec 2026';
-  const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.08-apk9';
+  const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.11-apk10';
 
   function getInstalledApkCode() {
     try {
@@ -59,9 +59,22 @@
 
   const GL_RELEASES = [
     {
-      version: '2.39.10',
+      version: '2.39.11',
       date: '08 Dec 2026',
       tag: 'Current',
+      category: 'Security PIN Lock, Built-in OTP & South India Bill Formats',
+      title: 'Instant PIN Lockscreen on Capture + Single-Admin AI Shield + Built-in App OTP + Designer Top Toasts + South India A4/A5/POS Presets',
+      notes: [
+        'Replaced local screenshot alert popups with immediate 0ms PIN Lockscreen locking across Web, PWA, and Android APK v10, plus complete Single-Admin AI Agent & automation shield.',
+        'Fixed Built-in In-App OTP Master Toggle & action rules under OTP & Security and OTP Approvals & History so Sales Bill Edit, Tag Edit, Chit Edit, Chit Settlement, Discount/Zero VA/Credit/Branch OTPs fire reliably.',
+        'Upgraded top toast notifications across Desktop & Mobile with designer glass/champagne styling and smooth auto-fade.',
+        'Added all 7 print-safe South India A4 (Royal Heritage Type 1, Wide Ledger Type 2, Boutique Type 3) & A5 (Full-Page Royal Heritage Portrait, Express Slip, Town Wide, Pre-Printed Voucher) formats with Logo/Header/QR uploads, pre-printed header gap, Rate/PAN/HMK/HSN toggles & unified A4/A5/POS/Quotation dropdown in Format Designer.'
+      ]
+    },
+    {
+      version: '2.39.10',
+      date: '08 Dec 2026',
+      tag: 'Previous',
       category: 'PIN Screen Goldleaf Branding',
       title: 'Goldleaf Crest Logo & Platform Brand Header on Screen Lock PIN Page',
       notes: [

@@ -11,7 +11,7 @@
     try { return !!(typeof goldleafContext !== 'undefined' && goldleafContext?.is_super_admin); } catch (_) { return false; }
   }
 
-  function logAndNotifySecurity(eventType, detail, severity = 'HIGH') {
+  function logAndNotifySecurity(eventType, detail, severity = 'HIGH', opts = {}) {
     const now = Date.now();
     if (lastAlertMap[eventType] && now - lastAlertMap[eventType] < 6000) return;
     lastAlertMap[eventType] = now;
@@ -40,7 +40,7 @@
         db.securityAlerts = db.securityAlerts.slice(0, 100);
       }
     } catch (_) {}
-    // Transmit breach telemetry immediately to Supabase Cloud for Super Admin real-time alert
+    // Transmit breach telemetry silently to Supabase Cloud for Super Admin audit
     try {
       if (typeof client !== 'undefined' && client && typeof client.rpc === 'function') {
         client.rpc('goldleaf_log_security_breach', {
@@ -55,20 +55,29 @@
         }).then(() => {}).catch(() => {});
       }
     } catch (_) {}
-    // Trigger instant native PWA / Browser Push Notification
-    try {
-      if (typeof window.glNotifyDevice === 'function') {
-        window.glNotifyDevice(
-          '🚨 Goldleaf Security Alert: ' + entry.eventType,
-          entry.shop + ' (' + entry.user + ') · ' + entry.detail + ' · ' + entry.ist,
-          'gl-sec-' + entry.eventType.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-          'Dashboard',
-          true
-        );
-      }
-    } catch (_) {}
+    const suppressLocalPopup = !!(opts && (opts.silentLocal || opts.lockScreen))
+      || /screenshot|capture|recording|casting|devtools|view source|save page|copy attempt/i.test(entry.eventType);
+    if (!suppressLocalPopup) {
+      try {
+        if (typeof window.glNotifyDevice === 'function') {
+          window.glNotifyDevice(
+            '🚨 Goldleaf Security Alert: ' + entry.eventType,
+            entry.shop + ' (' + entry.user + ') · ' + entry.detail + ' · ' + entry.ist,
+            'gl-sec-' + entry.eventType.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+            'Dashboard',
+            true
+          );
+        }
+      } catch (_) {}
+    }
   }
-  window.glReportSecurityEvent = logAndNotifySecurity;
+  window.glReportSecurityEvent = function (eventType, detail, severity = 'HIGH', opts = {}) {
+    if (screenProtectionEnabled && /screenshot|capture|recording|casting/i.test(String(eventType || ''))) {
+      window.glTriggerSecurityPinLock(eventType, detail, severity);
+      return;
+    }
+    logAndNotifySecurity(eventType, detail, severity, opts);
+  };
 
   // 1. Strict Domain / Origin Lock — block unauthorized cloned mirrors
   try {
@@ -95,20 +104,67 @@
     } catch (_) {}
   }
 
-  // 3. Block known AI scraper / site-mirror bots by User-Agent
-  try {
-    const ua = String(navigator.userAgent || '');
-    if (/HTTrack|WebCopier|SiteSucker|Teleport|Offline Explorer|GPTBot|ChatGPT-User|OAI-SearchBot|ClaudeBot|Anthropic|PerplexityBot|CCBot|Bytespider|Scrapy|Wget|curl\/|PhantomJS|SlimerJS/i.test(ua)) {
-      logAndNotifySecurity('AI / Scraper Bot Blocked', 'Blocked automated crawler: ' + ua.slice(0, 80), 'CRITICAL');
-      document.documentElement.innerHTML = '<body style="display:grid;place-items:center;height:100vh;font-family:system-ui;background:#0e241c;color:#f5e6be;margin:0"><div style="text-align:center;padding:24px"><h2>Goldleaf ERP · Automated Access Denied</h2><p>Automated scraping, AI mirroring, and offline copying are strictly prohibited.</p></div></body>';
-      return;
-    }
-  } catch (_) {}
-
   let screenProtectionEnabled = true;
   let policyKnown = false;
   let policyRequest = 0;
   let policySaving = false;
+
+  // 3. Complete Single-Admin & Shop AI Agent / Automation / Scraper Shield
+  function detectAiAgentSignal() {
+    try {
+      const ua = String(navigator.userAgent || '');
+      if (/HTTrack|WebCopier|SiteSucker|Teleport|Offline Explorer|GPTBot|ChatGPT-User|OAI-SearchBot|ClaudeBot|Claude-User|Anthropic|PerplexityBot|Perplexity|CCBot|Bytespider|Scrapy|Wget|curl\/|PhantomJS|SlimerJS|HeadlessChrome|Playwright|Puppeteer|Selenium|BrowserUse|Operator|DiaBrowser|CometBot/i.test(ua)) {
+        return 'UA:' + ua.slice(0, 60);
+      }
+      if (navigator.webdriver === true) return 'navigator.webdriver';
+      if (window.__playwright || window.__pw_manual || window.__puppeteer || window.__nightmare || window._phantom || window.callPhantom || window.__selenium_unwrapped || window.domAutomation) {
+        return 'automation-runtime-hook';
+      }
+      const rootEl = document.documentElement;
+      if (rootEl && (rootEl.getAttribute('webdriver') || rootEl.hasAttribute('data-ai-agent') || rootEl.hasAttribute('data-claude'))) {
+        return 'dom-agent-attr';
+      }
+      for (const k of Object.keys(document)) {
+        if (/^\$cdc_|__webdriver/i.test(k)) return 'cdc-driver-marker';
+      }
+    } catch (_) {}
+    return '';
+  }
+  function isExemptAutomationTestEnv() {
+    if (window.__glEnforceAiAgentShield === true) return false;
+    const h = String(location.hostname || '').toLowerCase();
+    const isLoopback = h === 'localhost' || h === '127.0.0.1' || h === '[::1]';
+    const isDemo = /[?&]demo=1/.test(String(location.search || '')) || (typeof session !== 'undefined' && session?.access_token === 'demo');
+    return isLoopback || isDemo;
+  }
+  function enforceSingleAdminAiAgentShield() {
+    if (!screenProtectionEnabled) {
+      document.getElementById('glAiAgentBlockedShield')?.remove();
+      return;
+    }
+    const signal = detectAiAgentSignal();
+    if (!signal) return;
+    if (isExemptAutomationTestEnv()) return;
+    if (document.getElementById('glAiAgentBlockedShield')) return;
+    logAndNotifySecurity('AI Agent / Automated Browser Blocked', 'Blocked AI agent session (' + signal + ') under Single-Admin Screen Protection', 'CRITICAL', { silentLocal: true });
+    if (!document.body) {
+      document.documentElement.innerHTML = '<body style="display:grid;place-items:center;height:100vh;font-family:system-ui;background:#091a13;color:#f5e6be;margin:0"><div style="text-align:center;padding:24px;max-width:440px"><h2>Goldleaf ERP · AI Agent Access Blocked</h2><p>Single-Admin Screen Protection blocks all AI agents, automated browsers, and scrapers.</p></div></body>';
+      return;
+    }
+    const shield = document.createElement('div');
+    shield.id = 'glAiAgentBlockedShield';
+    shield.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at top,#133627,#08150f);color:#fdf2d0;font-family:system-ui,-apple-system,sans-serif;text-align:center';
+    shield.innerHTML = '<div style="max-width:430px;width:100%;padding:28px 22px;border-radius:18px;background:rgba(13,34,24,0.96);border:2px solid #d4af37;box-shadow:0 24px 70px rgba(0,0,0,0.65)">'
+      + '<div style="font-size:38px;margin-bottom:8px">🛡️</div>'
+      + '<div style="font-family:Georgia,serif;font-size:20px;font-weight:900;letter-spacing:2px;color:#fdf2d0">GOLDLEAF · JEWELLERY ERP</div>'
+      + '<h2 style="margin:12px 0 8px;font-size:17px;color:#fde68a">AI Agent &amp; Automation Access Blocked</h2>'
+      + '<p style="margin:0;font-size:13px;line-height:1.55;color:#d6e4dc">Complete Single-Admin Screen Protection is ON. Automated browsers, AI agents, DOM readers, and remote crawlers cannot view or interact with this workspace.</p>'
+      + '</div>';
+    document.body.appendChild(shield);
+  }
+  enforceSingleAdminAiAgentShield();
+  setInterval(enforceSingleAdminAiAgentShield, 1500);
+  window.glCheckAiAgentShield = enforceSingleAdminAiAgentShield;
 
   function applyScreenProtection(enabled) {
     screenProtectionEnabled = enabled;
@@ -120,6 +176,7 @@
         window.GoldleafSecurity.setScreenProtection(!!enabled);
       }
     } catch (_) {}
+    enforceSingleAdminAiAgentShield();
     updateWatermark();
     updateScreenProtectionControl();
     try { maybeShowAndroidSecureApkBanner(); } catch (_) {}
@@ -304,17 +361,27 @@
     document.getElementById('glSecurityWatermark')?.remove();
   }
 
-  let flashTimer = null;
-  function flashShield(msg, eventType, severity = 'HIGH') {
+  window.glTriggerSecurityPinLock = function (eventType = 'Screen Protection', msg = 'Protected screen locked', severity = 'HIGH') {
     if (!screenProtectionEnabled) return;
-    ensureCurtain();
-    document.body?.classList.add('gl-privacy-masked');
     try { if (navigator.clipboard?.writeText) navigator.clipboard.writeText('').catch(() => {}); } catch (_) {}
-    if (eventType) logAndNotifySecurity(eventType, msg || 'Restricted action blocked', severity);
-    clearTimeout(flashTimer);
-    flashTimer = setTimeout(() => {
-      if (document.hasFocus() && !document.hidden) document.body?.classList.remove('gl-privacy-masked');
-    }, 2000);
+    if (eventType) logAndNotifySecurity(eventType, msg || 'Screen protected & locked', severity, { silentLocal: true, lockScreen: true });
+    document.getElementById('glWebPopToast')?.remove();
+    if (typeof window.rgaForceSecurityPinLock === 'function') {
+      document.body?.classList.remove('gl-privacy-masked');
+      window.rgaForceSecurityPinLock(eventType);
+    } else {
+      ensureCurtain();
+      document.body?.classList.add('gl-privacy-masked');
+      setTimeout(() => {
+        if (typeof window.rgaForceSecurityPinLock === 'function') {
+          document.body?.classList.remove('gl-privacy-masked');
+          window.rgaForceSecurityPinLock(eventType);
+        }
+      }, 60);
+    }
+  };
+  function flashShield(msg, eventType, severity = 'HIGH') {
+    window.glTriggerSecurityPinLock(eventType || 'Screen Protection', msg, severity);
   }
 
   // 6. Block right-click context menu, drag-copy & bulk DOM copy outside inputs
@@ -352,6 +419,11 @@
       flashShield('Developer inspection is restricted on Goldleaf ERP.', 'DevTools Attempt (F12)', 'CRITICAL');
       return;
     }
+    if (e.metaKey && e.shiftKey && ['s', '3', '4', '5'].includes(k)) {
+      e.preventDefault();
+      flashShield('OS screen capture is disabled — locking Goldleaf with PIN.', 'OS Screen Capture Shortcut', 'CRITICAL');
+      return;
+    }
     if (ctrl && e.shiftKey && ['i', 'j', 'c', 's', 'k'].includes(k)) {
       e.preventDefault();
       flashShield(
@@ -378,7 +450,7 @@
     }
   }, true);
 
-  // 8. DevTools Docked Window Size Detection (for non-Super-Admin users)
+  // 8. DevTools Docked Window Size Detection (fast instant PIN lock for non-Super-Admin users)
   let devToolsWarned = false;
   setInterval(function () {
     if (!screenProtectionEnabled) {
@@ -392,12 +464,12 @@
     if (isDesktop && (widthGap > 220 || heightGap > 220)) {
       if (!devToolsWarned) {
         devToolsWarned = true;
-        flashShield('Developer Tools detected — close DevTools to continue.', 'DevTools Panel Opened', 'CRITICAL');
+        flashShield('Developer Tools detected — close DevTools and unlock via PIN.', 'DevTools Panel Opened', 'CRITICAL');
       }
     } else {
       devToolsWarned = false;
     }
-  }, 4000);
+  }, 450);
 
   // 9. Privacy-blur when tab is hidden OR window loses focus (blocks Win+Shift+S Snipping Tool / OS capture switch; exempts print dialog)
   let isPrinting = false;

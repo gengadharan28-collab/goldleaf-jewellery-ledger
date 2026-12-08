@@ -1807,15 +1807,15 @@
     if (typeof window.glOpenNotificationsPanel === 'function') return window.glOpenNotificationsPanel('All');
   };
 
+  const RGA_OTP_RULE_KEYS = ['otpTillDiscount','otpMinWastageMc','otpCreditOutstanding','otpSaleCancelDelete','otpSaleEdit','otpChitClose','otpTagEdit','otpChitSettlement','otpBranchIssue','otpChitEntryEdit'];
   window.rgaGetAppConfig = function() {
     const all = (db?.retailDocuments || []).filter(d => d && (d.kind === 'retail-app-config' || d.type === 'retail-app-config'));
     const sorted = all.slice().sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
     const main = all.find(d => d.id === 'retail-app-config-main');
-    const merged = Object.assign({ id: 'retail-app-config-main', type: 'retail-app-config', accountType: 'customer' }, ...sorted.slice().reverse(), main || {});
+    const merged = Object.assign({ id: 'retail-app-config-main', type: 'retail-app-config', kind: 'retail-app-config', accountType: 'customer' }, ...sorted.slice().reverse(), main || {});
     if (sorted[0] && main && String(sorted[0].updatedAt || '') > String(main.updatedAt || '')) {
-      Object.assign(merged, sorted[0], { id: 'retail-app-config-main' });
+      Object.assign(merged, sorted[0], { id: 'retail-app-config-main', kind: 'retail-app-config', type: 'retail-app-config' });
     }
-    // Also merge local device PIN mirror if present for immediate responsiveness across tabs/reloads
     try {
       const sk = 'gl_pin_cfg_' + ((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id) || 'default');
       const localPin = JSON.parse(localStorage.getItem(sk) || 'null');
@@ -1823,9 +1823,14 @@
         if (localPin.updatedAt && (!merged.updatedAt || String(localPin.updatedAt) >= String(merged.updatedAt))) {
           if (localPin.appLockPin !== undefined) merged.appLockPin = localPin.appLockPin;
           if (localPin.autoLockIdleMins !== undefined) merged.autoLockIdleMins = Number(localPin.autoLockIdleMins) || 0;
+          if (typeof localPin.otpMasterEnabled === 'boolean') merged.otpMasterEnabled = localPin.otpMasterEnabled;
+          if (localPin.otpRules && typeof localPin.otpRules === 'object') {
+            RGA_OTP_RULE_KEYS.forEach(k => { if (typeof localPin.otpRules[k] === 'boolean') merged[k] = localPin.otpRules[k]; });
+          }
         } else {
           if (!merged.appLockPin && localPin.appLockPin) merged.appLockPin = localPin.appLockPin;
           if (!Number(merged.autoLockIdleMins) && Number(localPin.autoLockIdleMins) > 0) merged.autoLockIdleMins = Number(localPin.autoLockIdleMins);
+          if (merged.otpMasterEnabled === undefined && typeof localPin.otpMasterEnabled === 'boolean') merged.otpMasterEnabled = localPin.otpMasterEnabled;
         }
       }
     } catch (_) {}
@@ -1834,13 +1839,51 @@
   function rgaMirrorPinConfigLocally(cfg) {
     try {
       const sk = 'gl_pin_cfg_' + ((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id) || 'default');
+      const otpRules = {};
+      RGA_OTP_RULE_KEYS.forEach(k => { if (typeof cfg[k] === 'boolean') otpRules[k] = cfg[k]; });
       localStorage.setItem(sk, JSON.stringify({
         appLockPin: String(cfg.appLockPin || '').trim(),
         autoLockIdleMins: Math.max(0, Number(cfg.autoLockIdleMins) || 0),
-        updatedAt: new Date().toISOString()
+        otpMasterEnabled: !!cfg.otpMasterEnabled,
+        otpRules,
+        updatedAt: cfg.updatedAt || new Date().toISOString()
       }));
     } catch (_) {}
   }
+  function rgaWriteAuthoritativeAppConfig(next) {
+    const cleanNext = Object.assign({ accountType: 'customer' }, next, {
+      id: 'retail-app-config-main',
+      kind: 'retail-app-config',
+      type: 'retail-app-config',
+      updatedAt: new Date().toISOString()
+    });
+    if (typeof db !== 'undefined' && Array.isArray(db?.retailDocuments)) {
+      db.retailDocuments = db.retailDocuments.filter(d => !d || (d.kind !== 'retail-app-config' && d.type !== 'retail-app-config') || d.id === 'retail-app-config-main');
+    }
+    saveDoc('retail-app-config', cleanNext);
+    rgaMirrorPinConfigLocally(cleanNext);
+    return cleanNext;
+  }
+  window.rgaToggleOtpMaster = function(enabled) {
+    const oldCfg = window.rgaGetAppConfig();
+    const isOn = !!enabled;
+    const next = Object.assign({}, oldCfg, { otpMasterEnabled: isOn });
+    if (isOn && !RGA_OTP_RULE_KEYS.some(k => !!next[k])) {
+      RGA_OTP_RULE_KEYS.forEach(k => { next[k] = true; });
+    }
+    rgaWriteAuthoritativeAppConfig(next);
+    if (typeof window.rgaMarkPinActivity === 'function') window.rgaMarkPinActivity(true);
+    say(isOn ? 'Built-in In-App OTP Master Toggle is now ON.' : 'Built-in In-App OTP Master Toggle turned OFF.');
+    render();
+  };
+  window.rgaToggleOtpRule = function(ruleKey, enabled) {
+    if (!RGA_OTP_RULE_KEYS.includes(ruleKey)) return;
+    const oldCfg = window.rgaGetAppConfig();
+    const next = Object.assign({}, oldCfg, { [ruleKey]: !!enabled });
+    rgaWriteAuthoritativeAppConfig(next);
+    say((enabled ? 'Enabled ' : 'Disabled ') + ruleKey.replace(/^otp/, '').replace(/([A-Z])/g, ' $1').trim() + ' OTP.');
+    render();
+  };
 
   window.rgaSaveRetailConfig = (e, sectionKey) => {
     e.preventDefault();
@@ -1874,14 +1917,12 @@
       if (f.elements.refMandatoryIssue) next.refMandatoryIssue = !!f.refMandatoryIssue.checked;
     } else if (sectionKey === 'otp') {
       next.otpMasterEnabled = !!f.elements.otpMasterEnabled?.checked;
-      const otpKeys = ['otpTillDiscount','otpMinWastageMc','otpCreditOutstanding','otpSaleCancelDelete','otpSaleEdit','otpChitClose','otpTagEdit','otpChitSettlement','otpBranchIssue','otpChitEntryEdit'];
-      otpKeys.forEach(k => { next[k] = !!f.elements[k]?.checked; });
+      RGA_OTP_RULE_KEYS.forEach(k => { next[k] = !!f.elements[k]?.checked; });
     }
     const hist = Array.isArray(oldCfg.history) ? oldCfg.history.slice(0, 29) : [];
     hist.unshift({ at: new Date().toISOString(), by: session?.user?.email || 'owner', section: sectionKey });
     next.history = hist;
-    saveDoc('retail-app-config', next);
-    rgaMirrorPinConfigLocally(next);
+    rgaWriteAuthoritativeAppConfig(next);
     if (typeof window.rgaMarkPinActivity === 'function') window.rgaMarkPinActivity(true);
     say((sectionKey === 'otp' ? 'OTP & Security' : 'App & Rules') + ' settings saved.');
     render();
@@ -2138,6 +2179,10 @@
     const uid = String((typeof session !== 'undefined' && session?.user?.id) || 'local');
     return 'gl_bio_meta_' + rgaPinScopeId() + '_' + uid;
   }
+  function rgaBioDisabledKey() {
+    const uid = String((typeof session !== 'undefined' && session?.user?.id) || 'local');
+    return 'gl_bio_off_' + rgaPinScopeId() + '_' + uid;
+  }
   window._glNativeBioPending = window._glNativeBioPending || {};
   window.__glNativeBioCallback = function(cbId, ok, msg) {
     const fn = window._glNativeBioPending && window._glNativeBioPending[cbId];
@@ -2228,13 +2273,15 @@
     const webSupported = !!(window.PublicKeyCredential && navigator.credentials && typeof navigator.credentials.create === 'function');
     const supported = hasNative ? (nativeStatus === 'AVAILABLE' || nativeStatus === 'NONE_ENROLLED') : (nativeWindows || webSupported);
     const needsApkUpdate = !hasNative && isApk && !webSupported;
-    let credId = '', meta = null;
+    let credId = '', meta = null, bioDisabled = false;
     try { credId = String(localStorage.getItem(rgaBioCredKey()) || '').trim(); } catch (_) {}
     try { meta = JSON.parse(localStorage.getItem(rgaBioMetaKey()) || 'null'); } catch (_) {}
+    try { bioDisabled = localStorage.getItem(rgaBioDisabledKey()) === '1'; } catch (_) {}
+    const nativeBioAuto = hasNative && nativeStatus === 'AVAILABLE' && !bioDisabled;
     const enabled = hasNative
-      ? (nativeStatus === 'AVAILABLE' && !!credId)
+      ? nativeBioAuto
       : (nativeWindows ? !!credId : (webSupported && !!credId && credId !== 'NATIVE_ANDROID_BIO' && credId !== 'NATIVE_WIN_BIO'));
-    return { supported, enabled, credId, nativeAndroid: hasNative, nativeWindows, nativeStatus, needsApkUpdate, registeredAt: meta?.registeredAt || '', deviceLabel: meta?.deviceLabel || '' };
+    return { supported, enabled, credId: credId || (nativeBioAuto ? 'NATIVE_ANDROID_BIO' : ''), nativeAndroid: hasNative, nativeWindows, nativeStatus, needsApkUpdate, registeredAt: meta?.registeredAt || '', deviceLabel: meta?.deviceLabel || '' };
   };
   window.rgaRegisterBiometricUnlock = async function(isChange = false) {
     const shopTitle = (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || db?.shopName || 'Goldleaf ERP';
@@ -2258,6 +2305,7 @@
         return false;
       }
       localStorage.setItem(rgaBioCredKey(), 'NATIVE_ANDROID_BIO');
+      try { localStorage.removeItem(rgaBioDisabledKey()); } catch (_) {}
       try {
         localStorage.setItem(rgaBioMetaKey(), JSON.stringify({
           registeredAt: new Date().toISOString(),
@@ -2387,7 +2435,7 @@
     }
   };
   window.rgaDisableBiometricUnlock = function() {
-    try { localStorage.removeItem(rgaBioCredKey()); localStorage.removeItem(rgaBioMetaKey()); } catch (_) {}
+    try { localStorage.removeItem(rgaBioCredKey()); localStorage.removeItem(rgaBioMetaKey()); localStorage.setItem(rgaBioDisabledKey(), '1'); } catch (_) {}
     say('Fingerprint / Biometric unlock turned OFF on this device.');
     render();
   };
@@ -2398,7 +2446,13 @@
       await window.rgaProbeWindowsNativeBio(true);
       st = window.rgaBioStatus();
     }
-    if (!st.enabled) return false;
+    if (!st.enabled) {
+      if (st.nativeAndroid && st.nativeStatus === 'NONE_ENROLLED') {
+        const errEl = document.getElementById('glPinLockErr');
+        if (errEl) { errEl.style.color = '#b45309'; errEl.textContent = 'Add Fingerprint in Android Settings -> Security, or enter PIN.'; }
+      }
+      return false;
+    }
     if (window._glBioPromptBusy) return false;
     window._glBioPromptBusy = true;
     const errEl = document.getElementById('glPinLockErr');
@@ -2479,23 +2533,26 @@
     return raw.replace('<svg ', '<svg width="' + size + '" height="' + size + '" style="width:' + size + 'px!important;height:' + size + 'px!important;max-width:' + size + 'px!important;max-height:' + size + 'px!important;display:block;flex-shrink:0" ');
   }
 
-  function rgaShowPinLockOverlay(pin) {
+  function rgaShowPinLockOverlay(pin, securityReason = '') {
     const expectedPin = String(pin || '').trim();
     if (!expectedPin) return;
     try { localStorage.setItem(rgaPinLockedKey(), '1'); } catch (_) {}
+    try { document.body?.classList.remove('gl-privacy-masked'); } catch (_) {}
     if (document.getElementById('glPinLockOverlay')) return;
     const isDark = document.documentElement.dataset.theme === 'dark';
     const bioSt = window.rgaBioStatus();
     const dotsPlaceholder = '•'.repeat(Math.max(4, expectedPin.length));
     const ov = document.createElement('div');
     ov.id = 'glPinLockOverlay';
-    ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(11,26,19,0.95);backdrop-filter:blur(12px);display:grid;place-items:center;padding:16px';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483645;background:rgba(11,26,19,0.96);backdrop-filter:blur(12px);display:grid;place-items:center;padding:16px';
     ov.innerHTML = '<form id="glPinUnlockForm" style="background:' + (isDark ? '#18221d' : 'var(--white,#ffffff)') + ';color:' + (isDark ? '#f3efe6' : 'var(--ink,#1e2421)') + ';padding:26px 22px 20px;border-radius:20px;border:2px solid #d4af37;width:min(350px,100%);text-align:center;box-shadow:0 26px 70px rgba(0,0,0,.58)">'
-      + '<div id="glLockEmblem" title="' + (bioSt.enabled ? 'Touch Fingerprint sensor' : 'Goldleaf Security PIN') + '" style="width:66px;height:66px;margin:0 auto 12px;border-radius:18px;background:radial-gradient(circle at 30% 25%,#1d382c 0%,#0b1611 100%);display:inline-flex;align-items:center;justify-content:center;padding:6px;border:1.5px solid #d4af37;box-shadow:0 10px 24px rgba(15,32,24,.34),inset 0 1px 10px rgba(212,175,55,.18);cursor:' + (bioSt.enabled ? 'pointer' : 'default') + '">' + rgaPinBrandCrestSvg(48) + '</div>'
-      + '<div style="margin:0 0 18px;padding:10px 14px;border-radius:13px;background:linear-gradient(135deg,#0f3524 0%,#184d35 65%,#1f6144 100%);border:1.5px solid #d4af37;box-shadow:0 8px 20px rgba(15,53,36,.24)">'
+      + '<div id="glLockEmblem" role="button" tabindex="0" title="' + ((bioSt.enabled || bioSt.nativeAndroid) ? 'Tap Logo for Fingerprint Unlock' : 'Goldleaf Security PIN') + '" style="width:68px;height:68px;margin:0 auto 10px;border-radius:18px;background:radial-gradient(circle at 30% 25%,#1d382c 0%,#0b1611 100%);display:inline-flex;align-items:center;justify-content:center;padding:2px;border:1.5px solid #d4af37;box-shadow:0 10px 24px rgba(15,32,24,.34),inset 0 1px 10px rgba(212,175,55,.18);cursor:' + ((bioSt.enabled || bioSt.nativeAndroid || bioSt.supported) ? 'pointer' : 'default') + '">' + rgaPinBrandCrestSvg(62) + '</div>'
+      + '<div style="margin:0 0 ' + (securityReason ? '10px' : '16px') + ';padding:10px 14px;border-radius:13px;background:linear-gradient(135deg,#0f3524 0%,#184d35 65%,#1f6144 100%);border:1.5px solid #d4af37;box-shadow:0 8px 20px rgba(15,53,36,.24)">'
       + '<div style="font-family:Georgia,\'Cinzel\',serif;font-size:21px;font-weight:900;letter-spacing:2.4px;color:#fdf2d0;text-transform:uppercase;line-height:1.2">GOLDLEAF</div>'
       + '<div style="font-size:10px;font-weight:750;letter-spacing:2.2px;color:#f3cf75;text-transform:uppercase;margin-top:3px">JEWELLERY ERP</div>'
       + '</div>'
+      + (securityReason ? '<div style="margin:0 0 12px;padding:5px 10px;border-radius:999px;background:rgba(212,175,55,0.14);border:1px solid #d4af37;font-size:11px;font-weight:750;color:' + (isDark ? '#fde68a' : '#78350f') + '">🛡 Screen Protected · Enter PIN or Fingerprint</div>' : '')
+      + ((bioSt.enabled && bioSt.nativeAndroid) ? '<div style="font-size:11px;font-weight:700;color:' + (isDark ? '#fde68a' : '#0f4c32') + ';margin-bottom:6px">👆 Tap Logo or Button below for Fingerprint</div>' : '')
       + '<div style="font-size:12px;font-weight:750;color:' + (isDark ? '#f3cf75' : '#0f4c32') + ';margin-bottom:8px;letter-spacing:.3px">Enter ' + expectedPin.length + '-Digit PIN</div>'
       + '<input name="pin" type="password" inputmode="numeric" maxlength="' + Math.max(6, expectedPin.length) + '" autocomplete="off" required placeholder="' + dotsPlaceholder + '" style="width:100%;box-sizing:border-box;text-align:center;font-size:26px;font-weight:800;letter-spacing:12px;padding:12px 10px;border:2px solid #d4af37;border-radius:12px;background:' + (isDark ? '#111915' : '#fffdf7') + ';color:' + (isDark ? '#f9f5eb' : '#14251d') + ';box-shadow:0 0 0 4px rgba(212,175,55,.16);margin-bottom:8px;outline:none">'
       + '<div id="glPinLockErr" style="color:#dc2626;font-size:12px;font-weight:650;min-height:18px;margin-bottom:6px"></div>'
@@ -2525,30 +2582,31 @@
     };
     const armBio = () => {
       const curBio = window.rgaBioStatus();
+      ov.querySelector('#glLockEmblem')?.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        window._glBioPromptBusy = false;
+        window.rgaUnlockWithBiometric(false);
+      });
+      ov.querySelector('#glAndroidBioBtn')?.addEventListener('click', () => {
+        window._glBioPromptBusy = false;
+        window.rgaUnlockWithBiometric(false);
+      });
       if (curBio.enabled) {
         let bioGestureArmed = true;
-        // Android APK needs ~380ms for Activity window focus before BiometricPrompt.authenticate() so OEM OS doesn't drop the dialog!
-        // Windows direct sensor fires immediately on frame 0 (turbo speed!).
+        // Trigger Fingerprint FIRST immediately; Android native bridge waits for Activity window focus if splash/transition is finishing
         const trigger = () => {
           window.rgaUnlockWithBiometric(true).then((ok) => {
             if (ok) bioGestureArmed = false;
           });
         };
-        if (curBio.nativeAndroid) setTimeout(trigger, 380);
+        if (curBio.nativeAndroid) setTimeout(trigger, 180);
         else requestAnimationFrame(trigger);
-        ov.querySelector('#glAndroidBioBtn')?.addEventListener('click', () => {
-          window._glBioPromptBusy = false;
-          window.rgaUnlockWithBiometric(false);
-        });
         ov.addEventListener('pointerdown', (ev) => {
           if (!bioGestureArmed) return;
-          if (ev.target === pinInput || ev.target.closest?.('button')) return;
+          if (ev.target === pinInput || ev.target.closest?.('button') || ev.target.closest?.('#glLockEmblem')) return;
           bioGestureArmed = false;
           window.rgaUnlockWithBiometric(true);
-        });
-        ov.querySelector('#glLockEmblem')?.addEventListener('click', () => {
-          window._glBioPromptBusy = false;
-          window.rgaUnlockWithBiometric(false);
         });
       } else {
         setTimeout(() => pinInput?.focus(), 60);
@@ -2577,6 +2635,54 @@
       tryUnlock(false);
     };
   }
+  window.rgaForceSecurityPinLock = function(reasonLabel = 'Screen Protection') {
+    if (!document.body) return;
+    try { document.body.classList.remove('gl-privacy-masked'); } catch (_) {}
+    if (document.getElementById('glPinLockOverlay')) return;
+    const cfg = window.rgaGetAppConfig();
+    const staffUser = typeof window.rgaCurrentLoginUser === 'function' ? window.rgaCurrentLoginUser() : null;
+    const existingPin = String(staffUser?.pin || cfg.appLockPin || '').trim();
+    if (existingPin) {
+      rgaShowPinLockOverlay(existingPin, reasonLabel);
+      return;
+    }
+    try { localStorage.setItem(rgaPinLockedKey(), '1'); } catch (_) {}
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    const ov = document.createElement('div');
+    ov.id = 'glPinLockOverlay';
+    ov.dataset.lockMode = 'setup';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483645;background:rgba(11,26,19,0.96);backdrop-filter:blur(12px);display:grid;place-items:center;padding:16px';
+    ov.innerHTML = '<form id="glPinUnlockForm" style="background:' + (isDark ? '#18221d' : 'var(--white,#ffffff)') + ';color:' + (isDark ? '#f3efe6' : 'var(--ink,#1e2421)') + ';padding:26px 22px 20px;border-radius:20px;border:2px solid #d4af37;width:min(360px,100%);text-align:center;box-shadow:0 26px 70px rgba(0,0,0,.58)">'
+      + '<div id="glLockEmblem" style="width:68px;height:68px;margin:0 auto 10px;border-radius:18px;background:radial-gradient(circle at 30% 25%,#1d382c 0%,#0b1611 100%);display:inline-flex;align-items:center;justify-content:center;padding:2px;border:1.5px solid #d4af37;box-shadow:0 10px 24px rgba(15,32,24,.34)">' + rgaPinBrandCrestSvg(62) + '</div>'
+      + '<div style="margin:0 0 10px;padding:10px 14px;border-radius:13px;background:linear-gradient(135deg,#0f3524 0%,#184d35 65%,#1f6144 100%);border:1.5px solid #d4af37">'
+      + '<div style="font-family:Georgia,\'Cinzel\',serif;font-size:21px;font-weight:900;letter-spacing:2.4px;color:#fdf2d0;text-transform:uppercase;line-height:1.2">GOLDLEAF</div>'
+      + '<div style="font-size:10px;font-weight:750;letter-spacing:2.2px;color:#f3cf75;text-transform:uppercase;margin-top:3px">JEWELLERY ERP</div>'
+      + '</div>'
+      + '<div style="margin:0 0 10px;padding:5px 10px;border-radius:999px;background:rgba(212,175,55,0.14);border:1px solid #d4af37;font-size:11px;font-weight:750;color:' + (isDark ? '#fde68a' : '#78350f') + '">🛡 Screen Protected · Set 4–6 Digit PIN to Unlock</div>'
+      + '<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required placeholder="••••" style="width:100%;box-sizing:border-box;text-align:center;font-size:26px;font-weight:800;letter-spacing:12px;padding:12px 10px;border:2px solid #d4af37;border-radius:12px;background:' + (isDark ? '#111915' : '#fffdf7') + ';color:' + (isDark ? '#f9f5eb' : '#14251d') + ';margin-bottom:8px;outline:none">'
+      + '<div id="glPinLockErr" style="color:#dc2626;font-size:12px;font-weight:650;min-height:18px;margin-bottom:8px"></div>'
+      + '<button type="submit" class="primary" style="width:100%;min-height:42px;border-radius:11px;font-size:13.5px;font-weight:800;background:#0f3d28;border:1.5px solid #d4af37;color:#fdf2d0;cursor:pointer">🔒 Save PIN &amp; Unlock</button>'
+      + '<button type="button" onclick="try{localStorage.removeItem(\'' + rgaPinLockedKey().replace(/'/g, "\\'") + '\');}catch(_){}document.getElementById(\'glPinLockOverlay\')?.remove();window.platformSignOut&&platformSignOut();" style="margin-top:8px;width:100%;min-height:36px;border-radius:9px;font-size:12px;font-weight:650;background:transparent;border:1px solid var(--line,#dfd5c3);color:var(--muted,#64748b);cursor:pointer">↪ Sign Out</button>'
+      + '</form>';
+    document.body.appendChild(ov);
+    const form = ov.querySelector('#glPinUnlockForm');
+    const pinInput = form.elements.pin;
+    const errEl = ov.querySelector('#glPinLockErr');
+    setTimeout(() => pinInput?.focus(), 40);
+    form.onsubmit = function(ev) {
+      ev.preventDefault();
+      const clean = String(pinInput.value || '').replace(/\D+/g, '').trim();
+      if (!/^\d{4,6}$/.test(clean)) {
+        errEl.textContent = 'Enter a valid 4 to 6 digit numeric PIN to unlock.';
+        pinInput.focus();
+        return;
+      }
+      rgaWriteAuthoritativeAppConfig(Object.assign({}, cfg, { appLockPin: clean }));
+      ov.remove();
+      try { localStorage.removeItem(rgaPinLockedKey()); } catch (_) {}
+      rgaMarkPinActivity(true);
+    };
+  };
   window.rgaLockAppWithPin = function() {
     const cfg = window.rgaGetAppConfig();
     const existingPin = String(cfg.appLockPin || '').trim();
@@ -2835,15 +2941,15 @@
     }
 
     if (cat === 'OTP & Security') {
-      const cfg = docs('retail-app-config')[0] || {};
+      const cfg = window.rgaGetAppConfig();
       const pendingOtpCount = typeof window.glOtpRequests === 'function' ? window.glOtpRequests().filter(r => r.status === 'Pending').length : 0;
-      const sw = (k, lbl) => '<label style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line,#ddd);border-radius:8px"><input name="' + k + '" type="checkbox" ' + (cfg[k] ? 'checked' : '') + '><span>' + lbl + '</span></label>';
+      const sw = (k, lbl) => '<label style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line,#ddd);border-radius:8px;cursor:pointer"><input name="' + k + '" type="checkbox" ' + (cfg[k] ? 'checked' : '') + ' onchange="rgaToggleOtpRule(\'' + k + '\',this.checked)"><span>' + lbl + '</span></label>';
       return tabsHtml + '<form onsubmit="rgaSaveRetailConfig(event,\'otp\')" class="rco-section-card">'
-        + '<div class="rco-toolbar" style="padding:0;margin-bottom:10px"><div><h3>🔐 In-App OTP &amp; Admin Approval Controls</h3><p class="muted">When enabled, protected staff edits/deletions generate an in-app 6-digit OTP and send an instant Allow / Deny approval modal to Shop Admin devices.</p></div>'
+        + '<div class="rco-toolbar" style="padding:0;margin-bottom:10px"><div><h3>🔐 Built-in In-App OTP &amp; Admin Approval Controls</h3><p class="muted">When enabled, protected staff edits/deletions generate an in-app 6-digit OTP and send an instant Allow / Deny approval modal to Shop Admin devices.</p></div>'
         + '<button type="button" class="primary" onclick="rgaOpenSetting(\'OTP Approvals\',\'OTP Approvals & History\')">📋 OTP Approvals &amp; History' + (pendingOtpCount ? ' (' + pendingOtpCount + ' Pending)' : '') + '</button></div>'
         + '<label style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1.5px solid ' + (cfg.otpMasterEnabled ? '#059669' : '#d4af37') + ';border-radius:11px;background:' + (cfg.otpMasterEnabled ? 'rgba(16,185,129,0.08)' : 'rgba(212,175,55,0.08)') + ';margin-bottom:12px;cursor:pointer">'
-        + '<span><b style="font-size:13.5px">Master Toggle: Enable Built-in In-App OTP &amp; Admin Approval</b><br><small class="muted">Turn ON to require Admin Allow/Deny modal or 6-digit in-app OTP for checked actions below. Turn OFF to disable all OTP checks.</small></span>'
-        + '<input name="otpMasterEnabled" type="checkbox" ' + (cfg.otpMasterEnabled ? 'checked' : '') + '></label>'
+        + '<span><b style="font-size:13.5px">Master Toggle: Enable Built-in In-App OTP &amp; Admin Approval</b><br><small class="muted">Status: <b style="color:' + (cfg.otpMasterEnabled ? '#059669' : '#b45309') + '">' + (cfg.otpMasterEnabled ? 'ENABLED (Active on Edit / Delete / Approvals)' : 'OFF') + '</b> · Switching ON saves immediately &amp; enables Built-in App OTP.</small></span>'
+        + '<input name="otpMasterEnabled" type="checkbox" ' + (cfg.otpMasterEnabled ? 'checked' : '') + ' onchange="rgaToggleOtpMaster(this.checked)"></label>'
         + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin-top:6px">'
         + sw('otpTillDiscount', 'Sale Bill · Till Discount OTP')
         + sw('otpMinWastageMc', 'Sale Bill · Min Wastage / MC OTP')
@@ -3212,10 +3318,22 @@
   window.rgaOpenSetting = function(key, label) {
     if (key === 'Cost Structure') { if (typeof go === 'function') go('Cost Structure'); return; }
     if (key === 'My Profile') { if (typeof window.glOpenMyProfile === 'function') window.glOpenMyProfile('My Details'); return; }
+    if (typeof workspaceMode !== 'undefined' && workspaceMode !== 'retail') {
+      const canRetail = !window.goldleafContext || window.goldleafContext.retail_enabled || window.goldleafContext.is_super_admin;
+      if (canRetail) {
+        workspaceMode = 'retail';
+        try { localStorage.setItem('goldleaf-workspace-mode', 'retail'); } catch (_) {}
+      }
+    }
     rgaState.settingsActive = key;
     rgaState.settingsLabel = label || key;
     if (RGA_MASTER_TABS.includes(key)) { rgaState.masterCat = key; rgaState.masterEditId = ''; }
-    render();
+    if (typeof window.go === 'function') {
+      window.go('Settings');
+    } else {
+      if (typeof page !== 'undefined' && page !== 'Settings') page = 'Settings';
+      render();
+    }
     if (key === 'App & Rules' || key === 'Barcode Scanner') setTimeout(() => window.rgaRefreshScannerCameras?.(false), 60);
     window.scrollTo?.(0, 0);
   };
@@ -3692,11 +3810,15 @@
       } else if (active === 'Backup') {
         body = rgaBackupView();
       } else if (active === 'OTP Approvals') {
+        const otpCfg = window.rgaGetAppConfig();
         const allReqs = typeof window.glOtpRequests === 'function' ? window.glOtpRequests() : [];
         const pendingReqs = allReqs.filter(r => r.status === 'Pending');
         const historyReqs = allReqs.filter(r => r.status !== 'Pending');
-        body = '<section class="panel"><div class="rco-toolbar"><div><h3>🔐 Pending In-App OTP Approvals (' + pendingReqs.length + ')</h3><p class="muted">Approve or deny live staff edit/delete/transfer requests in 1 click, or share the 6-digit in-app OTP code.</p></div>'
-          + '<button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP & Security\')">⚙ Configure OTP Toggle</button></div>'
+        body = '<section class="panel"><div class="rco-toolbar"><div><h3>🔐 Built-in In-App OTP Approvals (' + pendingReqs.length + ')</h3><p class="muted">Turn ON Built-in App OTP here or configure per-action rules. Live staff edit/delete requests appear below with 1-click Allow / Deny and 6-digit In-App OTP.</p></div>'
+          + '<button type="button" onclick="rgaOpenSetting(\'OTP & Security\',\'OTP & Security\')">⚙ Configure Action Rules</button></div>'
+          + '<label style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1.5px solid ' + (otpCfg.otpMasterEnabled ? '#059669' : '#d4af37') + ';border-radius:11px;background:' + (otpCfg.otpMasterEnabled ? 'rgba(16,185,129,0.09)' : 'rgba(212,175,55,0.08)') + ';margin:8px 0 12px;cursor:pointer">'
+          + '<span><b style="font-size:13.5px">Master Toggle · Enable Built-in In-App OTP &amp; Admin Approval</b><br><small class="muted">Active Mode: <b style="color:' + (otpCfg.otpMasterEnabled ? '#059669' : '#b45309') + '">' + (otpCfg.otpMasterEnabled ? 'ON · Built-in App OTP Required on Protected Edits & Actions' : 'OFF · Toggle ON to enable Built-in App OTP immediately') + '</b></small></span>'
+          + '<input id="glHistoryOtpMasterToggle" type="checkbox" ' + (otpCfg.otpMasterEnabled ? 'checked' : '') + ' onchange="rgaToggleOtpMaster(this.checked)" style="width:20px;height:20px;accent-color:#0f4c32"></label>'
           + (pendingReqs.length
             ? table(['Time','Request #','Action','Record Details','Requested By','In-App OTP','Decision'], pendingReqs.map(r => [
                 esc(String(r.requestedAt || '').slice(0, 16).replace('T', ' ')),

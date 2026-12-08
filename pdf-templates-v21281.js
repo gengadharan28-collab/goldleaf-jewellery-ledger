@@ -4,13 +4,20 @@ window.v2HasFocusedEdit=function(){return pdfPreviousFocusedEdit()||!!document.q
 document.addEventListener('keydown',event=>{if(event.key==='Escape'){const d=document.getElementById('pdfDocumentPreview')||document.getElementById('pdfTemplatePreview');if(d){event.preventDefault();d.remove();}}});
 
 const PDF_LAYOUTS = {
-  classic: { name: 'Classic Invoice', description: 'Traditional bordered tax invoice · A4 portrait', size: 'A4 portrait', kind: 'sales' },
-  detailed: { name: 'A4 Detailed Invoice', description: 'Full line-item weights, HUID, wastage, making & chit breakdown · A4 landscape', size: 'A4 landscape', kind: 'sales' },
-  modern: { name: 'Modern Branded', description: 'Clean jewel-tone header with branded cards · A4 portrait', size: 'A4 portrait', kind: 'sales' },
-  'compact-a5-p': { name: 'Compact Bill (A5 Portrait)', description: 'Clean half-sheet slip for laser/deskjet · A5 portrait', size: 'A5 portrait', kind: 'sales' },
-  'compact-a5-l': { name: 'Compact Bill (A5 Landscape)', description: 'Wide half-sheet invoice format · A5 landscape', size: 'A5 landscape', kind: 'sales' },
-  'thermal-80': { name: 'Thermal POS Slip (80mm / 3")', description: 'Continuous roll receipt with UPI QR code · 3-inch POS', size: '80mm auto', kind: 'sales' },
-  'thermal-58': { name: 'Thermal POS Slip (58mm / 2")', description: 'Pocket continuous roll receipt · 2-inch mini POS', size: '58mm auto', kind: 'sales' }
+  'south-a4-heritage': { name: 'A4 Royal Heritage (Type 1)', description: 'South India Traditional Framed A4 Tax Invoice · Rate Strip, PAN/State, HUID, HMK, HSN, Chit & UPI QR', size: 'A4 portrait', kind: 'sales' },
+  'south-a4-ledger': { name: 'A4 Wide Ledger Grid (Type 2)', description: 'South India Landscape Heavy Jewellery 13-Col Ledger Matrix & HSN Summary', size: 'A4 landscape', kind: 'sales' },
+  'south-a4-boutique': { name: 'A4 Executive Boutique (Type 3)', description: 'Clean Print-Safe Light Champagne & Mint Header A4 Showroom Tax Invoice (Zero Dark Bars)', size: 'A4 portrait', kind: 'sales' },
+  'south-a5-royal': { name: 'A5 Portrait · Royal Heritage Full-Page', description: 'A5 Portrait Full-Page with ALL A4 Type 1 details (Rate Strip, PAN/State, HUID, HMK, HSN, Chit & QR)', size: 'A5 portrait', kind: 'sales' },
+  'south-a5-express': { name: 'A5 Portrait · Express Counter Slip (Type 1)', description: 'South India Compact Half-Sheet Portrait Fast Counter Tax Invoice', size: 'A5 portrait', kind: 'sales' },
+  'south-a5-wide': { name: 'A5 Landscape · Town Wide Grid (Type 2)', description: 'South India Half-Sheet A5 Landscape Wide Table Format', size: 'A5 landscape', kind: 'sales' },
+  'south-a5-minimal': { name: 'A5 Portrait · Pre-Printed Voucher (Type 3)', description: 'A5 Portrait Pre-Printed Letterhead Bill (Reserves clean blank top space)', size: 'A5 portrait', kind: 'sales' },
+  classic: { name: 'A4 Classic Invoice (Standard)', description: 'Traditional bordered tax invoice · A4 portrait', size: 'A4 portrait', kind: 'sales' },
+  detailed: { name: 'A4 Detailed Invoice (Standard)', description: 'Full line-item weights, HUID, wastage, making & chit breakdown · A4 landscape', size: 'A4 landscape', kind: 'sales' },
+  modern: { name: 'A4 Modern Branded (Standard)', description: 'Clean showroom header with branded cards · A4 portrait', size: 'A4 portrait', kind: 'sales' },
+  'compact-a5-p': { name: 'A5 Compact Slip (Portrait Standard)', description: 'Clean half-sheet slip for laser/deskjet · A5 portrait', size: 'A5 portrait', kind: 'sales' },
+  'compact-a5-l': { name: 'A5 Wide Slip (Landscape Standard)', description: 'Wide half-sheet invoice format · A5 landscape', size: 'A5 landscape', kind: 'sales' },
+  'thermal-80': { name: 'POS Thermal Slip (80mm / 3")', description: 'Continuous roll receipt with UPI QR code · 3-inch POS', size: '80mm auto', kind: 'sales' },
+  'thermal-58': { name: 'POS Thermal Slip (58mm / 2")', description: 'Pocket continuous roll receipt · 2-inch mini POS', size: '58mm auto', kind: 'sales' }
 };
 
 const PDF_ESTIMATE_LAYOUTS = {
@@ -105,6 +112,14 @@ function pdfConfig(mode=pdfMode()){
     showBankQR: true,
     showTerms: true,
     showExpiry: true,
+    showRateStrip: true,
+    showPanState: true,
+    showHallmark: true,
+    showHsnSummary: true,
+    showChitSummary: true,
+    showAmountWords: true,
+    shopPan: profile.pan || '',
+    shopStateCode: profile.state_code || '33 - Tamil Nadu',
     remotePrintStation: true,
     remotePrintFromMobile: true,
     thermalPrintMode: /sri\s*renug?a|renuka/i.test(String(goldleafContext?.shop_name||profile.shop_name||'')) ? 'helper' : 'auto',
@@ -229,11 +244,16 @@ function pdfSettingField(label,name,value,type='text',extra=''){return '<label c
 function pdfSettingsPanel(){
   const mode=pdfMode(),c=pdfConfig(mode),retail=mode==='retail';
   
-  // Sales bill layout choices
+  // Sales bill layout choices + unified preset selector dropdown
+  const salesDropdownHtml = '<div style="margin:6px 0 10px;padding:10px 12px;border-radius:10px;border:1.5px solid #d4af37;background:linear-gradient(135deg,#fffdf6,#f3fbf6)">'
+    + '<label style="display:grid;gap:5px;font-size:12.5px;font-weight:800;color:#0f4c32">📄 Select Sales Bill Preset (A4 / A5 / POS Dropdown)'
+    + '<select name="templateDropdownMirror" onchange="const f=this.form;if(f){const r=f.querySelector(\'input[name=template][value=\\\'\'+this.value+\'\\\']\');if(r){r.checked=true;r.dispatchEvent(new Event(\'change\',{bubbles:true}));}f.querySelectorAll(\'.pdf-choice\').forEach(c=>c.classList.toggle(\'selected\',c.querySelector(\'input[name=template]\')?.value===this.value));}">'
+    + Object.entries(PDF_LAYOUTS).map(([id, item]) => '<option value="' + id + '" ' + (c.template === id ? 'selected' : '') + '>' + esc(item.name) + ' · ' + esc(item.size) + '</option>').join('')
+    + '</select></label></div>';
   const salesCards=Object.entries(PDF_LAYOUTS).map(([id,item])=>
     '<div class="pdf-choice '+(c.template===id?'selected':'')+'">'
-    +'<label><input type="radio" name="template" value="'+id+'" '+(c.template===id?'checked':'')+'>'
-    +'<b>'+item.name+'</b><span class="pdf-mini pdf-mini-'+(id.startsWith('thermal')?'thermal':id.startsWith('compact')?'compact':id)+'"><i></i><i></i><i></i></span>'
+    +'<label><input type="radio" name="template" value="'+id+'" '+(c.template===id?'checked':'')+' onchange="const sel=this.form?.querySelector(\'select[name=templateDropdownMirror]\');if(sel)sel.value=this.value">'
+    +'<b>'+item.name+'</b><span class="pdf-mini pdf-mini-'+(id.startsWith('thermal')?'thermal':(id.includes('a5')||id.startsWith('compact'))?'compact':id.startsWith('south-a4')?'detailed':id)+'"><i></i><i></i><i></i></span>'
     +'<small>'+esc(item.description)+'</small></label>'
     +'<button type="button" onclick="previewPdfTemplate(\''+id+'\',\'bill\')">Preview</button>'
     +'</div>'
@@ -394,6 +414,7 @@ function pdfSettingsPanel(){
     +'</div>'
     +'<form id="pdfSettingsForm" data-mode="'+mode+'" oninput="this.dataset.dirty=1" onsubmit="savePdfSettings(event)">'
     +'<div class="pdf-settings-subhead"><h3>Sales Bill & Invoice Print Format</h3><p class="hint">Choose default layout for customer sales tax bills and invoices.</p></div>'
+    +salesDropdownHtml
     +'<div class="pdf-choices">'+salesCards+'</div>'
     +estimateSection
     +chitSection
@@ -456,6 +477,12 @@ function pdfReadSettingsForm(){
     showBankQR: f.has('showBankQR'),
     showTerms: f.has('showTerms'),
     showExpiry: f.has('showExpiry'),
+    showRateStrip: f.has('showRateStrip'),
+    showPanState: f.has('showPanState'),
+    showHallmark: f.has('showHallmark'),
+    showHsnSummary: f.has('showHsnSummary'),
+    showChitSummary: f.has('showChitSummary'),
+    showAmountWords: f.has('showAmountWords'),
     remotePrintStation: f.has('remotePrintStation'),
     remotePrintFromMobile: f.has('remotePrintFromMobile'),
     thermalPrintMode: f.get('thermalPrintMode')||c.thermalPrintMode||'auto',
@@ -939,6 +966,7 @@ window.glBillDesignerSelectEstPreset = function (presetId) {
   glApplyCustomBillFormatCss();
   document.querySelectorAll('[data-est-preset]').forEach(btn => btn.classList.toggle('is-on', btn.dataset.estPreset === sp.id));
   document.querySelectorAll('[data-bd-group="docType"] [data-doc="bill"]').forEach(btn => btn.classList.remove('is-on'));
+  window.glSyncBillMasterDropdown?.();
   if (typeof window.glBillDesignerRenderPreview === 'function') window.glBillDesignerRenderPreview();
   if (typeof say === 'function') say('✓ Active 80mm Print Preset: ' + sp.name + (sp.isModalView ? ' (Exact Modal View)' : ' (Equal 6-Col Spaces)') + ' — Ready to print!');
 };
@@ -1019,15 +1047,29 @@ window.glEnsurePrintFormatDesignerDraft = function (sampleTagArg = null, forceRe
       bannerX: 0,
       bannerY: 0,
       hideTextHeaderWithBanner: true,
+      customQrDataUrl: '',
+      prePrintedHeader: false,
+      prePrintedTopMm: 38,
       sectionOffsets: {},
       previewZoomMode: 'fit'
     }, curPdf.billDesign || {}, {
-      docType: 'estimate',
-      paperFormat: curPdf.estimateTemplate === 'thermal-estimate-58' ? 'thermal-58' : 'thermal-80',
+      docType: (curPdf.billDesign?.docType === 'bill') ? 'bill' : 'estimate',
+      paperFormat: (curPdf.billDesign?.docType === 'bill' && PDF_LAYOUTS[curPdf.billDesign?.paperFormat || curPdf.template])
+        ? (curPdf.billDesign?.paperFormat || curPdf.template)
+        : (curPdf.estimateTemplate === 'thermal-estimate-58' ? 'thermal-58' : 'thermal-80'),
       estSizePreset: curPdf.estSizePreset || curPdf.billDesign?.estSizePreset || 'plus2',
       shopName: curPdf.shopName || goldleafContext?.shop_name || 'GOLDLEAF JEWELLERY',
       headerText: curPdf.headerText || '',
       footerText: curPdf.estimateBottomMargin || curPdf.footerText || '',
+      shopPan: curPdf.shopPan || curPdf.billDesign?.shopPan || '',
+      shopStateCode: curPdf.shopStateCode || curPdf.billDesign?.shopStateCode || '33 - Tamil Nadu',
+      upiId: curPdf.upiId || curPdf.billDesign?.upiId || '',
+      showRateStrip: curPdf.showRateStrip !== false,
+      showPanState: curPdf.showPanState !== false,
+      showHallmark: curPdf.showHallmark !== false,
+      showHsnSummary: curPdf.showHsnSummary !== false,
+      showChitSummary: curPdf.showChitSummary !== false,
+      showAmountWords: curPdf.showAmountWords !== false,
       showGrossLess: curPdf.showGrossLess !== false,
       showNetWeight: curPdf.showNetWeight !== false,
       showWastage: curPdf.showWastage !== false,
@@ -1615,24 +1657,57 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
   ];
   const billColors = [['#0f4c32', 'Emerald'], ['#92400e', 'Royal Gold'], ['#1e3a8a', 'Navy'], ['#7f1d1d', 'Burgundy'], ['#111111', 'Pure Black']];
   const billFormats = [
+    ['south-a4-heritage', 'A4 Heritage T1'],
+    ['south-a4-ledger', 'A4 Ledger T2'],
+    ['south-a4-boutique', 'A4 Boutique T3'],
+    ['south-a5-royal', 'A5 Royal Full'],
+    ['south-a5-express', 'A5 Express P'],
+    ['south-a5-wide', 'A5 Wide L'],
+    ['south-a5-minimal', 'A5 Pre-Print'],
     ['classic', 'A4 Classic'],
     ['detailed', 'A4 Detailed'],
     ['modern', 'A4 Modern'],
-    ['compact-a5-p', 'A5 Slip'],
-    ['compact-a5-l', 'A5 Wide'],
     ['thermal-80', '80mm POS'],
     ['thermal-58', '58mm Roll']
   ];
   const isEstDoc = (b.docType || 'estimate') === 'estimate';
+  const masterSelVal = isEstDoc
+    ? (b.paperFormat === 'thermal-58' ? 'est:58' : ('est:' + (b.estSizePreset || 'plus2')))
+    : (b.paperFormat || 'south-a4-heritage');
+  const masterDropdownHtml = '<div style="padding:6px 8px;border-radius:8px;border:1.5px solid #d4af37;background:linear-gradient(135deg,#fffdf6,#f2fbf6);margin-bottom:6px">'
+    + '<label style="display:flex;flex-direction:column;gap:4px;font-size:10.3px;font-weight:800;color:#0f4c32"><span>📋 Format &amp; Preset Dropdown (A4 · A5 · POS · Quotation A/B/C/D)</span>'
+    + '<select id="glBdMasterPresetSelect" onchange="glBillDesignerSelectMasterPreset(this.value)" style="min-height:28px;height:28px;border-radius:7px;border:1.5px solid #0f4c32;background:#fff;color:#13251c;font-size:11px;font-weight:750;padding:2px 6px">'
+    + '<optgroup label="A4 · South India Billing Standards (3 Types)">'
+    + ['south-a4-heritage', 'south-a4-ledger', 'south-a4-boutique'].map(id => '<option value="' + id + '" ' + (masterSelVal === id ? 'selected' : '') + '>' + esc(PDF_LAYOUTS[id].name) + '</option>').join('')
+    + '</optgroup>'
+    + '<optgroup label="A5 · Half-Sheet &amp; Full-Page Presets (4 Types)">'
+    + ['south-a5-royal', 'south-a5-express', 'south-a5-wide', 'south-a5-minimal'].map(id => '<option value="' + id + '" ' + (masterSelVal === id ? 'selected' : '') + '>' + esc(PDF_LAYOUTS[id].name) + '</option>').join('')
+    + '</optgroup>'
+    + '<optgroup label="Standard A4 / A5 &amp; POS Sales Rolls">'
+    + ['classic', 'detailed', 'modern', 'compact-a5-p', 'compact-a5-l', 'thermal-80', 'thermal-58'].map(id => '<option value="' + id + '" ' + (masterSelVal === id ? 'selected' : '') + '>' + esc(PDF_LAYOUTS[id].name) + '</option>').join('')
+    + '</optgroup>'
+    + '<optgroup label="POS Quotation 80mm / 58mm (Options A · B · C · D)">'
+    + ['standard', 'plus1', 'plus2', 'modalView'].map(pid => {
+        const sp = window.GL_EST80_SIZE_PRESETS?.[pid] || { name: pid };
+        return '<option value="est:' + pid + '" ' + (masterSelVal === 'est:' + pid ? 'selected' : '') + '>🧾 ' + esc(sp.name) + ' · 80mm POS</option>';
+      }).join('')
+    + '<option value="est:58" ' + (masterSelVal === 'est:58' ? 'selected' : '') + '>🧾 Quotation Option A · 58mm Mini Roll</option>'
+    + '</optgroup>'
+    + (savedBillPresets.length
+        ? '<optgroup label="Custom Saved Shop Presets">' + savedBillPresets.map(p => '<option value="custom:' + esc(p.name) + '">⭐ ' + esc(p.name) + '</option>').join('') + '</optgroup>'
+        : '')
+    + '</select></label></div>';
   const hasLogo = !!b.logoDataUrl;
   const hasBanner = !!b.headerBannerDataUrl;
+  const hasCustomQr = !!b.customQrDataUrl;
   const bdSampleRef = window._glBdSampleRef || null;
   const hasBdRef = !!(bdSampleRef && bdSampleRef.dataUrl);
   const bdRefMode = bdSampleRef?.mode || 'side';
   const bdRefOpacity = Math.max(15, Math.min(85, Number(bdSampleRef?.opacity) || 40));
   const billBodyHtml = '<div class="gl-td-grid is-bill-grid">'
     + '<div class="gl-bd-left-controls">'
-    + '<div class="gl-td-card"><h4>1. Document Type &amp; Paper Size</h4>'
+    + '<div class="gl-td-card"><h4>1. Document Type, Preset Dropdown &amp; Paper Size</h4>'
+    + masterDropdownHtml
     + '<div class="gl-td-pills" data-bd-group="docType" style="margin-bottom:5px">'
     + '<button type="button" data-doc="estimate" data-est-preset="standard" class="gl-td-pill ' + (isEstDoc && (b.estSizePreset || 'plus2') === 'standard' ? 'is-on' : '') + '" onclick="glBillDesignerSelectEstPreset(\'standard\')">🧾 Quotation Option A</button>'
     + '<button type="button" data-doc="estimate" data-est-preset="plus1" class="gl-td-pill ' + (isEstDoc && (b.estSizePreset || 'plus2') === 'plus1' ? 'is-on' : '') + '" onclick="glBillDesignerSelectEstPreset(\'plus1\')">🧾 Quotation Option B (+1)</button>'
@@ -1695,11 +1770,12 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '</div>'
     + '</div>'
 
-    // CARD 1B: BRAND LOGO UPLOAD + DRAG, FULL HEADER ARTWORK UPLOAD + DRAG & SAMPLE BILL PHOTO AUTO-MATCH!
+    // CARD 1B: BRAND LOGO UPLOAD + DRAG, FULL HEADER ARTWORK UPLOAD + DRAG, CUSTOM QR & SAMPLE BILL PHOTO AUTO-MATCH!
     + '<div class="gl-td-card" style="border-color:#d4af37;background:linear-gradient(135deg,#fffdf6,#faf7ef)">'
-    + '<h4>2. Logo, Header or Match Existing Bill Photo</h4>'
+    + '<h4>2. Logo, Header, UPI QR or Match Existing Bill Photo</h4>'
     + '<input type="file" id="glBdLogoFile" accept="image/*" hidden onchange="glBillDesignerUploadImage(this,\'logo\')">'
     + '<input type="file" id="glBdBannerFile" accept="image/*" hidden onchange="glBillDesignerUploadImage(this,\'banner\')">'
+    + '<input type="file" id="glBdQrFile" accept="image/*" hidden onchange="glBillDesignerUploadImage(this,\'qr\')">'
     + '<input type="file" id="glBdSampleBillFile" accept="image/*" hidden onchange="glBillDesignerMatchFromPhoto(this)">'
     + '<div style="padding:5px 6px;border-radius:7px;border:1px solid #e2dac8;background:#fff;margin-bottom:5px">'
     + '<div class="gl-td-inline-bar" style="margin-bottom:4px">'
@@ -1735,6 +1811,17 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
           + '<label class="gl-td-chk" style="margin-top:4px"><input type="checkbox" ' + (b.hideTextHeaderWithBanner !== false ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'hideTextHeaderWithBanner\',this.checked)"><span>Use Full Header Banner Only (hide text Shop Name &amp; Address)</span></label>'
         : '<div style="font-size:9.6px;color:#64748b">Have a pre-designed total header image? Upload it here to fill the entire bill top!</div>')
     + '</div>'
+    + '<div style="padding:5px 6px;border-radius:7px;border:1px solid #e2dac8;background:#fff;margin-bottom:5px">'
+    + '<div class="gl-td-inline-bar" style="margin-bottom:3px">'
+    + '<b style="font-size:10.3px;color:#0f4c32">📲 Option D · UPI QR Image / Pre-Printed Paper</b>'
+    + '<div class="gl-td-pills">'
+    + '<button type="button" class="gl-td-mini-brand" onclick="document.getElementById(\'glBdQrFile\')?.click()">📤 ' + (hasCustomQr ? 'Change QR' : 'Upload QR Img') + '</button>'
+    + (hasCustomQr ? '<button type="button" class="gl-td-mini-danger" onclick="glBillDesignerClearImage(\'qr\')">✕</button>' : '')
+    + '</div></div>'
+    + '<div class="gl-td-row" style="margin-bottom:0">'
+    + '<label class="gl-td-f"><span>UPI ID (Auto QR if no img)</span><input type="text" placeholder="shop@okaxis" value="' + esc(b.upiId || '') + '" oninput="glBillDesignerUpdate(\'upiId\',this.value)"></label>'
+    + '<label class="gl-td-f"><span>Pre-Print Top Gap (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glBillDesignerNudgeScale(\'prePrintedTopMm\',-2,10,75)">−</button><input id="glBdPreGapNum" type="number" min="10" max="75" step="2" value="' + esc(b.prePrintedTopMm ?? 38) + '" oninput="glBillDesignerUpdate(\'prePrintedTopMm\',this.value)"><button type="button" onclick="glBillDesignerNudgeScale(\'prePrintedTopMm\',2,10,75)">+</button></div></label>'
+    + '</div></div>'
     + '<div style="padding:5px 6px;border-radius:7px;border:1.5px solid #0f4c32;background:linear-gradient(135deg,#f1fbf6,#ffffff)">'
     + '<div class="gl-td-inline-bar" style="margin-bottom:4px">'
     + '<b style="font-size:10.3px;color:#0f4c32">📸 Option C · Match Existing Bill Photo</b>'
@@ -1757,21 +1844,30 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '</div>'
     + '</div>'
 
-    + '<div class="gl-td-card"><h4>3. Bill Columns, Header Text &amp; Footer</h4>'
+    + '<div class="gl-td-card"><h4>3. Bill Columns, South India Sections &amp; Header Fields</h4>'
     + '<div class="gl-td-chk-grid">'
     + [
-        ['showGrossLess', 'Gross / Less Wt'], ['showNetWeight', 'Net Weight'], ['showWastage', 'Wastage (VA)'],
-        ['showWastageAmount', 'Wastage Amt'], ['showVa', 'Value Added (VA)'], ['showMaking', 'Making Charge'],
-        ['showRate', 'Metal Rate /g'], ['showHuid', 'HUID Code'], ['showModel', 'Model / Design'],
-        ['showStones', 'Stone Details'], ['showOtherCharges', 'Other Charges'], ['showExchange', 'Old Exchange'],
-        ['showBankQR', 'Bank & UPI QR'], ['showEstCustomerName', 'Customer Name'], ['showEstCustomerPhone', 'Customer Phone'],
-        ['showTerms', 'Footer Terms']
-      ].map(([k, lbl]) => '<label class="gl-td-chk"><input type="checkbox" ' + ((k === 'showModel' ? !!b[k] : b[k] !== false) ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'' + k + '\',this.checked)"><span>' + lbl + '</span></label>').join('')
+        ['showRateStrip', 'Board Rate Strip'], ['showPanState', 'PAN & State Code'], ['showHallmark', 'Hallmark Fee HMK'],
+        ['showHsnSummary', 'HSN Tax Summary'], ['showChitSummary', 'Chit Deduction Box'], ['showAmountWords', 'Amount in Words'],
+        ['prePrintedHeader', 'Pre-Printed Header'], ['showGrossLess', 'Gross / Less Wt'], ['showNetWeight', 'Net Weight'],
+        ['showWastage', 'Wastage (VA)'], ['showWastageAmount', 'Wastage Amt'], ['showVa', 'Value Added (VA)'],
+        ['showMaking', 'Making Charge'], ['showRate', 'Metal Rate /g'], ['showHuid', 'HUID Code'],
+        ['showModel', 'Model / Design'], ['showStones', 'Stone Details'], ['showOtherCharges', 'Other Charges'],
+        ['showExchange', 'Old Exchange'], ['showBankQR', 'Bank & UPI QR'], ['showEstCustomerName', 'Customer Name'],
+        ['showEstCustomerPhone', 'Customer Phone'], ['showTerms', 'Footer Terms']
+      ].map(([k, lbl]) => {
+        const isChk = (k === 'showModel' || k === 'prePrintedHeader') ? !!b[k] : b[k] !== false;
+        return '<label class="gl-td-chk"><input type="checkbox" ' + (isChk ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'' + k + '\',this.checked)"><span>' + lbl + '</span></label>';
+      }).join('')
     + '</div>'
     + '<label class="gl-td-chk" style="margin-top:6px;background:rgba(15,76,50,.06);border-color:#0f4c32;padding:4px 7px"><input type="checkbox" id="glBdRespectProdFlags" ' + (b.respectProductPrintFlags !== false ? 'checked' : '') + ' onchange="glBillDesignerUpdate(\'respectProductPrintFlags\',this.checked)"><span style="font-size:10.3px;font-weight:750">🔒 Respect Product Advanced Print-Hide Flags (Per-Item Wt / MC / Wastage / Other / VA / Rate)</span></label>'
-    + '<div class="gl-td-row" style="margin-top:6px;margin-bottom:0">'
+    + '<div class="gl-td-row" style="margin-top:6px;margin-bottom:4px">'
     + '<label class="gl-td-f"><span>Shop Name</span><input type="text" value="' + esc(b.shopName || '') + '" oninput="glBillDesignerUpdate(\'shopName\',this.value)"></label>'
     + '<label class="gl-td-f"><span>Header Tagline</span><input type="text" placeholder="e.g. 916 BIS Hallmarked" value="' + esc(b.headerText || '') + '" oninput="glBillDesignerUpdate(\'headerText\',this.value)"></label>'
+    + '</div>'
+    + '<div class="gl-td-row" style="margin-bottom:0">'
+    + '<label class="gl-td-f"><span>Shop PAN</span><input type="text" maxlength="10" placeholder="ABCDE1234F" value="' + esc(b.shopPan || '') + '" oninput="glBillDesignerUpdate(\'shopPan\',this.value.toUpperCase())"></label>'
+    + '<label class="gl-td-f"><span>State &amp; Code</span><input type="text" placeholder="33 - Tamil Nadu" value="' + esc(b.shopStateCode || '33 - Tamil Nadu') + '" oninput="glBillDesignerUpdate(\'shopStateCode\',this.value)"></label>'
     + '</div>'
     + '<label class="gl-td-f" style="margin-top:5px"><span>Footer Terms / Declaration</span><input type="text" value="' + esc(b.footerText || '') + '" oninput="glBillDesignerUpdate(\'footerText\',this.value)"></label>'
     + '</div>'
@@ -4097,6 +4193,66 @@ window.glTagDesignerTestOne = async function () {
 };
 
 // TAB 2 (A4 / A5 / 80mm / 58mm Bill & Quotation Format Designer) Handlers
+window.glSyncBillMasterDropdown = function () {
+  const sel = document.getElementById('glBdMasterPresetSelect');
+  const b = window._glBillDesignerDraft || {};
+  if (!sel) return;
+  const isEstDoc = (b.docType || 'estimate') === 'estimate';
+  const val = isEstDoc
+    ? (b.paperFormat === 'thermal-58' ? 'est:58' : ('est:' + (b.estSizePreset || 'plus2')))
+    : (b.paperFormat || 'south-a4-heritage');
+  if ([...sel.options].some(o => o.value === val)) sel.value = val;
+};
+window.glBillDesignerSelectMasterPreset = function (val) {
+  const s = String(val || '').trim();
+  if (!s) return;
+  if (s.startsWith('est:')) {
+    const sub = s.slice(4);
+    const b = window._glBillDesignerDraft || pdfConfig('retail').billDesign || {};
+    b.docType = 'estimate';
+    if (sub === '58') {
+      b.paperFormat = 'thermal-58';
+      window._glBillDesignerDraft = b;
+      window.glBillDesignerSelectEstPreset('standard');
+    } else {
+      b.paperFormat = 'thermal-80';
+      window._glBillDesignerDraft = b;
+      window.glBillDesignerSelectEstPreset(sub || 'plus2');
+    }
+    return;
+  }
+  if (s.startsWith('custom:')) {
+    const presetName = s.slice(7);
+    if (typeof window.glLoadNamedTemplatePreset === 'function') {
+      window.glLoadNamedTemplatePreset(presetName);
+      if (typeof window.glOpenPrintFormatDesigner === 'function') window.glOpenPrintFormatDesigner('bill');
+    }
+    return;
+  }
+  if (!PDF_LAYOUTS[s]) return;
+  const label = PDF_LAYOUTS[s].name || s;
+  const b = window._glBillDesignerDraft || {};
+  if (s === 'south-a5-minimal') {
+    b.prePrintedHeader = true;
+    if (!b.prePrintedTopMm) b.prePrintedTopMm = 38;
+  } else if (/^south-/.test(s)) {
+    b.prePrintedHeader = false;
+  }
+  window._glBillDesignerDraft = b;
+  if (/thermal/i.test(s)) {
+    b.docType = 'bill';
+    b.paperFormat = s;
+    window._glBillDesignerDraft = b;
+    document.querySelectorAll('[data-bd-group="docType"] .gl-td-pill').forEach(el => el.classList.toggle('is-on', el.dataset.doc === 'bill'));
+    document.querySelectorAll('[data-bd-group="paperFormat"] .gl-td-pill').forEach(el => el.classList.toggle('is-on', el.dataset.pf === s));
+    const h4 = document.getElementById('glBdPreviewTitle');
+    if (h4) h4.textContent = 'Live ' + label + ' Preview';
+    window.glSyncBillMasterDropdown?.();
+    window.glBillDesignerRenderPreview();
+    return;
+  }
+  window.glBillDesignerPillPick('paperFormat', s, null, label);
+};
 window.glBillDesignerSetDocType = function (docType, btnEl) {
   const b = window._glBillDesignerDraft || {};
   b.docType = docType === 'bill' ? 'bill' : 'estimate';
@@ -4106,6 +4262,7 @@ window.glBillDesignerSetDocType = function (docType, btnEl) {
   window._glBillDesignerDraft = b;
   document.querySelectorAll('[data-bd-group="docType"] .gl-td-pill').forEach(el => el.classList.toggle('is-on', el.dataset.doc === b.docType));
   document.querySelectorAll('[data-bd-group="paperFormat"] .gl-td-pill').forEach(el => el.classList.toggle('is-on', el.dataset.pf === b.paperFormat));
+  window.glSyncBillMasterDropdown?.();
   const h4 = document.getElementById('glBdPreviewTitle');
   if (h4) h4.textContent = b.docType === 'estimate' ? 'Live Quotation / Estimation (Option A) Preview' : 'Live Sales Bill Preview';
   window.glBillDesignerRenderPreview();
@@ -4114,12 +4271,16 @@ window.glBillDesignerPillPick = function (key, val, btnEl, titleLabel) {
   const b = window._glBillDesignerDraft || {};
   b[key] = val;
   if (key === 'paperFormat') {
+    if (val === 'south-a5-minimal') {
+      b.prePrintedHeader = true;
+      if (!b.prePrintedTopMm) b.prePrintedTopMm = 38;
+    } else if (/^south-/.test(val)) {
+      b.prePrintedHeader = false;
+    }
     if (!/thermal/i.test(val) && b.docType === 'estimate') {
-      // Option A Quotation is locked to 80mm/58mm Thermal; selecting A4/A5 switches preview to Sales Bill
       b.docType = 'bill';
       document.querySelectorAll('[data-bd-group="docType"] .gl-td-pill').forEach(el => el.classList.toggle('is-on', el.dataset.doc === 'bill'));
     } else if (/thermal/i.test(val)) {
-      // Selecting 80mm POS / 58mm Roll in POS Bill Designer ALWAYS shows the Locked Option A 80mm/58mm layout!
       b.docType = 'estimate';
       document.querySelectorAll('[data-bd-group="docType"] .gl-td-pill').forEach(el => el.classList.toggle('is-on', el.dataset.doc === 'estimate'));
     }
@@ -4130,6 +4291,7 @@ window.glBillDesignerPillPick = function (key, val, btnEl, titleLabel) {
   } else if (key === 'paperFormat') {
     document.querySelectorAll('[data-bd-group="paperFormat"] .gl-td-pill').forEach(el => el.classList.toggle('is-on', el.dataset.pf === val));
   }
+  window.glSyncBillMasterDropdown?.();
   if (key === 'paperFormat' && titleLabel) {
     const h4 = document.getElementById('glBdPreviewTitle');
     if (h4) h4.textContent = (b.docType === 'estimate' || /thermal/i.test(val)) ? ('🔒 Locked Option A (' + titleLabel + ') Preview') : ('Live ' + titleLabel + ' Preview');
@@ -4152,10 +4314,11 @@ window.glBillDesignerPickColor = function (hex, btnEl) {
 };
 window.glBillDesignerUpdate = function (key, val) {
   const b = window._glBillDesignerDraft || {};
-  if (['fontScale', 'totalScale', 'pageMarginMm', 'printDarkness', 'logoWidthPx', 'headerBannerHeightPx', 'headerBannerWidthPct'].includes(key)) b[key] = Number(val) || 0;
+  if (['fontScale', 'totalScale', 'pageMarginMm', 'printDarkness', 'logoWidthPx', 'headerBannerHeightPx', 'headerBannerWidthPct', 'prePrintedTopMm'].includes(key)) b[key] = Number(val) || 0;
   else if (typeof val === 'boolean') b[key] = val;
   else b[key] = String(val || '');
   if (key === 'printDarkness') b.printDarkness = Math.max(1, Math.min(15, Math.round(Number(b.printDarkness) || 10)));
+  if (key === 'prePrintedTopMm') b.prePrintedTopMm = Math.max(10, Math.min(75, Math.round(Number(b.prePrintedTopMm) || 38)));
   if (key === 'logoWidthPx') b.logoWidthPx = Math.max(28, Math.min(280, Math.round(Number(b.logoWidthPx) || 84)));
   if (key === 'headerBannerHeightPx') b.headerBannerHeightPx = Math.max(36, Math.min(280, Math.round(Number(b.headerBannerHeightPx) || 115)));
   if (key === 'headerBannerWidthPct') b.headerBannerWidthPct = Math.max(40, Math.min(100, Math.round(Number(b.headerBannerWidthPct) || 100)));
@@ -4163,6 +4326,7 @@ window.glBillDesignerUpdate = function (key, val) {
   const fIn = document.getElementById('glBdFontNum'); if (fIn && document.activeElement !== fIn) fIn.value = b.fontScale || 100;
   const tIn = document.getElementById('glBdTotNum'); if (tIn && document.activeElement !== tIn) tIn.value = b.totalScale || 115;
   const mIn = document.getElementById('glBdMargNum'); if (mIn && document.activeElement !== mIn) mIn.value = b.pageMarginMm ?? 6;
+  const pIn = document.getElementById('glBdPreGapNum'); if (pIn && document.activeElement !== pIn) pIn.value = b.prePrintedTopMm ?? 38;
   const dSl = document.getElementById('glBdDarkSlider'); if (dSl && document.activeElement !== dSl) dSl.value = b.printDarkness ?? 10;
   const dLb = document.getElementById('glBdDarkLbl'); if (dLb) dLb.textContent = glDarknessLabel(b.printDarkness ?? 10);
   window.glBillDesignerRenderPreview();
@@ -4215,6 +4379,8 @@ window.glBillDesignerClearImage = function (kind) {
   if (kind === 'logo') {
     b.logoDataUrl = '';
     b.logoFreePos = false;
+  } else if (kind === 'qr') {
+    b.customQrDataUrl = '';
   } else {
     b.headerBannerDataUrl = '';
   }
@@ -4229,7 +4395,7 @@ window.glBillDesignerUploadImage = function (inputEl, kind) {
     const rawUrl = String(reader.result || '');
     const img = new Image();
     img.onload = () => {
-      const maxW = kind === 'banner' ? 1200 : 520;
+      const maxW = kind === 'banner' ? 1200 : (kind === 'qr' ? 320 : 520);
       const maxH = kind === 'banner' ? 420 : 320;
       const ratio = Math.min(1, maxW / Math.max(1, img.width), maxH / Math.max(1, img.height));
       const cw = Math.max(1, Math.round(img.width * ratio));
@@ -4245,6 +4411,9 @@ window.glBillDesignerUploadImage = function (inputEl, kind) {
       if (kind === 'logo') {
         b.logoDataUrl = compressed;
         if (!b.logoWidthPx) b.logoWidthPx = 84;
+      } else if (kind === 'qr') {
+        b.customQrDataUrl = compressed;
+        b.showBankQR = true;
       } else {
         b.headerBannerDataUrl = compressed;
         if (!b.headerBannerHeightPx) b.headerBannerHeightPx = 115;
@@ -4255,7 +4424,9 @@ window.glBillDesignerUploadImage = function (inputEl, kind) {
       if (typeof say === 'function') {
         say(kind === 'logo'
           ? '✓ Logo uploaded! Drag it anywhere on the Live Preview and click Save Bill.'
-          : '✓ Full Header Banner uploaded! Adjust height or drag on Live Preview and click Save Bill.');
+          : kind === 'qr'
+            ? '✓ Custom UPI QR image uploaded & active on Sales Bills!'
+            : '✓ Full Header Banner uploaded! Adjust height or drag on Live Preview and click Save Bill.');
       }
       window.glRenderPrintFormatDesignerModal();
     };
@@ -4424,12 +4595,13 @@ window.glBillInspectClickedText = function (ev) {
 };
 window.glBillDesignerNudgeScale = function (key, delta, minV, maxV) {
   const b = window._glBillDesignerDraft || {};
-  const def = key === 'pageMarginMm' ? 6 : (key === 'printDarkness' ? 10 : 100);
+  const def = key === 'pageMarginMm' ? 6 : (key === 'printDarkness' ? 10 : (key === 'prePrintedTopMm' ? 38 : 100));
   b[key] = Math.max(minV, Math.min(maxV, Number(b[key] ?? def) + delta));
   window._glBillDesignerDraft = b;
   const fIn = document.getElementById('glBdFontNum'); if (fIn) fIn.value = b.fontScale || 100;
   const tIn = document.getElementById('glBdTotNum'); if (tIn) tIn.value = b.totalScale || 115;
   const mIn = document.getElementById('glBdMargNum'); if (mIn) mIn.value = b.pageMarginMm ?? 6;
+  const pIn = document.getElementById('glBdPreGapNum'); if (pIn) pIn.value = b.prePrintedTopMm ?? 38;
   const dSl = document.getElementById('glBdDarkSlider'); if (dSl) dSl.value = b.printDarkness ?? 10;
   const dLb = document.getElementById('glBdDarkLbl'); if (dLb) dLb.textContent = glDarknessLabel(b.printDarkness ?? 10);
   window.glBillDesignerRenderPreview();
@@ -4498,6 +4670,257 @@ window.glBillDesignerBuildOptionASampleModel = function (b) {
       ['NET ESTIMATE PAYABLE', pdfMoney(netPay), true]
     ]
   };
+};
+function glMakeUpiQrDataUrl(upiUri, px = 96) {
+  try {
+    if (!upiUri || typeof document === 'undefined' || typeof window.QRCode !== 'function') return '';
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:' + px + 'px;height:' + px + 'px';
+    document.body.appendChild(box);
+    new window.QRCode(box, { text: String(upiUri), width: px, height: px, colorDark: '#000000', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel?.M || 0 });
+    const cnv = box.querySelector('canvas');
+    const url = cnv ? cnv.toDataURL('image/png') : (box.querySelector('img')?.src || '');
+    box.remove();
+    return url;
+  } catch (_) { return ''; }
+}
+window.glBuildSouthIndiaBillHtml = function (model, c, template, previewCtx = null) {
+  const b = previewCtx?.b || c?.billDesign || {};
+  const isP = !!previewCtx;
+  const tpl = String(template || 'south-a4-heritage');
+  const isA5 = tpl.startsWith('south-a5-');
+  const isLand = tpl === 'south-a4-ledger' || tpl === 'south-a5-wide';
+  const isBoutique = tpl === 'south-a4-boutique';
+  const isMinimalPre = tpl === 'south-a5-minimal' || !!b.prePrintedHeader;
+  const isExpress = tpl === 'south-a5-express';
+  const accent = previewCtx?.accent || b.accentColor || (isBoutique ? '#1e3a5f' : '#0f4c32');
+  const tintBg = isBoutique ? '#f8f5ec' : '#f2f7f4';
+  const softRowBg = isBoutique ? '#fcfbf7' : '#f8fbf9';
+  const hdrPt = previewCtx ? previewCtx.hdrPt : (Number(b.headerPt) > 0 ? Number(b.headerPt) : (isA5 ? 12.5 : 15));
+  const metaPt = previewCtx ? previewCtx.metaPt : (Number(b.metaPt) > 0 ? Number(b.metaPt) : (isA5 ? 8.2 : 9.2));
+  const custPt = previewCtx ? previewCtx.custPt : (Number(b.customerPt) > 0 ? Number(b.customerPt) : (isA5 ? 8.3 : 9.5));
+  const thPt = previewCtx ? previewCtx.thPt : (Number(b.tableHeadPt) > 0 ? Number(b.tableHeadPt) : (isA5 ? 7.4 : 8.4));
+  const tdPt = previewCtx ? previewCtx.tdPt : (Number(b.tableBodyPt) > 0 ? Number(b.tableBodyPt) : (isA5 ? 7.6 : 8.6));
+  const totPt = previewCtx ? previewCtx.totPt : (Number(b.totalPt) > 0 ? Number(b.totalPt) : (isA5 ? 10 : 12));
+  const footPt = previewCtx ? previewCtx.footPt : (Number(b.footerPt) > 0 ? Number(b.footerPt) : (isA5 ? 7.4 : 8.2));
+  const tblThPt = (isA5 && !isLand) ? Math.min(thPt, 7.0) : Math.min(thPt, 8.0);
+  const tblTdPt = (isA5 && !isLand) ? Math.min(tdPt, 7.2) : Math.min(tdPt, 8.2);
+  const boxPt = (isA5 && !isLand) ? Math.min(tdPt, 7.4) : Math.min(tdPt, 8.4);
+  const netTotPt = (isA5 && !isLand) ? Math.min(totPt, 9.8) : Math.min(totPt, 11.4);
+  const wrapCss = previewCtx ? previewCtx.cellWrapCss : (b.wrapText === false ? 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' : 'white-space:normal;word-break:break-word;');
+  const secRing = previewCtx ? previewCtx.secRing : (() => '');
+  const offCss = previewCtx ? previewCtx.offCss : (() => '');
+  const secAttr = (sec, titleTxt) => isP ? (' data-bd-drag-sec="' + sec + '" onclick="event.stopPropagation();glBillDesignerSelectSection(\'' + sec + '\')" title="' + esc(titleTxt) + '" ') : '';
+
+  const showRateStrip = (isP ? b.showRateStrip : c.showRateStrip) !== false;
+  const showPanState = (isP ? b.showPanState : c.showPanState) !== false;
+  const showHallmark = (isP ? b.showHallmark : c.showHallmark) !== false;
+  const showHsnSummary = (isP ? b.showHsnSummary : c.showHsnSummary) !== false;
+  const showChitSummary = (isP ? b.showChitSummary : c.showChitSummary) !== false;
+  const showAmountWords = (isP ? b.showAmountWords : c.showAmountWords) !== false;
+  const showGrossLess = (isP ? b.showGrossLess : c.showGrossLess) !== false;
+  const showNet = (isP ? b.showNetWeight : c.showNetWeight) !== false;
+  const showWst = ((isP ? b.showWastage : c.showWastage) !== false) && ((isP ? b.showVa : c.showVa) !== false);
+  const showMc = (isP ? b.showMaking : c.showMaking) !== false;
+  const showRate = (isP ? b.showRate : c.showRate) !== false;
+  const showHuid = (isP ? b.showHuid : c.showHuid) !== false;
+  const showModel = !!(isP ? b.showModel : c.showModel);
+  const showExch = (isP ? b.showExchange : c.showExchange) !== false;
+  const showBankQR = (isP ? b.showBankQR : c.showBankQR) !== false;
+  const showTerms = (isP ? b.showTerms : c.showTerms) !== false;
+  const showSig = b.showSignature !== false;
+  const topMm = Math.max(10, Math.min(75, Number(b.prePrintedTopMm ?? 38) || 38));
+
+  const shopName = c.shopName || b.shopName || 'GOLDLEAF JEWELLERY';
+  const shopAddr = c.address || '124 Raja Street, Town Hall, Coimbatore - 641001';
+  const shopPhone = c.phone || '+91 98401 23456';
+  const shopGstin = c.gstNumber || '33AABCG1234F1Z5';
+  const shopPan = b.shopPan || c.shopPan || 'AABCG1234F';
+  const shopState = b.shopStateCode || c.shopStateCode || '33 - Tamil Nadu';
+  const tagline = b.headerText || c.headerText || 'BIS 916 HALLMARKED JEWELLERY SHOWROOM';
+
+  const g24 = n(typeof db !== 'undefined' && db?.rates?.gold24) || n(model?.goldRate24) || Math.round((n(model?.goldRate) || n(typeof db !== 'undefined' && db?.rates?.gold22) || 7450) * 24 / 22);
+  const g22 = n(typeof db !== 'undefined' && db?.rates?.gold22) || n(model?.goldRate) || 7450;
+  const g18 = n(typeof db !== 'undefined' && db?.rates?.gold18) || Math.round(g24 * 18 / 24);
+  const slv = n(typeof db !== 'undefined' && db?.rates?.silverBoard) || n(typeof db !== 'undefined' && db?.rates?.silver) || n(model?.silverRate) || 98;
+
+  const items = model?.invoiceItems?.length ? model.invoiceItems : (model?.item ? [model.item] : [
+    { product: '916 Temple Haram Set', model: 'Haram-01', hsn: '7113', huid: 'KL89PQ', pieces: 1, grossWeight: 25.450, lessWeight: 1.250, netWeight: 24.200, purity: '22K', rate: g22, wastage: 12.5, makingTotal: 18500, hallmark: 250, stoneAmount: 4500, subtotal: 247510 },
+    { product: 'Gold Studded Ring', model: 'Ring-22K', hsn: '7113', huid: 'TN42AB', pieces: 1, grossWeight: 4.250, lessWeight: 0.150, netWeight: 4.100, purity: '22K', rate: g22, wastage: 10.0, makingTotal: 2400, hallmark: 150, stoneAmount: 1200, subtotal: 39100 }
+  ]);
+  const taxableSum = pdfRound(items.reduce((s, it) => s + n(it.subtotal || it.amount), 0));
+  const cgstAmt = pdfRound(taxableSum * 0.015);
+  const sgstAmt = pdfRound(taxableSum * 0.015);
+  const exList = showExch ? (model?.exchange || []) : [];
+  const exAmt = pdfRound(exList.reduce((s, x) => s + n(x.amount), 0));
+  const chitPaidAmt = showChitSummary ? n(model?.chit?.amount || (isP ? 25000 : 0)) : 0;
+  const grandTotal = Math.max(0, pdfRound(taxableSum + cgstAmt + sgstAmt - exAmt - chitPaidAmt));
+
+  const colBorder = previewCtx ? previewCtx.tdBorder : 'border:1px solid #cbd5e1';
+  const hdrBorder = previewCtx ? previewCtx.thBorder : ('border-top:1.5px solid ' + accent + ';border-bottom:1.5px solid ' + accent + ';border-left:1px solid #cbd5e1;border-right:1px solid #cbd5e1');
+
+  const logoW = Math.max(28, Math.min(240, Number(b.logoWidthPx) || (isA5 ? 54 : 74)));
+  const bannerHtml = previewCtx?.bannerHtml || (b.headerBannerDataUrl
+    ? '<div style="margin-bottom:5px;text-align:' + esc(b.headerAlign || 'center') + '"><img src="' + b.headerBannerDataUrl + '" alt="Header" style="width:' + (Number(b.headerBannerWidthPct) || 100) + '%;max-height:' + (Number(b.headerBannerHeightPx) || (isA5 ? 78 : 115)) + 'px;object-fit:contain;display:inline-block"></div>'
+    : '');
+  const logoHtml = previewCtx?.logoHtml || (b.logoDataUrl
+    ? '<div style="display:inline-block;margin-bottom:4px"><img src="' + b.logoDataUrl + '" alt="Logo" style="width:' + logoW + 'px;height:auto;max-height:110px;object-fit:contain;display:block"></div>'
+    : '');
+  const hideTxtHdr = !!(b.headerBannerDataUrl && b.hideTextHeaderWithBanner !== false);
+
+  const headerZone = isMinimalPre
+    ? '<div style="height:' + topMm + 'mm;box-sizing:border-box;' + (isP ? 'border:1px dashed #cbd5e1;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:9px;background:#fafaf9;' : '') + 'margin-bottom:6px">' + (isP ? ('PRE-PRINTED LETTERHEAD SPACE (' + topMm + ' mm · Hidden on Paper)') : '') + '</div>'
+    : '<div style="position:relative;padding:' + (isA5 ? '6px 8px' : '9px 12px') + ';margin-bottom:' + (isA5 ? '6px' : '8px') + ';background:' + tintBg + ';border:1.5px solid ' + accent + ';border-bottom:3px double ' + accent + ';border-radius:6px;text-align:' + esc(b.headerAlign || 'left') + '">'
+      + bannerHtml
+      + '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">'
+      + '<div style="flex:1;min-width:160px">'
+      + logoHtml
+      + (hideTxtHdr ? '' : (
+          '<div' + secAttr('headerTitle', 'Shop Title') + ' style="' + secRing('headerTitle') + 'font-size:' + hdrPt.toFixed(1) + 'pt;font-weight:' + (b.boldHeaders !== false ? '900' : '700') + ';color:' + accent + ';letter-spacing:.4px">' + esc(shopName) + '</div>'
+          + '<div' + secAttr('headerSub', 'Shop Address & Meta') + ' style="' + secRing('headerSub') + 'font-size:' + metaPt.toFixed(1) + 'pt;color:#334155;line-height:1.32;margin-top:2px">'
+          + '<div>' + esc(shopAddr) + '</div>'
+          + '<div>Ph: ' + esc(shopPhone) + ' · GSTIN: ' + esc(shopGstin) + (showPanState && shopPan ? (' · PAN: ' + esc(shopPan)) : '') + '</div>'
+          + (tagline ? '<div style="font-weight:700;color:' + accent + '">' + esc(tagline) + '</div>' : '')
+          + '</div>'
+        ))
+      + '</div>'
+      + '<div style="text-align:right;flex-shrink:0">'
+      + '<span style="display:inline-block;padding:' + (isA5 ? '3px 8px' : '4px 12px') + ';border:1.5px solid ' + accent + ';background:#ffffff;color:' + accent + ';font-weight:900;font-size:' + (isA5 ? '9px' : '11px') + ';border-radius:4px;letter-spacing:.6px">' + esc(model?.title || 'TAX INVOICE') + '</span>'
+      + '<div style="font-size:' + (isA5 ? '7.5px' : '8.5px') + ';color:#475569;margin-top:3px">Original for Recipient</div>'
+      + '</div></div></div>';
+
+  const rateStripHtml = showRateStrip
+    ? '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:' + (isA5 ? '3px 6px' : '4px 10px') + ';margin-bottom:' + (isA5 ? '5px' : '7px') + ';background:#fdf9ed;border:1px solid #d4af37;border-radius:5px;font-size:' + (isA5 ? '7.5px' : '8.8px') + ';font-weight:700;color:#422c07;text-align:center">'
+      + '<span>24K Gold: ₹' + Math.round(g24).toLocaleString('en-IN') + '/g</span>'
+      + '<span>22K (916): ₹' + Math.round(g22).toLocaleString('en-IN') + '/g</span>'
+      + '<span>18K Gold: ₹' + Math.round(g18).toLocaleString('en-IN') + '/g</span>'
+      + '<span>999 Silver: ₹' + Math.round(slv).toLocaleString('en-IN') + '/g</span>'
+      + '</div>'
+    : '';
+
+  const customerBox = '<div' + secAttr('customer', 'Customer & Bill Meta') + ' style="' + secRing('customer') + 'display:grid;grid-template-columns:1.25fr 1fr;gap:8px;padding:' + (isA5 ? '5px 7px' : '7px 10px') + ';margin-bottom:' + (isA5 ? '6px' : '8px') + ';border:1px solid #cbd5e1;border-radius:5px;background:' + softRowBg + ';font-size:' + custPt.toFixed(1) + 'pt;line-height:1.35;color:#111827">'
+    + '<div>'
+    + (b.showEstCustomerName !== false ? '<div><b>Customer:</b> ' + esc(model?.entityName || 'Smt. Kavitha Sundaram') + '</div>' : '')
+    + (b.showEstCustomerPhone !== false ? '<div>' + esc(model?.entityDetails || '14/2 Gandhi Nagar, Madurai · Ph: 9840123456') + '</div>' : '')
+    + (showPanState ? '<div><b>State:</b> ' + esc(model?.customerState || shopState) + (model?.customerPan ? (' · <b>PAN:</b> ' + esc(model.customerPan)) : '') + '</div>' : '')
+    + '</div>'
+    + '<div style="text-align:right">'
+    + '<div><b>Invoice No:</b> ' + esc(model?.reference || 'INV-2026-1042') + '</div>'
+    + '<div><b>Date:</b> ' + esc(model?.date || new Date().toLocaleDateString('en-IN')) + '</div>'
+    + (showPanState ? '<div><b>Place of Supply:</b> ' + esc(shopState) + '</div>' : '')
+    + '</div></div>';
+
+  const compactTbl = isA5 && !isLand;
+  const cols = compactTbl ? ['Sl', 'Item'] : ['Sl', 'Item / Description'];
+  if (!isExpress) cols.push('HSN');
+  cols.push('Pcs');
+  if (showGrossLess && !isExpress) { cols.push(compactTbl ? 'Grs' : 'Grs g', compactTbl ? 'Less' : 'Less g'); }
+  if (showNet) cols.push(compactTbl ? 'Net' : 'Net g');
+  if (!isExpress) cols.push(compactTbl ? 'Pur' : 'Purity');
+  if (showWst) cols.push('VA%');
+  if (showRate && (!isA5 || isLand || tpl === 'south-a5-royal')) cols.push(compactTbl ? 'Rate' : 'Rate/g');
+  if (showMc) cols.push(compactTbl ? 'MC ₹' : 'Making ₹');
+  if (showHallmark && !isExpress) cols.push('HMK');
+  cols.push(compactTbl ? 'Amt ₹' : 'Amount ₹');
+
+  const bodyRows = items.map((it, idx) => {
+    const netW = n(it.netWeight || it.weight);
+    const grsW = n(it.grossWeight || it.weight || netW);
+    const lesW = n(it.lessWeight || 0);
+    const nameDesc = String(it.printName || it.product || 'Jewellery')
+      + (showModel && it.model ? ' (' + it.model + ')' : '')
+      + (showHuid && it.huid ? ' · HUID: ' + it.huid : '');
+    const row = [String(idx + 1), nameDesc];
+    if (!isExpress) row.push(String(it.hsn || '7113'));
+    row.push(String(it.pieces || 1));
+    if (showGrossLess && !isExpress) { row.push(fmt(grsW), fmt(lesW)); }
+    if (showNet) row.push(fmt(netW));
+    if (!isExpress) row.push(it.purity ? (String(it.purity).includes('K') || String(it.purity).includes('%') ? String(it.purity) : it.purity + 'K') : '22K');
+    if (showWst) row.push((n(it.wastage) || 0) + '%');
+    if (showRate && (!isA5 || isLand || tpl === 'south-a5-royal')) row.push(pdfMoney(it.rate || g22));
+    if (showMc) row.push(pdfMoney(it.makingTotal || it.making || 0));
+    if (showHallmark && !isExpress) row.push(pdfMoney(it.hallmark || it.hallmarkTotal || 0));
+    row.push(pdfMoney(it.subtotal || it.amount || 0));
+    return row;
+  });
+
+  const siTdFs = compactTbl ? '6.6px' : (isLand ? '8.2px' : '7.8px');
+  const siThFs = compactTbl ? '6.5px' : (isLand ? '8.0px' : '7.6px');
+  const siPad = compactTbl ? '2px 1.5px' : '2.5px 2px';
+  const siHsnFs = compactTbl ? '6.6px' : '7.6px';
+  const siHsnPad = compactTbl ? '1.5px 2px' : '2px 3px';
+
+  const tableHtml = '<div style="margin-bottom:' + (isA5 ? '6px' : '9px') + ';overflow:hidden;width:100%">'
+    + '<table style="width:100%!important;max-width:100%!important;min-width:0!important;border-collapse:collapse!important;table-layout:auto!important;margin:0!important">'
+    + '<thead' + secAttr('tableHead', 'Table Header') + ' style="' + secRing('tableHead') + 'background:' + tintBg + ';color:' + accent + '">'
+    + '<tr>' + cols.map((h, ci) => '<th class="' + (ci === 1 ? 'is-desc' : '') + '" style="padding:' + siPad + '!important;text-align:' + (ci <= 1 ? 'left' : 'right') + ';font-size:' + siThFs + '!important;line-height:1.15!important;min-width:0!important;font-weight:800;' + (ci === 1 ? 'white-space:normal!important;word-break:break-word!important;' : 'white-space:nowrap!important;') + hdrBorder + ';color:' + accent + '">' + esc(h) + '</th>').join('') + '</tr>'
+    + '</thead>'
+    + '<tbody' + secAttr('tableBody', 'Table Body') + ' style="' + secRing('tableBody') + '">'
+    + bodyRows.map((rw, ri) => '<tr style="background:' + (ri % 2 === 1 ? softRowBg : '#ffffff') + '">' + rw.map((v, vi) => '<td class="' + (vi === 1 ? 'is-desc' : '') + '" style="padding:' + siPad + '!important;text-align:' + (vi <= 1 ? 'left' : 'right') + ';font-size:' + siTdFs + '!important;line-height:1.18!important;min-width:0!important;' + (vi === 1 ? 'white-space:normal!important;word-break:break-word!important;' : 'white-space:nowrap!important;') + colBorder + ';color:#111827">' + esc(v) + '</td>').join('') + '</tr>').join('')
+    + '</tbody></table></div>';
+
+  const hsnHtml = showHsnSummary
+    ? '<div class="gl-si-hsn" style="border:1px solid #cbd5e1;border-radius:5px;padding:' + (isA5 ? '4px 5px' : '6px 8px') + ';background:#ffffff;margin-bottom:5px;font-size:' + (isA5 ? '7px' : '8px') + ';overflow:hidden">'
+      + '<b style="color:' + accent + ';display:block;margin-bottom:3px">HSN GST Tax Summary</b>'
+      + '<table style="width:100%!important;max-width:100%!important;min-width:0!important;border-collapse:collapse!important;font-size:inherit"><thead><tr style="background:' + tintBg + '"><th style="padding:' + siHsnPad + '!important;font-size:' + siHsnFs + '!important;min-width:0!important;border:1px solid #cbd5e1;text-align:left">HSN</th><th style="padding:' + siHsnPad + '!important;font-size:' + siHsnFs + '!important;min-width:0!important;border:1px solid #cbd5e1;text-align:right">Taxable ₹</th><th style="padding:' + siHsnPad + '!important;font-size:' + siHsnFs + '!important;min-width:0!important;border:1px solid #cbd5e1;text-align:right">CGST 1.5%</th><th style="padding:' + siHsnPad + '!important;font-size:' + siHsnFs + '!important;min-width:0!important;border:1px solid #cbd5e1;text-align:right">SGST 1.5%</th></tr></thead>'
+      + '<tbody><tr><td style="padding:' + siHsnPad + '!important;font-size:' + siHsnFs + '!important;min-width:0!important;border:1px solid #cbd5e1">7113</td><td style="padding:' + siHsnPad + '!important;font-size:' + siHsnFs + '!important;min-width:0!important;border:1px solid #cbd5e1;text-align:right">' + pdfMoney(taxableSum) + '</td><td style="padding:' + siHsnPad + '!important;font-size:' + siHsnFs + '!important;min-width:0!important;border:1px solid #cbd5e1;text-align:right">' + pdfMoney(cgstAmt) + '</td><td style="padding:' + siHsnPad + '!important;font-size:' + siHsnFs + '!important;min-width:0!important;border:1px solid #cbd5e1;text-align:right">' + pdfMoney(sgstAmt) + '</td></tr></tbody></table></div>'
+    : '';
+
+  const wordsHtml = showAmountWords
+    ? '<div style="border:1px solid #cbd5e1;border-radius:5px;padding:' + (isA5 ? '4px 6px' : '6px 8px') + ';background:' + softRowBg + ';font-size:' + (isA5 ? '7.5px' : '8.5px') + '"><b>Amount in Words:</b> ' + esc(pdfRupeesWords(model?.netAmount ?? grandTotal)) + '</div>'
+    : '';
+
+  const totalsRowsList = (model?.totals?.length && !isP)
+    ? model.totals
+    : [
+        ['Items Taxable Value', pdfMoney(taxableSum)],
+        ['CGST (1.5%) + SGST (1.5%)', pdfMoney(cgstAmt + sgstAmt)],
+        ...(exAmt > 0 ? [['Old Gold Exchange Credit', '− ' + pdfMoney(exAmt)]] : []),
+        ...(chitPaidAmt > 0 ? [['Chit Passbook Deduction', '− ' + pdfMoney(chitPaidAmt)]] : []),
+        ['NET PAYABLE', pdfMoney(grandTotal), true]
+      ];
+
+  const totalsBoxHtml = '<div' + secAttr('total', 'Totals Box') + ' style="' + secRing('total') + 'border:1.5px solid ' + accent + ';border-radius:5px;padding:' + (isA5 ? '4px 6px' : '6px 9px') + ';background:' + softRowBg + ';min-width:0">'
+    + totalsRowsList.map(([lbl, val, hi]) => hi
+        ? ('<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 6px;margin-top:4px;background:' + tintBg + ';border:1.5px solid ' + accent + ';border-radius:4px"><b style="font-size:' + Math.max(7.6, netTotPt - 2.2).toFixed(1) + 'pt;color:' + accent + ';white-space:nowrap">' + esc(lbl) + '</b><b style="font-size:' + netTotPt.toFixed(1) + 'pt;color:' + accent + ';white-space:nowrap">' + esc(val) + '</b></div>')
+        : ('<div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;padding:2px 0;font-size:' + boxPt.toFixed(1) + 'pt;border-bottom:1px dashed #e2e8f0"><span style="min-width:0">' + esc(lbl) + '</span><b style="white-space:nowrap;flex-shrink:0">' + esc(val) + '</b></div>')
+      ).join('')
+    + '</div>';
+
+  const upiVal = String(c.upiId || b.upiId || '').trim();
+  const upiUri = upiVal ? ('upi://pay?pa=' + upiVal + '&pn=' + encodeURIComponent(shopName) + '&cu=INR') : '';
+  const qrImgUrl = b.customQrDataUrl || (upiUri ? glMakeUpiQrDataUrl(upiUri, isA5 ? 72 : 96) : '');
+  const footerZone = (showTerms || showBankQR || showSig)
+    ? '<div' + secAttr('footer', 'Footer & Signatures') + ' style="' + secRing('footer') + 'border-top:1.5px solid #cbd5e1;padding-top:' + (isA5 ? '5px' : '8px') + ';margin-top:auto;font-size:' + footPt.toFixed(1) + 'pt;color:#334155">'
+      + '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap">'
+      + '<div style="flex:1;min-width:150px">'
+      + (showTerms ? '<div><b>Declaration:</b> ' + esc(b.footerText || c.footerText || 'Certified 916 BIS Hallmarked Gold. Subject to local jurisdiction.') + '</div>' : '')
+      + (showBankQR && (c.bankName || c.accountNo || b.upiId || c.upiId) ? ('<div style="margin-top:3px"><b>Bank:</b> ' + esc([c.bankName || 'Showroom Bank', c.accountNo ? ('A/c ' + c.accountNo) : '', c.ifsc ? ('IFSC ' + c.ifsc) : '', (b.upiId || c.upiId) ? ('UPI: ' + (b.upiId || c.upiId)) : ''].filter(Boolean).join(' · ')) + '</div>') : '')
+      + '</div>'
+      + (showBankQR ? ('<div style="padding:4px 7px;border:1px solid #94a3b8;border-radius:5px;text-align:center;background:#fff;flex-shrink:0">' + (qrImgUrl ? ('<img src="' + qrImgUrl + '" alt="UPI QR" style="width:' + (isA5 ? 46 : 62) + 'px;height:' + (isA5 ? 46 : 62) + 'px;display:block;margin:0 auto 2px;object-fit:contain">') : '<div style="font-size:15px">▣</div>') + '<div style="font-size:' + (isA5 ? '6.8px' : '7.8px') + ';font-weight:800;color:' + accent + '">Scan &amp; Pay UPI</div></div>') : '')
+      + '</div>'
+      + (showSig ? '<div style="display:flex;justify-content:space-between;margin-top:' + (isA5 ? '14px' : '24px') + ';padding-top:4px"><span style="border-top:1px solid #64748b;padding-top:2px;min-width:110px">Customer Signature</span><span style="border-top:1px solid #64748b;padding-top:2px;min-width:130px;text-align:right">For ' + esc(shopName) + ' (Auth. Sign)</span></div>' : '')
+      + '</div>'
+    : '';
+
+  const siStyle = '<style>'
+    + 'html body .gl-si-wrap.gl-si-wrap,html body .gl-si-wrap.gl-si-wrap *{box-sizing:border-box}'
+    + 'html body .gl-si-wrap.gl-si-wrap table,#glBillDesignerPreview .gl-si-wrap table{width:100%!important;max-width:100%!important;min-width:0!important;border-collapse:collapse!important;margin:0!important}'
+    + 'html body .gl-si-wrap.gl-si-wrap table th,html body .gl-si-wrap.gl-si-wrap table td,#glBillDesignerPreview .gl-si-wrap th,#glBillDesignerPreview .gl-si-wrap td{padding:2.5px 2px!important;font-size:7.6px!important;line-height:1.2!important;min-width:0!important;text-transform:none!important;white-space:nowrap!important}'
+    + 'html body .gl-si-wrap.gl-si-wrap table th.is-desc,html body .gl-si-wrap.gl-si-wrap table td.is-desc,#glBillDesignerPreview .gl-si-wrap th.is-desc,#glBillDesignerPreview .gl-si-wrap td.is-desc{white-space:normal!important;word-break:break-word!important;max-width:130px}'
+    + 'html body .gl-si-wrap.is-a5 table th,html body .gl-si-wrap.is-a5 table td,#glBillDesignerPreview .gl-si-wrap.is-a5 th,#glBillDesignerPreview .gl-si-wrap.is-a5 td{padding:2px 1.5px!important;font-size:6.5px!important;line-height:1.15!important}'
+    + 'html body .gl-si-wrap.is-a5 table td.is-desc,#glBillDesignerPreview .gl-si-wrap.is-a5 td.is-desc{max-width:86px}'
+    + 'html body .gl-si-wrap .gl-si-hsn table th,html body .gl-si-wrap .gl-si-hsn table td,#glBillDesignerPreview .gl-si-wrap .gl-si-hsn th,#glBillDesignerPreview .gl-si-wrap .gl-si-hsn td{padding:2px 3px!important;font-size:7.6px!important}'
+    + 'html body .gl-si-wrap.is-a5 .gl-si-hsn table th,html body .gl-si-wrap.is-a5 .gl-si-hsn table td,#glBillDesignerPreview .gl-si-wrap.is-a5 .gl-si-hsn th,#glBillDesignerPreview .gl-si-wrap.is-a5 .gl-si-hsn td{padding:1.5px 2px!important;font-size:6.4px!important}'
+    + '</style>';
+  return siStyle + '<div class="gl-si-wrap' + (isA5 && !isLand ? ' is-a5' : '') + '" style="display:flex;flex-direction:column;height:100%;width:100%;min-width:0;' + offCss('sheet') + '">'
+    + headerZone + rateStripHtml + customerBox + tableHtml
+    + '<div style="display:grid;grid-template-columns:' + (isA5 && !isLand ? '1.02fr 1fr' : '1.12fr 1fr') + ';gap:' + (isA5 ? '6px' : '10px') + ';margin-bottom:' + (isA5 ? '6px' : '10px') + ';align-items:start">'
+    + '<div style="min-width:0">' + hsnHtml + wordsHtml + '</div>'
+    + '<div style="min-width:0">' + totalsBoxHtml + '</div>'
+    + '</div>'
+    + footerZone
+    + '</div>';
 };
 window.glBillDesignerRenderPreview = function () {
   const box = document.getElementById('glBillDesignerPreview');
@@ -4591,10 +5014,11 @@ window.glBillDesignerRenderPreview = function () {
 
   window.glBindBillPreviewDrag(box);
   box.classList.toggle('is-drag-on', window._glBdDragBlocks !== false);
-  const isA5Land = !isEstDoc && b.paperFormat === 'compact-a5-l';
-  const isA4Land = !isEstDoc && b.paperFormat === 'detailed';
-  const sheetW = is58 ? 276 : (isThermal ? 364 : (isA5Land ? 760 : (isA5 ? 559 : (isA4Land ? 1020 : 794))));
-  const minSheetH = isThermal ? 0 : (isA5Land ? 520 : (isA5 ? 740 : (isA4Land ? 700 : 980)));
+  const isSouth = !isEstDoc && /^south-(a4|a5)-/.test(b.paperFormat || '');
+  const isA5Land = !isEstDoc && (b.paperFormat === 'compact-a5-l' || b.paperFormat === 'south-a5-wide');
+  const isA4Land = !isEstDoc && (b.paperFormat === 'detailed' || b.paperFormat === 'south-a4-ledger');
+  const sheetW = is58 ? 276 : (isThermal ? 364 : (isA5Land ? 794 : (isA5 ? 559 : (isA4Land ? 1060 : 794))));
+  const minSheetH = isThermal ? 0 : (isA5Land ? 559 : (isA5 ? 794 : (isA4Land ? 740 : 1040)));
   const availStageW = Math.max(260, (box.clientWidth || 580) - 24);
   const fitScale = (b.previewZoomMode === '100')
     ? 1
@@ -4723,11 +5147,29 @@ window.glBillDesignerRenderPreview = function () {
     ? Number(Math.min(fitScale, Math.max(0.36, ((availStageW * 0.56) - 10) / sheetW)).toFixed(3))
     : fitScale;
 
+  const southInnerHtml = isSouth
+    ? window.glBuildSouthIndiaBillHtml(
+        {
+          kind: 'bill', retail: true, title: 'TAX INVOICE',
+          entityName: 'Smt. Kavitha Sundaram',
+          entityDetails: '14/2 Gandhi Nagar, Madurai · +91 98401 23456',
+          customerState: b.shopStateCode || '33 - Tamil Nadu',
+          reference: 'INV-2026-1042',
+          date: new Date().toLocaleDateString('en-IN'),
+          goldRate: n(typeof db !== 'undefined' && db?.rates?.gold22) || 7450,
+          exchange: b.showExchange !== false ? [{ type: 'Old Gold', product: 'Old Gold 916', grossWeight: 4.000, netWeight: 4.000, testingPurity: 88, rate: 6500, amount: 26000 }] : []
+        },
+        Object.assign({}, curProf, b),
+        b.paperFormat,
+        { isPreview: true, b, hdrPt, metaPt, custPt, thPt, tdPt, totPt, footPt, accent, bdInk, bdStroke, bdWeight, tdBorder, thBorder, cellWrapCss, secRing, offCss, bannerHtml, logoHtml, hideTxtHdr, addrLines }
+      )
+    : '';
+
   const sheetWrapHtml = '<div class="gl-bd-sheet-wrap" style="position:relative;width:' + Math.round(sheetW * effFitScale) + 'px">'
-    + '<div class="gl-bd-sheet" data-scale="' + effFitScale + '" style="position:relative;width:' + sheetW + 'px;' + (minSheetH ? ('min-height:' + minSheetH + 'px;') : '') + 'zoom:' + effFitScale + ';display:flex;flex-direction:column;justify-content:space-between;background:#ffffff;color:' + bdInk + ';-webkit-text-stroke:' + bdStroke + ' ' + bdInk + ';font-weight:' + bdWeight + ';padding:' + padPx + 'px;font-family:' + esc(b.fontFamily || 'Arial, Helvetica, sans-serif') + ';font-size:' + tdPt.toFixed(1) + 'pt;text-align:left;'
+    + '<div class="gl-bd-sheet" data-scale="' + effFitScale + '" style="position:relative;box-sizing:border-box;width:' + sheetW + 'px;' + (minSheetH ? ('min-height:' + minSheetH + 'px;') : '') + 'zoom:' + effFitScale + ';display:flex;flex-direction:column;justify-content:space-between;background:#ffffff;color:' + bdInk + ';-webkit-text-stroke:' + bdStroke + ' ' + bdInk + ';font-weight:' + bdWeight + ';padding:' + padPx + 'px;font-family:' + esc(b.fontFamily || 'Arial, Helvetica, sans-serif') + ';font-size:' + tdPt.toFixed(1) + 'pt;text-align:left;'
     + (b.topLine ? ('border-top:4px solid ' + accent + ';') : '')
     + (b.bottomLine ? ('border-bottom:4px solid ' + accent + ';') : '') + '">'
-    + '<div>'
+    + (isSouth ? southInnerHtml : ('<div>'
     + '<div class="gl-bd-header-zone" style="position:relative;text-align:' + esc(b.headerAlign || 'left') + ';padding:4px 4px 10px;border-bottom:1.5px solid #cbd5e1;margin-bottom:10px;min-height:' + (b.logoDataUrl && b.logoFreePos ? Math.max(70, logoW * 0.75) : 36) + 'px">'
     + bannerHtml
     + logoHtml
@@ -4765,7 +5207,7 @@ window.glBillDesignerRenderPreview = function () {
           + '</div>'
           + (b.showSignature ? '<div style="display:flex;justify-content:space-between;margin-top:26px;padding-top:6px"><span style="border-top:1px solid #64748b;padding-top:3px;min-width:130px">Customer Signature</span><span style="border-top:1px solid #64748b;padding-top:3px;min-width:150px;text-align:right">For ' + esc(b.shopName || 'Showroom') + ' (Auth. Sign)</span></div>' : '')
           + '</div>'
-        : '')
+        : '')))
     + (showOverlay2 ? '<img class="gl-bd-ref-overlay" src="' + bdRef2.dataUrl + '" alt="Sample Bill Trace Overlay" style="position:absolute;inset:0;width:100%;height:100%;object-fit:fill;opacity:' + bdOp2.toFixed(2) + ';pointer-events:none;mix-blend-mode:multiply">' : '')
     + '</div></div>';
 
@@ -5275,6 +5717,15 @@ window.glBillDesignerSaveCloud = function () {
     showExchange: !!b.showExchange,
     showBankQR: !!b.showBankQR,
     showTerms: !!b.showTerms,
+    showRateStrip: b.showRateStrip !== false,
+    showPanState: b.showPanState !== false,
+    showHallmark: b.showHallmark !== false,
+    showHsnSummary: b.showHsnSummary !== false,
+    showChitSummary: b.showChitSummary !== false,
+    showAmountWords: b.showAmountWords !== false,
+    shopPan: String(b.shopPan || cur.shopPan || '').trim().toUpperCase(),
+    shopStateCode: String(b.shopStateCode || cur.shopStateCode || '33 - Tamil Nadu').trim(),
+    upiId: String(b.upiId ?? cur.upiId ?? '').trim(),
     showEstCustomerName: !!b.showEstCustomerName,
     showEstCustomerPhone: !!b.showEstCustomerPhone,
     billDesign: {
@@ -5306,6 +5757,18 @@ window.glBillDesignerSaveCloud = function () {
       bannerX: Number(b.bannerX) || 0,
       bannerY: Number(b.bannerY) || 0,
       hideTextHeaderWithBanner: b.hideTextHeaderWithBanner !== false,
+      customQrDataUrl: String(b.customQrDataUrl || ''),
+      prePrintedHeader: !!b.prePrintedHeader,
+      prePrintedTopMm: Math.max(10, Math.min(75, Number(b.prePrintedTopMm ?? 38) || 38)),
+      showRateStrip: b.showRateStrip !== false,
+      showPanState: b.showPanState !== false,
+      showHallmark: b.showHallmark !== false,
+      showHsnSummary: b.showHsnSummary !== false,
+      showChitSummary: b.showChitSummary !== false,
+      showAmountWords: b.showAmountWords !== false,
+      shopPan: String(b.shopPan || cur.shopPan || '').trim().toUpperCase(),
+      shopStateCode: String(b.shopStateCode || cur.shopStateCode || '33 - Tamil Nadu').trim(),
+      upiId: String(b.upiId ?? cur.upiId ?? '').trim(),
       sectionOffsets: (b.sectionOffsets && typeof b.sectionOffsets === 'object') ? b.sectionOffsets : {},
       previewZoomMode: b.previewZoomMode === '100' ? '100' : 'fit',
       headerPt: Number(b.headerPt) > 0 ? Number(b.headerPt) : undefined,
@@ -6103,8 +6566,9 @@ function pdfHeader(model,c,isThermal=false){
 }
 
 function pdfBankAndQRMarkup(c){
-  if(!c.showBankQR || (!c.accountNo && !c.upiId)) return '';
-  const qrUrl = c.upiId ? 'https://api.qrserver.com/v1/create-qr-code/?size=110x110&margin=4&data=' + encodeURIComponent('upi://pay?pa=' + c.upiId + '&pn=' + encodeURIComponent(c.shopName) + '&cu=INR') : '';
+  const customQr = c?.billDesign?.customQrDataUrl;
+  if(!c.showBankQR || (!c.accountNo && !c.upiId && !customQr)) return '';
+  const qrUrl = customQr || (c.upiId ? glMakeUpiQrDataUrl('upi://pay?pa=' + c.upiId + '&pn=' + encodeURIComponent(c.shopName) + '&cu=INR', 96) : '');
   return '<div class="pdf-bank-section">'
     +'<div class="pdf-bank-details">'
     +'<b>Bank Details for NEFT / RTGS / UPI:</b>'
@@ -6744,6 +7208,17 @@ function pdfDocument(model,c,forcedTemplate=null){
       +'</article>';
   }
 
+  if(/^south-(a4|a5)-/.test(template) && !isOrder && model.kind!=='ledger' && (!model.heads || model.invoiceItems?.length || model.sample)){
+    const padPx = Math.max(8, Math.min(48, Math.round((Number(c.billDesign?.pageMarginMm ?? 6) || 6) * 3.2)));
+    const isA5S = template.startsWith('south-a5-');
+    const isLandS = template === 'south-a4-ledger' || template === 'south-a5-wide';
+    const maxW = isLandS ? (isA5S ? '794px' : '1060px') : (isA5S ? '559px' : '794px');
+    return '<article class="gl-pdf pdf-'+template+' pdf-south-india" style="max-width:'+maxW+';padding:'+padPx+'px">'
+      +sample
+      +window.glBuildSouthIndiaBillHtml(model, c, template, null)
+      +'</article>';
+  }
+
   return '<article class="gl-pdf pdf-'+template+' '+(model.kind==='ledger'?'pdf-ledger':isOrder?'pdf-order':isEstimate?'pdf-estimate':'pdf-bill')+'">'
     +sample
     +pdfHeader(model, c, false)
@@ -6888,9 +7363,9 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
   }
 
   let pageSize = 'A4 portrait';
-  if(template === 'detailed' || template === 'compact-estimate-a5l' || template === 'compact-a5-l'){
-    pageSize = template.startsWith('compact') ? 'A5 landscape' : 'A4 landscape';
-  } else if(template === 'compact-a5-p' || template === 'compact-estimate-a5'){
+  if(template === 'detailed' || template === 'south-a4-ledger' || template === 'compact-estimate-a5l' || template === 'compact-a5-l' || template === 'south-a5-wide'){
+    pageSize = (template.startsWith('compact') || template === 'south-a5-wide') ? 'A5 landscape' : 'A4 landscape';
+  } else if(template === 'compact-a5-p' || template === 'compact-estimate-a5' || template === 'south-a5-royal' || template === 'south-a5-express' || template === 'south-a5-minimal'){
     pageSize = 'A5 portrait';
   } else if(thermalWidth){
     pageSize = thermalWidth + 'mm auto';
@@ -7010,8 +7485,8 @@ function pdfPaperPx(template, isEstimate = false){
   }
   if(template==='thermal-80')return 270;
   if(template==='thermal-58'||template==='thermal-estimate-58')return 210;
-  if(template==='detailed'||template==='compact-estimate-a5l'||template==='compact-a5-l')return template.startsWith('compact')?794:1060;
-  if(template==='compact-a5-p'||template==='compact-estimate-a5')return 559;
+  if(template==='detailed'||template==='south-a4-ledger'||template==='compact-estimate-a5l'||template==='compact-a5-l'||template==='south-a5-wide')return (template.startsWith('compact')||template==='south-a5-wide')?794:1060;
+  if(template==='compact-a5-p'||template==='compact-estimate-a5'||template==='south-a5-royal'||template==='south-a5-express'||template==='south-a5-minimal')return 559;
   return 794;
 }
 
@@ -7593,7 +8068,7 @@ function pdfExportPage(template,canvas){
     const side=Math.max(0,(width-documentWidth)/2);
     return {margin:[1,side,1,side],jsPDF:{unit:'mm',format:[width,Math.ceil(documentWidth*canvas.height/canvas.width)+3],orientation:'portrait'}};
   }
-  const isLandscape=['detailed','compact-estimate-a5l','compact-a5-l'].includes(template);
+  const isLandscape=['detailed','south-a4-ledger','compact-estimate-a5l','compact-a5-l','south-a5-wide'].includes(template);
   return {margin:0,jsPDF:{unit:'mm',format:template.includes('a5')?'a5':'a4',orientation:isLandscape?'landscape':'portrait'}};
 }
 

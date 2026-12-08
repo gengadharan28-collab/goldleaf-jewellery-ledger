@@ -75,11 +75,33 @@
       .gl-ann-item-time{font-size:10.5px;color:var(--muted,#7d827e);margin-top:4px}
       .gl-ann-dismiss{width:26px!important;height:26px!important;min-width:26px!important;min-height:26px!important;padding:0!important;border-radius:7px!important;border:1px solid var(--line,#e2d9c6)!important;background:transparent!important;color:var(--muted,#666)!important;font-size:15px!important;line-height:1!important;display:grid!important;place-items:center!important;cursor:pointer;flex-shrink:0}
       .gl-ann-dismiss:hover{background:#fee2e2!important;border-color:#fca5a5!important;color:#dc2626!important}
-      .gl-web-pop{position:fixed;top:max(10px,env(safe-area-inset-top,10px));left:50%;transform:translateX(-50%);z-index:2147483100;display:inline-flex;align-items:center;gap:7px;max-width:min(420px,calc(100vw - 20px));padding:6px 12px;border-radius:999px;background:#0f3d28;color:#fdf6e3;border:1.5px solid #d4af37;box-shadow:0 8px 24px rgba(10,20,15,.28);font-size:12px;font-weight:750;white-space:nowrap;overflow:hidden;animation:glModalPop .16s cubic-bezier(.22,1,.36,1)}
-      .gl-web-pop>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-      .gl-web-pop.tone-danger{background:#991b1b;border-color:#fca5a5;color:#fff}
-      .gl-web-pop.tone-warn{background:#92400e;border-color:#fcd34d;color:#fff}
-      .gl-web-pop button{border:0;background:rgba(255,255,255,.16);color:inherit;width:20px;height:20px;min-width:20px;min-height:20px;padding:0;border-radius:999px;cursor:pointer;font-size:13px;line-height:1;display:grid;place-items:center;flex-shrink:0}
+      .gl-web-pop{position:fixed;top:max(10px,env(safe-area-inset-top,10px));left:50%;transform:translateX(-50%);z-index:2147483100;display:inline-flex;align-items:center;gap:9px;width:auto;min-width:min(240px,calc(100vw - 24px));max-width:min(410px,calc(100vw - 24px));padding:8px 11px 9px;border-radius:14px;background:#fffdf6;color:#14281e;border:1px solid rgba(212,175,55,0.78);border-left:4px solid #0f4c32;box-shadow:0 14px 34px rgba(10,20,15,.22),0 2px 6px rgba(212,175,55,.22);font-family:Inter,system-ui,-apple-system,sans-serif;overflow:hidden;animation:glToastIn .16s cubic-bezier(.22,1,.36,1) both;transition:opacity .26s ease,transform .26s cubic-bezier(.4,0,.2,1)}
+      @keyframes glToastIn{from{opacity:0;transform:translate(-50%,-10px) scale(.94)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+      .gl-web-pop.is-leaving{opacity:0;transform:translate(-50%,-6px) scale(.91)}
+      html[data-theme="dark"] .gl-web-pop{background:#14201a;color:#f3efe6;border-color:rgba(212,175,55,0.62);border-left-color:#34d399;box-shadow:0 14px 36px rgba(0,0,0,.52)}
+      .gl-web-pop-badge{width:24px;height:24px;min-width:24px;border-radius:8px;display:grid;place-items:center;font-size:12px;font-weight:800;background:rgba(15,76,50,0.11);color:#0f4c32;border:1px solid rgba(212,175,55,0.45);flex-shrink:0}
+      html[data-theme="dark"] .gl-web-pop-badge{background:rgba(52,211,153,0.14);color:#6ee7b7}
+      .gl-web-pop-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;text-align:left}
+      .gl-web-pop-eyebrow{font-size:9px;font-weight:800;letter-spacing:1.15px;text-transform:uppercase;color:#9a6f1f;line-height:1.1}
+      html[data-theme="dark"] .gl-web-pop-eyebrow{color:#f3cf75}
+      .gl-web-pop-text{font-size:12.2px;font-weight:600;line-height:1.32;letter-spacing:.01em;color:inherit;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+      .gl-web-pop.tone-danger{border-left-color:#dc2626;border-color:rgba(220,38,38,0.45)}
+      .gl-web-pop.tone-danger .gl-web-pop-badge{background:rgba(220,38,38,0.12);color:#dc2626;border-color:rgba(220,38,38,0.3)}
+      .gl-web-pop.tone-danger .gl-web-pop-eyebrow{color:#dc2626}
+      .gl-web-pop.tone-warn{border-left-color:#d97706;border-color:rgba(217,119,6,0.48)}
+      .gl-web-pop.tone-warn .gl-web-pop-badge{background:rgba(217,119,6,0.13);color:#b45309;border-color:rgba(217,119,6,0.32)}
+      .gl-web-pop.tone-warn .gl-web-pop-eyebrow{color:#b45309}
+      .gl-web-pop-bar{position:absolute;left:0;bottom:0;height:2px;width:100%;background:linear-gradient(90deg,#0f4c32,#d4af37);transform-origin:left center;animation:glToastBar 2.1s linear forwards}
+      .gl-web-pop.tone-warn .gl-web-pop-bar{background:linear-gradient(90deg,#d97706,#fbbf24)}
+      .gl-web-pop.tone-danger .gl-web-pop-bar{background:linear-gradient(90deg,#dc2626,#f87171)}
+      @keyframes glToastBar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+      .gl-web-pop button{border:0;background:rgba(15,76,50,0.08);color:inherit;width:22px;height:22px;min-width:22px;min-height:22px;padding:0;border-radius:999px;cursor:pointer;font-size:13px;line-height:1;display:grid;place-items:center;flex-shrink:0;opacity:.75}
+      .gl-web-pop button:hover{opacity:1;background:rgba(15,76,50,0.16)}
+      @media(max-width:520px){.gl-web-pop{top:calc(52px + env(safe-area-inset-top,0px));width:calc(100vw - 20px);max-width:390px;padding:8px 11px 9px;border-radius:13px;box-shadow:0 14px 36px rgba(10,28,20,.26)}.gl-web-pop-text{font-size:12px}}
+      .gl-wa-wrap{display:flex;align-items:center;gap:5px;width:100%}.gl-wa-wrap>input{flex:1;min-width:0}
+      .gl-wa-btn{width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;padding:0!important;margin:0!important;border-radius:8px!important;border:1.3px solid #16a34a!important;background:#f0fdf4!important;color:#15803d!important;display:inline-grid!important;place-items:center!important;flex:0 0 34px!important;cursor:pointer}
+      .gl-wa-btn:hover{background:#dcfce7!important}.gl-wa-btn.is-verified{background:#15803d!important;color:#fff!important;border-color:#15803d!important}
+      .gl-wa-badge{font-size:10px;font-weight:800;color:#15803d;background:#dcfce7;border:1px solid #86efac;border-radius:999px;padding:2px 6px;white-space:nowrap}
       @media(max-width:480px){.gl-u-dialog{padding:18px 16px 16px;border-radius:16px}.gl-u-actions{display:grid;grid-template-columns:1fr 1fr}.gl-u-actions.is-single{grid-template-columns:1fr}.gl-u-btn{width:100%;min-height:44px}.gl-ann-backdrop{padding:52px 8px 10px}.gl-ann-tabs{flex-wrap:wrap!important;overflow-x:visible!important}}
     `;
     document.head.appendChild(st);
@@ -743,15 +765,20 @@
     injectModalStyles();
     document.getElementById('glWebPopToast')?.remove();
     if (window._glWebPopTimer) clearTimeout(window._glWebPopTimer);
+    if (window._glWebPopHideTimer) clearTimeout(window._glWebPopHideTimer);
     const el = document.createElement('div');
     el.id = 'glWebPopToast';
     el.className = 'gl-web-pop tone-' + (cfg.tone || 'ok');
     el.setAttribute('role', 'status');
-    el.innerHTML = '<span style="font-size:13.5px;flex-shrink:0">' + (cfg.icon || '✓') + '</span>'
-      + '<span style="flex:1;min-width:0;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + glEsc(msg) + '</span>'
-      + '<button type="button" aria-label="Close" onclick="this.parentElement.remove()">×</button>';
+    const cleanText = String(msg || '').replace(/^[✓ℹ️⚠️🗑️🛡️🔒⚡\s]+/, '').trim() || String(msg || '');
+    const eyebrow = String(cfg.title || (cfg.tone === 'warn' ? 'Notice' : cfg.tone === 'danger' ? 'Alert' : 'Updated')).toUpperCase();
+    el.innerHTML = '<span class="gl-web-pop-badge">' + (cfg.icon || '✓') + '</span>'
+      + '<div class="gl-web-pop-copy"><span class="gl-web-pop-eyebrow">' + glEsc(eyebrow) + '</span><span class="gl-web-pop-text">' + glEsc(cleanText) + '</span></div>'
+      + '<button type="button" aria-label="Close" onclick="this.parentElement.remove()">×</button>'
+      + '<span class="gl-web-pop-bar"></span>';
     document.body.appendChild(el);
-    window._glWebPopTimer = setTimeout(() => { el.remove(); }, 2400);
+    window._glWebPopHideTimer = setTimeout(() => { el.classList.add('is-leaving'); }, 2050);
+    window._glWebPopTimer = setTimeout(() => { el.remove(); }, 2320);
   };
 
   // Universal say(): Shows immediate feedback RIGHT ON THE WEBSITE (popup toast / alert modal).
@@ -879,10 +906,22 @@
     document.body.appendChild(ov);
   };
 
-  window.glRequireOtp = function (otpKey, actionLabel = 'Protected Action', recordSummary = '') {
-    const cfg = (typeof db !== 'undefined' && Array.isArray(db?.retailDocuments) ? db.retailDocuments : [])
-      .find(d => d && (d.kind === 'retail-app-config' || d.type === 'retail-app-config')) || {};
+  window._glOtpVerifiedCache = window._glOtpVerifiedCache || new Map();
+  window.glRequireOtp = function (otpKey, actionLabel = 'Protected Action', recordSummary = '', opts = {}) {
+    const cfg = typeof window.rgaGetAppConfig === 'function'
+      ? window.rgaGetAppConfig()
+      : ((typeof db !== 'undefined' && Array.isArray(db?.retailDocuments) ? db.retailDocuments : [])
+          .find(d => d && (d.kind === 'retail-app-config' || d.type === 'retail-app-config')) || {});
     if (!cfg.otpMasterEnabled || !cfg[otpKey]) return Promise.resolve(true);
+
+    const cacheKey = opts?.cacheKey ? (otpKey + ':' + opts.cacheKey) : '';
+    if (cacheKey && opts?.consumeCache) {
+      const exp = window._glOtpVerifiedCache.get(cacheKey);
+      if (exp && exp > Date.now()) {
+        window._glOtpVerifiedCache.delete(cacheKey);
+        return Promise.resolve(true);
+      }
+    }
 
     injectModalStyles();
     if (!Array.isArray(db.retailDocuments)) db.retailDocuments = [];
@@ -909,6 +948,8 @@
     window._glLocalOtpPendingIds.add(req.id);
     db.retailDocuments.unshift(req);
     if (typeof save === 'function') save();
+    if (typeof window.glSyncBellBadge === 'function') window.glSyncBellBadge();
+    if (typeof window.glPlayBubbleSound === 'function') window.glPlayBubbleSound('urgent');
 
     return new Promise(resolve => {
       document.getElementById('glStaffOtpWaitModal')?.remove();
@@ -939,7 +980,7 @@
         const latest = (db.retailDocuments || []).find(d => d && d.id === req.id);
         if (latest?.status === 'Approved') finish(true);
         else if (latest?.status === 'Denied') { finish(false); window.glModalSay('Action denied by Shop Admin (' + req.requestNo + ').'); }
-      }, 1500);
+      }, 500);
 
       const finish = (ok) => {
         if (finished) return;
@@ -948,6 +989,9 @@
         window._glLocalOtpPendingIds.delete(req.id);
         document.removeEventListener('keydown', onKey);
         ov.remove();
+        if (ok && cacheKey && opts?.markCache) {
+          window._glOtpVerifiedCache.set(cacheKey, Date.now() + 20 * 60000);
+        }
         resolve(!!ok);
       };
       const onKey = (ev) => {
@@ -997,4 +1041,158 @@
       } catch (_) {}
     }, 2500);
   }
+
+  // Shared 4-digit Customer WhatsApp Mobile Verification (Shop Name + 4-digit code, zero "OTP" wording)
+  window._glWaVerifyMap = window._glWaVerifyMap || {};
+  function glResolveWaScope(scopeKey, inputSelector) {
+    const inp = typeof inputSelector === 'string' ? document.querySelector(inputSelector) : inputSelector;
+    return { inp, key: String(scopeKey || 'default') };
+  }
+  window.glWaSvg = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.8 14.07c-.24.68-1.41 1.3-1.95 1.38-.51.08-1.16.11-1.87-.12-.43-.14-.99-.32-1.7-.63-2.99-1.29-4.94-4.32-5.09-4.52-.15-.2-1.22-1.62-1.22-3.09 0-1.47.77-2.19 1.04-2.49.27-.3.59-.38.79-.38.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.82 2.02.9 2.17.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.17-.31.38-.45.51-.15.15-.3.31-.13.6.17.3.76 1.26 1.64 2.04 1.13 1.01 2.08 1.32 2.38 1.47.3.15.47.12.64-.07.18-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.02.97.3.15.49.22.56.34.07.12.07.7-.17 1.38z"/></svg>';
+
+  window.glRenderWaBadgeState = function (scopeKey, digits, verified) {
+    const btn = document.getElementById('glWaBtn_' + scopeKey);
+    const badge = document.getElementById('glWaBadge_' + scopeKey);
+    if (btn) {
+      btn.classList.toggle('is-verified', !!verified);
+      btn.title = verified ? ('WhatsApp verified (' + digits + ')') : 'Send 4-digit WhatsApp verification code';
+    }
+    if (badge) {
+      badge.hidden = !verified;
+      badge.textContent = verified ? '✓ Verified' : '';
+    }
+  };
+
+  window.glOnWaPhoneEdit = function (scopeKey, inputEl) {
+    if (!inputEl) return;
+    const clean = String(inputEl.value || '').replace(/\D+/g, '').slice(0, 10);
+    if (inputEl.value !== clean) inputEl.value = clean;
+    const st = window._glWaVerifyMap[scopeKey];
+    const verified = !!(st && st.verified && st.phone === clean && clean.length === 10);
+    window.glRenderWaBadgeState(scopeKey, clean, verified);
+  };
+
+  window.glSeedCustomerWaVerified = function (scopeKey, phone, verified) {
+    const clean = String(phone || '').replace(/\D+/g, '').slice(0, 10);
+    if (verified && clean.length === 10) {
+      window._glWaVerifyMap[scopeKey] = { code: '', phone: clean, verified: true, verifiedAt: new Date().toISOString() };
+    }
+    setTimeout(() => window.glRenderWaBadgeState(scopeKey, clean, !!(verified && clean.length === 10)), 0);
+  };
+
+  window.glReadCustomerWaVerified = function (scopeKey, phone) {
+    const clean = String(phone || '').replace(/\D+/g, '').slice(0, 10);
+    const st = window._glWaVerifyMap[scopeKey];
+    if (st && st.verified && st.phone === clean && clean.length === 10) {
+      return { whatsappVerified: true, whatsappVerifiedPhone: clean, whatsappVerifiedAt: st.verifiedAt || new Date().toISOString() };
+    }
+    return null;
+  };
+
+  window.glWaInlineBtnHtml = function (scopeKey, inputSelector, phoneInitial, verifiedInitial) {
+    injectModalStyles();
+    const k = String(scopeKey || 'default').replace(/[^a-zA-Z0-9_-]/g, '');
+    const clean = String(phoneInitial || '').replace(/\D+/g, '').slice(0, 10);
+    const ver = !!(verifiedInitial && clean.length === 10);
+    if (ver) window.glSeedCustomerWaVerified(k, clean, true);
+    return '<button type="button" id="glWaBtn_' + k + '" class="gl-wa-btn' + (ver ? ' is-verified' : '') + '" title="' + (ver ? ('WhatsApp verified (' + clean + ')') : 'Send 4-digit WhatsApp verification code') + '" aria-label="Verify WhatsApp Number" onclick="window.glTriggerCustomerWaVerify&&glTriggerCustomerWaVerify(\'' + k + '\',\'' + glEsc(inputSelector) + '\')">' + window.glWaSvg + '</button><span id="glWaBadge_' + k + '" class="gl-wa-badge"' + (ver ? '' : ' hidden') + '>' + (ver ? '✓ Verified' : '') + '</span>';
+  };
+  window.glTriggerCustomerWaVerify = async function (scopeKey, inputSelector) {
+    const { inp, key } = glResolveWaScope(scopeKey, inputSelector);
+    const digits = String(inp?.value || '').replace(/\D+/g, '').slice(0, 10);
+    if (digits.length !== 10) {
+      window.glModalSay?.('Enter an exact 10-digit mobile number first before verifying via WhatsApp.') || alert('Enter a 10-digit mobile number first.');
+      inp?.focus?.();
+      return false;
+    }
+    const cfg = typeof window.rgaGetAppConfig === 'function' ? (window.rgaGetAppConfig() || {}) : {};
+    const shopName = String((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || (typeof db !== 'undefined' && db?.shopName) || 'Goldleaf Jewellery').trim();
+    const code = String(Math.floor(1000 + Math.random() * 9000));
+    window._glWaVerifyMap[key] = { code, phone: digits, verified: false, sentAt: new Date().toISOString(), autoSent: false };
+
+    const msg = `Greetings from ${shopName}! Your customer verification code is: *${code}*. Please share this 4-digit verification number with our showroom desk.`;
+    let autoSent = false;
+    let dispatchMode = 'WhatsApp Web / App Chat Pre-filled';
+
+    // Optional Official WhatsApp Business Cloud API / Authorized Sender Webhook
+    if (cfg.waSenderUrl && /^https?:\/\//i.test(String(cfg.waSenderUrl))) {
+      try {
+        const res = await fetch(String(cfg.waSenderUrl).trim(), {
+          method: 'POST',
+          headers: Object.assign({ 'Content-Type': 'application/json' }, cfg.waCloudToken ? { 'Authorization': 'Bearer ' + cfg.waCloudToken } : {}),
+          body: JSON.stringify({ to: '91' + digits, phone: digits, code, shopName, message: msg })
+        });
+        if (res.ok) {
+          autoSent = true;
+          dispatchMode = 'Sent directly via configured WhatsApp Sender API';
+        }
+      } catch (_) {}
+    } else if (cfg.waCloudPhoneId && cfg.waCloudToken) {
+      try {
+        const res = await fetch('https://graph.facebook.com/v20.0/' + encodeURIComponent(String(cfg.waCloudPhoneId).trim()) + '/messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + String(cfg.waCloudToken).trim() },
+          body: JSON.stringify({ messaging_product: 'whatsapp', to: '91' + digits, type: 'text', text: { body: msg } })
+        });
+        if (res.ok) {
+          autoSent = true;
+          dispatchMode = 'Sent automatically via Meta WhatsApp Cloud API';
+        }
+      } catch (_) {}
+    }
+
+    if (!autoSent) {
+      const isMobileUa = /Android|iPhone|iPad|Mobile|GoldleafAPK/i.test(navigator.userAgent || '');
+      const waUrl = (isMobileUa ? 'https://wa.me/91' : 'https://web.whatsapp.com/send?phone=91') + digits + (isMobileUa ? '?text=' : '&text=') + encodeURIComponent(msg);
+      try { window.open(waUrl, '_blank', 'noopener'); } catch (_) {}
+    }
+    window._glWaVerifyMap[key].autoSent = autoSent;
+
+    injectModalStyles();
+    document.getElementById('glWaVerifyCodeModal')?.remove();
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    const ov = document.createElement('div');
+    ov.id = 'glWaVerifyCodeModal';
+    ov.className = 'gl-u-backdrop';
+    ov.setAttribute('role', 'dialog');
+    ov.setAttribute('aria-modal', 'true');
+    ov.innerHTML = '<form id="glWaVerifyForm" style="background:' + (isDark ? '#18221d' : '#fff') + ';color:' + (isDark ? '#f3efe6' : '#13251c') + ';padding:20px 18px;border-radius:16px;border:2px solid #16a34a;width:min(365px,100%);box-shadow:0 22px 54px rgba(0,0,0,.45)">'
+      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">'
+      + '<div style="display:flex;align-items:center;gap:8px"><span style="width:32px;height:32px;border-radius:9px;background:#dcfce7;color:#15803d;display:grid;place-items:center">' + window.glWaSvg + '</span><div><div style="font-size:14px;font-weight:800">Verify WhatsApp · +91 ' + glEsc(digits) + '</div><div style="font-size:11px;color:#15803d;font-weight:650">' + glEsc(shopName) + '</div></div></div>'
+      + '<button type="button" onclick="document.getElementById(\'glWaVerifyCodeModal\')?.remove()" style="border:0;background:transparent;font-size:18px;cursor:pointer;color:inherit;padding:4px 8px">×</button>'
+      + '</div>'
+      + '<div style="font-size:11.5px;padding:7px 9px;border-radius:8px;background:' + (autoSent ? '#f0fdf4' : '#fffbeb') + ';color:' + (autoSent ? '#166534' : '#92400e') + ';border:1px solid ' + (autoSent ? '#86efac' : '#fde68a') + ';margin-bottom:10px">'
+      + (autoSent ? '✅ <b>' + glEsc(dispatchMode) + '.</b> Ask customer for the 4-digit code sent from your business number.' : '📲 <b>WhatsApp chat opened with +91 ' + glEsc(digits) + '.</b> Press Send in WhatsApp Web/App, then enter the 4-digit code customer gives you:')
+      + '</div>'
+      + '<label style="display:block;font-size:11.5px;font-weight:750;margin-bottom:4px">Enter Customer 4-Digit Verification Code *</label>'
+      + '<input id="glWaCodeInput" name="code" type="tel" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required placeholder="••••" autocomplete="off" oninput="this.value=this.value.replace(/\\D+/g,\'\').slice(0,4)" style="width:100%;box-sizing:border-box;text-align:center;font-size:24px;font-weight:800;letter-spacing:10px;padding:10px;border:2px solid #16a34a;border-radius:10px;background:' + (isDark ? '#111915' : '#f8fff9') + ';color:inherit;margin-bottom:6px">'
+      + '<div id="glWaVerifyErr" style="color:#dc2626;font-size:11.5px;font-weight:650;min-height:16px;margin-bottom:8px"></div>'
+      + '<div style="display:flex;gap:8px">'
+      + '<button type="submit" style="flex:1;min-height:40px;border-radius:10px;background:#15803d;color:#fff;font-weight:800;border:0;cursor:pointer">✓ Verify Number</button>'
+      + '<button type="button" onclick="glTriggerCustomerWaVerify(\'' + glEsc(key) + '\',\'' + glEsc(typeof inputSelector === 'string' ? inputSelector : '') + '\')" style="min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line,#cbd5e1);background:transparent;color:inherit;font-weight:650;cursor:pointer">Resend</button>'
+      + '</div>'
+      + '</form>';
+    document.body.appendChild(ov);
+    const f = ov.querySelector('#glWaVerifyForm');
+    const codeInp = ov.querySelector('#glWaCodeInput');
+    const errEl = ov.querySelector('#glWaVerifyErr');
+    setTimeout(() => codeInp?.focus(), 40);
+    f.onsubmit = function (ev) {
+      ev.preventDefault();
+      const entered = String(codeInp.value || '').replace(/\D+/g, '').trim();
+      const st = window._glWaVerifyMap[key];
+      if (!st || entered !== st.code) {
+        errEl.textContent = 'Incorrect 4-digit code. Please ask the customer again.';
+        codeInp.value = '';
+        codeInp.focus();
+        return;
+      }
+      st.verified = true;
+      st.verifiedAt = new Date().toISOString();
+      window.glRenderWaBadgeState(key, digits, true);
+      ov.remove();
+      window.glShowWebPopup?.('Customer WhatsApp (' + digits + ') verified cleanly.', { tone: 'ok', icon: '✓', title: 'Verified' });
+    };
+    return true;
+  };
 })();
