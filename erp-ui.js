@@ -337,6 +337,7 @@ window.erpApplyModuleEntitlementsBase=function(){
     const allow=window.glShopHasFeature(match[1]);
     btn.hidden=!allow;
     if(allow){btn.dataset.glEntOk='1';btn.style.removeProperty('display');}else{delete btn.dataset.glEntOk;btn.style.setProperty('display','none','important');}
+    const sib=btn.nextElementSibling;if(sib&&sib.tagName==='DIV'&&sib.id!=='moreMenu'){sib.hidden=!allow;if(allow)sib.style.removeProperty('display');else sib.style.setProperty('display','none','important');}
   };
   document.querySelectorAll('#nav button:not(.more-button)').forEach(checkBtn);
   document.querySelectorAll('#erpWorkbar .erp-shortcuts > button').forEach(checkBtn);
