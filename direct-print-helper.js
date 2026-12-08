@@ -132,7 +132,7 @@
     return m ? { ip: m[1], port: Number(m[2] || 9100) || 9100 } : null;
   }
   const nativeLanScan = (port) => nativeLanCall('scanSubnetAsync', [Number(port) || 9100], 12000);
-  const nativeLanCheck = (ip, port) => nativeLanCall('checkPortAsync', [ip, Number(port) || 9100], 4000);
+  const nativeLanCheck = (ip, port) => nativeLanCall('checkPortAsync', [ip, Number(port) || 9100], 3000);
   const nativeLanPrintU8 = (ip, port, u8) => nativeLanCall('printRawBase64Async', [ip, Number(port) || 9100, u8ToBase64(u8)], 20000);
   const nativeLanTestSlip = (ip, port, shop) => nativeLanCall('printTestSlipAsync', [ip, Number(port) || 9100, shop || 'Goldleaf ERP'], 12000);
   async function nativeLanStatus(printerName, channelHint) {
@@ -151,6 +151,57 @@
     });
   }
 
+  function savedLanCandidates() {
+    const out = new Map();
+    const add = (name, port, ch) => {
+      const t = extractLanIpPort(name, port);
+      if (!t || out.has(t.ip + ':' + t.port)) return;
+      out.set(t.ip + ':' + t.port, { name: String(name || ('LAN PRINTER (' + t.ip + ')')), ip: t.ip, port: t.port, channel: ch || '' });
+    };
+    try {
+      const cfg = typeof pdfConfig === 'function' ? pdfConfig('retail') : {};
+      const pref = getDevicePrinterPref() || {};
+      Object.values(pref.sizeRoutes || {}).concat(Object.values(cfg.printerSizeRoutes || {})).forEach(r => r && add(r.printerName, r.port, r.channel));
+      Object.keys(cfg.printerRoutes || {}).forEach(n => add(n, (cfg.printerRoutes[n] || {}).port, ''));
+      add(cfg.thermalPrinterName, '', ''); add(cfg.a4PrinterName, '', ''); add(pref.printerName, pref.port, pref.channel);
+    } catch (_) {}
+    return [...out.values()];
+  }
+  async function nativeLanDiscover(scanLan) {
+    const found = new Map();
+    const put = (ip, port, name, online) => {
+      const k = ip + ':' + port;
+      const prev = found.get(k);
+      if (prev && prev.online && !online) return;
+      found.set(k, { name: name || ('LAN PRINTER (' + ip + (port !== 9100 ? ':' + port : '') + ')'), ip, lanIp: ip, lanPort: port, port: k, connectionType: 'LAN / Ethernet', online: !!online, isLan: true, jobCount: 0 });
+    };
+    // 1. Probe printers you already saved / connected by IP (fast, reliable)
+    await Promise.all(savedLanCandidates().map(async c => {
+      const r = await nativeLanCheck(c.ip, c.port);
+      put(c.ip, c.port, c.name, !!(r && r.ok && r.online));
+    }));
+    if (!scanLan) return [...found.values()];
+    // 2. Fast native subnet sweep
+    const sc = await nativeLanScan(9100);
+    (Array.isArray(sc && sc.printers) ? sc.printers : []).forEach(p => { const t = extractLanIpPort(p.name || p.port || p.ip, p.port); if (t) put(t.ip, t.port, [...found.values()].find(x => x.ip === t.ip)?.name || p.name, true); });
+    // 3. If nothing is online yet (slow Wi-Fi), slower patient sweep with longer timeouts
+    if (![...found.values()].some(p => p.online)) {
+      const subs = (sc && Array.isArray(sc.subnets)) ? sc.subnets.slice(0, 2) : [];
+      for (const pfx of subs) {
+        const hosts = Array.from({ length: 254 }, (_, i) => pfx + '.' + (i + 1));
+        let idx = 0;
+        const worker = async () => {
+          while (idx < hosts.length) {
+            const ip = hosts[idx++];
+            const r = await nativeLanCheck(ip, 9100);
+            if (r && r.ok && r.online) put(ip, 9100, '', true);
+          }
+        };
+        await Promise.all(Array.from({ length: 24 }, worker));
+      }
+    }
+    return [...found.values()];
+  }
   async function helperPrinterStatus(printerName, fresh = false, channelHint = '') {
     const r = await helperPrinterStatusHttp(printerName, fresh, channelHint);
     lastHelperHttpUp = !!(r && r.helperUp && !r.native);
@@ -208,8 +259,8 @@
   async function listLocalPrinters(fresh = false, scanLan = true) {
     if (isMobileDevice() || !(await helperReady())) {
       if (hasNativeLan()) {
-        const sc = scanLan ? await nativeLanScan(9100) : { ok: true, printers: [] };
-        return { ok: true, version: 'native-12', lanSupport: true, native: true, details: Array.isArray(sc.printers) ? sc.printers : [], printers: [] };
+        const details = await nativeLanDiscover(scanLan);
+        return { ok: true, version: 'native-12', lanSupport: true, native: true, details, printers: [] };
       }
       if (isMobileDevice()) return null;
     }
