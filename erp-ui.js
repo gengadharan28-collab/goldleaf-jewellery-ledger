@@ -2126,3 +2126,55 @@ render();
   setTimeout(()=>window.glMaybeShowDailyTrialOfferPopup?.(false),3200);
 })();
 
+// ===== Pull-to-refresh (phone / tablet / APK): drag down from top of any page to reload =====
+(function () {
+  if (window.__glPtr || !('ontouchstart' in window) || !/Android|iPhone|iPad|iPod|Mobile|GoldleafAPK/i.test(navigator.userAgent || '')) return;
+  window.__glPtr = true;
+  let startY = 0, pull = 0, active = false, ind = null;
+  const THRESHOLD = 110;
+  const mk = () => {
+    if (ind && ind.isConnected) return ind;
+    ind = document.createElement('div');
+    ind.id = 'glPtrInd';
+    ind.style.cssText = 'position:fixed;top:0;left:50%;transform:translate(-50%,-60px);z-index:2147482900;width:38px;height:38px;border-radius:50%;background:#0f4c32;color:#fdf2d0;border:1.5px solid #d4af37;display:grid;place-items:center;font-size:19px;box-shadow:0 4px 14px rgba(0,0,0,.3);pointer-events:none;opacity:0';
+    ind.textContent = '\u21BB';
+    document.body.appendChild(ind);
+    return ind;
+  };
+  const atTop = (t) => {
+    let el = t;
+    while (el && el !== document.body && el !== document.documentElement) { if (el.scrollTop > 0) return false; el = el.parentElement; }
+    return (window.scrollY || document.documentElement.scrollTop || 0) <= 0;
+  };
+  const blocked = (t) => !!(document.querySelector('.retail-modal-backdrop:not(.hidden),.platform-dialog-backdrop,#glPinLockOverlay,#glScreenLimitModal,#glTrialEndedModal,#pdfDocumentPreview,#glTagDesignerModal')
+    || (t && t.closest && t.closest('input,textarea,select,canvas,#pdfPrintArea,.gl-no-ptr')));
+  document.addEventListener('touchstart', (e) => {
+    active = false; pull = 0;
+    if (e.touches.length !== 1 || blocked(e.target)) return;
+    active = atTop(e.target);
+    startY = e.touches[0].clientY;
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!active) return;
+    pull = e.touches[0].clientY - startY;
+    if (pull <= 8) { if (ind) ind.style.opacity = '0'; return; }
+    const i = mk();
+    const y = Math.min(pull * 0.55, 80) - 50;
+    i.style.opacity = String(Math.min(1, pull / THRESHOLD));
+    i.style.transform = 'translate(-50%,' + y + 'px) rotate(' + Math.round(pull * 2.5) + 'deg)';
+    i.style.background = pull >= THRESHOLD ? '#15803d' : '#0f4c32';
+  }, { passive: true });
+  document.addEventListener('touchend', () => {
+    if (!active) return;
+    const done = pull >= THRESHOLD;
+    active = false;
+    if (!done) { if (ind) { ind.style.opacity = '0'; } return; }
+    if (document.querySelector('form[data-entry-dirty="1"]')) {
+      if (ind) ind.style.opacity = '0';
+      try { window.say && say('Finish or save the entry first, then pull to refresh.'); } catch (_) {}
+      return;
+    }
+    if (ind) { ind.style.transition = 'transform .6s linear'; ind.style.transform = 'translate(-50%,30px) rotate(720deg)'; }
+    setTimeout(() => { try { location.reload(); } catch (_) {} }, 250);
+  }, { passive: true });
+})();

@@ -2882,7 +2882,7 @@ window.glClaimScreenSlot = async function (forceRender = false) {
         return await window.glClaimScreenSlot(true);
       }
     }
-    if (res.data.allowed !== false) { try { localStorage.setItem(glLoginSessionKey(), '1'); } catch (_) {} }
+    if (res.data.allowed !== false) { window.__glSlotHeldAt = Date.now(); try { localStorage.setItem(glLoginSessionKey(), '1'); } catch (_) {} }
     const prevAllowed = window.glScreenState.allowed;
     window.glScreenState = {
       checked: true,
@@ -2927,7 +2927,22 @@ if (!window.__glScreenHeartbeatStarted) {
   window.__glScreenHeartbeatStarted = true;
   setInterval(() => {
     if (session && goldleafContext && !goldleafContext.is_super_admin && !platformIsDemo() && document.visibilityState === 'visible') {
-      window.glClaimScreenSlot(false);
+      (async () => {
+        try {
+          // Kicked by Super Admin: our slot row vanished although we heartbeated < 60s ago -> sign out
+          if (window.__glSlotHeldAt && (Date.now() - window.__glSlotHeldAt) < 60000 && client) {
+            const r = await client.from('goldleaf_active_screens').select('screen_id').eq('screen_id', glGetScreenId()).limit(1);
+            if (!r.error && Array.isArray(r.data) && !r.data.length) {
+              window.__glSlotHeldAt = 0;
+              try { localStorage.removeItem(glLoginSessionKey()); } catch (_) {}
+              try { say('This screen was disconnected by Admin.', { forceModal: true, title: 'Signed out' }); } catch (_) {}
+              setTimeout(() => { try { window.platformSignOut && window.platformSignOut(); } catch (_) {} }, 900);
+              return;
+            }
+          }
+        } catch (_) {}
+        window.glClaimScreenSlot(false);
+      })();
     }
   }, 25000);
   document.addEventListener('visibilitychange', () => {
