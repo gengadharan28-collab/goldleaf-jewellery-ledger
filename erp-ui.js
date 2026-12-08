@@ -2128,7 +2128,7 @@ render();
 
 // ===== Pull-to-refresh (phone / tablet / APK): drag down from top of any page to reload =====
 (function () {
-  if (window.__glPtr || !('ontouchstart' in window) || !/Android|iPhone|iPad|iPod|Mobile|GoldleafAPK/i.test(navigator.userAgent || '')) return;
+  if (window.__glPtr || !(('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0)) return;
   window.__glPtr = true;
   let startY = 0, pull = 0, active = false, ind = null;
   const THRESHOLD = 110;
