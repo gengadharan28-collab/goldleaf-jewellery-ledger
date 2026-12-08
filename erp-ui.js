@@ -336,7 +336,7 @@ window.erpApplyModuleEntitlementsBase=function(){
     }
     const allow=window.glShopHasFeature(match[1]);
     btn.hidden=!allow;
-    if(allow)btn.style.removeProperty('display');else btn.style.setProperty('display','none','important');
+    if(allow){btn.dataset.glEntOk='1';btn.style.removeProperty('display');}else{delete btn.dataset.glEntOk;btn.style.setProperty('display','none','important');}
   };
   document.querySelectorAll('#nav button:not(.more-button)').forEach(checkBtn);
   document.querySelectorAll('#erpWorkbar .erp-shortcuts > button').forEach(checkBtn);
@@ -385,7 +385,7 @@ window.erpApplyBackupNav=function(){
     if(!want){btn?.remove();return;}
     if(btn)return;
     btn=document.createElement('button');
-    btn.type='button';btn.dataset.glBackupNav='1';btn.setAttribute('aria-label','Backup');btn.title='Backup';
+    btn.type='button';btn.dataset.glBackupNav='1';btn.dataset.glEntOk='1';btn.setAttribute('aria-label','Backup');btn.title='Backup';
     btn.innerHTML='<span class="nav-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"></ellipse><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"></path><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"></path></svg></span><span class="erp-nav-label">Backup</span>';
     btn.onclick=(e)=>{try{e&&e.stopPropagation&&e.stopPropagation();document.body.classList.remove('erp-mobile-nav-open');}catch(_){}window.rgaOpenSetting&&window.rgaOpenSetting('Backup','Backup & Restore (Drive / Local)');};
     const more=nav.querySelector(':scope>.more-button');
@@ -414,7 +414,7 @@ window.erpApplyBackupNav=function(){
   }
 };
 window.addEventListener('gl:rendered',()=>{try{if(typeof session!=='undefined'&&session&&typeof window.erpApplyModuleEntitlements==='function')window.erpApplyModuleEntitlements();}catch(_){}try{window.erpApplyEstOnlyIsolation();}catch(_){}});
-(function(){ if(!document.getElementById('glFeatureOffCss')){ const st=document.createElement('style'); st.id='glFeatureOffCss'; st.textContent='#nav [hidden],#moreMenu [hidden],#erpWorkbar [hidden]{display:none!important}body.gl-off-chit .rc-v2c-chit-pick,body.gl-off-chit #rcEstChitBox,body.gl-off-chit #rcChitInfoCard,body.gl-off-chit .rc-est-chit-box,body.gl-off-chit [data-chit-only]{display:none!important}'; document.head.appendChild(st);} })();
+(function(){ if(!document.getElementById('glFeatureOffCss')){ const st=document.createElement('style'); st.id='glFeatureOffCss'; st.textContent='body.gl-ent-lock #nav>button:not([data-gl-ent-ok="1"]),body.gl-ent-lock #moreMenu button:not([data-gl-ent-ok="1"]){display:none!important}#nav [hidden],#moreMenu [hidden],#erpWorkbar [hidden]{display:none!important}body.gl-off-chit .rc-v2c-chit-pick,body.gl-off-chit #rcEstChitBox,body.gl-off-chit #rcChitInfoCard,body.gl-off-chit .rc-est-chit-box,body.gl-off-chit [data-chit-only]{display:none!important}'; document.head.appendChild(st);} })();
 // Re-apply module switches whenever ANY script (re)builds the navigation bar after our render pass
 (function(){
   if(window.__glNavObserver)return;
@@ -430,7 +430,7 @@ window.addEventListener('gl:rendered',()=>{try{if(typeof session!=='undefined'&&
   };
   start();
 })();window.erpApplyModuleEntitlements=function(){
-  window.erpApplyModuleEntitlementsBase();
+  window.erpApplyModuleEntitlementsBase();try{ const retail=typeof workspaceMode!=='undefined'&&workspaceMode==='retail'&&typeof goldleafContext!=='undefined'&&goldleafContext&&!goldleafContext.is_super_admin&&typeof window.glShopHasFeature==='function'; document.body.classList.toggle('gl-ent-lock',!!retail); }catch(_){}
   try{window.erpApplyBackupNav();}catch(_){}
   try{ const retail=typeof workspaceMode!=='undefined'&&workspaceMode==='retail'&&typeof goldleafContext!=='undefined'&&goldleafContext&&!goldleafContext.is_super_admin&&typeof window.glShopHasFeature==='function'; document.body.classList.toggle('gl-off-chit', !!retail&&!window.glShopHasFeature('chit')); }catch(_){}
   try{window.erpApplyEstOnlyIsolation();}catch(_){}
