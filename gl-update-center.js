@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.09';
-  const CURRENT_BUILD = 'goldleaf-shell-v2660';
+  const CURRENT_VERSION = '2.39.10';
+  const CURRENT_BUILD = 'goldleaf-shell-v2661';
   const CURRENT_DATE = '08 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.08-apk9';
 
@@ -59,9 +59,19 @@
 
   const GL_RELEASES = [
     {
-      version: '2.39.09',
+      version: '2.39.10',
       date: '08 Dec 2026',
       tag: 'Current',
+      category: 'PIN Screen Goldleaf Branding',
+      title: 'Goldleaf Crest Logo & Platform Brand Header on Screen Lock PIN Page',
+      notes: [
+        'Replaced the padlock emoji and shop/admin name on the Screen Lock PIN overlay and Set/Change PIN modals with the royal Goldleaf crest logo and GOLDLEAF JEWELLERY ERP brand banner across all platform roles (Super Admin, Shop Admin, Staff & Mobile APK).'
+      ]
+    },
+    {
+      version: '2.39.09',
+      date: '08 Dec 2026',
+      tag: 'Previous',
       category: 'Super Admin UX & Quotation History Colors',
       title: 'Professional Vector Icons & Compact Super Admin Alignment + Color-Coded Collected / Balance Due / Excess & Detailed Quotation Dropdown',
       notes: [

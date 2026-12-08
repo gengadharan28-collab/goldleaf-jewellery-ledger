@@ -2045,7 +2045,7 @@
     }
     if (action === 'pin') {
       window.glOpenModal({
-        id: 'glUserPinModal', icon: '🔑', title: 'Set / Reset PIN · ' + u.name,
+        id: 'glUserPinModal', icon: '<span style="width:100%;height:100%;border-radius:10px;background:radial-gradient(circle at 30% 25%,#1d382c,#0b1611);border:1px solid #d4af37;display:grid;place-items:center">' + rgaPinBrandCrestSvg(24) + '</span>', title: 'GOLDLEAF · Set / Reset PIN · ' + u.name,
         subtitle: 'Enter a 4 to 6 digit quick unlock PIN (leave blank to remove PIN).',
         bodyHtml: '<label style="display:grid;gap:5px;font-size:12.5px;font-weight:650">Unlock PIN<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••" value="' + esc(u.userPin || '') + '" style="text-align:center;font-size:20px;letter-spacing:7px;padding:10px;border:1.5px solid #d4af37;border-radius:10px"></label>',
         confirmText: 'Save PIN',
@@ -2471,24 +2471,33 @@
     }
   };
 
+  function rgaPinBrandCrestSvg(size = 46) {
+    const fallback = '<svg class="gl-pin-crest-svg" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="glPinRoyalGold" x1="15" y1="10" x2="105" y2="110" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FCE79C"/><stop offset="45%" stop-color="#D4AF37"/><stop offset="100%" stop-color="#9A711C"/></linearGradient></defs><circle cx="60" cy="60" r="54" stroke="url(#glPinRoyalGold)" stroke-width="2.2" stroke-dasharray="4 2" opacity="0.55"/><polygon points="60,8 96,23 111,60 96,97 60,112 24,97 9,60 24,23" stroke="url(#glPinRoyalGold)" stroke-width="2.5" fill="none"/><path d="M60 20L78 35L60 66L42 35L60 20Z" fill="url(#glPinRoyalGold)"/><path d="M42 35H78M60 20L51 35L60 66L69 35L60 20Z" stroke="#10231B" stroke-width="1.6"/><path d="M58 72C42 72 26 60 24 42C39 43 52 54 58 72Z" fill="url(#glPinRoyalGold)"/><path d="M62 72C78 72 94 60 96 42C81 43 68 54 62 72Z" fill="url(#glPinRoyalGold)"/><path d="M58 88C43 87 31 79 27 65C40 67 51 75 58 88Z" fill="url(#glPinRoyalGold)" opacity="0.88"/><path d="M62 88C77 87 89 79 93 65C80 67 69 75 62 88Z" fill="url(#glPinRoyalGold)" opacity="0.88"/><path d="M60 66V98" stroke="url(#glPinRoyalGold)" stroke-width="3" stroke-linecap="round"/><circle cx="60" cy="101" r="3" fill="#FCE79C"/></svg>';
+    const raw = (typeof window !== 'undefined' && window.glBrandLogoSvg)
+      ? String(window.glBrandLogoSvg).replace(/glRoyalGold/g, 'glPinRoyalGold').replace(/class="[^"]*"/, 'class="gl-pin-crest-svg"')
+      : fallback;
+    return raw.replace('<svg ', '<svg width="' + size + '" height="' + size + '" style="width:' + size + 'px!important;height:' + size + 'px!important;max-width:' + size + 'px!important;max-height:' + size + 'px!important;display:block;flex-shrink:0" ');
+  }
+
   function rgaShowPinLockOverlay(pin) {
     const expectedPin = String(pin || '').trim();
     if (!expectedPin) return;
     try { localStorage.setItem(rgaPinLockedKey(), '1'); } catch (_) {}
     if (document.getElementById('glPinLockOverlay')) return;
-    const shopTitle = (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || db?.shopName || 'Goldleaf ERP';
+    const isDark = document.documentElement.dataset.theme === 'dark';
     const bioSt = window.rgaBioStatus();
     const dotsPlaceholder = '•'.repeat(Math.max(4, expectedPin.length));
     const ov = document.createElement('div');
     ov.id = 'glPinLockOverlay';
     ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(11,26,19,0.95);backdrop-filter:blur(12px);display:grid;place-items:center;padding:16px';
-    ov.innerHTML = '<form id="glPinUnlockForm" style="background:var(--white,#ffffff);color:var(--ink,#1e2421);padding:26px 22px 20px;border-radius:20px;border:2px solid #d4af37;width:min(350px,100%);text-align:center;box-shadow:0 26px 70px rgba(0,0,0,.58)">'
-      + '<div id="glLockEmblem" title="' + (bioSt.enabled ? 'Touch Fingerprint sensor' : 'Screen Locked') + '" style="width:54px;height:54px;margin:0 auto 14px;border-radius:50%;background:linear-gradient(135deg,#0f3d28,#196846);color:#f4cf72;display:grid;place-items:center;font-size:24px;border:1.5px solid #d4af37;box-shadow:0 8px 22px rgba(15,61,40,.38);cursor:' + (bioSt.enabled ? 'pointer' : 'default') + '">🔒</div>'
-      + '<div style="margin:0 0 18px;padding:11px 14px;border-radius:13px;background:linear-gradient(135deg,#0f3524 0%,#184d35 65%,#1f6144 100%);border:1.5px solid #d4af37;box-shadow:0 8px 20px rgba(15,53,36,.26)">'
-      + '<div style="font-size:17.5px;font-weight:900;letter-spacing:.4px;color:#fdf2d0;text-transform:uppercase;line-height:1.25">' + esc(shopTitle) + '</div>'
+    ov.innerHTML = '<form id="glPinUnlockForm" style="background:' + (isDark ? '#18221d' : 'var(--white,#ffffff)') + ';color:' + (isDark ? '#f3efe6' : 'var(--ink,#1e2421)') + ';padding:26px 22px 20px;border-radius:20px;border:2px solid #d4af37;width:min(350px,100%);text-align:center;box-shadow:0 26px 70px rgba(0,0,0,.58)">'
+      + '<div id="glLockEmblem" title="' + (bioSt.enabled ? 'Touch Fingerprint sensor' : 'Goldleaf Security PIN') + '" style="width:66px;height:66px;margin:0 auto 12px;border-radius:18px;background:radial-gradient(circle at 30% 25%,#1d382c 0%,#0b1611 100%);display:inline-flex;align-items:center;justify-content:center;padding:6px;border:1.5px solid #d4af37;box-shadow:0 10px 24px rgba(15,32,24,.34),inset 0 1px 10px rgba(212,175,55,.18);cursor:' + (bioSt.enabled ? 'pointer' : 'default') + '">' + rgaPinBrandCrestSvg(48) + '</div>'
+      + '<div style="margin:0 0 18px;padding:10px 14px;border-radius:13px;background:linear-gradient(135deg,#0f3524 0%,#184d35 65%,#1f6144 100%);border:1.5px solid #d4af37;box-shadow:0 8px 20px rgba(15,53,36,.24)">'
+      + '<div style="font-family:Georgia,\'Cinzel\',serif;font-size:21px;font-weight:900;letter-spacing:2.4px;color:#fdf2d0;text-transform:uppercase;line-height:1.2">GOLDLEAF</div>'
+      + '<div style="font-size:10px;font-weight:750;letter-spacing:2.2px;color:#f3cf75;text-transform:uppercase;margin-top:3px">JEWELLERY ERP</div>'
       + '</div>'
-      + '<div style="font-size:12px;font-weight:750;color:#0f4c32;margin-bottom:8px;letter-spacing:.3px">Enter ' + expectedPin.length + '-Digit PIN</div>'
-      + '<input name="pin" type="password" inputmode="numeric" maxlength="' + Math.max(6, expectedPin.length) + '" autocomplete="off" required placeholder="' + dotsPlaceholder + '" style="width:100%;box-sizing:border-box;text-align:center;font-size:26px;font-weight:800;letter-spacing:12px;padding:12px 10px;border:2px solid #d4af37;border-radius:12px;background:#fffdf7;color:#14251d;box-shadow:0 0 0 4px rgba(212,175,55,.16);margin-bottom:8px;outline:none">'
+      + '<div style="font-size:12px;font-weight:750;color:' + (isDark ? '#f3cf75' : '#0f4c32') + ';margin-bottom:8px;letter-spacing:.3px">Enter ' + expectedPin.length + '-Digit PIN</div>'
+      + '<input name="pin" type="password" inputmode="numeric" maxlength="' + Math.max(6, expectedPin.length) + '" autocomplete="off" required placeholder="' + dotsPlaceholder + '" style="width:100%;box-sizing:border-box;text-align:center;font-size:26px;font-weight:800;letter-spacing:12px;padding:12px 10px;border:2px solid #d4af37;border-radius:12px;background:' + (isDark ? '#111915' : '#fffdf7') + ';color:' + (isDark ? '#f9f5eb' : '#14251d') + ';box-shadow:0 0 0 4px rgba(212,175,55,.16);margin-bottom:8px;outline:none">'
       + '<div id="glPinLockErr" style="color:#dc2626;font-size:12px;font-weight:650;min-height:18px;margin-bottom:6px"></div>'
       + (bioSt.nativeAndroid && bioSt.enabled ? '<button type="button" id="glAndroidBioBtn" style="margin-bottom:8px;width:100%;min-height:42px;border-radius:11px;font-size:13.5px;font-weight:800;background:linear-gradient(135deg,#0f3d28,#196846);border:1.5px solid #d4af37;color:#fdf2d0;cursor:pointer">👆 Unlock with Fingerprint</button>' : '')
       + '<button type="button" onclick="try{localStorage.removeItem(\'' + rgaPinLockedKey().replace(/'/g, "\\'") + '\');}catch(_){}document.getElementById(\'glPinLockOverlay\')?.remove();window.platformSignOut&&platformSignOut();" style="margin-top:4px;width:100%;min-height:36px;border-radius:9px;font-size:12px;font-weight:650;background:transparent;border:1px solid var(--line,#dfd5c3);color:var(--muted,#64748b);cursor:pointer">↪ Sign Out</button>'
@@ -2576,7 +2585,7 @@
       return;
     }
     window.glOpenModal({
-      id: 'glSetPinModal', icon: '🔒', title: 'Set Screen Lock PIN',
+      id: 'glSetPinModal', icon: '<span style="width:100%;height:100%;border-radius:10px;background:radial-gradient(circle at 30% 25%,#1d382c,#0b1611);border:1px solid #d4af37;display:grid;place-items:center">' + rgaPinBrandCrestSvg(24) + '</span>', title: 'GOLDLEAF · Set Screen Lock PIN',
       subtitle: 'Create a 4 to 6 digit PIN to lock and unlock your Goldleaf screen.',
       bodyHtml: '<label style="display:grid;gap:5px;font-size:12.5px;font-weight:650">Enter New PIN<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required placeholder="••••" style="text-align:center;font-size:22px;letter-spacing:8px;padding:10px;border:1.5px solid #d4af37;border-radius:10px"></label>',
       confirmText: 'Save PIN & Lock Screen',
@@ -2594,7 +2603,7 @@
   window.rgaChangeAppPin = function() {
     const cfg = window.rgaGetAppConfig();
     window.glOpenModal({
-      id: 'glChangePinModal', icon: '🔐', title: cfg.appLockPin ? 'Change Screen Lock PIN' : 'Set Screen Lock PIN',
+      id: 'glChangePinModal', icon: '<span style="width:100%;height:100%;border-radius:10px;background:radial-gradient(circle at 30% 25%,#1d382c,#0b1611);border:1px solid #d4af37;display:grid;place-items:center">' + rgaPinBrandCrestSvg(24) + '</span>', title: cfg.appLockPin ? 'GOLDLEAF · Change Screen Lock PIN' : 'GOLDLEAF · Set Screen Lock PIN',
       subtitle: 'Enter a new 4 to 6 digit numeric PIN for screen locking (or leave blank to clear PIN).',
       bodyHtml: '<label style="display:grid;gap:5px;font-size:12.5px;font-weight:650">New 4–6 Digit PIN<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••" style="text-align:center;font-size:22px;letter-spacing:8px;padding:10px;border:1.5px solid #d4af37;border-radius:10px"></label>',
       confirmText: 'Save PIN',
