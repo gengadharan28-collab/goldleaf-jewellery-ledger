@@ -331,7 +331,7 @@ window.erpApplyModuleEntitlementsBase=function(){
     btn.hidden=!allow;
     btn.style.display=allow?'':'none';
   };
-  document.querySelectorAll('#nav > button:not(.more-button)').forEach(checkBtn);
+  document.querySelectorAll('#nav button:not(.more-button)').forEach(checkBtn);
   document.querySelectorAll('#erpWorkbar .erp-shortcuts > button').forEach(checkBtn);
   document.querySelectorAll('#moreMenu button').forEach(checkBtn);
   document.querySelectorAll('#nav > button[data-rc-sidebar], #nav > button[data-rga-sidebar]').forEach(checkBtn);
@@ -407,7 +407,21 @@ window.erpApplyBackupNav=function(){
 };
 window.addEventListener('gl:rendered',()=>{try{window.erpApplyEstOnlyIsolation();}catch(_){}});
 (function(){ if(!document.getElementById('glFeatureOffCss')){ const st=document.createElement('style'); st.id='glFeatureOffCss'; st.textContent='body.gl-off-chit .rc-v2c-chit-pick,body.gl-off-chit #rcEstChitBox,body.gl-off-chit #rcChitInfoCard,body.gl-off-chit .rc-est-chit-box,body.gl-off-chit [data-chit-only]{display:none!important}'; document.head.appendChild(st);} })();
-window.erpApplyModuleEntitlements=function(){
+// Re-apply module switches whenever ANY script (re)builds the navigation bar after our render pass
+(function(){
+  if(window.__glNavObserver)return;
+  window.__glNavObserver=true;
+  let timer=0;
+  const kick=()=>{clearTimeout(timer);timer=setTimeout(()=>{try{if(typeof session!=='undefined'&&session&&typeof window.erpApplyModuleEntitlements==='function')window.erpApplyModuleEntitlements();}catch(_){}},30);};
+  const start=()=>{
+    const nav=document.getElementById('nav');
+    if(!nav){setTimeout(start,500);return;}
+    new MutationObserver(kick).observe(nav,{childList:true,subtree:true});
+    const more=document.getElementById('moreMenu');
+    if(more&&!nav.contains(more))new MutationObserver(kick).observe(more,{childList:true,subtree:true});
+  };
+  start();
+})();window.erpApplyModuleEntitlements=function(){
   window.erpApplyModuleEntitlementsBase();
   try{window.erpApplyBackupNav();}catch(_){}
   try{ const retail=typeof workspaceMode!=='undefined'&&workspaceMode==='retail'&&typeof goldleafContext!=='undefined'&&goldleafContext&&!goldleafContext.is_super_admin&&typeof window.glShopHasFeature==='function'; document.body.classList.toggle('gl-off-chit', !!retail&&!window.glShopHasFeature('chit')); }catch(_){}
