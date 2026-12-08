@@ -908,6 +908,7 @@ window.platformSetupSecurityRealtime = function() {
 };
 
 function platformAuditView() {
+  try { window.platformCheckTrialEnds(); } catch (_) {}
   const pol = platformGetSecurityPolicy();
   const secMeta = platformGetPlatformSecurityMeta();
   const highAlertOn = !!secMeta.highAlert;
@@ -1055,7 +1056,28 @@ function platformAccessFields(shop = {}) {
   const estOnlyBar = `<div class="gl-sa-estonly-bar" style="grid-column:1/-1;margin:2px 0 8px;padding:9px 12px;border:1.5px dashed #0f4c32;border-radius:10px;background:rgba(15,76,50,.05);display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:12.5px">Retail workspace mode:</b><button type="button" class="${estOnlyNow ? 'primary' : ''} gl-sa-mini-btn" onclick="platformBulkModules(this,'estonly')">🧾 Estimation / Quotation Only</button><button type="button" class="gl-sa-mini-btn" onclick="platformBulkModules(this,'defaults')">Full Retail ERP</button><small class="muted">${estOnlyNow ? 'Currently: Estimation / Quotation Only — shop sees only this module.' : 'One click: Retail ON + only Estimation / Quotation. Navigation shows just Estimation.'}</small></div>`;
   return `<div class="platform-checks">${toggle('retail','Retail',!!shop.retail_enabled,'Customer workspace')}${toggle('wholesale','Wholesale',!!shop.wholesale_enabled,'Party workspace')}${toggle('shared_rates','Live shared rate',shop.shared_rates_enabled!==false,'Auto-update from Super Admin')}${appUpdatesToggle}${screenProtToggle}${lockSalesDelToggle}${trialWatermarkToggle}${toggle('mod_multi_branch','Multi-Branch Access',mbOn,'Off by default · Show Branch Switcher & HO Overview','onchange="platformToggleMultiBranchCard(this)"')}${themeStudioToggle}${formatDesignerToggle}${whatsappToggle}${loanToggle}${customerApp}</div>${estOnlyBar}${mbConfigBox}${granularHtml}`;
 }
+window.platformCheckTrialEnds = function() {
+  try {
+    if (!goldleafContext?.is_super_admin || !Array.isArray(goldleafAdminShops)) return;
+    let seen = {}; try { seen = JSON.parse(localStorage.getItem('gl_trial_end_logged') || '{}') || {}; } catch (_) {}
+    let changed = false;
+    goldleafAdminShops.forEach(s => {
+      const isTrial = /trial|demo/i.test(String(s.plan || '')) || String(s.subscription_status || '') === 'trial';
+      if (!isTrial) return;
+      let st = null; try { st = platformShopExpiryState(s); } catch (_) {}
+      if (!st || !st.isExpired) return;
+      const key = s.id + '|' + String(s.expires_at || '');
+      if (seen[key]) return;
+      seen[key] = Date.now(); changed = true;
+      platformLogAudit('Trial Ended', s.shop_name || s.id, 'Trial expired ' + platformDateTime(s.expires_at) + ' · Owner: ' + (s.email || '—'));
+      try { say('Trial ended: ' + (s.shop_name || 'a shop') + ' (' + (s.email || '') + ')'); } catch (_) {}
+      try { window.glNotifyDevice?.('Trial ended', (s.shop_name || 'Shop') + ' — free trial has expired.', 'gl-trial-end-' + s.id, 'Audit & security', true); } catch (_) {}
+    });
+    if (changed) localStorage.setItem('gl_trial_end_logged', JSON.stringify(seen));
+  } catch (_) {}
+};
 function platformDashboard() {
+  try { window.platformCheckTrialEnds(); } catch (_) {}
   const shops = goldleafAdminShops, paid = shops.filter(s => s.payment_count > 0), active = shops.filter(s => ['active','trial'].includes(s.subscription_status) && Date.parse(s.expires_at) > Date.now());
   const awaitingCount = shops.filter(s => !s.retail_enabled && !s.wholesale_enabled).length;
   const expiredCount = shops.filter(s => platformShopExpiryState(s).isExpired).length;
@@ -2143,6 +2165,23 @@ window.render=function(){
     document.body.classList.toggle('gl-sa-active', !!(goldleafContext.is_super_admin && platformPage));
     window.glApplyEffectiveScreenProtectionNow?.();
     if(goldleafContext.is_super_admin){if(!platformPage)platformPage='Dashboard';platformNav(platformPage);let html=platformPage==='Shops & access'?platformShops():platformPage==='Create shop'?platformCreateShop():platformPage==='Users & seats'?platformUsersView():platformPage==='Roles & permissions'?platformRolesView():platformPage==='Payments'?platformPaymentsView():platformPage==='Subscription plans'?platformPlansView():platformPage==='Shared rates'?platformTop('Shared rates','Save rates here to update every shop’s Rate Book.','rates')+rateBookView().replace(/^[\s\S]*?<\/header>/,''):platformPage==='Announcements'?platformAnnouncementsView():platformPage==='Audit & security'?platformAuditView():platformPage==='Platform reports'?platformReportsView():platformDashboard();document.getElementById('app').innerHTML=html+(platformError?'<section class="panel" role="alert">'+esc(platformError)+'</section>':'')+'<footer class="app-version">Goldleaf v'+(window.GOLDLEAF_VERSION||'2.28.0')+'</footer>';return;}
+    if(!(goldleafContext && !goldleafContext.is_super_admin && goldleafContext.has_access===false))document.getElementById('glTrialEndedModal')?.remove();
+    if(!goldleafContext.is_super_admin && goldleafContext.has_access===false){
+      document.getElementById('nav').innerHTML='';
+      document.getElementById('app').innerHTML='';
+      document.getElementById('glScreenLimitModal')?.remove();
+      document.getElementById('glTrialEndedModal')?.remove();
+      const isTrial=/trial|demo/i.test(String(goldleafContext.plan||goldleafContext.subscription_status||''));
+      const teSubj=encodeURIComponent((isTrial?'Trial ended':'Subscription expired')+' — '+(goldleafContext.shop_name||'Shop'));
+      const teBody=encodeURIComponent(`Hello Super Admin,\n\nOur ${isTrial?'free trial':'subscription'} for ${goldleafContext.shop_name||'our shop'} (${session?.user?.email||''}) has ended. Please renew / activate our plan.\n`);
+      const tem=document.createElement('div');
+      tem.id='glTrialEndedModal';
+      tem.setAttribute('role','alertdialog');tem.setAttribute('aria-modal','true');
+      tem.style.cssText='position:fixed;inset:0;z-index:2147483640;background:rgba(11,26,19,.94);display:grid;place-items:center;padding:16px';
+      tem.innerHTML=`<div style="background:var(--white,#fff);color:var(--ink,#13251c);width:min(420px,100%);border-radius:18px;border:2px solid #d4af37;padding:26px 22px 20px;text-align:center;box-shadow:0 26px 70px rgba(0,0,0,.55)"><div style="font-size:38px;line-height:1">${saIcon('clock', 38)}</div><h2 style="margin:10px 0 6px;font-size:19px">Contact Admin</h2><p style="margin:0 0 4px;font-size:13.5px;line-height:1.5">Your ${isTrial?'free trial':'subscription'} has ended.</p><p style="margin:0 0 16px;font-size:12.5px;color:var(--muted,#5c6962)">Please contact your Admin to continue using Goldleaf.</p><a href="mailto:gengadharan28@gmail.com?subject=${teSubj}&body=${teBody}" style="display:block;padding:11px 14px;border-radius:11px;background:#0f3d28;border:1.5px solid #d4af37;color:#fdf2d0;font-weight:800;font-size:14px;text-decoration:none">Contact Admin</a><button type="button" onclick="platformSignOut()" style="margin-top:8px;width:100%;min-height:36px;border-radius:9px;background:transparent;border:1px solid var(--line,#dfd5c3);color:var(--muted,#64748b);font-size:12px;cursor:pointer">Sign out</button></div>`;
+      document.body.appendChild(tem);
+      return;
+    }
     if(!goldleafContext.is_super_admin&&(!goldleafContext.has_access||!goldleafContext.retail_enabled&&!goldleafContext.wholesale_enabled)){const waReqTxt=encodeURIComponent(`Hello Super Admin,\nMy shop "${goldleafContext.shop_name||''}" (${session?.user?.email||''}) is registered. Please enable our requested ERP modules after payment confirmation.`);document.getElementById('nav').innerHTML=`<button data-erp-icon="plans" class="active">${saIcon('plans', 18)}<span>My subscription</span></button><button data-erp-icon="refresh" onclick="platformRefresh(true)">${saIcon('refresh', 18)}<span>Refresh access</span></button><button data-erp-icon="logout" onclick="platformSignOut()">${saIcon('logout', 18)}<span>Sign out</span></button>`;document.getElementById('app').innerHTML=platformTop(goldleafContext.has_access?'Registered · Waiting for Module Activation':'Subscription needs renewal',goldleafContext.shop_name, 'clock')+`<section class="panel"><h2 class="gl-sa-h2">${saIcon('plans', 17)}<span>${esc(goldleafContext.plan)} plan</span></h2><p>Expires ${platformDateTime(goldleafContext.expires_at)} · Status: <b>${esc(goldleafContext.subscription_status||'trial')}</b> · Workspaces: <b>${platformModules(goldleafContext)}</b></p><p>${esc(goldleafContext.plan_description||'')}</p><p>${goldleafContext.has_access?'Your shop account is registered cleanly. Contact Super Admin to confirm your required modules (Retail, Wholesale, Jewel Loan, Multi-Branch, Format Designer) — once Super Admin turns them ON after payment, this screen opens automatically or on tapping Refresh Access!':'Your records remain saved. Ask Super Admin to extend validity / apply renewal (changing Account status without extending the expiry date will still show expired).'}</p><div class="platform-subscription" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="primary gl-sa-btn-ico" onclick="platformRefresh(true)">${saIcon('refresh', 14)}<span>Refresh Access Now</span></button><a class="button gl-sa-btn-ico" style="display:inline-flex;align-items:center;padding:8px 14px;border-radius:8px;border:1px solid #059669;background:#ecfdf5;color:#065f46;font-weight:700;text-decoration:none" href="https://wa.me/?text=${waReqTxt}" target="_blank" rel="noopener">${saIcon('phone', 14)}<span>Send Module Request</span></a><a class="button" href="mailto:gengadharan28@gmail.com?subject=${encodeURIComponent('Module Activation Request — '+(goldleafContext.shop_name||''))}&body=${waReqTxt}">Email Super Admin</a></div></section>`;return;}
     if(!(window.glScreenState && window.glScreenState.checked && !window.glScreenState.allowed))document.getElementById('glScreenLimitModal')?.remove();
     if(!goldleafContext.is_super_admin && window.glScreenState && window.glScreenState.checked && !window.glScreenState.allowed){
