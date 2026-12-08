@@ -307,8 +307,8 @@ window.erpApplyModuleEntitlementsBase=function(){
   const rules=[
     [/(^|\s)sales entry$|^sales$|^sale$/i,'sales_billing'],
     [/^estimation|^quotation/i,'estimation'],
-    [/^purchase|^suppliers$/i,'purchases_suppliers'],
-    [/^products$|^cost structure$/i,'products'],
+    [/^purchase/i,'purchases_suppliers'],[/^suppliers$/i,'suppliers'],
+    [/^products$/i,'products'],[/^cost structure$/i,'cost_structure'],
     [/^stock\s*&\s*tagging$|^tagging$|^lot entry$/i,'stock_tagging'],
     [/^chit$/i,'chit'],
     [/^order tracking$|^crm\s*&\s*orders$|^repairs$/i,'orders_repairs'],
@@ -337,7 +337,7 @@ window.erpApplyModuleEntitlementsBase=function(){
   document.querySelectorAll('#nav > button[data-rc-sidebar], #nav > button[data-rga-sidebar]').forEach(checkBtn);
   // Page guard: if the open page belongs to a module that is OFF, move to the first allowed page
   try{
-    const pageRules={'Dashboard':'dashboard','Register':'customer_register','Rate Book':'rate_book','Update History':'update_history','Settings':'settings_access','Sales Entry':'sales_billing','Estimation / Quotation':'estimation','Purchase':'purchases_suppliers','Suppliers':'purchases_suppliers','Products':'products','Cost Structure':'products','Stock & Tagging':'stock_tagging','Tagging':'stock_tagging','Lot Entry':'stock_tagging','Chit':'chit','Order Tracking':'orders_repairs','CRM':'crm_vouchers','Accounts':'accounts','Parent Group':'accounts','Reports':'reports_gst','Stock Verification':'rfid_verification'};
+    const pageRules={'Dashboard':'dashboard','Register':'customer_register','Rate Book':'rate_book','Update History':'update_history','Settings':'settings_access','Sales Entry':'sales_billing','Estimation / Quotation':'estimation','Purchase':'purchases_suppliers','Suppliers':'suppliers','Products':'products','Cost Structure':'cost_structure','Stock & Tagging':'stock_tagging','Tagging':'stock_tagging','Lot Entry':'stock_tagging','Chit':'chit','Order Tracking':'orders_repairs','CRM':'crm_vouchers','Accounts':'accounts','Parent Group':'accounts','Reports':'reports_gst','Stock Verification':'rfid_verification'};
     const need=pageRules[page];
     if(need&&!window.glShopHasFeature(need)&&!window.__glModGuard){
       window.__glModGuard=true;
@@ -391,8 +391,10 @@ window.erpApplyEstOnlyIsolation=function(){
   }
 };
 window.addEventListener('gl:rendered',()=>{try{window.erpApplyEstOnlyIsolation();}catch(_){}});
+(function(){ if(!document.getElementById('glFeatureOffCss')){ const st=document.createElement('style'); st.id='glFeatureOffCss'; st.textContent='body.gl-off-chit .rc-v2c-chit-pick,body.gl-off-chit #rcEstChitBox,body.gl-off-chit #rcChitInfoCard,body.gl-off-chit .rc-est-chit-box,body.gl-off-chit [data-chit-only]{display:none!important}'; document.head.appendChild(st);} })();
 window.erpApplyModuleEntitlements=function(){
   window.erpApplyModuleEntitlementsBase();
+  try{ const retail=typeof workspaceMode!=='undefined'&&workspaceMode==='retail'&&typeof goldleafContext!=='undefined'&&goldleafContext&&!goldleafContext.is_super_admin&&typeof window.glShopHasFeature==='function'; document.body.classList.toggle('gl-off-chit', !!retail&&!window.glShopHasFeature('chit')); }catch(_){}
   try{window.erpApplyEstOnlyIsolation();}catch(_){}
 };
 window._glHoDashState = window._glHoDashState || {
