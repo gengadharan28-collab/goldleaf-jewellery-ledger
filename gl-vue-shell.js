@@ -248,6 +248,13 @@
   }
 
   function prePaintNormalize() {
+    if (typeof erpIsAdmin === 'function' && erpIsAdmin()) {
+      document.body.classList.remove('rb-active', 'rc-active');
+      document.querySelectorAll('#nav > button:not([data-sa-nav]):not(.more-button)').forEach(b => b.remove());
+      if (typeof erpBuildShell === 'function') {
+        try { erpBuildShell(); } catch (_) {}
+      }
+    }
     if (typeof window.glEnhanceTablesNow === 'function') {
       try { window.glEnhanceTablesNow(); } catch (_) {}
     }

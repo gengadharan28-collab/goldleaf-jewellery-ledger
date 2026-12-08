@@ -1,8 +1,8 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.08';
-  const CURRENT_BUILD = 'goldleaf-shell-v2659';
-  const CURRENT_DATE = '07 Dec 2026';
+  const CURRENT_VERSION = '2.39.09';
+  const CURRENT_BUILD = 'goldleaf-shell-v2660';
+  const CURRENT_DATE = '08 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.08-apk9';
 
   function getInstalledApkCode() {
@@ -59,9 +59,20 @@
 
   const GL_RELEASES = [
     {
+      version: '2.39.09',
+      date: '08 Dec 2026',
+      tag: 'Current',
+      category: 'Super Admin UX & Quotation History Colors',
+      title: 'Professional Vector Icons & Compact Super Admin Alignment + Color-Coded Collected / Balance Due / Excess & Detailed Quotation Dropdown',
+      notes: [
+        'Replaced all Super Admin sidebar, workbar, KPI card, accordion, profile modal, and action glyphs with unified stroke SVG icons, clickable Dashboard KPI drill-downs, quick status filter chips, and uniform compact 35px entry field alignment.',
+        'Added distinct color coding in Quotation History and Estimation summary tiles for Collected (Emerald), Balance Due (Crimson), and Excess (Indigo), plus an itemized Total breakdown inside the + Quotation History dropdown.'
+      ]
+    },
+    {
       version: '2.39.08',
       date: '07 Dec 2026',
-      tag: 'Current',
+      tag: 'Previous',
       category: 'Platform & Security',
       title: 'Platform-Wide Zero Refresh Auto-Update, High Alert + Per-Admin Screen Protection, Per-Shop Update Control, Software Sales Suite & Android APK v9 Breach Push Alerts',
       notes: [

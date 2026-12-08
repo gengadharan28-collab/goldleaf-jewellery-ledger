@@ -2249,7 +2249,7 @@ function rcQuoteForm(){
     +'<div id="rcChitCreditWrap" class="'+(initBill.chitAmount>0||initBill.chitUsedWeight>0||n(initBill.chitTotalBenefit)!==0?'':'hidden')+'"><span class="rc-tk">Chit Less</span><b id="rcChitCredit" class="rc-tv-em">'+(initBill.chitAmount>0?'− '+rateMoney(initBill.chitAmount):'₹ 0.00')+'</b><small id="rcChitSavingsSub" class="rc-tk-sub" style="color:'+(n(initBill.chitTotalBenefit)<0?'#b45309':'#166534')+'">'+rcChitSavingsShortText(initBill)+'</small></div>'
     +'<div><span class="rc-tk">Net Payable</span><b id="rcFinal" class="rc-tv-em">'+rateMoney(quoteFinalVal)+'</b></div>'
     +'<div><span class="rc-tk">Collected</span><b id="rcCollected" class="rc-tv-em">'+rateMoney(q?.collectedAmount||0)+'</b></div>'
-    +'<div><span id="rcBalanceLabel" class="rc-tk">Balance Due</span><b id="rcBalanceDue" class="rc-tv-amber">'+rateMoney(Math.abs(quoteFinalVal - (q?.collectedAmount||0)))+'</b></div>'
+    +'<div id="rcBalanceTileWrap"><span id="rcBalanceLabel" class="rc-tk">'+( (quoteFinalVal - (q?.collectedAmount||0)) < 0 ? 'Excess / Credit' : 'Balance Due' )+'</span><b id="rcBalanceDue" class="'+( (quoteFinalVal - (q?.collectedAmount||0)) < 0 ? 'rc-tv-excess' : ((quoteFinalVal - (q?.collectedAmount||0)) === 0 && quoteFinalVal > 0 ? 'rc-tv-settled' : 'rc-tv-due') )+'">'+rateMoney(Math.abs(quoteFinalVal - (q?.collectedAmount||0)))+'</b></div>'
     +'</div>'
 
     // Excess / Change Return Box (auto-visible when Paid > Net Payable)
@@ -2321,25 +2321,78 @@ window.rcScanTagForQuote = function(){
 
 function rcEstimateHistory(){
   const all = rcDocs('retail-estimate').sort((a,b)=>String(b.when||b.createdAt||'').localeCompare(String(a.when||a.createdAt||'')));
-  const rows=all.map(q=>[
-    '<b>'+esc(q.documentNo)+'</b>',
-    esc(String(q.when||'').replace('T',' ')),
-    esc(accountName(q.customerId,'customer')),
-    (q.items?.length||0)+' pcs',
-    '<b style="color:var(--green,#18392a)">'+rateMoney(q.amount)+'</b>',
-    '<span class="pill">'+esc(q.status||'Draft')+'</span>',
-    '<div class="rc-history-actions gl-icon-act-bar">'
-    +'<button type="button" class="gl-icon-act" data-gl-ico="edit" title="Edit Quotation" aria-label="Edit Quotation" onclick="rcEditEstimate(\''+esc(q.id)+'\')">✏️</button>'
-    +'<button type="button" class="gl-icon-act" data-gl-ico="view" title="View Quotation Slip" aria-label="View Quotation Slip" onclick="rcViewSavedEstimate(\''+esc(q.id)+'\')">👁️</button>'
-    +'<button type="button" class="gl-icon-act" data-gl-ico="print" title="Print / PDF" aria-label="Print or Save PDF" onclick="rcPrintSavedEstimate(\''+esc(q.id)+'\')">🖨️</button>'
-    +'<button type="button" class="gl-icon-act wa" data-gl-ico="wa" title="WhatsApp Customer" aria-label="WhatsApp Customer" onclick="rcShareQuoteWhatsApp(\''+esc(q.id)+'\')">💬</button>'
-    +'<button type="button" class="gl-icon-act qreturn" data-gl-ico="return" title="Return Items from this Quotation" aria-label="Return Items from this Quotation" onclick="rcStartReturnFromQuote(\''+esc(q.id)+'\')">↩</button>'
-    +'<button type="button" class="gl-icon-act convert" data-gl-ico="convert" title="Convert to Sales Bill" aria-label="Convert to Sales Bill" onclick="rcConvert(\''+esc(q.id)+'\')">⚡</button>'
-    +'<button type="button" class="gl-icon-act danger rc-history-delete" data-gl-ico="del" title="Delete Quotation" aria-label="Delete Quotation" onclick="rcDeleteEstimate(\''+esc(q.id)+'\')">🗑️</button>'
-    +'</div>'
-  ]);
-  if(rows.length)rows.push(['<span class="rc-hist-tot-lbl">TOTAL · '+all.length+'</span>','','','<b>'+all.reduce((s,q)=>s+(q.items?.length||0),0)+' pcs</b>','<b class="rc-hist-tot-amt">'+rateMoney(all.reduce((s,q)=>s+n(q.amount),0))+'</b>','','']);
-  return rows.length?'<div class="rb-total-history">'+table(['Quote #','Date','Customer','Items','Amount','Status','Actions'],rows)+'</div>':'<p class="muted">Saved estimations and quotations will appear here.</p>';
+  let totPcs = 0, totNet = 0, totCol = 0, totDue = 0, totExcess = 0;
+  const rows = all.map(q => {
+    const m = rcQuoteModel(q);
+    const meta = m._meta || {};
+    const bill = meta.bill || {};
+    const pcs = (q.items || []).reduce((s, it) => s + Math.max(1, n(it.pieces || 1)), 0);
+    const netAmt = n(bill.amount ?? q.amount);
+    const colAmt = n(bill.collectedAmount ?? q.collectedAmount);
+    const bal = bill.balance !== undefined ? n(bill.balance) : rbRound(netAmt - colAmt);
+    totPcs += pcs;
+    totNet = rbRound(totNet + netAmt);
+    totCol = rbRound(totCol + colAmt);
+    if (bal > 0.009) totDue = rbRound(totDue + bal);
+    else if (bal < -0.009) totExcess = rbRound(totExcess + Math.abs(bal));
+
+    const colMethod = (meta.colRows && meta.colRows.length > 1)
+      ? ('Split (' + meta.colRows.length + ')')
+      : (meta.colRows?.[0]?.method || q.collectedMethod || '');
+    const collectedHtml = colAmt > 0.009
+      ? `<div class="rc-qhist-cell-stack"><span class="badge rc-qhist-badge rc-qhist-col">${rateMoney(colAmt)}</span>${colMethod ? `<small class="rc-qhist-sub">${esc(colMethod)}</small>` : ''}</div>`
+      : '<span class="rc-qhist-zero">₹ 0.00</span>';
+
+    let balHtml = '<span class="rc-qhist-zero">₹ 0.00</span>';
+    if (bal > 0.009) {
+      balHtml = `<span class="badge rc-qhist-badge rc-qhist-due">Due · ${rateMoney(bal)}</span>`;
+    } else if (bal < -0.009) {
+      const exAmt = Math.abs(bal);
+      const exSub = meta.isExcessReturned ? ('Returned · ' + esc(meta.excessMode || 'Cash')) : 'Kept as Advance';
+      balHtml = `<div class="rc-qhist-cell-stack"><span class="badge rc-qhist-badge rc-qhist-excess">Excess · ${rateMoney(exAmt)}</span><small class="rc-qhist-sub">${exSub}</small></div>`;
+    } else if (netAmt > 0.009 || colAmt > 0.009) {
+      balHtml = '<span class="badge rc-qhist-badge rc-qhist-settled">✓ Settled</span>';
+    }
+
+    return [
+      '<b>' + esc(q.documentNo) + '</b>',
+      esc(String(q.when || '').replace('T', ' ')),
+      esc(accountName(q.customerId, 'customer')),
+      pcs + ' pcs',
+      '<b class="rc-qhist-net-amt">' + rateMoney(netAmt) + '</b>',
+      collectedHtml,
+      balHtml,
+      ((q.convertedSaleId || q.status === 'Converted') ? ('<span class="badge rc-qhist-badge rc-qhist-col">✓ Converted' + (q.convertedBillNo ? ' · ' + esc(q.convertedBillNo) : '') + '</span>') : ('<span class="pill">' + esc(q.status || 'Draft') + '</span>')),
+      '<div class="rc-history-actions gl-icon-act-bar">'
+      + '<button type="button" class="gl-icon-act" data-gl-ico="edit" title="Edit Quotation" aria-label="Edit Quotation" onclick="rcEditEstimate(\'' + esc(q.id) + '\')">✏️</button>'
+      + '<button type="button" class="gl-icon-act" data-gl-ico="view" title="View Quotation Slip" aria-label="View Quotation Slip" onclick="rcViewSavedEstimate(\'' + esc(q.id) + '\')">👁️</button>'
+      + '<button type="button" class="gl-icon-act" data-gl-ico="print" title="Print / PDF" aria-label="Print or Save PDF" onclick="rcPrintSavedEstimate(\'' + esc(q.id) + '\')">🖨️</button>'
+      + '<button type="button" class="gl-icon-act wa" data-gl-ico="wa" title="WhatsApp Customer" aria-label="WhatsApp Customer" onclick="rcShareQuoteWhatsApp(\'' + esc(q.id) + '\')">💬</button>'
+      + '<button type="button" class="gl-icon-act qreturn" data-gl-ico="return" title="Return Items from this Quotation" aria-label="Return Items from this Quotation" onclick="rcStartReturnFromQuote(\'' + esc(q.id) + '\')">↩</button>'
+      + '<button type="button" class="gl-icon-act convert" data-gl-ico="convert" title="Convert to Sales Bill" aria-label="Convert to Sales Bill" onclick="rcConvert(\'' + esc(q.id) + '\')">⚡</button>'
+      + '<button type="button" class="gl-icon-act danger rc-history-delete" data-gl-ico="del" title="Delete Quotation" aria-label="Delete Quotation" onclick="rcDeleteEstimate(\'' + esc(q.id) + '\')">🗑️</button>'
+      + '</div>'
+    ];
+  });
+
+  if (rows.length) {
+    const totBalParts = [];
+    if (totDue > 0.009) totBalParts.push(`<span class="badge rc-qhist-badge rc-qhist-due rc-qhist-tot-badge">Due · ${rateMoney(totDue)}</span>`);
+    if (totExcess > 0.009) totBalParts.push(`<span class="badge rc-qhist-badge rc-qhist-excess rc-qhist-tot-badge">Excess · ${rateMoney(totExcess)}</span>`);
+    if (!totBalParts.length && (totNet > 0.009 || totCol > 0.009)) totBalParts.push('<span class="badge rc-qhist-badge rc-qhist-settled">✓ All Settled</span>');
+    rows.push([
+      '<span class="rc-hist-tot-lbl">TOTAL · ' + all.length + '</span>',
+      '', '',
+      '<b>' + totPcs + ' pcs</b>',
+      '<b class="rc-hist-tot-amt">' + rateMoney(totNet) + '</b>',
+      totCol > 0.009 ? `<span class="badge rc-qhist-badge rc-qhist-col rc-qhist-tot-badge">${rateMoney(totCol)}</span>` : '<span class="rc-qhist-zero">₹ 0.00</span>',
+      `<div class="rc-qhist-tot-bal">${totBalParts.join(' ') || '<span class="rc-qhist-zero">₹ 0.00</span>'}</div>`,
+      '', ''
+    ]);
+  }
+  return rows.length
+    ? '<div class="rb-total-history">' + table(['Quote #','Date','Customer','Items','Net Amount','Collected','Balance Due / Excess','Status','Actions'], rows) + '</div>'
+    : '<p class="muted">Saved estimations and quotations will appear here.</p>';
 }
 
 window.rcEditEstimate = function(id){
@@ -2728,9 +2781,99 @@ function rcQuoteModel(q){
     exchange: exchangeRowsPdf,
     chit: chitPdfData,
     totals: totals,
-    notes: [q.validUntil ? 'Valid until: ' + q.validUntil : '', q.reference, q.notes].filter(Boolean).join(' · ')
+    notes: [q.validUntil ? 'Valid until: ' + q.validUntil : '', q.reference, q.notes].filter(Boolean).join(' · '),
+    _meta: {
+      bill,
+      colRows,
+      qRetAmount,
+      qRetLabel,
+      srAmount,
+      srLabel,
+      excessMode,
+      isExcessReturned,
+      exchangeRows: exchangeRowsPdf
+    }
   };
 }
+window.rcQuoteModel = rcQuoteModel;
+window.rcEstimateDetailHtml = function(q) {
+  if (!q) return '';
+  const m = rcQuoteModel(q);
+  const meta = m._meta || {};
+  const bill = meta.bill || {};
+  const items = Array.isArray(bill.rows) && bill.rows.length ? bill.rows : (q.items || []);
+  let totPcs = 0, totGross = 0, totNet = 0, totMaking = 0, totSub = 0;
+  const itemRows = items.map((it, i) => {
+    const pcs = Math.max(1, n(it.pieces || 1));
+    const gw = n(it.grossWeight || it.weight || 0);
+    const nw = n(it.netWeight || gw || 0);
+    const mk = n(it.makingTotal || it.making || 0);
+    const sub = n(it.subtotal || 0);
+    totPcs += pcs; totGross += gw; totNet += nw; totMaking += mk; totSub += sub;
+    const isSilver = String(it.metalType || '').toLowerCase() === 'silver';
+    const purStr = it.purity ? (isSilver ? n(it.purity) + '%' : (n(it.purity) <= 24 ? Math.round(n(it.purity)) + 'K' : n(it.purity) + '%')) : '—';
+    return '<tr>'
+      + '<td>' + (i + 1) + '</td>'
+      + '<td><b>' + esc(it.product || '—') + '</b>' + (it.model ? `<br><small class="muted">${esc(it.model)}</small>` : '') + '</td>'
+      + '<td>' + esc(it.tagCode || it.huid || '—') + '</td>'
+      + '<td>' + esc(purStr) + '</td>'
+      + '<td>' + pcs + '</td>'
+      + '<td>' + fmt(gw) + ' g</td>'
+      + '<td>' + fmt(nw) + ' g</td>'
+      + '<td>' + rateMoney(it.rate || 0) + '</td>'
+      + '<td>' + n(it.wastage || 0) + '%</td>'
+      + '<td>' + rateMoney(mk) + '</td>'
+      + '<td><b>' + rateMoney(sub) + '</b></td>'
+      + '</tr>';
+  }).join('');
+
+  const netAmt = n(bill.amount ?? q.amount);
+  const colAmt = n(bill.collectedAmount ?? q.collectedAmount);
+  const bal = bill.balance !== undefined ? n(bill.balance) : rbRound(netAmt - colAmt);
+  const ogRows = Array.isArray(meta.exchangeRows) ? meta.exchangeRows : [];
+
+  const summaryRows = [
+    ['Items Subtotal', rateMoney(bill.subtotal || totSub), ''],
+    ...(bill.gstEnabled ? [['GST (' + n(bill.gstRate) + '%)', '+ ' + rateMoney(bill.gstAmount || 0), '']] : []),
+    ...(bill.gstEnabled || bill.exchangeAmount || bill.discount || meta.qRetAmount || meta.srAmount || bill.chitAmount
+      ? [['Purchase Value', rateMoney(bill.saleWithGST || totSub), '']] : []),
+    ...(bill.exchangeAmount > 0 ? [['Old Gold Exchange' + (ogRows.length ? ` (${ogRows.length} item${ogRows.length > 1 ? 's' : ''})` : ''), '− ' + rateMoney(bill.exchangeAmount), 'is-credit']] : []),
+    ...(meta.qRetAmount > 0 ? [['Quotation Return' + (meta.qRetLabel ? ` (${esc(meta.qRetLabel)})` : ''), '− ' + rateMoney(meta.qRetAmount), 'is-credit']] : []),
+    ...(meta.srAmount > 0 ? [['Sales Return Credit' + (meta.srLabel ? ` (${esc(meta.srLabel)})` : ''), '− ' + rateMoney(meta.srAmount), 'is-credit']] : []),
+    ...(bill.chitAmount > 0 ? [['Chit Deduction' + (bill.chitNumber ? ` (${esc(bill.chitNumber)})` : ''), '− ' + rateMoney(bill.chitAmount), 'is-credit']] : []),
+    ...(bill.discount > 0 ? [['Discount', '− ' + rateMoney(bill.discount), 'is-credit']] : []),
+    ...(bill.roundOff ? [['Round Off', rateMoney(bill.roundOff), '']] : []),
+    ['NET PAYABLE TOTAL', rateMoney(netAmt), 'is-net']
+  ];
+
+  const colList = Array.isArray(meta.colRows) ? meta.colRows.filter(x => n(x.amount) > 0) : [];
+  let statusBanner = '';
+  if (bal > 0.009) {
+    statusBanner = `<div class="rc-qdrill-stat-row is-due"><span>Balance Due</span><b>${rateMoney(bal)}</b></div>`;
+  } else if (bal < -0.009) {
+    const exAmt = Math.abs(bal);
+    const exNote = meta.isExcessReturned
+      ? ('Returned via ' + esc(meta.excessMode || 'Cash') + (q.excessReturnReference ? ' (' + esc(q.excessReturnReference) + ')' : ''))
+      : 'Kept as Customer Advance';
+    statusBanner = `<div class="rc-qdrill-stat-row is-excess"><span>Excess (${exNote})</span><b>${rateMoney(exAmt)}</b></div>`
+      + (meta.isExcessReturned ? '<div class="rc-qdrill-stat-row is-settled"><span>✓ Balance After Refund</span><b>₹ 0.00</b></div>' : '');
+  } else {
+    statusBanner = '<div class="rc-qdrill-stat-row is-settled"><span>✓ Payment Status</span><b>Settled (₹ 0.00)</b></div>';
+  }
+
+  return `<div class="gl-drill-box rc-qdrill-box">`
+    + `<div class="rc-qdrill-head"><div><h4>Quotation Details · ${esc(q.documentNo)}</h4><span class="muted">${esc(m.entityName || 'Walk-in')} · ${esc(String(q.when || '').replace('T', ' '))} · ${q.gstEnabled ? `GST ${n(q.gstRate)}% ON` : 'GST OFF'}</span></div>${(q.convertedSaleId || q.status === 'Converted') ? `<span class="badge rc-qhist-badge rc-qhist-col">✓ Converted${q.convertedBillNo ? ' · ' + esc(q.convertedBillNo) : ''}</span>` : `<span class="pill">${esc(q.status || 'Draft')}</span>`}</div>`
+    + `<div class="rc-qdrill-tbl-wrap"><table><thead><tr><th>#</th><th>Product</th><th>Tag / HUID</th><th>Purity</th><th>Pcs</th><th>Gross g</th><th>Net g</th><th>Rate</th><th>Wst %</th><th>Making</th><th>Amount</th></tr></thead><tbody>${itemRows || '<tr><td colspan="11" class="muted">No items</td></tr>'}</tbody>`
+    + `<tfoot><tr class="rc-qdrill-tfoot"><td colspan="4"><b>Items Total (${items.length})</b></td><td><b>${totPcs}</b></td><td><b>${fmt(totGross)} g</b></td><td><b>${fmt(totNet)} g</b></td><td>—</td><td>—</td><td><b>${rateMoney(totMaking)}</b></td><td><b>${rateMoney(totSub)}</b></td></tr></tfoot></table></div>`
+    + (ogRows.length ? `<div class="rc-qdrill-og"><b>Old Exchange Details:</b> ${ogRows.map(ox => `<span>${esc(ox.product)} (${fmt(ox.netWeight)} g @ ${n(ox.testingPurity)}%) = <b>− ${rateMoney(ox.amount)}</b></span>`).join(' · ')}</div>` : '')
+    + `<div class="rc-qdrill-summary-grid">`
+    + `<div class="rc-qdrill-card"><h5>Price &amp; Deductions Total</h5>${summaryRows.map(([k, v, cls]) => `<div class="rc-qdrill-kv ${cls}"><span>${k}</span><b>${v}</b></div>`).join('')}</div>`
+    + `<div class="rc-qdrill-card"><h5>Collections, Balance Due &amp; Excess</h5>`
+    + (colList.length ? colList.map(c => `<div class="rc-qdrill-kv"><span>Collected · ${esc(c.method || 'Cash')}${c.reference ? ' (' + esc(c.reference) + ')' : ''}</span><b class="rc-qdrill-cval">${rateMoney(c.amount)}</b></div>`).join('') : '<div class="rc-qdrill-kv"><span class="muted">No advance/payment collected</span><b>₹ 0.00</b></div>')
+    + `<div class="rc-qdrill-stat-row is-collected"><span>Total Collected</span><b>${rateMoney(colAmt)}</b></div>`
+    + statusBanner
+    + `</div></div></div>`;
+};
 
 window.rcViewEstimate = function(forcedTemplate=null){
   const f = document.getElementById('rcEstimateForm');
@@ -2925,18 +3068,29 @@ window.rcShareQuoteWhatsApp = function(id){
 window.rcConvert = async function(id){
   const q = rcDocs('retail-estimate').find(x=>x.id===id);
   if(!q) return;
-  if(!(await glModalConfirm('Convert Quotation ' + q.documentNo + ' into a Retail Sales Bill?'))) return;
+  const existingSale = q.convertedSaleId && Array.isArray(db.sales)
+    ? db.sales.find(x => x && x.id === q.convertedSaleId)
+    : null;
+  if(existingSale || q.status === 'Converted'){
+    const billLbl = existingSale?.documentNo || q.convertedBillNo || 'linked bill';
+    if(!(await glModalConfirm('Quotation ' + q.documentNo + ' is already converted to Sales Bill ' + billLbl + '. Open another new Sales Bill from this Quotation?'))) return;
+  } else {
+    if(!(await glModalConfirm('Convert Quotation ' + q.documentNo + ' into a Retail Sales Bill?'))) return;
+  }
   rcSection = 'Bill';
   rcEstimateEdit = '';
   rbOpen('Bill');
   setTimeout(()=>{
     const f = document.getElementById('customerSaleForm');
     if(!f) return;
+    if(f.elements.sourceQuoteId) f.elements.sourceQuoteId.value = q.id || '';
+    if(f.elements.sourceQuoteNo) f.elements.sourceQuoteNo.value = q.documentNo || '';
     f.elements.partyId.value = q.customerId;
     syncSaleAccount(f);
     f.elements.when.value = q.when || rbNow();
     f.elements.documentNo.value = ''; // Generate fresh bill number or leave empty
     if(f.elements.reference) f.elements.reference.value = 'Quote: ' + q.documentNo;
+    if(f.elements.notes && q.notes) f.elements.notes.value = q.notes;
     
     // Replace items
     const tb = f.querySelector('#rbItemsTable');
@@ -2949,8 +3103,11 @@ window.rcConvert = async function(id){
     if(f.elements.discountMode) f.elements.discountMode.value = 'amount';
     if(f.elements.discountValue) f.elements.discountValue.value = q.discount;
     if(f.elements.roundMode) f.elements.roundMode.value = rcQuoteRoundMode(q.roundMode);
+    if(f.elements.taxTreatment && q.taxTreatment) f.elements.taxTreatment.value = q.taxTreatment;
     if(f.elements.gstEnabled) f.elements.gstEnabled.checked = q.gstEnabled;
     if(f.elements.gstRate) f.elements.gstRate.value = q.gstRate || 3;
+    if(f.elements.gstMode && q.gstMode) f.elements.gstMode.value = q.gstMode;
+    if(f.elements.giftVoucherCode && q.giftVoucherCode) f.elements.giftVoucherCode.value = q.giftVoucherCode;
     if(f.elements.chitMappingId) {
       f.elements.chitMappingId.value = q.chitMappingId || '';
       if(typeof window.rbSyncChitUI === 'function') window.rbSyncChitUI(f, false);
@@ -2984,14 +3141,30 @@ window.rcConvert = async function(id){
         }
       }
     }
-    const netCap = Math.max(0, rbRound(q.amount));
-    const hasExcess = n(q.collectedAmount) > netCap && netCap >= 0;
-    const exAmt = hasExcess ? rbRound(n(q.collectedAmount) - netCap) : 0;
-    const exNote = hasExcess ? ('Excess ' + rateMoney(exAmt) + ' (' + (q.excessReturnMethod || 'Cash') + (q.excessReturnReference ? ': ' + q.excessReturnReference : '') + ')') : '';
+    const qModel = typeof window.rcQuoteModel === 'function' ? window.rcQuoteModel(q) : null;
+    const qBill = qModel?._meta?.bill;
+    const netCap = Math.max(0, rbRound(qBill && qBill.amount !== undefined ? qBill.amount : n(q.amount)));
+    const rawColAmt = qBill && qBill.collectedAmount !== undefined ? n(qBill.collectedAmount) : n(q.collectedAmount);
+    const hasExcess = rawColAmt > netCap && netCap >= 0;
+    const exAmt = hasExcess ? rbRound(rawColAmt - netCap) : 0;
+    const keepAdvance = hasExcess && String(q.excessReturnMethod || 'Cash') === 'Keep as Advance';
+    if(f.elements.excessAdvanceAmount) f.elements.excessAdvanceAmount.value = keepAdvance ? exAmt.toFixed(2) : '';
+    if(f.elements.excessAdvanceMethod) f.elements.excessAdvanceMethod.value = keepAdvance ? (q.collectedMethod || (Array.isArray(q.collections) && q.collections[0]?.method) || 'Cash') : '';
+    const exNote = hasExcess ? ('Excess ' + rateMoney(exAmt) + (keepAdvance ? ' (Kept as Advance)' : ' (Returned · ' + (q.excessReturnMethod || 'Cash') + (q.excessReturnReference ? ': ' + q.excessReturnReference : '') + ')')) : '';
+    let remCap = netCap;
     const cappedCollections = hasExcess
-      ? [{ method: (q.collections?.[0]?.method || q.collectedMethod || 'Cash'), amount: netCap, reference: [q.collectedReference || ('Quote ' + q.documentNo), exNote].filter(Boolean).join(' · ') }]
+      ? (Array.isArray(q.collections) && q.collections.length
+          ? q.collections.map(c => {
+              const take = Math.min(remCap, rbRound(n(c.amount)));
+              remCap = Math.max(0, rbRound(remCap - take));
+              return take > 0 ? Object.assign({}, c, { amount: take, reference: [c.reference || ('Quote ' + q.documentNo), exNote].filter(Boolean).join(' · ') }) : null;
+            }).filter(Boolean)
+          : [])
       : q.collections;
-    const cappedTotal = hasExcess ? netCap : n(q.collectedAmount);
+    if(hasExcess && (!cappedCollections || !cappedCollections.length) && netCap > 0){
+      cappedCollections.push({ method: (q.collections?.[0]?.method || q.collectedMethod || 'Cash'), amount: netCap, reference: [q.collectedReference || ('Quote ' + q.documentNo), exNote].filter(Boolean).join(' · ') });
+    }
+    const cappedTotal = hasExcess ? netCap : rawColAmt;
     if(Array.isArray(cappedCollections) && cappedCollections.length > 0){
       const cBox = f.querySelector('#rbCollections');
       if(cBox && typeof rbCollectionRow === 'function'){
@@ -4664,19 +4837,23 @@ function rcRecalc(){
     balBox.classList.remove('rc-balance-paid', 'rc-balance-due', 'rc-balance-credit');
     const balLbl = document.getElementById('rcBalanceLabel');
     const balRemText = balBox.querySelector('.rc-bal-rem-text');
+    if (elBal) elBal.classList.remove('rc-tv-amber', 'rc-tv-due', 'rc-tv-excess', 'rc-tv-settled');
     if((bill.balance === 0 || isExcessSettled) && (bill.amount > 0 || bill.collectedAmount > 0)){
       balBox.classList.add('rc-balance-paid');
-      if(balLbl) balLbl.textContent = '✓ Settled';
+      if(balLbl) balLbl.textContent = bill.balance < 0 ? '✓ Excess Settled' : '✓ Settled';
+      if(elBal) elBal.classList.add('rc-tv-settled');
       if(elBalKicker) elBalKicker.textContent = '✓ BALANCE SETTLED';
       if(balRemText) balRemText.textContent = 'Settled: ';
     } else if(bill.balance < 0){
       balBox.classList.add('rc-balance-credit');
-      if(balLbl) balLbl.textContent = 'Customer Credit';
-      if(elBalKicker) elBalKicker.textContent = 'CUSTOMER CREDIT';
-      if(balRemText) balRemText.textContent = 'Credit: ';
+      if(balLbl) balLbl.textContent = 'Excess Credit';
+      if(elBal) elBal.classList.add('rc-tv-excess');
+      if(elBalKicker) elBalKicker.textContent = 'EXCESS CREDIT';
+      if(balRemText) balRemText.textContent = 'Excess: ';
     } else {
       balBox.classList.add('rc-balance-due');
       if(balLbl) balLbl.textContent = 'Balance Due';
+      if(elBal) elBal.classList.add('rc-tv-due');
       if(elBalKicker) elBalKicker.textContent = 'BALANCE DUE';
       if(balRemText) balRemText.textContent = 'Remaining: ';
     }

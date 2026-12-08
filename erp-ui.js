@@ -1,5 +1,5 @@
 // Shared ERP presentation and reliable Retail entry dialogs.
-const erpThemeLink=document.getElementById('glErpThemeLink')||(()=>{const l=document.createElement('link');l.id='glErpThemeLink';l.rel='stylesheet';l.href='./erp-theme.css?v=2.16.0';document.head.append(l);return l;})();
+const erpThemeLink=document.getElementById('glErpThemeLink')||(()=>{const l=document.createElement('link');l.id='glErpThemeLink';l.rel='stylesheet';l.href='./erp-theme.css?v=2.39.09';document.head.append(l);return l;})();
 window.toggleTheme=function(){appTheme=appTheme==='dark'?'light':'dark';document.documentElement.dataset.theme=appTheme;localStorage.setItem('goldleaf-theme',appTheme);document.querySelectorAll('[onclick="toggleTheme()"]') .forEach(button=>{button.textContent=appTheme==='dark'?'☀'+(button.closest('.retail-sale-tools')?'':' Light'):'☾'+(button.closest('.retail-sale-tools')?'':' Dark');button.setAttribute('aria-label',appTheme==='dark'?'Switch to light theme':'Switch to dark theme');});erpSyncToolbarTheme();};
 function erpMarkEntryDirty(form=document.getElementById('customerSaleForm')){if(form?.dataset)form.dataset.entryDirty='1';}
 for(const eventName of ['input','change'])document.addEventListener(eventName,event=>{const form=event.target.closest?.('#customerSaleForm');if(form)erpMarkEntryDirty(form);},true);
@@ -26,8 +26,37 @@ window.removeExchangeLine=function(button){erpMarkEntryDirty(button?.closest('fo
 document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;if(document.querySelector('#retailGSTPanel:not(.hidden)')){event.preventDefault();toggleRetailGST(false);}else if(document.querySelector('#oldGoldPanel:not(.hidden)')){event.preventDefault();toggleOldGold(false);}});
 const erpPreviousReminder=window.checkRateReminder;
 window.checkRateReminder=function(){if(document.body.classList.contains('retail-entry-dialog-open')||document.getElementById('pdfTemplatePreview'))return;return erpPreviousReminder();};
-const ERP_ICON_PATHS={menu:'M4 6h16M4 12h16M4 18h16',home:'m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7',people:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3a4 4 0 0 1 0 8M22 21v-2a4 4 0 0 0-3-3.87M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',sale:'M5 3h14v18l-3-2-4 2-4-2-3 2V3ZM8 7h8M8 11h8M8 15h4',payment:'M3 6h18v14H3V6ZM3 10h18M7 16h3M6 3h12',ledger:'M4 3h16v18H4V3ZM8 7h8M8 11h8M8 15h8M8 19h5',rates:'m12 3 9 9-9 9-9-9 9-9ZM7 8h10M9 8c7 0 7 5 0 5l6 5M7 11h10',sun:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1 1M18 18l1 1M5 19l1-1M18 6l1-1',moon:'M21 13a9 9 0 1 1-10-10 7 7 0 0 0 10 10Z',search:'M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',settings:'M4 6h16M4 12h16M4 18h16M8 3v6M16 9v6M9 15v6',arrow:'m9 5 7 7-7 7',logout:'M9 3H4v18h5M9 12h12M17 8l4 4-4 4',install:'M12 3v12M7 10l5 5 5-5M4 16v5h16v-5',plans:'M4 4h16v16H4V4ZM4 9h16M8 2v4M16 2v4M8 13h2M14 13h2M8 17h2',estimate:'M4 4h16v16H4V4ZM8 8h8M8 12h8M8 16h5M7 2v4M17 2v4',tagging:'M3 12V5a2 2 0 0 1 2-2h7l9 9-9 9-9-9ZM7 7h.01',chit:'M4 4h16v16H4V4ZM8 8h8M8 12h8M8 16h5'};
-function erpIcon(name){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(ERP_ICON_PATHS[name]||ERP_ICON_PATHS.home)+'"/></svg>';}
+const ERP_ICON_PATHS={
+  menu:'M4 6h16M4 12h16M4 18h16',
+  home:'m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7',
+  dashboard:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+  shops:'<path d="M3 9l2-5h14l2 5"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"/><path d="M9 21v-6h6v6"/>',
+  shopAdd:'<path d="M3 21h12"/><path d="M5 21V7l8-4v18"/><path d="M19 8v6"/><path d="M16 11h6"/><path d="M9 9h.01M9 13h.01"/>',
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  roles:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+  people:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3a4 4 0 0 1 0 8M22 21v-2a4 4 0 0 0-3-3.87M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+  sale:'M5 3h14v18l-3-2-4 2-4-2-3 2V3ZM8 7h8M8 11h8M8 15h4',
+  payment:'<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/>',
+  ledger:'M4 3h16v18H4V3ZM8 7h8M8 11h8M8 15h8M8 19h5',
+  rates:'<polygon points="6 3 18 3 22 9 12 22 2 9"/><line x1="2" y1="9" x2="22" y2="9"/><line x1="12" y1="3" x2="12" y2="22"/>',
+  bell:'<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+  shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/>',
+  reports:'<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
+  external:'<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
+  bolt:'<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+  sun:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1 1M18 18l1 1M5 19l1-1M18 6l1-1',
+  moon:'M21 13a9 9 0 1 1-10-10 7 7 0 0 0 10 10Z',
+  search:'M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
+  settings:'M4 6h16M4 12h16M4 18h16M8 3v6M16 9v6M9 15v6',
+  arrow:'m9 5 7 7-7 7',
+  logout:'M9 3H4v18h5M9 12h12M17 8l4 4-4 4',
+  install:'M12 3v12M7 10l5 5 5-5M4 16v5h16v-5',
+  plans:'<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/>',
+  estimate:'M4 4h16v16H4V4ZM8 8h8M8 12h8M8 16h5M7 2v4M17 2v4',
+  tagging:'M3 12V5a2 2 0 0 1 2-2h7l9 9-9 9-9-9ZM7 7h.01',
+  chit:'M4 4h16v16H4V4ZM8 8h8M8 12h8M8 16h5'
+};
+function erpIcon(name){const body=ERP_ICON_PATHS[name]||ERP_ICON_PATHS.home;return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(body.charAt(0)==='<'?body:('<path d="'+body+'"/>'))+'</svg>';}
 function erpIsAdmin(){return !!(session&&goldleafContext?.is_super_admin&&platformPage);}
 let erpNavQuery='';
 window.erpFilterNavigation=function(query){erpNavQuery=query;const nav=document.getElementById('nav');if(!nav)return;let count=0;nav.querySelectorAll(':scope>button:not(.more-button)').forEach(button=>{const show=button.textContent.toLowerCase().includes(query.trim().toLowerCase());button.classList.toggle('erp-nav-filtered',!show);if(show)count++;});document.getElementById('erpNavEmpty')?.classList.toggle('hidden',!!count);};
@@ -93,7 +122,7 @@ function erpBuildShell(){
   let sideMode=document.getElementById('erpSideMode');
   if(sideCap&&sideModeHtml){if(!sideMode){sideMode=document.createElement('div');sideMode.id='erpSideMode';sideMode.className='erp-side-mode';sideCap.insertAdjacentElement('afterend',sideMode);}if(sideMode.__glHtml!==sideModeHtml){sideMode.__glHtml=sideModeHtml;sideMode.innerHTML=sideModeHtml;}}else sideMode?.remove();
   let sideInstall=document.getElementById('erpSideInstallWrap');if(!sideInstall){sideInstall=document.createElement('div');sideInstall.id='erpSideInstallWrap';sideInstall.className='erp-side-install-wrap';sideInstall.innerHTML='<button type="button" id="erpSideInstallBtn" class="erp-side-install-btn" onclick="installApp()" title="Install Goldleaf on your Desktop"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg><span>Install Desktop App</span></button>';const foot=document.getElementById('cloudState');if(foot)foot.before(sideInstall);else side.append(sideInstall);}sideInstall.hidden=typeof isAppInstalled==='function'&&isAppInstalled();
-  nav.querySelectorAll(':scope>button:not(.more-button)').forEach(button=>{const label=button.getAttribute('aria-label')||button.textContent.trim().replace(/^[⌂♙＋↙▤◷◈⚙◇↪]\s*/,''),key=/rate/i.test(label)?'rates':/register|shop|account/i.test(label)?'people':/sale/i.test(label)?'sale':/payment/i.test(label)?'payment':/ledger|summary|history/i.test(label)?'ledger':/setting|access/i.test(label)?'settings':/plan/i.test(label)?'plans':/sign out/i.test(label)?'logout':'home';button.setAttribute('title',label);button.setAttribute('aria-label',label);const nextBtnHtml='<span class="nav-icon">'+erpIcon(key)+'</span><span class="erp-nav-label">'+esc(label)+'</span>';if(button.__glHtml!==nextBtnHtml){button.__glHtml=nextBtnHtml;button.innerHTML=nextBtnHtml;}});erpFilterNavigation(erpNavQuery);
+  nav.querySelectorAll(':scope>button:not(.more-button)').forEach(button=>{const label=(button.getAttribute('aria-label')||button.querySelector('.erp-nav-label')?.textContent||button.textContent).trim().replace(/^(?:[\u2190-\u2BFF\uFE0F]|[\uD83C-\uDBFF][\uDC00-\uDFFF])+\s*/u,''),explicitKey=button.dataset.erpIcon||'',key=explicitKey||(/rate/i.test(label)?'rates':/create shop/i.test(label)?'shopAdd':/shops?\s*&/i.test(label)?'shops':/user|seat/i.test(label)?'users':/role|permission/i.test(label)?'roles':/announcement/i.test(label)?'bell':/audit|security|super admin/i.test(label)?'shield':/report/i.test(label)?'reports':/customer app/i.test(label)?'external':/register|shop|account/i.test(label)?'people':/sale/i.test(label)?'sale':/payment/i.test(label)?'payment':/ledger|summary|history/i.test(label)?'ledger':/setting|access/i.test(label)?'settings':/plan/i.test(label)?'plans':/sign out/i.test(label)?'logout':/dashboard/i.test(label)?'dashboard':'home');button.setAttribute('title',label);button.setAttribute('aria-label',label);const nextBtnHtml='<span class="nav-icon">'+erpIcon(key)+'</span><span class="erp-nav-label">'+esc(label)+'</span>';if(button.__glHtml!==nextBtnHtml){button.__glHtml=nextBtnHtml;button.innerHTML=nextBtnHtml;}});erpFilterNavigation(erpNavQuery);
   let backdrop=document.getElementById('erpMobileBackdrop');if(!backdrop){backdrop=document.createElement('div');backdrop.id='erpMobileBackdrop';backdrop.className='erp-mobile-backdrop';side.after(backdrop);}if(!backdrop.onclick)backdrop.onclick=()=>erpToggleSidebar(false);
   let bar=document.getElementById('erpWorkbar');if(!bar){bar=document.createElement('div');bar.id='erpWorkbar';bar.className='erp-workbar';main.before(bar);}
   const admin=erpIsAdmin(),ready=!!(session&&goldleafContext?.has_access),title=admin?(platformPage==='Dashboard'?'Super Admin':platformPage):session?page:'Sign in',rateAction=admin?"platformOpen('Shared rates')":"glOpenQuickRateModal()",r=db.rates||{},g24=n(r.gold24),g22=n(r.gold22)||(g24>0?Math.round(g24*22/24):0),slv=n(r.silverBoard)||n(r.silver),dia=n(r.diamond)||n(r.diamondRate);
@@ -113,14 +142,15 @@ function erpBuildShell(){
   if(wantDia)rateSpans.push(mkRateSpan('DIA',dia,'gold22'));
   if(!rateSpans.length)rateSpans.push(mkRateSpan('22K',g22,'gold22'),mkRateSpan('SILVER',slv,'silverBoard'));
   const rateChipHtml=ready?'<div role="group" class="erp-rate-chip" aria-label="Board rates · '+(admin?'shared rates':'click Gold or Silver to edit')+'"'+(admin?' onclick="platformOpen(\'Shared rates\')"':' onclick="glOpenQuickRateModal(\'gold22\')"')+'>'+rateSpans.join('')+'<small>₹/g</small></div>':'';
-  const shortcuts=ready?(admin?[["Shops & access",'people'],['Users & seats','plans'],['Payments','payment'],['Shared rates','rates'],['Platform reports','estimate']]:[['Register','people'],['Sales Entry','sale'],...(workspaceMode==='retail'?[['Estimation / Quotation','estimate'],['Products','plans'],['Stock & Tagging','tagging'],['Chit','chit'],['Accounts','ledger']]:[['Payments','payment'],['Ledger','ledger']]),['Settings','settings']]):[];
+  const shortcuts=ready?(admin?[['Shops & access','shops'],['Create shop','shopAdd'],['Users & seats','users'],['Payments','payment'],['Shared rates','rates'],['Audit & security','shield'],['Platform reports','reports']]:[['Register','people'],['Sales Entry','sale'],...(workspaceMode==='retail'?[['Estimation / Quotation','estimate'],['Products','plans'],['Stock & Tagging','tagging'],['Chit','chit'],['Accounts','ledger']]:[['Payments','payment'],['Ledger','ledger']]),['Settings','settings']]):[];
   const updatePending=typeof window.glShouldShowUpdatePill==='function'
     ? window.glShouldShowUpdatePill()
     : (typeof window.glIsUpdatePending==='function'?window.glIsUpdatePending():false);
-  const updateBtnHtml='<button id="erpUpdatePill" type="button" class="erp-update-pill'+(updatePending?'':' hidden')+'" style="'+(updatePending?'display:inline-flex!important':'display:none!important')+'" onclick="glShowUpdatePrompt(\'waiting\')" title="New Update Available · Choose Update Now or Update Later" aria-label="Update Available">⚡ <span class="erp-update-pill-text">Update</span></button>';
+  const updateBtnHtml='<button id="erpUpdatePill" type="button" class="erp-update-pill'+(updatePending?'':' hidden')+'" style="'+(updatePending?'display:inline-flex!important':'display:none!important')+'" onclick="glShowUpdatePrompt(\'waiting\')" title="New Update Available · Choose Update Now or Update Later" aria-label="Update Available"><span class="gl-upd-ico" aria-hidden="true">'+erpIcon('bolt')+'</span><span class="erp-update-pill-text">Update</span></button>';
   const navExpanded=isMob?document.body.classList.contains('erp-mobile-nav-open'):!document.body.classList.contains('erp-sidebar-collapsed');
   const humanSvg='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>';
-  const nextBarHtml='<div class="erp-bar-left"><button id="erpSidebarToggle" type="button" class="erp-icon-button erp-sidebar-toggle" aria-label="Toggle menu" title="Toggle menu" aria-expanded="'+navExpanded+'" onclick="erpToggleSidebar()">'+erpIcon('menu')+'</button><button type="button" class="erp-page-tab" onclick="'+(admin?"platformOpen('Dashboard')":"go('Dashboard')")+'">'+erpIcon('home')+'<span>'+esc(title)+'</span></button><nav class="erp-shortcuts" aria-label="Quick navigation">'+shortcuts.map(([label,icon])=>'<button type="button" class="erp-icon-button" aria-label="'+esc(label)+'" title="'+esc(label)+'" onclick="'+(admin?'platformOpen(\''+label+'\')':(['Estimation / Quotation','Products','Stock & Tagging','Tagging','Chit'].includes(label)?'rcOpenStandalone(\''+label+'\')':'go(\''+label+'\')'))+'">'+erpIcon(icon)+'</button>').join('')+'</nav></div><div class="erp-bar-right">'+rateChipHtml+updateBtnHtml+(ready&&!(typeof isAppInstalled==='function'&&isAppInstalled())?'<button type="button" class="erp-icon-button erp-install-shortcut" onclick="installApp()" title="Install Desktop App" aria-label="Install Desktop App">'+erpIcon('install')+'</button>':'')+(session?'<button id="glProfileMenuBtn" type="button" class="erp-user-badge" style="cursor:pointer" aria-label="User Profile Menu" title="My Profile · Lock · Theme · Sign out" onclick="event.stopPropagation();glToggleProfileMenu()">'+humanSvg+'</button>':'')+'</div>';
+  const pageTabIcon=admin?({Dashboard:'dashboard','Shops & access':'shops','Create shop':'shopAdd','Users & seats':'users','Roles & permissions':'roles',Payments:'payment','Subscription plans':'plans','Shared rates':'rates',Announcements:'bell','Audit & security':'shield','Platform reports':'reports'}[platformPage]||'shield'):'home';
+  const nextBarHtml='<div class="erp-bar-left"><button id="erpSidebarToggle" type="button" class="erp-icon-button erp-sidebar-toggle" aria-label="Toggle menu" title="Toggle menu" aria-expanded="'+navExpanded+'" onclick="erpToggleSidebar()">'+erpIcon('menu')+'</button><button type="button" class="erp-page-tab" onclick="'+(admin?"platformOpen('Dashboard')":"go('Dashboard')")+'">'+erpIcon(pageTabIcon)+'<span>'+esc(title)+'</span></button><nav class="erp-shortcuts" aria-label="Quick navigation">'+shortcuts.map(([label,icon])=>'<button type="button" class="erp-icon-button" aria-label="'+esc(label)+'" title="'+esc(label)+'" onclick="'+(admin?'platformOpen(\''+label+'\')':(['Estimation / Quotation','Products','Stock & Tagging','Tagging','Chit'].includes(label)?'rcOpenStandalone(\''+label+'\')':'go(\''+label+'\')'))+'">'+erpIcon(icon)+'</button>').join('')+'</nav></div><div class="erp-bar-right">'+rateChipHtml+updateBtnHtml+(ready&&!(typeof isAppInstalled==='function'&&isAppInstalled())?'<button type="button" class="erp-icon-button erp-install-shortcut" onclick="installApp()" title="Install Desktop App" aria-label="Install Desktop App">'+erpIcon('install')+'</button>':'')+(session?'<button id="glProfileMenuBtn" type="button" class="erp-user-badge" style="cursor:pointer" aria-label="User Profile Menu" title="My Profile · Lock · Theme · Sign out" onclick="event.stopPropagation();glToggleProfileMenu()">'+humanSvg+'</button>':'')+'</div>';
   if(bar.__glHtml!==nextBarHtml){bar.__glHtml=nextBarHtml;bar.innerHTML=nextBarHtml;}
   erpSyncToolbarTheme();
   erpSyncUpdatePill();
@@ -130,13 +160,13 @@ function erpBuildShell(){
       const bell=document.createElement('button');
       bell.id='glAnnBellBtn';bell.type='button';bell.className='erp-icon-button';
       bell.title='Announcements & Notifications';bell.setAttribute('aria-label','Announcements & Notifications');
-      bell.textContent='🔔';bell.onclick=()=>window.glOpenNotificationsPanel?window.glOpenNotificationsPanel('All'):window.glOpenAnnouncements?.();
+      bell.innerHTML=erpIcon('bell');bell.onclick=()=>window.glOpenNotificationsPanel?window.glOpenNotificationsPanel('All'):window.glOpenAnnouncements?.();
       brRight.prepend(bell);
     }
     window.glSyncBellBadge?.();
   }
   if(typeof window.glApplyTrialWatermark==='function')window.glApplyTrialWatermark();
-  const metrics=main.querySelector('.platform-metrics');if(admin&&platformPage==='Dashboard'&&metrics&&!metrics.closest('.erp-admin-overview')){const section=document.createElement('section');section.className='panel erp-admin-overview';section.innerHTML='<div class="erp-panel-heading"><h2>Platform overview</h2><span class="erp-period-tag">All shops</span></div>';metrics.before(section);section.append(metrics);}
+  const metrics=main.querySelector('.platform-metrics');if(admin&&platformPage==='Dashboard'&&metrics&&!metrics.closest('.erp-admin-overview')){const section=document.createElement('section');section.className='panel erp-admin-overview';section.innerHTML='<div class="erp-panel-heading"><h2><span class="gl-sa-sec-ico">'+erpIcon('dashboard')+'</span><span>Platform Overview</span></h2><span class="erp-period-tag">Click any card to inspect</span></div>';metrics.before(section);section.append(metrics);}
 }
 window.glOpenQuickRateModal = function(focusField) {
   const panelId = 'glQuickRateModal';
@@ -1459,28 +1489,29 @@ render();
     const prof=getUserProfile();
     const cfg=getAppCfg();
     const admin=typeof erpIsAdmin==='function'&&erpIsAdmin();
+    const pfIco=(body)=>'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
     const tabs=[
-      {id:'My Details',ico:'👤',lbl:'My Details'},
-      {id:'Edit Details',ico:'✏️',lbl:'Edit Details'},
-      {id:'Change Password',ico:'🔑',lbl:'Password'},
-      {id:'Change PIN',ico:'🔐',lbl:'Change PIN'},
-      {id:'Fingerprint',ico:'👆',lbl:'Fingerprint'},
-      {id:'Activities',ico:'📜',lbl:'Activities'},
-      {id:'Device Information',ico:'📱',lbl:'Device Info'},
-      {id:'My Login Sessions',ico:'🖥️',lbl:'Sessions'},
-      {id:'Logout',ico:'↪',lbl:'Logout'}
+      {id:'My Details',ico:pfIco('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'),lbl:'My Details'},
+      {id:'Edit Details',ico:pfIco('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>'),lbl:'Edit Details'},
+      {id:'Change Password',ico:pfIco('<circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>'),lbl:'Password'},
+      {id:'Change PIN',ico:pfIco('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'),lbl:'Change PIN'},
+      {id:'Fingerprint',ico:pfIco('<path d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 0 0 8 11a4 4 0 1 1 8 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0 0 15.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 0 0 8 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"/>'),lbl:'Fingerprint'},
+      {id:'Activities',ico:pfIco('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>'),lbl:'Activities'},
+      {id:'Device Information',ico:pfIco('<rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>'),lbl:'Device Info'},
+      {id:'My Login Sessions',ico:pfIco('<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>'),lbl:'Sessions'},
+      {id:'Logout',ico:pfIco('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>'),lbl:'Logout'}
     ];
     let body='';
     if(window._glProfileTab==='My Details'){
-      const row=(ico,lbl,val)=>'<div class="gl-pf-row"><span class="gl-pf-ico">'+ico+'</span><div style="min-width:0;flex:1"><small class="muted" style="display:block;font-size:10.5px">'+lbl+'</small><b style="font-size:13px;overflow-wrap:anywhere;word-break:break-word">'+esc(val||'—')+'</b></div></div>';
+      const row=(ico,lbl,val)=>'<div class="gl-pf-row"><span class="gl-pf-ico">'+pfIco(ico)+'</span><div style="min-width:0;flex:1"><small class="muted" style="display:block;font-size:10.5px">'+lbl+'</small><b style="font-size:13px;overflow-wrap:anywhere;word-break:break-word">'+esc(val||'—')+'</b></div></div>';
       const addr=[prof.address_line1,prof.address_line2,prof.city,prof.state,prof.pincode].filter(Boolean).join(', ');
       body='<h3 class="gl-pf-title">Personal Info</h3><div style="display:grid;gap:8px">'
-        +row('👤','Username / Name',prof.fullName)
-        +row('🏪','Display / Business Name',prof.displayName)
-        +row('📞','Mobile Number',prof.mobilenumber||'Not set')
-        +row('✉️','Email',prof.emailid)
-        +row('📍','Address',addr||'Not set')
-        +row('🕒','Current Session Time',new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}))
+        +row('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>','Username / Name',prof.fullName)
+        +row('<path d="M3 9l2-5h14l2 5"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"/>','Display / Business Name',prof.displayName)
+        +row('<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>','Mobile Number',prof.mobilenumber||'Not set')
+        +row('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>','Email',prof.emailid)
+        +row('<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>','Address',addr||'Not set')
+        +row('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>','Current Session Time',new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}))
         +'</div>';
     }else if(window._glProfileTab==='Edit Details'){
       body='<h3 class="gl-pf-title">Edit Profile Details</h3><form id="glEditProfileForm" class="gl-pf-form-grid" onsubmit="glSaveMyProfile(event)">'

@@ -384,16 +384,36 @@ html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-
 html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-em {
   color: var(--gl-ui-positive, #059669) !important;
 }
-html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-amber {
-  color: #92400e !important;
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-amber,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-due {
+  color: #b91c1c !important;
 }
-html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-teal {
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-excess {
+  color: #4338ca !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-teal,
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-settled {
   color: #0f766e !important;
 }
-html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div:has(> #rcFinal),
-html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div:has(> #rcBalanceDue) {
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div:has(> #rcFinal) {
   background: #f2fbf6 !important;
   border-color: #9fd8bf !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div:has(> #rcCollected) {
+  background: #ecfdf5 !important;
+  border-color: #86efac !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div:has(> #rcBalanceDue.rc-tv-due) {
+  background: #fef2f2 !important;
+  border-color: #fecaca !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div:has(> #rcBalanceDue.rc-tv-excess) {
+  background: #eef2ff !important;
+  border-color: #c7d2fe !important;
+}
+html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div:has(> #rcBalanceDue.rc-tv-settled) {
+  background: #f0fdfa !important;
+  border-color: #99f6e4 !important;
 }
 html body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals .rc-tk-sub {
   font-size: 10.5px !important;
@@ -483,11 +503,262 @@ html body[data-erp] .rc-quotation-history.rc-v2c-hist-card table td b {
   font-weight: var(--gl-ui-value-weight, 700) !important;
   color: var(--gl-ui-value-color, #143d2b) !important;
 }
-html body[data-erp] .rc-quotation-history.rc-v2c-hist-card table td:nth-child(6) b,
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card table td b.rc-qhist-net-amt,
 html body[data-erp] .rc-quotation-history.rc-v2c-hist-card table td b.rc-hist-tot-amt {
-  font-size: calc(var(--gl-ui-body-size, 13.5px) * 1.06) !important;
-  font-weight: var(--gl-ui-value-weight, 700) !important;
-  color: var(--gl-ui-positive, #059669) !important;
+  font-size: calc(var(--gl-ui-body-size, 13.5px) * 1.04) !important;
+  font-weight: var(--gl-ui-value-weight, 750) !important;
+  color: #143d2b !important;
+}
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card .rc-qhist-cell-stack {
+  display: inline-flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 2px !important;
+}
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card .rc-qhist-sub {
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  color: var(--muted, #64748b) !important;
+  line-height: 1.15 !important;
+}
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card .rc-qhist-zero {
+  color: var(--muted, #94a3b8) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card .badge.rc-qhist-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 3px 8px !important;
+  border-radius: 999px !important;
+  font-size: 11.5px !important;
+  font-weight: 750 !important;
+  line-height: 1.25 !important;
+  font-variant-numeric: tabular-nums !important;
+  border: 1px solid transparent !important;
+  white-space: nowrap !important;
+}
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card .badge.rc-qhist-col {
+  background: #ecfdf5 !important;
+  color: #047857 !important;
+  border-color: #86efac !important;
+}
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card .badge.rc-qhist-due {
+  background: #fef2f2 !important;
+  color: #b91c1c !important;
+  border-color: #fca5a5 !important;
+}
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card .badge.rc-qhist-excess {
+  background: #eef2ff !important;
+  color: #4338ca !important;
+  border-color: #a5b4fc !important;
+}
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card .badge.rc-qhist-settled {
+  background: #f0fdfa !important;
+  color: #0f766e !important;
+  border-color: #99f6e4 !important;
+}
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card .rc-qhist-tot-bal {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  flex-wrap: wrap !important;
+}
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card .table {
+  overflow-x: auto !important;
+}
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card table th,
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card table td {
+  padding: 7px 8px !important;
+}
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card tr.gl-drill-row > td {
+  padding: 8px 10px !important;
+  max-width: 0 !important;
+  width: 100% !important;
+}
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card tr.gl-drill-row td,
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card tr.gl-drill-row th,
+html body[data-erp] #app .rc-quotation-history.rc-v2c-hist-card table th,
+html body[data-erp] #app .rc-quotation-history.rc-v2c-hist-card table td {
+  padding: 6px 6px !important;
+}
+html body[data-erp] #app .rc-quotation-history.rc-v2c-hist-card table tbody td {
+  font-size: var(--gl-ui-body-size, 12.5px) !important;
+}
+html body[data-erp] #app .rc-quotation-history.rc-v2c-hist-card .gl-icon-act-bar {
+  gap: 3px !important;
+  flex-wrap: nowrap !important;
+}
+html body[data-erp] #app .rc-quotation-history.rc-v2c-hist-card button.gl-icon-act {
+  width: 24px !important;
+  min-width: 24px !important;
+  max-width: 24px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  max-height: 24px !important;
+  flex: 0 0 24px !important;
+}
+html body[data-erp] #app .rc-quotation-history.rc-v2c-hist-card button.gl-icon-act svg {
+  width: 12.5px !important;
+  height: 12.5px !important;
+}
+html body[data-erp] #app .rc-quotation-history.rc-v2c-hist-card .rc-qdrill-box,
+html body[data-erp] .retail-modal .rc-qdrill-box {
+  white-space: normal !important;
+}
+html body[data-erp] #app .rc-qdrill-box,
+html body[data-erp] .retail-modal .rc-qdrill-box {
+  position: sticky !important;
+  left: 4px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: min(100%, calc(100vw - 335px)) !important;
+  box-sizing: border-box !important;
+  padding: 10px 12px !important;
+  border-radius: 10px !important;
+  overflow: hidden !important;
+}
+html body[data-erp] #app .rc-qdrill-box > *,
+html body[data-erp] .retail-modal .rc-qdrill-box > * {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+html body[data-erp].erp-sidebar-collapsed #app .rc-qdrill-box,
+html body[data-erp].erp-sidebar-collapsed .retail-modal .rc-qdrill-box {
+  max-width: min(100%, calc(100vw - 135px)) !important;
+}
+html body[data-erp] #app .rc-qdrill-tbl-wrap,
+html body[data-erp] .retail-modal .rc-qdrill-tbl-wrap {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow-x: auto !important;
+}
+html body[data-erp] #app .rc-qdrill-tbl-wrap table,
+html body[data-erp] .retail-modal .rc-qdrill-tbl-wrap table {
+  min-width: 0 !important;
+  width: 100% !important;
+  table-layout: auto !important;
+}
+html body[data-erp] #app .rc-qdrill-tbl-wrap th,
+html body[data-erp] #app .rc-qdrill-tbl-wrap td,
+html body[data-erp] .retail-modal .rc-qdrill-tbl-wrap th,
+html body[data-erp] .retail-modal .rc-qdrill-tbl-wrap td {
+  padding: 4px 5px !important;
+  font-size: 11px !important;
+}
+@media (max-width: 960px) {
+  html body[data-erp] #app .rc-qdrill-box,
+  html body[data-erp].erp-sidebar-collapsed #app .rc-qdrill-box,
+  html body[data-erp] .retail-modal .rc-qdrill-box {
+    max-width: calc(100vw - 44px) !important;
+  }
+}
+html body[data-erp] .rc-qdrill-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+}
+html body[data-erp] .rc-qdrill-head h4 {
+  margin: 0 0 2px !important;
+  font-size: 13px !important;
+}
+html body[data-erp] .rc-qdrill-tbl-wrap {
+  overflow-x: auto !important;
+}
+html body[data-erp] .rc-qdrill-box tfoot .rc-qdrill-tfoot td {
+  background: #f2fbf6 !important;
+  border-top: 2px solid #9fd8bf !important;
+  font-weight: 800 !important;
+  color: #143d2b !important;
+}
+html body[data-erp] .rc-qdrill-og {
+  font-size: 11.5px !important;
+  padding: 7px 10px !important;
+  border-radius: 8px !important;
+  background: #fdf6e7 !important;
+  border: 1px solid #e5d3a8 !important;
+  color: #6c4c0e !important;
+}
+html body[data-erp] .rc-qdrill-summary-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+@media (max-width: 760px) {
+  html body[data-erp] .rc-qdrill-summary-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+html body[data-erp] .rc-qdrill-card {
+  border: 1px solid var(--line, #e4ded0) !important;
+  border-radius: 9px !important;
+  padding: 9px 11px !important;
+  background: var(--paper, #faf8f3) !important;
+  display: grid !important;
+  gap: 5px !important;
+  align-content: start !important;
+}
+html body[data-erp] .rc-qdrill-card h5 {
+  margin: 0 0 4px !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
+  color: var(--muted, #627068) !important;
+}
+html body[data-erp] .rc-qdrill-kv,
+html body[data-erp] .rc-qdrill-stat-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  font-size: 12px !important;
+}
+html body[data-erp] .rc-qdrill-kv.is-credit b {
+  color: #b45309 !important;
+}
+html body[data-erp] .rc-qdrill-kv.is-net {
+  margin-top: 4px !important;
+  padding-top: 6px !important;
+  border-top: 1px dashed var(--line, #d6cfc0) !important;
+  font-weight: 800 !important;
+  font-size: 13px !important;
+}
+html body[data-erp] .rc-qdrill-kv .rc-qdrill-cval {
+  color: #047857 !important;
+}
+html body[data-erp] .rc-qdrill-stat-row {
+  padding: 5px 8px !important;
+  border-radius: 7px !important;
+  font-weight: 750 !important;
+  border: 1px solid transparent !important;
+}
+html body[data-erp] .rc-qdrill-stat-row.is-collected {
+  background: #ecfdf5 !important;
+  color: #047857 !important;
+  border-color: #86efac !important;
+}
+html body[data-erp] .rc-qdrill-stat-row.is-due {
+  background: #fef2f2 !important;
+  color: #b91c1c !important;
+  border-color: #fca5a5 !important;
+}
+html body[data-erp] .rc-qdrill-stat-row.is-excess {
+  background: #eef2ff !important;
+  color: #4338ca !important;
+  border-color: #a5b4fc !important;
+}
+html body[data-erp] .rc-qdrill-stat-row.is-settled {
+  background: #f0fdfa !important;
+  color: #0f766e !important;
+  border-color: #99f6e4 !important;
 }
 html body[data-erp] .rc-quotation-history.rc-v2c-hist-card table td .pill {
   font-size: var(--gl-ui-label-size, 11px) !important;
@@ -586,15 +857,90 @@ html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c
 html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-excess-head > b,
 html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-em,
 html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals .rc-gst-total-card.is-gst-on .rc-gst-card-state,
-html[data-theme="dark"] body[data-erp] .rc-quotation-history.rc-v2c-hist-card table td:nth-child(6) b,
+html[data-theme="dark"] body[data-erp] .rc-quotation-history.rc-v2c-hist-card table td b.rc-qhist-net-amt,
 html[data-theme="dark"] body[data-erp] .rc-quotation-history.rc-v2c-hist-card table td b.rc-hist-tot-amt {
   color: #34d399 !important;
 }
-html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-amber { color: #fcd34d !important; }
-html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-teal { color: #5eead4 !important; }
+html[data-theme="dark"] body[data-erp] .rc-quotation-history.rc-v2c-hist-card .badge.rc-qhist-col {
+  background: #0d3324 !important;
+  color: #4ade80 !important;
+  border-color: #166534 !important;
+}
+html[data-theme="dark"] body[data-erp] .rc-quotation-history.rc-v2c-hist-card .badge.rc-qhist-due {
+  background: #3d1a1a !important;
+  color: #fca5a5 !important;
+  border-color: #991b1b !important;
+}
+html[data-theme="dark"] body[data-erp] .rc-quotation-history.rc-v2c-hist-card .badge.rc-qhist-excess {
+  background: #172554 !important;
+  color: #93c5fd !important;
+  border-color: #3b82f6 !important;
+}
+html[data-theme="dark"] body[data-erp] .rc-quotation-history.rc-v2c-hist-card .badge.rc-qhist-settled {
+  background: #132f2e !important;
+  color: #5eead4 !important;
+  border-color: #0f766e !important;
+}
+html[data-theme="dark"] body[data-erp] .rc-qdrill-box tfoot .rc-qdrill-tfoot td {
+  background: #123327 !important;
+  border-color: #1f6b4c !important;
+  color: #eef5f0 !important;
+}
+html[data-theme="dark"] body[data-erp] .rc-qdrill-card {
+  background: #131f1a !important;
+  border-color: #24392f !important;
+}
+html[data-theme="dark"] body[data-erp] .rc-qdrill-og {
+  background: #2b2210 !important;
+  border-color: #6b5218 !important;
+  color: #fcd34d !important;
+}
+html[data-theme="dark"] body[data-erp] .rc-qdrill-stat-row.is-collected {
+  background: #0d3324 !important;
+  color: #4ade80 !important;
+  border-color: #166534 !important;
+}
+html[data-theme="dark"] body[data-erp] .rc-qdrill-stat-row.is-due {
+  background: #3d1a1a !important;
+  color: #fca5a5 !important;
+  border-color: #991b1b !important;
+}
+html[data-theme="dark"] body[data-erp] .rc-qdrill-stat-row.is-excess {
+  background: #172554 !important;
+  color: #93c5fd !important;
+  border-color: #3b82f6 !important;
+}
+html[data-theme="dark"] body[data-erp] .rc-qdrill-stat-row.is-settled {
+  background: #132f2e !important;
+  color: #5eead4 !important;
+  border-color: #0f766e !important;
+}
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-amber,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-due { color: #fca5a5 !important; }
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-excess { color: #93c5fd !important; }
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-teal,
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals b.rc-tv-settled { color: #5eead4 !important; }
 html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals .rc-gst-total-card.is-gst-on,
-html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div:has(> #rcFinal),
-html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div:has(> #rcBalanceDue),
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div:has(> #rcFinal) {
+  background: #123327 !important;
+  border-color: #1f6b4c !important;
+}
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div:has(> #rcCollected) {
+  background: #0d3324 !important;
+  border-color: #166534 !important;
+}
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div:has(> #rcBalanceDue.rc-tv-due) {
+  background: #3d1a1a !important;
+  border-color: #991b1b !important;
+}
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div:has(> #rcBalanceDue.rc-tv-excess) {
+  background: #172554 !important;
+  border-color: #3b82f6 !important;
+}
+html[data-theme="dark"] body[data-erp] #rcEstimateForm#rcEstimateForm.rc-est-v2c .rc-totals.rc-v2c-totals > div:has(> #rcBalanceDue.rc-tv-settled) {
+  background: #132f2e !important;
+  border-color: #0f766e !important;
+}
 html[data-theme="dark"] body[data-erp] .rc-quotation-history.rc-v2c-hist-card table tbody tr:has(.rc-hist-tot-lbl) > td {
   background: #123327 !important;
   border-color: #1f6b4c !important;

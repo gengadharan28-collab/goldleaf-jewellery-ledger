@@ -1028,7 +1028,8 @@ const goldleafTenantStyle=document.createElement('style');goldleafTenantStyle.te
     window.rateBookView=function(){
       let html=prevRateBookViewNotif.apply(this,arguments);
       const granted=typeof Notification!=='undefined'&&Notification.permission==='granted';
-      const btn='<button type="button" onclick="glEnableMobileNotifications()" style="margin-left:8px;min-height:30px;padding:4px 10px;font-size:11.5px;border-radius:999px" title="Enable mobile & desktop push notifications for Rate Reminders and live Rate Updates">'+(granted?'🔔 Push Alerts ON':'🔔 Enable Push Alerts')+'</button>';
+      const bellSvg = (typeof erpIcon==='function'?erpIcon('bell',13):'<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>');
+      const btn='<button type="button" onclick="glEnableMobileNotifications()" style="display:inline-flex;align-items:center;gap:5px;margin-left:8px;min-height:30px;padding:4px 10px;font-size:11.5px;border-radius:999px" title="Enable mobile & desktop push notifications for Rate Reminders and live Rate Updates">'+bellSvg+'<span>'+(granted?'Push Alerts ON':'Enable Push Alerts')+'</span></button>';
       return html.replace('<span class="pill">Retail</span>','<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="pill">Retail</span>'+btn+'</div>');
     };
   }

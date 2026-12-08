@@ -7,7 +7,8 @@
     .gl-dt-left,.gl-dt-right{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
     .gl-dt-search{min-width:180px;max-width:280px;padding:6px 10px;border:1px solid var(--line,#d5d0c5);border-radius:8px;font-size:12.5px;background:var(--white,#fff);color:var(--ink,#222)}
     .gl-dt-pill{font-size:11px;font-weight:750;padding:4px 9px;border-radius:999px;background:#ede8dc;color:#5a4d34}
-    .gl-dt-btn{padding:5px 10px;border-radius:7px;border:1px solid var(--line,#d5d0c5);background:var(--white,#fff);color:var(--ink,#222);font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+    .gl-dt-btn{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:7px;border:1px solid var(--line,#d5d0c5);background:var(--white,#fff);color:var(--ink,#222);font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+    .gl-dt-btn svg{width:13px;height:13px;flex:0 0 auto;opacity:.88}
     .gl-dt-btn.active{background:var(--green,#18392a);color:#fff;border-color:var(--green,#18392a)}
     .gl-dt-filter-bar{display:none;flex-wrap:wrap;gap:8px;align-items:flex-end;padding:10px;background:var(--paper,#faf8f4);border:1px solid var(--line,#e2ddd3);border-radius:10px;margin-bottom:8px}
     .gl-dt-filter-bar.open{display:flex}
@@ -42,6 +43,12 @@
     }
   `;
   document.head.append(style);
+
+  const DT_ICO = {
+    filter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>',
+    cols: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>',
+    sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>'
+  };
 
   function parseSortVal(txt){
     const s = String(txt||'').replace(/[₹,g%]/g,'').trim();
@@ -172,7 +179,7 @@
         inner += '<label class="gl-dt-fitem"><span>'+esc(c.label)+'</span><select data-f-col="'+c.idx+'"><option value="">All</option>'+c.vals.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('')+'</select></label>';
       });
       inner += '<div style="display:flex;gap:6px;align-items:center">'
-        + '<button type="button" class="gl-dt-btn" data-f-cust>⚙️ Customize Filters</button>'
+        + '<button type="button" class="gl-dt-btn" data-f-cust>' + DT_ICO.sliders + '<span>Customize Filters</span></button>'
         + '<button type="button" class="gl-dt-btn" data-f-reset>Reset</button>'
         + '</div>';
       bar.innerHTML = inner;
@@ -253,6 +260,7 @@
       const m = String(quoteBtn.getAttribute('onclick')||'').match(/rcEditEstimate\('([^']+)'\)/);
       if(m){
         const q = (db.retailDocuments||[]).find(x=>x.id===m[1]);
+        if(q && typeof window.rcEstimateDetailHtml === 'function') return window.rcEstimateDetailHtml(q);
         if(q && Array.isArray(q.items)){
           const rows = q.items.map((it, i) => '<tr><td>'+(i+1)+'</td><td><b>'+esc(it.product||'—')+'</b></td><td>'+esc(it.purity||'—')+'</td><td>'+(it.pieces||1)+'</td><td>'+fmt(it.grossWeight||0)+' g</td><td>'+fmt(it.netWeight||0)+' g</td><td>'+rateMoney(it.rate||0)+'</td><td>'+rateMoney(it.makingTotal||0)+'</td><td><b>'+rateMoney(it.subtotal||0)+'</b></td></tr>').join('');
           return '<div class="gl-drill-box"><h4>Quotation Items · '+esc(q.documentNo)+'</h4><table><thead><tr><th>#</th><th>Product</th><th>Purity</th><th>Pcs</th><th>Gross g</th><th>Net g</th><th>Rate</th><th>Making</th><th>Amount</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
@@ -307,7 +315,7 @@
       const sec = tbl.closest('section, .panel');
       const headSlot = sec?.querySelector(headSel);
       if(headSlot){
-        const btn = document.createElement('button'); btn.type='button'; btn.className='gl-dt-btn'; btn.textContent='⚙️ Display';
+        const btn = document.createElement('button'); btn.type='button'; btn.className='gl-dt-btn'; btn.innerHTML=DT_ICO.cols+'<span>Display</span>';
         btn.onclick = () => openDisplayColumnsModal(tbl, storeKey, lbl);
         headSlot.prepend(btn);
       }
@@ -322,6 +330,7 @@
       const tbl = wrap.querySelector('table'); if(!tbl) return;
       if(tbl.id==='rbItemsTable' || tbl.id==='rcQuoteTable' || tbl.closest('form')) return;
       const tbody = tbl.querySelector('tbody'); if(!tbody) return;
+      tbody.querySelectorAll(':scope > tr').forEach(r => { if (r.querySelector('.rc-hist-tot-lbl')) r.classList.add('gl-history-total'); });
       const dataRows = Array.from(tbody.querySelectorAll(':scope > tr:not(.gl-history-total):not(.rco-subtable-row):not(.gl-drill-row)'));
       if(dataRows.length === 0) return;
 
@@ -393,7 +402,7 @@
 
       if(rcoBarRight){
         if(!rcoBarRight.querySelector('.gl-dt-disp-trigger')){
-          const dispBtn = document.createElement('button'); dispBtn.type='button'; dispBtn.className='gl-dt-btn gl-dt-disp-trigger'; dispBtn.textContent='⚙️ Display Columns';
+          const dispBtn = document.createElement('button'); dispBtn.type='button'; dispBtn.className='gl-dt-btn gl-dt-disp-trigger'; dispBtn.innerHTML=DT_ICO.cols+'<span>Display Columns</span>';
           dispBtn.onclick = () => openDisplayColumnsModal(tbl, storeKey);
           rcoBarRight.append(dispBtn);
           const csvBtn = document.createElement('button'); csvBtn.type='button'; csvBtn.className='gl-dt-btn gl-dt-csv'; csvBtn.textContent='CSV';
@@ -410,12 +419,12 @@
           pill.textContent = vis + ' / ' + dataRows.length + ' rows';
         });
         if(hasAny){
-          const fBtn = document.createElement('button'); fBtn.type='button'; fBtn.className='gl-dt-btn'; fBtn.textContent='🔍 Filter';
+          const fBtn = document.createElement('button'); fBtn.type='button'; fBtn.className='gl-dt-btn'; fBtn.innerHTML=DT_ICO.filter+'<span>Filter</span>';
           fBtn.onclick = () => { fBtn.classList.toggle('active'); filterBar.classList.toggle('open'); };
           dtRight.append(fBtn);
         }
 
-        const dispBtn = document.createElement('button'); dispBtn.type='button'; dispBtn.className='gl-dt-btn'; dispBtn.textContent='⚙️ Display Columns';
+        const dispBtn = document.createElement('button'); dispBtn.type='button'; dispBtn.className='gl-dt-btn'; dispBtn.innerHTML=DT_ICO.cols+'<span>Display Columns</span>';
         dispBtn.onclick = () => openDisplayColumnsModal(tbl, storeKey);
         dtRight.append(dispBtn);
 

@@ -1,8 +1,8 @@
 {
-  "version": "2.39.08",
-  "releaseDate": "07 Dec 2026",
+  "version": "2.39.09",
+  "releaseDate": "08 Dec 2026",
   "apkVersion": "2.39.08",
   "apkVersionCode": 9,
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.08-apk9",
-  "notes": "Platform-wide Refresh Auto-Update freeze, Per-Shop Updates toggle, High Alert + Per-Admin Screen Protection, Software Sales Lite/LockDelete/Watermark/Daily Offer Popup, Collected share return cap, and Android APK v9 background Breach Push notifications"
+  "notes": "Professional vector SVG icons & compact aligned Super Admin console + color-coded Collected/Balance Due/Excess & detailed Quotation History dropdown with totals"
 }

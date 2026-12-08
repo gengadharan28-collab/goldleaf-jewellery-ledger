@@ -3130,7 +3130,7 @@
           bell.className = 'erp-icon-button';
           bell.title = 'Announcements';
           bell.setAttribute('aria-label', 'Announcements');
-          bell.textContent = '🔔';
+          bell.innerHTML = typeof erpIcon === 'function' ? erpIcon('bell') : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>';
           bell.onclick = () => window.glOpenAnnouncements?.();
           const brEl = document.getElementById('glBranchSwitcher');
           if (brEl) brEl.after(bell); else barRight.prepend(bell);
