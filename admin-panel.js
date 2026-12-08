@@ -288,6 +288,7 @@ const PLATFORM_MODULE_LIST = [
   ['rate_book', 'Rate Book (Navigation)', 'Rate Book tab in navigation bar', true],
   ['update_history', 'Update History (Navigation)', 'Update History tab in navigation bar', true],
   ['settings_access', 'Settings (Navigation)', 'Settings tab in navigation bar', true],
+  ['backup_nav', 'Backup (Navigation)', 'Small Backup shortcut in the navigation bar (Local & Google Drive backup / restore) - OFF by default', false],
   ['lot_entry', 'Lot Entry (Navigation)', 'Lot Entry tab in navigation bar', true],
   ['repairs', 'Repairs (Navigation)', 'Repairs tab in navigation bar', true],
   ['suppliers', 'Suppliers (Navigation)', 'Suppliers tab in navigation bar', true],

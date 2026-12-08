@@ -368,7 +368,22 @@ window.glIsEstimationOnlyShop=function(){
     document.head.appendChild(st);
   }
 })();
-window.erpApplyEstOnlyIsolation=function(){
+window.erpApplyBackupNav=function(){
+  try{
+    const nav=document.getElementById('nav'); if(!nav)return;
+    const retail=typeof session!=='undefined'&&session&&typeof goldleafContext!=='undefined'&&goldleafContext&&!goldleafContext.is_super_admin&&goldleafContext.has_access&&typeof workspaceMode!=='undefined'&&workspaceMode==='retail'&&typeof window.glShopHasFeature==='function';
+    const want=!!retail&&window.glShopHasFeature('backup_nav')&&!window.glIsEstimationOnlyShop?.();
+    let btn=nav.querySelector(':scope>button[data-gl-backup-nav]');
+    if(!want){btn?.remove();return;}
+    if(btn)return;
+    btn=document.createElement('button');
+    btn.type='button';btn.dataset.glBackupNav='1';btn.setAttribute('aria-label','Backup');btn.title='Backup';
+    btn.innerHTML='<span class="nav-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"></ellipse><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"></path><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"></path></svg></span><span class="erp-nav-label">Backup</span>';
+    btn.onclick=()=>{try{document.body.classList.remove('erp-mobile-nav-open');}catch(_){}window.rgaOpenSetting&&window.rgaOpenSetting('Backup','Backup & Restore (Drive / Local)');};
+    const more=nav.querySelector(':scope>.more-button');
+    if(more)nav.insertBefore(btn,more);else nav.appendChild(btn);
+  }catch(_){}
+};window.erpApplyEstOnlyIsolation=function(){
   const only=window.glIsEstimationOnlyShop();
   document.body.classList.toggle('gl-est-only',only);
   if(!only){delete document.body.dataset.estSettings;return;}
@@ -394,6 +409,7 @@ window.addEventListener('gl:rendered',()=>{try{window.erpApplyEstOnlyIsolation()
 (function(){ if(!document.getElementById('glFeatureOffCss')){ const st=document.createElement('style'); st.id='glFeatureOffCss'; st.textContent='body.gl-off-chit .rc-v2c-chit-pick,body.gl-off-chit #rcEstChitBox,body.gl-off-chit #rcChitInfoCard,body.gl-off-chit .rc-est-chit-box,body.gl-off-chit [data-chit-only]{display:none!important}'; document.head.appendChild(st);} })();
 window.erpApplyModuleEntitlements=function(){
   window.erpApplyModuleEntitlementsBase();
+  try{window.erpApplyBackupNav();}catch(_){}
   try{ const retail=typeof workspaceMode!=='undefined'&&workspaceMode==='retail'&&typeof goldleafContext!=='undefined'&&goldleafContext&&!goldleafContext.is_super_admin&&typeof window.glShopHasFeature==='function'; document.body.classList.toggle('gl-off-chit', !!retail&&!window.glShopHasFeature('chit')); }catch(_){}
   try{window.erpApplyEstOnlyIsolation();}catch(_){}
 };

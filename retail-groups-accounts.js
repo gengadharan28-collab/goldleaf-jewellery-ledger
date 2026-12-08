@@ -4171,7 +4171,7 @@
       : (typeof window.glCanAccessAppearanceStudio === 'function' ? window.glCanAccessAppearanceStudio() : true);
     const fdEnabled = typeof window.glCanAccessFormatDesigner === 'function' ? window.glCanAccessFormatDesigner() : false;
     const waEnabled = typeof window.glCanAccessWhatsApp === 'function' ? window.glCanAccessWhatsApp() : false;
-    const backupEnabled = typeof window.glShopHasFeature !== 'function' || window.glShopHasFeature('backup_drive');
+    const backupEnabled = typeof window.glShopHasFeature !== 'function' || (window.glShopHasFeature('backup_drive') || window.glShopHasFeature('backup_nav'));
     const loanEnabled = typeof goldleafContext === 'undefined' || !goldleafContext || goldleafContext.jewel_loan_enabled !== false;
     return RGA_SETTINGS_HUB.map(([catName, items]) => {
       if (catName === 'Jewel Loan Setup' && !loanEnabled) return null;
@@ -4478,7 +4478,7 @@
     }
 
     const q = (rgaState.settingsSearch || '').trim().toLowerCase();
-    const backupEnabled = typeof window.glShopHasFeature !== 'function' || window.glShopHasFeature('backup_drive');
+    const backupEnabled = typeof window.glShopHasFeature !== 'function' || (window.glShopHasFeature('backup_drive') || window.glShopHasFeature('backup_nav'));
     const filteredCats = enabledHub.map(([catName, items]) => [
       catName,
       !q ? items : items.filter(([lbl, key, desc]) => (catName + ' ' + lbl + ' ' + key + ' ' + desc).toLowerCase().includes(q))
