@@ -1151,7 +1151,11 @@
   };
   window.glSetWaLaunchMode = function (mode) {
     const clean = mode === 'app' ? 'app' : 'web';
-    try { localStorage.setItem('gl_wa_launch_mode', clean); } catch (_) {}
+    try {
+      localStorage.setItem('gl_wa_launch_mode', clean);
+      if (clean === 'app') localStorage.setItem('gl_wa_desktop_choice', 'app');
+      else if (localStorage.getItem('gl_wa_desktop_choice') === 'app') localStorage.removeItem('gl_wa_desktop_choice');
+    } catch (_) {}
     return clean;
   };
   window.glGetWaDispatchMode = function () {
@@ -1214,7 +1218,56 @@
         window.postMessage({ type: 'GL_WA_SINGLE_TAB_SEND', phone: digits, text: msgText, url: cleanUrl }, '*');
         return { ok: true, method: 'chrome-ext-single-tab' };
       }
-      // 3. Persistent single window reference + unified target name 'gl_whatsapp_web' (no noopener, no _blank)
+      // 3. Desktop browser: Chrome blocks web pages from reaching a WhatsApp Web tab the user opened,
+      //    so reuse is only possible via WhatsApp Desktop App (whatsapp://) or the Chrome bridge.
+      const uaNow = navigator.userAgent || '';
+      const isDesktopBrowser = !/Android|iPhone|iPad|Mobile|GoldleafAPK|; wv\)/i.test(uaNow);
+      if (isDesktopBrowser) {
+        let choice = '';
+        try { choice = localStorage.getItem('gl_wa_desktop_choice') || ''; } catch (_) {}
+        const appUrl = 'whatsapp://send?' + (digits ? ('phone=' + digits + '&') : '') + 'text=' + encodeURIComponent(msgText);
+        const openApp = () => {
+          try { if (preWin && !preWin.closed) preWin.close(); } catch (_) {}
+          const a = document.createElement('a');
+          a.href = appUrl;
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => a.remove(), 250);
+        };
+        if (choice === 'app') {
+          openApp();
+          return { ok: true, method: 'desktop-app' };
+        }
+        if (choice !== 'tab') {
+          try { if (preWin && !preWin.closed) preWin.close(); } catch (_) {}
+          document.getElementById('glWaDesktopChoice')?.remove();
+          const extHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-WhatsApp-Single-Tab-Chrome-Extension.zip';
+          const box = document.createElement('div');
+          box.id = 'glWaDesktopChoice';
+          box.style.cssText = 'position:fixed;inset:0;z-index:2147483600;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.45)';
+          box.innerHTML = '<div style="width:min(400px,100%);background:#fff;color:#13251c;border-radius:14px;border:2px solid #16a34a;padding:18px;font-family:system-ui,sans-serif;box-shadow:0 20px 50px rgba(0,0,0,.4)">'
+            + '<div style="font-size:15px;font-weight:800;margin-bottom:6px">Send WhatsApp without new tabs</div>'
+            + '<div style="font-size:12.5px;line-height:1.45;color:#475569;margin-bottom:12px">Chrome does not let websites use a WhatsApp Web tab you already opened. Choose how to send (saved for next time):</div>'
+            + '<button type="button" data-c="app" style="width:100%;min-height:42px;margin-bottom:8px;border-radius:10px;border:0;background:#15803d;color:#fff;font-weight:800;cursor:pointer">Use WhatsApp Desktop App (recommended)</button>'
+            + '<a href="' + extHref + '" data-c="ext" style="display:flex;align-items:center;justify-content:center;min-height:40px;margin-bottom:8px;border-radius:10px;border:1.5px solid #16a34a;color:#15803d;font-weight:750;text-decoration:none">Install Chrome Single-Tab Bridge (.zip)</a>'
+            + '<button type="button" data-c="tab" style="width:100%;min-height:38px;border-radius:10px;border:1px solid #cbd5e1;background:transparent;color:#334155;font-weight:650;cursor:pointer">Continue in a browser tab</button>'
+            + '</div>';
+          box.addEventListener('click', ev => {
+            const c = ev.target?.closest?.('[data-c]')?.dataset?.c;
+            if (ev.target === box) { box.remove(); return; }
+            if (!c) return;
+            if (c === 'ext') { setTimeout(() => box.remove(), 50); return; }
+            ev.preventDefault();
+            box.remove();
+            try { localStorage.setItem('gl_wa_desktop_choice', c); } catch (_) {}
+            if (c === 'app') { window.glSetWaLaunchMode?.('app'); openApp(); }
+            else { window.glOpenSingleWhatsappTab(cleanUrl, digits, msgText, null); }
+          });
+          document.body.appendChild(box);
+          return { ok: true, method: 'desktop-choice' };
+        }
+      }
+      // 4. Persistent single window reference + unified target name 'gl_whatsapp_web' (no noopener, no _blank)
       if (preWin && !preWin.closed) {
         preWin.location.href = cleanUrl;
         try { preWin.focus(); } catch (_) {}
