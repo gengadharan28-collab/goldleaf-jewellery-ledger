@@ -525,7 +525,7 @@ window.setupGlobalEntitlementsRealtime = function() {
           if (!hit) return;
           try { localStorage.removeItem(glLoginSessionKey()); } catch (_) {}
           try { say('Super Admin disconnected this screen.', { forceModal: true, title: 'Signed out' }); } catch (_) {}
-          setTimeout(() => { try { window.platformSignOut && window.platformSignOut(); } catch (_) {} }, 900);
+          try { window.glHardBlockUi && window.glHardBlockUi(); } catch (_) {} setTimeout(() => { try { window.platformSignOut && window.platformSignOut(); } catch (_) {} }, 900);
         } catch (_) {}
       })
       .on('broadcast', { event: 'shared_rates_updated' }, (msg) => {
@@ -2852,6 +2852,24 @@ function glLoginSessionKey() {
     return 'gl_screen_ok_' + (session?.user?.id || '') + '_' + sid;
   } catch (_) { return 'gl_screen_ok_' + (session?.user?.id || ''); }
 }
+window.glHardBlockUi = function () {
+  try {
+    if (document.getElementById('glDisconnectOverlay')) return;
+    if (!document.getElementById('glHardBlockCss')) {
+      const st = document.createElement('style');
+      st.id = 'glHardBlockCss';
+      st.textContent = 'body:has(#glScreenLimitModal) #erpWorkbar,body:has(#glScreenLimitModal) .side,body:has(#glTrialEndedModal) #erpWorkbar,body:has(#glTrialEndedModal) .side,body:has(#glDisconnectOverlay) #erpWorkbar,body:has(#glDisconnectOverlay) .side{display:none!important}';
+      document.head.appendChild(st);
+    }
+    const ov = document.createElement('div');
+    ov.id = 'glDisconnectOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483641;background:#0b1a13;color:#fdf2d0;display:grid;place-items:center;font:700 15px system-ui,sans-serif';
+    ov.textContent = 'Signing out\u2026';
+    document.body.appendChild(ov);
+    setTimeout(() => { try { ov.remove(); } catch (_) {} }, 6000);
+  } catch (_) {}
+};
+if (!document.getElementById('glHardBlockCss')) { try { window.glHardBlockUi(); document.getElementById('glDisconnectOverlay')?.remove(); } catch (_) {} }
 window.glClaimScreenSlot = async function (forceRender = false) {
   if (!session || !client || !goldleafContext?.shop_id || goldleafContext.is_super_admin || platformIsDemo()) return true;
   const screenId = glGetScreenId();
@@ -2868,7 +2886,7 @@ window.glClaimScreenSlot = async function (forceRender = false) {
       window.__glSlotHeldAt = 0;
       try { localStorage.removeItem(glLoginSessionKey()); } catch (_) {}
       try { say('This screen was disconnected by Admin.', { forceModal: true, title: 'Signed out' }); } catch (_) {}
-      setTimeout(() => { try { window.platformSignOut && window.platformSignOut(); } catch (_) {} }, 900);
+      try { window.glHardBlockUi && window.glHardBlockUi(); } catch (_) {} setTimeout(() => { try { window.platformSignOut && window.platformSignOut(); } catch (_) {} }, 900);
       return false;
     }
     // Same login on a newer device wins: older device is signed out automatically.
@@ -2881,7 +2899,7 @@ window.glClaimScreenSlot = async function (forceRender = false) {
         try { localStorage.removeItem(okKey); } catch (_) {}
         window.__glScreenTakeover = true;
         try { say('You were signed out because this account was opened on another device.', { forceModal: true, title: 'Signed out' }); } catch (_) {}
-        setTimeout(() => { try { window.platformSignOut && window.platformSignOut(); } catch (_) {} }, 1200);
+        try { window.glHardBlockUi && window.glHardBlockUi(); } catch (_) {} setTimeout(() => { try { window.platformSignOut && window.platformSignOut(); } catch (_) {} }, 1200);
         return false;
       }
       const mine = (Array.isArray(res.data.screens) ? res.data.screens : []).filter(sc => String(sc.user_email || '').toLowerCase() === me && sc.screen_id && sc.screen_id !== screenId);
@@ -2946,7 +2964,7 @@ if (!window.__glScreenHeartbeatStarted) {
               window.__glSlotHeldAt = 0;
               try { localStorage.removeItem(glLoginSessionKey()); } catch (_) {}
               try { say('This screen was disconnected by Admin.', { forceModal: true, title: 'Signed out' }); } catch (_) {}
-              setTimeout(() => { try { window.platformSignOut && window.platformSignOut(); } catch (_) {} }, 900);
+              try { window.glHardBlockUi && window.glHardBlockUi(); } catch (_) {} setTimeout(() => { try { window.platformSignOut && window.platformSignOut(); } catch (_) {} }, 900);
               return;
             }
           }
