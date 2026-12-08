@@ -2274,7 +2274,7 @@ function rcQuoteForm(){
     +'<button type="button" class="gl-icon-act" data-gl-ico="plus" title="New Customer Tab" aria-label="New Tab" onclick="rcQuoteAddTab()">＋</button>'
     +'<button type="button" class="gl-icon-act" data-gl-ico="view" title="Modal View" aria-label="Modal View" onclick="rcViewCurrentEstimateSlip()">👁️</button>'
     +'<button type="button" class="gl-icon-act" data-gl-ico="pos" title="80mm Thermal / PDF" aria-label="Print" onclick="rcPrintEstimate()">🧾</button>'
-    +((typeof window.glCanAccessWhatsApp === 'function' && window.glCanAccessWhatsApp()) ? '<button type="button" class="gl-icon-act wa" data-gl-ico="wa" data-gl-wa-feature="1" title="WhatsApp Customer" aria-label="WhatsApp Customer" onclick="rcShareQuoteWhatsApp('+(q?.id?'\''+esc(q.id)+'\'':'')+')">💬</button>' : '')
+    +((typeof window.glCanAccessWhatsApp === 'function' && window.glCanAccessWhatsApp()) ? '<button type="button" class="gl-icon-act wa" data-gl-ico="wa" data-gl-wa-feature="1" title="WhatsApp Customer" aria-label="WhatsApp Customer" onmouseenter="window.rcPrewarmQuoteWa&&rcPrewarmQuoteWa('+(q?.id?'\''+esc(q.id)+'\'':'\'\'')+')" onclick="rcShareQuoteWhatsApp('+(q?.id?'\''+esc(q.id)+'\'':'')+')">💬</button>' : '')
     +(q?.id ? '<button type="button" class="gl-icon-act convert" data-gl-ico="convert" title="Convert to Sales Bill" aria-label="Convert to Sales Bill" onclick="rcConvert(\''+esc(q.id)+'\')">⚡</button>' : '')
     +'<button type="submit" class="gl-icon-act primary" data-gl-ico="save" title="'+(q?'Save Changes':'Save Quotation')+'" aria-label="'+(q?'Save Changes':'Save Quotation')+'">💾</button>'
     +'</div>'
@@ -2368,7 +2368,7 @@ function rcEstimateHistory(){
       + '<button type="button" class="gl-icon-act" data-gl-ico="edit" title="Edit Quotation" aria-label="Edit Quotation" onclick="rcEditEstimate(\'' + esc(q.id) + '\')">✏️</button>'
       + '<button type="button" class="gl-icon-act" data-gl-ico="view" title="View Quotation Slip" aria-label="View Quotation Slip" onclick="rcViewSavedEstimate(\'' + esc(q.id) + '\')">👁️</button>'
       + '<button type="button" class="gl-icon-act" data-gl-ico="print" title="Print / PDF" aria-label="Print or Save PDF" onclick="rcPrintSavedEstimate(\'' + esc(q.id) + '\')">🖨️</button>'
-      + ((typeof window.glCanAccessWhatsApp === 'function' && window.glCanAccessWhatsApp()) ? '<button type="button" class="gl-icon-act wa" data-gl-ico="wa" data-gl-wa-feature="1" title="WhatsApp Customer" aria-label="WhatsApp Customer" onclick="rcShareQuoteWhatsApp(\'' + esc(q.id) + '\')">💬</button>' : '')
+      + ((typeof window.glCanAccessWhatsApp === 'function' && window.glCanAccessWhatsApp()) ? '<button type="button" class="gl-icon-act wa" data-gl-ico="wa" data-gl-wa-feature="1" title="WhatsApp Customer" aria-label="WhatsApp Customer" onmouseenter="window.rcPrewarmQuoteWa&&rcPrewarmQuoteWa(\'' + esc(q.id) + '\')" onclick="rcShareQuoteWhatsApp(\'' + esc(q.id) + '\')">💬</button>' : '')
       + '<button type="button" class="gl-icon-act qreturn" data-gl-ico="return" title="Return Items from this Quotation" aria-label="Return Items from this Quotation" onclick="rcStartReturnFromQuote(\'' + esc(q.id) + '\')">↩</button>'
       + '<button type="button" class="gl-icon-act convert" data-gl-ico="convert" title="Convert to Sales Bill" aria-label="Convert to Sales Bill" onclick="rcConvert(\'' + esc(q.id) + '\')">⚡</button>'
       + '<button type="button" class="gl-icon-act danger rc-history-delete" data-gl-ico="del" title="Delete Quotation" aria-label="Delete Quotation" onclick="rcDeleteEstimate(\'' + esc(q.id) + '\')">🗑️</button>'
@@ -2997,25 +2997,48 @@ function rcQuoteWhatsAppText(q,c){
   const money=value=>rateMoney(value),grams=value=>fmt(value)+'g';
   const generalVisible={huid:cfg.showHuid,gross:cfg.showGrossLess,less:cfg.showGrossLess,net:cfg.showNetWeight,wastage:cfg.showWastage,making:cfg.showMaking,stone:cfg.showStones,stoneCharge:cfg.showStones};
   const field=(key,label,value)=>(generalVisible[key]!==false)?label+': '+value:null;
+  const gold=model.invoiceItems.find(it=>String(it.metalType||it.metal||'').toLowerCase()!=='silver'&&!/silver|chandi|925|999/i.test(String(it.product||'')));
+  const silver=model.invoiceItems.find(it=>String(it.metalType||it.metal||'').toLowerCase()==='silver'||/silver|chandi|925|999/i.test(String(it.product||'')));
+  const gRate=n(gold?.rate)||n(model.goldRate)||n(db.rates?.gold22)||(n(db.rates?.gold24)?Math.round(n(db.rates.gold24)*22/24):0);
+  const sRate=n(silver?.rate)||n(model.silverRate)||n(db.rates?.silverBoard)||n(db.rates?.silver);
+  const itemLines=[];
+  model.invoiceItems.forEach((it,i)=>{
+    const details=[field('product','Product',it.product||'—'),field('purity','Purity',it.purity==='—'?(it.purityValue||'—'):it.purity),field('huid','HUID',it.huid||'—'),field('pieces','Pcs',it.pieces||1),field('gross','Gross',grams(it.grossWeight)),field('less','Less',grams(it.lessWeight)),field('net','Net',grams(it.netWeight)),field('wastage','Wastage',n(it.wastage)+(it.wastageMode==='grams'?'g':'%')+(cfg.showWastageAmount!==false?'\n  Amount: '+money(it.wastageAmount):'')),field('making','Making',money(it.makingTotal)),field('hallmark','Hallmark',it.hallmarkCharge!=null?money(it.hallmarkCharge):'—'),field('stone','Stone',n(it.stoneWeight)>0?grams(it.stoneWeight):'—'),field('stoneCharge','Stone charge',money(it.stoneAmount)),field('itemTotal','Item total',money(it.subtotal))].filter(Boolean);
+    itemLines.push('*Item '+(i+1)+'*');
+    if(compact){for(let j=0;j<details.length;j+=3)itemLines.push(details.slice(j,j+3).join(' | '));}
+    else itemLines.push(...details);
+    if(i<model.invoiceItems.length-1)itemLines.push('────────────────');
+  });
+  const appCfg = typeof window.rgaGetAppConfig === 'function' ? (window.rgaGetAppConfig() || {}) : {};
+  if (String(appCfg.waTplEstimate || '').trim() && typeof window.glFormatWaTemplate === 'function') {
+    const totStr = model.totals?.find(t => /NET ESTIMATE/i.test(String(t[0]||'')))?.[1] || money(q.amount);
+    const totalNetWt = grams(model.invoiceItems.reduce((s, it) => s + n(it.netWeight), 0));
+    return window.glFormatWaTemplate('estimate', {
+      shop,
+      customer: c?.name || 'Customer',
+      phone: c?.phone || c?.whatsapp || '',
+      docNo: q.documentNo || 'Draft',
+      date: q.when ? String(q.when).replace('T', ' ') : new Date().toLocaleDateString('en-IN'),
+      validUntil: q.validUntil || 'Today',
+      items: itemLines.join('\n'),
+      itemsShort: model.invoiceItems.map(it => it.product || 'Jewellery').join(', '),
+      netWeight: totalNetWt,
+      goldRate: gRate > 0 ? money(gRate) : '—',
+      silverRate: sRate > 0 ? money(sRate) : '—',
+      total: totStr,
+      paid: money(q.collectedAmount || 0),
+      balance: money(Math.max(0, n(q.amount) - n(q.collectedAmount)))
+    });
+  }
   const lines=['*'+shop.toUpperCase()+'*',compact?'*ESTIMATE* · Not a tax invoice':'*ESTIMATION / QUOTATION*'];
   if(compact){
-    const gold=model.invoiceItems.find(it=>String(it.metalType||it.metal||'').toLowerCase()!=='silver'&&!/silver|chandi|925|999/i.test(String(it.product||'')));
-    const silver=model.invoiceItems.find(it=>String(it.metalType||it.metal||'').toLowerCase()==='silver'||/silver|chandi|925|999/i.test(String(it.product||'')));
-    const gRate=n(gold?.rate)||n(model.goldRate)||n(db.rates?.gold22)||(n(db.rates?.gold24)?Math.round(n(db.rates.gold24)*22/24):0);
-    const sRate=n(silver?.rate)||n(model.silverRate)||n(db.rates?.silverBoard)||n(db.rates?.silver);
     lines.push('Gold '+(gRate>0?money(gRate)+'/g':'—')+' | Silver '+(sRate>0?money(sRate)+'/g':'—'));
   }
   lines.push('No: '+(q.documentNo||'Draft')+' | '+(q.when?String(q.when).replace('T',' '):'Today'));
   lines.push('Customer: '+(c?.name||'Customer')+(c?.phone?' | '+c.phone:''));
   if(!compact&&q.validUntil)lines.push('Valid until: '+q.validUntil);
   lines.push('────────────────');
-  model.invoiceItems.forEach((it,i)=>{
-    const details=[field('product','Product',it.product||'—'),field('purity','Purity',it.purity==='—'?(it.purityValue||'—'):it.purity),field('huid','HUID',it.huid||'—'),field('pieces','Pcs',it.pieces||1),field('gross','Gross',grams(it.grossWeight)),field('less','Less',grams(it.lessWeight)),field('net','Net',grams(it.netWeight)),field('wastage','Wastage',n(it.wastage)+(it.wastageMode==='grams'?'g':'%')+(cfg.showWastageAmount!==false?'\n  Amount: '+money(it.wastageAmount):'')),field('making','Making',money(it.makingTotal)),field('hallmark','Hallmark',it.hallmarkCharge!=null?money(it.hallmarkCharge):'—'),field('stone','Stone',n(it.stoneWeight)>0?grams(it.stoneWeight):'—'),field('stoneCharge','Stone charge',money(it.stoneAmount)),field('itemTotal','Item total',money(it.subtotal))].filter(Boolean);
-    lines.push('*Item '+(i+1)+'*');
-    if(compact){for(let j=0;j<details.length;j+=3)lines.push(details.slice(j,j+3).join(' | '));}
-    else lines.push(...details);
-    if(i<model.invoiceItems.length-1)lines.push('────────────────');
-  });
+  lines.push(...itemLines);
   lines.push('────────────────');
   lines.push('*Total product amount: '+money(model.invoiceItems.reduce((sum,it)=>sum+n(it.subtotal),0))+'*');
   if(cfg.showExchange&&model.exchange?.length)model.exchange.forEach(it=>lines.push('Old gold: '+(it.product||'Gold')+' · '+grams(it.grossWeight||it.weight)+' · '+n(it.testingPurity)+'% · '+money(it.rate)+'/g · '+money(it.amount)));
@@ -3025,6 +3048,21 @@ function rcQuoteWhatsAppText(q,c){
   if(cfg.showTerms)lines.push(cfg.estimateBottomMargin||cfg.footerText||'Thank you!');
   return lines.join('\n');
 }
+
+window.rcPrewarmQuoteWa = function(id){
+  try {
+    if (typeof window.glCanAccessWhatsApp === 'function' && !window.glCanAccessWhatsApp()) return;
+    if (typeof window.glPrewarmPdfShare !== 'function') return;
+    const f = document.getElementById('rcEstimateForm');
+    const q = id ? rcDocs('retail-estimate').find(x => x.id === id) : (f ? rcEstimateRead(f) : null);
+    if (!q) return;
+    const validItems = (q.items || []).filter(rcQuoteItemValid);
+    if (!validItems.length) return;
+    const quoteForShare = Object.assign({}, q, { items: validItems });
+    const fname = String(quoteForShare.documentNo || 'Quotation').replace(/[^A-Za-z0-9_-]+/g, '-') + '.pdf';
+    window.glPrewarmPdfShare(rcQuoteModel(quoteForShare), 'retail', null, fname, false);
+  } catch (_) {}
+};
 
 function rcResolveCustomerPhoneNorm(customer, fallbackSearchText='') {
   const candidates = [customer?.whatsapp, customer?.phone, customer?.mobile, customer?.alternatePhone, fallbackSearchText];
@@ -3124,43 +3162,82 @@ window.rcShareQuoteWhatsApp = function(id){
 
   document.getElementById('rcWaChoiceModal')?.remove();
   const cfg=pdfConfig('retail');
-  const modeInfo = typeof window.glGetWaDispatchMode === 'function' ? window.glGetWaDispatchMode() : { apiConfigured: false, modeLabel: 'WhatsApp Web / App Chat Pre-filled' };
+  const modeInfo = typeof window.glGetWaDispatchMode === 'function' ? window.glGetWaDispatchMode() : { apiConfigured: false, launchMode: 'web', quickAction: 'ask', isMobileUa: false, modeLabel: 'WhatsApp Web (Warm Tab Reuse)' };
   const shopName = cfg.shopName || goldleafContext?.shop_name || db.shopName || 'Goldleaf Jewellery';
   const chosen=cfg.estimateTemplate||'detailed-estimate';
+  const fname=String(quoteForShare.documentNo||'Quotation').replace(/[^A-Za-z0-9_-]+/g,'-')+'.pdf';
+  const quoteModel = rcQuoteModel(quoteForShare);
+
+  // 1-Click Lightning Action when configured in Settings -> WhatsApp Integration
+  if (modeInfo.quickAction === 'sms') {
+    const text = rcQuoteWhatsAppText(quoteForShare, customerObj);
+    if (typeof window.glSendWhatsAppMessage === 'function') {
+      window.glSendWhatsAppMessage({ phone, text, shopName, successToast: '✓ Quotation sent to +' + phone + '.', fallbackToast: '⚡ WhatsApp opened with quotation for +' + phone + '.' });
+    }
+    return;
+  }
+  if (modeInfo.quickAction === 'pdf' && typeof window.pdfShareOrDownload === 'function') {
+    window.pdfShareOrDownload(quoteModel, 'retail', null, phone, fname);
+    return;
+  }
+
+  // Pre-build & cache PDF blob in the background immediately while modal opens (0ms wait on click!)
+  const warmEntry = typeof window.glPrewarmPdfShare === 'function' ? window.glPrewarmPdfShare(quoteModel, 'retail', null, fname, true) : null;
+
   const isVerified = !!(customerObj.whatsappVerified && String(customerObj.whatsappVerifiedPhone || '') === norm.local10);
   const backdrop=document.createElement('div');
   backdrop.id='rcWaChoiceModal';
   backdrop.className='retail-modal-backdrop';
-  backdrop.innerHTML='<section class="retail-modal" role="dialog" aria-modal="true" aria-labelledby="rcWaChoiceTitle" style="width:min(440px,100%);padding:22px">'
-    +'<header class="retail-modal-head"><div><h2 id="rcWaChoiceTitle">WhatsApp Quotation</h2><p>Send <strong>'+esc(quoteForShare.documentNo||'Quotation')+'</strong> to '+esc(customerObj.name||'Customer')+' (+'+esc(phone)+') '+(isVerified?'<span class="gl-wa-badge" style="display:inline-flex">✓ Verified</span>':'')+'</p></div><button type="button" onclick="this.closest(\'.retail-modal-backdrop\').remove()">×</button></header>'
-    +'<div style="font-size:11.5px;padding:7px 10px;border-radius:8px;margin-top:8px;background:'+(modeInfo.apiConfigured?'#f0fdf4':'#f8fafc')+';border:1px solid '+(modeInfo.apiConfigured?'#86efac':'#cbd5e1')+';color:'+(modeInfo.apiConfigured?'#166534':'#334155')+'">'+(modeInfo.apiConfigured?'✅ ':'📲 ')+esc(modeInfo.modeLabel)+'</div>'
+  backdrop.innerHTML='<section class="retail-modal" role="dialog" aria-modal="true" aria-labelledby="rcWaChoiceTitle" style="width:min(450px,100%);padding:22px">'
+    +'<header class="retail-modal-head"><div><h2 id="rcWaChoiceTitle">⚡ WhatsApp Quotation</h2><p>Send <strong>'+esc(quoteForShare.documentNo||'Quotation')+'</strong> to '+esc(customerObj.name||'Customer')+' (+'+esc(phone)+') '+(isVerified?'<span class="gl-wa-badge" style="display:inline-flex">✓ Verified</span>':'')+'</p></div><button type="button" onclick="this.closest(\'.retail-modal-backdrop\').remove()">×</button></header>'
+    +'<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11.3px;padding:7px 10px;border-radius:8px;margin-top:8px;background:'+(modeInfo.apiConfigured?'#f0fdf4':'#f8fafc')+';border:1px solid '+(modeInfo.apiConfigured?'#86efac':'#cbd5e1')+';color:'+(modeInfo.apiConfigured?'#166534':'#334155')+'">'
+    +'<span id="rcWaModeLbl">'+(modeInfo.apiConfigured?'✅ ':'⚡ ')+esc(modeInfo.modeLabel)+'</span>'
+    +(!modeInfo.apiConfigured && !modeInfo.isMobileUa ? '<span style="display:inline-flex;gap:4px"><button type="button" id="rcWaLaunchWebBtn" style="min-height:24px;padding:1px 8px;font-size:10.5px;border-radius:999px;font-weight:750;'+(modeInfo.launchMode!=='app'?'background:#0f4c32;color:#fff;border-color:#0f4c32':'')+'">🌐 Web</button><button type="button" id="rcWaLaunchAppBtn" style="min-height:24px;padding:1px 8px;font-size:10.5px;border-radius:999px;font-weight:750;'+(modeInfo.launchMode==='app'?'background:#0f4c32;color:#fff;border-color:#0f4c32':'')+'">⚡ App</button></span>' : '')
+    +'</div>'
     +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">'
-    +'<button type="button" id="rcWaSendSmsBtn" class="primary" style="min-height:54px;font-weight:750">💬 SMS / Letter<br><small style="font-weight:500;opacity:.85">Direct text message</small></button>'
-    +'<button type="button" id="rcWaSendPdfBtn" style="min-height:54px;font-weight:750;background:#143d2b;color:#f7eed6;border-color:#c89d3c">📄 PDF<br><small style="font-weight:500;opacity:.85">Settings format</small></button>'
+    +'<button type="button" id="rcWaSendSmsBtn" class="primary" style="min-height:56px;font-weight:750">💬 SMS / Letter<br><small style="font-weight:500;opacity:.88">Instant · 0ms</small></button>'
+    +'<button type="button" id="rcWaSendPdfBtn" style="min-height:56px;font-weight:750;background:#143d2b;color:#f7eed6;border-color:#c89d3c">📄 PDF<br><small id="rcWaPdfSpeedLbl" style="font-weight:500;opacity:.9">'+(warmEntry?.resolvedBlob?('⚡ Ready · '+warmEntry.kb+' KB'):'⚡ Pre-building…')+'</small></button>'
     +'</div>'
     +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line,#e2e8f0)">'
-    +'<span class="muted" style="font-size:11px">4-digit customer number verification</span>'
-    +'<button type="button" id="rcWaVerifyNumBtn" style="min-height:32px;padding:4px 10px;font-size:11.5px;font-weight:700">🔒 Verify +91 '+esc(norm.local10)+'</button>'
+    +'<button type="button" onclick="document.getElementById(\'rcWaChoiceModal\')?.remove();window.rgaOpenSetting&&rgaOpenSetting(\'WhatsApp\',\'WhatsApp Integration\')" style="min-height:30px;padding:3px 9px;font-size:11px;font-weight:650">✎ Edit Message Format</button>'
+    +'<button type="button" id="rcWaVerifyNumBtn" style="min-height:30px;padding:3px 10px;font-size:11.3px;font-weight:700">🔒 Verify +91 '+esc(norm.local10)+'</button>'
     +'</div></section>';
   backdrop.addEventListener('click',e=>{if(e.target===backdrop)backdrop.remove();});
   document.body.append(backdrop);
 
-  document.getElementById('rcWaSendSmsBtn').onclick=async ()=>{
+  if (warmEntry?.blobPromise) {
+    warmEntry.blobPromise.then(() => {
+      const lbl = document.getElementById('rcWaPdfSpeedLbl');
+      if (lbl) lbl.textContent = '⚡ Ready · ' + (warmEntry.kb || 65) + ' KB';
+    }).catch(() => {});
+  }
+  const syncLaunchBtns = (m) => {
+    window.glSetWaLaunchMode?.(m);
+    const wb = document.getElementById('rcWaLaunchWebBtn');
+    const ab = document.getElementById('rcWaLaunchAppBtn');
+    const ml = document.getElementById('rcWaModeLbl');
+    if (wb) wb.style.cssText = 'min-height:24px;padding:1px 8px;font-size:10.5px;border-radius:999px;font-weight:750;' + (m !== 'app' ? 'background:#0f4c32;color:#fff;border-color:#0f4c32' : '');
+    if (ab) ab.style.cssText = 'min-height:24px;padding:1px 8px;font-size:10.5px;border-radius:999px;font-weight:750;' + (m === 'app' ? 'background:#0f4c32;color:#fff;border-color:#0f4c32' : '');
+    if (ml) ml.textContent = '⚡ ' + (m === 'app' ? 'Instant WhatsApp Desktop App (whatsapp://)' : 'WhatsApp Web (Warm Tab Reuse)');
+  };
+  document.getElementById('rcWaLaunchWebBtn')?.addEventListener('click', () => syncLaunchBtns('web'));
+  document.getElementById('rcWaLaunchAppBtn')?.addEventListener('click', () => syncLaunchBtns('app'));
+
+  document.getElementById('rcWaSendSmsBtn').onclick=()=>{
     backdrop.remove();
     const text = rcQuoteWhatsAppText(quoteForShare, customerObj);
     if (typeof window.glSendWhatsAppMessage === 'function') {
-      await window.glSendWhatsAppMessage({ phone, text, shopName, successToast: '✓ Quotation sent to +' + phone + '.', fallbackToast: 'WhatsApp opened with quotation for +' + phone + '.' });
+      window.glSendWhatsAppMessage({ phone, text, shopName, successToast: '✓ Quotation sent to +' + phone + '.', fallbackToast: '⚡ WhatsApp opened with quotation for +' + phone + '.' });
     } else {
       window.open('https://api.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(text),'_blank','noopener');
     }
   };
   document.getElementById('rcWaSendPdfBtn').onclick=()=>{
     backdrop.remove();
-    const fname=String(quoteForShare.documentNo||'Quotation').replace(/[^A-Za-z0-9_-]+/g,'-')+'.pdf';
     if(typeof window.pdfShareOrDownload==='function'){
-      window.pdfShareOrDownload(rcQuoteModel(quoteForShare),'retail',null,phone,fname);
+      window.pdfShareOrDownload(quoteModel,'retail',null,phone,fname);
     }else{
-      pdfPrintModel(rcQuoteModel(quoteForShare),'retail',chosen);
+      pdfPrintModel(quoteModel,'retail',chosen);
       window.open('https://wa.me/'+phone,'_blank','noopener');
     }
   };
@@ -6027,9 +6104,21 @@ window.rcShareChitWhatsApp=async function(mappingId){
   const phone=raw.length===10?'91'+raw:raw;
   if(!/^\d{11,15}$/.test(phone))return say('Add a valid mobile or WhatsApp number to this customer first.');
   const shop=db.shopName||goldleafContext?.shop_name||'Goldleaf Jewellery';
-  const msg=['*'+shop.toUpperCase()+' · CHIT PASSBOOK UPDATE*','Customer: '+(c?.name||''),'Passbook No: '+m.chitNumber,'Scheme: '+(t?.name||'Standard'),'Dues Paid: '+(s?.duesPaid||0)+' / '+(s?.totalDues||m.totalDues||0),'Total Deposited: '+rateMoney(s?.paid||0),...(s?.metalWeight>0?['Accumulated Metal: '+fmt(s.metalWeight)+' g']:[]),'Status: '+(m.status||'Active'),'Thank you!'].join('\n');
+  const appCfg = typeof window.rgaGetAppConfig === 'function' ? (window.rgaGetAppConfig() || {}) : {};
+  const msg = (String(appCfg.waTplChit || '').trim() && typeof window.glFormatWaTemplate === 'function')
+    ? window.glFormatWaTemplate('chit', {
+        shop,
+        customer: c?.name || 'Customer',
+        phone: raw,
+        docNo: m.chitNumber || '',
+        scheme: t?.name || 'Standard',
+        paid: (s?.duesPaid || 0) + '/' + (s?.totalDues || m.totalDues || 0) + ' dues',
+        total: rateMoney(s?.paid || 0),
+        netWeight: fmt(s?.metalWeight || 0) + 'g'
+      })
+    : ['*'+shop.toUpperCase()+' · CHIT PASSBOOK UPDATE*','Customer: '+(c?.name||''),'Passbook No: '+m.chitNumber,'Scheme: '+(t?.name||'Standard'),'Dues Paid: '+(s?.duesPaid||0)+' / '+(s?.totalDues||m.totalDues||0),'Total Deposited: '+rateMoney(s?.paid||0),...(s?.metalWeight>0?['Accumulated Metal: '+fmt(s.metalWeight)+' g']:[]),'Status: '+(m.status||'Active'),'Thank you!'].join('\n');
   if (typeof window.glSendWhatsAppMessage === 'function') {
-    await window.glSendWhatsAppMessage({ phone, text: msg, shopName: shop });
+    window.glSendWhatsAppMessage({ phone, text: msg, shopName: shop });
   } else {
     window.open('https://api.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(msg),'_blank','noopener');
   }
@@ -6045,9 +6134,22 @@ window.rcShareChitEntryWhatsApp=async function(entryId){
   const phone=raw.length===10?'91'+raw:raw;
   if(!/^\d{11,15}$/.test(phone))return say('Add a valid mobile or WhatsApp number to this customer first.');
   const shop=db.shopName||goldleafContext?.shop_name||'Goldleaf Jewellery';
-  const msg=['*'+shop.toUpperCase()+' · CHIT RECEIPT*','Customer: '+(c?.name||''),'Passbook: '+(m?.chitNumber||'—')+' · Due #'+p.installmentNo,'Date: '+pdfDateText(p.when),'Amount Received: '+rateMoney(p.amount)+' ('+(p.method||'Cash')+')',...(n(p.metalWeight)>0?['Credited Metal: '+fmt(p.metalWeight)+' g @ '+rateMoney(p.goldRate)+'/g']:[]),...(s?['Total Deposited: '+rateMoney(s.paid)+(s.metalWeight>0?' · '+fmt(s.metalWeight)+' g':'')]:[]),'Thank you!'].join('\n');
+  const appCfg = typeof window.rgaGetAppConfig === 'function' ? (window.rgaGetAppConfig() || {}) : {};
+  const msg = (String(appCfg.waTplChit || '').trim() && typeof window.glFormatWaTemplate === 'function')
+    ? window.glFormatWaTemplate('chit', {
+        shop,
+        customer: c?.name || 'Customer',
+        phone: raw,
+        docNo: (m?.chitNumber || '—') + ' #' + p.installmentNo,
+        date: pdfDateText(p.when),
+        scheme: p.method || 'Cash',
+        paid: rateMoney(p.amount),
+        total: rateMoney(s?.paid || p.amount || 0),
+        netWeight: fmt(s?.metalWeight || p.metalWeight || 0) + 'g'
+      })
+    : ['*'+shop.toUpperCase()+' · CHIT RECEIPT*','Customer: '+(c?.name||''),'Passbook: '+(m?.chitNumber||'—')+' · Due #'+p.installmentNo,'Date: '+pdfDateText(p.when),'Amount Received: '+rateMoney(p.amount)+' ('+(p.method||'Cash')+')',...(n(p.metalWeight)>0?['Credited Metal: '+fmt(p.metalWeight)+' g @ '+rateMoney(p.goldRate)+'/g']:[]),...(s?['Total Deposited: '+rateMoney(s.paid)+(s.metalWeight>0?' · '+fmt(s.metalWeight)+' g':'')]:[]),'Thank you!'].join('\n');
   if (typeof window.glSendWhatsAppMessage === 'function') {
-    await window.glSendWhatsAppMessage({ phone, text: msg, shopName: shop });
+    window.glSendWhatsAppMessage({ phone, text: msg, shopName: shop });
   } else {
     window.open('https://api.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(msg),'_blank','noopener');
   }

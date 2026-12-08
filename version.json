@@ -1,8 +1,8 @@
 {
-  "version": "2.39.12",
+  "version": "2.39.13",
   "releaseDate": "08 Dec 2026",
   "apkVersion": "2.39.11",
   "apkVersionCode": 10,
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.11-apk10",
-  "notes": "Super Admin per-shop WhatsApp Module control + Shop Settings WhatsApp Integration (API / Pre-filled Web) + Estimation/Quotation, Sales & Chit WhatsApp gating"
+  "notes": "Lightning-fast zero-CDN WhatsApp PDF & 0ms message dispatch (pre-warmed PDF engine) + Typeable WhatsApp Message Format Studio with 17 presets & live preview"
 }

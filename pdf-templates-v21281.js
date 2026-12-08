@@ -8027,89 +8027,276 @@ let pdfExportLibraries;
 function pdfLoadExportLibraries(){
   const load=(url,global)=>window[global]?Promise.resolve():new Promise((resolve,reject)=>{
     const script=document.createElement('script');
-    script.src=url;script.onload=resolve;
+    script.src=url;script.async=true;script.onload=resolve;
     script.onerror=()=>{script.remove();reject(new Error('Could not load PDF generator. Try again.'));};
     document.head.append(script);
   });
-  if(!pdfExportLibraries)pdfExportLibraries=Promise.all([
-    load('./html2canvas.min.js?v=1.4.1','html2canvas'),
-    load('https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js','html2pdf')
-  ]).catch(error=>{pdfExportLibraries=null;throw error});
+  if(!pdfExportLibraries)pdfExportLibraries=load('./html2canvas.min.js?v=1.4.1','html2canvas').catch(error=>{pdfExportLibraries=null;throw error});
   return pdfExportLibraries;
 }
 
-async function pdfCapturePreview(model,config,template){
-  const isEst = model?.kind==='estimate' || String(model?.title||'').includes('ESTIMATION') || String(model?.title||'').includes('QUOTATION');
-  const width=pdfPaperPx(template, isEst);
-  const frame=document.createElement('iframe');
-  frame.title='PDF capture';frame.setAttribute('aria-hidden','true');frame.tabIndex=-1;
-  frame.style.cssText='position:fixed;left:-10000px;top:0;width:'+(width+20)+'px;height:600px;border:0;pointer-events:none';
-  try{
-    const ready=new Promise(resolve=>frame.addEventListener('load',resolve,{once:true}));
-    frame.srcdoc=pdfPreviewSrcdoc(model,config,template);
-    document.body.append(frame);
-    await ready;
-    const doc=frame.contentDocument;
-    if(!doc?.getElementById('glFitWrap'))throw new Error('Quotation layout could not be loaded.');
-    await doc.fonts?.ready;
-    const wrap=doc.getElementById('glFitWrap');
-    const height=Math.ceil(Math.max(wrap.scrollHeight,wrap.getBoundingClientRect().height));
-    frame.style.height=(height+20)+'px';
-    return await window.html2canvas(wrap,{width,height,windowWidth:width+20,windowHeight:height+20,
-      scale:Math.min(3,Math.sqrt(12000000/(width*height))),useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0});
-  }finally{frame.remove()}
+let _glWarmPdfFrame=null,_glWarmPdfReady=null;
+function pdfEnsureWarmCaptureFrame(){
+  if(_glWarmPdfFrame&&_glWarmPdfFrame.isConnected&&_glWarmPdfFrame.contentDocument?.getElementById('glFitWrap')){
+    return Promise.resolve(_glWarmPdfFrame);
+  }
+  if(_glWarmPdfReady)return _glWarmPdfReady;
+  _glWarmPdfReady=new Promise((resolve)=>{
+    const frame=document.createElement('iframe');
+    frame.id='glWarmPdfCaptureFrame';
+    frame.title='PDF capture';frame.setAttribute('aria-hidden','true');frame.tabIndex=-1;
+    frame.style.cssText='position:fixed;left:-10000px;top:0;width:820px;height:600px;border:0;pointer-events:none;visibility:hidden';
+    frame.addEventListener('load',()=>{
+      _glWarmPdfFrame=frame;
+      _glWarmPdfReady=null;
+      resolve(frame);
+    },{once:true});
+    frame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:#ffffff;overflow:hidden}#glFitWrap{transform-origin:top left;background:#ffffff}#glFitWrap>.gl-pdf{width:100%!important;max-width:100%!important;margin:0!important;box-sizing:border-box}'+PDF_DOCUMENT_CSS+'</style></head><body><div id="glFitWrap"></div></body></html>';
+    (document.body||document.documentElement).appendChild(frame);
+  });
+  return _glWarmPdfReady;
 }
 
-function pdfExportPage(template,canvas){
-  const is80=template.includes('80'),is58=template.includes('58');
-  if(is80||is58){
-    const width=is80?80:58;
-    const documentWidth=is80?72:48;
-    const side=Math.max(0,(width-documentWidth)/2);
-    return {margin:[1,side,1,side],jsPDF:{unit:'mm',format:[width,Math.ceil(documentWidth*canvas.height/canvas.width)+3],orientation:'portrait'}};
-  }
-  const isLandscape=['detailed','south-a4-ledger','compact-estimate-a5l','compact-a5-l','south-a5-wide'].includes(template);
-  return {margin:0,jsPDF:{unit:'mm',format:template.includes('a5')?'a5':'a4',orientation:isLandscape?'landscape':'portrait'}};
+let _glPdfCaptureLock=Promise.resolve();
+async function pdfCapturePreview(model,config,template){
+  const run=async()=>{
+    const isEst=model?.kind==='estimate'||String(model?.title||'').includes('ESTIMATION')||String(model?.title||'').includes('QUOTATION');
+    const width=pdfPaperPx(template,isEst);
+    const frame=await pdfEnsureWarmCaptureFrame();
+    const doc=frame.contentDocument;
+    const wrap=doc?.getElementById('glFitWrap');
+    if(!wrap)throw new Error('Quotation layout could not be loaded.');
+    wrap.style.width=width+'px';
+    wrap.innerHTML=pdfDocument(model,config,template);
+    const imgs=[...wrap.querySelectorAll('img')].filter(im=>!im.complete);
+    if(imgs.length){
+      await Promise.race([
+        Promise.all(imgs.map(im=>new Promise(r=>{im.onload=r;im.onerror=r;}))),
+        new Promise(r=>setTimeout(r,160))
+      ]);
+    }
+    const height=Math.max(40,Math.ceil(Math.max(wrap.scrollHeight,wrap.getBoundingClientRect().height)));
+    frame.style.width=(width+20)+'px';
+    frame.style.height=(height+20)+'px';
+    const isThermal=template.includes('80')||template.includes('58')||width<=380;
+    const fastScale=isThermal?1.85:Math.max(1.35,Math.min(1.75,Math.sqrt(3200000/Math.max(1,width*height))));
+    await pdfLoadExportLibraries();
+    return await window.html2canvas(wrap,{
+      width,height,windowWidth:width+20,windowHeight:height+20,
+      scale:fastScale,imageTimeout:180,logging:false,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0
+    });
+  };
+  const next=_glPdfCaptureLock.then(run,run);
+  _glPdfCaptureLock=next.catch(()=>{});
+  return next;
 }
+
+function pdfCanvasToJpegBytes(canvas,quality=0.91){
+  return new Promise((resolve,reject)=>{
+    if(canvas.toBlob){
+      canvas.toBlob(blob=>{
+        if(!blob)return reject(new Error('Canvas encode failed'));
+        blob.arrayBuffer().then(buf=>resolve(new Uint8Array(buf)),reject);
+      },'image/jpeg',quality);
+    }else{
+      try{
+        const b64=canvas.toDataURL('image/jpeg',quality).split(',')[1]||'';
+        const bin=atob(b64),out=new Uint8Array(bin.length);
+        for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);
+        resolve(out);
+      }catch(e){reject(e);}
+    }
+  });
+}
+
+async function pdfCanvasToFastBlob(canvas,template){
+  const PT=72/25.4;
+  const f2=v=>Number(v).toFixed(2);
+  const is80=template.includes('80'),is58=template.includes('58');
+  const pages=[];
+  if(is80||is58){
+    const widthMm=is80?80:58,docMm=is80?72:48;
+    const sidePt=Math.max(0,(widthMm-docMm)/2)*PT;
+    const drawW=docMm*PT;
+    const drawH=drawW*(canvas.height/Math.max(1,canvas.width));
+    const pageW=widthMm*PT,pageH=drawH+4*PT;
+    const jpg=await pdfCanvasToJpegBytes(canvas,0.91);
+    pages.push({pageW,pageH,drawW,drawH,x:sidePt,y:2*PT,imgW:canvas.width,imgH:canvas.height,jpg});
+  }else{
+    const isA5=template.includes('a5');
+    const isLand=['detailed','south-a4-ledger','compact-estimate-a5l','compact-a5-l','south-a5-wide'].includes(template);
+    const wMm=isLand?(isA5?210:297):(isA5?148:210);
+    const hMm=isLand?(isA5?148:210):(isA5?210:297);
+    const pageW=wMm*PT,pageH=hMm*PT;
+    const onePageMaxH=canvas.width*(pageH/pageW)*1.04;
+    if(canvas.height<=onePageMaxH){
+      const sc=Math.min(pageW/Math.max(1,canvas.width),pageH/Math.max(1,canvas.height));
+      const drawW=canvas.width*sc,drawH=canvas.height*sc;
+      const jpg=await pdfCanvasToJpegBytes(canvas,0.91);
+      pages.push({pageW,pageH,drawW,drawH,x:(pageW-drawW)/2,y:pageH-drawH,imgW:canvas.width,imgH:canvas.height,jpg});
+    }else{
+      const slicePxH=Math.max(60,Math.floor(canvas.width*(pageH/pageW)));
+      for(let sy=0;sy<canvas.height;sy+=slicePxH){
+        const sh=Math.min(slicePxH,canvas.height-sy);
+        const scv=document.createElement('canvas');
+        scv.width=canvas.width;scv.height=sh;
+        const ctx=scv.getContext('2d');
+        ctx.fillStyle='#ffffff';ctx.fillRect(0,0,scv.width,sh);
+        ctx.drawImage(canvas,0,sy,canvas.width,sh,0,0,canvas.width,sh);
+        const drawW=pageW,drawH=pageW*(sh/Math.max(1,canvas.width));
+        const jpg=await pdfCanvasToJpegBytes(scv,0.90);
+        pages.push({pageW,pageH,drawW,drawH,x:0,y:pageH-drawH,imgW:scv.width,imgH:sh,jpg});
+      }
+    }
+  }
+
+  const enc=new TextEncoder();
+  const chunks=[];
+  let pos=0;
+  const pushStr=s=>{const b=enc.encode(s);chunks.push(b);pos+=b.length;};
+  const pushBytes=b=>{chunks.push(b);pos+=b.length;};
+  const totalObjs=2+pages.length*3;
+  const offsets=new Array(totalObjs+1).fill(0);
+
+  pushStr('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
+  offsets[1]=pos;
+  pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  const kids=pages.map((_,i)=>(3+i*3)+' 0 R').join(' ');
+  offsets[2]=pos;
+  pushStr('2 0 obj\n<< /Type /Pages /Kids [ '+kids+' ] /Count '+pages.length+' >>\nendobj\n');
+
+  pages.forEach((p,i)=>{
+    const pageId=3+i*3,cntId=pageId+1,imgId=pageId+2;
+    offsets[pageId]=pos;
+    pushStr(pageId+' 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [ 0 0 '+f2(p.pageW)+' '+f2(p.pageH)+' ] /Resources << /XObject << /Im0 '+imgId+' 0 R >> >> /Contents '+cntId+' 0 R >>\nendobj\n');
+    const cmd='q '+f2(p.drawW)+' 0 0 '+f2(p.drawH)+' '+f2(p.x)+' '+f2(p.y)+' cm /Im0 Do Q\n';
+    const cmdBytes=enc.encode(cmd);
+    offsets[cntId]=pos;
+    pushStr(cntId+' 0 obj\n<< /Length '+cmdBytes.length+' >>\nstream\n');
+    pushBytes(cmdBytes);
+    pushStr('endstream\nendobj\n');
+    offsets[imgId]=pos;
+    pushStr(imgId+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+p.imgW+' /Height '+p.imgH+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+p.jpg.length+' >>\nstream\n');
+    pushBytes(p.jpg);
+    pushStr('\nendstream\nendobj\n');
+  });
+
+  const xrefPos=pos;
+  pushStr('xref\n0 '+(totalObjs+1)+'\n0000000000 65535 f \n');
+  for(let id=1;id<=totalObjs;id++){
+    pushStr(String(offsets[id]).padStart(10,'0')+' 00000 n \n');
+  }
+  pushStr('trailer\n<< /Size '+(totalObjs+1)+' /Root 1 0 R >>\nstartxref\n'+xrefPos+'\n%%EOF\n');
+
+  const out=new Uint8Array(pos);
+  let cursor=0;
+  for(const ch of chunks){out.set(ch,cursor);cursor+=ch.length;}
+  return new Blob([out],{type:'application/pdf'});
+}
+window.glCanvasToFastPdfBlob=pdfCanvasToFastBlob;
+
+const _glFastPdfCache=new Map();
+function pdfResolveTemplate(model,mode,forcedTemplate){
+  const isEstimate=model?.kind==='estimate'||String(model?.title||'').includes('ESTIMATION')||String(model?.title||'').includes('QUOTATION');
+  const c=pdfConfig(mode);
+  let tpl=forcedTemplate||(isEstimate?(c.estimateTemplate||'thermal-estimate-80'):(c.template||'classic'));
+  if(isEstimate)tpl=String(tpl).includes('58')?'thermal-estimate-58':'thermal-estimate-80';
+  return {c,tpl,isEstimate};
+}
+function pdfCacheSignature(model,mode,tpl){
+  return JSON.stringify([mode,tpl,model?.reference||'',model?.date||'',model?.entityName||'',model?.totals||[],(model?.invoiceItems||[]).map(x=>[x?.product,x?.netWeight,x?.subtotal])]);
+}
+async function pdfUploadSharedBlobFast(blob,pdfName){
+  if(!client||!session||!goldleafContext?.shop_id||session.access_token==='demo')return '';
+  const cfg=typeof window.rgaGetAppConfig==='function'?(window.rgaGetAppConfig()||{}):{};
+  if(cfg.waAutoSendPdfLink===false)return '';
+  try{
+    const objectPath=goldleafContext.shop_id+'/'+Date.now()+'-'+pdfName;
+    const upRes=await Promise.race([
+      client.storage.from('shared-pdfs').upload(objectPath,blob,{contentType:'application/pdf',upsert:true}),
+      new Promise(r=>setTimeout(()=>r({error:new Error('UPLOAD_TIMEOUT')}),2200))
+    ]);
+    if(!upRes?.error){
+      const {data:pubData}=client.storage.from('shared-pdfs').getPublicUrl(objectPath);
+      return pubData?.publicUrl||'';
+    }
+  }catch(_){}
+  return '';
+}
+
+window.glPrewarmPdfShare=function(model,mode='retail',forcedTemplate=null,filename='Quotation.pdf',preUpload=false){
+  if(!model)return null;
+  pdfLoadProfile();
+  const {c,tpl}=pdfResolveTemplate(model,mode,forcedTemplate);
+  const sig=pdfCacheSignature(model,mode,tpl);
+  const cleanName=String(filename||'Estimate.pdf').replace(/[^A-Za-z0-9._-]+/g,'-').replace(/^-+|-+$/g,'')||'Estimate.pdf';
+  const pdfName=cleanName.toLowerCase().endsWith('.pdf')?cleanName:(cleanName+'.pdf');
+  let entry=_glFastPdfCache.get(sig);
+  if(!entry||(Date.now()-entry.at)>90000){
+    const t0=performance.now();
+    const blobPromise=(async()=>{
+      const canvas=await pdfCapturePreview(model,c,tpl);
+      const blob=await pdfCanvasToFastBlob(canvas,tpl);
+      entry.ms=Math.round(performance.now()-t0);
+      entry.kb=Math.max(1,Math.round(blob.size/1024));
+      entry.resolvedBlob=blob;
+      return blob;
+    })();
+    entry={sig,at:Date.now(),blobPromise,uploadPromise:null,resolvedBlob:null,resolvedUrl:'',ms:0,kb:0,pdfName};
+    blobPromise.catch(()=>{if(_glFastPdfCache.get(sig)===entry)_glFastPdfCache.delete(sig);});
+    if(_glFastPdfCache.size>=8){
+      const firstKey=_glFastPdfCache.keys().next().value;
+      if(firstKey)_glFastPdfCache.delete(firstKey);
+    }
+    _glFastPdfCache.set(sig,entry);
+  }
+  if(preUpload&&!entry.uploadPromise&&client&&session&&goldleafContext?.shop_id&&session.access_token!=='demo'){
+    entry.uploadPromise=entry.blobPromise.then(b=>pdfUploadSharedBlobFast(b,pdfName)).then(u=>{entry.resolvedUrl=u||'';return entry.resolvedUrl;}).catch(()=>'');
+  }
+  return entry;
+};
+
+// Warm up local html2canvas, capture frame & shop profile during idle time so first PDF click is instant!
+setTimeout(()=>{
+  try{
+    pdfLoadProfile();
+    pdfLoadExportLibraries().catch(()=>{});
+    if(document.body)pdfEnsureWarmCaptureFrame().catch(()=>{});
+  }catch(_){}
+},550);
 
 window.pdfShareOrDownload=async function(model,mode,forcedTemplate=null,phone='',filename='Quotation.pdf',options={}){
   if(phone&&typeof window.glCanAccessWhatsApp==='function'&&!window.glCanAccessWhatsApp()){
     return say('🔒 WhatsApp Module is not enabled for this shop. Contact Super Admin.');
   }
-  const isEstimate=model.kind==='estimate'||String(model.title||'').includes('ESTIMATION')||String(model.title||'').includes('QUOTATION');
-  const waApiOn=!!(phone&&typeof window.glGetWaDispatchMode==='function'&&window.glGetWaDispatchMode().apiConfigured);
-  const waWin=(phone&&!waApiOn)?window.open('about:blank','_blank'):null;
-  if(waWin)waWin.opener=null;
-  const mask=document.createElement('div');
-  mask.style.cssText='position:fixed;inset:0;z-index:2147483645;background:rgba(246,242,232,0.92);display:grid;place-items:center;font:700 14px Inter,sans-serif;color:#143d2b;';
-  mask.textContent=phone?'Preparing PDF link…':'Preparing PDF…';
-  document.body.append(mask);
-  let template=forcedTemplate;
-  let lastBlob=null;
+  const {tpl:resolvedTpl,isEstimate}=pdfResolveTemplate(model,mode,forcedTemplate);
+  const template=resolvedTpl;
+  const dispatchInfo=typeof window.glGetWaDispatchMode==='function'?window.glGetWaDispatchMode():{apiConfigured:false,isApkUa:false,launchMode:'web'};
+  const warm=window.glPrewarmPdfShare(model,mode,forcedTemplate,filename,!!phone);
+  const alreadyBuilt=!!warm?.resolvedBlob;
+  const cloudActive=!!(phone&&client&&session&&goldleafContext?.shop_id&&session.access_token!=='demo');
+  const needsPreWin=!!(phone&&!dispatchInfo.apiConfigured&&!dispatchInfo.isApkUa&&dispatchInfo.launchMode!=='app'&&(!alreadyBuilt||(cloudActive&&!warm?.resolvedUrl)));
+  const waWin=needsPreWin?window.open('about:blank','gl_whatsapp_web'):null;
+
+  let mask=null;
+  const maskTimer=setTimeout(()=>{
+    mask=document.createElement('div');
+    mask.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:2147483645;padding:9px 16px;border-radius:999px;background:#0f3524;color:#fdf2d0;border:1.5px solid #d4af37;box-shadow:0 12px 30px rgba(0,0,0,.28);font:750 12.5px Inter,sans-serif;';
+    mask.textContent=phone?'⚡ Sending PDF…':'⚡ Building PDF…';
+    document.body.append(mask);
+  },110);
+
   try{
-    await pdfLoadProfile();
-    const c=pdfConfig(mode);
-    template=template||(isEstimate?(c.estimateTemplate||'thermal-estimate-80'):(c.template||'classic'));
-    if(isEstimate)template=String(template).includes('58')?'thermal-estimate-58':'thermal-estimate-80';
-    await pdfLoadExportLibraries();
-    const canvas=await pdfCapturePreview(model,c,template);
-    const blob=await window.html2pdf().set({
-      ...pdfExportPage(template,canvas),filename,image:{type:'png'}
-    }).from(canvas,'canvas').outputPdf('blob');
-    lastBlob=blob;
+    const blob=warm?await warm.blobPromise:await (async()=>{
+      const canvas=await pdfCapturePreview(model,pdfConfig(mode),template);
+      return await pdfCanvasToFastBlob(canvas,template);
+    })();
+    const cleanName=String(filename||'Estimate.pdf').replace(/[^A-Za-z0-9._-]+/g,'-').replace(/^-+|-+$/g,'')||'Estimate.pdf';
+    const pdfName=cleanName.toLowerCase().endsWith('.pdf')?cleanName:(cleanName+'.pdf');
     if(phone){
-      const cleanName=String(filename||'Estimate.pdf').replace(/[^A-Za-z0-9._-]+/g,'-').replace(/^-+|-+$/g,'')||'Estimate.pdf';
-      const pdfName=cleanName.toLowerCase().endsWith('.pdf')?cleanName:(cleanName+'.pdf');
-      let directPdfUrl='';
-      if(client&&session&&goldleafContext?.shop_id&&session.access_token!=='demo'){
-        try{
-          const objectPath=goldleafContext.shop_id+'/'+Date.now()+'-'+pdfName;
-          const {error:upErr}=await client.storage.from('shared-pdfs').upload(objectPath,blob,{contentType:'application/pdf',upsert:true});
-          if(!upErr){
-            const {data:pubData}=client.storage.from('shared-pdfs').getPublicUrl(objectPath);
-            directPdfUrl=pubData?.publicUrl||'';
-          }
-        }catch(_){}
+      let directPdfUrl=warm?.resolvedUrl||'';
+      if(!directPdfUrl&&cloudActive){
+        directPdfUrl=warm?.uploadPromise?await warm.uploadPromise:await pdfUploadSharedBlobFast(blob,pdfName);
       }
       if(!directPdfUrl){
         const dlUrl=URL.createObjectURL(blob);
@@ -8117,9 +8304,24 @@ window.pdfShareOrDownload=async function(model,mode,forcedTemplate=null,phone=''
         dlA.href=dlUrl;dlA.download=pdfName;document.body.append(dlA);dlA.click();dlA.remove();
         setTimeout(()=>URL.revokeObjectURL(dlUrl),4000);
       }
-      const shareText=directPdfUrl
-        ?('View your jewellery '+(isEstimate?'estimate':'bill')+' PDF: '+directPdfUrl)
-        :('Jewellery '+(isEstimate?'Estimate':'Bill')+' ('+(model.reference||pdfName)+') — Total: '+(model.totals?.slice(-1)[0]?.[1]||''));
+      const totalVal=model.totals?.slice(-1)[0]?.[1]||'';
+      const customCaption=(isEstimate&&typeof window.glFormatWaTemplate==='function')
+        ?window.glFormatWaTemplate('estimate',{
+          shop:pdfConfig(mode).shopName||goldleafContext?.shop_name||db?.shopName||'Goldleaf Jewellery',
+          customer:model.entityName||'Customer',
+          docNo:model.reference||pdfName.replace(/\.pdf$/i,''),
+          date:model.date||new Date().toLocaleDateString('en-IN'),
+          itemsShort:(model.invoiceItems||[]).map(x=>x?.product).filter(Boolean).join(', ')||'Jewellery',
+          netWeight:((model.invoiceItems||[]).reduce((s,x)=>s+(Number(x?.netWeight)||0),0)).toFixed(3)+'g',
+          total:totalVal,
+          pdfLink:directPdfUrl
+        })
+        :'';
+      const shareText=customCaption
+        ?(directPdfUrl&&!customCaption.includes(directPdfUrl)?(customCaption+'\n'+directPdfUrl):customCaption)
+        :(directPdfUrl
+          ?('View your jewellery '+(isEstimate?'estimate':'bill')+' PDF: '+directPdfUrl)
+          :('Jewellery '+(isEstimate?'Estimate':'Bill')+' ('+(model.reference||pdfName)+')'+(totalVal?' — Total: '+totalVal:'')));
       if(typeof window.glSendWhatsAppMessage==='function'){
         await window.glSendWhatsAppMessage({
           phone,
@@ -8128,7 +8330,7 @@ window.pdfShareOrDownload=async function(model,mode,forcedTemplate=null,phone=''
           filename: pdfName,
           waWin,
           successToast: directPdfUrl?('✓ PDF sent via WhatsApp API to +'+phone):undefined,
-          fallbackToast: directPdfUrl?'WhatsApp opened — tap Send.':'PDF downloaded ('+pdfName+') & WhatsApp opened — attach the PDF and tap Send.'
+          fallbackToast: directPdfUrl?'⚡ WhatsApp opened with PDF link — tap Send.':'⚡ PDF ready ('+pdfName+') & WhatsApp opened — attach & tap Send.'
         });
       }else{
         const waUrl='https://api.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(shareText);
@@ -8137,13 +8339,13 @@ window.pdfShareOrDownload=async function(model,mode,forcedTemplate=null,phone=''
       }
       return;
     }
-    const file=new File([blob],filename,{type:'application/pdf'});
+    const file=new File([blob],pdfName,{type:'application/pdf'});
     if(!options.downloadOnly&&navigator.canShare&&navigator.canShare({files:[file]})){
-      await navigator.share({files:[file],title:filename,text:'Quotation '+filename.replace(/\.pdf$/i,'')});
+      await navigator.share({files:[file],title:pdfName,text:'Quotation '+pdfName.replace(/\.pdf$/i,'')});
     }else{
       const url=URL.createObjectURL(blob);
       const a=document.createElement('a');
-      a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();
+      a.href=url;a.download=pdfName;document.body.append(a);a.click();a.remove();
       setTimeout(()=>URL.revokeObjectURL(url),4000);
       say('PDF downloaded.');
     }
@@ -8161,7 +8363,8 @@ window.pdfShareOrDownload=async function(model,mode,forcedTemplate=null,phone=''
     if(options.downloadOnly){say(err?.message||'Could not download PDF.');return;}
     pdfPrintModel(model,mode,template);
   }finally{
-    mask.remove();
+    clearTimeout(maskTimer);
+    if(mask)mask.remove();
   }
 };
 

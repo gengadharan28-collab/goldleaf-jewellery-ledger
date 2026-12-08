@@ -983,7 +983,17 @@ function rbSavedSales(){
   return rbCustomerSales().sort((a,b)=>String(b.when||'').localeCompare(String(a.when||''))
     ||String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
 }
-window.rbShareSaleWhatsApp=async function(id){
+window.rbPrewarmSaleWa=function(id){
+  try{
+    if(typeof window.glCanAccessWhatsApp==='function'&&!window.glCanAccessWhatsApp())return;
+    if(typeof window.glPrewarmPdfShare!=='function')return;
+    const sale=rbCustomerSales().find(x=>x.id===id);
+    if(!sale)return;
+    const fname=String(sale.documentNo||String(sale.id).slice(0,8)).replace(/[^A-Za-z0-9_-]+/g,'-')+'.pdf';
+    window.glPrewarmPdfShare(rbBillModel(sale),'retail',null,fname,false);
+  }catch(_){}
+};
+window.rbShareSaleWhatsApp=async function(id,directMode=''){
   if (typeof window.glCanAccessWhatsApp === 'function' && !window.glCanAccessWhatsApp()) {
     return say('🔒 WhatsApp Module is not enabled for this shop. Contact Super Admin.');
   }
@@ -994,13 +1004,61 @@ window.rbShareSaleWhatsApp=async function(id){
   const num=raw.length===10?'91'+raw:raw;
   if(!/^\d{11,15}$/.test(num)) return say('Add a valid 10-digit WhatsApp or mobile number to this customer first.');
   const shop=(typeof goldleafContext!=='undefined'&&goldleafContext?.shop_name)||db?.shopName||'Goldleaf Jewellery';
-  const msg=shop+'\nSales Bill: '+(sale.documentNo||String(sale.id).slice(0,8))+'\nCustomer: '+(cust?.name||'Customer')+'\nItems: '+(sale.product||'Jewellery')+' ('+fmt(sale.weight)+' g)\nTotal: '+rateMoney(sale.saleAmount??sale.amount)+'\nCollected: '+rateMoney(sale.collectedAmount)+'\nBalance: '+rateMoney(rbInvoiceBalance(sale));
-  if (typeof window.glSendWhatsAppMessage === 'function') {
-    await window.glSendWhatsAppMessage({ phone: num, text: msg, shopName: shop });
-  } else {
-    const url='https://wa.me/'+(num||'')+'?text='+encodeURIComponent(msg);
-    window.open(url,'_blank','noopener');
+  const docLabel=sale.documentNo||String(sale.id).slice(0,8);
+  const msg=(typeof window.glFormatWaTemplate==='function')
+    ?window.glFormatWaTemplate('sale',{
+      shop,
+      customer:cust?.name||'Customer',
+      phone:raw,
+      docNo:docLabel,
+      date:sale.when?String(sale.when).replace('T',' '):new Date().toLocaleDateString('en-IN'),
+      itemsShort:sale.product||'Jewellery',
+      netWeight:fmt(sale.weight)+'g',
+      total:rateMoney(sale.saleAmount??sale.amount),
+      paid:rateMoney(sale.collectedAmount),
+      balance:rateMoney(rbInvoiceBalance(sale))
+    })
+    :(shop+'\nSales Bill: '+docLabel+'\nCustomer: '+(cust?.name||'Customer')+'\nItems: '+(sale.product||'Jewellery')+' ('+fmt(sale.weight)+' g)\nTotal: '+rateMoney(sale.saleAmount??sale.amount)+'\nCollected: '+rateMoney(sale.collectedAmount)+'\nBalance: '+rateMoney(rbInvoiceBalance(sale)));
+  const fname=String(docLabel).replace(/[^A-Za-z0-9_-]+/g,'-')+'.pdf';
+  if(directMode==='pdf'&&typeof window.pdfShareOrDownload==='function'){
+    return window.pdfShareOrDownload(rbBillModel(sale),'retail',null,num,fname);
   }
+  if(directMode==='sms'){
+    return window.glSendWhatsAppMessage?window.glSendWhatsAppMessage({ phone: num, text: msg, shopName: shop }):window.open('https://wa.me/'+num+'?text='+encodeURIComponent(msg),'_blank','noopener');
+  }
+  const modeInfo=typeof window.glGetWaDispatchMode==='function'?window.glGetWaDispatchMode():{apiConfigured:false,quickAction:'ask',modeLabel:'WhatsApp Web'};
+  if(modeInfo.quickAction==='sms'){
+    return window.glSendWhatsAppMessage?window.glSendWhatsAppMessage({ phone: num, text: msg, shopName: shop }):window.open('https://wa.me/'+num+'?text='+encodeURIComponent(msg),'_blank','noopener');
+  }
+  if(modeInfo.quickAction==='pdf'&&typeof window.pdfShareOrDownload==='function'){
+    return window.pdfShareOrDownload(rbBillModel(sale),'retail',null,num,fname);
+  }
+  const billModel=rbBillModel(sale);
+  const warm=typeof window.glPrewarmPdfShare==='function'?window.glPrewarmPdfShare(billModel,'retail',null,fname,true):null;
+  document.getElementById('rbWaChoiceModal')?.remove();
+  const bd=document.createElement('div');
+  bd.id='rbWaChoiceModal';
+  bd.className='retail-modal-backdrop';
+  bd.innerHTML='<section class="retail-modal" role="dialog" aria-modal="true" style="width:min(440px,100%);padding:22px">'
+    +'<header class="retail-modal-head"><div><h2>⚡ WhatsApp Sales Bill</h2><p>Send <strong>'+esc(docLabel)+'</strong> to '+esc(cust?.name||'Customer')+' (+'+esc(num)+')</p></div><button type="button" onclick="this.closest(\'.retail-modal-backdrop\').remove()">×</button></header>'
+    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">'
+    +'<button type="button" id="rbWaSendSmsBtn" class="primary" style="min-height:54px;font-weight:750">💬 SMS / Message<br><small style="font-weight:500;opacity:.88">Instant · 0ms</small></button>'
+    +'<button type="button" id="rbWaSendPdfBtn" style="min-height:54px;font-weight:750;background:#143d2b;color:#f7eed6;border-color:#c89d3c">📄 Bill PDF<br><small id="rbWaPdfSpeedLbl" style="font-weight:500;opacity:.9">'+(warm?.resolvedBlob?('⚡ Ready · '+warm.kb+' KB'):'⚡ Pre-building…')+'</small></button>'
+    +'</div></section>';
+  bd.addEventListener('click',e=>{if(e.target===bd)bd.remove();});
+  document.body.append(bd);
+  if(warm?.blobPromise){
+    warm.blobPromise.then(()=>{const l=document.getElementById('rbWaPdfSpeedLbl');if(l)l.textContent='⚡ Ready · '+(warm.kb||75)+' KB';}).catch(()=>{});
+  }
+  document.getElementById('rbWaSendSmsBtn').onclick=()=>{
+    bd.remove();
+    if(typeof window.glSendWhatsAppMessage==='function')window.glSendWhatsAppMessage({ phone: num, text: msg, shopName: shop });
+    else window.open('https://wa.me/'+num+'?text='+encodeURIComponent(msg),'_blank','noopener');
+  };
+  document.getElementById('rbWaSendPdfBtn').onclick=()=>{
+    bd.remove();
+    if(typeof window.pdfShareOrDownload==='function')window.pdfShareOrDownload(billModel,'retail',null,num,fname);
+  };
 };
 function rbSalesHistoryTable(sales){
   if(!sales.length)return '<div class="empty">No sales bills yet.</div>';
@@ -1011,7 +1069,7 @@ function rbSalesHistoryTable(sales){
       +'<button type="button" class="gl-icon-act" data-gl-ico="edit" title="Edit Sales Bill" aria-label="Edit Sales Bill" data-bill-id="'+id+'" onclick="rbEdit(this.dataset.billId)">✏️</button>'
       +'<button type="button" class="gl-icon-act" data-gl-ico="view" title="View / Print A4 PDF" aria-label="View or Print A4 PDF" data-bill-id="'+id+'" onclick="rbPrintSaved(this.dataset.billId)">👁️</button>'
       +'<button type="button" class="gl-icon-act" data-gl-ico="print" title="Print 80mm POS Receipt" aria-label="Print 80mm POS Receipt" data-bill-id="'+id+'" onclick="rbPrintSavedPos(this.dataset.billId)">🖨️</button>'
-      +(waOn?'<button type="button" class="gl-icon-act wa" data-gl-ico="wa" data-gl-wa-feature="1" title="WhatsApp Customer" aria-label="WhatsApp Customer" data-bill-id="'+id+'" onclick="rbShareSaleWhatsApp(this.dataset.billId)">💬</button>':'')
+      +(waOn?'<button type="button" class="gl-icon-act wa" data-gl-ico="wa" data-gl-wa-feature="1" title="WhatsApp Customer" aria-label="WhatsApp Customer" data-bill-id="'+id+'" onmouseenter="window.rbPrewarmSaleWa&&rbPrewarmSaleWa(this.dataset.billId)" onclick="rbShareSaleWhatsApp(this.dataset.billId)">💬</button>':'')
       +'<button type="button" class="gl-icon-act danger" data-gl-ico="del" title="Delete Sales Bill" aria-label="Delete Sales Bill" data-bill-id="'+id+'" onclick="rbDeleteSale(this.dataset.billId)">🗑️</button></div>';
     return [esc(sale.documentNo||String(sale.id).slice(0,8)),esc(String(sale.when||'').replace('T',' ')),
       esc(accountName(sale.partyId,'customer')),esc(sale.product),fmt(sale.weight)+' g',

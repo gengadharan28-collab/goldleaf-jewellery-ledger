@@ -1079,22 +1079,111 @@
     }
     return { raw: digits, local10, intl, valid: /^\d{11,15}$/.test(intl) };
   };
+  window.GL_WA_PRESETS = {
+    verify: [
+      { id: 'classic', label: 'Classic Showroom', tpl: 'Greetings from {shop}! Your customer verification code is: *{code}*. Please share this 4-digit verification number with our showroom desk.' },
+      { id: 'royal', label: 'Royal Heritage', tpl: '✨ Welcome to *{shop}* ✨\nDear {customer}, your showroom verification number is *{code}*.\nKindly share this 4-digit number at our billing counter.' },
+      { id: 'compact', label: 'Compact Fast', tpl: '*{shop}* · Customer Verification No: *{code}* (Share at counter)' },
+      { id: 'bilingual', label: 'Tamil + English', tpl: '*{shop}* நகை மாளிகைக்கு வரவேற்கிறோம்!\nஉங்கள் 4 இலக்க சரிபார்ப்பு எண்: *{code}*.\nKindly share *{code}* at our counter.' },
+      { id: 'vip', label: 'VIP Greeting', tpl: '🙏 Namaste from *{shop}*!\nThank you for visiting us today. Your guest verification number is *{code}*.' }
+    ],
+    estimate: [
+      { id: 'detailed', label: 'Detailed Estimate', tpl: '*{shop}*\n*ESTIMATE · {docNo}* ({date})\nCustomer: {customer}\nGold 22K: {goldRate}/g | Silver: {silverRate}/g\n────────────────\n{items}\n────────────────\n*Net Estimate: {total}*\nThank you for visiting {shop}!' },
+      { id: 'short', label: 'Quick Summary', tpl: '*{shop}* — Estimate *{docNo}*\nDear {customer}, your jewellery estimate for *{itemsShort}* ({netWeight}) is *{total}*.\nValid till: {validUntil}. Thank you!' },
+      { id: 'royal_est', label: 'Royal Quotation', tpl: '✨ *{shop}* ✨\nNamaste *{customer}*,\nHere is your jewellery quotation *{docNo}* ({date}):\n{items}\n💎 *Net Payable Estimate: {total}*\nWe look forward to serving you!' },
+      { id: 'tamil_est', label: 'Tamil + English', tpl: '*{shop}*\nவணக்கம் *{customer}*, உங்கள் நகை எஸ்டிமேட் (*{docNo}*):\n{items}\n*மொத்த எஸ்டிமேட் தொகை: {total}*\nநன்றி! மீண்டும் வருக.' },
+      { id: 'pdf_clean', label: 'Clean PDF Link', tpl: '*{shop}*\nDear {customer}, view & download your jewellery estimate *{docNo}* (*{total}*) PDF:\n{pdfLink}' }
+    ],
+    sale: [
+      { id: 'std_sale', label: 'Standard Invoice', tpl: '*{shop}*\nSales Bill: *{docNo}* ({date})\nCustomer: {customer}\nItems: {itemsShort} ({netWeight})\n*Total: {total}* | Paid: {paid} | Balance: {balance}\nThank you for shopping at {shop}!' },
+      { id: 'royal_sale', label: 'Royal Thank-You', tpl: '✨ Thank you for choosing *{shop}*! ✨\nDear *{customer}*, your invoice *{docNo}* for *{itemsShort}* ({netWeight}) of *{total}* is confirmed.\nPaid: {paid} · Balance: {balance}\nVisit us again!' },
+      { id: 'compact_sale', label: 'Compact Receipt', tpl: '*{shop}* · Bill *{docNo}*\n{customer} · {itemsShort} ({netWeight}) · *{total}* (Paid: {paid})' },
+      { id: 'tamil_sale', label: 'Tamil + English', tpl: '*{shop}*\nவணக்கம் *{customer}*, உங்கள் விற்பனை பில் *{docNo}* ({itemsShort} · {netWeight})\n*மொத்தம்: {total}* | செலுத்தியது: {paid} | மீதம்: {balance}\nமிக்க நன்றி!' }
+    ],
+    chit: [
+      { id: 'std_chit', label: 'Standard Chit', tpl: '*{shop} · CHIT UPDATE*\nCustomer: {customer}\nPassbook: *{docNo}* ({scheme})\nAmount: *{paid}* | Total Saved: *{total}* ({netWeight})\nThank you!' },
+      { id: 'tamil_chit', label: 'Tamil + English', tpl: '*{shop} · சிறுசேமிப்பு திட்டம்*\nவணக்கம் *{customer}*, பாஸ்புக் *{docNo}* தவணை *{paid}* பெறப்பட்டது.\nமொத்த சேமிப்பு: *{total}* ({netWeight}). நன்றி!' },
+      { id: 'compact_chit', label: 'Compact Alert', tpl: '*{shop}* · Chit *{docNo}*: Received *{paid}*. Total Saved: *{total}* ({netWeight}).' }
+    ]
+  };
+  window.GL_WA_DEFAULT_TEMPLATES = {
+    verify: window.GL_WA_PRESETS.verify[0].tpl,
+    estimate: '',
+    sale: window.GL_WA_PRESETS.sale[0].tpl,
+    chit: window.GL_WA_PRESETS.chit[0].tpl
+  };
+  window.glFormatWaTemplate = function (kind, vars = {}, rawTemplateOverride = '') {
+    const cfg = typeof window.rgaGetAppConfig === 'function' ? (window.rgaGetAppConfig() || {}) : {};
+    const cfgKey = kind === 'verify' ? 'waTplVerify' : kind === 'estimate' ? 'waTplEstimate' : kind === 'sale' ? 'waTplSale' : 'waTplChit';
+    let tpl = String(rawTemplateOverride || cfg[cfgKey] || window.GL_WA_DEFAULT_TEMPLATES[kind] || '').trim();
+    if (!tpl) return '';
+    const shop = String(vars.shop || (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || (typeof db !== 'undefined' && db?.shopName) || 'Goldleaf Jewellery').trim();
+    const map = Object.assign({
+      shop,
+      customer: 'Customer',
+      phone: '',
+      code: '',
+      docNo: '',
+      date: new Date().toLocaleDateString('en-IN'),
+      validUntil: '',
+      items: '',
+      itemsShort: 'Jewellery',
+      netWeight: '',
+      total: '',
+      paid: '₹ 0.00',
+      balance: '₹ 0.00',
+      goldRate: '—',
+      silverRate: '—',
+      scheme: 'Gold Plan',
+      pdfLink: ''
+    }, vars || {}, { shop });
+    let out = tpl.replace(/\{(shop|customer|phone|code|docNo|date|validUntil|items|itemsShort|netWeight|total|paid|balance|goldRate|silverRate|scheme|pdfLink)\}/g, (_, k) => String(map[k] ?? ''));
+    if (kind === 'verify' && map.code && !out.includes(String(map.code))) {
+      out += ' *' + String(map.code) + '*';
+    }
+    out = out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    return out;
+  };
+  window.glSetWaLaunchMode = function (mode) {
+    const clean = mode === 'app' ? 'app' : 'web';
+    try { localStorage.setItem('gl_wa_launch_mode', clean); } catch (_) {}
+    return clean;
+  };
   window.glGetWaDispatchMode = function () {
     const cfg = typeof window.rgaGetAppConfig === 'function' ? (window.rgaGetAppConfig() || {}) : {};
     const hasWebhook = !!(cfg.waSenderUrl && /^https?:\/\//i.test(String(cfg.waSenderUrl).trim()));
     const hasMetaCloud = !!(String(cfg.waCloudPhoneId || '').trim() && String(cfg.waCloudToken || '').trim());
-    const isMobileUa = /Android|iPhone|iPad|Mobile|GoldleafAPK/i.test(navigator.userAgent || '');
+    const ua = navigator.userAgent || '';
+    const isApkUa = /GoldleafAPK\/|; wv\)/i.test(ua);
+    const isMobileUa = isApkUa || /Android|iPhone|iPad|Mobile/i.test(ua);
+    let savedLaunch = '';
+    try { savedLaunch = localStorage.getItem('gl_wa_launch_mode') || ''; } catch (_) {}
+    const launchMode = (cfg.waLaunchMode === 'app' || savedLaunch === 'app') ? 'app' : 'web';
     return {
       cfg,
       hasWebhook,
       hasMetaCloud,
       apiConfigured: hasWebhook || hasMetaCloud,
+      isApkUa,
       isMobileUa,
+      launchMode,
+      quickAction: cfg.waQuickAction || 'ask',
       modeLabel: hasWebhook
         ? 'Automatic · Custom WhatsApp Sender API'
-        : (hasMetaCloud ? 'Automatic · Meta WhatsApp Cloud API' : 'WhatsApp Web / App Chat Pre-filled')
+        : (hasMetaCloud
+          ? 'Automatic · Meta WhatsApp Cloud API'
+          : (isMobileUa ? 'Instant Native WhatsApp App' : (launchMode === 'app' ? 'Instant WhatsApp Desktop App (whatsapp://)' : 'WhatsApp Web (Warm Tab Reuse)')))
     };
   };
+  async function glFetchWithTimeout(url, options = {}, timeoutMs = 4200) {
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, timeoutMs) : null;
+    try {
+      return await fetch(url, ctrl ? Object.assign({}, options, { signal: ctrl.signal }) : options);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
   window.glSendWhatsAppMessage = async function (opts = {}) {
     const preWin = opts.waWin || null;
     if (!window.glCanAccessWhatsApp()) {
@@ -1117,12 +1206,12 @@
     let dispatchMode = mode.modeLabel;
     if (norm.valid && mode.hasWebhook) {
       try {
-        const res = await fetch(String(cfg.waSenderUrl).trim(), {
+        const res = await glFetchWithTimeout(String(cfg.waSenderUrl).trim(), {
           method: 'POST',
           headers: Object.assign({ 'Content-Type': 'application/json' }, cfg.waCloudToken ? { 'Authorization': 'Bearer ' + String(cfg.waCloudToken).trim() } : {}),
           body: JSON.stringify(Object.assign({ to: norm.intl, phone: norm.local10 || norm.intl, shopName, message: fullText }, opts.code ? { code: String(opts.code) } : {}, docUrl ? { documentUrl: docUrl, filename } : {}))
-        });
-        if (res.ok) {
+        }, 4200);
+        if (res && res.ok) {
           autoSent = true;
           dispatchMode = 'Sent directly via configured WhatsApp Sender API';
         }
@@ -1133,20 +1222,20 @@
       try {
         let res = null;
         if (docUrl) {
-          res = await fetch(apiUrl, {
+          res = await glFetchWithTimeout(apiUrl, {
             method: 'POST',
             headers,
             body: JSON.stringify({ messaging_product: 'whatsapp', to: norm.intl, type: 'document', document: { link: docUrl, filename: filename || 'Document.pdf', caption: text || shopName } })
-          });
+          }, 4200);
         }
         if (!res || !res.ok) {
-          res = await fetch(apiUrl, {
+          res = await glFetchWithTimeout(apiUrl, {
             method: 'POST',
             headers,
             body: JSON.stringify({ messaging_product: 'whatsapp', to: norm.intl, type: 'text', text: { body: fullText } })
-          });
+          }, 4200);
         }
-        if (res.ok) {
+        if (res && res.ok) {
           autoSent = true;
           dispatchMode = 'Sent automatically via Meta WhatsApp Cloud API';
         }
@@ -1161,20 +1250,37 @@
       return { ok: true, autoSent: true, dispatchMode, phone: norm.intl };
     }
 
-    const baseWeb = mode.isMobileUa ? 'https://wa.me/' : 'https://web.whatsapp.com/send';
-    const waUrl = norm.intl
-      ? (mode.isMobileUa ? (baseWeb + norm.intl + '?text=' + encodeURIComponent(fullText)) : (baseWeb + '?phone=' + norm.intl + '&text=' + encodeURIComponent(fullText)))
-      : ('https://wa.me/?text=' + encodeURIComponent(fullText));
+    const useAppProtocol = !mode.isMobileUa && mode.launchMode === 'app';
+    let waUrl = '';
+    if (useAppProtocol) {
+      waUrl = 'whatsapp://send?' + (norm.intl ? ('phone=' + norm.intl + '&') : '') + 'text=' + encodeURIComponent(fullText);
+    } else if (mode.isMobileUa) {
+      waUrl = norm.intl
+        ? ('https://wa.me/' + norm.intl + '?text=' + encodeURIComponent(fullText))
+        : ('https://wa.me/?text=' + encodeURIComponent(fullText));
+    } else {
+      waUrl = norm.intl
+        ? ('https://web.whatsapp.com/send?phone=' + norm.intl + '&text=' + encodeURIComponent(fullText))
+        : ('https://web.whatsapp.com/send?text=' + encodeURIComponent(fullText));
+    }
     if (opts.autoOpenChat !== false) {
       try {
-        if (preWin && !preWin.closed) preWin.location.href = waUrl;
-        else window.open(waUrl, '_blank', 'noopener');
+        if (preWin && !preWin.closed) {
+          preWin.location.href = waUrl;
+        } else if (mode.isApkUa) {
+          window.location.href = waUrl;
+        } else if (useAppProtocol) {
+          window.open(waUrl, '_self');
+        } else {
+          // Reuse single warm 'gl_whatsapp_web' tab so WhatsApp Web does not cold-boot a new tab on every message!
+          window.open(waUrl, 'gl_whatsapp_web');
+        }
       } catch (_) {}
     }
     if (opts.successToast !== false) {
-      window.glShowWebPopup?.(opts.fallbackToast || opts.successToast || 'WhatsApp chat opened — tap Send.', { tone: 'info', icon: '💬', title: 'WhatsApp Ready' });
+      window.glShowWebPopup?.(opts.fallbackToast || opts.successToast || 'WhatsApp opened — tap Send.', { tone: 'info', icon: '💬', title: 'WhatsApp Ready' });
     }
-    return { ok: true, autoSent: false, dispatchMode: 'WhatsApp Web / App Chat Pre-filled', waUrl, phone: norm.intl };
+    return { ok: true, autoSent: false, dispatchMode: mode.modeLabel, waUrl, phone: norm.intl };
   };
 
   window._glWaVerifyMap = window._glWaVerifyMap || {};
@@ -1248,19 +1354,18 @@
       return false;
     }
     const shopName = String((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || (typeof db !== 'undefined' && db?.shopName) || 'Goldleaf Jewellery').trim();
+    const custNameGuess = String(document.querySelector('#rbAddCustomerForm input[name="name"]')?.value || document.querySelector('#app form input[name="name"]')?.value || 'Customer').trim() || 'Customer';
     const code = String(Math.floor(1000 + Math.random() * 9000));
     window._glWaVerifyMap[key] = { code, phone: digits, verified: false, sentAt: new Date().toISOString(), autoSent: false };
 
-    const msg = `Greetings from ${shopName}! Your customer verification code is: *${code}*. Please share this 4-digit verification number with our showroom desk.`;
-    const sent = await window.glSendWhatsAppMessage({ phone: digits, text: msg, code, shopName, successToast: false });
-    if (sent?.blocked) return false;
-    const autoSent = !!sent?.autoSent;
-    const dispatchMode = String(sent?.dispatchMode || 'WhatsApp Web / App Chat Pre-filled');
-    window._glWaVerifyMap[key].autoSent = autoSent;
+    const msg = window.glFormatWaTemplate('verify', { shop: shopName, code, customer: custNameGuess, phone: '+91 ' + digits })
+      || `Greetings from ${shopName}! Your customer verification code is: *${code}*. Please share this 4-digit verification number with our showroom desk.`;
 
+    // Render verification modal synchronously in 0ms so counter staff never waits on network latency!
     injectModalStyles();
     document.getElementById('glWaVerifyCodeModal')?.remove();
     const isDark = document.documentElement.dataset.theme === 'dark';
+    const preMode = window.glGetWaDispatchMode();
     const ov = document.createElement('div');
     ov.id = 'glWaVerifyCodeModal';
     ov.className = 'gl-u-backdrop';
@@ -1271,8 +1376,8 @@
       + '<div style="display:flex;align-items:center;gap:8px"><span style="width:32px;height:32px;border-radius:9px;background:#dcfce7;color:#15803d;display:grid;place-items:center">' + window.glWaSvg + '</span><div><div style="font-size:14px;font-weight:800">Verify WhatsApp · +91 ' + glEsc(digits) + '</div><div style="font-size:11px;color:#15803d;font-weight:650">' + glEsc(shopName) + '</div></div></div>'
       + '<button type="button" onclick="document.getElementById(\'glWaVerifyCodeModal\')?.remove()" style="border:0;background:transparent;font-size:18px;cursor:pointer;color:inherit;padding:4px 8px">×</button>'
       + '</div>'
-      + '<div style="font-size:11.5px;padding:7px 9px;border-radius:8px;background:' + (autoSent ? '#f0fdf4' : '#fffbeb') + ';color:' + (autoSent ? '#166534' : '#92400e') + ';border:1px solid ' + (autoSent ? '#86efac' : '#fde68a') + ';margin-bottom:10px">'
-      + (autoSent ? '✅ <b>' + glEsc(dispatchMode) + '.</b> Ask customer for the 4-digit code sent from your business number.' : '📲 <b>WhatsApp chat opened with +91 ' + glEsc(digits) + '.</b> Press Send in WhatsApp Web/App, then enter the 4-digit code customer gives you:')
+      + '<div id="glWaDispatchBanner" style="font-size:11.5px;padding:7px 9px;border-radius:8px;background:' + (preMode.apiConfigured ? '#eff6ff' : '#fffbeb') + ';color:' + (preMode.apiConfigured ? '#1e40af' : '#92400e') + ';border:1px solid ' + (preMode.apiConfigured ? '#bfdbfe' : '#fde68a') + ';margin-bottom:10px">'
+      + (preMode.apiConfigured ? '⚡ <b>Sending 4-digit code instantly via API…</b>' : '📲 <b>WhatsApp chat opened with +91 ' + glEsc(digits) + '.</b> Press Send in WhatsApp, then enter the 4-digit code customer gives you:')
       + '</div>'
       + '<label style="display:block;font-size:11.5px;font-weight:750;margin-bottom:4px">Enter Customer 4-Digit Verification Code *</label>'
       + '<input id="glWaCodeInput" name="code" type="tel" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required placeholder="••••" autocomplete="off" oninput="this.value=this.value.replace(/\\D+/g,\'\').slice(0,4)" style="width:100%;box-sizing:border-box;text-align:center;font-size:24px;font-weight:800;letter-spacing:10px;padding:10px;border:2px solid #16a34a;border-radius:10px;background:' + (isDark ? '#111915' : '#f8fff9') + ';color:inherit;margin-bottom:6px">'
@@ -1289,7 +1394,8 @@
     const f = ov.querySelector('#glWaVerifyForm');
     const codeInp = ov.querySelector('#glWaCodeInput');
     const errEl = ov.querySelector('#glWaVerifyErr');
-    setTimeout(() => codeInp?.focus(), 40);
+    const bannerEl = ov.querySelector('#glWaDispatchBanner');
+    requestAnimationFrame(() => codeInp?.focus());
     f.onsubmit = function (ev) {
       ev.preventDefault();
       const entered = String(codeInp.value || '').replace(/\D+/g, '').trim();
@@ -1307,6 +1413,20 @@
       if (typeof onVerified === 'function') try { onVerified({ phone: digits, verifiedAt: st.verifiedAt }); } catch (_) {}
       window.glShowWebPopup?.('Customer WhatsApp (' + digits + ') verified cleanly.', { tone: 'ok', icon: '✓', title: 'Verified' });
     };
+
+    const sent = await window.glSendWhatsAppMessage({ phone: digits, text: msg, code, shopName, successToast: false });
+    if (sent?.blocked) { ov.remove(); return false; }
+    const autoSent = !!sent?.autoSent;
+    const dispatchMode = String(sent?.dispatchMode || 'WhatsApp Web / App Chat Pre-filled');
+    if (window._glWaVerifyMap[key]) window._glWaVerifyMap[key].autoSent = autoSent;
+    if (bannerEl && bannerEl.isConnected) {
+      bannerEl.style.background = autoSent ? '#f0fdf4' : '#fffbeb';
+      bannerEl.style.color = autoSent ? '#166534' : '#92400e';
+      bannerEl.style.borderColor = autoSent ? '#86efac' : '#fde68a';
+      bannerEl.innerHTML = autoSent
+        ? ('✅ <b>' + glEsc(dispatchMode) + '.</b> Ask customer for the 4-digit code sent from your business number.')
+        : ('📲 <b>WhatsApp chat opened with +91 ' + glEsc(digits) + '.</b> Press Send in WhatsApp Web/App, then enter the 4-digit code customer gives you:');
+    }
     return true;
   };
 })();

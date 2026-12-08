@@ -3588,6 +3588,108 @@
     say('✓ Showroom Defaults saved permanently to Cloud — applied automatically to all new Estimations & Sales Bills until changed!');
   };
 
+  function rgaWaSampleVars(shopName) {
+    const firstCust = (typeof db !== 'undefined' && Array.isArray(db?.customers) && db.customers[0]) ? db.customers[0] : null;
+    return {
+      shop: shopName || 'Goldleaf Jewellery',
+      customer: firstCust?.name || 'Smt. Meenakshi',
+      phone: firstCust?.phone ? ('+91 ' + firstCust.phone) : '+91 98765 43210',
+      code: '4829',
+      docNo: 'Q-1042',
+      date: new Date().toLocaleDateString('en-IN'),
+      validUntil: new Date(Date.now() + 2 * 86400000).toLocaleDateString('en-IN'),
+      items: '*Item 1*\nProduct: Gold Haram 22K | Net: 16.450g | Total: ₹ 1,34,854.00',
+      itemsShort: 'Gold Haram 22K',
+      netWeight: '16.450g',
+      total: '₹ 1,38,900.00',
+      paid: '₹ 50,000.00',
+      balance: '₹ 88,900.00',
+      goldRate: '₹ 7,450.00',
+      silverRate: '₹ 96.00',
+      scheme: 'Swarna Nidhi 11+1',
+      pdfLink: 'https://goldleaf.app/pdf/Q-1042.pdf'
+    };
+  }
+  function rgaWaFormatBubbleHtml(rawText) {
+    const safe = esc(String(rawText || ''));
+    return safe
+      .replace(/\*([^*\n]+)\*/g, '<b>$1</b>')
+      .replace(/\n/g, '<br>');
+  }
+  window.rgaWaRefreshPreview = function() {
+    const kind = rgaState.waTplTab || 'verify';
+    const ta = document.getElementById('rgaWaTplInput_' + kind);
+    const bubble = document.getElementById('rgaWaLivePreviewBubble');
+    const kindLbl = document.getElementById('rgaWaPreviewKindLbl');
+    if (!bubble) return;
+    const shopName = String((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || db?.shopName || 'Goldleaf Jewellery').trim();
+    const vars = rgaWaSampleVars(shopName);
+    if (kind === 'sale') vars.docNo = 'SB-2048';
+    if (kind === 'chit') { vars.docNo = 'SN-108'; vars.paid = '₹ 5,000.00'; vars.total = '₹ 45,000.00'; vars.netWeight = '6.040g'; }
+    const rawVal = String(ta?.value ?? '').trim();
+    let rendered = '';
+    if (rawVal) {
+      rendered = typeof window.glFormatWaTemplate === 'function'
+        ? window.glFormatWaTemplate(kind, vars, rawVal)
+        : rawVal;
+    } else if (kind === 'estimate') {
+      rendered = '*' + shopName.toUpperCase() + '*\n*ESTIMATE* · Not a tax invoice\nGold ' + vars.goldRate + '/g | Silver ' + vars.silverRate + '/g\nNo: ' + vars.docNo + ' | ' + vars.date + '\nCustomer: ' + vars.customer + '\n────────────────\n' + vars.items + '\n────────────────\n*NET ESTIMATE PAYABLE: ' + vars.total + '*';
+    } else {
+      const fallbackPreset = window.GL_WA_PRESETS?.[kind]?.[0]?.tpl || '';
+      rendered = typeof window.glFormatWaTemplate === 'function'
+        ? window.glFormatWaTemplate(kind, vars, fallbackPreset)
+        : fallbackPreset;
+    }
+    if (kindLbl) {
+      const names = { verify: '4-Digit Verification', estimate: 'Estimation / Quotation', sale: 'Sales Bill / Invoice', chit: 'Chit / Savings' };
+      kindLbl.textContent = names[kind] || kind;
+    }
+    bubble.innerHTML = rgaWaFormatBubbleHtml(rendered);
+  };
+  window.rgaWaSwitchTplTab = function(kind) {
+    rgaState.waTplTab = ['verify', 'estimate', 'sale', 'chit'].includes(kind) ? kind : 'verify';
+    document.querySelectorAll('.rga-wa-tab-btn').forEach(btn => {
+      btn.classList.toggle('is-active', btn.dataset.waTab === rgaState.waTplTab);
+    });
+    document.querySelectorAll('.rga-wa-tpl-pane').forEach(p => {
+      p.hidden = p.dataset.waPane !== rgaState.waTplTab;
+    });
+    window.rgaWaRefreshPreview();
+  };
+  window.rgaWaApplyPreset = function(kind, presetId) {
+    const list = window.GL_WA_PRESETS?.[kind] || [];
+    const hit = list.find(p => p.id === presetId);
+    const ta = document.getElementById('rgaWaTplInput_' + kind);
+    if (!hit || !ta) return;
+    ta.value = hit.tpl;
+    document.querySelectorAll('.rga-wa-preset-chip[data-wa-kind="' + kind + '"]').forEach(ch => {
+      ch.classList.toggle('is-selected', ch.dataset.presetId === presetId);
+    });
+    ta.focus();
+    window.rgaWaRefreshPreview();
+  };
+  window.rgaWaResetTpl = function(kind) {
+    const ta = document.getElementById('rgaWaTplInput_' + kind);
+    if (!ta) return;
+    ta.value = kind === 'estimate' ? '' : (window.GL_WA_DEFAULT_TEMPLATES?.[kind] || window.GL_WA_PRESETS?.[kind]?.[0]?.tpl || '');
+    document.querySelectorAll('.rga-wa-preset-chip[data-wa-kind="' + kind + '"]').forEach(ch => ch.classList.remove('is-selected'));
+    window.rgaWaRefreshPreview();
+  };
+  window.rgaWaInsertVar = function(token) {
+    const kind = rgaState.waTplTab || 'verify';
+    const ta = document.getElementById('rgaWaTplInput_' + kind);
+    if (!ta) return;
+    if (!ta.value && kind === 'estimate') {
+      ta.value = window.GL_WA_PRESETS?.estimate?.[0]?.tpl || '';
+    }
+    const start = ta.selectionStart ?? ta.value.length;
+    const end = ta.selectionEnd ?? ta.value.length;
+    ta.value = ta.value.slice(0, start) + token + ta.value.slice(end);
+    ta.focus();
+    ta.selectionStart = ta.selectionEnd = start + token.length;
+    window.rgaWaRefreshPreview();
+  };
+
   window.rgaSaveWhatsappSettings = function(ev) {
     ev.preventDefault();
     const f = ev.target;
@@ -3595,20 +3697,33 @@
     const waSenderUrl = String(f.elements.waSenderUrl?.value || '').trim();
     const waCloudPhoneId = String(f.elements.waCloudPhoneId?.value || '').trim();
     const waCloudToken = String(f.elements.waCloudToken?.value || '').trim();
+    const waLaunchMode = f.elements.waLaunchMode?.value === 'app' ? 'app' : 'web';
+    const waQuickAction = ['ask', 'sms', 'pdf'].includes(f.elements.waQuickAction?.value) ? f.elements.waQuickAction.value : 'ask';
     if (waSenderUrl && !/^https?:\/\//i.test(waSenderUrl)) {
       return say('Custom Sender Webhook URL must start with https:// or http://');
     }
+    const waTplVerify = String(f.elements.waTplVerify?.value ?? '').trim();
+    const waTplEstimate = String(f.elements.waTplEstimate?.value ?? '').trim();
+    const waTplSale = String(f.elements.waTplSale?.value ?? '').trim();
+    const waTplChit = String(f.elements.waTplChit?.value ?? '').trim();
+    window.glSetWaLaunchMode?.(waLaunchMode);
     const nextCfg = Object.assign({}, cfg, {
       id: cfg.id || 'retail-app-config-main',
       waSenderUrl,
       waCloudPhoneId,
       waCloudToken,
-      waAutoSendPdfLink: !!f.elements.waAutoSendPdfLink?.checked
+      waLaunchMode,
+      waQuickAction,
+      waAutoSendPdfLink: !!f.elements.waAutoSendPdfLink?.checked,
+      waTplVerify,
+      waTplEstimate,
+      waTplSale,
+      waTplChit
     });
     rgaWriteAuthoritativeAppConfig(nextCfg);
     if (typeof save === 'function') save();
     render();
-    say('✓ WhatsApp Integration settings saved cleanly.');
+    say('✓ WhatsApp speed settings & custom message formats saved!');
   };
 
   window.rgaTestWhatsappConfig = function() {
@@ -3620,19 +3735,18 @@
     if (senderUrl && !/^https?:\/\//i.test(senderUrl)) {
       return say('Enter a valid http:// or https:// Webhook URL first.');
     }
+    window.rgaSaveWhatsappSettings({ preventDefault: () => {}, target: f });
     const testInp = f.querySelector('#rgaWaTestPhone');
     const cleanPhone = String(testInp?.value || '').replace(/\D+/g, '').slice(0, 10);
     if (cleanPhone.length === 10) {
-      window.rgaSaveWhatsappSettings({ preventDefault: () => {}, target: f });
-      const shopName = (typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || db?.shopName || 'Goldleaf Jewellery';
       window.glTriggerCustomerWaVerify?.('watest', { value: cleanPhone });
       return;
     }
     const modeMsg = senderUrl
-      ? 'Ready: Custom Sender Webhook configured (' + senderUrl + '). Enter a 10-digit test number to run a live check.'
+      ? 'Saved & Ready: Custom Sender Webhook (' + senderUrl + '). Enter a 10-digit test number to test live.'
       : (phoneId && token)
-        ? 'Ready: Meta WhatsApp Cloud API configured (Phone ID ' + phoneId + '). Enter a 10-digit test number to send.'
-        : 'Ready: WhatsApp Web / App Chat Pre-filled mode active (no API key needed). Enter a 10-digit test number to preview.';
+        ? 'Saved & Ready: Meta WhatsApp Cloud API (Phone ID ' + phoneId + '). Enter a 10-digit test number to send.'
+        : 'Saved & Ready: Instant WhatsApp launch & custom message formats active. Enter a 10-digit test number to preview.';
     say(modeMsg);
   };
 
@@ -3647,34 +3761,105 @@
         + '</div></section>';
     }
     const cfg = window.rgaGetAppConfig();
-    const modeInfo = typeof window.glGetWaDispatchMode === 'function' ? window.glGetWaDispatchMode() : { apiConfigured: false, modeLabel: 'WhatsApp Web / App Chat Pre-filled' };
+    const modeInfo = typeof window.glGetWaDispatchMode === 'function' ? window.glGetWaDispatchMode() : { apiConfigured: false, launchMode: 'web', quickAction: 'ask', modeLabel: 'WhatsApp Web (Warm Tab Reuse)' };
     const shopName = String((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_name) || (typeof db !== 'undefined' && db?.shopName) || 'Goldleaf Jewellery').trim();
-    return '<section class="panel" style="max-width:860px">'
+    const activeTab = ['verify', 'estimate', 'sale', 'chit'].includes(rgaState.waTplTab) ? rgaState.waTplTab : 'verify';
+    rgaState.waTplTab = activeTab;
+    const presets = window.GL_WA_PRESETS || { verify: [], estimate: [], sale: [], chit: [] };
+    const defaults = window.GL_WA_DEFAULT_TEMPLATES || {};
+    const curVerify = cfg.waTplVerify !== undefined && cfg.waTplVerify !== '' ? cfg.waTplVerify : (defaults.verify || presets.verify?.[0]?.tpl || '');
+    const curEstimate = cfg.waTplEstimate || '';
+    const curSale = cfg.waTplSale !== undefined && cfg.waTplSale !== '' ? cfg.waTplSale : (defaults.sale || presets.sale?.[0]?.tpl || '');
+    const curChit = cfg.waTplChit !== undefined && cfg.waTplChit !== '' ? cfg.waTplChit : (defaults.chit || presets.chit?.[0]?.tpl || '');
+
+    const tabSpecs = [
+      ['verify', '🔒 4-Digit Verification', curVerify, 'waTplVerify', ['{shop}','{code}','{customer}','{phone}'], 'Sent when clicking the green WhatsApp Verify icon next to Customer Mobile. Use *asterisks* for bold.'],
+      ['estimate', '🧾 Estimation / Quotation', curEstimate, 'waTplEstimate', ['{shop}','{customer}','{docNo}','{date}','{validUntil}','{items}','{itemsShort}','{netWeight}','{goldRate}','{silverRate}','{total}','{pdfLink}'], 'Pick any preset or type your own format (leave blank to use full automatic showroom item table).'],
+      ['sale', '📄 Sales Bill / Invoice', curSale, 'waTplSale', ['{shop}','{customer}','{docNo}','{date}','{itemsShort}','{netWeight}','{total}','{paid}','{balance}'], 'Sent when clicking WhatsApp on Sales History bills.'],
+      ['chit', '💎 Chit / Savings', curChit, 'waTplChit', ['{shop}','{customer}','{docNo}','{scheme}','{paid}','{total}','{netWeight}'], 'Sent when sharing Chit Passbook updates or instalment receipts.']
+    ];
+    setTimeout(() => window.rgaWaRefreshPreview?.(), 0);
+
+    return '<section class="panel" style="max-width:980px">'
+      + '<style>'
+      + '.rga-wa-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}'
+      + '.rga-wa-tab-btn{padding:6px 12px;min-height:33px;border-radius:9px;border:1.5px solid var(--line,#d6cfc0);background:var(--white,#fff);color:var(--ink,#13251c);font-size:12px;font-weight:750;cursor:pointer}'
+      + '.rga-wa-tab-btn.is-active{background:#0f4c32;color:#fff;border-color:#0f4c32;box-shadow:0 2px 8px rgba(15,76,50,.22)}'
+      + '.rga-wa-preset-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}'
+      + '.rga-wa-preset-chip{padding:4px 10px;min-height:28px;border-radius:999px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-size:11.3px;font-weight:750;cursor:pointer}'
+      + '.rga-wa-preset-chip:hover,.rga-wa-preset-chip.is-selected{background:#15803d;color:#fff;border-color:#15803d}'
+      + '.rga-wa-var-row{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:8px}'
+      + '.rga-wa-var-chip{padding:2px 8px;min-height:24px;border-radius:6px;border:1px dashed var(--line,#cbd5e1);background:var(--paper,#f8fafc);color:var(--ink,#1e293b);font-family:Consolas,monospace;font-size:11px;font-weight:700;cursor:pointer}'
+      + '.rga-wa-var-chip:hover{border-color:#0f4c32;background:#ecfdf5;color:#0f4c32}'
+      + '.rga-wa-studio-grid{display:grid;grid-template-columns:1.18fr 0.95fr;gap:12px;align-items:stretch}'
+      + '@media(max-width:780px){.rga-wa-studio-grid{grid-template-columns:1fr}}'
+      + '.rga-wa-editor-ta{width:100%;box-sizing:border-box;min-height:152px;padding:10px 12px;border-radius:10px;border:1.5px solid #16a34a;background:var(--white,#fff);color:var(--ink,#13251c);font:600 12.8px/1.45 Inter,"Segoe UI",sans-serif;resize:vertical}'
+      + '.rga-wa-phone-frame{border-radius:14px;padding:12px;background:#efeae2;border:1.5px solid #d1c7b7;display:flex;flex-direction:column;justify-content:space-between;min-height:175px}'
+      + 'html[data-theme="dark"] .rga-wa-phone-frame{background:#0b141a;border-color:#233138}'
+      + '.rga-wa-bubble{background:#d9fdd3;color:#111b21;padding:10px 12px;border-radius:12px 12px 2px 12px;font:500 12.5px/1.45 "Segoe UI",Inter,sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.13);word-break:break-word}'
+      + 'html[data-theme="dark"] .rga-wa-bubble{background:#005c4b;color:#e9edef}'
+      + '</style>'
       + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">'
-      + '<div><h2 style="margin:0;font-size:17px">💬 WhatsApp Integration &amp; Customer Verification</h2>'
-      + '<p class="muted" style="margin:2px 0 0;font-size:12px">Configure how Estimation / Quotation, Sales Bills, Chit Updates &amp; 4-Digit Customer Mobile Verification send on WhatsApp.</p></div>'
-      + '<span class="pill" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;font-weight:800">✓ ' + esc(modeInfo.modeLabel) + '</span>'
+      + '<div><h2 style="margin:0;font-size:17px">⚡ WhatsApp Lightning Speed &amp; Custom Message Studio</h2>'
+      + '<p class="muted" style="margin:2px 0 0;font-size:12px">Instant zero-lag PDF &amp; message dispatch + fully editable message formats with live WhatsApp preview.</p></div>'
+      + '<span class="pill" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;font-weight:800">⚡ ' + esc(modeInfo.modeLabel) + '</span>'
       + '</div>'
-      + '<div style="padding:10px 12px;border-radius:10px;border:1px solid #bbf7d0;background:rgba(22,163,74,.07);font-size:12px;margin-bottom:12px">'
-      + '<b>2 Working Modes:</b><br>'
-      + '1. <b>WhatsApp Web / App Pre-filled (Zero Setup):</b> Leave API fields blank — clicking any WhatsApp icon in Estimation, Sales, Chit or Customer opens WhatsApp Web/App with full message &amp; 4-digit code pre-filled.<br>'
-      + '2. <b>Automatic Background API Send (Optional):</b> Enter your Meta WhatsApp Business Cloud API credentials or Custom Sender Webhook below to dispatch directly without manual tap.'
+      + '<form id="rgaWhatsappForm" onsubmit="rgaSaveWhatsappSettings(event)">'
+      + '<div class="rco-section-card" style="margin-bottom:12px">'
+      + '<h3>1 · Message Format Designer &amp; Ready-Made Presets (Typeable + Live Preview)</h3>'
+      + '<div class="rga-wa-tabs" role="tablist">'
+      + tabSpecs.map(([k, lbl]) => '<button type="button" class="rga-wa-tab-btn' + (activeTab === k ? ' is-active' : '') + '" data-wa-tab="' + k + '" onclick="rgaWaSwitchTplTab(\'' + k + '\')">' + lbl + '</button>').join('')
       + '</div>'
-      + '<form id="rgaWhatsappForm" onsubmit="rgaSaveWhatsappSettings(event)" class="rco-section-card">'
-      + '<h3>Official API / Sender Webhook (Optional)</h3>'
+      + '<div class="rga-wa-studio-grid">'
+      + '<div>'
+      + tabSpecs.map(([k, lbl, val, fieldName, varsList, hint]) => {
+          const pList = presets[k] || [];
+          return '<div class="rga-wa-tpl-pane" data-wa-pane="' + k + '"' + (activeTab === k ? '' : ' hidden') + '>'
+            + '<div class="rga-wa-preset-row"><small style="font-weight:800;color:#0f4c32">Presets:</small>'
+            + pList.map(p => '<button type="button" class="rga-wa-preset-chip' + (val === p.tpl ? ' is-selected' : '') + '" data-wa-kind="' + k + '" data-preset-id="' + esc(p.id) + '" onclick="rgaWaApplyPreset(\'' + k + '\',\'' + esc(p.id) + '\')">✨ ' + esc(p.label) + '</button>').join('')
+            + '<button type="button" onclick="rgaWaResetTpl(\'' + k + '\')" style="min-height:26px;padding:2px 8px;font-size:11px;border-radius:999px" title="Reset to default format">↺ Default</button>'
+            + '</div>'
+            + '<div class="rga-wa-var-row"><small class="muted" style="font-weight:700;font-size:11px">Insert tag:</small>'
+            + varsList.map(v => '<button type="button" class="rga-wa-var-chip" onclick="rgaWaInsertVar(\'' + v + '\')">＋ ' + v + '</button>').join('')
+            + '</div>'
+            + '<textarea id="rgaWaTplInput_' + k + '" name="' + fieldName + '" class="rga-wa-editor-ta" placeholder="' + (k === 'estimate' ? 'Choose a preset above or type your custom quotation format here (leave blank for full automatic item breakdown)…' : 'Type your custom WhatsApp message format…') + '" oninput="rgaWaRefreshPreview()">' + esc(val) + '</textarea>'
+            + '<div class="muted" style="font-size:11px;margin-top:4px">' + esc(hint) + '</div>'
+            + '</div>';
+        }).join('')
+      + '</div>'
+      + '<div class="rga-wa-phone-frame">'
+      + '<div>'
+      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid rgba(0,0,0,.08)">'
+      + '<span style="font-size:11.5px;font-weight:800;color:#075e54">💬 Live Preview · <span id="rgaWaPreviewKindLbl">4-Digit Verification</span></span>'
+      + '<span style="font-size:10.5px;font-weight:700;color:#15803d">' + esc(shopName) + '</span>'
+      + '</div>'
+      + '<div id="rgaWaLivePreviewBubble" class="rga-wa-bubble"></div>'
+      + '</div>'
+      + '<div style="text-align:right;font-size:10px;color:#667781;margin-top:8px">Instant Preview · *text* renders bold ✓✓</div>'
+      + '</div>'
+      + '</div>'
+      + '</div>'
+      + '<div class="rco-section-card">'
+      + '<h3>2 · Lightning Dispatch Speed &amp; Optional Official API</h3>'
       + '<div class="rco-grid">'
-      + '<label class="rco-field wide"><span>Custom Sender Webhook URL (POST JSON)</span><input name="waSenderUrl" type="url" placeholder="https://your-server.com/api/send-whatsapp" value="' + esc(cfg.waSenderUrl || '') + '"></label>'
-      + '<label class="rco-field"><span>Meta Cloud Phone Number ID</span><input name="waCloudPhoneId" placeholder="e.g. 384920194827110" value="' + esc(cfg.waCloudPhoneId || '') + '"></label>'
-      + '<label class="rco-field"><span>Meta Cloud Bearer Token</span><input name="waCloudToken" type="password" autocomplete="off" placeholder="EAAG..." value="' + esc(cfg.waCloudToken || '') + '"></label>'
-      + '<label class="rco-check wide"><input type="checkbox" name="waAutoSendPdfLink" ' + (cfg.waAutoSendPdfLink !== false ? 'checked' : '') + '> Include direct Quotation / Bill PDF upload link when sharing PDF via WhatsApp</label>'
-      + '</div>'
-      + '<div style="margin-top:10px;padding:9px 11px;border-radius:8px;background:var(--paper,#faf8f3);border:1px dashed var(--line,#d6cfc0);font-size:11.8px">'
-      + '<b>4-Digit Verification Message Preview (No "OTP" wording):</b><br>'
-      + '<code>Greetings from ' + esc(shopName) + '! Your customer verification code is: *4829*. Please share this 4-digit verification number with our showroom desk.</code>'
+      + '<label class="rco-field"><span>Desktop WhatsApp Launch Target</span><select name="waLaunchMode">'
+      + '<option value="web" ' + (modeInfo.launchMode !== 'app' ? 'selected' : '') + '>🌐 WhatsApp Web (Reuse Warm Single Tab — Fast)</option>'
+      + '<option value="app" ' + (modeInfo.launchMode === 'app' ? 'selected' : '') + '>⚡ WhatsApp Desktop App (Instant &lt;0.1s · whatsapp://)</option>'
+      + '</select></label>'
+      + '<label class="rco-field"><span>Quotation WhatsApp Click Behaviour</span><select name="waQuickAction">'
+      + '<option value="ask" ' + ((cfg.waQuickAction || 'ask') === 'ask' ? 'selected' : '') + '>Ask: SMS / PDF (Pre-builds PDF in 0ms)</option>'
+      + '<option value="sms" ' + (cfg.waQuickAction === 'sms' ? 'selected' : '') + '>⚡ 1-Click Instant Message (0ms)</option>'
+      + '<option value="pdf" ' + (cfg.waQuickAction === 'pdf' ? 'selected' : '') + '>📄 1-Click Instant PDF</option>'
+      + '</select></label>'
+      + '<label class="rco-field wide"><span>Custom Sender Webhook URL (Optional · POST JSON for Background 0-Tap Send)</span><input name="waSenderUrl" type="url" placeholder="https://your-server.com/api/send-whatsapp" value="' + esc(cfg.waSenderUrl || '') + '"></label>'
+      + '<label class="rco-field"><span>Meta Cloud Phone Number ID (Optional)</span><input name="waCloudPhoneId" placeholder="e.g. 384920194827110" value="' + esc(cfg.waCloudPhoneId || '') + '"></label>'
+      + '<label class="rco-field"><span>Meta Cloud Bearer Token (Optional)</span><input name="waCloudToken" type="password" autocomplete="off" placeholder="EAAG..." value="' + esc(cfg.waCloudToken || '') + '"></label>'
+      + '<label class="rco-check wide"><input type="checkbox" name="waAutoSendPdfLink" ' + (cfg.waAutoSendPdfLink !== false ? 'checked' : '') + '> Auto-attach cloud Quotation / Bill PDF link when logged in (falls back instantly to local PDF download)</label>'
       + '</div>'
       + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px">'
-      + '<div style="display:flex;gap:6px;align-items:center"><input id="rgaWaTestPhone" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="10-digit test mobile" oninput="this.value=this.value.replace(/\\D+/g,\'\').slice(0,10)" style="width:170px;min-height:34px;height:34px;padding:4px 8px;border-radius:8px"><button type="button" onclick="rgaTestWhatsappConfig()">🧪 Test / Send 4-Digit Code</button></div>'
-      + '<button type="submit" class="primary">💾 Save WhatsApp Settings</button>'
+      + '<div style="display:flex;gap:6px;align-items:center"><input id="rgaWaTestPhone" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="10-digit test mobile" oninput="this.value=this.value.replace(/\\D+/g,\'\').slice(0,10)" style="width:170px;min-height:34px;height:34px;padding:4px 8px;border-radius:8px"><button type="button" onclick="rgaTestWhatsappConfig()">🧪 Save &amp; Test 4-Digit Code</button></div>'
+      + '<button type="submit" class="primary">💾 Save WhatsApp Settings &amp; Formats</button>'
+      + '</div>'
       + '</div>'
       + '</form>'
       + '</section>';
