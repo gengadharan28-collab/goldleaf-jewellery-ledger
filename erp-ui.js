@@ -387,7 +387,7 @@ window.erpApplyBackupNav=function(){
     btn=document.createElement('button');
     btn.type='button';btn.dataset.glBackupNav='1';btn.setAttribute('aria-label','Backup');btn.title='Backup';
     btn.innerHTML='<span class="nav-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"></ellipse><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"></path><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"></path></svg></span><span class="erp-nav-label">Backup</span>';
-    btn.onclick=()=>{try{document.body.classList.remove('erp-mobile-nav-open');}catch(_){}window.rgaOpenSetting&&window.rgaOpenSetting('Backup','Backup & Restore (Drive / Local)');};
+    btn.onclick=(e)=>{try{e&&e.stopPropagation&&e.stopPropagation();document.body.classList.remove('erp-mobile-nav-open');}catch(_){}window.rgaOpenSetting&&window.rgaOpenSetting('Backup','Backup & Restore (Drive / Local)');};
     const more=nav.querySelector(':scope>.more-button');
     if(more)nav.insertBefore(btn,more);else nav.appendChild(btn);
   }catch(_){}
