@@ -2861,6 +2861,13 @@ window.glClaimScreenSlot = async function (forceRender = false) {
       p_app_type: meta.appType
     });
     if (res.error || !res.data) { try { console.warn('[Goldleaf] Screen limit RPC unavailable:', res.error?.message || 'no data'); } catch (_) {} return true; }
+    if (res.data.kicked) {
+      window.__glSlotHeldAt = 0;
+      try { localStorage.removeItem(glLoginSessionKey()); } catch (_) {}
+      try { say('This screen was disconnected by Admin.', { forceModal: true, title: 'Signed out' }); } catch (_) {}
+      setTimeout(() => { try { window.platformSignOut && window.platformSignOut(); } catch (_) {} }, 900);
+      return false;
+    }
     // Same login on a newer device wins: older device is signed out automatically.
     if (res.data.allowed === false && !window.__glScreenTakeover) {
       const okKey = glLoginSessionKey();
