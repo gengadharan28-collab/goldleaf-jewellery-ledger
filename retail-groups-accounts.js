@@ -2909,6 +2909,23 @@
       + '</div>'
       + '<small id="glSettingsScannerCamStatus" class="muted">Auto-selects your phone\'s primary zooming rear lens for 15×15mm and 20×20mm jewellery tags.</small>'
       + '</div></div>';
+    if (window.glIsMobileAppOrPhone && window.glIsMobileAppOrPhone()) {
+      // Phone: Camera QR first; USB / Serial (Windows desktop only) hidden
+      let mob = card
+        .replace(/<button[^>]*connectUsbSerial[\s\S]*?<\/button>/, '')
+        .replace(/<option value="usb-serial"[^>]*>[^<]*<\/option>/, '');
+      const camIdx = mob.indexOf('<div style="padding-top:9px;border-top:1px solid var(--line,#ddd4c3)">');
+      const hwIdx = mob.indexOf('<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">');
+      if (camIdx > 0 && hwIdx > 0 && camIdx > hwIdx) {
+        const head = mob.slice(0, hwIdx);
+        const hwBlock = mob.slice(hwIdx, camIdx);
+        const camBlock = mob.slice(camIdx).replace('padding-top:9px;border-top:1px solid var(--line,#ddd4c3)', 'padding-bottom:9px;margin-bottom:9px;border-bottom:1px solid var(--line,#ddd4c3)');
+        const tail = '</div>';
+        const camNoTail = camBlock.endsWith(tail + '</div>') ? camBlock.slice(0, -tail.length) : camBlock;
+        mob = head + camNoTail + hwBlock + tail;
+      }
+      return mob;
+    }
     return card;
   };
   function rgaMastersView() {
@@ -2938,7 +2955,7 @@
             ? '<button type="button" onclick="rgaRegisterBiometricUnlock(true)" style="min-height:38px;border-color:#0f4c32;color:#0f4c32;font-weight:700">🔄 Change Fingerprint</button><button type="button" onclick="rgaDisableBiometricUnlock()" style="min-height:38px;color:#b91c1c;border-color:rgba(220,38,38,.35);font-weight:700">🔴 Turn Off Fingerprint</button>'
             : '<button type="button" onclick="rgaRegisterBiometricUnlock(false)" style="min-height:38px;font-weight:700">👆 Register Fingerprint</button>')
           : (window.rgaBioStatus?.().needsApkUpdate
-            ? '<a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v11.apk" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:6px 12px;border-radius:9px;background:linear-gradient(135deg,#0f3d28,#196846);color:#ffffff;border:1.5px solid #d4af37;font-size:12.5px;font-weight:750;text-decoration:none">📲 Download Android App (v11)</a>'
+            ? '<a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v12.apk" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:6px 12px;border-radius:9px;background:linear-gradient(135deg,#0f3d28,#196846);color:#ffffff;border:1.5px solid #d4af37;font-size:12.5px;font-weight:750;text-decoration:none">📲 Download Android App (v12)</a>'
             : ''))
         + '</div>'
         + '<label class="rco-field wide"><span>Default Estimation Bottom Margin Text</span><input name="estimateBottomText" value="' + esc(cfg.estimateBottomText || '') + '" placeholder="e.g. Valid for today only · Subject to metal rate change"></label>'
@@ -3891,6 +3908,18 @@
   };
 
   function rgaWhatsappView() {
+    const html = rgaWhatsappViewInner();
+    if (!(window.glIsMobileAppOrPhone && window.glIsMobileAppOrPhone())) return html;
+    const lm = html.match(/<select name="waLaunchMode">[\s\S]*?<option value="(\w+)" selected/);
+    return html
+      .replace(/<button[^>]*rgaLinkShopWhatsappSender\('app'\)[\s\S]*?<\/button>/, '')
+      .replace(/<button[^>]*rgaLinkShopWhatsappSender\('web'\)[\s\S]*?<\/button>/, '')
+      .replace(/<a href="[^"]*Chrome-Extension\.zip[\s\S]*?<\/a>/, '')
+      .replace(/<span class="pill"[^>]*>✓ (?:Built-in Single-Tab[^<]*|Chrome Single-Tab Bridge Active)<\/span>/, '')
+      .replace(/<small class="muted" style="font-size:11.2px;flex:1 1 100%">Single-Tab Mode[\s\S]*?<\/small>/, '<small class="muted" style="font-size:11.2px;flex:1 1 100%">📱 Native mobile WhatsApp app direct send — messages open straight in WhatsApp on this phone.</small>')
+      .replace(/<label class="rco-field"><span>Desktop WhatsApp Launch Target<\/span>[\s\S]*?<\/label>/, '<input type="hidden" name="waLaunchMode" value="' + (lm ? lm[1] : 'web') + '">');
+  }
+  function rgaWhatsappViewInner() {
     if (typeof window.glCanAccessWhatsApp === 'function' && !window.glCanAccessWhatsApp()) {
       return '<section class="panel" style="border-left:4px solid #d4af37">'
         + '<h2 style="margin-top:0">🔒 WhatsApp Integration — Module Not Enabled</h2>'

@@ -326,7 +326,7 @@ function pdfSettingsPanel(){
   const _effA4Printer = _syncedSizeRoutes['A4']?.printerName || c.a4PrinterName || '';
 
   // Thermal POS Printer Configuration
-  const thermalSettings = 
+  let thermalSettings = 
     (typeof window.glSyncedPrintersSummaryHtml === 'function' ? window.glSyncedPrintersSummaryHtml(c) : '')
     +'<fieldset class="pdf-thermal-settings">'
     +'<legend>Thermal POS Printer Configuration</legend>'
@@ -391,6 +391,12 @@ function pdfSettingsPanel(){
       +'</select></label></div>'
       +'</fieldset>':'');
 
+  if (window.glIsMobileAppOrPhone && window.glIsMobileAppOrPhone()) {
+    // Mobile app / phone: hide Windows-only driver routing, Print Helper (.cmd / Win+R) & Print Station switches.
+    thermalSettings = thermalSettings
+      .replace(/<fieldset class="pdf-thermal-settings"><legend>Shop Printer Routing[\s\S]*?<\/fieldset>/, '<input type="hidden" name="thermalPrinterName" value="' + esc(_effThermalPrinter) + '"><input type="hidden" name="a4PrinterName" value="' + esc(_effA4Printer) + '">')
+      .replace(/<fieldset class="pdf-thermal-settings"><legend>Multi-Laptop[\s\S]*?<\/fieldset>/, '<fieldset class="pdf-thermal-settings"><legend>Mobile Printing</legend><p class="hint">Print directly from this phone over Bluetooth, LAN or Wi-Fi (Settings → Printer), or send to your shop Print Station.</p><input type="checkbox" name="remotePrintStation" ' + (c.remotePrintStation !== false ? 'checked' : '') + ' hidden style="display:none"><label class="pdf-checkbox"><input type="checkbox" name="remotePrintFromMobile" ' + (c.remotePrintFromMobile !== false ? 'checked' : '') + '> Send prints to Shop Print Station when no direct printer is online</label></fieldset>');
+  }
   // Bank & UPI QR Settings
   const bankSettings = 
     '<fieldset class="pdf-bank-settings">'
@@ -6082,11 +6088,13 @@ function glRenderOnlinePrintersRows(detectedDetails) {
   const sizeRoutes = window.glGetEffectiveSizeRoutes();
   const allList = glCollectAllPrinters(detectedDetails);
   const rawCh = window._glPrinterChannelFilter;
-  const activeCh = rawCh === '__NONE__'
+  const _mobNoUsb = !!(window.glIsMobileAppOrPhone && window.glIsMobileAppOrPhone());
+  const activeCh0 = rawCh === '__NONE__'
     ? '__NONE__'
     : (['usb', 'lan', 'wifi', 'bluetooth'].includes(rawCh)
         ? rawCh
         : (['usb', 'lan', 'wifi', 'bluetooth'].includes(devPref.activeChannel) ? devPref.activeChannel : 'lan'));
+  const activeCh = (_mobNoUsb && activeCh0 === 'usb') ? 'bluetooth' : activeCh0;
   window._glPrinterChannelFilter = activeCh;
 
   const chObj = GL_PRINTER_CHANNELS.find(c => c.id === activeCh) || null;
@@ -6095,7 +6103,8 @@ function glRenderOnlinePrintersRows(detectedDetails) {
   const presetVal = tagCfg.preset || devPref.tagSizePreset || '50x25';
   const isCustomTag = presetVal === 'custom';
 
-  const channelCards = GL_PRINTER_CHANNELS.map(ch => {
+  const _isMobPhone = !!(window.glIsMobileAppOrPhone && window.glIsMobileAppOrPhone());
+  const channelCards = GL_PRINTER_CHANNELS.filter(ch => !(_isMobPhone && ch.id === 'usb')).map(ch => {
     const isViewing = activeCh === ch.id;
     const activeInCh = Object.values(sizeRoutes).filter(r => r && r.channel === ch.id);
     const activeCount = activeInCh.length;
@@ -6130,7 +6139,7 @@ function glRenderOnlinePrintersRows(detectedDetails) {
     const tagPresets = window.goldleafDirectPrint?.TAG_LABEL_PRESETS || [];
     channelActionBar = '<div class="gl-bt-bar">'
       + (isApkLegacy
-        ? '<a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33" style="display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 12px;border-radius:8px;background:#0f4c32;color:#fff;font-size:12px;font-weight:800;text-decoration:none">📲 Update Android App (v6) for All Bluetooth Printers</a>'
+        ? '<a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v12.apk" style="display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 12px;border-radius:8px;background:#0f4c32;color:#fff;font-size:12px;font-weight:800;text-decoration:none">📲 Update Android App (v6) for All Bluetooth Printers</a>'
         : '<button type="button" class="primary" onclick="glScanAndPairBluetooth()" style="min-height:32px;padding:4px 12px;font-size:12px;font-weight:750;border-radius:8px">📶 ' + (hasNativeBt ? 'Scan Nearby Bluetooth Printers' : 'Scan &amp; Pair Bluetooth Printer') + '</button>')
       + (hasNativeBt ? '<button type="button" onclick="window.GoldleafBluetooth&&GoldleafBluetooth.openBluetoothSettings()" style="min-height:32px;padding:4px 10px;font-size:11.8px;font-weight:700;border-radius:8px">⚙ Phone Bluetooth Settings</button>' : '')
       + ((typeof window.glCanAccessFormatDesigner === 'function' && window.glCanAccessFormatDesigner()) ? '<button type="button" onclick="glOpenTagLabelDesigner()" style="min-height:32px;padding:4px 11px;font-size:12px;font-weight:800;border-radius:8px;border:1.5px solid #b88728;background:#fef9e7;color:#143828">🏷️ Tag Label Designer (Cloud)</button>' : '')
@@ -6151,7 +6160,7 @@ function glRenderOnlinePrintersRows(detectedDetails) {
         ? '<label class="gl-bt-tag-sz">W:<input type="number" min="10" max="100" step="0.5" value="' + esc(tagCfg.widthMm || devPref.tagWidthMm || 50) + '" style="width:54px" onchange="glSetDeviceCustomTagDim(\'w\',this.value)">mm</label>'
           + '<label class="gl-bt-tag-sz">H:<input type="number" min="10" max="100" step="0.5" value="' + esc(tagCfg.heightMm || devPref.tagHeightMm || 25) + '" style="width:54px" onchange="glSetDeviceCustomTagDim(\'h\',this.value)">mm</label>'
         : '')
-      + '<div style="width:100%;font-size:10.8px;color:#0f4c32;font-weight:650;margin-top:2px">✓ <b>Zero-Re-Pair Auto-Reconnect:</b> On Windows PC, pair your Bluetooth printer ONCE in Windows Bluetooth Settings + run Goldleaf Print Helper — Goldleaf prints seamlessly via System BT COM with zero repeated Chrome Pair popups.</div>'
+      + (_mobNoUsb ? '<div style="width:100%;font-size:10.8px;color:#0f4c32;font-weight:650;margin-top:2px">✓ Pair your Bluetooth printer once in phone Bluetooth Settings — Goldleaf reconnects automatically.</div>' : '<div style="width:100%;font-size:10.8px;color:#0f4c32;font-weight:650;margin-top:2px">✓ <b>Zero-Re-Pair Auto-Reconnect:</b> On Windows PC, pair your Bluetooth printer ONCE in Windows Bluetooth Settings + run Goldleaf Print Helper — Goldleaf prints seamlessly via System BT COM with zero repeated Chrome Pair popups.</div>')
       + '</div>';
   }
 
@@ -6361,6 +6370,7 @@ window._glLastHelperMetaText = window._glLastHelperMetaText || '';
 window._glHelperLastAliveAt = window._glHelperLastAliveAt || 0;
 window._glPrinterScanBusy = false;
 
+window.glIsMobileAppOrPhone = window.glIsMobileAppOrPhone || function () { return /Android|iPhone|iPad|iPod|Mobile|GoldleafAPK/i.test(navigator.userAgent || ''); };
 window.glOnlinePrintersCardHtml = function () {
   return '<fieldset class="pdf-thermal-settings" id="glOnlinePrintersCard">'
     + '<legend>🖨 Settings → Printer (USB · LAN · Wi-Fi · Bluetooth)</legend>'
@@ -6418,6 +6428,20 @@ window.glRefreshOnlinePrintersPanel = async function (manual = false) {
       nextMeta = manual
         ? ('Helper not running on 127.0.0.1:17655 (Bluetooth: ' + (btStatus.connected ? btStatus.name : '0 paired') + '). Start Helper above to scan USB/LAN/Wi-Fi.')
         : 'Start Print Helper v2.38.49 above to see live USB, LAN & Wi-Fi status.';
+    }
+    if (window.glIsMobileAppOrPhone()) {
+      const hasLan = !!window.goldleafDirectPrint?.hasNativeLan?.();
+      const isApk = /GoldleafAPK\//i.test(navigator.userAgent || '');
+      if (hasLan) {
+        nextBanner = '<div style="padding:7px 10px;border-radius:9px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-size:11.8px;font-weight:700">🟢 Mobile Direct Print Ready — LAN, Wi-Fi (Port 9100) &amp; Bluetooth active.</div>';
+        nextMeta = (window._glLastDetectedPrinters || []).filter(p => p.online).length + ' network printer(s) online · Bluetooth: ' + (btStatus.connected ? btStatus.name : 'not paired');
+      } else if (isApk) {
+        nextBanner = '<div style="padding:8px 10px;border-radius:9px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;font-size:11.8px"><div style="font-weight:800;margin-bottom:4px">📲 Update the Android app for direct LAN &amp; Wi-Fi printing</div><a style="display:inline-flex;padding:5px 10px;border-radius:7px;text-decoration:none;font-size:11.5px;font-weight:700;background:#0f4c32;color:#fff" href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v12.apk">⬇ Update Goldleaf App (v12)</a></div>';
+        nextMeta = 'Bluetooth: ' + (btStatus.connected ? btStatus.name : 'not paired') + ' · Update the app to use LAN / Wi-Fi.';
+      } else {
+        nextBanner = '<div style="padding:7px 10px;border-radius:9px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-size:11.8px;font-weight:700">📱 Mobile Print Ready — Bluetooth &amp; Shop Cloud Print Relay active.</div>';
+        nextMeta = 'Bluetooth: ' + (btStatus.connected ? btStatus.name : 'not paired');
+      }
     }
     window._glLastHelperBannerHtml = nextBanner;
     window._glLastHelperMetaText = nextMeta;

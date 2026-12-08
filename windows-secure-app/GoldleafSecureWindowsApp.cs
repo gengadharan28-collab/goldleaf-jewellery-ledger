@@ -2,12 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 using Microsoft.Web.WebView2.Core;
@@ -17,8 +22,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyDescription("Goldleaf ERP")]
 [assembly: AssemblyCompany("Goldleaf ERP")]
 [assembly: AssemblyProduct("Goldleaf ERP")]
-[assembly: AssemblyVersion("2.39.15.11")]
-[assembly: AssemblyFileVersion("2.39.15.11")]
+[assembly: AssemblyVersion("2.39.19.12")]
+[assembly: AssemblyFileVersion("2.39.19.12")]
 
 namespace GoldleafSecureWindows
 {
@@ -42,26 +47,193 @@ namespace GoldleafSecureWindows
 
         [DllImport("dwmapi.dll")]
         public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+    }
 
-        public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+    internal static class NativeLanBridge
+    {
+        public static bool IsPrivateLanIp(string ip)
+        {
+            if (string.IsNullOrWhiteSpace(ip)) return false;
+            IPAddress addr;
+            if (!IPAddress.TryParse(ip.Trim(), out addr)) return false;
+            if (addr.AddressFamily != AddressFamily.InterNetwork) return false;
+            byte[] b = addr.GetAddressBytes();
+            if (b.Length != 4) return false;
+            if (b[0] == 10) return true;
+            if (b[0] == 192 && b[1] == 168) return true;
+            if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return true;
+            return false;
+        }
 
-        [DllImport("user32.dll")]
-        public static extern bool EnumChildWindows(IntPtr hWndParent, EnumWindowsProc lpEnumFunc, IntPtr lParam);
+        public static List<string> GetLocalLanSubnets()
+        {
+            List<string> prefixes = new List<string>();
+            try
+            {
+                NetworkInterface[] nics = NetworkInterface.GetAllNetworkInterfaces();
+                for (int i = 0; i < nics.Length; i++)
+                {
+                    NetworkInterface nic = nics[i];
+                    if (nic.OperationalStatus != OperationalStatus.Up) continue;
+                    if (nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                    IPInterfaceProperties props = nic.GetIPProperties();
+                    foreach (UnicastIPAddressInformation uni in props.UnicastAddresses)
+                    {
+                        if (uni.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                        string ip = uni.Address.ToString();
+                        if (!IsPrivateLanIp(ip)) continue;
+                        int lastDot = ip.LastIndexOf('.');
+                        if (lastDot > 0)
+                        {
+                            string pfx = ip.Substring(0, lastDot);
+                            if (!prefixes.Contains(pfx)) prefixes.Add(pfx);
+                        }
+                    }
+                }
+            }
+            catch { }
+            return prefixes;
+        }
 
-        [DllImport("user32.dll")]
-        public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+        public static bool ProbeTcpPort(string ip, int port, int timeoutMs)
+        {
+            if (!IsPrivateLanIp(ip) || port < 1 || port > 65535) return false;
+            try
+            {
+                using (TcpClient tcp = new TcpClient())
+                {
+                    IAsyncResult ar = tcp.BeginConnect(ip.Trim(), port, null, null);
+                    bool signaled = ar.AsyncWaitHandle.WaitOne(timeoutMs, false);
+                    if (!signaled) return false;
+                    tcp.EndConnect(ar);
+                    return tcp.Connected;
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static string ScanSubnetJson(int port)
+        {
+            if (port < 1 || port > 65535) port = 9100;
+            List<string> subnets = GetLocalLanSubnets();
+            List<string> foundIps = new List<string>();
+            object sync = new object();
+
+            for (int s = 0; s < subnets.Count && s < 3; s++)
+            {
+                string prefix = subnets[s];
+                List<Task> tasks = new List<Task>(254);
+                SemaphoreSlim gate = new SemaphoreSlim(48, 48);
+                for (int host = 1; host <= 254; host++)
+                {
+                    string candidateIp = prefix + "." + host;
+                    tasks.Add(Task.Run(delegate
+                    {
+                        gate.Wait();
+                        try
+                        {
+                            if (ProbeTcpPort(candidateIp, port, 240))
+                            {
+                                lock (sync) { foundIps.Add(candidateIp); }
+                            }
+                        }
+                        finally
+                        {
+                            gate.Release();
+                        }
+                    }));
+                }
+                try { Task.WaitAll(tasks.ToArray(), 4500); } catch { }
+            }
+
+            foundIps.Sort(StringComparer.Ordinal);
+            StringBuilder sb = new StringBuilder();
+            sb.Append("{\"ok\":true,\"lanSupport\":true,\"subnets\":[");
+            for (int i = 0; i < subnets.Count; i++)
+            {
+                if (i > 0) sb.Append(",");
+                sb.Append("\"").Append(subnets[i]).Append("\"");
+            }
+            sb.Append("],\"printers\":[");
+            for (int i = 0; i < foundIps.Count; i++)
+            {
+                if (i > 0) sb.Append(",");
+                string ip = foundIps[i];
+                string label = "LAN PRINTER (" + ip + (port != 9100 ? (":" + port) : "") + ")";
+                sb.Append("{\"name\":\"").Append(label)
+                  .Append("\",\"ip\":\"").Append(ip)
+                  .Append("\",\"lanIp\":\"").Append(ip)
+                  .Append("\",\"lanPort\":").Append(port)
+                  .Append(",\"port\":\"").Append(ip).Append(":").Append(port)
+                  .Append("\",\"connectionType\":\"LAN / Ethernet\",\"online\":true,\"isLan\":true,\"jobCount\":0}");
+            }
+            sb.Append("]}");
+            return sb.ToString();
+        }
+
+        public static void SendRawBytes(string ip, int port, byte[] raw)
+        {
+            if (!IsPrivateLanIp(ip)) throw new InvalidOperationException("Enter a valid private LAN IP address (e.g. 192.168.1.100).");
+            if (port < 1 || port > 65535) port = 9100;
+            if (raw == null || raw.Length == 0) throw new InvalidOperationException("Empty print payload.");
+            using (TcpClient tcp = new TcpClient())
+            {
+                tcp.NoDelay = true;
+                tcp.SendTimeout = 8000;
+                IAsyncResult ar = tcp.BeginConnect(ip.Trim(), port, null, null);
+                if (!ar.AsyncWaitHandle.WaitOne(2200, false))
+                {
+                    throw new TimeoutException("LAN Printer " + ip + ":" + port + " is offline or unreachable on this network.");
+                }
+                tcp.EndConnect(ar);
+                NetworkStream ns = tcp.GetStream();
+                ns.WriteTimeout = 8000;
+                int chunk = 4096;
+                for (int off = 0; off < raw.Length; off += chunk)
+                {
+                    int len = Math.Min(chunk, raw.Length - off);
+                    ns.Write(raw, off, len);
+                }
+                ns.Flush();
+                Thread.Sleep(120);
+            }
+        }
+
+        public static byte[] BuildTestSlipBytes(string shopName, string ip, int port)
+        {
+            string cleanShop = string.IsNullOrWhiteSpace(shopName) ? "GOLDLEAF ERP" : shopName.Trim();
+            MemoryStream ms = new MemoryStream();
+            byte[] init = new byte[] { 0x1B, 0x40, 0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01 };
+            ms.Write(init, 0, init.Length);
+            byte[] lines = Encoding.ASCII.GetBytes(
+                cleanShop.ToUpperInvariant() + "\r\n"
+                + "DIRECT LAN PRINTER READY\r\n"
+                + "--------------------------------\r\n"
+                + "Endpoint : " + ip + ":" + port + "\r\n"
+                + "Time     : " + DateTime.Now.ToString("dd-MMM-yyyy hh:mm:ss tt") + "\r\n"
+                + "--------------------------------\r\n\r\n\r\n\r\n"
+            );
+            ms.Write(lines, 0, lines.Length);
+            byte[] cut = new byte[] { 0x1D, 0x56, 0x42, 0x00 };
+            ms.Write(cut, 0, cut.Length);
+            return ms.ToArray();
+        }
     }
 
     internal static class Program
     {
         public const string DefaultErpUrl = "https://gengadharan28-collab.github.io/goldleaf-jewellery-ledger/";
-        public const string AppVersionTag = "GoldleafWindowsApp/11";
+        public const string AppVersionTag = "GoldleafWindowsApp/12";
         private static string _runtimeDir;
 
         [STAThread]
         private static int Main(string[] args)
         {
             try { NativeWin32.SetProcessDPIAware(); } catch { }
+            try { ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)768; } catch { }
 
             _runtimeDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -86,10 +258,25 @@ namespace GoldleafSecureWindows
             return RunGui(targetUrl, false, null);
         }
 
+        public static bool IsRunningAsAdmin()
+        {
+            try
+            {
+                WindowsIdentity id = WindowsIdentity.GetCurrent();
+                if (id != null)
+                {
+                    WindowsPrincipal p = new WindowsPrincipal(id);
+                    return p.IsInRole(WindowsBuiltInRole.Administrator);
+                }
+            }
+            catch { }
+            return false;
+        }
+
         private static void PrepareEmbeddedRuntime()
         {
             string archFolder = Environment.Is64BitProcess ? "win-x64" : "win-x86";
-            string nativeDir = Path.Combine(_runtimeDir, "native-2.39.15", archFolder);
+            string nativeDir = Path.Combine(_runtimeDir, "native-2.39.19", archFolder);
             try
             {
                 Directory.CreateDirectory(nativeDir);
@@ -213,12 +400,11 @@ namespace GoldleafSecureWindows
                     try { File.Copy(currentExe, installedExe, true); } catch { installedExe = currentExe; }
                 }
 
-                // Register goldleaf:// custom URL scheme under HKCU (zero UAC admin prompt needed)
                 using (RegistryKey protoKey = Registry.CurrentUser.CreateSubKey(@"Software\Classes\goldleaf"))
                 {
                     if (protoKey != null)
                     {
-                        protoKey.SetValue("", "URL:Goldleaf ERP Secure Protocol");
+                        protoKey.SetValue("", "URL:Goldleaf ERP Protocol");
                         protoKey.SetValue("URL Protocol", "");
                         using (RegistryKey iconKey = protoKey.CreateSubKey("DefaultIcon"))
                         {
@@ -231,7 +417,6 @@ namespace GoldleafSecureWindows
                     }
                 }
 
-                // Create Desktop shortcut ("Goldleaf ERP.lnk") and remove old "Goldleaf ERP Secure.lnk"
                 string desktopDir = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
                 if (!string.IsNullOrEmpty(desktopDir) && Directory.Exists(desktopDir))
                 {
@@ -298,13 +483,13 @@ namespace GoldleafSecureWindows
         private readonly string _runtimeDir;
 
         private WebView2 _webView;
-        private Label _loadingLabel;
+        private Label _statusBanner;
         private Form _waSingleTabForm;
         private WebView2 _waSingleTabWebView;
         private bool _waSingleTabLoaded = false;
         private string _pendingWaSpaUrl = null;
-        private Timer _dwmWatchdogTimer;
-        private Timer _recorderScanTimer;
+        private System.Windows.Forms.Timer _dwmWatchdogTimer;
+        private System.Windows.Forms.Timer _recorderScanTimer;
         private bool _screenProtectionEnabled = true;
         private bool _webViewReady = false;
         private readonly Dictionary<string, DateTime> _lastRecorderAlertAt = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
@@ -325,10 +510,7 @@ namespace GoldleafSecureWindows
             StartPosition = FormStartPosition.CenterScreen;
             MinimumSize = new Size(960, 620);
             Size = new Size(1360, 860);
-            if (!_verifyDwmMode)
-            {
-                WindowState = FormWindowState.Maximized;
-            }
+            KeyPreview = true;
 
             try
             {
@@ -337,33 +519,38 @@ namespace GoldleafSecureWindows
             }
             catch { }
 
+            // Thin top status strip instead of a full-window Dock.Fill cover so WebView2 controller bounds are never occluded (0x0) on high-DPI Windows 10/11!
+            _statusBanner = new Label();
+            _statusBanner.Dock = DockStyle.Top;
+            _statusBanner.Height = 36;
+            _statusBanner.TextAlign = ContentAlignment.MiddleCenter;
+            _statusBanner.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
+            _statusBanner.ForeColor = Color.FromArgb(245, 224, 166);
+            _statusBanner.BackColor = Color.FromArgb(14, 40, 28);
+            _statusBanner.Text = "GOLDLEAF ERP · Connecting…";
+
             _webView = new WebView2();
             _webView.Dock = DockStyle.Fill;
             _webView.DefaultBackgroundColor = Color.FromArgb(14, 40, 28);
             _webView.Visible = true;
-            Controls.Add(_webView);
 
-            _loadingLabel = new Label();
-            _loadingLabel.Dock = DockStyle.Fill;
-            _loadingLabel.TextAlign = ContentAlignment.MiddleCenter;
-            _loadingLabel.Font = new Font("Segoe UI", 12.5f, FontStyle.Bold);
-            _loadingLabel.ForeColor = Color.FromArgb(245, 224, 166);
-            _loadingLabel.BackColor = Color.FromArgb(14, 40, 28);
-            _loadingLabel.Text = "GOLDLEAF ERP\r\nLoading…";
-            Controls.Add(_loadingLabel);
-            _loadingLabel.BringToFront();
+            Controls.Add(_webView);
+            Controls.Add(_statusBanner);
 
             if (_verifyDwmMode)
             {
                 TopMost = true;
             }
 
-            _dwmWatchdogTimer = new Timer();
+            _dwmWatchdogTimer = new System.Windows.Forms.Timer();
             _dwmWatchdogTimer.Interval = 450;
-            _dwmWatchdogTimer.Tick += delegate { EnforceHardwareDisplayAffinity(false); };
+            _dwmWatchdogTimer.Tick += delegate
+            {
+                if (_webViewReady || _verifyDwmMode) EnforceHardwareDisplayAffinity(false);
+            };
             _dwmWatchdogTimer.Start();
 
-            _recorderScanTimer = new Timer();
+            _recorderScanTimer = new System.Windows.Forms.Timer();
             _recorderScanTimer.Interval = 750;
             _recorderScanTimer.Tick += delegate { ScanLocalRecorderProcesses(); };
             if (!_verifyDwmMode)
@@ -376,25 +563,55 @@ namespace GoldleafSecureWindows
         {
             base.OnHandleCreated(e);
             TryEnableDarkTitleBar();
-            EnforceHardwareDisplayAffinity(true);
         }
 
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            EnforceHardwareDisplayAffinity(true);
             if (_verifyDwmMode)
             {
+                EnforceHardwareDisplayAffinity(true);
                 RunDwmHwndVerification();
                 return;
             }
+            WindowState = FormWindowState.Maximized;
             InitializeWebViewAsync();
         }
 
         protected override void OnActivated(EventArgs e)
         {
             base.OnActivated(e);
-            EnforceHardwareDisplayAffinity(false);
+            if (_webViewReady) EnforceHardwareDisplayAffinity(false);
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            try
+            {
+                if (_webView != null && !_webView.IsDisposed)
+                {
+                    _webView.PerformLayout();
+                }
+            }
+            catch { }
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            try
+            {
+                if (_webViewReady && _webView != null && _webView.CoreWebView2 != null)
+                {
+                    if (e.KeyCode == Keys.F5 || (e.Control && e.KeyCode == Keys.R))
+                    {
+                        e.Handled = true;
+                        _webView.CoreWebView2.Reload();
+                    }
+                }
+            }
+            catch { }
         }
 
         private void TryEnableDarkTitleBar()
@@ -421,21 +638,102 @@ namespace GoldleafSecureWindows
             return ok;
         }
 
+        private async Task<bool> EnsureWebView2RuntimeInstalledAsync()
+        {
+            try
+            {
+                string ver = CoreWebView2Environment.GetAvailableBrowserVersionString();
+                if (!string.IsNullOrEmpty(ver)) return true;
+            }
+            catch { }
+
+            // Auto-bootstrap official Microsoft Edge WebView2 Evergreen Runtime on older Windows 10 PCs!
+            try
+            {
+                _statusBanner.Height = 76;
+                _statusBanner.Text = "Installing Microsoft Edge WebView2 Runtime (one-time Windows 10 setup, ~15 seconds)…";
+                Application.DoEvents();
+                string setupExe = Path.Combine(Path.GetTempPath(), "MicrosoftEdgeWebView2Setup.exe");
+                await Task.Run(delegate
+                {
+                    using (WebClient wc = new WebClient())
+                    {
+                        wc.DownloadFile("https://go.microsoft.com/fwlink/p/?LinkId=2124703", setupExe);
+                    }
+                    ProcessStartInfo psi = new ProcessStartInfo(setupExe, "/silent /install");
+                    psi.UseShellExecute = true;
+                    Process proc = Process.Start(psi);
+                    if (proc != null) proc.WaitForExit(120000);
+                });
+                string verAfter = CoreWebView2Environment.GetAvailableBrowserVersionString();
+                return !string.IsNullOrEmpty(verAfter);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private async Task<CoreWebView2Environment> CreateEnvironmentWithFallbackAsync(string browserArgs)
+        {
+            string suffix = Program.IsRunningAsAdmin() ? "WebView2Profile_Admin" : "WebView2Profile";
+            string primaryDir = Path.Combine(_runtimeDir, suffix);
+            Directory.CreateDirectory(primaryDir);
+            CoreWebView2EnvironmentOptions opts = new CoreWebView2EnvironmentOptions(browserArgs);
+            CoreWebView2Environment envResult = null;
+            try
+            {
+                envResult = await CoreWebView2Environment.CreateAsync(null, primaryDir, opts);
+            }
+            catch { }
+            if (envResult != null) return envResult;
+            string fallbackDir = Path.Combine(_runtimeDir, suffix + "_" + Process.GetCurrentProcess().Id);
+            Directory.CreateDirectory(fallbackDir);
+            return await CoreWebView2Environment.CreateAsync(null, fallbackDir, opts);
+        }
+
         private async void InitializeWebViewAsync()
         {
             try
             {
-                string userDataDir = Path.Combine(_runtimeDir, "WebView2Profile");
-                Directory.CreateDirectory(userDataDir);
-                CoreWebView2EnvironmentOptions envOpts = new CoreWebView2EnvironmentOptions(
-                    "--disable-features=msWebOOUI,msPdfOOUI --autoplay-policy=no-user-gesture-required"
-                );
+                bool runtimeOk = await EnsureWebView2RuntimeInstalledAsync();
+                if (!runtimeOk)
+                {
+                    _statusBanner.Dock = DockStyle.Fill;
+                    _statusBanner.Text = "Microsoft Edge WebView2 Runtime could not be installed automatically.\r\nPlease connect to the internet and reopen Goldleaf ERP.";
+                    return;
+                }
+
+                // --disable-direct-composition prevents blank/black GPU DirectComposition surfaces under SetWindowDisplayAffinity(WDA_MONITOR) on Intel/AMD/Windows 10 drivers!
+                // PrivateNetworkAccess flags allow HTTPS Goldleaf to talk seamlessly to 127.0.0.1:17655 local USB/WinBio Print Helper!
+                string browserArgs = "--disable-direct-composition "
+                    + "--disable-features=msWebOOUI,msPdfOOUI,CalculateNativeWinOcclusion,BlockInsecurePrivateNetworkRequests,PrivateNetworkAccessSendPreflights,PrivateNetworkAccessRespectPreflightResults,LocalNetworkAccessChecks "
+                    + "--allow-running-insecure-content "
+                    + "--autoplay-policy=no-user-gesture-required";
+
                 if (!_webView.IsHandleCreated)
                 {
                     IntPtr forceHandle = _webView.Handle;
                 }
-                CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, userDataDir, envOpts);
-                await _webView.EnsureCoreWebView2Async(env);
+
+                CoreWebView2Environment env = await CreateEnvironmentWithFallbackAsync(browserArgs);
+                bool needAltSession = false;
+                try
+                {
+                    await _webView.EnsureCoreWebView2Async(env);
+                }
+                catch
+                {
+                    needAltSession = true;
+                }
+                if (needAltSession)
+                {
+                    // Profile folder locked by another running instance -> spin up clean isolated session profile
+                    string altDir = Path.Combine(_runtimeDir, "WebView2Session_" + Process.GetCurrentProcess().Id);
+                    Directory.CreateDirectory(altDir);
+                    CoreWebView2Environment altEnv = await CoreWebView2Environment.CreateAsync(null, altDir, new CoreWebView2EnvironmentOptions(browserArgs));
+                    await _webView.EnsureCoreWebView2Async(altEnv);
+                }
 
                 CoreWebView2 core = _webView.CoreWebView2;
                 core.Settings.UserAgent = core.Settings.UserAgent + " " + Program.AppVersionTag;
@@ -475,6 +773,21 @@ namespace GoldleafSecureWindows
       return false;
     }
   };
+  window.GoldleafLan = {
+    isSupported: function() { return true; },
+    scanSubnetAsync: function(port, cbId) {
+      window.chrome.webview.postMessage(JSON.stringify({ type: 'LAN_SCAN', port: Number(port) || 9100, cbId: String(cbId || '') }));
+    },
+    checkPortAsync: function(ip, port, cbId) {
+      window.chrome.webview.postMessage(JSON.stringify({ type: 'LAN_CHECK', ip: String(ip || ''), port: Number(port) || 9100, cbId: String(cbId || '') }));
+    },
+    printRawBase64Async: function(ip, port, base64Data, cbId) {
+      window.chrome.webview.postMessage(JSON.stringify({ type: 'LAN_PRINT_RAW', ip: String(ip || ''), port: Number(port) || 9100, base64Data: String(base64Data || ''), cbId: String(cbId || '') }));
+    },
+    printTestSlipAsync: function(ip, port, shopName, cbId) {
+      window.chrome.webview.postMessage(JSON.stringify({ type: 'LAN_TEST_SLIP', ip: String(ip || ''), port: Number(port) || 9100, shopName: String(shopName || ''), cbId: String(cbId || '') }));
+    }
+  };
 })();";
                 await core.AddScriptToExecuteOnDocumentCreatedAsync(bridgeScript);
 
@@ -482,23 +795,49 @@ namespace GoldleafSecureWindows
                 core.PermissionRequested += OnPermissionRequested;
                 core.NewWindowRequested += OnNewWindowRequested;
                 core.NavigationStarting += OnNavigationStarting;
+                core.ContentLoading += OnContentLoading;
                 core.NavigationCompleted += OnNavigationCompleted;
 
+                // Activate hardware WDA_MONITOR affinity right BEFORE first ERP navigation!
                 _webViewReady = true;
                 EnforceHardwareDisplayAffinity(true);
                 core.Navigate(_initialUrl);
             }
             catch (Exception ex)
             {
-                if (_verifyDwmMode && !string.IsNullOrEmpty(_verifyOutJson))
-                {
-                    File.WriteAllText(_verifyOutJson, "{\"ok\":false,\"error\":\"" + EscapeJson(ex.ToString()) + "\"}", Encoding.UTF8);
-                    ExitCode = 2;
-                    Close();
-                    return;
-                }
-                _loadingLabel.Text = "Microsoft Edge WebView2 Runtime is required.\r\nError: " + ex.Message;
+                _statusBanner.Dock = DockStyle.Fill;
+                _statusBanner.Text = "Goldleaf ERP could not start WebView2.\r\n" + ex.Message;
             }
+        }
+
+        private void OnContentLoading(object sender, CoreWebView2ContentLoadingEventArgs e)
+        {
+            if (_statusBanner != null && _statusBanner.Visible)
+            {
+                _statusBanner.Visible = false;
+                _webView.PerformLayout();
+            }
+        }
+
+        private void DispatchLanCallback(string cbId, string jsonPayload)
+        {
+            if (string.IsNullOrEmpty(cbId) || !_webViewReady || _webView == null) return;
+            try
+            {
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    try
+                    {
+                        if (_webView != null && _webView.CoreWebView2 != null)
+                        {
+                            string js = "window.__glNativeLanCallback && window.__glNativeLanCallback('" + EscapeJsSingleQuoted(cbId) + "', " + jsonPayload + ");";
+                            _webView.CoreWebView2.ExecuteScriptAsync(js);
+                        }
+                    }
+                    catch { }
+                });
+            }
+            catch { }
         }
 
         private void OnWebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs e)
@@ -518,9 +857,89 @@ namespace GoldleafSecureWindows
                 {
                     string url = ExtractJsonStringField(msg, "url");
                     OpenOrReuseSingleWhatsAppTab(string.IsNullOrEmpty(url) ? "https://web.whatsapp.com/" : url);
+                    return;
+                }
+                if (msg.IndexOf("\"LAN_SCAN\"", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    string cbId = ExtractJsonStringField(msg, "cbId");
+                    int port = ExtractJsonIntField(msg, "port", 9100);
+                    Task.Run(delegate
+                    {
+                        string resJson = NativeLanBridge.ScanSubnetJson(port);
+                        DispatchLanCallback(cbId, resJson);
+                    });
+                    return;
+                }
+                if (msg.IndexOf("\"LAN_CHECK\"", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    string cbId = ExtractJsonStringField(msg, "cbId");
+                    string ip = ExtractJsonStringField(msg, "ip");
+                    int port = ExtractJsonIntField(msg, "port", 9100);
+                    Task.Run(delegate
+                    {
+                        bool on = NativeLanBridge.ProbeTcpPort(ip, port, 650);
+                        DispatchLanCallback(cbId, "{\"ok\":true,\"online\":" + (on ? "true" : "false") + ",\"ip\":\"" + EscapeJson(ip) + "\",\"port\":" + port + "}");
+                    });
+                    return;
+                }
+                if (msg.IndexOf("\"LAN_PRINT_RAW\"", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    string cbId = ExtractJsonStringField(msg, "cbId");
+                    string ip = ExtractJsonStringField(msg, "ip");
+                    int port = ExtractJsonIntField(msg, "port", 9100);
+                    string b64 = ExtractJsonStringField(msg, "base64Data");
+                    Task.Run(delegate
+                    {
+                        try
+                        {
+                            byte[] raw = Convert.FromBase64String(b64);
+                            NativeLanBridge.SendRawBytes(ip, port, raw);
+                            DispatchLanCallback(cbId, "{\"ok\":true,\"message\":\"Printed on LAN " + EscapeJson(ip) + ":" + port + "\"}");
+                        }
+                        catch (Exception ex)
+                        {
+                            DispatchLanCallback(cbId, "{\"ok\":false,\"error\":\"" + EscapeJson(ex.Message) + "\"}");
+                        }
+                    });
+                    return;
+                }
+                if (msg.IndexOf("\"LAN_TEST_SLIP\"", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    string cbId = ExtractJsonStringField(msg, "cbId");
+                    string ip = ExtractJsonStringField(msg, "ip");
+                    int port = ExtractJsonIntField(msg, "port", 9100);
+                    string shop = ExtractJsonStringField(msg, "shopName");
+                    Task.Run(delegate
+                    {
+                        try
+                        {
+                            byte[] slip = NativeLanBridge.BuildTestSlipBytes(shop, ip, port);
+                            NativeLanBridge.SendRawBytes(ip, port, slip);
+                            DispatchLanCallback(cbId, "{\"ok\":true,\"message\":\"LAN Test Slip printed on " + EscapeJson(ip) + ":" + port + "\"}");
+                        }
+                        catch (Exception ex)
+                        {
+                            DispatchLanCallback(cbId, "{\"ok\":false,\"error\":\"" + EscapeJson(ex.Message) + "\"}");
+                        }
+                    });
                 }
             }
             catch { }
+        }
+
+        private static int ExtractJsonIntField(string json, string field, int fallback)
+        {
+            if (string.IsNullOrEmpty(json) || string.IsNullOrEmpty(field)) return fallback;
+            string needle = "\"" + field + "\":";
+            int idx = json.IndexOf(needle, StringComparison.OrdinalIgnoreCase);
+            if (idx < 0) return fallback;
+            int pos = idx + needle.Length;
+            while (pos < json.Length && (json[pos] == ' ' || json[pos] == '"')) pos++;
+            int start = pos;
+            while (pos < json.Length && char.IsDigit(json[pos])) pos++;
+            int val;
+            if (pos > start && int.TryParse(json.Substring(start, pos - start), out val)) return val;
+            return fallback;
         }
 
         private static string ExtractJsonStringField(string json, string field)
@@ -616,10 +1035,7 @@ namespace GoldleafSecureWindows
             if (Uri.TryCreate(uri, UriKind.Absolute, out u))
             {
                 string h = (u.Host ?? "").ToLowerInvariant();
-                if (h == "drive.google.com")
-                {
-                    return true;
-                }
+                if (h == "drive.google.com") return true;
             }
             return false;
         }
@@ -677,7 +1093,6 @@ namespace GoldleafSecureWindows
                     {
                         if (_waSingleTabLoaded)
                         {
-                            // In-place SPA chat switch inside WhatsApp Web — ZERO page reload, ZERO new tab!
                             string safeHref = EscapeJsSingleQuoted(spaHref);
                             string spaJs = "(function(h){var a=document.createElement('a');a.href=h;a.style.display='none';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},120);})('" + safeHref + "');";
                             await _waSingleTabWebView.CoreWebView2.ExecuteScriptAsync(spaJs);
@@ -718,7 +1133,6 @@ namespace GoldleafSecureWindows
 
                 IntPtr forceH = wv.Handle;
                 await wv.EnsureCoreWebView2Async(_webView.CoreWebView2.Environment);
-                // Use clean Chromium UA (without custom token) so WhatsApp Web always accepts modern Chrome
                 wv.CoreWebView2.Settings.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
                 wv.CoreWebView2.Settings.IsStatusBarEnabled = false;
                 wv.CoreWebView2.NavigationCompleted += async delegate
@@ -775,7 +1189,6 @@ namespace GoldleafSecureWindows
                     return;
                 }
 
-                // Open internal print popups (about:blank) & Goldleaf links in a hardware-protected child window
                 CoreWebView2Deferral deferral = e.GetDeferral();
                 try
                 {
@@ -786,16 +1199,13 @@ namespace GoldleafSecureWindows
                     popup.BackColor = Color.FromArgb(14, 40, 28);
                     popup.Icon = this.Icon;
                     bool protect = _screenProtectionEnabled;
-                    popup.HandleCreated += delegate
-                    {
-                        NativeWin32.SetWindowDisplayAffinity(popup.Handle, protect ? NativeWin32.WDA_MONITOR : NativeWin32.WDA_NONE);
-                    };
                     WebView2 childWv = new WebView2();
                     childWv.Dock = DockStyle.Fill;
                     popup.Controls.Add(childWv);
                     popup.Show(this);
-                    NativeWin32.SetWindowDisplayAffinity(popup.Handle, protect ? NativeWin32.WDA_MONITOR : NativeWin32.WDA_NONE);
+                    IntPtr fh = childWv.Handle;
                     await childWv.EnsureCoreWebView2Async(_webView.CoreWebView2.Environment);
+                    NativeWin32.SetWindowDisplayAffinity(popup.Handle, protect ? NativeWin32.WDA_MONITOR : NativeWin32.WDA_NONE);
                     childWv.CoreWebView2.Settings.AreDevToolsEnabled = !protect;
                     childWv.CoreWebView2.WindowCloseRequested += delegate { try { popup.Close(); } catch { } };
                     e.NewWindow = childWv.CoreWebView2;
@@ -811,9 +1221,25 @@ namespace GoldleafSecureWindows
 
         private void OnNavigationCompleted(object sender, CoreWebView2NavigationCompletedEventArgs e)
         {
-            _loadingLabel.Visible = false;
-            _webView.BringToFront();
+            if (_statusBanner != null && _statusBanner.Visible)
+            {
+                _statusBanner.Visible = false;
+            }
+            _webView.PerformLayout();
+            _webView.Focus();
             EnforceHardwareDisplayAffinity(true);
+
+            if (!e.IsSuccess && e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled && _webView.CoreWebView2 != null)
+            {
+                string safeTarget = EscapeJsSingleQuoted(_initialUrl);
+                string errHtml = "<!doctype html><html><body style='margin:0;display:grid;place-items:center;height:100vh;background:#0e281c;color:#fdf2d0;font-family:Segoe UI,sans-serif;text-align:center'>"
+                    + "<div style='max-width:400px;padding:26px;border:1.5px solid #d4af37;border-radius:16px;background:#133525'>"
+                    + "<h2 style='margin:0 0 8px;color:#fde68a'>GOLDLEAF ERP</h2>"
+                    + "<p style='font-size:13.5px;color:#d6e4dc;margin:0 0 16px'>Internet connection is temporarily unavailable (" + e.WebErrorStatus + "). Check Wi-Fi / LAN and click Retry.</p>"
+                    + "<button onclick=\"location.href='" + safeTarget + "'\" style='padding:10px 22px;border-radius:10px;border:0;background:#d4af37;color:#0b2419;font-weight:800;font-size:14px;cursor:pointer'>Retry Connection</button>"
+                    + "</div></body></html>";
+                try { _webView.CoreWebView2.NavigateToString(errHtml); } catch { }
+            }
         }
 
         private void RunDwmHwndVerification()
@@ -900,7 +1326,7 @@ namespace GoldleafSecureWindows
                     {
                         _lastRecorderAlertAt[detectedRecorder] = now;
                         string safe = EscapeJsSingleQuoted(detectedRecorder);
-                        string js = "try{if(window.glTriggerSecurityPinLock){window.glTriggerSecurityPinLock('Local Screen Recorder Blocked (" + safe + ")','External Windows screen recorder (" + safe + ") was detected while Goldleaf Screen Protection is active. Hardware DWM blackout enforced & screen locked.','CRITICAL');}}catch(_){}";
+                        string js = "try{if(window.glTriggerSecurityPinLock){window.glTriggerSecurityPinLock('Local Screen Recorder Blocked (" + safe + ")','External Windows screen recorder (" + safe + ") was detected while Goldleaf Screen Protection is active.','CRITICAL');}}catch(_){}";
                         _webView.CoreWebView2.ExecuteScriptAsync(js);
                     }
                 }

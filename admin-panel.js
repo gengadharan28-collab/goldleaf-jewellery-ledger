@@ -630,6 +630,13 @@ window.platformToggleMultiBranchCard = function(cb) {
     sumEl.textContent = onCount + '/' + cbs.length + ' modules enabled';
   }
 };
+window.PLATFORM_EST_ONLY_OFF = ['sales_billing','purchases_suppliers','products','stock_tagging','chit','orders_repairs','crm_vouchers','accounts','reports_gst','rfid_verification','gift_items','announcements','backup_drive'];
+window.platformIsEstOnlyMods = function(m) { return !!m && m.estimation !== false && window.PLATFORM_EST_ONLY_OFF.every(k => m[k] === false); };
+window.platformEstOnlyToggle = function(cb) {
+  const f = cb?.closest?.('form'); if (!f || !cb.checked) return;
+  const set = (n, v) => { const el = f.querySelector('input[name="' + n + '"]'); if (el) el.checked = v; };
+  set('retail', true); set('wholesale', false); set('jewel_loan', false);
+};
 window.platformBulkModules = function(btn, mode) {
   const form = btn?.closest?.('form');
   if (!form) return;
@@ -639,8 +646,18 @@ window.platformBulkModules = function(btn, mode) {
     if (!el) return;
     if (mode === 'all') el.checked = true;
     else if (mode === 'defaults') el.checked = def !== false;
+    else if (mode === 'estonly') {
+      if (['whatsapp', 'format_designer', 'theme_studio', 'multi_branch', 'lock_sales_delete', 'trial_watermark'].includes(k)) return;
+      el.checked = ['estimation', 'whatsapp_print', 'app_updates', 'screen_protection'].includes(k);
+    }
     else if (mode === 'lite') el.checked = liteKeys.has(k);
   });
+  if (mode === 'estonly') {
+    const setCb = (n, v) => { const el = form.querySelector('input[name="' + n + '"]'); if (el) el.checked = v; };
+    setCb('retail', true); setCb('wholesale', false); setCb('jewel_loan', false);
+    if (typeof say === 'function') say('Estimation / Quotation Only mode selected — click Save to apply. Shop will see ONLY Estimation / Quotation.');
+  }
+  PLATFORM_MODULE_LIST.forEach(() => {});
   const mbCb = form.querySelector('input[name="mod_multi_branch"]');
   if (mbCb) window.platformToggleMultiBranchCard(mbCb);
   else {
@@ -932,8 +949,8 @@ function platformAuditView() {
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 12px;margin:10px 0;border-radius:10px;background:rgba(15,76,50,.06);border:1px solid rgba(15,76,50,.22)">
       <div style="font-size:12px"><b>Goldleaf Secure Apps</b></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Windows-v11.exe" class="button primary" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:800;text-decoration:none">Download Secure Windows App (v11)</a>
-        <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v11.apk" class="button" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:750;text-decoration:none">Download Secure Android App (v11)</a>
+        <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Windows-v12.exe" class="button primary" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:800;text-decoration:none">Download Secure Windows App (v12)</a>
+        <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v12.apk" class="button" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:750;text-decoration:none">Download Secure Android App (v12)</a>
         <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-macOS.zip?v=2.39.16-mac11" class="button" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:750;text-decoration:none">Download Secure macOS App</a>
         <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Linux.sh?v=2.39.16-lin11" class="button" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:750;text-decoration:none">Download Secure Linux App</a>
       </div>
@@ -1016,7 +1033,9 @@ function platformAccessFields(shop = {}) {
   const trialWatermarkToggle = `<label class="platform-access-toggle"><input type="checkbox" name="mod_trial_watermark" data-shop-id="${esc(shop.id || '')}" ${trialWatermarkOn ? 'checked' : ''} onchange="${shop.id ? 'platformSetShopTrialWatermark(this)' : ''}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Free Trial Watermark</b><small>Manual ON/OFF trial watermark overlay</small></span></label>`;
   const whatsappToggle = `<label class="platform-access-toggle"><input type="checkbox" name="mod_whatsapp" data-shop-id="${esc(shop.id || '')}" ${whatsappOn ? 'checked' : ''} onchange="${shop.id ? 'platformSetShopWhatsappAccess(this)' : 'platformToggleMultiBranchCard(this.form?.querySelector(\'input[name=mod_multi_branch]\'))'}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>WhatsApp Module</b><small>Opt-in per shop · Enable WhatsApp icons, 4-digit check &amp; Settings</small></span></label>`;
   const loanToggle = `<label class="platform-access-toggle"><input type="checkbox" name="jewel_loan" data-shop-id="${esc(shop.id || '')}" ${loanChecked ? 'checked' : ''} onchange="${shop.id ? 'platformSetLoanAccess(this)' : 'platformToggleMultiBranchCard(this.form?.querySelector(\'input[name=mod_multi_branch]\'))'}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Jewel Loan &amp; Auction</b><small>Allow Jewel Loan &amp; Auction module</small></span></label>`;
-  return `<div class="platform-checks">${toggle('retail','Retail',!!shop.retail_enabled,'Customer workspace')}${toggle('wholesale','Wholesale',!!shop.wholesale_enabled,'Party workspace')}${toggle('shared_rates','Live shared rate',shop.shared_rates_enabled!==false,'Auto-update from Super Admin')}${appUpdatesToggle}${screenProtToggle}${lockSalesDelToggle}${trialWatermarkToggle}${toggle('mod_multi_branch','Multi-Branch Access',mbOn,'Off by default · Show Branch Switcher & HO Overview','onchange="platformToggleMultiBranchCard(this)"')}${themeStudioToggle}${formatDesignerToggle}${whatsappToggle}${loanToggle}${customerApp}</div>${mbConfigBox}${granularHtml}`;
+  const estOnlyNow = window.platformIsEstOnlyMods(modPrefs.modules);
+  const estOnlyBar = `<div class="gl-sa-estonly-bar" style="grid-column:1/-1;margin:2px 0 8px;padding:9px 12px;border:1.5px dashed #0f4c32;border-radius:10px;background:rgba(15,76,50,.05);display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:12.5px">Retail workspace mode:</b><button type="button" class="${estOnlyNow ? 'primary' : ''} gl-sa-mini-btn" onclick="platformBulkModules(this,'estonly')">🧾 Estimation / Quotation Only</button><button type="button" class="gl-sa-mini-btn" onclick="platformBulkModules(this,'defaults')">Full Retail ERP</button><small class="muted">${estOnlyNow ? 'Currently: Estimation / Quotation Only — shop sees only this module.' : 'One click: Retail ON + only Estimation / Quotation. Navigation shows just Estimation.'}</small></div>`;
+  return `<div class="platform-checks">${toggle('retail','Retail',!!shop.retail_enabled,'Customer workspace')}${toggle('wholesale','Wholesale',!!shop.wholesale_enabled,'Party workspace')}${toggle('shared_rates','Live shared rate',shop.shared_rates_enabled!==false,'Auto-update from Super Admin')}${appUpdatesToggle}${screenProtToggle}${lockSalesDelToggle}${trialWatermarkToggle}${toggle('mod_multi_branch','Multi-Branch Access',mbOn,'Off by default · Show Branch Switcher & HO Overview','onchange="platformToggleMultiBranchCard(this)"')}${themeStudioToggle}${formatDesignerToggle}${whatsappToggle}${loanToggle}${customerApp}</div>${estOnlyBar}${mbConfigBox}${granularHtml}`;
 }
 function platformDashboard() {
   const shops = goldleafAdminShops, paid = shops.filter(s => s.payment_count > 0), active = shops.filter(s => ['active','trial'].includes(s.subscription_status) && Date.parse(s.expires_at) > Date.now());
@@ -1664,6 +1683,8 @@ window.platformOpenEditPendingInvite = function(idx) {
     + `<div class="field wide" style="grid-column:1/-1"><label>Shop address *<input name="address" type="text" required value="${esc(inv.address || '')}"></label></div>`
     + `<div class="field wide" style="grid-column:1/-1"><label style="font-weight:700;font-size:11.5px">Workspaces &amp; Key Modules</label><div class="gl-sa-role-grid">`
     + chk('retail', 'Retail Workspace', !!inv.retail_enabled)
+    + chk('est_only', '🧾 Estimation / Quotation Only (under Retail)', window.platformIsEstOnlyMods(mods)).replace('<input type="checkbox"', '<input type="checkbox" onchange="platformEstOnlyToggle(this)"')
+    + (window.platformIsEstOnlyMods(mods) ? '<input type="hidden" name="est_was" value="1">' : '')
     + chk('wholesale', 'Wholesale Workspace', !!inv.wholesale_enabled)
     + chk('shared_rates', 'Live Shared Rates', inv.shared_rates_enabled !== false)
     + chk('jewel_loan', 'Jewel Loan & Auction', !!inv.jewel_loan_enabled)
@@ -1710,7 +1731,10 @@ window.platformSaveEditedPendingInvite = async function(event, idx) {
     theme_studio: f.has('mod_theme_studio'),
     multi_branch: f.has('mod_multi_branch'),
     screen_protection: f.has('mod_screen_protection'),
-    app_updates: f.has('mod_app_updates')
+    app_updates: f.has('mod_app_updates'),
+    ...(f.has('est_only')
+      ? Object.assign(Object.fromEntries(window.PLATFORM_EST_ONLY_OFF.map(k => [k, false])), { estimation: true, whatsapp_print: true })
+      : (f.has('est_was') ? Object.fromEntries(window.PLATFORM_EST_ONLY_OFF.map(k => [k, true])) : {}))
   });
   const branchLimit = mods.multi_branch ? Math.max(2, Number(oldInv._pendBranchLimit) || 2) : 1;
   const multiBranch = Object.assign({}, PLATFORM_DEFAULT_MB_CFG, oldInv._pendMultiBranch || {}, { branchLimit });

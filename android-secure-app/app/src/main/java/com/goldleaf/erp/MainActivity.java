@@ -53,8 +53,19 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.NetworkInterface;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.Enumeration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -62,6 +73,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 public class MainActivity extends AppCompatActivity {
@@ -71,7 +85,7 @@ public class MainActivity extends AppCompatActivity {
     private static final int REQ_WEB_PERM = 103;
     private static final int REQ_MIC_DIRECT = 104;
     private static final int REQ_NOTIF_PERM = 105;
-    private static final int APK_VERSION_CODE = 11;
+    private static final int APK_VERSION_CODE = 12;
     private boolean micPromptedOnce = false;
     private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private WebView webView;
@@ -203,6 +217,7 @@ public class MainActivity extends AppCompatActivity {
         webView.addJavascriptInterface(new BluetoothBridge(), "GoldleafBluetooth");
         webView.addJavascriptInterface(new PermissionsBridge(), "GoldleafPermissions");
         webView.addJavascriptInterface(new NotificationsBridge(), "GoldleafNotifications");
+        webView.addJavascriptInterface(new LanBridge(), "GoldleafLan");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -1211,6 +1226,193 @@ public class MainActivity extends AppCompatActivity {
                     .apply();
                 stopService(new Intent(MainActivity.this, GoldleafAlertService.class));
             } catch (Exception ignored) {}
+        }
+    }
+
+    private static boolean isPrivateLanIp(String ip) {
+        if (ip == null) return false;
+        String clean = ip.trim();
+        String[] parts = clean.split("\\.");
+        if (parts.length != 4) return false;
+        try {
+            int b0 = Integer.parseInt(parts[0]);
+            int b1 = Integer.parseInt(parts[1]);
+            int b2 = Integer.parseInt(parts[2]);
+            int b3 = Integer.parseInt(parts[3]);
+            if (b0 < 0 || b0 > 255 || b1 < 0 || b1 > 255 || b2 < 0 || b2 > 255 || b3 < 0 || b3 > 255) return false;
+            if (b0 == 10) return true;
+            if (b0 == 192 && b1 == 168) return true;
+            if (b0 == 172 && b1 >= 16 && b1 <= 31) return true;
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    private static boolean probeTcpPort(String ip, int port, int timeoutMs) {
+        if (!isPrivateLanIp(ip) || port < 1 || port > 65535) return false;
+        Socket sock = new Socket();
+        try {
+            sock.connect(new InetSocketAddress(ip.trim(), port), timeoutMs);
+            return sock.isConnected();
+        } catch (Exception ignored) {
+            return false;
+        } finally {
+            try { sock.close(); } catch (Exception ignored) {}
+        }
+    }
+
+    private static List<String> getLocalLanSubnets() {
+        List<String> prefixes = new ArrayList<>();
+        try {
+            Enumeration<NetworkInterface> nics = NetworkInterface.getNetworkInterfaces();
+            while (nics != null && nics.hasMoreElements()) {
+                NetworkInterface nic = nics.nextElement();
+                if (nic == null || !nic.isUp() || nic.isLoopback()) continue;
+                Enumeration<InetAddress> addrs = nic.getInetAddresses();
+                while (addrs != null && addrs.hasMoreElements()) {
+                    InetAddress addr = addrs.nextElement();
+                    if (!(addr instanceof Inet4Address)) continue;
+                    String ip = addr.getHostAddress();
+                    if (!isPrivateLanIp(ip)) continue;
+                    int dot = ip.lastIndexOf('.');
+                    if (dot > 0) {
+                        String pfx = ip.substring(0, dot);
+                        if (!prefixes.contains(pfx)) prefixes.add(pfx);
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return prefixes;
+    }
+
+    private static void sendLanRawBytes(String ip, int port, byte[] raw) throws Exception {
+        if (!isPrivateLanIp(ip)) throw new IllegalArgumentException("Enter a valid private LAN / Wi-Fi IP address (e.g. 192.168.1.100).");
+        if (port < 1 || port > 65535) port = 9100;
+        if (raw == null || raw.length == 0) throw new IllegalArgumentException("Empty print data.");
+        Socket sock = new Socket();
+        try {
+            sock.setTcpNoDelay(true);
+            sock.setSoTimeout(8000);
+            sock.connect(new InetSocketAddress(ip.trim(), port), 2200);
+            OutputStream os = sock.getOutputStream();
+            int chunk = 4096;
+            for (int off = 0; off < raw.length; off += chunk) {
+                int len = Math.min(chunk, raw.length - off);
+                os.write(raw, off, len);
+            }
+            os.flush();
+            Thread.sleep(120);
+        } finally {
+            try { sock.close(); } catch (Exception ignored) {}
+        }
+    }
+
+    private void dispatchLanCallback(final String callbackId, final String jsonPayload) {
+        if (webView == null || callbackId == null || callbackId.isEmpty()) return;
+        final String escId = callbackId.replace("\\", "\\\\").replace("'", "\\'");
+        final String js = "window.__glNativeLanCallback && window.__glNativeLanCallback('" + escId + "', " + jsonPayload + ");";
+        webView.post(() -> webView.evaluateJavascript(js, null));
+    }
+
+    private class LanBridge {
+        @JavascriptInterface
+        public boolean isSupported() {
+            return true;
+        }
+
+        @JavascriptInterface
+        public void scanSubnetAsync(final int portArg, final String callbackId) {
+            new Thread(() -> {
+                int port = (portArg >= 1 && portArg <= 65535) ? portArg : 9100;
+                List<String> subnets = getLocalLanSubnets();
+                final List<String> foundIps = Collections.synchronizedList(new ArrayList<>());
+                for (int s = 0; s < subnets.size() && s < 3; s++) {
+                    final String prefix = subnets.get(s);
+                    ExecutorService pool = Executors.newFixedThreadPool(48);
+                    for (int h = 1; h <= 254; h++) {
+                        final String candidate = prefix + "." + h;
+                        pool.execute(() -> {
+                            if (probeTcpPort(candidate, port, 240)) {
+                                foundIps.add(candidate);
+                            }
+                        });
+                    }
+                    pool.shutdown();
+                    try { pool.awaitTermination(4500, TimeUnit.MILLISECONDS); } catch (Exception ignored) {}
+                }
+                Collections.sort(foundIps);
+                StringBuilder sb = new StringBuilder();
+                sb.append("{\"ok\":true,\"lanSupport\":true,\"subnets\":[");
+                for (int i = 0; i < subnets.size(); i++) {
+                    if (i > 0) sb.append(",");
+                    sb.append("\"").append(escJson(subnets.get(i))).append("\"");
+                }
+                sb.append("],\"printers\":[");
+                for (int i = 0; i < foundIps.size(); i++) {
+                    if (i > 0) sb.append(",");
+                    String ip = foundIps.get(i);
+                    String label = "LAN PRINTER (" + ip + (port != 9100 ? (":" + port) : "") + ")";
+                    sb.append("{\"name\":\"").append(escJson(label))
+                      .append("\",\"ip\":\"").append(escJson(ip))
+                      .append("\",\"lanIp\":\"").append(escJson(ip))
+                      .append("\",\"lanPort\":").append(port)
+                      .append(",\"port\":\"").append(escJson(ip)).append(":").append(port)
+                      .append("\",\"connectionType\":\"LAN / Wi-Fi\",\"online\":true,\"isLan\":true,\"jobCount\":0}");
+                }
+                sb.append("]}");
+                dispatchLanCallback(callbackId, sb.toString());
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void checkPortAsync(final String ip, final int portArg, final String callbackId) {
+            new Thread(() -> {
+                int port = (portArg >= 1 && portArg <= 65535) ? portArg : 9100;
+                boolean on = probeTcpPort(ip, port, 650);
+                String json = "{\"ok\":true,\"online\":" + (on ? "true" : "false")
+                    + ",\"ip\":\"" + escJson(ip == null ? "" : ip.trim()) + "\",\"port\":" + port + "}";
+                dispatchLanCallback(callbackId, json);
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void printRawBase64Async(final String ip, final int portArg, final String base64Data, final String callbackId) {
+            new Thread(() -> {
+                int port = (portArg >= 1 && portArg <= 65535) ? portArg : 9100;
+                try {
+                    byte[] raw = Base64.decode(base64Data, Base64.DEFAULT);
+                    sendLanRawBytes(ip, port, raw);
+                    dispatchLanCallback(callbackId, "{\"ok\":true,\"message\":\"Printed on LAN " + escJson(ip) + ":" + port + "\"}");
+                } catch (Exception ex) {
+                    String err = ex.getMessage() != null ? ex.getMessage() : "LAN print failed";
+                    dispatchLanCallback(callbackId, "{\"ok\":false,\"error\":\"" + escJson(err) + "\"}");
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void printTestSlipAsync(final String ip, final int portArg, final String shopName, final String callbackId) {
+            new Thread(() -> {
+                int port = (portArg >= 1 && portArg <= 65535) ? portArg : 9100;
+                try {
+                    String cleanShop = (shopName == null || shopName.trim().isEmpty()) ? "GOLDLEAF ERP" : shopName.trim();
+                    String nowTxt = new SimpleDateFormat("dd-MMM-yyyy hh:mm:ss a", Locale.US).format(new Date());
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                    bos.write(new byte[]{ 0x1B, 0x40, 0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01 });
+                    String body = cleanShop.toUpperCase(Locale.ROOT) + "\r\n"
+                        + "DIRECT LAN / WI-FI PRINTER READY\r\n"
+                        + "--------------------------------\r\n"
+                        + "Endpoint : " + ip.trim() + ":" + port + "\r\n"
+                        + "Time     : " + nowTxt + "\r\n"
+                        + "--------------------------------\r\n\r\n\r\n\r\n";
+                    bos.write(body.getBytes(StandardCharsets.US_ASCII));
+                    bos.write(new byte[]{ 0x1D, 0x56, 0x42, 0x00 });
+                    sendLanRawBytes(ip, port, bos.toByteArray());
+                    dispatchLanCallback(callbackId, "{\"ok\":true,\"message\":\"LAN Test Slip printed on " + escJson(ip) + ":" + port + "\"}");
+                } catch (Exception ex) {
+                    String err = ex.getMessage() != null ? ex.getMessage() : "LAN test print failed";
+                    dispatchLanCallback(callbackId, "{\"ok\":false,\"error\":\"" + escJson(err) + "\"}");
+                }
+            }).start();
         }
     }
 

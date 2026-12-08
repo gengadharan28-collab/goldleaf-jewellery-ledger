@@ -1,9 +1,9 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.18';
-  const CURRENT_BUILD = 'goldleaf-shell-v2670';
+  const CURRENT_VERSION = '2.39.19';
+  const CURRENT_BUILD = 'goldleaf-shell-v2671';
   const CURRENT_DATE = '08 Dec 2026';
-  const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v11.apk';
+  const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v12.apk';
 
   function getInstalledApkCode() {
     try {
@@ -63,7 +63,7 @@
       date: '08 Dec 2026',
       tag: 'Current',
       category: 'Instant PIN Unlock & Versioned Apps',
-      title: 'PIN auto-opens instantly with no reveal eye + Goldleaf-ERP-v11.apk / Goldleaf-ERP-Windows-v11.exe',
+      title: 'PIN auto-opens instantly with no reveal eye + Goldleaf-ERP-v12.apk / Goldleaf-ERP-Windows-v12.exe',
       notes: ['PIN screens on all platforms unlock automatically as soon as the correct PIN is typed, with no password reveal eye icon.','Android and Windows downloads are now named with version v11.']
     },
     {

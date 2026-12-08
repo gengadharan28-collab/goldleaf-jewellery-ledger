@@ -1,13 +1,13 @@
 {
-  "version": "2.39.18",
+  "version": "2.39.19",
   "releaseDate": "08 Dec 2026",
-  "apkVersion": "2.39.17",
-  "apkVersionCode": 11,
-  "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v11.apk",
-  "windowsAppVersion": "2.39.17",
-  "windowsAppUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Windows-v11.exe",
+  "apkVersion": "2.39.19",
+  "apkVersionCode": 12,
+  "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v12.apk",
+  "windowsAppVersion": "2.39.19",
+  "windowsAppUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Windows-v12.exe",
   "macAppUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-macOS.zip?v=2.39.16-mac11",
   "linuxAppUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Linux.sh?v=2.39.16-lin11",
   "chromeWaSingleTabExtUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-WhatsApp-Single-Tab-Chrome-Extension.zip?v=2.39.16",
-  "notes": "Minimal Secure App Open & Download UI + Shop Outgoing WhatsApp Sender Number & QR Device Link + Persistent Single-Tab Zero-Reload WhatsApp Dispatch"
+  "notes": "Direct LAN/Wi-Fi printing in Android + Windows apps, Windows blank-screen fix, Estimation-Only shop mode, mobile-only UI separation. Minimal Secure App Open & Download UI + Shop Outgoing WhatsApp Sender Number & QR Device Link + Persistent Single-Tab Zero-Reload WhatsApp Dispatch"
 }

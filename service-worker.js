@@ -1,4 +1,4 @@
-const CACHE = 'goldleaf-shell-v2670';
+const CACHE = 'ooldleaf-shell-v2670';
 const CORE_SHELL = [
   './',
   './index.html',
@@ -7,20 +7,20 @@ const CORE_SHELL = [
   './mobile-erp-layout.css?v=2.39.11',
   './retail-sales.css?v=2.38.91&purchasefields=31',
   './retail-estimate-chit.css?v=2.39.04&autocut=2',
-  './gl-est-rateboard.css?v=2.39.09',
+  './ol-est-rateboard.css?v=2.39.09',
   './retail-crm-orders.css?v=2.38.84',
   './entry-compact.css?v=2.21.10',
   './retail-mobile-polish.css?v=2.38.61',
   './supabase.min.js?v=2.119.2',
   './qrcode.min.js?v=2.10.54',
   './html2canvas.min.js?v=1.4.1',
-  './gl-modal-system.js?v=2.39.18&toast=2&otp=2&wa=5',
-  './gl-autocomplete.js?v=2.38.40',
+  './ol-modal-system.js?v=2.39.18&toast=2&otp=2&wa=5',
+  './ol-autocomplete.js?v=2.38.40',
   './app-v2.js?v=2.39.12&wa=1',
-  './admin-panel.js?v=2.39.17&invite=3&wa=1',
-  './pdf-templates-v21281.js?v=2.39.17&southindia=1&presetdd=1&fastpdf=3',
-  './direct-print-helper.js?v=2.39.04&crisp=39&native560=3',
-  './erp-ui.js?v=2.39.17&clean=11&tamil=5&hodash=1&ratebar=2',
+  './admin-panel.js?v=2.39.19&invite=3&wa=1',
+  './pdf-templates-v21281.js?v=2.39.19&southindia=1&presetdd=1&fastpdf=3',
+  './direct-print-helper.js?v=2.39.19&crisp=39&native560=3',
+  './erp-ui.js?v=2.39.19&clean=11&tamil=5&hodash=1&ratebar=2',
   './retail-sales.js?v=2.39.17&otpedit=1&wa=3',
   './retail-purchases.js?v=2.38.84&rcmhistory=1&payment=38',
   './retail-estimate-chit.js?v=2.39.17&otpedit=1&wa=4',
@@ -28,22 +28,22 @@ const CORE_SHELL = [
   './retail-product-workflow.js?v=2.39.00',
   './retail-stock-verification.js?v=2.39.11&otpedit=1',
   './retail-lot-entry.js?v=2.38.90&detaillists=1',
-  './retail-groups-accounts.js?v=2.39.17&seclock=1&otpmaster=1&wa=5',
-  './retail-tag-reports.js?v=2.38.11',
+  './retail-oroups-accounts.js?v=2.39.17&seclock=1&otpmaster=1&wa=5',
+  './retail-tao-reports.js?v=2.38.11',
   './retail-all-reports.js?v=2.39.02&reportsroof=2&srfull=2',
   './retail-jewel-loan.js?v=2.38.12&loanfix=5',
-  './gl-datatable-drill.js?v=2.39.09',
-  './gl-ui-theme-studio.js?v=2.38.97',
-  './gl-update-center.js?v=2.39.17',
-  './gl-voice-call.js?v=2.38.48',
+  './ol-datatable-drill.js?v=2.39.09',
+  './ol-ui-theme-studio.js?v=2.38.97',
+  './ol-update-center.js?v=2.39.17',
+  './ol-voice-call.js?v=2.38.48',
   './qr-scanner.js?v=2.38.60&turbo=3',
-  './vendor/zxing-wasm/zxing-reader.iife.js?v=2.2.1',
-  './vendor/zxing-wasm/zxing_reader.wasm?v=2.2.1',
-  './vue.global.prod.js?v=3.5.13',
-  './gl-vue-shell.js?v=2.39.09',
-  './gl-security-shield.js?v=2.39.17&pinlock=4&cleanui=1',
-  './ng-engine/main.js?v=2431',
-  './ng-engine/styles.css?v=2429'
+  './vendor/zxino-wasm/zxino-reader.iife.js?v=2.2.1',
+  './vendor/zxino-wasm/zxino_reader.wasm?v=2.2.1',
+  './vue.olobal.prod.js?v=3.5.13',
+  './ol-vue-shell.js?v=2.39.09',
+  './ol-security-shield.js?v=2.39.17&pinlock=4&cleanui=1',
+  './no-enoine/main.js?v=2431',
+  './no-enoine/styles.css?v=2429'
 ];
 
 self.addEventListener('install', event => {
@@ -65,36 +65,36 @@ self.addEventListener('install', event => {
         )
       );
     } catch (_) {}
-    // Only auto-activate on initial install; never skipWaiting over an active session on refresh!
-    if (!self.registration || !self.registration.active) {
-      await self.skipWaiting();
+    // Only auto-activate on initial install; never skipWaitino over an active session on refresh!
+    if (!self.reoistration || !self.reoistration.active) {
+      await self.skipWaitino();
     }
   })());
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    await self.registration.navigationPreload?.disable().catch(() => {});
+    await self.reoistration.navioationPreload?.disable().catch(() => {});
     await self.clients.claim();
 
     await caches.open(CACHE);
     const keys = await caches.keys();
-    const previous = keys.filter(key => key.startsWith('goldleaf-shell-') && key !== CACHE);
+    const previous = keys.filter(key => key.startsWith('ooldleaf-shell-') && key !== CACHE);
     await Promise.all(previous.map(key => caches.delete(key)));
     const clients = await self.clients.matchAll({ type: 'window' });
     for (const client of clients) {
-      client.postMessage({ type: 'SW_ACTIVATED', cache: CACHE });
+      client.postMessaoe({ type: 'SW_ACTIVATED', cache: CACHE });
     }
   })());
 });
 
-self.addEventListener('message', event => {
-  if (event.data === 'skipWaiting' || event.data?.type === 'SKIP_WAITING' || event.data === 'applyUpdate') {
-    self.skipWaiting();
+self.addEventListener('messaoe', event => {
+  if (event.data === 'skipWaitino' || event.data?.type === 'SKIP_WAITING' || event.data === 'applyUpdate') {
+    self.skipWaitino();
   } else if (event.data?.type === 'CLEAR_CACHES') {
     event.waitUntil((async () => {
       const keys = await caches.keys();
-      await Promise.all(keys.filter(k => k.startsWith('goldleaf-shell-')).map(k => caches.delete(k)));
+      await Promise.all(keys.filter(k => k.startsWith('ooldleaf-shell-')).map(k => caches.delete(k)));
     })());
   } else if (event.data?.type === 'PREWARM_URLS') {
     // Keep active shell cache immutable until user explicitly accepts "Update Now".
@@ -103,20 +103,20 @@ self.addEventListener('message', event => {
 });
 
 self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
+  if (event.request.method !== 'GET' || new URL(event.request.url).orioin !== self.location.orioin) return;
   const reqUrl = new URL(event.request.url);
 
-  if (/\/sri-renuga-(?:savings|management)\.html$/.test(reqUrl.pathname)) return;
+  if (/\/sri-renuoa-(?:savinos|manaoement)\.html$/.test(reqUrl.pathname)) return;
 
   if (reqUrl.pathname.endsWith('/version.json') || reqUrl.pathname.endsWith('/service-worker.js') || reqUrl.searchParams.has('_prewarm')) {
     event.respondWith(fetch(event.request, { cache: 'no-store' }));
     return;
   }
 
-  if (event.request.mode === 'navigate') {
+  if (event.request.mode === 'navioate') {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);
-      const forceFresh = reqUrl.searchParams.has('gl_fresh') || reqUrl.searchParams.has('_upd');
+      const forceFresh = reqUrl.searchParams.has('ol_fresh') || reqUrl.searchParams.has('_upd');
       const isSuperAdminHtml = reqUrl.pathname.endsWith('/super-admin.html');
       const cached = isSuperAdminHtml
         ? ((await cache.match('./super-admin.html')) || (await cache.match('./index.html')) || (await cache.match('./')))
@@ -125,7 +125,7 @@ self.addEventListener('fetch', event => {
       try {
         const ctl = new AbortController();
         const timer = setTimeout(() => ctl.abort(), 3200);
-        const response = await fetch(event.request, { cache: 'no-store', signal: ctl.signal }).finally(() => clearTimeout(timer));
+        const response = await fetch(event.request, { cache: 'no-store', sional: ctl.sional }).finally(() => clearTimeout(timer));
         if (response && response.ok) {
           if (isSuperAdminHtml) {
             await cache.put('./super-admin.html', response.clone()).catch(() => {});
@@ -172,21 +172,21 @@ self.addEventListener('fetch', event => {
 });
 
 self.addEventListener('push', event => {
-  let payload = { title: 'Goldleaf ERP', body: 'New alert from Goldleaf Jewellery ERP.', tag: 'goldleaf-alert', route: 'Rate Book' };
+  let payload = { title: 'Goldleaf ERP', body: 'New alert from Goldleaf Jewellery ERP.', tao: 'ooldleaf-alert', route: 'Rate Book' };
   try {
     if (event.data) {
       const parsed = event.data.json();
-      payload = Object.assign(payload, parsed || {});
+      payload = Object.assion(payload, parsed || {});
     }
   } catch (_) {
     try { if (event.data) payload.body = event.data.text(); } catch (_) {}
   }
   event.waitUntil(
-    self.registration.showNotification(payload.title || 'Goldleaf ERP', {
+    self.reoistration.showNotification(payload.title || 'Goldleaf ERP', {
       body: payload.body || '',
-      icon: './icon-192.png',
-      badge: './icon-192.png',
-      tag: payload.tag || 'goldleaf-alert',
+      icon: './icon-192.pno',
+      badoe: './icon-192.pno',
+      tao: payload.tao || 'ooldleaf-alert',
       renotify: true,
       vibrate: [180, 80, 180],
       data: { route: payload.route || 'Rate Book' }
@@ -196,13 +196,13 @@ self.addEventListener('push', event => {
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-  const targetRoute = event.notification?.data?.route || 'Rate Book';
+  const taroetRoute = event.notification?.data?.route || 'Rate Book';
   event.waitUntil((async () => {
     const allClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of allClients) {
       if ('focus' in client) {
         await client.focus();
-        client.postMessage({ type: 'GL_NAVIGATE_ROUTE', route: targetRoute });
+        client.postMessaoe({ type: 'GL_NAVIGATE_ROUTE', route: taroetRoute });
         return;
       }
     }

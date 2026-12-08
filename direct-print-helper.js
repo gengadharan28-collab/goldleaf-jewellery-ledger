@@ -108,7 +108,60 @@
     } catch (_) { return false; } finally { clearTimeout(timer); }
   }
 
+  // ===== Native LAN / Wi-Fi (TCP 9100) bridge: Android APK v12+ and Windows App v12+ expose window.GoldleafLan =====
+  let lastHelperHttpUp = false;
+  function hasNativeLan() {
+    try { return !!(window.GoldleafLan && typeof window.GoldleafLan.isSupported === 'function' && window.GoldleafLan.isSupported()); } catch (_) { return false; }
+  }
+  window._glNativeLanPending = window._glNativeLanPending || {};
+  window.__glNativeLanCallback = function (cbId, payload) {
+    const fn = window._glNativeLanPending[cbId];
+    if (fn) { delete window._glNativeLanPending[cbId]; fn(payload); }
+  };
+  function nativeLanCall(method, args, timeoutMs) {
+    return new Promise((resolve) => {
+      const cbId = 'lan_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+      const timer = setTimeout(() => { delete window._glNativeLanPending[cbId]; resolve({ ok: false, error: 'LAN bridge timed out.' }); }, timeoutMs || 9000);
+      window._glNativeLanPending[cbId] = (p) => { clearTimeout(timer); resolve((p && typeof p === 'object') ? p : { ok: false, error: 'Invalid LAN reply' }); };
+      try { window.GoldleafLan[method](...args, cbId); }
+      catch (e) { clearTimeout(timer); delete window._glNativeLanPending[cbId]; resolve({ ok: false, error: String(e?.message || e) }); }
+    });
+  }
+  function extractLanIpPort(nameOrPort, portStr) {
+    const m = String(nameOrPort || '').match(/(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{2,5}))?/) || String(portStr || '').match(/(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{2,5}))?/);
+    return m ? { ip: m[1], port: Number(m[2] || 9100) || 9100 } : null;
+  }
+  const nativeLanScan = (port) => nativeLanCall('scanSubnetAsync', [Number(port) || 9100], 12000);
+  const nativeLanCheck = (ip, port) => nativeLanCall('checkPortAsync', [ip, Number(port) || 9100], 4000);
+  const nativeLanPrintU8 = (ip, port, u8) => nativeLanCall('printRawBase64Async', [ip, Number(port) || 9100, u8ToBase64(u8)], 20000);
+  const nativeLanTestSlip = (ip, port, shop) => nativeLanCall('printTestSlipAsync', [ip, Number(port) || 9100, shop || 'Goldleaf ERP'], 12000);
+  async function nativeLanStatus(printerName, channelHint) {
+    const t = extractLanIpPort(printerName, '');
+    if (!t) return null;
+    const r = await nativeLanCheck(t.ip, t.port);
+    const on = !!(r && r.ok && r.online);
+    return { helperUp: true, native: true, printer: printerName, found: true, isLan: true, lanIp: t.ip, lanPort: t.port, lanSupport: true, online: on, offline: !on, connectionType: channelHint === 'wifi' ? 'Wi-Fi' : 'LAN / Ethernet', port: t.ip + ':' + t.port, jobCount: 0, warning: '', version: 'native-12', legacyHelper: false };
+  }
+  function dataUrlToCanvas(dataUrl) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0); resolve(c); };
+      img.onerror = () => reject(new Error('Could not decode print image'));
+      img.src = dataUrl;
+    });
+  }
+
   async function helperPrinterStatus(printerName, fresh = false, channelHint = '') {
+    const r = await helperPrinterStatusHttp(printerName, fresh, channelHint);
+    lastHelperHttpUp = !!(r && r.helperUp && !r.native);
+    if (!lastHelperHttpUp && hasNativeLan() && (channelHint === 'lan' || channelHint === 'wifi' || extractLanIpPort(printerName, ''))) {
+      const n = await nativeLanStatus(printerName, channelHint);
+      if (n) return n;
+    }
+    return r;
+  }
+
+  async function helperPrinterStatusHttp(printerName, fresh = false, channelHint = '') {
     if (isMobileDevice()) {
       return { helperUp: false, online: false, offline: true, isLan: false, lanSupport: false, connectionType: 'Mobile', port: '', jobCount: 0, warning: '', legacyHelper: false };
     }
@@ -153,7 +206,13 @@
   }
 
   async function listLocalPrinters(fresh = false, scanLan = true) {
-    if (isMobileDevice()) return null;
+    if (isMobileDevice() || !(await helperReady())) {
+      if (hasNativeLan()) {
+        const sc = scanLan ? await nativeLanScan(9100) : { ok: true, printers: [] };
+        return { ok: true, version: 'native-12', lanSupport: true, native: true, details: Array.isArray(sc.printers) ? sc.printers : [], printers: [] };
+      }
+      if (isMobileDevice()) return null;
+    }
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), scanLan ? 9000 : 3000);
     try {
@@ -166,7 +225,11 @@
   }
 
   async function scanLanPrinters() {
-    if (isMobileDevice()) return { ok: false, error: 'LAN scan runs on a Windows laptop/desktop running Goldleaf Print Helper.', printers: [] };
+    if (hasNativeLan() && (isMobileDevice() || !(await helperReady()))) {
+      const sc = await nativeLanScan(9100);
+      return sc && sc.ok ? sc : { ok: false, error: (sc && sc.error) || 'LAN scan failed.', printers: [] };
+    }
+    if (isMobileDevice()) return { ok: false, error: 'LAN scan needs the Goldleaf Android App v12 or the Windows App.', printers: [] };
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 6500);
     try {
@@ -183,7 +246,13 @@
   }
 
   async function testLanPrinter(printer, lanIp, lanPort = 9100, shopName = '') {
-    if (isMobileDevice()) return { ok: false, error: 'Run LAN Test Print from a Windows PC on the shop LAN.' };
+    if (hasNativeLan() && (isMobileDevice() || !(await helperReady()))) {
+      const t = extractLanIpPort(printer, '') || (lanIp ? { ip: lanIp, port: Number(lanPort) || 9100 } : null);
+      if (!t) return { ok: false, error: 'Enter a LAN printer IP first.' };
+      const r = await nativeLanTestSlip(t.ip, t.port, shopName);
+      return r && r.ok ? Object.assign({ message: 'LAN test slip printed on ' + t.ip + ':' + t.port }, r) : { ok: false, error: (r && (r.error || r.message)) || 'LAN test print failed' };
+    }
+    if (isMobileDevice()) return { ok: false, error: 'LAN test print needs the Goldleaf Android App v12.' };
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 8000);
     try {
@@ -1711,6 +1780,21 @@
   }
 
   async function sendToLocalHelper(printer, imageDataUrl, widthMm, driverProfile, forceReprint = false, requireOnline = true, channel = '', extraOpts = null) {
+    const nativeTgt = (hasNativeLan() && !lastHelperHttpUp && (channel === 'lan' || channel === 'wifi' || channel === '')) ? extractLanIpPort(printer, '') : null;
+    if (nativeTgt) {
+      let bytes;
+      if (extraOpts?.rawBase64) {
+        const bin = atob(String(extraOpts.rawBase64));
+        bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      } else {
+        const cv = await dataUrlToCanvas(imageDataUrl);
+        bytes = buildEscPosBytes(cv, Number(widthMm) === 58 ? 384 : 576, !extraOpts?.isLabel);
+      }
+      const r = await nativeLanPrintU8(nativeTgt.ip, nativeTgt.port, bytes);
+      if (!r || !r.ok) return { offline: true, ok: false, error: (r && (r.error || r.message)) || 'LAN print failed', printer };
+      return { ok: true, printer: printer || (nativeTgt.ip + ':' + nativeTgt.port) };
+    }
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 12000);
     try {
@@ -4149,6 +4233,7 @@
     setDevicePrinterPref,
     getDeviceStationPref,
     setDeviceStationPref,
+    hasNativeLan,
     helperUrl: HELPER
   };
 })();

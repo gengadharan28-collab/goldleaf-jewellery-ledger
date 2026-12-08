@@ -302,7 +302,7 @@ window.glSaveQuickRates = async function(e) {
   say('✓ Board rates synced instantly across all shop devices: 22K ₹' + g22.toLocaleString('en-IN') + '/g · Silver ₹' + slvBoard.toLocaleString('en-IN') + '/g');
 };
 function erpMetric(label,value,target,tone=''){return '<button type="button" class="erp-metric '+tone+'" onclick="go(\''+target+'\')"><span>'+esc(label)+'</span><b>'+esc(value)+'</b>'+erpIcon('arrow')+'</button>';}
-window.erpApplyModuleEntitlements=function(){
+window.erpApplyModuleEntitlementsBase=function(){
   if(erpIsAdmin()||typeof window.glShopHasFeature!=='function'||workspaceMode!=='retail')return;
   const rules=[
     [/^sales entry$/i,'sales_billing'],
@@ -326,6 +326,54 @@ window.erpApplyModuleEntitlements=function(){
   };
   document.querySelectorAll('#nav > button:not(.more-button)').forEach(checkBtn);
   document.querySelectorAll('#erpWorkbar .erp-shortcuts > button').forEach(checkBtn);
+};
+// ===== Estimation / Quotation ONLY shop isolation (nav bar + landing page) =====
+window.glIsEstimationOnlyShop=function(){
+  try{
+    if(typeof session==='undefined'||!session||typeof goldleafContext==='undefined'||!goldleafContext||goldleafContext.is_super_admin||!goldleafContext.has_access)return false;
+    if(typeof window.glShopHasFeature!=='function')return false;
+    if(typeof workspaceMode!=='undefined'&&workspaceMode!=='retail')return false;
+    const h=window.glShopHasFeature;
+    return !!h('estimation')&&!['sales_billing','purchases_suppliers','products','stock_tagging','chit','orders_repairs','crm_vouchers','accounts','reports_gst'].some(k=>h(k));
+  }catch(_){return false;}
+};
+(function(){
+  if(!document.getElementById('glEstOnlyCss')){
+    const st=document.createElement('style');st.id='glEstOnlyCss';
+    st.textContent='body.gl-est-only #nav>*:not(button[aria-label^="Estimation"]):not(button[aria-label^="Quotation"]){display:none!important}'
+      +'body.gl-est-only:not([data-est-settings="1"]) #nav>button[aria-label="Settings"]{display:none!important}'
+      +'body.gl-est-only #nav>button.more-button,body.gl-est-only #moreMenu,body.gl-est-only #erpSideMode,body.gl-est-only .rga-sidebar-sub{display:none!important}'
+      +'body.gl-est-only #erpWorkbar .erp-shortcuts>button:not([aria-label^="Estimation"]):not([aria-label="Settings"]){display:none!important}'
+      +'body.gl-est-only:not([data-est-settings="1"]) #erpWorkbar .erp-shortcuts>button[aria-label="Settings"]{display:none!important}';
+    document.head.appendChild(st);
+  }
+})();
+window.erpApplyEstOnlyIsolation=function(){
+  const only=window.glIsEstimationOnlyShop();
+  document.body.classList.toggle('gl-est-only',only);
+  if(!only){delete document.body.dataset.estSettings;return;}
+  const allowSettings=typeof window.glCanAccessFormatDesigner==='function'&&!!window.glCanAccessFormatDesigner();
+  if(allowSettings)document.body.dataset.estSettings='1';else delete document.body.dataset.estSettings;
+  const lblOf=b=>String(b.getAttribute('aria-label')||b.getAttribute('title')||b.textContent||'').replace(/[▾▸]/g,'').trim();
+  const keep=b=>{if(b.classList.contains('more-button'))return false;const l=lblOf(b);return /^(estimation|quotation)/i.test(l)||(allowSettings&&/^settings$/i.test(l));};
+  document.querySelectorAll('#nav > button, #erpWorkbar .erp-shortcuts > button').forEach(b=>{const k=keep(b);b.hidden=!k;b.style.display=k?'':'none';});
+  document.querySelectorAll('#moreMenu button, #nav > div:not(#moreMenu), .rga-sidebar-sub').forEach(b=>{b.hidden=true;});
+  const okPage=(typeof page==='string')&&(page==='Estimation / Quotation'||(allowSettings&&page==='Settings'));
+  if(!okPage&&!window.__glEstOnlyRouting){
+    window.__glEstOnlyRouting=true;
+    setTimeout(()=>{
+      try{
+        workspaceMode='retail';page='Estimation / Quotation';edit=null;
+        if(typeof window.rcOpenStandalone==='function')window.rcOpenStandalone('Estimation / Quotation');else render();
+      }catch(_){}
+      setTimeout(()=>{window.__glEstOnlyRouting=false;},400);
+    },0);
+  }
+};
+window.addEventListener('gl:rendered',()=>{try{window.erpApplyEstOnlyIsolation();}catch(_){}});
+window.erpApplyModuleEntitlements=function(){
+  window.erpApplyModuleEntitlementsBase();
+  try{window.erpApplyEstOnlyIsolation();}catch(_){}
 };
 window._glHoDashState = window._glHoDashState || {
   tab: 'overview',
@@ -1585,7 +1633,7 @@ render();
             : '<div class="gl-pf-bio-btns"><button type="button" class="primary" onclick="rgaRegisterBiometricUnlock(false).then(()=>glOpenMyProfile(\'Fingerprint\'))">👆 Register Fingerprint</button></div>')
           : (bio.needsApkUpdate
             ? '<div class="gl-pf-bio-btns">'
-              +'<a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v11.apk" onclick="window.say&&say(\'Downloading Goldleaf-ERP-v11.apk… Tap the downloaded file to update in-place.\')" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:8px 12px;border-radius:9px;background:linear-gradient(135deg,#0f3d28,#196846);color:#ffffff;border:1.5px solid #d4af37;font-size:12.8px;font-weight:800;text-decoration:none;text-align:center">📲 Download Secure Android App (v11)</a>'
+              +'<a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v12.apk" onclick="window.say&&say(\'Downloading Goldleaf-ERP-v12.apk… Tap the downloaded file to update in-place.\')" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:8px 12px;border-radius:9px;background:linear-gradient(135deg,#0f3d28,#196846);color:#ffffff;border:1.5px solid #d4af37;font-size:12.8px;font-weight:800;text-decoration:none;text-align:center">📲 Download Secure Android App (v12)</a>'
               +'</div>'
             : ''))
         +'</div>'
