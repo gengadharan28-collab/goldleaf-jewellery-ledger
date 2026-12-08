@@ -132,7 +132,9 @@
     return m ? { ip: m[1], port: Number(m[2] || 9100) || 9100 } : null;
   }
   const nativeLanScan = (port) => nativeLanCall('scanSubnetAsync', [Number(port) || 9100], 12000);
-  const nativeLanCheck = (ip, port) => nativeLanCall('checkPortAsync', [ip, Number(port) || 9100], 3000);
+  const nativeLanCheckOnce = (ip, port) => nativeLanCall('checkPortAsync', [ip, Number(port) || 9100], 3000);
+  // Phones on busy / slow Wi-Fi often miss the first 650ms probe - retry up to 3x before calling a printer offline.
+  const nativeLanCheck = async (ip, port, tries = 3) => { let r = null; for (let i = 0; i < tries; i++) { r = await nativeLanCheckOnce(ip, port); if (r && r.ok && r.online) return r; } return r; };
   const nativeLanPrintU8 = (ip, port, u8) => nativeLanCall('printRawBase64Async', [ip, Number(port) || 9100, u8ToBase64(u8)], 20000);
   const nativeLanTestSlip = (ip, port, shop) => nativeLanCall('printTestSlipAsync', [ip, Number(port) || 9100, shop || 'Goldleaf ERP'], 12000);
   async function nativeLanStatus(printerName, channelHint) {
