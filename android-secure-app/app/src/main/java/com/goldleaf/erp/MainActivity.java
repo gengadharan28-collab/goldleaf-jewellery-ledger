@@ -71,7 +71,7 @@ public class MainActivity extends AppCompatActivity {
     private static final int REQ_WEB_PERM = 103;
     private static final int REQ_MIC_DIRECT = 104;
     private static final int REQ_NOTIF_PERM = 105;
-    private static final int APK_VERSION_CODE = 10;
+    private static final int APK_VERSION_CODE = 11;
     private boolean micPromptedOnce = false;
     private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private WebView webView;
@@ -88,8 +88,18 @@ public class MainActivity extends AppCompatActivity {
     private volatile boolean screenProtectionActive = true;
     private volatile boolean osRecordingActive = false;
     private volatile boolean virtualDisplayActive = false;
+    private volatile boolean activityResumed = false;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Runnable clearFlashRunnable = () -> updateNativeBlackout();
+    private final Runnable securityHeartbeatRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!activityResumed) return;
+            applyNativeSecureFlags(screenProtectionActive);
+            checkCaptureDisplays();
+            mainHandler.postDelayed(this, 900);
+        }
+    };
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -407,6 +417,9 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
             }
+            View decor = getWindow().getDecorView();
+            if (decor != null) decor.setFilterTouchesWhenObscured(enabled);
+            if (webView != null) webView.setFilterTouchesWhenObscured(enabled);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 setRecentsScreenshotEnabled(!enabled);
             }
@@ -432,12 +445,22 @@ public class MainActivity extends AppCompatActivity {
         String matchedName = "";
         try {
             if (displayManager != null) {
-                Display[] displays = displayManager.getDisplays();
-                for (Display d : displays) {
-                    if (d == null || d.getDisplayId() == Display.DEFAULT_DISPLAY) continue;
+                List<Display> allDisplays = new ArrayList<>();
+                Display[] std = displayManager.getDisplays();
+                if (std != null) {
+                    for (Display d : std) if (d != null) allDisplays.add(d);
+                }
+                Display[] pres = displayManager.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
+                if (pres != null) {
+                    for (Display d : pres) if (d != null) allDisplays.add(d);
+                }
+                for (Display d : allDisplays) {
+                    if (d.getDisplayId() == Display.DEFAULT_DISPLAY) continue;
                     int flags = d.getFlags();
                     String name = d.getName() != null ? d.getName().toLowerCase(Locale.ROOT) : "";
-                    boolean isPresentationOrVirtual = (flags & Display.FLAG_PRESENTATION) != 0
+                    boolean lacksSecureFlag = (flags & Display.FLAG_SECURE) == 0;
+                    boolean isPresentationOrVirtual = lacksSecureFlag
+                        || (flags & Display.FLAG_PRESENTATION) != 0
                         || (flags & Display.FLAG_PRIVATE) != 0
                         || name.contains("record")
                         || name.contains("virtual")
@@ -449,10 +472,13 @@ public class MainActivity extends AppCompatActivity {
                         || name.contains("capture")
                         || name.contains("smart")
                         || name.contains("dex")
-                        || name.contains("overlay");
+                        || name.contains("overlay")
+                        || name.contains("miui")
+                        || name.contains("oplus")
+                        || name.contains("vivo");
                     if (isPresentationOrVirtual) {
                         detected = true;
-                        matchedName = d.getName() != null ? d.getName() : "VirtualDisplay";
+                        matchedName = (d.getName() != null && !d.getName().isEmpty()) ? d.getName() : ("Display#" + d.getDisplayId());
                         break;
                     }
                 }
@@ -462,7 +488,7 @@ public class MainActivity extends AppCompatActivity {
         virtualDisplayActive = detected;
         updateNativeBlackout();
         if (detected && !prev && screenProtectionActive) {
-            notifyWebSecurityEvent("Screen Recording / Casting Blocked", "Detected external/virtual display (" + matchedName + ") on " + Build.MANUFACTURER + " " + Build.MODEL);
+            notifyWebSecurityEvent("Screen Recording / Casting Blocked", "Detected external/virtual capture display (" + matchedName + ") on " + Build.MANUFACTURER + " " + Build.MODEL);
         }
     }
 
@@ -512,9 +538,19 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        // Re-assert FLAG_SECURE on every resume (critical for Samsung One UI / Xiaomi HyperOS / Oppo / Vivo)
+        activityResumed = true;
+        // Re-assert FLAG_SECURE on every resume + 900ms heartbeat (critical for Samsung One UI / Xiaomi HyperOS / Oppo / Vivo)
         applyNativeSecureFlags(screenProtectionActive);
         checkCaptureDisplays();
+        mainHandler.removeCallbacks(securityHeartbeatRunnable);
+        mainHandler.postDelayed(securityHeartbeatRunnable, 900);
+    }
+
+    @Override
+    protected void onPause() {
+        activityResumed = false;
+        mainHandler.removeCallbacks(securityHeartbeatRunnable);
+        super.onPause();
     }
 
     @Override

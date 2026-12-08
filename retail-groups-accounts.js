@@ -3706,6 +3706,15 @@
     const waTplEstimate = String(f.elements.waTplEstimate?.value ?? '').trim();
     const waTplSale = String(f.elements.waTplSale?.value ?? '').trim();
     const waTplChit = String(f.elements.waTplChit?.value ?? '').trim();
+    const waPdfFormatEstimate = String(f.elements.waPdfFormatEstimate?.value || 'use-default').trim() || 'use-default';
+    const waPdfFormatSale = String(f.elements.waPdfFormatSale?.value || 'use-default').trim() || 'use-default';
+    const waEstSizePreset = String(f.elements.waEstSizePreset?.value || '').trim();
+    if (waEstSizePreset && window.GL_EST80_SIZE_PRESETS?.[waEstSizePreset] && typeof pdfConfig === 'function') {
+      const curPdf = pdfConfig('retail');
+      if ((curPdf.estSizePreset || curPdf.billDesign?.estSizePreset || 'plus2') !== waEstSizePreset && typeof window.glBillDesignerSelectEstPreset === 'function') {
+        window.glBillDesignerSelectEstPreset(waEstSizePreset);
+      }
+    }
     window.glSetWaLaunchMode?.(waLaunchMode);
     const nextCfg = Object.assign({}, cfg, {
       id: cfg.id || 'retail-app-config-main',
@@ -3715,6 +3724,8 @@
       waLaunchMode,
       waQuickAction,
       waAutoSendPdfLink: !!f.elements.waAutoSendPdfLink?.checked,
+      waPdfFormatEstimate,
+      waPdfFormatSale,
       waTplVerify,
       waTplEstimate,
       waTplSale,
@@ -3723,7 +3734,25 @@
     rgaWriteAuthoritativeAppConfig(nextCfg);
     if (typeof save === 'function') save();
     render();
-    say('✓ WhatsApp speed settings & custom message formats saved!');
+    say('✓ WhatsApp PDF formats, speed settings & custom message formats saved!');
+  };
+
+  window.rgaPreviewWhatsappPdfFormat = function(docKind) {
+    const f = document.getElementById('rgaWhatsappForm');
+    const pdfCfg = typeof pdfConfig === 'function' ? pdfConfig('retail') : {};
+    const isEst = docKind === 'estimate';
+    const rawVal = String((isEst ? f?.elements?.waPdfFormatEstimate?.value : f?.elements?.waPdfFormatSale?.value) || 'use-default').trim();
+    const presetVal = String(f?.elements?.waEstSizePreset?.value || '').trim();
+    if (isEst && presetVal && window.GL_EST80_SIZE_PRESETS?.[presetVal] && typeof window.glBillDesignerSelectEstPreset === 'function') {
+      const curPreset = pdfCfg.estSizePreset || pdfCfg.billDesign?.estSizePreset || 'plus2';
+      if (curPreset !== presetVal) window.glBillDesignerSelectEstPreset(presetVal);
+    }
+    const chosen = (!rawVal || rawVal === 'use-default')
+      ? (isEst ? (pdfCfg.estimateTemplate || 'thermal-estimate-80') : (pdfCfg.template || 'classic'))
+      : rawVal;
+    if (typeof window.previewPdfTemplate === 'function') {
+      window.previewPdfTemplate(chosen, isEst ? 'estimate' : 'bill');
+    }
   };
 
   window.rgaTestWhatsappConfig = function() {
@@ -3771,6 +3800,26 @@
     const curEstimate = cfg.waTplEstimate || '';
     const curSale = cfg.waTplSale !== undefined && cfg.waTplSale !== '' ? cfg.waTplSale : (defaults.sale || presets.sale?.[0]?.tpl || '');
     const curChit = cfg.waTplChit !== undefined && cfg.waTplChit !== '' ? cfg.waTplChit : (defaults.chit || presets.chit?.[0]?.tpl || '');
+    const pdfCfgNow = typeof pdfConfig === 'function' ? pdfConfig('retail') : {};
+    const pdfLayouts = window.GL_PDF_LAYOUTS || {};
+    const estLayouts = window.GL_PDF_ESTIMATE_LAYOUTS || {
+      'thermal-estimate-80': { name: '80mm Thermal Quotation (3" POS)' },
+      'thermal-estimate-58': { name: '58mm Thermal Quotation (2" Mini POS)' }
+    };
+    const estPresetsMap = window.GL_EST80_SIZE_PRESETS || {};
+    const curEstPresetId = pdfCfgNow.estSizePreset || pdfCfgNow.billDesign?.estSizePreset || 'plus2';
+    const curEstPresetObj = estPresetsMap[curEstPresetId] || { short: 'Option C · +2' };
+    const defEstLayoutName = (estLayouts[pdfCfgNow.estimateTemplate || 'thermal-estimate-80']?.name || '80mm Thermal Quotation') + ' · ' + (curEstPresetObj.short || curEstPresetId);
+    const defBillLayoutName = pdfLayouts[pdfCfgNow.template || 'classic']?.name || 'A4 Classic Invoice';
+    const curWaEstFmt = cfg.waPdfFormatEstimate || 'use-default';
+    const curWaSaleFmt = cfg.waPdfFormatSale || 'use-default';
+    const estFmtOptsHtml = '<option value="use-default" ' + (curWaEstFmt === 'use-default' ? 'selected' : '') + '>✓ Follow Format Designer &amp; Modal View (' + esc(defEstLayoutName) + ')</option>'
+      + Object.entries(estLayouts).map(([id, item]) => '<option value="' + esc(id) + '" ' + (curWaEstFmt === id ? 'selected' : '') + '>🧾 ' + esc(item.name) + '</option>').join('')
+      + Object.entries(pdfLayouts).filter(([id]) => !id.startsWith('thermal-')).map(([id, item]) => '<option value="' + esc(id) + '" ' + (curWaEstFmt === id ? 'selected' : '') + '>📄 ' + esc(item.name) + '</option>').join('');
+    const saleFmtOptsHtml = '<option value="use-default" ' + (curWaSaleFmt === 'use-default' ? 'selected' : '') + '>✓ Follow Format Designer (' + esc(defBillLayoutName) + ')</option>'
+      + Object.entries(pdfLayouts).map(([id, item]) => '<option value="' + esc(id) + '" ' + (curWaSaleFmt === id ? 'selected' : '') + '>📄 ' + esc(item.name) + '</option>').join('');
+    const estSizeOptsHtml = Object.values(estPresetsMap).map(sp => '<option value="' + esc(sp.id) + '" ' + (curEstPresetId === sp.id ? 'selected' : '') + '>' + esc(sp.name) + '</option>').join('');
+    const canOpenDesigner = typeof window.glOpenPrintFormatDesigner === 'function' && (typeof window.glShopHasFeature !== 'function' || window.glShopHasFeature('format_designer') || (typeof goldleafContext !== 'undefined' && goldleafContext?.is_super_admin));
 
     const tabSpecs = [
       ['verify', '🔒 4-Digit Verification', curVerify, 'waTplVerify', ['{shop}','{code}','{customer}','{phone}'], 'Sent when clicking the green WhatsApp Verify icon next to Customer Mobile. Use *asterisks* for bold.'],
@@ -3839,8 +3888,19 @@
       + '</div>'
       + '</div>'
       + '</div>'
+      + '<div class="rco-section-card" style="margin-bottom:12px">'
+      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
+      + '<h3 style="margin:0">2 · WhatsApp PDF &amp; Bill Format Chooser (1:1 Synced with Modal View &amp; Format Designer)</h3>'
+      + (canOpenDesigner ? '<button type="button" onclick="window.glOpenPrintFormatDesigner(\'bill\')" style="min-height:29px;padding:3px 10px;font-size:11.5px;font-weight:750;border-radius:8px">🎨 Open Format Designer</button>' : '')
+      + '</div>'
+      + '<div class="rco-grid">'
+      + '<div class="rco-field wide"><span>🧾 Estimation / Quotation WhatsApp PDF Format</span><div style="display:flex;gap:6px;align-items:center"><select name="waPdfFormatEstimate" style="flex:1;min-width:0">' + estFmtOptsHtml + '</select><button type="button" onclick="rgaPreviewWhatsappPdfFormat(\'estimate\')" title="Preview Estimation PDF Format" style="flex:0 0 auto;min-height:36px;padding:4px 10px;font-size:11.8px;font-weight:750;white-space:nowrap">👁 Preview PDF</button></div></div>'
+      + '<div class="rco-field wide"><span>📄 Sales Bill / Invoice WhatsApp PDF Format</span><div style="display:flex;gap:6px;align-items:center"><select name="waPdfFormatSale" style="flex:1;min-width:0">' + saleFmtOptsHtml + '</select><button type="button" onclick="rgaPreviewWhatsappPdfFormat(\'bill\')" title="Preview Sales Bill PDF Format" style="flex:0 0 auto;min-height:36px;padding:4px 10px;font-size:11.8px;font-weight:750;white-space:nowrap">👁 Preview Bill</button></div></div>'
+      + (estSizeOptsHtml ? '<label class="rco-field wide"><span>📐 80mm Quotation Typography &amp; Column Style (Synced across Modal View, Print &amp; WhatsApp PDF)</span><select name="waEstSizePreset">' + estSizeOptsHtml + '</select></label>' : '')
+      + '</div>'
+      + '</div>'
       + '<div class="rco-section-card">'
-      + '<h3>2 · Lightning Dispatch Speed &amp; Optional Official API</h3>'
+      + '<h3>3 · Lightning Dispatch Speed &amp; Optional Official API</h3>'
       + '<div class="rco-grid">'
       + '<label class="rco-field"><span>Desktop WhatsApp Launch Target</span><select name="waLaunchMode">'
       + '<option value="web" ' + (modeInfo.launchMode !== 'app' ? 'selected' : '') + '>🌐 WhatsApp Web (Reuse Warm Single Tab — Fast)</option>'

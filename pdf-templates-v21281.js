@@ -24,6 +24,8 @@ const PDF_ESTIMATE_LAYOUTS = {
   'thermal-estimate-80': { name: '80mm Thermal Quotation (Option A · Locked)', description: 'Locked Option A monospace 80mm slip — 1:1 synced across Modal View, Format Designer, USB, Bluetooth, LAN & Print Helper', size: '80mm auto', kind: 'estimate' },
   'thermal-estimate-58': { name: '58mm Thermal Quotation (Option A)', description: 'Compact 2-inch continuous roll Option A estimate slip for 58mm portable printers', size: '58mm auto', kind: 'estimate' }
 };
+window.GL_PDF_LAYOUTS = PDF_LAYOUTS;
+window.GL_PDF_ESTIMATE_LAYOUTS = PDF_ESTIMATE_LAYOUTS;
 
 const PDF_GRID_FIELDS=[['product','Product'],['purity','Purity'],['huid','HUID'],['pieces','Pieces'],['gross','Gross'],['less','Less'],['net','Net'],['wastage','Wastage'],['rate','Rate'],['making','Making'],['hallmark','Hallmark'],['stone','Stone weight'],['stoneCharge','Stone charge'],['itemTotal','Item total']];
 const PDF_GRID_KEYS=PDF_GRID_FIELDS.map(([key])=>key);
@@ -907,7 +909,7 @@ window.glGetEst80SizePreset = function (cfgOrId) {
 window.glBuildEst80PresetCss = function (cfgOrId, is58 = false, scopePrefix = '') {
   const sp = window.glGetEst80SizePreset(cfgOrId);
   const s = scopePrefix ? (scopePrefix.trim() + ' ') : '';
-  const isPrev = /glBillDesignerPreview|rcQuickSlipModal/.test(scopePrefix);
+  const isPrev = /glBillDesignerPreview|rcQuickSlipModal|glFitWrap|pdf-shared-paper/.test(scopePrefix);
   const bodyPx = is58 ? (sp.body * 0.72).toFixed(1) : (isPrev ? sp.prevBody.toFixed(1) : sp.body.toFixed(1));
   const ratePx = is58 ? (sp.rate * 0.72).toFixed(1) : (isPrev ? sp.prevRate.toFixed(1) : sp.rate.toFixed(1));
   const gridPx = is58 ? (sp.grid * 0.68).toFixed(1) : (isPrev ? sp.prevGrid.toFixed(1) : sp.grid.toFixed(1));
@@ -978,6 +980,8 @@ function glApplyCustomBillFormatCss() {
     if (!st) {
       st = document.createElement('style');
       st.id = 'glCustomPrintFormatCss';
+    }
+    if (document.head && document.head.lastElementChild !== st) {
       document.head.appendChild(st);
     }
     const is58 = cfg?.estimateTemplate === 'thermal-estimate-58';
@@ -7196,10 +7200,11 @@ function pdfDocument(model,c,forcedTemplate=null){
   const isOrder = model.kind==='order';
   const isEstimate = model.kind==='estimate' || String(model.title||'').includes('ESTIMATION') || String(model.title||'').includes('QUOTATION');
   const rawTpl = forcedTemplate || (isEstimate ? (c.estimateTemplate || 'thermal-estimate-80') : (c.template || 'classic'));
-  const template = isEstimate ? (String(rawTpl).includes('58') ? 'thermal-estimate-58' : 'thermal-estimate-80') : rawTpl;
+  const isFullLayoutEst = isEstimate && forcedTemplate && Object.prototype.hasOwnProperty.call(PDF_LAYOUTS, forcedTemplate) && !String(forcedTemplate).startsWith('thermal');
+  const template = isEstimate ? (isFullLayoutEst ? forcedTemplate : (String(rawTpl).includes('58') ? 'thermal-estimate-58' : 'thermal-estimate-80')) : rawTpl;
   const isThermal = template.startsWith('thermal');
 
-  if(isEstimate)return '<article class="gl-pdf gl-pdf-thermal pdf-thermal-estimate-'+(template.includes('58')?'58':'80')+'">'+sample+pdfThermalMarkup(model,c,template.includes('58')?'58mm':'80mm')+'</article>';
+  if(isEstimate && !isFullLayoutEst)return '<article class="gl-pdf gl-pdf-thermal pdf-thermal-estimate-'+(template.includes('58')?'58':'80')+'">'+sample+pdfThermalMarkup(model,c,template.includes('58')?'58mm':'80mm')+'</article>';
 
   if(isThermal){
     return '<article class="gl-pdf gl-pdf-thermal pdf-'+template+'">'
@@ -7479,12 +7484,38 @@ async function pdfTriggerPrint(model,mode,forcedTemplate=null,allowMissingGst=fa
   }
 }
 
+function pdfBuildFrameFormatCss(config, template, isEstimate = false, scopePrefix = '#glFitWrap'){
+  const cfg = config || {};
+  const bd = cfg.billDesign || {};
+  const isFullLayoutEst = isEstimate && template && Object.prototype.hasOwnProperty.call(PDF_LAYOUTS, template) && !String(template).startsWith('thermal');
+  const isThermal = String(template || '').startsWith('thermal') || (isEstimate && !isFullLayoutEst);
+  if (isThermal) {
+    const is58 = String(template || '').includes('58');
+    const estPresetId = cfg.estSizePreset || bd.estSizePreset || 'plus2';
+    const sp = window.glGetEst80SizePreset ? window.glGetEst80SizePreset(estPresetId) : { isModalView: false };
+    const dk = Math.max(1, Math.min(15, Math.round(Number(bd.printDarkness ?? 10) || 10)));
+    const stroke = sp.isModalView ? '0.16px' : (dk <= 6 ? '0.10px' : (dk <= 10 ? (0.15 + (dk - 6) * 0.025).toFixed(2) + 'px' : (0.25 + (dk - 10) * 0.065).toFixed(2) + 'px'));
+    const wt = sp.isModalView ? '400' : (dk >= 13 ? '700' : '600');
+    const s = scopePrefix ? (scopePrefix.trim() + ' ') : '';
+    return s + '.gl-pdf-thermal,' + s + '.gl-pdf-thermal *,' + s + '.pdf-thermal-estimate-80,' + s + '.pdf-thermal-estimate-80 *,' + s + '.pdf-thermal-estimate-58,' + s + '.pdf-thermal-estimate-58 *{font-family:Consolas,"Lucida Console",ui-monospace,SFMono-Regular,Menlo,monospace!important;font-variant-numeric:tabular-nums!important;font-weight:' + wt + '!important;color:#000!important;-webkit-text-fill-color:#000!important;-webkit-text-stroke:' + stroke + ' #000!important;text-shadow:none!important}'
+      + s + '.gl-pdf-thermal,' + s + '.pdf-thermal-estimate-80,' + s + '.pdf-thermal-estimate-58{padding:10px 11px!important;border:0!important;box-shadow:none!important;background:#ffffff!important}'
+      + s + '.thermal-row,' + s + '.thermal-item-main{gap:4px!important;align-items:baseline!important}'
+      + s + '.thermal-row .thermal-right,' + s + '.thermal-item-main .thermal-right,' + s + '.thermal-item-amt-bottom .thermal-right{white-space:nowrap!important;flex-shrink:0!important}'
+      + s + '.thermal-divider.is-single{border-top:1.3px dashed #000!important;height:0!important;margin:4px 0!important}'
+      + s + '.thermal-divider.is-double{border-top:3.2px double #000!important;height:0!important;margin:5px 0!important}'
+      + s + '.thermal-items-head{border-bottom:1.3px solid #000!important}'
+      + (window.glBuildEst80PresetCss ? window.glBuildEst80PresetCss(estPresetId, is58, scopePrefix) : '');
+  }
+  return (bd && typeof bd === 'object' && typeof glBuildBillFormatCssString === 'function') ? glBuildBillFormatCssString(bd, false) : '';
+}
+
 function pdfPaperPx(template, isEstimate = false){
-  if(isEstimate || template==='thermal-estimate-80' || template==='thermal-estimate-grid-80'){
-    return String(template||'').includes('58') ? 220 : 348;
+  const isFullLayoutEst = isEstimate && template && Object.prototype.hasOwnProperty.call(PDF_LAYOUTS, template) && !String(template).startsWith('thermal');
+  if((isEstimate && !isFullLayoutEst) || template==='thermal-estimate-80' || template==='thermal-estimate-grid-80'){
+    return String(template||'').includes('58') ? 264 : 356;
   }
   if(template==='thermal-80')return 270;
-  if(template==='thermal-58'||template==='thermal-estimate-58')return 210;
+  if(template==='thermal-58'||template==='thermal-estimate-58')return 264;
   if(template==='detailed'||template==='south-a4-ledger'||template==='compact-estimate-a5l'||template==='compact-a5-l'||template==='south-a5-wide')return (template.startsWith('compact')||template==='south-a5-wide')?794:1060;
   if(template==='compact-a5-p'||template==='compact-estimate-a5'||template==='south-a5-royal'||template==='south-a5-express'||template==='south-a5-minimal')return 559;
   return 794;
@@ -7493,13 +7524,14 @@ function pdfPaperPx(template, isEstimate = false){
 function pdfPreviewSrcdoc(model,config,layoutId){
   const isEst = model?.kind==='estimate' || String(model?.title||'').includes('ESTIMATION') || String(model?.title||'').includes('QUOTATION');
   const pw=pdfPaperPx(layoutId, isEst);
+  const frameFmtCss=pdfBuildFrameFormatCss(config,layoutId,isEst,'#glFitWrap');
   return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
     +'<style>html,body{margin:0;padding:0;background:#e8ecea;overflow-x:hidden}body{padding:10px;box-sizing:border-box}'
     +'#glFitOuter{margin:0 auto;overflow:hidden}'
     +'#glFitWrap{width:'+pw+'px;max-width:none;transform-origin:top left}'
     +'#glFitWrap>.gl-pdf{width:100%!important;max-width:100%!important;margin:0!important;box-sizing:border-box}'
     +'@media print{html,body{background:#fff!important;padding:0!important;margin:0!important;overflow:visible!important}#glFitOuter,#glFitWrap{width:100%!important;transform:none!important;margin:0!important;padding:0!important}}'
-    +PDF_DOCUMENT_CSS+'</style></head><body><div id="glFitOuter"><div id="glFitWrap">'+pdfDocument(model,config,layoutId)+'</div></div>'
+    +PDF_DOCUMENT_CSS+frameFmtCss+'</style></head><body><div id="glFitOuter"><div id="glFitWrap">'+pdfDocument(model,config,layoutId)+'</div></div>'
     +'<script>function fit(){var o=document.getElementById("glFitOuter"),w=document.getElementById("glFitWrap");if(!o||!w)return;w.style.transform="";var avail=Math.max(220,document.documentElement.clientWidth-20);var s=Math.min(1,avail/'+pw+');o.style.width=Math.floor('+pw+'*s)+"px";o.style.height=Math.ceil(w.scrollHeight*s)+"px";w.style.transform=s<1?"scale("+s+")":"";}window.addEventListener("load",function(){fit();setTimeout(fit,80);});window.addEventListener("resize",fit);fit();<\/script>'
     +'</body></html>';
 }
@@ -7709,7 +7741,8 @@ window.previewPdfTemplate=async function(template=null,kind='bill'){
     +'</section>';
 
   document.body.append(modal);
-  modal.querySelector('iframe').srcdoc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:18px;background:#f0f2f1;display:flex;justify-content:center;align-items:flex-start}'+PDF_DOCUMENT_CSS+'body .gl-pdf.pdf-thermal-estimate-80{width:372px!important;max-width:100%!important;padding:12px!important;border-radius:10px!important;box-shadow:0 6px 20px rgba(0,0,0,.12)!important}body .gl-pdf.pdf-thermal-estimate-58{width:268px!important;max-width:100%!important;padding:10px!important;border-radius:10px!important;box-shadow:0 6px 20px rgba(0,0,0,.12)!important}</style></head><body>'+pdfDocument(model,c,chosen)+'</body></html>';
+  const sampleFmtCss = pdfBuildFrameFormatCss(c, chosen, isEstimate, 'body');
+  modal.querySelector('iframe').srcdoc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:18px;background:#f0f2f1;display:flex;justify-content:center;align-items:flex-start}'+PDF_DOCUMENT_CSS+sampleFmtCss+'body .gl-pdf.pdf-thermal-estimate-80{width:356px!important;max-width:100%!important;padding:10px 11px!important;border-radius:10px!important;box-shadow:0 6px 20px rgba(0,0,0,.12)!important}body .gl-pdf.pdf-thermal-estimate-58{width:264px!important;max-width:100%!important;padding:10px!important;border-radius:10px!important;box-shadow:0 6px 20px rgba(0,0,0,.12)!important}</style></head><body>'+pdfDocument(model,c,chosen)+'</body></html>';
 };
 
 const PDF_DOCUMENT_CSS=`
@@ -8012,7 +8045,7 @@ function pdfSharePayloadDecode(value){
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 function pdfSharedEstimatePayload(model,mode,template,config){
-  const safeConfig={shopName:config.shopName,address:config.address,phone:config.phone,gstNumber:config.gstNumber,headerText:config.headerText,footerText:config.footerText,alignment:config.alignment,estimateBottomMargin:config.estimateBottomMargin,estimateGridFields:config.estimateGridFields,exchangePrintFields:config.exchangePrintFields,showExchange:config.showExchange,showTerms:config.showTerms,showExpiry:config.showExpiry};
+  const safeConfig={shopName:config.shopName,address:config.address,phone:config.phone,gstNumber:config.gstNumber,headerText:config.headerText,footerText:config.footerText,alignment:config.alignment,estimateBottomMargin:config.estimateBottomMargin,estimateGridFields:config.estimateGridFields,exchangePrintFields:config.exchangePrintFields,showExchange:config.showExchange,showTerms:config.showTerms,showExpiry:config.showExpiry,estSizePreset:config.estSizePreset||config.billDesign?.estSizePreset||'plus2',showGrossLess:config.showGrossLess,showNetWeight:config.showNetWeight,showWastage:config.showWastage,showWastageAmount:config.showWastageAmount,showMaking:config.showMaking,showRate:config.showRate,showHuid:config.showHuid,showStones:config.showStones,showOtherCharges:config.showOtherCharges,showVa:config.showVa,showModel:config.showModel,showEstCustomerName:config.showEstCustomerName,showEstCustomerPhone:config.showEstCustomerPhone,billDesign:config.billDesign?{estSizePreset:config.billDesign.estSizePreset,printDarkness:config.billDesign.printDarkness,fontFamily:config.billDesign.fontFamily,fontScale:config.billDesign.fontScale,totalScale:config.billDesign.totalScale,accentColor:config.billDesign.accentColor,tableStyle:config.billDesign.tableStyle}:null};
   return {v:2,m:model,mode,template,c:safeConfig};
 }
 async function pdfCreateSecureEstimateLink(model,mode,template,config){
@@ -8051,7 +8084,7 @@ function pdfEnsureWarmCaptureFrame(){
       _glWarmPdfReady=null;
       resolve(frame);
     },{once:true});
-    frame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:#ffffff;overflow:hidden}#glFitWrap{transform-origin:top left;background:#ffffff}#glFitWrap>.gl-pdf{width:100%!important;max-width:100%!important;margin:0!important;box-sizing:border-box}'+PDF_DOCUMENT_CSS+'</style></head><body><div id="glFitWrap"></div></body></html>';
+    frame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:#ffffff;overflow:hidden}#glFitWrap{transform-origin:top left;background:#ffffff}#glFitWrap>.gl-pdf{width:100%!important;max-width:100%!important;margin:0!important;box-sizing:border-box}'+PDF_DOCUMENT_CSS+'</style><style id="glWarmDynamicFormatCss"></style></head><body><div id="glFitWrap"></div></body></html>';
     (document.body||document.documentElement).appendChild(frame);
   });
   return _glWarmPdfReady;
@@ -8066,6 +8099,13 @@ async function pdfCapturePreview(model,config,template){
     const doc=frame.contentDocument;
     const wrap=doc?.getElementById('glFitWrap');
     if(!wrap)throw new Error('Quotation layout could not be loaded.');
+    let dynStyle=doc.getElementById('glWarmDynamicFormatCss');
+    if(!dynStyle){
+      dynStyle=doc.createElement('style');
+      dynStyle.id='glWarmDynamicFormatCss';
+      doc.head.appendChild(dynStyle);
+    }
+    dynStyle.textContent=pdfBuildFrameFormatCss(config,template,isEst,'#glFitWrap');
     wrap.style.width=width+'px';
     wrap.innerHTML=pdfDocument(model,config,template);
     const imgs=[...wrap.querySelectorAll('img')].filter(im=>!im.complete);
@@ -8199,12 +8239,20 @@ const _glFastPdfCache=new Map();
 function pdfResolveTemplate(model,mode,forcedTemplate){
   const isEstimate=model?.kind==='estimate'||String(model?.title||'').includes('ESTIMATION')||String(model?.title||'').includes('QUOTATION');
   const c=pdfConfig(mode);
-  let tpl=forcedTemplate||(isEstimate?(c.estimateTemplate||'thermal-estimate-80'):(c.template||'classic'));
-  if(isEstimate)tpl=String(tpl).includes('58')?'thermal-estimate-58':'thermal-estimate-80';
+  const appCfg=typeof window.rgaGetAppConfig==='function'?(window.rgaGetAppConfig()||{}):{};
+  const waOverride=(!forcedTemplate||forcedTemplate==='use-default')?(isEstimate?appCfg.waPdfFormatEstimate:appCfg.waPdfFormatSale):'';
+  const effForced=(forcedTemplate&&forcedTemplate!=='use-default')?forcedTemplate:((waOverride&&waOverride!=='use-default')?waOverride:'');
+  let tpl=effForced||(isEstimate?(c.estimateTemplate||'thermal-estimate-80'):(c.template||'classic'));
+  if(isEstimate){
+    const isFullLayout=effForced&&Object.prototype.hasOwnProperty.call(PDF_LAYOUTS,effForced)&&!String(effForced).startsWith('thermal');
+    if(!isFullLayout)tpl=String(tpl).includes('58')?'thermal-estimate-58':'thermal-estimate-80';
+  }
   return {c,tpl,isEstimate};
 }
-function pdfCacheSignature(model,mode,tpl){
-  return JSON.stringify([mode,tpl,model?.reference||'',model?.date||'',model?.entityName||'',model?.totals||[],(model?.invoiceItems||[]).map(x=>[x?.product,x?.netWeight,x?.subtotal])]);
+window.glResolveWhatsappPdfTemplate=pdfResolveTemplate;
+function pdfCacheSignature(model,mode,tpl,c){
+  const cfg=c||pdfConfig(mode);
+  return JSON.stringify([mode,tpl,cfg?.estSizePreset||cfg?.billDesign?.estSizePreset||'plus2',cfg?.updatedAt||'',cfg?.billDesign?.printDarkness||10,model?.reference||'',model?.date||'',model?.entityName||'',model?.totals||[],(model?.invoiceItems||[]).map(x=>[x?.product,x?.netWeight,x?.subtotal])]);
 }
 async function pdfUploadSharedBlobFast(blob,pdfName){
   if(!client||!session||!goldleafContext?.shop_id||session.access_token==='demo')return '';
@@ -8228,7 +8276,7 @@ window.glPrewarmPdfShare=function(model,mode='retail',forcedTemplate=null,filena
   if(!model)return null;
   pdfLoadProfile();
   const {c,tpl}=pdfResolveTemplate(model,mode,forcedTemplate);
-  const sig=pdfCacheSignature(model,mode,tpl);
+  const sig=pdfCacheSignature(model,mode,tpl,c);
   const cleanName=String(filename||'Estimate.pdf').replace(/[^A-Za-z0-9._-]+/g,'-').replace(/^-+|-+$/g,'')||'Estimate.pdf';
   const pdfName=cleanName.toLowerCase().endsWith('.pdf')?cleanName:(cleanName+'.pdf');
   let entry=_glFastPdfCache.get(sig);
@@ -8377,8 +8425,12 @@ async function pdfRenderSharedEstimate(){
     const {data:payload,error}=await client.rpc('get_goldleaf_shared_estimate',{p_token:match[1]});
     if(error||!payload||payload.v!==2||!payload.m)throw new Error('Invalid or expired shared estimate');
     const c=Object.assign(pdfConfig(payload.mode==='wholesale'?'wholesale':'retail'),payload.c||{});
-    const sharedTpl=String(payload.template||'').includes('58')?'thermal-estimate-58':'thermal-estimate-80';
-    document.body.innerHTML='<main class="pdf-shared-wrap"><div class="pdf-shared-actions"><b>'+esc(c.shopName||'Goldleaf Estimate')+'</b></div><section class="pdf-shared-paper">'+pdfDocument(payload.m,c,sharedTpl)+'</section></main>';
+    const rawSharedTpl=String(payload.template||'');
+    const isFullShared=rawSharedTpl&&Object.prototype.hasOwnProperty.call(PDF_LAYOUTS,rawSharedTpl)&&!rawSharedTpl.startsWith('thermal');
+    const sharedTpl=isFullShared?rawSharedTpl:(rawSharedTpl.includes('58')?'thermal-estimate-58':'thermal-estimate-80');
+    const sharedCss=pdfBuildFrameFormatCss(c,sharedTpl,true,'.pdf-shared-paper');
+    const paperMaxW=isFullShared?(sharedTpl.includes('a5')?'580px':'820px'):'364px';
+    document.body.innerHTML='<style id="glSharedEstFmtCss">'+sharedCss+'</style><main class="pdf-shared-wrap"><div class="pdf-shared-actions" style="max-width:'+paperMaxW+'"><b>'+esc(c.shopName||'Goldleaf Estimate')+'</b></div><section class="pdf-shared-paper" style="width:min('+paperMaxW+',100%)">'+pdfDocument(payload.m,c,sharedTpl)+'</section></main>';
     return true;
   }catch(error){
     document.body.innerHTML='<main class="pdf-shared-error"><h2>Estimate link is not valid</h2><p>Please ask the jewellery shop to send a new link.</p></main>';

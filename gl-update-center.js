@@ -1,9 +1,9 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.13';
-  const CURRENT_BUILD = 'goldleaf-shell-v2665';
+  const CURRENT_VERSION = '2.39.14';
+  const CURRENT_BUILD = 'goldleaf-shell-v2666';
   const CURRENT_DATE = '08 Dec 2026';
-  const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.11-apk10';
+  const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.14-apk11';
 
   function getInstalledApkCode() {
     try {
@@ -31,7 +31,7 @@
     const url = baseUrl.includes('?') ? baseUrl : (baseUrl + '?v=' + encodeURIComponent(updateState.remoteRelease?.apkVersion || CURRENT_VERSION));
     const isAndroidWebView = /GoldleafAPK\/|; wv\)/i.test(navigator.userAgent || '');
     if (typeof window.say === 'function') {
-      window.say('Opening download for Goldleaf Secure Android App v8… Tap the downloaded APK to update in-place.');
+      window.say('Opening download for Goldleaf Secure Android App v11… Tap the downloaded APK to update in-place.');
     }
     if (isAndroidWebView) {
       window.location.href = url;

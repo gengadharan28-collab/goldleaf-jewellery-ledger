@@ -409,9 +409,20 @@
     if (!screenProtectionEnabled) return;
     const k = String(e.key || '').toLowerCase();
     const ctrl = e.ctrlKey || e.metaKey;
+    const osMeta = !!(e.metaKey || (typeof e.getModifierState === 'function' && (e.getModifierState('Meta') || e.getModifierState('OS'))));
     if (k === 'printscreen' || e.keyCode === 44) {
       e.preventDefault();
-      flashShield('Screenshots are restricted on Goldleaf ERP.', 'Screenshot Attempt (PrintScreen)', 'HIGH');
+      flashShield('Screenshots & screen capture are restricted on Goldleaf ERP.', 'Screenshot Attempt (PrintScreen)', 'HIGH');
+      return;
+    }
+    if (osMeta && e.altKey && k === 'r') {
+      e.preventDefault();
+      flashShield('OS screen recording shortcut (Win+Alt+R) is blocked by Goldleaf Screen Protection.', 'OS Screen Recording Shortcut (Win+Alt+R)', 'CRITICAL');
+      return;
+    }
+    if (osMeta && !e.ctrlKey && !e.altKey && !e.shiftKey && k === 'g') {
+      e.preventDefault();
+      flashShield('Game Bar screen recorder (Win+G) is blocked by Goldleaf Screen Protection.', 'OS Screen Recorder Bar (Win+G)', 'CRITICAL');
       return;
     }
     if (k === 'f12') {
@@ -419,9 +430,9 @@
       flashShield('Developer inspection is restricted on Goldleaf ERP.', 'DevTools Attempt (F12)', 'CRITICAL');
       return;
     }
-    if (e.metaKey && e.shiftKey && ['s', '3', '4', '5'].includes(k)) {
+    if (osMeta && e.shiftKey && ['s', 'r', '3', '4', '5', '6'].includes(k)) {
       e.preventDefault();
-      flashShield('OS screen capture is disabled — locking Goldleaf with PIN.', 'OS Screen Capture Shortcut', 'CRITICAL');
+      flashShield('OS screen recording / capture shortcut is disabled — locking Goldleaf with PIN.', 'OS Screen Capture / Recording Shortcut', 'CRITICAL');
       return;
     }
     if (ctrl && e.shiftKey && ['i', 'j', 'c', 's', 'k'].includes(k)) {
@@ -457,7 +468,7 @@
       devToolsWarned = false;
       return;
     }
-    if (isSuperAdminUser() || document.hidden) return;
+    if (document.hidden || isExemptAutomationTestEnv()) return;
     const widthGap = Math.abs((window.outerWidth || 0) - (window.innerWidth || 0));
     const heightGap = Math.abs((window.outerHeight || 0) - (window.innerHeight || 0));
     const isDesktop = (window.screen?.width || 0) >= 900;
@@ -501,9 +512,10 @@
     const act = document.activeElement;
     const actTag = String(act?.tagName || '');
     const actType = String(act?.type || '').toLowerCase();
-    // Avoid benign black-curtain flashes inside native APK WebView (FLAG_SECURE handles OS capture natively)
-    // or when native <select> / date-time pickers open while the document itself remains visible.
-    if (!document.hidden && (isApk || actTag === 'SELECT' || ['date', 'datetime-local', 'time', 'month', 'color', 'file'].includes(actType))) {
+    if (!document.hidden && isNativeApkWebView()) {
+      return;
+    }
+    if (!document.hidden && window._glNativePickerUntil && Date.now() < window._glNativePickerUntil) {
       return;
     }
     showCurtainNow();
@@ -514,19 +526,172 @@
   window.addEventListener('pagehide', showCurtainNow);
   document.addEventListener('freeze', showCurtainNow);
 
+  function markNativePickerGesture(ev) {
+    const t = ev?.target;
+    if (!t || !t.tagName) return;
+    const tag = String(t.tagName).toUpperCase();
+    const tp = String(t.type || '').toLowerCase();
+    if (tag === 'SELECT' || (tag === 'INPUT' && ['date', 'datetime-local', 'time', 'month', 'color', 'file'].includes(tp))) {
+      window._glNativePickerUntil = Date.now() + 950;
+    }
+  }
+  document.addEventListener('pointerdown', markNativePickerGesture, true);
+  document.addEventListener('mousedown', markNativePickerGesture, true);
+  setInterval(function () {
+    if (!screenProtectionEnabled || isPrinting || document.body?.classList.contains('printing-customer-bill')) return;
+    if (window._glBioPromptBusy || document.getElementById('glPinLockOverlay')) return;
+    if (isNativeApkWebView() || (window._glNativePickerUntil && Date.now() < window._glNativePickerUntil)) return;
+    if (document.hidden) { showCurtainNow(); return; }
+    if (window.__glEnforceFocusWatchdog === true || !isExemptAutomationTestEnv()) {
+      if (typeof document.hasFocus === 'function' && !document.hasFocus()) showCurtainNow();
+      else hideCurtainNow();
+    }
+  }, 140);
   // 10. Block browser getDisplayMedia tab-recording API when Screen Protection is ON (Web App / PWA)
+  function isNativeApkWebView() {
+    const ua = String(navigator.userAgent || '');
+    return /GoldleafAPK\//i.test(ua) || (/Android/i.test(ua) && /; wv\)/i.test(ua));
+  }
+  function isDisplayCaptureConstraint(c) {
+    if (!c || typeof c !== 'object') return false;
+    const checkTrack = tr => {
+      if (!tr || typeof tr !== 'object') return false;
+      const src = String(tr.chromeMediaSource || tr.mozMediaSource || tr.mediaSource || tr.mandatory?.chromeMediaSource || tr.mandatory?.mediaSource || '').toLowerCase();
+      if (['screen', 'window', 'tab', 'desktop', 'monitor', 'browser', 'application', 'system'].includes(src)) return true;
+      if (tr.displaySurface || tr.logicalSurface || tr.preferCurrentTab || tr.selfBrowserSurface || tr.systemAudio) return true;
+      return false;
+    };
+    return checkTrack(c.video) || checkTrack(c.audio);
+  }
   try {
-    if (navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function') {
-      const origGdm = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
-      navigator.mediaDevices.getDisplayMedia = function () {
+    if (navigator.mediaDevices) {
+      if (typeof navigator.mediaDevices.getDisplayMedia === 'function') {
+        const origGdm = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
+        navigator.mediaDevices.getDisplayMedia = function () {
+          if (screenProtectionEnabled) {
+            flashShield('Browser screen recording / capture is blocked by Goldleaf Screen Protection.', 'Web Screen Recording Blocked (getDisplayMedia)', 'CRITICAL');
+            return Promise.reject(new DOMException('Screen capture is disabled by Goldleaf ERP security policy.', 'NotAllowedError'));
+          }
+          return origGdm.apply(this, arguments);
+        };
+      }
+      if (typeof navigator.mediaDevices.getUserMedia === 'function') {
+        const origGum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        navigator.mediaDevices.getUserMedia = function (constraints) {
+          if (screenProtectionEnabled && isDisplayCaptureConstraint(constraints)) {
+            flashShield('Desktop / tab screen recording extension blocked by Goldleaf Screen Protection.', 'Extension Screen Recording Blocked (getUserMedia)', 'CRITICAL');
+            return Promise.reject(new DOMException('Desktop/tab capture is disabled by Goldleaf ERP security policy.', 'NotAllowedError'));
+          }
+          return origGum.apply(this, arguments);
+        };
+      }
+    }
+    if (typeof HTMLCanvasElement !== 'undefined' && HTMLCanvasElement.prototype?.captureStream) {
+      const origCanvasCap = HTMLCanvasElement.prototype.captureStream;
+      HTMLCanvasElement.prototype.captureStream = function () {
         if (screenProtectionEnabled) {
-          flashShield('Browser screen recording / capture is blocked by Goldleaf Screen Protection.', 'Web Screen Capture Blocked', 'CRITICAL');
-          return Promise.reject(new DOMException('Screen capture is disabled by Goldleaf ERP security policy.', 'NotAllowedError'));
+          flashShield('Canvas video stream recording is blocked by Goldleaf Screen Protection.', 'Canvas Stream Recording Blocked', 'CRITICAL');
+          throw new DOMException('Canvas stream recording is disabled by Goldleaf ERP.', 'NotAllowedError');
         }
-        return origGdm.apply(this, arguments);
+        return origCanvasCap.apply(this, arguments);
       };
     }
+    if (typeof HTMLMediaElement !== 'undefined' && HTMLMediaElement.prototype?.captureStream) {
+      const origMediaCap = HTMLMediaElement.prototype.captureStream;
+      HTMLMediaElement.prototype.captureStream = function () {
+        if (screenProtectionEnabled) {
+          flashShield('Media stream recording is blocked by Goldleaf Screen Protection.', 'Media Stream Recording Blocked', 'CRITICAL');
+          throw new DOMException('Media stream recording is disabled by Goldleaf ERP.', 'NotAllowedError');
+        }
+        return origMediaCap.apply(this, arguments);
+      };
+    }
+    if (typeof HTMLVideoElement !== 'undefined' && HTMLVideoElement.prototype?.requestPictureInPicture) {
+      const origPip = HTMLVideoElement.prototype.requestPictureInPicture;
+      HTMLVideoElement.prototype.requestPictureInPicture = function () {
+        if (screenProtectionEnabled) {
+          flashShield('Picture-in-Picture window mirroring is blocked by Goldleaf Screen Protection.', 'Picture-in-Picture Blocked', 'CRITICAL');
+          return Promise.reject(new DOMException('Picture-in-Picture is disabled by Goldleaf ERP.', 'NotAllowedError'));
+        }
+        return origPip.apply(this, arguments);
+      };
+    }
+    if (window.documentPictureInPicture && typeof window.documentPictureInPicture.requestWindow === 'function') {
+      const origDocPip = window.documentPictureInPicture.requestWindow.bind(window.documentPictureInPicture);
+      window.documentPictureInPicture.requestWindow = function () {
+        if (screenProtectionEnabled) {
+          flashShield('Document Picture-in-Picture mirroring is blocked.', 'Document PiP Blocked', 'CRITICAL');
+          return Promise.reject(new DOMException('Document PiP is disabled by Goldleaf ERP.', 'NotAllowedError'));
+        }
+        return origDocPip.apply(this, arguments);
+      };
+    }
+    if (typeof window.getScreenDetails === 'function') {
+      const origScreenDetails = window.getScreenDetails.bind(window);
+      window.getScreenDetails = function () {
+        if (screenProtectionEnabled) {
+          flashShield('Multi-display capture enumeration is blocked.', 'ScreenDetails API Blocked', 'CRITICAL');
+          return Promise.reject(new DOMException('Screen enumeration is disabled by Goldleaf ERP.', 'NotAllowedError'));
+        }
+        return origScreenDetails.apply(this, arguments);
+      };
+    }
+    if (typeof window.MediaRecorder === 'function') {
+      const OrigMR = window.MediaRecorder;
+      const WrappedMR = function (stream, options) {
+        if (screenProtectionEnabled && stream && typeof stream.getVideoTracks === 'function') {
+          const vTracks = stream.getVideoTracks();
+          const hasDisplayOrTabVideo = vTracks.some(t => {
+            const lbl = String(t?.label || '').toLowerCase();
+            const ds = String(t?.getSettings?.()?.displaySurface || '').toLowerCase();
+            return !!ds || /screen|window|tab|display|monitor|desktop|capture|canvas|web-contents/i.test(lbl);
+          });
+          if (hasDisplayOrTabVideo) {
+            try { vTracks.forEach(t => t.stop()); } catch (_) {}
+            flashShield('Screen / tab video recording via MediaRecorder is blocked by Goldleaf Screen Protection.', 'MediaRecorder Screen Capture Blocked', 'CRITICAL');
+            throw new DOMException('Video screen recording is disabled by Goldleaf ERP.', 'NotAllowedError');
+          }
+        }
+        return new OrigMR(stream, options);
+      };
+      WrappedMR.prototype = OrigMR.prototype;
+      WrappedMR.isTypeSupported = OrigMR.isTypeSupported?.bind(OrigMR);
+      window.MediaRecorder = WrappedMR;
+    }
   } catch (_) {}
+  const RECORDER_EXT_SELECTOR = 'loom-container,[id^="loom-"],#screencastify-player,[id*="screencastify"],#screenity-ui,[id^="screenity"],[id*="awesome-screenshot"],[class*="nimbus-record"],[id^="vidyard-"],[data-screen-recorder],iframe[src*="loom.com/record"],iframe[src*="screencastify"]';
+  function scanForRecorderExtensions() {
+    if (!screenProtectionEnabled || !document.body) return;
+    try {
+      const found = document.querySelector(RECORDER_EXT_SELECTOR);
+      if (found) {
+        const tagInfo = (found.tagName || '') + (found.id ? '#' + found.id : '');
+        try { found.remove(); } catch (_) {}
+        flashShield('Browser screen-recorder extension (' + tagInfo + ') was detected and blocked.', 'Screen Recorder Extension Blocked', 'CRITICAL');
+      }
+    } catch (_) {}
+  }
+  setInterval(scanForRecorderExtensions, 900);
+  window.addEventListener('DOMContentLoaded', function () {
+    scanForRecorderExtensions();
+    try {
+      if (typeof MutationObserver === 'function' && document.documentElement) {
+        const obs = new MutationObserver(function (mutations) {
+          if (!screenProtectionEnabled) return;
+          for (const m of mutations) {
+            for (const nd of m.addedNodes || []) {
+              if (nd && nd.nodeType === 1 && nd.matches && (nd.matches(RECORDER_EXT_SELECTOR) || nd.querySelector?.(RECORDER_EXT_SELECTOR))) {
+                scanForRecorderExtensions();
+                return;
+              }
+            }
+          }
+        });
+        obs.observe(document.documentElement, { childList: true, subtree: false });
+        if (document.body) obs.observe(document.body, { childList: true, subtree: false });
+      }
+    } catch (_) {}
+  });
 
   // 11. Android Chrome / Chrome Installed Shortcut (PWA) Protection Guard:
   // Android OS forbids Chrome & Chrome Shortcuts from setting FLAG_SECURE.
@@ -543,22 +708,25 @@
         return;
       }
       const isChromeShortcutPwa = !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-      const apkHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33';
-      if (isChromeShortcutPwa && !isSuperAdminUser()) {
+      const isSignedInAndroid = !!(typeof session !== 'undefined' && session?.user);
+      const apkHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.14-apk11';
+      if (isChromeShortcutPwa || isSignedInAndroid) {
         if (document.getElementById('glAndroidPwaShieldGate')) return;
         const gate = document.createElement('div');
         gate.id = 'glAndroidPwaShieldGate';
         gate.style.cssText = 'position:fixed;inset:0;z-index:2147483640;display:grid;place-items:center;padding:20px;background:linear-gradient(160deg,#091f16,#123a29);color:#f8f4ea;text-align:center;font-family:system-ui,-apple-system,sans-serif';
-        gate.innerHTML = '<div style="max-width:380px;width:100%;padding:24px 20px;border-radius:18px;background:rgba(15,43,31,.94);border:1.5px solid #d4af37;box-shadow:0 24px 60px rgba(0,0,0,.55)">'
+        gate.innerHTML = '<div style="max-width:390px;width:100%;padding:24px 20px;border-radius:18px;background:rgba(15,43,31,.96);border:1.5px solid #d4af37;box-shadow:0 24px 60px rgba(0,0,0,.6)">'
           + '<div style="font-size:44px;margin-bottom:8px">🛡️</div>'
-          + '<h2 style="margin:0 0 8px;font-size:18px;color:#fde68a">Screen Protection Active</h2>'
-          + '<p style="margin:0 0 12px;font-size:13.2px;line-height:1.5;color:#e2ece6">Android Chrome Shortcuts (PWA) cannot block OS Screenshots or Screen Recording. To protect showroom data, please install &amp; open the official <b>Goldleaf Secure Android App (APK)</b>.</p>'
-          + '<a href="' + apkHref + '" style="display:block;width:100%;box-sizing:border-box;padding:12px 16px;border-radius:11px;background:#d4af37;color:#0b2419;font-weight:850;font-size:14px;text-decoration:none;margin-bottom:10px">📲 Download Secure Android APK (Latest)</a>'
-          + '<p style="margin:0;font-size:11.5px;color:#9fb8aa">Once installed, Goldleaf Secure APK automatically blocks all Android screenshots, screen recording, Smart View &amp; recent-app previews.</p>'
+          + '<h2 style="margin:0 0 8px;font-size:18px;color:#fde68a">Universal Screen Protection Active</h2>'
+          + '<p style="margin:0 0 12px;font-size:13.2px;line-height:1.5;color:#e2ece6">Android browsers &amp; Chrome shortcuts are restricted by Android OS from blocking system <b>Screen Recording</b> &amp; Screenshots. To open Admin or Showroom securely on Android, use the official <b>Goldleaf Secure Android App (APK v11)</b>.</p>'
+          + '<a href="' + apkHref + '" style="display:block;width:100%;box-sizing:border-box;padding:12px 16px;border-radius:11px;background:#d4af37;color:#0b2419;font-weight:850;font-size:14px;text-decoration:none;margin-bottom:10px">📲 Download &amp; Open Secure Android APK (v11)</a>'
+          + '<p style="margin:0 0 10px;font-size:11.5px;color:#9fb8aa">Goldleaf Secure APK v11 enforces hardware OS-level <code>FLAG_SECURE</code> + VirtualDisplay blackout across Super Admin, Shop Admin &amp; Staff Counter.</p>'
+          + (isSignedInAndroid ? '<button type="button" onclick="document.getElementById(\'glAndroidPwaShieldGate\')?.remove();window.platformSignOut&&platformSignOut()" style="width:100%;min-height:36px;border-radius:9px;background:transparent;border:1px solid rgba(255,255,255,.25);color:#d6e4dc;font-size:12px;font-weight:650;cursor:pointer">↪ Sign Out of Browser</button>' : '')
           + '</div>';
         document.body.appendChild(gate);
         return;
       }
+      document.getElementById('glAndroidPwaShieldGate')?.remove();
       const dismissedAt = Number(localStorage.getItem('gl_android_apk_banner_dismissed') || 0);
       if (dismissedAt && (Date.now() - dismissedAt) < 12 * 3600 * 1000) return;
       if (document.getElementById('glAndroidApkSecBanner')) return;

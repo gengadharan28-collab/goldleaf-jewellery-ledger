@@ -3199,7 +3199,7 @@ window.rcShareQuoteWhatsApp = function(id){
     +'<button type="button" id="rcWaSendPdfBtn" style="min-height:56px;font-weight:750;background:#143d2b;color:#f7eed6;border-color:#c89d3c">📄 PDF<br><small id="rcWaPdfSpeedLbl" style="font-weight:500;opacity:.9">'+(warmEntry?.resolvedBlob?('⚡ Ready · '+warmEntry.kb+' KB'):'⚡ Pre-building…')+'</small></button>'
     +'</div>'
     +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line,#e2e8f0)">'
-    +'<button type="button" onclick="document.getElementById(\'rcWaChoiceModal\')?.remove();window.rgaOpenSetting&&rgaOpenSetting(\'WhatsApp\',\'WhatsApp Integration\')" style="min-height:30px;padding:3px 9px;font-size:11px;font-weight:650">✎ Edit Message Format</button>'
+    +'<button type="button" onclick="document.getElementById(\'rcWaChoiceModal\')?.remove();window.rgaOpenSetting&&rgaOpenSetting(\'WhatsApp\',\'WhatsApp Integration\')" style="min-height:30px;padding:3px 9px;font-size:11px;font-weight:650">✎ PDF &amp; Message Format</button>'
     +'<button type="button" id="rcWaVerifyNumBtn" style="min-height:30px;padding:3px 10px;font-size:11.3px;font-weight:700">🔒 Verify +91 '+esc(norm.local10)+'</button>'
     +'</div></section>';
   backdrop.addEventListener('click',e=>{if(e.target===backdrop)backdrop.remove();});

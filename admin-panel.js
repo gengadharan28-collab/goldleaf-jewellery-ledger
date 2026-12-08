@@ -208,7 +208,7 @@ window.platformRefresh = async function(announce = false) {
 
 function platformTop(title, subtitle, iconKey = 'dashboard') {
   document.body.classList.remove('compact-customer-sale');document.documentElement.classList.remove('compact-customer-sale');
-  return (() => { const signup = new URLSearchParams(location.search).has('signup') || !!window.goldleafShopInvite; const adminEntry = new URLSearchParams(location.search).has('admin'); const eyebrow = signup ? 'GOLDLEAF · SHOP REGISTRATION' : adminEntry ? 'GOLDLEAF · SUPER ADMIN' : 'GOLDLEAF · JEWELLERY ERP'; return `<header class="top"><div class="gl-sa-top-title"><span class="gl-sa-hero-ico">${saIcon(iconKey, 20)}</span><div><div class="eyebrow">${eyebrow}</div><h1 data-gl-ico="1">${title}</h1><div class="muted">${subtitle}</div></div></div><div class="header-actions">${platformQuickSignOut()}<button onclick="toggleTheme()">${appTheme === 'dark' ? saIcon('sun', 14) + '<span>Light</span>' : saIcon('moon', 14) + '<span>Dark</span>'}</button><button class="gl-sa-btn-ico" onclick="platformRefresh(true)">${saIcon('refresh', 14)}<span>Refresh Sync</span></button></div></header>`; })();
+  return (() => { const signup = new URLSearchParams(location.search).has('signup') || !!window.goldleafShopInvite; const adminEntry = new URLSearchParams(location.search).has('admin'); const eyebrow = signup ? 'GOLDLEAF · SHOP REGISTRATION' : adminEntry ? 'GOLDLEAF · SUPER ADMIN' : 'GOLDLEAF · JEWELLERY ERP'; const saProtOff = !!(goldleafContext?.is_super_admin && typeof window.glComputeEffectiveScreenProtection === 'function' && !window.glComputeEffectiveScreenProtection()); const saProtBadge = saProtOff ? `<button type="button" class="gl-sa-btn-ico gl-sa-btn-danger" title="Super Admin Screen Protection is currently OFF — Click to turn ON immediately" onclick="platformSetSuperAdminScreenProtection(true)">${saIcon('shieldAlert', 14)}<span>Screen Shield OFF · Enable</span></button>` : ''; return `<header class="top"><div class="gl-sa-top-title"><span class="gl-sa-hero-ico">${saIcon(iconKey, 20)}</span><div><div class="eyebrow">${eyebrow}</div><h1 data-gl-ico="1">${title}</h1><div class="muted">${subtitle}</div></div></div><div class="header-actions">${saProtBadge}${platformQuickSignOut()}<button onclick="toggleTheme()">${appTheme === 'dark' ? saIcon('sun', 14) + '<span>Light</span>' : saIcon('moon', 14) + '<span>Dark</span>'}</button><button class="gl-sa-btn-ico" onclick="platformRefresh(true)">${saIcon('refresh', 14)}<span>Refresh Sync</span></button></div></header>`; })();
 }
 function platformPlanOptions(current = 'trial') {
   return ['trial','demo','monthly','yearly'].map(plan => `<option value="${plan}" ${plan === current ? 'selected' : ''}>${plan === 'trial' ? 'Free trial · 7 days' : plan === 'demo' ? 'Demo · 7 days' : plan === 'monthly' ? 'Monthly · 1 month' : 'Yearly · 1 year'}</option>`).join('');
@@ -453,6 +453,7 @@ window.platformIngestCloudModulePrefs = function(cloudMap) {
       goldleafContext.branch_limit = prefs.branchLimit;
       goldleafContext.multi_branch_config = prefs.multiBranch;
     }
+    window.glApplyEffectiveScreenProtectionNow?.();
   } catch {}
   return changed;
 };
@@ -1336,14 +1337,44 @@ window.glSaToggleInvitePass = function() {
   inp.type = show ? 'text' : 'password';
   if (btn) btn.textContent = show ? 'Hide' : 'Show';
 };
-async function platformSavePendingInviteMeta(email, mods, branchLimit, multiBranch, meta) {
-  const cleanEmail = String(email || '').trim().toLowerCase();
-  if (!cleanEmail) return;
+function platformIsInvalidShortGmail(email) {
+  const clean = String(email || '').trim().toLowerCase();
+  return /@gmail\.com$/i.test(clean) && clean.split('@')[0].length < 6;
+}
+function platformReadPendingInviteMaps() {
+  let localAll = {};
+  try { localAll = JSON.parse(localStorage.getItem('goldleaf_admin_shop_modules') || '{}'); } catch {}
+  const localPend = (localAll.__pendingInviteModules && typeof localAll.__pendingInviteModules === 'object') ? localAll.__pendingInviteModules : {};
+  const cloudPend = (typeof db === 'object' && db?.sharedRates?._pendingInviteModules && typeof db.sharedRates._pendingInviteModules === 'object') ? db.sharedRates._pendingInviteModules : {};
+  const pendMap = Object.assign({}, cloudPend);
+  for (const [em, lRec] of Object.entries(localPend)) {
+    if (!em || !lRec || typeof lRec !== 'object') continue;
+    const cRec = pendMap[em];
+    if (!cRec || (Date.parse(lRec.updatedAt || '') || 0) >= (Date.parse(cRec.updatedAt || '') || 0)) {
+      pendMap[em] = lRec;
+    }
+  }
+  const localDel = (localAll.__deletedPendingInvites && typeof localAll.__deletedPendingInvites === 'object') ? localAll.__deletedPendingInvites : {};
+  const cloudDel = (typeof db === 'object' && db?.sharedRates?._deletedPendingInvites && typeof db.sharedRates._deletedPendingInvites === 'object') ? db.sharedRates._deletedPendingInvites : {};
+  const delMap = Object.assign({}, cloudDel);
+  for (const [k, ts] of Object.entries(localDel)) {
+    const nTs = Number(ts) || 0;
+    if (nTs > (Number(delMap[k]) || 0)) delMap[k] = nTs;
+  }
+  return { pendMap, delMap };
+}
+async function platformPersistPendingInviteMaps(pendPatch, delPatch, removePendEmails = []) {
   try {
     const all = JSON.parse(localStorage.getItem('goldleaf_admin_shop_modules') || '{}');
-    const pendMap = (all.__pendingInviteModules && typeof all.__pendingInviteModules === 'object') ? all.__pendingInviteModules : {};
-    pendMap[cleanEmail] = Object.assign({}, meta || {}, { branchLimit, modules: mods, multiBranch, updatedAt: new Date().toISOString() });
-    all.__pendingInviteModules = pendMap;
+    const cur = platformReadPendingInviteMaps();
+    const nextPend = Object.assign({}, cur.pendMap, pendPatch || {});
+    for (const rem of removePendEmails || []) {
+      const rk = String(rem || '').trim().toLowerCase();
+      if (rk) delete nextPend[rk];
+    }
+    const nextDel = Object.assign({}, cur.delMap, delPatch || {});
+    all.__pendingInviteModules = nextPend;
+    all.__deletedPendingInvites = nextDel;
     localStorage.setItem('goldleaf_admin_shop_modules', JSON.stringify(all));
     if (!platformIsDemo() && client && goldleafContext?.is_super_admin) {
       let baseShared = Object.assign({}, (typeof db === 'object' && db?.sharedRates) ? db.sharedRates : {});
@@ -1351,13 +1382,77 @@ async function platformSavePendingInviteMeta(email, mods, branchLimit, multiBran
         const latest = await client.rpc('goldleaf_get_shared_rates');
         if (!latest?.error && latest?.data) baseShared = Object.assign({}, baseShared, latest.data);
       } catch {}
-      const cloudPend = (baseShared._pendingInviteModules && typeof baseShared._pendingInviteModules === 'object') ? Object.assign({}, baseShared._pendingInviteModules) : {};
-      cloudPend[cleanEmail] = pendMap[cleanEmail];
-      const nextShared = Object.assign({}, baseShared, { _pendingInviteModules: cloudPend });
+      const cloudPend = Object.assign({}, (baseShared._pendingInviteModules && typeof baseShared._pendingInviteModules === 'object') ? baseShared._pendingInviteModules : {}, nextPend);
+      for (const rem of removePendEmails || []) {
+        const rk = String(rem || '').trim().toLowerCase();
+        if (rk) delete cloudPend[rk];
+      }
+      const cloudDel = Object.assign({}, (baseShared._deletedPendingInvites && typeof baseShared._deletedPendingInvites === 'object') ? baseShared._deletedPendingInvites : {}, nextDel);
+      const nextShared = Object.assign({}, baseShared, { _pendingInviteModules: cloudPend, _deletedPendingInvites: cloudDel });
       await client.rpc('goldleaf_admin_set_shared_rates', { p_rates: nextShared });
       if (typeof db === 'object' && db) db.sharedRates = nextShared;
     }
   } catch {}
+}
+function platformNormalizePendingInvites(rawList) {
+  const list = Array.isArray(rawList) ? rawList : [];
+  const { pendMap, delMap } = platformReadPendingInviteMaps();
+  const seenEmails = new Set();
+  const sorted = [...list].sort((a, b) => (Date.parse(b?.created_at || '') || 0) - (Date.parse(a?.created_at || '') || 0));
+  const out = [];
+  for (const raw of sorted) {
+    if (!raw || typeof raw !== 'object') continue;
+    const em = String(raw.email || '').trim().toLowerCase();
+    if (!em) continue;
+    const rowTok = String(raw.token || '').trim();
+    const createdMs = Date.parse(raw.created_at || '') || 0;
+    if (rowTok && delMap['tok:' + rowTok]) continue;
+    const delEmailTs = Number(delMap['em:' + em]) || 0;
+    if (delEmailTs && (!createdMs || createdMs <= delEmailTs + 1500)) continue;
+    if (seenEmails.has(em)) continue;
+    seenEmails.add(em);
+    const meta = pendMap[em] || {};
+    const mergedTok = rowTok || String(meta.token || '').trim();
+    const invUrl = mergedTok
+      ? (platformLink() + '?shop_invite=' + encodeURIComponent(mergedTok) + '&invite_email=' + encodeURIComponent(em))
+      : '';
+    out.push(Object.assign({}, raw, {
+      email: em,
+      token: mergedTok,
+      invUrl,
+      shop_name: meta.shopName || raw.shop_name || '',
+      gst_number: meta.gst || raw.gst_number || '',
+      phone: meta.phone || raw.phone || '',
+      address: meta.address || raw.address || '',
+      plan: meta.plan || raw.plan || 'trial',
+      retail_enabled: typeof meta.retail === 'boolean' ? meta.retail : !!raw.retail_enabled,
+      wholesale_enabled: typeof meta.wholesale === 'boolean' ? meta.wholesale : !!raw.wholesale_enabled,
+      shared_rates_enabled: meta.sharedRates !== false,
+      jewel_loan_enabled: !!meta.jewelLoan,
+      _pendModules: meta.modules || null,
+      _pendBranchLimit: meta.branchLimit || 1,
+      _pendMultiBranch: meta.multiBranch || null
+    }));
+  }
+  return out;
+}
+function platformInviteModulesSummary(inv) {
+  const mods = inv?._pendModules || {};
+  return [
+    inv?.retail_enabled && 'Retail',
+    inv?.wholesale_enabled && 'Wholesale',
+    inv?.jewel_loan_enabled && 'Jewel Loan',
+    mods.whatsapp === true && 'WhatsApp',
+    mods.format_designer === true && 'Format Designer',
+    mods.theme_studio === true && 'Fonts & Theme',
+    mods.multi_branch === true && 'Multi-Branch'
+  ].filter(Boolean).join(' + ') || 'Awaiting approval';
+}
+async function platformSavePendingInviteMeta(email, mods, branchLimit, multiBranch, meta) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!cleanEmail) return;
+  const rec = Object.assign({}, meta || {}, { branchLimit, modules: mods, multiBranch, updatedAt: new Date().toISOString() });
+  await platformPersistPendingInviteMaps({ [cleanEmail]: rec }, null, []);
 }
 window.glCreateEphemeralAuthClient = function() {
   if (!window.supabase || !db?.cloud?.url || !db?.cloud?.key) return null;
@@ -1412,8 +1507,311 @@ window.platformCheckInviteLink = async function() {
     + `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><a class="button" href="${esc(inv.invUrl)}" target="_blank" rel="noopener" style="min-height:32px;padding:5px 12px;font-size:12px">↗ Open Link in New Tab</a></div>`
     + `</div>`;
 };
+function platformRenderPendingInviteRows() {
+  const list = platformNormalizePendingInvites(platformInvites);
+  platformInvites = list;
+  return list.map((i, idx) => {
+    const badGmail = platformIsInvalidShortGmail(i.email);
+    const emailCell = `<div><code>${esc(i.email)}</code>${badGmail ? `<div style="margin-top:3px;font-size:10.5px;color:#b45309;font-weight:750">⚠️ Gmail needs 6+ chars before @gmail.com — Click Edit</div>` : ''}</div>`;
+    const linkCell = i.invUrl
+      ? `<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:210px">`
+        + `<input readonly aria-label="Invitation URL for ${esc(i.shop_name)}" value="${esc(i.invUrl)}" onclick="this.select()" style="width:155px;min-width:120px;height:28px!important;min-height:28px!important;padding:2px 7px!important;font-size:11px!important;border-radius:6px!important">`
+        + `<button type="button" class="gl-sa-mini-btn gl-sa-btn-ico" onclick="glSaCopyText('${esc(i.invUrl)}', this, 'Invitation link copied.')">${saIcon('copy', 12)}<span>Copy</span></button>`
+        + `<a class="button gl-sa-mini-btn gl-sa-btn-ico" href="${esc(i.invUrl)}" target="_blank" rel="noopener" style="text-decoration:none">${saIcon('external', 12)}<span>Open</span></a>`
+        + `</div>`
+      : `<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">`
+        + `<button type="button" class="gl-sa-mini-btn gl-sa-btn-ico" onclick="platformEnsureInviteTokenAndAct(${idx}, 'copy', this)">${saIcon('link', 12)}<span>Get &amp; Copy Link</span></button>`
+        + `<button type="button" class="gl-sa-mini-btn gl-sa-btn-ico" onclick="platformEnsureInviteTokenAndAct(${idx}, 'open', this)">${saIcon('external', 12)}<span>Open Link</span></button>`
+        + `</div>`;
+    const actionsCell = `<div class="platform-row-actions">`
+      + `<button type="button" class="platform-icon-action gl-sa-act-btn" data-gl-keep-text="1" title="Edit Pending Invitation" aria-label="Edit invitation for ${esc(i.shop_name)}" onclick="platformOpenEditPendingInvite(${idx})">${saIcon('edit', 14)}</button>`
+      + `<button type="button" class="platform-icon-action gl-sa-act-btn danger" data-gl-keep-text="1" title="Delete Pending Invitation" aria-label="Delete invitation for ${esc(i.shop_name)}" onclick="platformDeletePendingInvite(${idx})">${saIcon('trash', 14)}</button>`
+      + `</div>`;
+    return [
+      '<b>' + esc(i.shop_name) + '</b>' + (i.phone ? '<br><small class="muted">' + esc(i.phone) + '</small>' : ''),
+      emailCell,
+      platformInviteModulesSummary(i),
+      esc(i.plan),
+      linkCell,
+      platformDate(i.expires_at),
+      actionsCell
+    ];
+  });
+}
+window.platformEnsureInviteTokenAndAct = async function(idx, action = 'copy', btnEl = null) {
+  const list = platformNormalizePendingInvites(platformInvites);
+  const inv = list[idx];
+  if (!inv) return say('Invitation not found.');
+  if (inv.invUrl) {
+    if (action === 'open') window.open(inv.invUrl, '_blank', 'noopener');
+    else window.glSaCopyText?.(inv.invUrl, btnEl, 'Invitation link copied.');
+    return;
+  }
+  if (platformIsInvalidShortGmail(inv.email)) {
+    say('Owner email "' + inv.email + '" has fewer than 6 letters before @gmail.com. Please update the Owner Email in Edit first.');
+    window.platformOpenEditPendingInvite(idx);
+    return;
+  }
+  if (btnEl) btnEl.disabled = true;
+  try {
+    let tok = '';
+    if (platformIsDemo()) {
+      tok = 'demo-tok-' + Date.now();
+    } else {
+      const upd = await client.rpc('goldleaf_admin_update_onboarding', {
+        p_details: {
+          old_email: inv.email,
+          email: inv.email,
+          shop_name: inv.shop_name,
+          gst_number: inv.gst_number,
+          address: inv.address,
+          phone: inv.phone,
+          plan: inv.plan || 'trial',
+          retail_enabled: !!inv.retail_enabled,
+          wholesale_enabled: !!inv.wholesale_enabled
+        }
+      });
+      if (!upd.error && upd.data?.token) {
+        tok = String(upd.data.token);
+      } else {
+        const oldCreatedMs = Date.parse(inv.created_at || '') || (Date.now() - 2000);
+        const prep = await client.rpc('goldleaf_admin_prepare_shop', {
+          p_details: {
+            shop_name: inv.shop_name,
+            email: inv.email,
+            gst_number: inv.gst_number,
+            address: inv.address,
+            phone: inv.phone,
+            plan: inv.plan || 'trial',
+            retail_enabled: !!inv.retail_enabled,
+            wholesale_enabled: !!inv.wholesale_enabled
+          }
+        });
+        if (prep.error) throw prep.error;
+        tok = String(prep.data || '');
+        await platformPersistPendingInviteMaps(null, { ['em:' + inv.email]: oldCreatedMs }, []);
+      }
+    }
+    const url = platformLink() + '?shop_invite=' + encodeURIComponent(tok) + '&invite_email=' + encodeURIComponent(inv.email);
+    await platformSavePendingInviteMeta(inv.email, inv._pendModules || Object.assign({}, PLATFORM_DEFAULT_MODULES), inv._pendBranchLimit || 1, inv._pendMultiBranch || PLATFORM_DEFAULT_MB_CFG, {
+      token: tok, invUrl: url, shopName: inv.shop_name, gst: inv.gst_number, phone: inv.phone, address: inv.address, plan: inv.plan,
+      retail: !!inv.retail_enabled, wholesale: !!inv.wholesale_enabled, sharedRates: inv.shared_rates_enabled !== false, jewelLoan: !!inv.jewel_loan_enabled
+    });
+    if (!platformIsDemo()) await platformRefresh();
+    else { inv.token = tok; inv.invUrl = url; render(); }
+    if (action === 'open') window.open(url, '_blank', 'noopener');
+    else window.glSaCopyText?.(url, null, 'Invitation link ready & copied!');
+  } catch (err) {
+    say(err?.message || 'Could not generate invitation link.');
+  } finally {
+    if (btnEl) btnEl.disabled = false;
+  }
+};
+window.platformDeletePendingInvite = async function(idx) {
+  const list = platformNormalizePendingInvites(platformInvites);
+  const inv = list[idx];
+  if (!inv) return;
+  if (!(await glModalConfirm(`Delete pending invitation for "${inv.shop_name}" (${inv.email})?`, { title: 'Delete Pending Invitation', confirmText: 'Delete Invitation', danger: true }))) return;
+  try {
+    const delPatch = { ['em:' + inv.email]: Math.max(Date.now(), Date.parse(inv.created_at || '') || 0) };
+    if (inv.token) delPatch['tok:' + inv.token] = Date.now();
+    if (!platformIsDemo() && client) {
+      await client.rpc('goldleaf_admin_delete_onboarding', { p_token: inv.token || null, p_email: inv.email }).catch(() => {});
+    }
+    await platformPersistPendingInviteMaps(null, delPatch, [inv.email]);
+    platformInvites = platformInvites.filter(r => String(r?.email || '').trim().toLowerCase() !== inv.email && (!inv.token || r?.token !== inv.token));
+    platformWriteContextCache();
+    platformLogAudit('Pending Invitation Deleted', inv.shop_name || inv.email, 'Owner email: ' + inv.email);
+    render();
+    say('Pending invitation deleted for ' + (inv.shop_name || inv.email) + '.');
+  } catch (err) {
+    say(err?.message || 'Could not delete pending invitation.');
+  }
+};
+window.platformOpenEditPendingInvite = function(idx) {
+  const list = platformNormalizePendingInvites(platformInvites);
+  const inv = list[idx];
+  if (!inv) return say('Pending invitation not found.');
+  document.getElementById('glEditPendingInviteModal')?.remove();
+  const mods = Object.assign({}, PLATFORM_DEFAULT_MODULES, inv._pendModules || {});
+  const badGmail = platformIsInvalidShortGmail(inv.email);
+  const chk = (name, lbl, on) => `<label class="gl-sa-check-chip"><input type="checkbox" name="${name}" ${on ? 'checked' : ''}><span>${lbl}</span></label>`;
+  const backdrop = document.createElement('div');
+  backdrop.id = 'glEditPendingInviteModal';
+  backdrop.className = 'platform-dialog-backdrop';
+  backdrop.style.zIndex = '16500';
+  backdrop.addEventListener('click', e => { if (e.target === backdrop) backdrop.remove(); });
+  backdrop.innerHTML = `<section class="platform-dialog" role="dialog" aria-modal="true" aria-label="Edit Pending Invitation" style="width:min(700px,100%)">`
+    + `<div class="goldleaf-admin-head" style="margin-bottom:10px"><h2 class="gl-sa-h2">${saIcon('edit', 17)}<span>Edit Pending Invitation · ${esc(inv.shop_name)}</span></h2><button type="button" class="gl-sa-mini-btn" onclick="document.getElementById('glEditPendingInviteModal')?.remove()">✕ Close</button></div>`
+    + (badGmail ? `<div style="margin-bottom:10px;padding:8px 11px;border-radius:9px;background:#fffbeb;border:1px solid #f59e0b;color:#92400e;font-size:12px"><b>⚠️ Why "${esc(inv.email)}" showed Invalid:</b> Gmail requires at least <b>6 characters</b> before <code>@gmail.com</code> (e.g. <code>diamondgate@gmail.com</code>). Update the Owner Email &amp; set Owner Password below to activate instant login!</div>` : '')
+    + `<form onsubmit="platformSaveEditedPendingInvite(event, ${idx})">`
+    + `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:9px">`
+    + platformInput('Shop name *', 'shop_name', 'text', inv.shop_name || '', 'required')
+    + platformInput('Owner email *', 'email', 'email', inv.email || '', 'required placeholder="owner@showroom.com"')
+    + `<div class="field"><label>Owner password (set / reset login)<div style="display:flex;gap:5px;align-items:center"><input id="glSaEditInvPass" name="owner_password" type="text" minlength="8" placeholder="${badGmail ? 'Required to create login (min 8)' : 'Optional: enter to provision/update'}" ${badGmail ? 'required' : ''} style="flex:1"><button type="button" class="gl-sa-mini-btn" onclick="const el=document.getElementById('glSaEditInvPass');if(el)el.value='${platformGenStrongPass()}'">Generate</button></div></label></div>`
+    + platformInput('GST number *', 'gst', 'text', inv.gst_number || '', 'required maxlength="15" pattern="[A-Za-z0-9]{15}"')
+    + platformInput('Phone *', 'phone', 'tel', inv.phone || '', 'required minlength="10"')
+    + `<div class="field"><label>Starting plan<select name="plan">${platformPlanOptions(inv.plan || 'trial')}</select></label></div>`
+    + `<div class="field wide" style="grid-column:1/-1"><label>Shop address *<input name="address" type="text" required value="${esc(inv.address || '')}"></label></div>`
+    + `<div class="field wide" style="grid-column:1/-1"><label style="font-weight:700;font-size:11.5px">Workspaces &amp; Key Modules</label><div class="gl-sa-role-grid">`
+    + chk('retail', 'Retail Workspace', !!inv.retail_enabled)
+    + chk('wholesale', 'Wholesale Workspace', !!inv.wholesale_enabled)
+    + chk('shared_rates', 'Live Shared Rates', inv.shared_rates_enabled !== false)
+    + chk('jewel_loan', 'Jewel Loan & Auction', !!inv.jewel_loan_enabled)
+    + chk('mod_whatsapp', 'WhatsApp Module', mods.whatsapp === true)
+    + chk('mod_format_designer', 'Format Designer', mods.format_designer === true)
+    + chk('mod_theme_studio', 'Fonts & Theme Studio', mods.theme_studio === true)
+    + chk('mod_multi_branch', 'Multi-Branch Access', mods.multi_branch === true)
+    + chk('mod_screen_protection', 'Screen Protection', mods.screen_protection !== false)
+    + chk('mod_app_updates', 'Software Updates', mods.app_updates !== false)
+    + `</div></div>`
+    + `</div>`
+    + `<div class="right" style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px">`
+    + `<button type="button" onclick="document.getElementById('glEditPendingInviteModal')?.remove()">Cancel</button>`
+    + `<button type="submit" class="primary gl-sa-btn-ico">${saIcon('save', 14)}<span>Save Invitation &amp; Update Link</span></button>`
+    + `</div></form></section>`;
+  document.body.appendChild(backdrop);
+};
+window.platformSaveEditedPendingInvite = async function(event, idx) {
+  event.preventDefault();
+  const list = platformNormalizePendingInvites(platformInvites);
+  const oldInv = list[idx];
+  if (!oldInv) return;
+  const f = new FormData(event.target);
+  const email = String(f.get('email') || '').trim().toLowerCase();
+  const password = String(f.get('owner_password') || '');
+  const shopName = String(f.get('shop_name') || '').trim();
+  const gst = String(f.get('gst') || '').trim().toUpperCase();
+  const phone = String(f.get('phone') || '').trim();
+  const address = String(f.get('address') || '').trim();
+  const plan = String(f.get('plan') || 'trial');
+  const retail = f.has('retail');
+  const wholesale = f.has('wholesale');
+  const sharedRates = f.has('shared_rates');
+  const jewelLoan = f.has('jewel_loan');
+  if (platformIsInvalidShortGmail(email)) {
+    return say('Gmail addresses must have at least 6 characters before @gmail.com (for example, diamondgate@gmail.com).');
+  }
+  if (password && password.length < 8) {
+    return say('Owner password must be at least 8 characters.');
+  }
+  const mods = Object.assign({}, PLATFORM_DEFAULT_MODULES, oldInv._pendModules || {}, {
+    whatsapp: f.has('mod_whatsapp'),
+    format_designer: f.has('mod_format_designer'),
+    theme_studio: f.has('mod_theme_studio'),
+    multi_branch: f.has('mod_multi_branch'),
+    screen_protection: f.has('mod_screen_protection'),
+    app_updates: f.has('mod_app_updates')
+  });
+  const branchLimit = mods.multi_branch ? Math.max(2, Number(oldInv._pendBranchLimit) || 2) : 1;
+  const multiBranch = Object.assign({}, PLATFORM_DEFAULT_MB_CFG, oldInv._pendMultiBranch || {}, { branchLimit });
+
+  try {
+    let newTok = oldInv.token || '';
+    let authNote = '';
+    if (platformIsDemo()) {
+      newTok = newTok || ('demo-tok-' + Date.now());
+      platformInvites = platformInvites.filter((_, i) => i !== idx);
+      platformInvites.unshift({
+        token: newTok, email, shop_name: shopName, gst_number: gst, phone, address, plan,
+        retail_enabled: retail, wholesale_enabled: wholesale,
+        created_at: new Date().toISOString(),
+        expires_at: new Date(Date.now() + 7 * 86400000).toISOString()
+      });
+    } else {
+      const oldDelPatch = { ['em:' + oldInv.email]: Math.max(Date.parse(oldInv.created_at || '') || 0, Date.now() - 1000) };
+      if (oldInv.token && email !== oldInv.email) oldDelPatch['tok:' + oldInv.token] = Date.now();
+      const upd = await client.rpc('goldleaf_admin_update_onboarding', {
+        p_details: {
+          token: oldInv.token || null,
+          old_email: oldInv.email,
+          email,
+          shop_name: shopName,
+          gst_number: gst,
+          address,
+          phone,
+          plan,
+          retail_enabled: retail,
+          wholesale_enabled: wholesale
+        }
+      });
+      if (!upd.error && upd.data?.token) {
+        newTok = String(upd.data.token);
+        if (email !== oldInv.email) {
+          await platformPersistPendingInviteMaps(null, oldDelPatch, [oldInv.email]);
+        }
+      } else {
+        await client.rpc('goldleaf_admin_delete_onboarding', { p_token: oldInv.token || null, p_email: oldInv.email }).catch(() => {});
+        await platformPersistPendingInviteMaps(null, oldDelPatch, email !== oldInv.email ? [oldInv.email] : []);
+        if (password) {
+          const rpcCred = await client.rpc('goldleaf_admin_create_shop_owner', {
+            p_details: { shop_name: shopName, email, password, gst_number: gst, address, phone, plan, retail_enabled: retail, wholesale_enabled: wholesale }
+          });
+          if (!rpcCred.error && rpcCred.data?.ok) {
+            newTok = String(rpcCred.data.invite_token || '');
+            authNote = 'Confirmed Owner Login Ready!';
+            if (rpcCred.data.shop_id) {
+              platformSaveModulePrefs(String(rpcCred.data.shop_id), branchLimit, mods, multiBranch);
+              if (jewelLoan) await window.platformSaveLoanEntitlement?.(String(rpcCred.data.shop_id), true);
+              await window.platformSyncModulePrefsToCloud?.();
+            }
+          }
+        }
+        if (!authNote) {
+          const prep = await client.rpc('goldleaf_admin_prepare_shop', {
+            p_details: { shop_name: shopName, email, gst_number: gst, address, phone, plan, retail_enabled: retail, wholesale_enabled: wholesale }
+          });
+          if (prep.error) throw prep.error;
+          newTok = String(prep.data || '');
+        }
+      }
+      if (password && !authNote) {
+        const ephem = window.glCreateEphemeralAuthClient();
+        if (ephem) {
+          const su = await ephem.auth.signUp({
+            email, password,
+            options: { data: { shop_name: shopName, gst_number: gst, address, phone, shop_invite_token: newTok } }
+          });
+          if (su?.data?.session) {
+            authNote = 'Owner login created & active!';
+            await ephem.auth.signOut().catch(() => {});
+          } else if (su?.error) {
+            authNote = su.error.message;
+          }
+        }
+      }
+    }
+
+    const invUrl = newTok ? (platformLink() + '?shop_invite=' + encodeURIComponent(newTok) + '&invite_email=' + encodeURIComponent(email)) : '';
+    await platformSavePendingInviteMeta(email, mods, branchLimit, multiBranch, {
+      token: newTok, invUrl, shopName, gst, phone, address, plan, retail, wholesale, sharedRates, jewelLoan
+    });
+    document.getElementById('glEditPendingInviteModal')?.remove();
+    platformLogAudit('Pending Invitation Updated', shopName, `Email=${email}, Plan=${plan}`);
+    if (!platformIsDemo()) await platformRefresh();
+    else render();
+
+    if (invUrl) {
+      const optInNames = PLATFORM_MODULE_LIST.filter(([k, , , def]) => def === false && mods[k] === true).map(([, lbl]) => lbl);
+      window._glLastCreatedInvite = { token: newTok, invUrl, shopId: '', shopName, email, password, retail, wholesale, sharedRates, jewelLoan, optInNames, instantConfirmed: false };
+      const out = document.getElementById('platformInviteOutput');
+      if (out) {
+        out.hidden = false;
+        out.innerHTML = `<div style="padding:12px 14px;border-radius:12px;border:1.5px solid #d4af37;background:rgba(212,175,55,0.07)">`
+          + `<div style="font-weight:800;font-size:13px;color:#0f4c32;margin-bottom:4px">✅ ${esc(shopName)} — Invitation Updated</div>`
+          + (authNote ? `<p class="muted" style="margin:0 0 6px;font-size:12px">${esc(authNote)}</p>` : '')
+          + `<div class="platform-link"><input readonly value="${esc(invUrl)}"><button type="button" class="gl-sa-btn-ico" onclick="glSaCopyText('${esc(invUrl)}', this, 'Updated invitation link copied.')">${saIcon('copy', 14)}<span>Copy Link</span></button><a class="button gl-sa-btn-ico" href="${esc(invUrl)}" target="_blank" rel="noopener" style="text-decoration:none">${saIcon('external', 14)}<span>Open Link</span></a></div>`
+          + `</div>`;
+      }
+    }
+    say('✓ Pending invitation updated for ' + shopName + '.');
+  } catch (err) {
+    say(err?.message || 'Could not update pending invitation.');
+  }
+};
 function platformCreateShop() {
-  return platformTop('Create shop', 'Prepare shop details, create Owner Email + Password, choose workspace/modules &amp; share the invitation link.', 'shopAdd') + `<section class="panel"><h2 class="gl-sa-h2" style="margin-bottom:8px">${saIcon('shopAdd', 17)}<span>New Shop Details, Credentials &amp; Invitation</span></h2><form onsubmit="platformCreateInvite(event)"><div class="grid gl-sa-create-grid">${platformInput('Shop name *','shop_name','text','','required placeholder="e.g. Sri Mahalakshmi Jewellers"')}${platformInput('Owner email *','email','email','','required placeholder="owner@showroom.com"')}<div class="field"><label>Owner password * (shared privately)<div style="display:flex;gap:5px;align-items:center"><input id="glSaInvPass" name="owner_password" type="password" minlength="8" required placeholder="Min 8 characters" style="flex:1"><button type="button" id="glSaInvPassEye" class="gl-sa-mini-btn" onclick="glSaToggleInvitePass()" style="min-height:35px!important">Show</button><button type="button" class="gl-sa-mini-btn" onclick="glSaGenInvitePass()" style="min-height:35px!important">Generate</button></div></label></div>${platformInput('GST number *','gst','text','','required maxlength="15" pattern="[A-Za-z0-9]{15}" placeholder="15-digit GSTIN"')}${platformInput('Phone *','phone','tel','','required minlength="10" placeholder="10-digit mobile"')}<div class="field"><label>Starting plan<select name="plan">${platformPlanOptions()}</select></label></div><div class="field" style="grid-column:span 2"><label>Shop address *<input name="address" type="text" required placeholder="Full showroom street &amp; city address"></label></div><div class="field wide" style="grid-column:1/-1"><label style="margin-bottom:2px;display:block">Allowed workspaces &amp; initial modules</label>${platformAccessFields()}</div></div><div class="right"><button class="primary gl-sa-btn-ico">${saIcon('link', 14)}<span>Create Invitation &amp; Owner Credentials</span></button></div></form><div id="platformInviteOutput" class="gl-sa-invite-out" hidden></div></section><section class="panel"><h2 class="gl-sa-h2">${saIcon('clock', 17)}<span>Pending Invitations (${platformInvites.length})</span></h2>${platformInvites.length ? table(['Shop','Owner email','Access','Plan','Link expires'],platformInvites.map(i=>['<b>'+esc(i.shop_name)+'</b>',esc(i.email),platformModules(i),esc(i.plan),platformDate(i.expires_at)])) : '<div class="empty">No pending shop invitations.</div>'}</section>`;
+  const rows = platformRenderPendingInviteRows();
+  return platformTop('Create shop', 'Prepare shop details, create Owner Email + Password, choose workspace/modules &amp; share the invitation link.', 'shopAdd') + `<section class="panel"><h2 class="gl-sa-h2" style="margin-bottom:8px">${saIcon('shopAdd', 17)}<span>New Shop Details, Credentials &amp; Invitation</span></h2><form onsubmit="platformCreateInvite(event)"><div class="grid gl-sa-create-grid">${platformInput('Shop name *','shop_name','text','','required placeholder="e.g. Sri Mahalakshmi Jewellers"')}${platformInput('Owner email *','email','email','','required placeholder="owner@showroom.com"')}<div class="field"><label>Owner password * (shared)<div style="display:flex;gap:4px;align-items:center"><input id="glSaInvPass" name="owner_password" type="password" minlength="8" required placeholder="Min 8 chars" style="flex:1;min-width:105px"><button type="button" id="glSaInvPassEye" class="gl-sa-mini-btn" onclick="glSaToggleInvitePass()" style="min-height:35px!important;padding:3px 7px!important">Show</button><button type="button" class="gl-sa-mini-btn" onclick="glSaGenInvitePass()" style="min-height:35px!important;padding:3px 7px!important" title="Generate strong password">Auto</button></div></label></div>${platformInput('GST number *','gst','text','','required maxlength="15" pattern="[A-Za-z0-9]{15}" placeholder="15-digit GSTIN"')}${platformInput('Phone *','phone','tel','','required minlength="10" placeholder="10-digit mobile"')}<div class="field"><label>Starting plan<select name="plan">${platformPlanOptions()}</select></label></div><div class="field" style="grid-column:span 2"><label>Shop address *<input name="address" type="text" required placeholder="Full showroom street &amp; city address"></label></div><div class="field wide" style="grid-column:1/-1"><label style="margin-bottom:2px;display:block">Allowed workspaces &amp; initial modules</label>${platformAccessFields()}</div></div><div class="right"><button class="primary gl-sa-btn-ico">${saIcon('link', 14)}<span>Create Invitation &amp; Owner Credentials</span></button></div></form><div id="platformInviteOutput" class="gl-sa-invite-out" hidden></div></section><section class="panel"><h2 class="gl-sa-h2">${saIcon('clock', 17)}<span>Pending Invitations (${rows.length})</span></h2>${rows.length ? table(['Shop','Owner email','Access','Plan','Invitation Link','Link expires','Actions'], rows) : '<div class="empty">No pending shop invitations.</div>'}</section>`;
 }
 window.platformCreateInvite = async function(event) {
   event.preventDefault();
@@ -1430,6 +1828,9 @@ window.platformCreateInvite = async function(event) {
   const sharedRates = f.has('shared_rates');
   const jewelLoan = f.has('jewel_loan');
   if (password.length < 8) return say('Owner password must be at least 8 characters.');
+  if (platformIsInvalidShortGmail(email)) {
+    return say('Gmail addresses must have at least 6 characters before @gmail.com (for example, diamondgate@gmail.com).');
+  }
 
   const mods = {};
   PLATFORM_MODULE_LIST.forEach(([k]) => { mods[k] = f.has('mod_' + k); });
@@ -1447,6 +1848,17 @@ window.platformCreateInvite = async function(event) {
   await platformSavePendingInviteMeta(email, mods, branchLimit, multiBranch, { retail, wholesale, sharedRates, jewelLoan, shopName, plan });
 
   let invToken = '', createdShopId = '', instantConfirmed = false, authStatusMsg = '';
+  if (platformIsDemo()) {
+    invToken = 'demo-inv-' + Date.now();
+    instantConfirmed = true;
+    authStatusMsg = 'Demo invitation & credentials prepared — Ready to test!';
+    platformInvites.unshift({
+      token: invToken, email, shop_name: shopName, gst_number: gst, address, phone, plan,
+      retail_enabled: retail, wholesale_enabled: wholesale,
+      created_at: new Date().toISOString(),
+      expires_at: new Date(Date.now() + 7 * 86400000).toISOString()
+    });
+  } else {
   // Path A: Try SECURITY DEFINER RPC (creates confirmed owner + shop immediately with no email delay)
   const rpcCred = await client.rpc('goldleaf_admin_create_shop_owner', {
     p_details: { shop_name: shopName, email, password, gst_number: gst, address, phone, plan, retail_enabled: retail, wholesale_enabled: wholesale }
@@ -1484,13 +1896,18 @@ window.platformCreateInvite = async function(event) {
       }
     }
   }
+  }
+
+  const invUrl = platformLink() + '?shop_invite=' + encodeURIComponent(invToken) + '&invite_email=' + encodeURIComponent(email);
+  await platformSavePendingInviteMeta(email, mods, branchLimit, multiBranch, { token: invToken, invUrl, gst, address, phone, retail, wholesale, sharedRates, jewelLoan, shopName, plan });
 
   if (createdShopId) {
     platformSaveModulePrefs(createdShopId, branchLimit, mods, multiBranch);
     if (jewelLoan) await window.platformSaveLoanEntitlement?.(createdShopId, true);
     await window.platformSyncModulePrefsToCloud?.();
   }
-  await platformRefresh();
+  if (!platformIsDemo()) await platformRefresh();
+  else render();
   if (!createdShopId) {
     const matchedShop = goldleafAdminShops.find(s => String(s.email || '').toLowerCase() === email);
     if (matchedShop?.id) {
@@ -1501,7 +1918,6 @@ window.platformCreateInvite = async function(event) {
     }
   }
 
-  const invUrl = platformLink() + '?shop_invite=' + encodeURIComponent(invToken) + '&invite_email=' + encodeURIComponent(email);
   const optInNames = PLATFORM_MODULE_LIST.filter(([k, , , def]) => def === false && mods[k] === true).map(([, lbl]) => lbl);
   window._glLastCreatedInvite = { token: invToken, invUrl, shopId: createdShopId, shopName, email, password, retail, wholesale, sharedRates, jewelLoan, optInNames, instantConfirmed };
   const credCopyText = `Goldleaf ERP Login\nShop: ${shopName}\nLink: ${invUrl}\nOwner Email: ${email}\nPassword: ${password}`;
@@ -1674,6 +2090,7 @@ window.render=function(){
   if(session&&goldleafContext){
     if(platformLoadedUser!==session.user.id){platformLoadedUser=session.user.id;if(goldleafContext.is_super_admin)platformPage='Dashboard';else{platformPage='';let saved=null;try{saved=JSON.parse(localStorage.getItem(platformViewStateKey())||'null')}catch{}if(saved&&['retail','wholesale'].includes(saved.workspaceMode)&&goldleafContext[saved.workspaceMode+'_enabled']){workspaceMode=saved.workspaceMode;if(typeof saved.page==='string'&&saved.page.length<80)page=saved.page;if(saved.retailSection)localStorage.setItem('goldleaf-retail-section',saved.retailSection)}else if(goldleafContext.retail_enabled&&!goldleafContext.wholesale_enabled)workspaceMode='retail';else if(goldleafContext.wholesale_enabled)workspaceMode='wholesale';}if(!goldleafContext.is_super_admin)window.history.replaceState(null,'',platformLink());}
     document.body.classList.toggle('gl-sa-active', !!(goldleafContext.is_super_admin && platformPage));
+    window.glApplyEffectiveScreenProtectionNow?.();
     if(goldleafContext.is_super_admin){if(!platformPage)platformPage='Dashboard';platformNav(platformPage);let html=platformPage==='Shops & access'?platformShops():platformPage==='Create shop'?platformCreateShop():platformPage==='Users & seats'?platformUsersView():platformPage==='Roles & permissions'?platformRolesView():platformPage==='Payments'?platformPaymentsView():platformPage==='Subscription plans'?platformPlansView():platformPage==='Shared rates'?platformTop('Shared rates','Save rates here to update every shop’s Rate Book.','rates')+rateBookView().replace(/^[\s\S]*?<\/header>/,''):platformPage==='Announcements'?platformAnnouncementsView():platformPage==='Audit & security'?platformAuditView():platformPage==='Platform reports'?platformReportsView():platformDashboard();document.getElementById('app').innerHTML=html+(platformError?'<section class="panel" role="alert">'+esc(platformError)+'</section>':'')+'<footer class="app-version">Goldleaf v'+(window.GOLDLEAF_VERSION||'2.28.0')+'</footer>';return;}
     if(!goldleafContext.is_super_admin&&(!goldleafContext.has_access||!goldleafContext.retail_enabled&&!goldleafContext.wholesale_enabled)){const waReqTxt=encodeURIComponent(`Hello Super Admin,\nMy shop "${goldleafContext.shop_name||''}" (${session?.user?.email||''}) is registered. Please enable our requested ERP modules after payment confirmation.`);document.getElementById('nav').innerHTML=`<button data-erp-icon="plans" class="active">${saIcon('plans', 18)}<span>My subscription</span></button><button data-erp-icon="refresh" onclick="platformRefresh(true)">${saIcon('refresh', 18)}<span>Refresh access</span></button><button data-erp-icon="logout" onclick="platformSignOut()">${saIcon('logout', 18)}<span>Sign out</span></button>`;document.getElementById('app').innerHTML=platformTop(goldleafContext.has_access?'Registered · Waiting for Module Activation':'Subscription needs renewal',goldleafContext.shop_name, 'clock')+`<section class="panel"><h2 class="gl-sa-h2">${saIcon('plans', 17)}<span>${esc(goldleafContext.plan)} plan</span></h2><p>Expires ${platformDateTime(goldleafContext.expires_at)} · Status: <b>${esc(goldleafContext.subscription_status||'trial')}</b> · Workspaces: <b>${platformModules(goldleafContext)}</b></p><p>${esc(goldleafContext.plan_description||'')}</p><p>${goldleafContext.has_access?'Your shop account is registered cleanly. Contact Super Admin to confirm your required modules (Retail, Wholesale, Jewel Loan, Multi-Branch, Format Designer) — once Super Admin turns them ON after payment, this screen opens automatically or on tapping Refresh Access!':'Your records remain saved. Ask Super Admin to extend validity / apply renewal (changing Account status without extending the expiry date will still show expired).'}</p><div class="platform-subscription" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="primary gl-sa-btn-ico" onclick="platformRefresh(true)">${saIcon('refresh', 14)}<span>Refresh Access Now</span></button><a class="button gl-sa-btn-ico" style="display:inline-flex;align-items:center;padding:8px 14px;border-radius:8px;border:1px solid #059669;background:#ecfdf5;color:#065f46;font-weight:700;text-decoration:none" href="https://wa.me/?text=${waReqTxt}" target="_blank" rel="noopener">${saIcon('phone', 14)}<span>Send Module Request</span></a><a class="button" href="mailto:gengadharan28@gmail.com?subject=${encodeURIComponent('Module Activation Request — '+(goldleafContext.shop_name||''))}&body=${waReqTxt}">Email Super Admin</a></div></section>`;return;}
     if(!goldleafContext.is_super_admin && window.glScreenState && window.glScreenState.checked && !window.glScreenState.allowed){
@@ -1974,6 +2391,8 @@ window.pullCloud=async function(){
       if(!platformCustomerAppSaving&&typeof customerAccess?.data?.enabled==='boolean')platformCustomerAppEnabled=customerAccess.data.enabled;
       for(const result of [shops,onboarding,plans])if(result.error)throw result.error;
       [goldleafAdminShops,platformInvites,platformPlans]=[shops,onboarding,plans].map(result=>result.data||[]);
+      if(shared?.data && typeof db === 'object' && db) db.sharedRates = Object.assign({}, db.sharedRates || {}, shared.data);
+      platformInvites = platformNormalizePendingInvites(platformInvites);
       platformLoanEntitlements.clear();
       for(const s of goldleafAdminShops)if(typeof s.jewel_loan_enabled==='boolean')platformLoanEntitlements.set(s.id,s.jewel_loan_enabled);
       if(!loanAccess.error){for(const row of loanAccess.data||[])platformLoanEntitlements.set(row.shop_id,!!row.enabled);}
