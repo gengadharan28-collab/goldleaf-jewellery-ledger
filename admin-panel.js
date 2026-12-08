@@ -2976,7 +2976,7 @@ if (!window.__glModuleLiveSyncStarted) {
     } finally { busy = false; }
   };
   window.glSyncModulesNow = syncModulesNow;
-  setInterval(() => { if (document.visibilityState === 'visible') syncModulesNow(); }, 12000);
+  setInterval(() => { if (document.visibilityState === 'visible') syncModulesNow(); }, 5000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncModulesNow(); });
 }
 if (!window.__glScreenHeartbeatStarted) {
