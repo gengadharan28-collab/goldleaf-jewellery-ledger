@@ -1316,7 +1316,7 @@ function platformShops() {
     const scrTone = liveShopScreens.length >= maxShopScreens ? 'warn' : 'ok';
     const screenBadge = `<span class="gl-sa-status gl-sa-status-${scrTone}" title="Live screens / allowed">${saIcon('monitor', 12)}<span>${liveShopScreens.length}/${maxShopScreens}</span></span>`
       + `<button type="button" class="gl-sa-mini-btn gl-sa-btn-call" onclick="event.stopPropagation();window.glVoiceCall&&glVoiceCall.startCall('${esc(s.id)}','${esc(s.shop_name)}')" title="Start 2-way consented live support voice call">${saIcon('phone', 12)}<span>Call</span></button>`
-      + (liveShopScreens.length > 0 ? `<button type="button" class="gl-sa-mini-btn gl-sa-btn-danger" onclick="event.stopPropagation();platformKickShopScreens('${s.id}','${esc(s.shop_name)}')" title="Disconnect active shop screens">${saIcon('power', 12)}<span>Kick</span></button>` : '')
+      + (`<button type="button" class="gl-sa-mini-btn gl-sa-btn-danger" onclick="event.stopPropagation();platformKickShopScreens('${s.id}','${esc(s.shop_name)}')" title="Disconnect all screens of this shop (live now: ${liveShopScreens.length})">${saIcon('power', 12)}<span>Kick</span></button>`)
       + `<button type="button" class="gl-sa-mini-btn" onclick="event.stopPropagation();platformExportShopJson('${esc(s.id)}')" title="Export Tenant JSON">${saIcon('download', 12)}<span>JSON</span></button>`
       + `${saIcon('chevronDown', 15, 'gl-sa-chev')}`;
     const ini = esc((s.shop_name || 'G').trim().slice(0, 2).toUpperCase());
