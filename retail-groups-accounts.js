@@ -3354,6 +3354,10 @@
     ]]
   ];
   window.rgaOpenSetting = function(key, label) {
+    if (typeof window.glShopHasFeature === 'function' && !window.glShopHasFeature('settings_access') && window.glShopHasFeature('backup_nav') && key !== 'Backup') {
+      key = 'Backup';
+      label = 'Backup & Restore (Drive / Local)';
+    }
     if (key === 'Cost Structure') { if (typeof go === 'function') go('Cost Structure'); return; }
     if (key === 'My Profile') { if (typeof window.glOpenMyProfile === 'function') window.glOpenMyProfile('My Details'); return; }
     if (typeof workspaceMode !== 'undefined' && workspaceMode !== 'retail') {
