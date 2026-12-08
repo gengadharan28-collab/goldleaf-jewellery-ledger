@@ -354,7 +354,7 @@ window.glIsEstimationOnlyShop=function(){
     if(typeof window.glShopHasFeature!=='function')return false;
     if(typeof workspaceMode!=='undefined'&&workspaceMode!=='retail')return false;
     const h=window.glShopHasFeature;
-    return !!h('estimation')&&!['sales_billing','purchases_suppliers','products','stock_tagging','chit','orders_repairs','crm_vouchers','accounts','reports_gst'].some(k=>h(k));
+    return !!h('estimation')&&!['sales_billing','purchases_suppliers','products','stock_tagging','chit','orders_repairs','crm_vouchers','accounts','reports_gst','dashboard','customer_register','rate_book','update_history','suppliers','cost_structure','lot_entry','repairs','backup_nav','rfid_verification'].some(k=>h(k));
   }catch(_){return false;}
 };
 (function(){
