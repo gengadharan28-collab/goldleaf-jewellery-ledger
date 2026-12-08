@@ -305,7 +305,7 @@ function erpMetric(label,value,target,tone=''){return '<button type="button" cla
 window.erpApplyModuleEntitlementsBase=function(){
   if(erpIsAdmin()||typeof window.glShopHasFeature!=='function'||workspaceMode!=='retail')return;
   const rules=[
-    [/^sales entry$/i,'sales_billing'],
+    [/(^|\s)sales entry$|^sales$|^sale$/i,'sales_billing'],
     [/^estimation|^quotation/i,'estimation'],
     [/^purchase|^suppliers$/i,'purchases_suppliers'],
     [/^products$|^cost structure$/i,'products'],
@@ -314,10 +314,17 @@ window.erpApplyModuleEntitlementsBase=function(){
     [/^order tracking$|^crm\s*&\s*orders$|^repairs$/i,'orders_repairs'],
     [/^crm$/i,'crm_vouchers'],
     [/^accounts$|^parent group$/i,'accounts'],
-    [/^reports$|^summary$/i,'reports_gst']
+    [/^reports$|^summary$/i,'reports_gst'],
+    [/^dashboard$/i,'dashboard'],
+    [/(^|\s)register$/i,'customer_register'],
+    [/^rate book$/i,'rate_book'],
+    [/^update (history|center)$/i,'update_history'],
+    [/^settings$/i,'settings_access'],
+    [/^stock verification$|^rfid/i,'rfid_verification'],
+    [/^gift/i,'gift_items']
   ];
   const checkBtn=(btn)=>{
-    const lbl=String(btn.getAttribute('aria-label')||btn.getAttribute('title')||btn.textContent||'').replace(/[▾▸]/g,'').trim();
+    const lbl=String(btn.getAttribute('aria-label')||btn.getAttribute('title')||btn.textContent||'').replace(/[▾▸]/g,'').replace(/^[^A-Za-z]+/,'').trim();
     const match=rules.find(([re])=>re.test(lbl));
     if(!match)return;
     const allow=window.glShopHasFeature(match[1]);
@@ -326,6 +333,19 @@ window.erpApplyModuleEntitlementsBase=function(){
   };
   document.querySelectorAll('#nav > button:not(.more-button)').forEach(checkBtn);
   document.querySelectorAll('#erpWorkbar .erp-shortcuts > button').forEach(checkBtn);
+  document.querySelectorAll('#moreMenu button').forEach(checkBtn);
+  document.querySelectorAll('#nav > button[data-rc-sidebar], #nav > button[data-rga-sidebar]').forEach(checkBtn);
+  // Page guard: if the open page belongs to a module that is OFF, move to the first allowed page
+  try{
+    const pageRules={'Dashboard':'dashboard','Register':'customer_register','Rate Book':'rate_book','Update History':'update_history','Settings':'settings_access','Sales Entry':'sales_billing','Estimation / Quotation':'estimation','Purchase':'purchases_suppliers','Suppliers':'purchases_suppliers','Products':'products','Cost Structure':'products','Stock & Tagging':'stock_tagging','Tagging':'stock_tagging','Lot Entry':'stock_tagging','Chit':'chit','Order Tracking':'orders_repairs','CRM':'crm_vouchers','Accounts':'accounts','Parent Group':'accounts','Reports':'reports_gst','Stock Verification':'rfid_verification'};
+    const need=pageRules[page];
+    if(need&&!window.glShopHasFeature(need)&&!window.__glModGuard){
+      window.__glModGuard=true;
+      const order=[['dashboard','Dashboard'],['estimation','Estimation / Quotation'],['sales_billing','Sales Entry'],['products','Products'],['stock_tagging','Stock & Tagging'],['chit','Chit'],['accounts','Accounts'],['reports_gst','Reports']];
+      const next=order.find(([k])=>window.glShopHasFeature(k));
+      setTimeout(()=>{try{edit=null;if(next&&['Estimation / Quotation','Products','Stock & Tagging','Chit'].includes(next[1])&&window.rcOpenStandalone)window.rcOpenStandalone(next[1]);else{page=next?next[1]:'Dashboard';render();}}catch(_){}setTimeout(()=>{window.__glModGuard=false;},400);},0);
+    }
+  }catch(_){}
 };
 // ===== Estimation / Quotation ONLY shop isolation (nav bar + landing page) =====
 window.glIsEstimationOnlyShop=function(){
