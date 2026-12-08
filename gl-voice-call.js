@@ -125,7 +125,11 @@
     }
     const ch = supa.channel('gl-voice-' + sid, { config: { broadcast: { self: false } } });
     ch.on('broadcast', { event: 'gl-voice-signal' }, ({ payload }) => handleSignal(payload));
-    ch.subscribe();
+    ch.subscribe((status) => {
+      if (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        if (activeChannel === ch) { try { supa.removeChannel(ch); } catch (_) {} activeChannel = null; activeChannelShopId = ''; }
+      }
+    });
     activeChannel = ch;
     activeChannelShopId = sid;
     return ch;
@@ -578,6 +582,8 @@
   };
 
   window.addEventListener('goldleaf-boot-finished', () => setTimeout(ensureShopChannelBound, 800));
+  window.addEventListener('goldleaf-v2-ready', () => setTimeout(ensureShopChannelBound, 600));
+  setInterval(() => { try { if (!activeChannel && currentShopId() && getPref().allowIncoming) ensureShopChannelBound(); } catch (_) {} }, 15000);
   window.addEventListener('gl:rendered', () => {
     if (!activeChannel && currentShopId() && getPref().allowIncoming) ensureShopChannelBound();
   });

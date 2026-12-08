@@ -514,6 +514,17 @@ window.setupGlobalEntitlementsRealtime = function() {
           if (typeof render === 'function' && !goldleafContext?.is_super_admin) render();
         }, 250);
       })
+      .on('broadcast', { event: 'kick_screen' }, (msg) => {
+        try {
+          const p = msg?.payload || msg || {};
+          if (!session || goldleafContext?.is_super_admin) return;
+          const hit = (p.screen_id && p.screen_id === glGetScreenId()) || (p.shop_id && p.shop_id === goldleafContext?.shop_id);
+          if (!hit) return;
+          try { localStorage.removeItem(glLoginSessionKey()); } catch (_) {}
+          try { say('Super Admin disconnected this screen.', { forceModal: true, title: 'Signed out' }); } catch (_) {}
+          setTimeout(() => { try { window.platformSignOut && window.platformSignOut(); } catch (_) {} }, 900);
+        } catch (_) {}
+      })
       .on('broadcast', { event: 'shared_rates_updated' }, (msg) => {
         const sr = msg?.payload?.sharedRates || msg?.sharedRates;
         if (session && sr && Number(sr.gold24) > 0) {
@@ -2863,12 +2874,14 @@ window.glTakeOverScreenSlot = async function (staleScreenId) {
 
 window.platformKickScreen = async function (screenId) {
   if (!screenId || !(await glModalConfirm('Disconnect this active screen immediately?'))) return;
-  await platformMutation('goldleaf_admin_kick_screen', { p_screen_id: screenId, p_shop_id: null }, 'Screen disconnected.');
+  const __ok1 = platformMutation('goldleaf_admin_kick_screen', { p_screen_id: screenId, p_shop_id: null }, 'Screen disconnected.');
+  try { window.setupGlobalEntitlementsRealtime?.(); await window._glGlobalEntChannel?.send?.({ type: 'broadcast', event: 'kick_screen', payload: { screen_id: screenId, shop_id: null, at: Date.now() } }); } catch (_) {}
 };
 
 window.platformKickShopScreens = async function (shopId, shopName) {
   if (!shopId || !(await glModalConfirm(`Disconnect ALL currently open screens for ${shopName}?`))) return;
-  await platformMutation('goldleaf_admin_kick_screen', { p_screen_id: null, p_shop_id: shopId }, `All active screens disconnected for ${shopName}.`);
+  const __ok2 = platformMutation('goldleaf_admin_kick_screen', { p_screen_id: null, p_shop_id: shopId }, `All active screens disconnected for ${shopName}.`);
+  try { window.setupGlobalEntitlementsRealtime?.(); await window._glGlobalEntChannel?.send?.({ type: 'broadcast', event: 'kick_screen', payload: { screen_id: null, shop_id: shopId, at: Date.now() } }); } catch (_) {}
 };
 
 if (!window.__glScreenHeartbeatStarted) {
