@@ -1548,9 +1548,9 @@ render();
         +'<span class="gl-pf-pill '+(bio.enabled?'is-on':'')+'" style="cursor:pointer" onclick="glOpenMyProfile(\'Fingerprint\')">👆 Fingerprint: '+(bio.enabled?'ON':'OFF')+' ↗</span>'
         +'</div>'
         +'<form id="glChangePinProfileForm" class="gl-pf-stack" onsubmit="glSubmitProfilePin(event)">'
-        +(hasPin?'<label class="gl-pf-field"><span>Old PIN</span><input name="oldPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" required></label>':'')
-        +'<label class="gl-pf-field"><span>New PIN (4–6 digits)</span><input name="newPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" required></label>'
-        +'<label class="gl-pf-field"><span>Confirm PIN</span><input name="confirmPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" required></label>'
+        +(hasPin?'<label class="gl-pf-field"><span>Old PIN</span><input name="oldPin" class="gl-pin-masked" type="'+(window.glPinInputType?glPinInputType():'tel')+'" inputmode="numeric" maxlength="6" autocomplete="off" data-lpignore="true" placeholder="••••" required></label>':'')
+        +'<label class="gl-pf-field"><span>New PIN (4–6 digits)</span><input name="newPin" class="gl-pin-masked" type="'+(window.glPinInputType?glPinInputType():'tel')+'" inputmode="numeric" maxlength="6" autocomplete="off" data-lpignore="true" placeholder="••••" required></label>'
+        +'<label class="gl-pf-field"><span>Confirm PIN</span><input name="confirmPin" class="gl-pin-masked" type="'+(window.glPinInputType?glPinInputType():'tel')+'" inputmode="numeric" maxlength="6" autocomplete="off" data-lpignore="true" placeholder="••••" required></label>'
         +'<label class="gl-pf-field"><span>Screen Lock PIN Timeout (Idle)</span><select name="autoLockIdleMins">'
         +[[0,'Off (Manual Lock Only)'],[1,'1 Minute'],[2,'2 Minutes'],[5,'5 Minutes'],[10,'10 Minutes'],[15,'15 Minutes'],[30,'30 Minutes'],[60,'60 Minutes']].map(([v,lbl])=>'<option value="'+v+'" '+(mins===v?'selected':'')+'>'+lbl+'</option>').join('')
         +'</select></label>'
@@ -1585,7 +1585,7 @@ render();
             : '<div class="gl-pf-bio-btns"><button type="button" class="primary" onclick="rgaRegisterBiometricUnlock(false).then(()=>glOpenMyProfile(\'Fingerprint\'))">👆 Register Fingerprint</button></div>')
           : (bio.needsApkUpdate
             ? '<div class="gl-pf-bio-btns">'
-              +'<a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.33" onclick="window.say&&say(\'Opening Android download… Tap the downloaded APK to update in-place.\')" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:8px 12px;border-radius:9px;background:linear-gradient(135deg,#0f3d28,#196846);color:#ffffff;border:1.5px solid #d4af37;font-size:12.8px;font-weight:800;text-decoration:none;text-align:center">📲 Download &amp; Update Secure Android App (v6)</a>'
+              +'<a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v11.apk" onclick="window.say&&say(\'Downloading Goldleaf-ERP-v11.apk… Tap the downloaded file to update in-place.\')" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:8px 12px;border-radius:9px;background:linear-gradient(135deg,#0f3d28,#196846);color:#ffffff;border:1.5px solid #d4af37;font-size:12.8px;font-weight:800;text-decoration:none;text-align:center">📲 Download Secure Android App (v11)</a>'
               +'</div>'
             : ''))
         +'</div>'

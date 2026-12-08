@@ -443,6 +443,8 @@ namespace GoldleafSecureWindows
                 core.Settings.AreDefaultContextMenusEnabled = true;
                 core.Settings.AreDevToolsEnabled = !_screenProtectionEnabled;
                 core.Settings.IsZoomControlEnabled = true;
+                core.Settings.IsPasswordAutosaveEnabled = false;
+                core.Settings.IsGeneralAutofillEnabled = false;
 
                 string bridgeScript = @"
 (function(){

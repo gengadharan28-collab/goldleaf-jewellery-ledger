@@ -2088,7 +2088,7 @@
       window.glOpenModal({
         id: 'glUserPinModal', icon: '<span style="width:100%;height:100%;border-radius:10px;background:radial-gradient(circle at 30% 25%,#1d382c,#0b1611);border:1px solid #d4af37;display:grid;place-items:center">' + rgaPinBrandCrestSvg(24) + '</span>', title: 'GOLDLEAF · Set / Reset PIN · ' + u.name,
         subtitle: 'Enter a 4 to 6 digit quick unlock PIN (leave blank to remove PIN).',
-        bodyHtml: '<label style="display:grid;gap:5px;font-size:12.5px;font-weight:650">Unlock PIN<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••" value="' + esc(u.userPin || '') + '" style="text-align:center;font-size:20px;letter-spacing:7px;padding:10px;border:1.5px solid #d4af37;border-radius:10px"></label>',
+        bodyHtml: '<label style="display:grid;gap:5px;font-size:12.5px;font-weight:650">Unlock PIN<input name="pin" class="gl-pin-masked" type="' + rgaPinInputType() + '" inputmode="numeric" maxlength="6" autocomplete="off" data-lpignore="true" data-1p-ignore="true" placeholder="••••" value="' + esc(u.userPin || '') + '" style="text-align:center;font-size:20px;letter-spacing:7px;padding:10px;border:1.5px solid #d4af37;border-radius:10px"></label>',
         confirmText: 'Save PIN',
         onSubmit: (form, setErr) => {
           const clean = String(form.elements.pin.value || '').trim();
@@ -2525,6 +2525,14 @@
     }
   };
 
+  function rgaPinInputType() {
+    try {
+      return (typeof document !== 'undefined' && document.documentElement && ('webkitTextSecurity' in document.documentElement.style || 'textSecurity' in document.documentElement.style)) ? 'tel' : 'password';
+    } catch (_) {
+      return 'password';
+    }
+  }
+  window.glPinInputType = rgaPinInputType;
   function rgaPinBrandCrestSvg(size = 46) {
     const fallback = '<svg class="gl-pin-crest-svg" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="glPinRoyalGold" x1="15" y1="10" x2="105" y2="110" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FCE79C"/><stop offset="45%" stop-color="#D4AF37"/><stop offset="100%" stop-color="#9A711C"/></linearGradient></defs><circle cx="60" cy="60" r="54" stroke="url(#glPinRoyalGold)" stroke-width="2.2" stroke-dasharray="4 2" opacity="0.55"/><polygon points="60,8 96,23 111,60 96,97 60,112 24,97 9,60 24,23" stroke="url(#glPinRoyalGold)" stroke-width="2.5" fill="none"/><path d="M60 20L78 35L60 66L42 35L60 20Z" fill="url(#glPinRoyalGold)"/><path d="M42 35H78M60 20L51 35L60 66L69 35L60 20Z" stroke="#10231B" stroke-width="1.6"/><path d="M58 72C42 72 26 60 24 42C39 43 52 54 58 72Z" fill="url(#glPinRoyalGold)"/><path d="M62 72C78 72 94 60 96 42C81 43 68 54 62 72Z" fill="url(#glPinRoyalGold)"/><path d="M58 88C43 87 31 79 27 65C40 67 51 75 58 88Z" fill="url(#glPinRoyalGold)" opacity="0.88"/><path d="M62 88C77 87 89 79 93 65C80 67 69 75 62 88Z" fill="url(#glPinRoyalGold)" opacity="0.88"/><path d="M60 66V98" stroke="url(#glPinRoyalGold)" stroke-width="3" stroke-linecap="round"/><circle cx="60" cy="101" r="3" fill="#FCE79C"/></svg>';
     const raw = (typeof window !== 'undefined' && window.glBrandLogoSvg)
@@ -2554,7 +2562,7 @@
       + (securityReason ? '<div style="margin:0 0 12px;padding:5px 10px;border-radius:999px;background:rgba(212,175,55,0.14);border:1px solid #d4af37;font-size:11px;font-weight:750;color:' + (isDark ? '#fde68a' : '#78350f') + '">🛡 Screen Protected · Enter PIN or Fingerprint</div>' : '')
       + ((bioSt.enabled && bioSt.nativeAndroid) ? '<div style="font-size:11px;font-weight:700;color:' + (isDark ? '#fde68a' : '#0f4c32') + ';margin-bottom:6px">👆 Tap Logo or Button below for Fingerprint</div>' : '')
       + '<div style="font-size:12px;font-weight:750;color:' + (isDark ? '#f3cf75' : '#0f4c32') + ';margin-bottom:8px;letter-spacing:.3px">Enter ' + expectedPin.length + '-Digit PIN</div>'
-      + '<input name="pin" type="password" inputmode="numeric" maxlength="' + Math.max(6, expectedPin.length) + '" autocomplete="off" required placeholder="' + dotsPlaceholder + '" style="width:100%;box-sizing:border-box;text-align:center;font-size:26px;font-weight:800;letter-spacing:12px;padding:12px 10px;border:2px solid #d4af37;border-radius:12px;background:' + (isDark ? '#111915' : '#fffdf7') + ';color:' + (isDark ? '#f9f5eb' : '#14251d') + ';box-shadow:0 0 0 4px rgba(212,175,55,.16);margin-bottom:8px;outline:none">'
+      + '<input name="pin" class="gl-pin-masked" type="' + rgaPinInputType() + '" inputmode="numeric" pattern="[0-9]*" maxlength="' + Math.max(6, expectedPin.length) + '" autocomplete="off" data-lpignore="true" data-1p-ignore="true" required placeholder="' + dotsPlaceholder + '" style="width:100%;box-sizing:border-box;text-align:center;font-size:26px;font-weight:800;letter-spacing:12px;padding:12px 10px;border:2px solid #d4af37;border-radius:12px;background:' + (isDark ? '#111915' : '#fffdf7') + ';color:' + (isDark ? '#f9f5eb' : '#14251d') + ';box-shadow:0 0 0 4px rgba(212,175,55,.16);margin-bottom:8px;outline:none">'
       + '<div id="glPinLockErr" style="color:#dc2626;font-size:12px;font-weight:650;min-height:18px;margin-bottom:6px"></div>'
       + (bioSt.nativeAndroid && bioSt.enabled ? '<button type="button" id="glAndroidBioBtn" style="margin-bottom:8px;width:100%;min-height:42px;border-radius:11px;font-size:13.5px;font-weight:800;background:linear-gradient(135deg,#0f3d28,#196846);border:1.5px solid #d4af37;color:#fdf2d0;cursor:pointer">👆 Unlock with Fingerprint</button>' : '')
       + '<button type="button" onclick="try{localStorage.removeItem(\'' + rgaPinLockedKey().replace(/'/g, "\\'") + '\');}catch(_){}document.getElementById(\'glPinLockOverlay\')?.remove();window.platformSignOut&&platformSignOut();" style="margin-top:4px;width:100%;min-height:36px;border-radius:9px;font-size:12px;font-weight:650;background:transparent;border:1px solid var(--line,#dfd5c3);color:var(--muted,#64748b);cursor:pointer">↪ Sign Out</button>'
@@ -2563,16 +2571,24 @@
     const form = ov.querySelector('#glPinUnlockForm');
     const pinInput = form.elements.pin;
     const errEl = ov.querySelector('#glPinLockErr');
+    const cfgForUnlock = window.rgaGetAppConfig();
+    const staffForUnlock = typeof window.rgaCurrentLoginUser === 'function' ? window.rgaCurrentLoginUser() : null;
+    const validPins = [...new Set([expectedPin, String(cfgForUnlock?.appLockPin || '').trim(), String(staffForUnlock?.pin || '').trim()].filter(p => /^\d{4,6}$/.test(p)))];
+    const minValidLen = validPins.length ? Math.min(...validPins.map(p => p.length)) : expectedPin.length;
+    const maxValidLen = validPins.length ? Math.max(...validPins.map(p => p.length)) : expectedPin.length;
+    let unlockedDone = false;
     const tryUnlock = (fromInput) => {
+      if (unlockedDone) return true;
       const entered = String(pinInput.value || '').replace(/\D+/g, '').trim();
-      if (entered === expectedPin) {
+      if (entered && (entered === expectedPin || validPins.includes(entered))) {
+        unlockedDone = true;
         rgaCancelWinNativeBio();
         ov.remove();
         try { localStorage.removeItem(rgaPinLockedKey()); } catch (_) {}
         rgaMarkPinActivity(true);
         return true;
       }
-      if (!fromInput || entered.length >= expectedPin.length) {
+      if (!fromInput || entered.length >= maxValidLen) {
         errEl.style.color = '#dc2626';
         errEl.textContent = 'Incorrect PIN. Please try again.';
         pinInput.value = '';
@@ -2624,12 +2640,15 @@
     } else {
       armBio();
     }
-    pinInput.addEventListener('input', () => {
+    const handlePinLiveEntry = () => {
       errEl.textContent = '';
       const clean = String(pinInput.value || '').replace(/\D+/g, '');
       if (pinInput.value !== clean) pinInput.value = clean;
-      if (clean.length >= expectedPin.length) tryUnlock(true);
-    });
+      if (clean.length >= minValidLen) tryUnlock(true);
+    };
+    pinInput.addEventListener('input', handlePinLiveEntry);
+    pinInput.addEventListener('keyup', handlePinLiveEntry);
+    pinInput.addEventListener('change', handlePinLiveEntry);
     form.onsubmit = function(ev) {
       ev.preventDefault();
       tryUnlock(false);
@@ -2659,7 +2678,7 @@
       + '<div style="font-size:10px;font-weight:750;letter-spacing:2.2px;color:#f3cf75;text-transform:uppercase;margin-top:3px">JEWELLERY ERP</div>'
       + '</div>'
       + '<div style="margin:0 0 10px;padding:5px 10px;border-radius:999px;background:rgba(212,175,55,0.14);border:1px solid #d4af37;font-size:11px;font-weight:750;color:' + (isDark ? '#fde68a' : '#78350f') + '">🛡 Screen Protected · Set 4–6 Digit PIN to Unlock</div>'
-      + '<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required placeholder="••••" style="width:100%;box-sizing:border-box;text-align:center;font-size:26px;font-weight:800;letter-spacing:12px;padding:12px 10px;border:2px solid #d4af37;border-radius:12px;background:' + (isDark ? '#111915' : '#fffdf7') + ';color:' + (isDark ? '#f9f5eb' : '#14251d') + ';margin-bottom:8px;outline:none">'
+      + '<input name="pin" class="gl-pin-masked" type="' + rgaPinInputType() + '" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" data-lpignore="true" data-1p-ignore="true" required placeholder="••••" style="width:100%;box-sizing:border-box;text-align:center;font-size:26px;font-weight:800;letter-spacing:12px;padding:12px 10px;border:2px solid #d4af37;border-radius:12px;background:' + (isDark ? '#111915' : '#fffdf7') + ';color:' + (isDark ? '#f9f5eb' : '#14251d') + ';margin-bottom:8px;outline:none">'
       + '<div id="glPinLockErr" style="color:#dc2626;font-size:12px;font-weight:650;min-height:18px;margin-bottom:8px"></div>'
       + '<button type="submit" class="primary" style="width:100%;min-height:42px;border-radius:11px;font-size:13.5px;font-weight:800;background:#0f3d28;border:1.5px solid #d4af37;color:#fdf2d0;cursor:pointer">🔒 Save PIN &amp; Unlock</button>'
       + '<button type="button" onclick="try{localStorage.removeItem(\'' + rgaPinLockedKey().replace(/'/g, "\\'") + '\');}catch(_){}document.getElementById(\'glPinLockOverlay\')?.remove();window.platformSignOut&&platformSignOut();" style="margin-top:8px;width:100%;min-height:36px;border-radius:9px;font-size:12px;font-weight:650;background:transparent;border:1px solid var(--line,#dfd5c3);color:var(--muted,#64748b);cursor:pointer">↪ Sign Out</button>'
@@ -2693,7 +2712,7 @@
     window.glOpenModal({
       id: 'glSetPinModal', icon: '<span style="width:100%;height:100%;border-radius:10px;background:radial-gradient(circle at 30% 25%,#1d382c,#0b1611);border:1px solid #d4af37;display:grid;place-items:center">' + rgaPinBrandCrestSvg(24) + '</span>', title: 'GOLDLEAF · Set Screen Lock PIN',
       subtitle: 'Create a 4 to 6 digit PIN to lock and unlock your Goldleaf screen.',
-      bodyHtml: '<label style="display:grid;gap:5px;font-size:12.5px;font-weight:650">Enter New PIN<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required placeholder="••••" style="text-align:center;font-size:22px;letter-spacing:8px;padding:10px;border:1.5px solid #d4af37;border-radius:10px"></label>',
+      bodyHtml: '<label style="display:grid;gap:5px;font-size:12.5px;font-weight:650">Enter New PIN<input name="pin" class="gl-pin-masked" type="' + rgaPinInputType() + '" inputmode="numeric" maxlength="6" autocomplete="off" data-lpignore="true" required placeholder="••••" style="text-align:center;font-size:22px;letter-spacing:8px;padding:10px;border:1.5px solid #d4af37;border-radius:10px"></label>',
       confirmText: 'Save PIN & Lock Screen',
       onSubmit: (form, setErr) => {
         const clean = String(form.elements.pin.value || '').trim();
@@ -2711,7 +2730,7 @@
     window.glOpenModal({
       id: 'glChangePinModal', icon: '<span style="width:100%;height:100%;border-radius:10px;background:radial-gradient(circle at 30% 25%,#1d382c,#0b1611);border:1px solid #d4af37;display:grid;place-items:center">' + rgaPinBrandCrestSvg(24) + '</span>', title: cfg.appLockPin ? 'GOLDLEAF · Change Screen Lock PIN' : 'GOLDLEAF · Set Screen Lock PIN',
       subtitle: 'Enter a new 4 to 6 digit numeric PIN for screen locking (or leave blank to clear PIN).',
-      bodyHtml: '<label style="display:grid;gap:5px;font-size:12.5px;font-weight:650">New 4–6 Digit PIN<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••" style="text-align:center;font-size:22px;letter-spacing:8px;padding:10px;border:1.5px solid #d4af37;border-radius:10px"></label>',
+      bodyHtml: '<label style="display:grid;gap:5px;font-size:12.5px;font-weight:650">New 4–6 Digit PIN<input name="pin" class="gl-pin-masked" type="' + rgaPinInputType() + '" inputmode="numeric" maxlength="6" autocomplete="off" data-lpignore="true" placeholder="••••" style="text-align:center;font-size:22px;letter-spacing:8px;padding:10px;border:1.5px solid #d4af37;border-radius:10px"></label>',
       confirmText: 'Save PIN',
       onSubmit: (form, setErr) => {
         const clean = String(form.elements.pin.value || '').trim();
@@ -2919,7 +2938,7 @@
             ? '<button type="button" onclick="rgaRegisterBiometricUnlock(true)" style="min-height:38px;border-color:#0f4c32;color:#0f4c32;font-weight:700">🔄 Change Fingerprint</button><button type="button" onclick="rgaDisableBiometricUnlock()" style="min-height:38px;color:#b91c1c;border-color:rgba(220,38,38,.35);font-weight:700">🔴 Turn Off Fingerprint</button>'
             : '<button type="button" onclick="rgaRegisterBiometricUnlock(false)" style="min-height:38px;font-weight:700">👆 Register Fingerprint</button>')
           : (window.rgaBioStatus?.().needsApkUpdate
-            ? '<a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.38.26" onclick="window.say&&say(\'Opening Android download… Tap the downloaded APK to update in-place.\')" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:6px 12px;border-radius:9px;background:linear-gradient(135deg,#0f3d28,#196846);color:#ffffff;border:1.5px solid #d4af37;font-size:12.5px;font-weight:750;text-decoration:none">📲 Download &amp; Update Android App (v3)</a>'
+            ? '<a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v11.apk" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:6px 12px;border-radius:9px;background:linear-gradient(135deg,#0f3d28,#196846);color:#ffffff;border:1.5px solid #d4af37;font-size:12.5px;font-weight:750;text-decoration:none">📲 Download Android App (v11)</a>'
             : ''))
         + '</div>'
         + '<label class="rco-field wide"><span>Default Estimation Bottom Margin Text</span><input name="estimateBottomText" value="' + esc(cfg.estimateBottomText || '') + '" placeholder="e.g. Valid for today only · Subject to metal rate change"></label>'
@@ -3032,7 +3051,7 @@
         + '<label class="rco-field"><span>Assigned Role</span><select name="extraText">' + opts(roleNames, ed?.extraText || 'Sales Executive') + '</select></label>'
         + '<label class="rco-field"><span>' + (mbOn ? 'Allowed Branch' : 'Counter / Branch') + '</span><select name="metalType">' + opts(mbOn ? ['All Branches', ...brNames] : ['Main Showroom'], ed?.metalType || (mbOn ? (brNames[0] || 'All Branches') : 'Main Showroom')) + '</select></label>'
         + '<label class="rco-field"><span>Login Hours</span><input name="loginHours" placeholder="09:00 - 21:00" value="' + esc(ed?.loginHours || '09:00 - 21:00') + '"></label>'
-        + '<label class="rco-field"><span>Quick Unlock PIN (4-6 digits)</span><input name="userPin" type="password" inputmode="numeric" maxlength="6" placeholder="e.g. 1234" value="' + esc(ed?.userPin || '') + '"></label>'
+        + '<label class="rco-field"><span>Quick Unlock PIN (4-6 digits)</span><input name="userPin" class="gl-pin-masked" type="' + rgaPinInputType() + '" inputmode="numeric" maxlength="6" autocomplete="off" data-lpignore="true" placeholder="e.g. 1234" value="' + esc(ed?.userPin || '') + '"></label>'
         + '<label class="rco-check"><input name="extraFlag1" type="checkbox" ' + (ed ? (ed.extraFlag1 ? 'checked' : '') : 'checked') + '> Active Login (Lock Released)</label>';
     } else if (cat === 'Jewel Loan Schemes') {
       fieldsHtml = '<label class="rco-field"><span>Scheme Name *</span><input name="name" required placeholder="e.g. Gold Loan 12% Regular" value="' + esc(ed?.name || '') + '"></label>'

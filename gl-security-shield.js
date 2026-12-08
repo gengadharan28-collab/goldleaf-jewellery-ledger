@@ -330,6 +330,8 @@
     @media screen {
       body:not(.gl-screen-protection-off) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
       input, textarea, select, [contenteditable="true"], .allow-select { -webkit-user-select: text !important; user-select: text !important; -webkit-touch-callout: default !important; }
+      input.gl-pin-masked { -webkit-text-security: disc !important; text-security: disc !important; }
+      input::-ms-reveal, input::-ms-clear, input[type="password"]::-ms-reveal, input[type="password"]::-ms-clear, input.gl-pin-masked::-webkit-credentials-auto-fill-button, input.gl-pin-masked::-webkit-contacts-auto-fill-button { display: none !important; width: 0 !important; height: 0 !important; opacity: 0 !important; pointer-events: none !important; appearance: none !important; }
       body.gl-privacy-masked > *:not(#glPrivacyCurtain) { visibility: hidden !important; }
       #glPrivacyCurtain { position: fixed; inset: 0; z-index: 2147483646; display: none; background: #000000 !important; }
       body.gl-privacy-masked #glPrivacyCurtain { display: block; }
@@ -725,7 +727,7 @@
       }
       const isChromeShortcutPwa = !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
       const isSignedInAndroid = !!(typeof session !== 'undefined' && session?.user);
-      const apkHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.16-apk11';
+      const apkHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v11.apk';
       if (isChromeShortcutPwa || isSignedInAndroid) {
         if (document.getElementById('glAndroidPwaShieldGate')) return;
         const gate = document.createElement('div');
@@ -733,7 +735,7 @@
         gate.style.cssText = 'position:fixed;inset:0;z-index:2147483640;display:grid;place-items:center;padding:20px;background:linear-gradient(160deg,#091f16,#123a29);color:#f8f4ea;text-align:center;font-family:system-ui,-apple-system,sans-serif';
         gate.innerHTML = '<div style="max-width:360px;width:100%;padding:26px 22px;border-radius:18px;background:rgba(15,43,31,.97);border:1.5px solid #d4af37;box-shadow:0 24px 60px rgba(0,0,0,.6)">'
           + '<div style="font-family:Georgia,serif;font-size:15px;font-weight:900;letter-spacing:2px;color:#fde68a;margin-bottom:16px">GOLDLEAF JEWELLERY ERP</div>'
-          + '<a href="' + apkHref + '" style="display:block;width:100%;box-sizing:border-box;padding:12px 16px;border-radius:11px;background:#d4af37;color:#0b2419;font-weight:850;font-size:14px;text-decoration:none;margin-bottom:10px">Download Secure Android App</a>'
+          + '<a href="' + apkHref + '" style="display:block;width:100%;box-sizing:border-box;padding:12px 16px;border-radius:11px;background:#d4af37;color:#0b2419;font-weight:850;font-size:14px;text-decoration:none;margin-bottom:10px">Download Secure Android App (v11)</a>'
           + (isSignedInAndroid ? '<button type="button" onclick="document.getElementById(\'glAndroidPwaShieldGate\')?.remove();window.platformSignOut&&platformSignOut()" style="width:100%;min-height:36px;border-radius:9px;background:transparent;border:1px solid rgba(255,255,255,.22);color:#d6e4dc;font-size:12px;font-weight:650;cursor:pointer">Sign Out</button>' : '')
           + '</div>';
         document.body.appendChild(gate);
@@ -746,8 +748,8 @@
       const bar = document.createElement('div');
       bar.id = 'glAndroidApkSecBanner';
       bar.style.cssText = 'position:fixed;left:8px;right:8px;bottom:10px;z-index:15000;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:11px;background:linear-gradient(135deg,#0f3d28,#145338);color:#fff;border:1.5px solid #d4af37;box-shadow:0 10px 28px rgba(0,0,0,.35);font-size:12px;line-height:1.35';
-      bar.innerHTML = '<div style="min-width:0;flex:1"><b>Goldleaf Secure Android App</b></div>'
-        + '<a href="' + apkHref + '" style="flex:0 0 auto;padding:6px 12px;border-radius:8px;background:#d4af37;color:#0b2419;font-weight:800;font-size:11.8px;text-decoration:none;white-space:nowrap">Download Secure Android App</a>'
+      bar.innerHTML = '<div style="min-width:0;flex:1"><b>Goldleaf Android App (v11)</b></div>'
+        + '<a href="' + apkHref + '" style="flex:0 0 auto;padding:6px 12px;border-radius:8px;background:#d4af37;color:#0b2419;font-weight:800;font-size:11.8px;text-decoration:none;white-space:nowrap">Download v11 APK</a>'
         + '<button type="button" aria-label="Dismiss" style="flex:0 0 auto;background:transparent;border:0;color:#e2e8f0;font-size:16px;padding:2px 5px;cursor:pointer" onclick="try{localStorage.setItem(\'gl_android_apk_banner_dismissed\',String(Date.now()))}catch(_){};this.parentElement.remove()">✕</button>';
       document.body.appendChild(bar);
     } catch (_) {}
@@ -792,9 +794,9 @@
         || window.__glEnforceUniversalOsShield === true
         || !isExemptAutomationTestEnv();
       const protoHref = 'goldleaf://open?url=' + encodeURIComponent(location.href);
-      const winExeHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Windows.exe?v=2.39.16-win11';
-      const macZipHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-macOS.zip?v=2.39.16-mac11';
-      const linuxShHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Linux.sh?v=2.39.16-lin11';
+      const winExeHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Windows-v11.exe';
+      const macZipHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-macOS.zip?v=2.39.17-mac11';
+      const linuxShHref = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Linux.sh?v=2.39.17-lin11';
 
       if ((isSignedIn || isWebInstalledPwa) && enforceNow) {
         document.getElementById('glWindowsAppSecBanner')?.remove();
@@ -803,7 +805,7 @@
         const dlHref = osKind === 'windows' ? winExeHref : (osKind === 'macos' ? macZipHref : linuxShHref);
         const osName = osKind === 'windows' ? 'Windows' : (osKind === 'macos' ? 'macOS' : 'Linux');
         const openLabel = 'Open Installed Goldleaf Secure ' + osName + ' App';
-        const dlLabel = 'Download Secure ' + osName + ' App';
+        const dlLabel = 'Download Secure ' + osName + ' App (v11)';
         const gate = document.createElement('div');
         gate.id = gateId;
         gate.style.cssText = 'position:fixed;inset:0;z-index:2147483640;display:grid;place-items:center;padding:20px;background:linear-gradient(160deg,#091f16,#123a29);color:#f8f4ea;text-align:center;font-family:system-ui,-apple-system,sans-serif';
@@ -834,7 +836,7 @@
       bar.style.cssText = 'position:fixed;left:10px;right:10px;bottom:10px;max-width:680px;margin:0 auto;z-index:15000;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:11px;background:linear-gradient(135deg,#0f3d28,#145338);color:#fff;border:1.5px solid #d4af37;box-shadow:0 10px 28px rgba(0,0,0,.35);font-size:12px;line-height:1.35';
       bar.innerHTML = '<div style="min-width:0;flex:1"><b>Goldleaf Secure ' + osName + ' App</b></div>'
         + (osKind !== 'linux' ? '<a href="' + protoHref + '" style="flex:0 0 auto;padding:6px 11px;border-radius:8px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;font-weight:800;font-size:11.8px;text-decoration:none;white-space:nowrap">Open Installed App</a>' : '')
-        + '<a href="' + dlHref + '" style="flex:0 0 auto;padding:6px 12px;border-radius:8px;background:#d4af37;color:#0b2419;font-weight:800;font-size:11.8px;text-decoration:none;white-space:nowrap">Download Secure ' + osName + ' App</a>'
+        + '<a href="' + dlHref + '" style="flex:0 0 auto;padding:6px 12px;border-radius:8px;background:#d4af37;color:#0b2419;font-weight:800;font-size:11.8px;text-decoration:none;white-space:nowrap">Download Secure ' + osName + ' App (v11)</a>'
         + '<button type="button" aria-label="Dismiss" style="flex:0 0 auto;background:transparent;border:0;color:#e2e8f0;font-size:16px;padding:2px 5px;cursor:pointer" onclick="try{localStorage.setItem(\'gl_desktop_secure_banner_dismissed\',String(Date.now()))}catch(_){};this.parentElement.remove()">✕</button>';
       document.body.appendChild(bar);
     } catch (_) {}

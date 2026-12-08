@@ -932,8 +932,8 @@ function platformAuditView() {
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 12px;margin:10px 0;border-radius:10px;background:rgba(15,76,50,.06);border:1px solid rgba(15,76,50,.22)">
       <div style="font-size:12px"><b>Goldleaf Secure Apps</b></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Windows.exe?v=2.39.16-win11" class="button primary" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:800;text-decoration:none">Download Secure Windows App</a>
-        <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure.apk?v=2.39.16-apk11" class="button" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:750;text-decoration:none">Download Secure Android App</a>
+        <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Windows-v11.exe" class="button primary" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:800;text-decoration:none">Download Secure Windows App (v11)</a>
+        <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v11.apk" class="button" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:750;text-decoration:none">Download Secure Android App (v11)</a>
         <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-macOS.zip?v=2.39.16-mac11" class="button" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:750;text-decoration:none">Download Secure macOS App</a>
         <a href="https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Linux.sh?v=2.39.16-lin11" class="button" style="min-height:30px;padding:4px 10px;font-size:11.5px;font-weight:750;text-decoration:none">Download Secure Linux App</a>
       </div>
