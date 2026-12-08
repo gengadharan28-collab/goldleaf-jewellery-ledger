@@ -424,7 +424,7 @@ window.addEventListener('gl:rendered',()=>{try{if(typeof session!=='undefined'&&
   const start=()=>{
     const nav=document.getElementById('nav');
     if(!nav){setTimeout(start,500);return;}
-    new MutationObserver(kick).observe(nav,{childList:true,subtree:true});
+    new MutationObserver(kick).observe(nav,{childList:true,subtree:false});
     const more=document.getElementById('moreMenu');
     if(more&&!nav.contains(more))new MutationObserver(kick).observe(more,{childList:true,subtree:true});
   };
@@ -2202,17 +2202,20 @@ render();
     i.style.transform = 'translate(-50%,' + y + 'px) rotate(' + Math.round(pull * 2.5) + 'deg)';
     i.style.background = pull >= THRESHOLD ? '#15803d' : '#0f4c32';
   }, { passive: true });
+  const resetInd = () => { active = false; pull = 0; if (ind) { ind.style.transition = 'opacity .15s ease, transform .15s ease'; ind.style.opacity = '0'; ind.style.transform = 'translate(-50%,-60px)'; } };
+  document.addEventListener('touchcancel', resetInd, { passive: true });
   document.addEventListener('touchend', () => {
     if (!active) return;
     const done = pull >= THRESHOLD;
     active = false;
-    if (!done) { if (ind) { ind.style.opacity = '0'; } return; }
+    if (!done) { resetInd(); return; }
     if (document.querySelector('form[data-entry-dirty="1"]')) {
-      if (ind) ind.style.opacity = '0';
+      resetInd();
       try { window.say && say('Finish or save the entry first, then pull to refresh.'); } catch (_) {}
       return;
     }
-    if (ind) { ind.style.transition = 'transform .6s linear'; ind.style.transform = 'translate(-50%,30px) rotate(720deg)'; }
-    setTimeout(() => { try { location.reload(); } catch (_) {} }, 250);
+    if (ind) { ind.style.transition = 'transform .5s linear'; ind.style.transform = 'translate(-50%,30px) rotate(720deg)'; }
+    setTimeout(() => { try { location.reload(); } catch (_) {} }, 120);
+    setTimeout(resetInd, 1500);
   }, { passive: true });
 })();
