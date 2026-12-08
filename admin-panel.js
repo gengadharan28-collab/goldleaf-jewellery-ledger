@@ -1066,9 +1066,56 @@ function platformAccessFields(shop = {}) {
   const whatsappToggle = `<label class="platform-access-toggle"><input type="checkbox" name="mod_whatsapp" data-shop-id="${esc(shop.id || '')}" ${whatsappOn ? 'checked' : ''} onchange="${shop.id ? 'platformSetShopWhatsappAccess(this)' : 'platformToggleMultiBranchCard(this.form?.querySelector(\'input[name=mod_multi_branch]\'))'}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>WhatsApp Module</b><small>Opt-in per shop · Enable WhatsApp icons, 4-digit check &amp; Settings</small></span></label>`;
   const loanToggle = `<label class="platform-access-toggle"><input type="checkbox" name="jewel_loan" data-shop-id="${esc(shop.id || '')}" ${loanChecked ? 'checked' : ''} onchange="${shop.id ? 'platformSetLoanAccess(this)' : 'platformToggleMultiBranchCard(this.form?.querySelector(\'input[name=mod_multi_branch]\'))'}"><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Jewel Loan &amp; Auction</b><small>Allow Jewel Loan &amp; Auction module</small></span></label>`;
   const estOnlyNow = window.platformIsEstOnlyMods(modPrefs.modules);
-  const estOnlyBar = `<div class="gl-sa-estonly-bar" style="grid-column:1/-1;margin:2px 0 8px;padding:9px 12px;border:1.5px dashed #0f4c32;border-radius:10px;background:rgba(15,76,50,.05);display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:12.5px">Retail workspace mode:</b><button type="button" class="${estOnlyNow ? 'primary' : ''} gl-sa-mini-btn" onclick="platformBulkModules(this,'estonly')">🧾 Estimation / Quotation Only</button><button type="button" class="gl-sa-mini-btn" onclick="platformBulkModules(this,'defaults')">Full Retail ERP</button><small class="muted">${estOnlyNow ? 'Currently: Estimation / Quotation Only — shop sees only this module.' : 'One click: Retail ON + only Estimation / Quotation. Navigation shows just Estimation.'}</small></div>`;
+  const customModes = typeof window.platformGetCustomWorkspaceModes === 'function' ? window.platformGetCustomWorkspaceModes() : [];
+  const customModeBtns = customModes.map(m => `<span class="gl-sa-cmode-wrap" style="display:inline-flex;align-items:center;gap:2px"><button type="button" class="gl-sa-mini-btn" onclick="platformApplyCustomWorkspaceMode(this,'${esc(m.id)}')">★ ${esc(m.name)}</button><button type="button" class="gl-sa-mini-btn" style="padding:2px 6px;color:#b91c1c" title="Delete ${esc(m.name)}" onclick="platformDeleteCustomWorkspaceMode('${esc(m.id)}',this)">×</button></span>`).join('');
+  const estOnlyBar = `<div class="gl-sa-estonly-bar" style="grid-column:1/-1;margin:2px 0 8px;padding:9px 12px;border:1.5px dashed #0f4c32;border-radius:10px;background:rgba(15,76,50,.05);display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:12.5px">Retail workspace mode:</b><button type="button" class="${estOnlyNow ? 'primary' : ''} gl-sa-mini-btn" onclick="platformBulkModules(this,'estonly')">🧾 Estimation / Quotation Only</button><button type="button" class="gl-sa-mini-btn" onclick="platformBulkModules(this,'defaults')">Full Retail ERP</button>${customModeBtns}<button type="button" class="gl-sa-mini-btn" style="border-color:#b88728;color:#7b5f24;font-weight:700" onclick="platformSaveCustomWorkspaceMode(this)">+ Save Current as Mode</button><small class="muted">${estOnlyNow ? 'Currently: Estimation / Quotation Only — shop sees only this module.' : 'Pick a preset or turn modules ON/OFF below and save as your own named mode.'}</small></div>`;
   return `<div class="platform-checks">${toggle('retail','Retail',!!shop.retail_enabled,'Customer workspace')}${toggle('wholesale','Wholesale',!!shop.wholesale_enabled,'Party workspace')}${toggle('shared_rates','Live shared rate',shop.shared_rates_enabled!==false,'Auto-update from Super Admin')}${appUpdatesToggle}${screenProtToggle}${lockSalesDelToggle}${trialWatermarkToggle}${toggle('mod_multi_branch','Multi-Branch Access',mbOn,'Off by default · Show Branch Switcher & HO Overview','onchange="platformToggleMultiBranchCard(this);' + (shop.id ? 'platformSetShopModule(this,\'multi_branch\')' : '') + '"')}${themeStudioToggle}${formatDesignerToggle}${whatsappToggle}${loanToggle}${customerApp}</div>${estOnlyBar}${mbConfigBox}${granularHtml}`;
 }
+window.platformGetCustomWorkspaceModes = function() {
+  try {
+    const arr = JSON.parse(localStorage.getItem('gl_custom_workspace_modes') || '[]');
+    return Array.isArray(arr) ? arr : [];
+  } catch (_) { return []; }
+};
+window.platformSaveCustomWorkspaceMode = function(btn) {
+  const form = btn?.closest?.('form') || document;
+  const mods = {};
+  form.querySelectorAll('input[type="checkbox"][name^="mod_"]').forEach(cb => {
+    const k = cb.name.slice(4);
+    if (k) mods[k] = !!cb.checked;
+  });
+  const name = (window.prompt('Enter a name for this Retail Workspace Mode (e.g. Estimation + Backup):') || '').trim();
+  if (!name) return;
+  const modes = window.platformGetCustomWorkspaceModes().filter(m => m && m.name !== name);
+  modes.push({ id: 'cm_' + Date.now().toString(36), name, modules: mods });
+  try { localStorage.setItem('gl_custom_workspace_modes', JSON.stringify(modes)); } catch (_) {}
+  if (typeof say === 'function') say('Saved "' + name + '" to Retail Workspace Modes.');
+  if (typeof render === 'function') render();
+};
+window.platformApplyCustomWorkspaceMode = function(btn, id) {
+  const mode = window.platformGetCustomWorkspaceModes().find(m => m && m.id === id);
+  if (!mode || !mode.modules) return;
+  const form = btn?.closest?.('form') || document;
+  const retailCb = form.querySelector('input[name="retail"]');
+  if (retailCb) retailCb.checked = true;
+  form.querySelectorAll('input[type="checkbox"][name^="mod_"]').forEach(cb => {
+    const k = cb.name.slice(4);
+    if (k in mode.modules) cb.checked = !!mode.modules[k];
+  });
+  const anyMod = form.querySelector('input[type="checkbox"][name^="mod_"][data-shop-id]');
+  const shopId = anyMod?.getAttribute('data-shop-id') || '';
+  if (shopId && typeof window.platformSaveShopModulesMap === 'function') {
+    window.platformSaveShopModulesMap(shopId, mode.modules, 'Custom mode "' + mode.name + '" applied & synced live');
+  } else if (typeof say === 'function') {
+    say('"' + mode.name + '" applied — click Save to apply.');
+  }
+};
+window.platformDeleteCustomWorkspaceMode = function(id, btn) {
+  const modes = window.platformGetCustomWorkspaceModes().filter(m => m && m.id !== id);
+  try { localStorage.setItem('gl_custom_workspace_modes', JSON.stringify(modes)); } catch (_) {}
+  btn?.closest?.('.gl-sa-cmode-wrap')?.remove();
+  if (typeof say === 'function') say('Custom workspace mode removed.');
+};
 window.platformCheckTrialEnds = function() {
   try {
     if (!goldleafContext?.is_super_admin || !Array.isArray(goldleafAdminShops)) return;
