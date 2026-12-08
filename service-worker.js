@@ -1,4 +1,4 @@
-const CACHE = 'goldleaf-shell-v2697';
+const CACHE = 'goldleaf-shell-v2698';
 const CORE_SHELL = [
   './',
   './index.html',

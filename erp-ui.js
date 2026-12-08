@@ -331,12 +331,12 @@ window.erpApplyModuleEntitlementsBase=function(){
       const pid=btn.parentElement?.id||'';
       const top=pid==='nav'||pid==='moreMenu'||btn.parentElement?.classList?.contains('erp-shortcuts');
       const exempt=btn.classList.contains('more-button')||btn.dataset.glBackupNav||btn.dataset.retailLoanNav||btn.dataset.saNav||!lbl||/^(more|menu|sign out)$/i.test(lbl);
-      if(top&&!exempt){btn.hidden=true;btn.style.display='none';}
+      if(top&&!exempt){btn.hidden=true;btn.style.setProperty('display','none','important');}
       return;
     }
     const allow=window.glShopHasFeature(match[1]);
     btn.hidden=!allow;
-    btn.style.display=allow?'':'none';
+    if(allow)btn.style.removeProperty('display');else btn.style.setProperty('display','none','important');
   };
   document.querySelectorAll('#nav button:not(.more-button)').forEach(checkBtn);
   document.querySelectorAll('#erpWorkbar .erp-shortcuts > button').forEach(checkBtn);
@@ -398,7 +398,7 @@ window.erpApplyBackupNav=function(){
   if(allowSettings)document.body.dataset.estSettings='1';else delete document.body.dataset.estSettings;
   const lblOf=b=>String(b.getAttribute('aria-label')||b.getAttribute('title')||b.textContent||'').replace(/[▾▸]/g,'').trim();
   const keep=b=>{if(b.classList.contains('more-button'))return false;const l=lblOf(b);return /^(estimation|quotation)/i.test(l)||(allowSettings&&/^settings$/i.test(l));};
-  document.querySelectorAll('#nav > button, #erpWorkbar .erp-shortcuts > button').forEach(b=>{const k=keep(b);b.hidden=!k;b.style.display=k?'':'none';});
+  document.querySelectorAll('#nav > button, #erpWorkbar .erp-shortcuts > button').forEach(b=>{const k=keep(b);b.hidden=!k;if(k)b.style.removeProperty('display');else b.style.setProperty('display','none','important');});
   document.querySelectorAll('#moreMenu button, #nav > div:not(#moreMenu), .rga-sidebar-sub').forEach(b=>{b.hidden=true;});
   const okPage=(typeof page==='string')&&(page==='Estimation / Quotation'||(allowSettings&&page==='Settings'));
   if(!okPage&&!window.__glEstOnlyRouting){
@@ -413,7 +413,7 @@ window.erpApplyBackupNav=function(){
   }
 };
 window.addEventListener('gl:rendered',()=>{try{window.erpApplyEstOnlyIsolation();}catch(_){}});
-(function(){ if(!document.getElementById('glFeatureOffCss')){ const st=document.createElement('style'); st.id='glFeatureOffCss'; st.textContent='body.gl-off-chit .rc-v2c-chit-pick,body.gl-off-chit #rcEstChitBox,body.gl-off-chit #rcChitInfoCard,body.gl-off-chit .rc-est-chit-box,body.gl-off-chit [data-chit-only]{display:none!important}'; document.head.appendChild(st);} })();
+(function(){ if(!document.getElementById('glFeatureOffCss')){ const st=document.createElement('style'); st.id='glFeatureOffCss'; st.textContent='#nav [hidden],#moreMenu [hidden],#erpWorkbar [hidden]{display:none!important}body.gl-off-chit .rc-v2c-chit-pick,body.gl-off-chit #rcEstChitBox,body.gl-off-chit #rcChitInfoCard,body.gl-off-chit .rc-est-chit-box,body.gl-off-chit [data-chit-only]{display:none!important}'; document.head.appendChild(st);} })();
 // Re-apply module switches whenever ANY script (re)builds the navigation bar after our render pass
 (function(){
   if(window.__glNavObserver)return;
