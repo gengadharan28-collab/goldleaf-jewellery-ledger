@@ -1246,6 +1246,10 @@ window.platformSaveTrialOfferPopup = async function(e) {
     message: String(f.elements.message?.value || '').trim(),
     ctaLabel: String(f.elements.ctaLabel?.value || 'Subscribe Now').trim() || 'Subscribe Now',
     whatsapp: String(f.elements.whatsapp?.value || '').trim(),
+    packagePrice: String(f.elements.packagePrice?.value || '').trim(),
+    discountText: String(f.elements.discountText?.value || '').trim(),
+    intervalMinutes: Math.max(0, Math.round(Number(f.elements.intervalMinutes?.value || 0))),
+    pushNotify: !!f.elements.pushNotify?.checked,
     imageData: imgData || ''
   };
   platformSaveTrialOfferPopupMeta(cfg);
@@ -1271,6 +1275,10 @@ function platformAnnouncementsView() {
         ${platformInput('Offer Headline', 'title', 'text', offer.title || 'Special Goldleaf Offer — Upgrade Today!', 'maxlength="120" placeholder="e.g. Limited-Time Yearly Plan Offer!"')}
         ${platformInput('Subscribe Button Text', 'ctaLabel', 'text', offer.ctaLabel || 'Subscribe Now', 'maxlength="40"')}
         ${platformInput('WhatsApp / Contact No.', 'whatsapp', 'tel', offer.whatsapp || '', 'maxlength="20" placeholder="e.g. 919876543210"')}
+        ${platformInput('Package Price (Optional)', 'packagePrice', 'text', offer.packagePrice || '', 'maxlength="40" placeholder="e.g. ₹14,999 / Year"')}
+        ${platformInput('Discount Offer (Optional)', 'discountText', 'text', offer.discountText || '', 'maxlength="40" placeholder="e.g. 25% OFF / ₹3,000 OFF"')}
+        ${platformInput('Repeat Every (Minutes · 0 = Once/Day)', 'intervalMinutes', 'number', String(offer.intervalMinutes ?? 60), 'min="0" max="1440" step="1" title="e.g. 60 = Every 1 Hour, 30 = Every 30 Mins, 0 = Once per day"')}
+        <div class="field"><label class="platform-access-toggle" style="margin-top:16px"><input type="checkbox" name="pushNotify" ${offer.pushNotify !== false ? 'checked' : ''}><span class="platform-toggle-track" aria-hidden="true"><span></span></span><span><b>Send Push Notification</b><small>Notify Android App &amp; Browser on each trigger</small></span></label></div>
         <div class="field"><label>Upload Offer Graphic Image<input type="file" accept="image/*" onchange="platformUploadTrialOfferImage(this)"></label></div>
         <div class="field wide"><label>Offer Message<textarea name="message" rows="2" placeholder="Highlight plan discounts, GST filing, thermal tag print, etc.">${esc(offer.message || '')}</textarea></label></div>
         <div class="gl-sa-form-actions" style="grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap">

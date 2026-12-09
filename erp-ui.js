@@ -2132,9 +2132,9 @@ render();
         const wm=typeof window.glShopHasFeature==='function'&&window.glShopHasFeature('trial_watermark')===true;
         if(plan!=='trial'&&plan!=='demo'&&st!=='trial'&&!wm)return;
         const d=new Date();
-        const dayKey='gl_trial_popup_seen_'+[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
-        if(localStorage.getItem(dayKey)==='1')return;
-        localStorage.setItem(dayKey,'1');
+        const ivMin=Math.max(0,Number(cfg.intervalMinutes||0));if(ivMin>0){const lastAt=Number(localStorage.getItem('gl_trial_popup_last_at')||0);if(lastAt&&(Date.now()-lastAt)<ivMin*60000)return;localStorage.setItem('gl_trial_popup_last_at',String(Date.now()));}else{const dayKey='gl_trial_popup_seen_'+[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');if(localStorage.getItem(dayKey)==='1')return;localStorage.setItem(dayKey,'1');}if(document.getElementById('glTrialOfferModal'))return;
+        // handled above
+        // handled above
       }
       if(!cfg.title&&!cfg.message&&!cfg.imageData){
         if(forcePreview&&typeof say==='function')say('Add a headline, message or upload an image first to preview.');
@@ -2156,6 +2156,7 @@ render();
         +'<button type="button" aria-label="Close" onclick="document.getElementById(\'glTrialOfferModal\')?.remove()" style="background:transparent;border:0;color:#f3ead9;font-size:20px;line-height:1;min-height:28px;height:28px;width:28px;padding:0;cursor:pointer">✕</button>'
         +'</div>'
         +'<div style="padding:14px;background:var(--white,#fff);color:var(--ink,#172a21);display:grid;gap:11px">'
+        +((cfg.packagePrice||cfg.discountText)?'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+(cfg.packagePrice?'<span style="padding:4px 10px;border-radius:999px;background:#ecfdf5;border:1px solid #10b981;color:#065f46;font-weight:800;font-size:12.5px">💎 '+esc(cfg.packagePrice)+'</span>':'')+(cfg.discountText?'<span style="padding:4px 10px;border-radius:999px;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;font-weight:800;font-size:12.5px">🏷️ '+esc(cfg.discountText)+'</span>':'')+'</div>':'')
         +(cfg.imageData?'<img src="'+esc(cfg.imageData)+'" alt="Goldleaf Offer" style="width:100%;max-height:280px;object-fit:contain;border-radius:10px;border:1px solid var(--line,#e2e8f0)">':'')
         +(cfg.message?'<p style="margin:0;font-size:13px;line-height:1.5">'+esc(cfg.message)+'</p>':'')
         +'<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">'
@@ -2164,6 +2165,7 @@ render();
         +'</div></div></section>';
       modal.addEventListener('click',e=>{if(e.target===modal)modal.remove();});
       document.body.appendChild(modal);
+      if(cfg.pushNotify!==false){const pTitle='✨ '+(cfg.title||'Special Goldleaf Offer'),pBody=[cfg.packagePrice,cfg.discountText,cfg.message].filter(Boolean).join(' · ')||'Upgrade your Goldleaf plan today!';try{if(typeof window.glNotifyDevice==='function')window.glNotifyDevice(pTitle,pBody);else if('Notification'in window&&Notification.permission==='granted')new Notification(pTitle,{body:pBody});else if('Notification'in window&&Notification.permission==='default')Notification.requestPermission().then(p=>{if(p==='granted')new Notification(pTitle,{body:pBody});}).catch(()=>{});}catch(_){}}
       document.getElementById('glTrialOfferSubscribeBtn')?.addEventListener('click',()=>{
         if(subUrl)window.open(subUrl,'_blank','noopener');
         else if(typeof say==='function')say('Subscription request noted — contact Super Admin to activate your paid plan.');
@@ -2172,6 +2174,7 @@ render();
     }catch(_){}
   };
   setTimeout(()=>window.glMaybeShowDailyTrialOfferPopup?.(false),3200);
+  if(!window.__glTrialOfferTimer){window.__glTrialOfferTimer=setInterval(()=>window.glMaybeShowDailyTrialOfferPopup?.(false),60000);}
 })();
 
 // ===== Pull-to-refresh (phone / tablet / APK): drag down from top of any page to reload =====
