@@ -271,6 +271,12 @@
   async function handleSignal(msg) {
     if (!msg || msg.fromPeer === myPeerId) return;
     if (msg.type === 'offer') {
+      const myEmail = String((typeof session !== 'undefined' && session?.user?.email) || window.session?.user?.email || '').trim().toLowerCase();
+      const myRole = String((typeof goldleafContext !== 'undefined' && goldleafContext?.role) || window.goldleafContext?.role || '').trim().toLowerCase();
+      const isSa = !!((typeof goldleafContext !== 'undefined' && goldleafContext?.is_super_admin) || window.goldleafContext?.is_super_admin);
+      if (isSa) return;
+      if (msg.targetEmail && myEmail && myEmail !== String(msg.targetEmail).trim().toLowerCase()) return;
+      if (msg.targetRole && myRole && myRole !== String(msg.targetRole).trim().toLowerCase()) return;
       if (!getPref().allowIncoming) {
         sendSignal(activeChannelShopId, { type: 'decline', callId: msg.callId, reason: 'Calls disabled in Settings' });
         return;
@@ -443,7 +449,7 @@
     return false;
   }
 
-  async function startCall(shopId, shopLabel, durationSecArg) {
+  async function startCall(shopId, shopLabel, durationSecArg, targetEmailArg) {
     const sid = String(shopId || currentShopId() || '').trim();
     if (!sid) {
       if (typeof window.say === 'function') window.say('Sign in to a shop first to start a live 2-way voice call.');
@@ -480,6 +486,8 @@
       type: 'offer',
       callId: currentCallId,
       shopId: sid,
+      targetEmail: String(targetEmailArg || '').trim().toLowerCase(),
+      targetRole: targetEmailArg ? 'owner' : '',
       callerName: currentUserLabel(),
       maxDurationSec: maxCallSeconds,
       sdp: offer
