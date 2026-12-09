@@ -2930,6 +2930,7 @@ window.glHardBlockUi = function () {
 if (!document.getElementById('glHardBlockCss')) { try { window.glHardBlockUi(); document.getElementById('glDisconnectOverlay')?.remove(); } catch (_) {} }
 window.glClaimScreenSlot = async function (forceRender = false) {
   if (!session || !client || !goldleafContext?.shop_id || goldleafContext.is_super_admin || platformIsDemo()) return true;
+  try { if (sessionStorage.getItem('gl_sa_impersonate') === goldleafContext.shop_id) return true; } catch (_) {}
   const screenId = glGetScreenId();
   const meta = glGetScreenMeta();
   try {
@@ -3015,6 +3016,7 @@ window.platformLoginAsShop = async function (shopId, email, shopName) {
     try { localStorage.setItem('gl_sa_return_email', session.user?.email || ''); } catch (_) {}
     const v = await client.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' });
     if (v.error) throw v.error;
+    try { sessionStorage.setItem('gl_sa_impersonate', shopId); } catch (_) {}
     location.reload();
   } catch (e) {
     say(e?.message || 'Could not login as shop. Ensure super-admin-impersonate Edge Function is deployed.');
