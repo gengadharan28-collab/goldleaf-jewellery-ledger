@@ -42,7 +42,7 @@
     } catch (_) {}
     // Transmit breach telemetry silently to Supabase Cloud for Super Admin audit
     try {
-      if (typeof client !== 'undefined' && client && typeof client.rpc === 'function') {
+      if (!window.__glBreachRpcDisabled && typeof session !== 'undefined' && session && typeof client !== 'undefined' && client && typeof client.rpc === 'function') {
         client.rpc('goldleaf_log_security_breach', {
           p_event_type: entry.eventType,
           p_detail: entry.detail,
@@ -52,7 +52,7 @@
           p_page: entry.page,
           p_host: entry.host,
           p_ua: entry.ua
-        }).then(() => {}).catch(() => {});
+        }).then((r) => { if (r && r.error) window.__glBreachRpcDisabled = true; }).catch(() => { window.__glBreachRpcDisabled = true; });
       }
     } catch (_) {}
     const suppressLocalPopup = !!(opts && (opts.silentLocal || opts.lockScreen))

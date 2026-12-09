@@ -178,7 +178,7 @@ public class MainActivity extends AppCompatActivity {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         ));
-        mainHandler.postDelayed(this::hideSplashOverlay, 3500);
+        mainHandler.postDelayed(this::hideSplashOverlay, 1500);
 
         setContentView(root);
 
@@ -236,6 +236,12 @@ public class MainActivity extends AppCompatActivity {
                 }
                 startActivity(new Intent(Intent.ACTION_VIEW, uri));
                 return true;
+            }
+
+            @Override
+            public void onPageCommitVisible(WebView view, String url) {
+                super.onPageCommitVisible(view, url);
+                hideSplashOverlay();
             }
 
             @Override
