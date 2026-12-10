@@ -1,4 +1,4 @@
-const CACHE = 'goldleaf-shell-v2709';
+const CACHE = 'goldleaf-shell-v2710';
 const CORE_SHELL = [
   './',
   './index.html',
@@ -16,7 +16,7 @@ const CORE_SHELL = [
   './gl-modal-system.js?v=2.39.18&toast=2&otp=2&wa=5',
   './gl-autocomplete.js?v=2.38.40',
   './app-v2.js?v=2.39.12&wa=2',
-  './admin-panel.js?v=2.39.19&nav=27&invite=3&wa=1',
+  './admin-panel.js?v=2.39.19&nav=28&invite=3&wa=1',
   './pdf-templates-v21281.js?v=2.39.19&southindia=1&presetdd=1&fastpdf=3',
   './direct-print-helper.js?v=2.39.19&lan=3&crisp=39&native560=3',
   './erp-ui.js?v=2.39.19&fr=22&clean=11&tamil=5&hodash=1&ratebar=2',

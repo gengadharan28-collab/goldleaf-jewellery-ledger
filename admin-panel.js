@@ -1070,7 +1070,13 @@ function platformAccessFields(shop = {}) {
   const customModeBtns = customModes.map(m => `<span class="gl-sa-cmode-wrap" style="display:inline-flex;align-items:center;gap:2px"><button type="button" class="gl-sa-mini-btn" onclick="platformApplyCustomWorkspaceMode(this,'${esc(m.id)}')">★ ${esc(m.name)}</button><button type="button" class="gl-sa-mini-btn" style="padding:2px 6px;color:#b91c1c" title="Delete ${esc(m.name)}" onclick="platformDeleteCustomWorkspaceMode('${esc(m.id)}',this)">×</button></span>`).join('');
   const estOnlyBar = `<div class="gl-sa-estonly-bar" style="grid-column:1/-1;margin:2px 0 8px;padding:9px 12px;border:1.5px dashed #0f4c32;border-radius:10px;background:rgba(15,76,50,.05);display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:12.5px">Retail workspace mode:</b><button type="button" class="${estOnlyNow ? 'primary' : ''} gl-sa-mini-btn" onclick="platformBulkModules(this,'estonly')">🧾 Estimation / Quotation Only</button><button type="button" class="gl-sa-mini-btn" onclick="platformBulkModules(this,'defaults')">Full Retail ERP</button>${customModeBtns}<button type="button" class="gl-sa-mini-btn" style="border-color:#b88728;color:#7b5f24;font-weight:700" onclick="platformSaveCustomWorkspaceMode(this)">+ Save Current as Mode</button><small class="muted">${estOnlyNow ? 'Currently: Estimation / Quotation Only — shop sees only this module.' : 'Pick a preset or turn modules ON/OFF below and save as your own named mode.'}</small></div>`;
   const rateUrl = String(modPrefs.rateSourceUrl || '');
-  const rateUrlBox = `<div class="gl-sa-rateurl-box" style="grid-column:1/-1;margin:2px 0 8px;padding:9px 12px;border:1px solid #d4af37;border-radius:10px;background:rgba(212,175,55,.07);display:${shop.shared_rates_enabled!==false?'flex':'none'};align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:12px">🌐 Live Rate Website URL:</b><input type="url" name="rate_source_url" value="${esc(rateUrl)}" placeholder="https://example.com/gold-rate-today" style="flex:1;min-width:220px;min-height:34px;padding:5px 10px;border-radius:8px;border:1px solid var(--line,#d4c9b4)"><button type="button" class="primary gl-sa-mini-btn" onclick="platformFetchShopRateFromUrl(this,'${esc(shop.id || '')}')">Fetch &amp; Update Rate</button></div>`;
+  const rf = modPrefs.lastRateFetch || null;
+  const rateStatusHtml = rf
+    ? (rf.ok
+      ? `<div class="gl-sa-rateurl-status" style="flex:1 1 100%;font-size:11.5px;color:#15803d;font-weight:700">✓ Last Fetched (${esc(platformDateTime(rf.at))}): 24K ₹${esc(rf.gold24 || '—')} · 22K ₹${esc(rf.gold22 || '—')} · 18K ₹${esc(rf.gold18 || '—')} · Silver ₹${esc(rf.silver || '—')}</div>`
+      : `<div class="gl-sa-rateurl-status" style="flex:1 1 100%;font-size:11.5px;color:#b91c1c;font-weight:700">✕ Fetch Failed (${esc(platformDateTime(rf.at))}): ${esc(rf.error || 'Error')}</div>`)
+    : `<div class="gl-sa-rateurl-status muted" style="flex:1 1 100%;font-size:11px">Paste a bullion/jewellery website URL and click <b>Fetch &amp; Update Rate</b> to test &amp; view live fetched rates here.</div>`;
+  const rateUrlBox = `<div class="gl-sa-rateurl-box" style="grid-column:1/-1;margin:2px 0 8px;padding:9px 12px;border:1px solid #d4af37;border-radius:10px;background:rgba(212,175,55,.07);display:${shop.shared_rates_enabled!==false?'flex':'none'};align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:12px">🌐 Live Rate Website URL:</b><input type="url" name="rate_source_url" value="${esc(rateUrl)}" placeholder="https://example.com/gold-rate-today" style="flex:1;min-width:220px;min-height:34px;padding:5px 10px;border-radius:8px;border:1px solid var(--line,#d4c9b4)"><button type="button" class="primary gl-sa-mini-btn" onclick="platformFetchShopRateFromUrl(this,'${esc(shop.id || '')}')">Fetch &amp; Update Rate</button>${rateStatusHtml}</div>`;
   return `<div class="platform-checks">${toggle('retail','Retail',!!shop.retail_enabled,'Customer workspace')}${toggle('wholesale','Wholesale',!!shop.wholesale_enabled,'Party workspace')}${toggle('shared_rates','Live shared rate',shop.shared_rates_enabled!==false,'Auto-update from Super Admin','onchange="platformToggleRateUrlBox(this)"')}${appUpdatesToggle}${screenProtToggle}${lockSalesDelToggle}${trialWatermarkToggle}${toggle('mod_multi_branch','Multi-Branch Access',mbOn,'Off by default · Show Branch Switcher & HO Overview','onchange="platformToggleMultiBranchCard(this);' + (shop.id ? 'platformSetShopModule(this,\'multi_branch\')' : '') + '"')}${themeStudioToggle}${formatDesignerToggle}${whatsappToggle}${loanToggle}${customerApp}</div>${rateUrlBox}${estOnlyBar}${mbConfigBox}${granularHtml}`;
 }
 window.platformToggleRateUrlBox = function(cb) {
@@ -1092,7 +1098,9 @@ window.platformFetchShopRateFromUrl = async function(btn, shopId) {
     } catch (_) {}
   }
   if (!client || !session) { say('Rate URL saved locally.'); return; }
-  const prev = btn.textContent; btn.disabled = true; btn.textContent = 'Fetching…';
+  const statusEl = form?.querySelector?.('.gl-sa-rateurl-status');
+  const setSt = (ok, txt) => { if (statusEl) { statusEl.style.color = ok ? '#15803d' : '#b91c1c'; statusEl.style.fontWeight = '700'; statusEl.textContent = txt; } };
+  const prev = btn.textContent; btn.disabled = true; btn.textContent = 'Fetching…'; setSt(true, '⏳ Fetching rates from website…');
   try {
     const res = await client.functions.invoke('fetch-gold-rate', { body: { shop_id: shopId, url } });
     if (res.error) throw res.error;
@@ -1105,9 +1113,29 @@ window.platformFetchShopRateFromUrl = async function(btn, shopId) {
     if (d.silver) cur.silver = d.silver;
     cur.updatedAt = new Date().toISOString();
     if (typeof window.platformSaveSharedRates === 'function') await window.platformSaveSharedRates(cur);
-    say('Fetched & updated rates: 24K ₹' + (d.gold24 || '—') + ' · 22K ₹' + (d.gold22 || '—') + ' · Silver ₹' + (d.silver || '—'));
+    if (shopId) {
+      try {
+        const all = JSON.parse(localStorage.getItem('goldleaf_admin_shop_modules') || '{}');
+        all[shopId] = Object.assign({}, all[shopId] || {}, { rateSourceUrl: url, lastRateFetch: { ok: true, gold24: d.gold24, gold22: d.gold22, gold18: d.gold18, silver: d.silver, at: cur.updatedAt } });
+        localStorage.setItem('goldleaf_admin_shop_modules', JSON.stringify(all));
+        await window.platformSyncModulePrefsToCloud?.();
+      } catch (_) {}
+    }
+    const msg = '✓ Fetched & Updated: 24K ₹' + (d.gold24 || '—') + ' · 22K ₹' + (d.gold22 || '—') + ' · 18K ₹' + (d.gold18 || '—') + ' · Silver ₹' + (d.silver || '—');
+    setSt(true, msg);
+    say(msg);
   } catch (e) {
-    say(e?.message || 'Could not fetch rate from URL. Ensure fetch-gold-rate Edge Function is deployed.');
+    const errMsg = e?.message || 'Could not fetch rate from URL.';
+    if (shopId) {
+      try {
+        const all = JSON.parse(localStorage.getItem('goldleaf_admin_shop_modules') || '{}');
+        all[shopId] = Object.assign({}, all[shopId] || {}, { rateSourceUrl: url, lastRateFetch: { ok: false, error: errMsg, at: new Date().toISOString() } });
+        localStorage.setItem('goldleaf_admin_shop_modules', JSON.stringify(all));
+        await window.platformSyncModulePrefsToCloud?.();
+      } catch (_) {}
+    }
+    setSt(false, '✕ Fetch Failed: ' + errMsg);
+    say(errMsg);
   } finally {
     btn.disabled = false; btn.textContent = prev;
   }
