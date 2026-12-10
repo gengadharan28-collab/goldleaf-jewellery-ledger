@@ -5,12 +5,26 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-function pickNum(text: string, patterns: RegExp[], min: number, max: number): number | null {
+function normPerGram(val: number, ctx: string, isSilver = false): number {
+  if (isSilver) {
+    if (val > 5000 || /\b1\s*kg\b|per\s*kg/i.test(ctx)) return Math.round((val / 1000) * 100) / 100;
+    if (val > 600 && /\b10\s*g/i.test(ctx)) return Math.round((val / 10) * 100) / 100;
+    return val;
+  }
+  if (val > 40000 && /10\s*(?:g|gm|gram)/i.test(ctx)) return Math.round(val / 10);
+  if (val > 30000 && /(?:8\s*(?:g|gm|gram)|sovereign|pavan)/i.test(ctx)) return Math.round(val / 8);
+  if (val > 45000 && val < 150000) return Math.round(val / 10);
+  return val;
+}
+
+function pickRate(text: string, patterns: RegExp[], min: number, max: number, isSilver = false): number | null {
   for (const re of patterns) {
     const m = text.match(re);
     if (m && m[1]) {
-      const val = Number(m[1].replace(/,/g, ''));
-      if (Number.isFinite(val) && val >= min && val <= max) return val;
+      const raw = Number(m[1].replace(/,/g, ''));
+      if (!Number.isFinite(raw) || raw <= 0) continue;
+      const val = normPerGram(raw, m[0], isSilver);
+      if (val >= min && val <= max) return val;
     }
   }
   return null;
@@ -41,45 +55,52 @@ Deno.serve(async (req) => {
 
     const resp = await fetch(String(url), {
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/json;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'en-IN,en;q=0.9',
       },
     });
     if (!resp.ok) {
-      return new Response(JSON.stringify({ ok: false, error: `Website returned HTTP ${resp.status}` }), {
-        status: 400,
+      return new Response(JSON.stringify({ ok: false, error: `Website returned HTTP ${resp.status} (site may block automated requests)` }), {
+        status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
     const raw = await resp.text();
-    const clean = raw
+    const visibleText = raw
       .replace(/<script[\s\S]*?<\/script>/gi, ' ')
       .replace(/<style[\s\S]*?<\/style>/gi, ' ')
       .replace(/<[^>]+>/g, ' ')
-      .replace(/&nbsp;|&#160;/gi, ' ')
+      .replace(/&nbsp;|&#160;|&#8377;/gi, ' ')
       .replace(/\s+/g, ' ');
+    const combined = visibleText + ' ' + raw.replace(/\s+/g, ' ');
 
-    const gold24 = pickNum(clean, [
-      /24\s*(?:K|KT|Carat)[^0-9]{0,40}?(?:₹|Rs\.?|INR)?\s*([\d,]{4,6}(?:\.\d{1,2})?)/i,
-      /999[^0-9]{0,30}?(?:₹|Rs\.?|INR)\s*([\d,]{4,6}(?:\.\d{1,2})?)/i,
+    const gold24 = pickRate(combined, [
+      /(?:24\s*(?:K|KT|Carat)|999\s*(?:Pure|Gold)?|gold[_-]?24k?)[^0-9]{0,60}?(?:₹|Rs\.?|INR|:)?\s*([\d,]{4,7}(?:\.\d{1,2})?)/i,
+      /"(?:gold24|rate24|g24|price_24k)"\s*:\s*"?([\d,.]{4,8})"?/i,
     ], 3000, 25000);
 
-    const gold22 = pickNum(clean, [
-      /22\s*(?:K|KT|Carat)[^0-9]{0,40}?(?:₹|Rs\.?|INR)?\s*([\d,]{4,6}(?:\.\d{1,2})?)/i,
-      /916[^0-9]{0,30}?(?:₹|Rs\.?|INR)\s*([\d,]{4,6}(?:\.\d{1,2})?)/i,
+    const gold22 = pickRate(combined, [
+      /(?:22\s*(?:K|KT|Carat)|916\s*(?:BIS|Hallmark|Gold)?|gold[_-]?22k?)[^0-9]{0,60}?(?:₹|Rs\.?|INR|:)?\s*([\d,]{4,7}(?:\.\d{1,2})?)/i,
+      /"(?:gold22|rate22|g22|price_22k)"\s*:\s*"?([\d,.]{4,8})"?/i,
     ], 3000, 25000);
 
-    const gold18 = pickNum(clean, [
-      /18\s*(?:K|KT|Carat)[^0-9]{0,40}?(?:₹|Rs\.?|INR)?\s*([\d,]{4,6}(?:\.\d{1,2})?)/i,
+    const gold18 = pickRate(combined, [
+      /(?:18\s*(?:K|KT|Carat)|750\s*Gold|gold[_-]?18k?)[^0-9]{0,60}?(?:₹|Rs\.?|INR|:)?\s*([\d,]{4,7}(?:\.\d{1,2})?)/i,
+      /"(?:gold18|rate18|g18|price_18k)"\s*:\s*"?([\d,.]{4,8})"?/i,
     ], 2000, 20000);
 
-    const silver = pickNum(clean, [
-      /Silver[^0-9]{0,40}?(?:₹|Rs\.?|INR)?\s*([\d,]{2,5}(?:\.\d{1,2})?)/i,
-    ], 30, 500);
+    const silver = pickRate(combined, [
+      /(?:Silver(?:\s*\(?(?:1\s*g|1\s*gm|1\s*kg|999)\)?)?|pure\s*silver)[^0-9]{0,60}?(?:₹|Rs\.?|INR|:)?\s*([\d,]{2,7}(?:\.\d{1,2})?)/i,
+      /"(?:silver|silverRate|silver_rate)"\s*:\s*"?([\d,.]{2,7})"?/i,
+    ], 30, 500, true);
 
     if (!gold24 && !gold22 && !silver) {
-      return new Response(JSON.stringify({ ok: false, error: 'Could not detect 24K/22K/Silver rates on that page' }), {
+      return new Response(JSON.stringify({
+        ok: false,
+        error: 'Could not detect 24K/22K/Silver rates (website may load prices dynamically via JS or block bots)',
+      }), {
         status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
