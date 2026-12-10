@@ -2307,3 +2307,30 @@ html[data-theme="dark"] body[data-erp] .erp-rate-chip > span:hover,
 html[data-theme="dark"] body[data-erp] .erp-rate-chip > span:active {
   background: rgba(212, 175, 55, 0.16) !important;
 }
+
+/* Compact, zero-overlap responsive Login & Rate Bar across all devices */
+.c2-rate-bar{padding:8px 14px!important;flex-wrap:wrap!important;gap:6px 10px!important}
+.c2-rate-items{gap:5px 7px!important;min-width:0!important;flex:1 1 auto!important}
+.c2-rate-items>span:not(.c2-rate-dot){white-space:nowrap!important}
+.c2-live-pill{flex-shrink:0!important}
+.c2-body{padding:18px 20px 20px!important}
+.c2-header{margin-bottom:12px!important}
+.c2-logo-mark{width:48px!important;height:48px!important;border-radius:14px!important;margin-bottom:7px!important}
+.c2-logo-mark svg{width:42px!important;height:42px!important}
+.c2-title{font-size:21px!important}
+.c2-sub{margin-top:3px!important;font-size:10px!important}
+.c2-tabs{margin-bottom:12px!important;padding:3px!important}
+.c2-tab{min-height:34px!important;padding:6px 8px!important}
+.c2-group{margin-bottom:10px!important}
+.c2-label{margin-bottom:4px!important}
+.c2-btn{min-height:40px!important;margin-top:4px!important}
+.c2-links{margin-top:10px!important}
+#glLangSwitcher{margin:8px 0 0!important}
+@media(max-width:480px){
+  .c2-rate-bar{padding:7px 11px!important;font-size:10.5px!important}
+  .c2-rate-items{gap:4px 5px!important;font-size:10.5px!important}
+  .c2-live-pill{padding:2px 7px!important;font-size:9px!important}
+  .c2-body{padding:14px 14px 16px!important}
+  .c2-logo-mark{width:42px!important;height:42px!important}
+  .c2-logo-mark svg{width:36px!important;height:36px!important}
+}
