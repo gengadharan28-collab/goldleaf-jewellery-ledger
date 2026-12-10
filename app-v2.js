@@ -514,7 +514,7 @@ window.pullCloud=async function(){
 
 async function v2CheckCloudForChanges(){
   if(!session||!client||v2CloudBusy||v2CloudCheckBusy||document.visibilityState!=='visible')return;
-  if(typeof window.v2HasFocusedEdit==='function'&&window.v2HasFocusedEdit())return;
+  if(!document.getElementById('glStaffOtpWaitModal')&&typeof window.v2HasFocusedEdit==='function'&&window.v2HasFocusedEdit())return;
   v2CloudCheckBusy=true;
   try{
     if(localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1'){await pullCloud();return}

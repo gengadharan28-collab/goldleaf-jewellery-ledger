@@ -913,6 +913,9 @@
       : ((typeof db !== 'undefined' && Array.isArray(db?.retailDocuments) ? db.retailDocuments : [])
           .find(d => d && (d.kind === 'retail-app-config' || d.type === 'retail-app-config')) || {});
     if (!cfg.otpMasterEnabled || !cfg[otpKey]) return Promise.resolve(true);
+    const ctxRole = String((typeof goldleafContext !== 'undefined' && goldleafContext?.role) || window.goldleafContext?.role || '').toLowerCase();
+    const isOwnerAdmin = !!((typeof goldleafContext !== 'undefined' && goldleafContext?.is_super_admin) || window.goldleafContext?.is_super_admin || ctxRole === 'owner');
+    if (isOwnerAdmin && !opts?.forcePrompt) return Promise.resolve(true);
 
     const cacheKey = opts?.cacheKey ? (otpKey + ':' + opts.cacheKey) : '';
     if (cacheKey && opts?.consumeCache) {
@@ -1007,7 +1010,8 @@
         ev.preventDefault();
         const entered = String(this.elements.otp.value || '').trim();
         const errEl = ov.querySelector('#glStaffOtpErr');
-        if (entered === req.otpCode) {
+        const matchAnyPending = (db.retailDocuments || []).some(d => d && (d.kind === 'retail-otp-request' || d.type === 'retail-otp-request') && d.status === 'Pending' && d.otpKey === otpKey && String(d.otpCode || '').trim() === entered);
+        if (entered === req.otpCode || matchAnyPending) {
           window.glDecideOtpRequest(req.id, true, true);
           finish(true);
         } else {
@@ -1029,6 +1033,9 @@
     setInterval(() => {
       try {
         if (typeof session === 'undefined' || !session || typeof db === 'undefined' || !db?.retailDocuments) return;
+        const ctxRole = String((typeof goldleafContext !== 'undefined' && goldleafContext?.role) || window.goldleafContext?.role || '').toLowerCase();
+        const isOwnerAdmin = !!((typeof goldleafContext !== 'undefined' && goldleafContext?.is_super_admin) || window.goldleafContext?.is_super_admin || ctxRole === 'owner');
+        if (!isOwnerAdmin && !window._glForceAdminOtpDemo) return;
         const myEmail = String(session?.user?.email || '').trim().toLowerCase();
         const pending = window.glOtpRequests().find(r =>
           r.status === 'Pending' &&
@@ -1037,7 +1044,10 @@
           (!r.expiresAt || Date.parse(r.expiresAt) > Date.now()) &&
           (String(r.requestedBy || '').trim().toLowerCase() !== myEmail || window._glForceAdminOtpDemo)
         );
-        if (pending) window.glShowAdminOtpNotificationModal(pending);
+        if (pending) {
+          try { window.glSyncBellBadge?.(); window.glPlayBubbleSound?.('urgent'); window.glNotifyDevice?.('🔐 Admin Approval Needed: ' + (pending.actionLabel || 'Action'), (pending.recordSummary || '') + ' · OTP: ' + (pending.otpCode || '')); } catch (_) {}
+          window.glShowAdminOtpNotificationModal(pending);
+        }
       } catch (_) {}
     }, 2500);
   }
