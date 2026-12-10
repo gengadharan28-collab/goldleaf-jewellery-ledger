@@ -2,9 +2,10 @@
 const erpThemeLink=document.getElementById('glErpThemeLink')||(()=>{const l=document.createElement('link');l.id='glErpThemeLink';l.rel='stylesheet';l.href='./erp-theme.css?v=2.39.09';document.head.append(l);return l;})();
 window.toggleTheme=function(){appTheme=appTheme==='dark'?'light':'dark';document.documentElement.dataset.theme=appTheme;localStorage.setItem('goldleaf-theme',appTheme);document.querySelectorAll('[onclick="toggleTheme()"]') .forEach(button=>{button.textContent=appTheme==='dark'?'☀'+(button.closest('.retail-sale-tools')?'':' Light'):'☾'+(button.closest('.retail-sale-tools')?'':' Dark');button.setAttribute('aria-label',appTheme==='dark'?'Switch to light theme':'Switch to dark theme');});erpSyncToolbarTheme();};
 function erpMarkEntryDirty(form=document.getElementById('customerSaleForm')){if(form?.dataset)form.dataset.entryDirty='1';}
-for(const eventName of ['input','change'])document.addEventListener(eventName,event=>{const form=event.target.closest?.('#customerSaleForm');if(form)erpMarkEntryDirty(form);},true);
+for(const eventName of ['input','change'])document.addEventListener(eventName,event=>{const form=event.target.closest?.('#customerSaleForm,#rcTagBatchForm,#rcEstimateForm,#app form:not(.gl-no-dirty)');if(form&&!event.target.closest?.('input[type="search"]'))erpMarkEntryDirty(form);},true);
+document.addEventListener('submit',event=>{const form=event.target.closest?.('form[data-entry-dirty="1"]');if(form)delete form.dataset.entryDirty;},true);
 const erpPreviousEditCheck=window.v2HasFocusedEdit;
-window.v2HasFocusedEdit=function(){return erpPreviousEditCheck()||document.body.classList.contains('retail-entry-dialog-open')||!!document.querySelector('#customerSaleForm[data-entry-dirty="1"],#erpNavSearch:focus');};
+window.v2HasFocusedEdit=function(){return erpPreviousEditCheck()||document.body.classList.contains('retail-entry-dialog-open')||!!document.querySelector('#customerSaleForm[data-entry-dirty="1"],#rcTagBatchForm[data-entry-dirty="1"],#rcEstimateForm[data-entry-dirty="1"],#app form[data-entry-dirty="1"],#erpNavSearch:focus');};
 function erpRefreshDialogState(){const open=!!document.querySelector('#oldGoldPanel:not(.hidden),#retailGSTPanel:not(.hidden)');document.body.classList.toggle('retail-entry-dialog-open',open);return open;}
 function erpSetEntryDialog(id,force,buttonId){
   const panel=document.getElementById(id),button=document.getElementById(buttonId);if(!panel)return;
