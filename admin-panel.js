@@ -1470,7 +1470,7 @@ function platformShops() {
     const maxShopScreens = Math.max(1, n(s.user_seats) > 0 ? n(s.user_seats) : n(s.owner_seats));
     const scrTone = liveShopScreens.length >= maxShopScreens ? 'warn' : 'ok';
     const screenBadge = `<span class="gl-sa-status gl-sa-status-${scrTone}" title="Live screens / allowed">${saIcon('monitor', 12)}<span>${liveShopScreens.length}/${maxShopScreens}</span></span>`
-      + `<button type="button" class="gl-sa-mini-btn gl-sa-btn-call" onclick="event.stopPropagation();window.glVoiceCall&&glVoiceCall.startCall('${esc(s.id)}','${esc(s.shop_name)}',undefined,'${esc(s.email || '')}')" title="Start 2-way consented live support voice call (Shop Admin only)">${saIcon('phone', 12)}<span>Call</span></button>`
+      + `<button type="button" class="gl-sa-mini-btn gl-sa-btn-call" onclick="event.stopPropagation();platformConfirmShopCall('${esc(s.id)}','${esc(s.shop_name)}','${esc(s.email || '')}')" title="Call Shop Admin (2-click confirm)">${saIcon('phone', 12)}<span>Call</span></button>`
       + (`<button type="button" class="gl-sa-mini-btn" style="border-color:#0f4c32;color:#0f4c32;font-weight:700" onclick="event.stopPropagation();platformLoginAsShop('${s.id}','${esc(s.email || '')}','${esc(s.shop_name)}')" title="Open this shop directly as Shop Admin"><span>🔑 Login</span></button>`)
       + (`<button type="button" class="gl-sa-mini-btn gl-sa-btn-danger" onclick="event.stopPropagation();platformKickShopScreens('${s.id}','${esc(s.shop_name)}')" title="Disconnect all screens of this shop (live now: ${liveShopScreens.length})">${saIcon('power', 12)}<span>Kick</span></button>`)
       + `<button type="button" class="gl-sa-mini-btn" onclick="event.stopPropagation();platformExportShopJson('${esc(s.id)}')" title="Export Tenant JSON">${saIcon('download', 12)}<span>JSON</span></button>`
@@ -3117,6 +3117,14 @@ window.platformKickScreen = async function (screenId) {
   try { window.setupGlobalEntitlementsRealtime?.(); await window._glGlobalEntChannel?.send?.({ type: 'broadcast', event: 'kick_screen', payload: { screen_id: screenId, shop_id: null, at: Date.now() } }); } catch (_) {}
 };
 
+window.platformConfirmShopCall = async function (shopId, shopName, email) {
+  if (!window.glVoiceCall) { say('Voice call module is still loading.'); return; }
+  const ok = typeof window.glModalConfirm === 'function'
+    ? await window.glModalConfirm('Do you want to call "' + (shopName || 'this shop') + '" Shop Admin' + (email ? ' (' + email + ')' : '') + '?\n\nOnly the Shop Admin will receive the ring.', { title: '📞 Call Shop Admin', okText: '📞 Call Now', cancelText: 'Cancel' })
+    : window.confirm('Call "' + (shopName || 'this shop') + '" Shop Admin' + (email ? ' (' + email + ')' : '') + '?');
+  if (!ok) return;
+  window.glVoiceCall.startCall(shopId, shopName, undefined, email || '');
+};
 window.platformLoginAsShop = async function (shopId, email, shopName) {
   if (!client || !session || !goldleafContext?.is_super_admin) { say('Super Admin session required.'); return; }
   if (!email) { say('No owner email found for ' + (shopName || 'this shop') + '.'); return; }
