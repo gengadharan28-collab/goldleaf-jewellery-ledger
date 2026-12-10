@@ -2664,7 +2664,7 @@ window.pullCloud=async function(){
     const bootRendered = !!window.__glSyncHydrated && !previous && !resetApplied;
     const ctxChanged = previous?.has_access!==goldleafContext.has_access||previous?.retail_enabled!==goldleafContext.retail_enabled||previous?.wholesale_enabled!==goldleafContext.wholesale_enabled||previous?.jewel_loan_enabled!==goldleafContext.jewel_loan_enabled||prevModsJson!==nextModsJson||(window.glScreenState&&!window.glScreenState.allowed);
     if(ctxChanged) window.erpApplyModuleEntitlements?.();
-    if(resetApplied||(!unchangedHydrated&&dataChanged&&!v2HasFocusedEdit())||(!bootRendered&&!previous)||ctxChanged)render();
+    if(resetApplied||(!unchangedHydrated&&dataChanged&&!v2HasFocusedEdit())||(!bootRendered&&!previous)||(ctxChanged&&!v2HasFocusedEdit()))render();
   }catch(error){window.glLastContextSyncAt=Date.now();platformError=error.message;window.v2LastSyncError=error.message;setCloudStatus('Cloud connection needs attention');if(!previous&&!v2HasFocusedEdit())render();}
   finally{v2CloudBusy=false;}
 };
@@ -3114,7 +3114,7 @@ if (!window.__glModuleLiveSyncStarted) {
       if (before !== after) {
         try { window.glApplyEffectiveScreenProtectionNow?.(); window.erpSyncUpdatePill?.(); window.glSyncWhatsappVisibility?.(); } catch (_) {}
         if (typeof v2HasFocusedEdit !== 'function' || !v2HasFocusedEdit()) render();
-        else setTimeout(() => { try { render(); } catch (_) {} }, 4000);
+        else try { window.erpApplyModuleEntitlements?.(); } catch (_) {}
       }
     } catch (_) {
     } finally { busy = false; }

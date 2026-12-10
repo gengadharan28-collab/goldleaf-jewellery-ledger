@@ -5549,7 +5549,8 @@ window.rcTagProductChanged=function(select){
     else purInput.setAttribute('required','');
   }
   const cleanProdSize = (p.size && !String(p.size).includes(',')) ? p.size : (r.querySelector('[data-tag="size"]')?.value || '');
-  const values={group:p.group||'',printName:p.printName||'',makingMode:p.makingMode||'fixed',makingRate:p.makingRate||0,wastageMode:p.wastageMode||'percent',wastage:p.wastage||0,purity:p.purity||(isSilver?92.5:92),huid:p.huid||'',stoneType:p.stoneType||'none',stonePieces:p.stonePieces||0,stoneCarat:p.stoneCarat||0,stoneCharge:p.stoneCharge||0,size:cleanProdSize};
+  const values={printName:p.printName||'',makingMode:p.makingMode||'fixed',makingRate:p.makingRate||0,wastageMode:p.wastageMode||'percent',wastage:p.wastage||0,purity:p.purity||(isSilver?92.5:92),huid:p.huid||'',stoneType:p.stoneType||'none',stonePieces:p.stonePieces||0,stoneCarat:p.stoneCarat||0,stoneCharge:p.stoneCharge||0,size:cleanProdSize};
+  if(p.group)values.group=p.group;
   for(const [k,v] of Object.entries(values)){const el=r.querySelector('[data-tag="'+k+'"]');if(el)el.value=v}
   const modSel=r.querySelector('[data-tag="model"]');
   if(modSel) modSel.innerHTML=rcTagModelOptions(modSel.value,p.group||'',p.id,metal);
