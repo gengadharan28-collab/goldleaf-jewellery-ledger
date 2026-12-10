@@ -462,6 +462,27 @@ window.platformIngestCloudModulePrefs = function(cloudMap) {
       goldleafContext.multi_branch_enabled = prefs.modules.multi_branch === true;
       goldleafContext.branch_limit = prefs.branchLimit;
       goldleafContext.multi_branch_config = prefs.multiBranch;
+      const rf = prefs.lastRateFetch;
+      if (rf && rf.ok && rf.at && goldleafContext.shared_rates_enabled !== false && typeof db === 'object' && db) {
+        const appKey = 'gl_last_applied_url_rate_' + goldleafContext.shop_id;
+        if (localStorage.getItem(appKey) !== rf.at) {
+          localStorage.setItem(appKey, rf.at);
+          db.rates = Object.assign({}, db.rates || {});
+          if (rf.gold24) db.rates.gold24 = rf.gold24;
+          if (rf.gold22) db.rates.gold22 = rf.gold22;
+          if (rf.gold18) db.rates.gold18 = rf.gold18;
+          if (rf.silver) db.rates.silver = rf.silver;
+          db.rates.updatedAt = rf.at;
+          if (!Array.isArray(db.rateHistory)) db.rateHistory = [];
+          const istNow = new Date(rf.at);
+          const istDate = istNow.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+          const istTime = istNow.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false });
+          db.rateHistory.unshift({ id: crypto.randomUUID(), date: istDate, time: istTime, slot: 'URL Scrape', rates: Object.assign({}, db.rates) });
+          db.rateHistory = db.rateHistory.slice(0, 100);
+          try { if (typeof save === 'function') save(); } catch (_) {}
+          try { if (typeof window.pushCloud === 'function') setTimeout(() => window.pushCloud(), 50); } catch (_) {}
+        }
+      }
     }
     window.glApplyEffectiveScreenProtectionNow?.();
   } catch {}
@@ -1106,17 +1127,11 @@ window.platformFetchShopRateFromUrl = async function(btn, shopId) {
     if (res.error) throw res.error;
     const d = res.data || {};
     if (!d.ok) throw new Error(d.error || 'Could not extract rates from this URL.');
-    const cur = (typeof db === 'object' && db?.rates) ? Object.assign({}, db.rates) : {};
-    if (d.gold24) cur.gold24 = d.gold24;
-    if (d.gold22) cur.gold22 = d.gold22;
-    if (d.gold18) cur.gold18 = d.gold18;
-    if (d.silver) cur.silver = d.silver;
-    cur.updatedAt = new Date().toISOString();
-    if (typeof window.platformSaveSharedRates === 'function') await window.platformSaveSharedRates(cur);
+    const nowIso = new Date().toISOString();
     if (shopId) {
       try {
         const all = JSON.parse(localStorage.getItem('goldleaf_admin_shop_modules') || '{}');
-        all[shopId] = Object.assign({}, all[shopId] || {}, { rateSourceUrl: url, lastRateFetch: { ok: true, gold24: d.gold24, gold22: d.gold22, gold18: d.gold18, silver: d.silver, at: cur.updatedAt } });
+        all[shopId] = Object.assign({}, all[shopId] || {}, { rateSourceUrl: url, updatedAt: nowIso, lastRateFetch: { ok: true, gold24: d.gold24, gold22: d.gold22, gold18: d.gold18, silver: d.silver, at: nowIso } });
         localStorage.setItem('goldleaf_admin_shop_modules', JSON.stringify(all));
         await window.platformSyncModulePrefsToCloud?.();
       } catch (_) {}
