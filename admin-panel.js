@@ -103,14 +103,16 @@ function platformNav(active) {
     ['Shared rates', 'rates'],
     ['Announcements', 'bell'],
     ['Audit & security', 'shield'],
-    ['Platform reports', 'reports']
+    ['Platform reports', 'reports'],
+    ['Update History', 'refresh']
   ];
   const moreSpec = [
     ['Roles & permissions', 'roles'],
     ['Shared rates', 'rates'],
     ['Announcements', 'bell'],
     ['Audit & security', 'shield'],
-    ['Platform reports', 'reports']
+    ['Platform reports', 'reports'],
+    ['Update History', 'refresh']
   ];
   document.getElementById('nav').innerHTML = navSpec.map(([label, icon]) =>
     `<button data-sa-nav="1" data-erp-icon="${icon}" class="${active === label ? 'active' : ''}" onclick="platformOpen('${label}')"><span class="nav-icon">${saIcon(icon, 18)}</span><span class="erp-nav-label">${label}</span></button>`
@@ -2322,7 +2324,7 @@ window.render=function(){
     if(platformLoadedUser!==session.user.id){platformLoadedUser=session.user.id;if(goldleafContext.is_super_admin)platformPage='Dashboard';else{platformPage='';let saved=null;try{saved=JSON.parse(localStorage.getItem(platformViewStateKey())||'null')}catch{}if(saved&&['retail','wholesale'].includes(saved.workspaceMode)&&goldleafContext[saved.workspaceMode+'_enabled']){workspaceMode=saved.workspaceMode;if(typeof saved.page==='string'&&saved.page.length<80)page=saved.page;if(saved.retailSection)localStorage.setItem('goldleaf-retail-section',saved.retailSection)}else if(goldleafContext.retail_enabled&&!goldleafContext.wholesale_enabled)workspaceMode='retail';else if(goldleafContext.wholesale_enabled)workspaceMode='wholesale';}if(!goldleafContext.is_super_admin)window.history.replaceState(null,'',platformLink());}
     document.body.classList.toggle('gl-sa-active', !!(goldleafContext.is_super_admin && platformPage));
     window.glApplyEffectiveScreenProtectionNow?.();
-    if(goldleafContext.is_super_admin){if(!platformPage)platformPage='Dashboard';platformNav(platformPage);let html=platformPage==='Shops & access'?platformShops():platformPage==='Create shop'?platformCreateShop():platformPage==='Users & seats'?platformUsersView():platformPage==='Roles & permissions'?platformRolesView():platformPage==='Payments'?platformPaymentsView():platformPage==='Subscription plans'?platformPlansView():platformPage==='Shared rates'?platformTop('Shared rates','Save rates here to update every shop’s Rate Book.','rates')+rateBookView().replace(/^[\s\S]*?<\/header>/,''):platformPage==='Announcements'?platformAnnouncementsView():platformPage==='Audit & security'?platformAuditView():platformPage==='Platform reports'?platformReportsView():platformDashboard();document.getElementById('app').innerHTML=html+(platformError?'<section class="panel" role="alert">'+esc(platformError)+'</section>':'')+'<footer class="app-version">Goldleaf v'+(window.GOLDLEAF_VERSION||'2.28.0')+'</footer>';return;}
+    if(goldleafContext.is_super_admin){if(!platformPage)platformPage='Dashboard';platformNav(platformPage);let html=platformPage==='Shops & access'?platformShops():platformPage==='Create shop'?platformCreateShop():platformPage==='Users & seats'?platformUsersView():platformPage==='Roles & permissions'?platformRolesView():platformPage==='Payments'?platformPaymentsView():platformPage==='Subscription plans'?platformPlansView():platformPage==='Shared rates'?platformTop('Shared rates','Save rates here to update every shop’s Rate Book.','rates')+rateBookView().replace(/^[\s\S]*?<\/header>/,''):platformPage==='Announcements'?platformAnnouncementsView():platformPage==='Audit & security'?platformAuditView():platformPage==='Platform reports'?platformReportsView():platformPage==='Update History'?(typeof window.updateHistoryView==='function'?window.updateHistoryView():platformTop('Update History','Software updates & release notes','refresh')):platformDashboard();document.getElementById('app').innerHTML=html+(platformError?'<section class="panel" role="alert">'+esc(platformError)+'</section>':'')+'<footer class="app-version">Goldleaf v'+(window.GOLDLEAF_VERSION||'2.28.0')+'</footer>';return;}
     if(!(goldleafContext && !goldleafContext.is_super_admin && goldleafContext.has_access===false))document.getElementById('glTrialEndedModal')?.remove();
     if(!goldleafContext.is_super_admin && goldleafContext.has_access===false){
       document.getElementById('nav').innerHTML='';
