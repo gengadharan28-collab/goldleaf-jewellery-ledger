@@ -2327,9 +2327,10 @@ html[data-theme="dark"] body[data-erp] .erp-rate-chip > span:active {
 .c2-links{margin-top:10px!important}
 #glLangSwitcher{margin:8px 0 0!important}
 @media(max-width:480px){
-  .c2-rate-bar{padding:7px 11px!important;font-size:10.5px!important}
-  .c2-rate-items{gap:4px 5px!important;font-size:10.5px!important}
-  .c2-live-pill{padding:2px 7px!important;font-size:9px!important}
+  .c2-rate-bar{padding:7px 10px!important;font-size:10.5px!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:4px!important}
+  .c2-rate-items{gap:4px 8px!important;font-size:10.5px!important;justify-content:center!important;flex:0 0 auto!important;width:100%!important}
+  .c2-rate-dot{display:none!important}
+  .c2-live-pill{padding:2px 8px!important;font-size:9px!important;position:static!important;margin:0!important}
   .c2-body{padding:14px 14px 16px!important}
   .c2-logo-mark{width:42px!important;height:42px!important}
   .c2-logo-mark svg{width:36px!important;height:36px!important}
