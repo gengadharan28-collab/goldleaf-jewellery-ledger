@@ -69,7 +69,7 @@ const RV_ROOF_SECTIONS = [
 let rvTab = 'group-list', rvDraft = null, rvSearch = '', rvDate = '', rvRfidFrom = '', rvRfidTo = '';
 let rvStockPage = 'tagging';
 let rvTagTab = 'tagging', rvSoldSearch = '', rvSoldDate = '';
-let rvTagShowCreate = false, rvTagListSearch = '', rvTagListFrom = '', rvTagListTo = '', rvTagListGroup = '', rvTagListMetal = '', rvTagListStatus = '', rvTagHiddenCols = new Set(['Di.Carat','Di.Pcs','Reference 1']), rvSelectedTagIds = new Set();
+let rvTagShowCreate = false, rvTagListSearch = '', rvTagListTagNo = '', rvTagListProduct = '', rvTagListGrossWt = '', rvTagListFrom = '', rvTagListTo = '', rvTagListGroup = '', rvTagListMetal = '', rvTagListStatus = '', rvTagHiddenCols = new Set(['Di.Carat','Di.Pcs','Reference 1']), rvSelectedTagIds = new Set();
 let rvVoucherState = { showForm: false, editId: '', search: '', from: '', to: '', metal: '', showCancel: false, detailMode: false, hiddenCols: new Set() };
 let rvReorderState = { showForm: false, editId: '', search: '', group: '' };
 let rvGiftState = { showForm: false, editId: '', search: '', from: '', to: '', prefillLotId: '' };
@@ -318,6 +318,29 @@ window.rvToggleSelectAllTags = function(checked) {
   });
   rvSyncBulkTagUi();
 };
+function rvClearSelectedTagsUi() {
+  rvSelectedTagIds.clear();
+  document.querySelectorAll('input[data-rv-tag-chk]').forEach(c => { c.checked = false; });
+  const selAll = document.getElementById('rvTagSelectAllChk');
+  if (selAll) selAll.checked = false;
+  rvSyncBulkTagUi();
+}
+window.rvTagFilterLive = function(field, inp) {
+  const pos = typeof inp?.selectionStart === 'number' ? inp.selectionStart : null;
+  const val = String(inp?.value || '');
+  if (field === 'tag') rvTagListTagNo = val;
+  else if (field === 'product') rvTagListProduct = val;
+  else if (field === 'gross') rvTagListGrossWt = val;
+  else rvTagListSearch = val;
+  rvRefreshStockHub();
+  const next = document.querySelector('[data-rv-filter="' + field + '"]');
+  if (next) {
+    next.focus();
+    if (pos !== null && typeof next.setSelectionRange === 'function') {
+      try { next.setSelectionRange(pos, pos); } catch (_) {}
+    }
+  }
+};
 window.rvPrintSelectedTags = function() {
   const all = rcDocs('retail-tagging');
   // Preserve exact selection order (so selecting 2 tags -> 1 row of 2-Up; selecting 4 tags -> 2 rows of 2-Up automatically!)
@@ -329,10 +352,12 @@ window.rvPrintSelectedTags = function() {
       if (!res || !res.handled) {
         if (window.rcPrintTagBatch) window.rcPrintTagBatch(selected, { skipUnified: true });
       }
+      rvClearSelectedTagsUi();
     });
     return;
   }
   if (window.rcPrintTagBatch) window.rcPrintTagBatch(selected);
+  rvClearSelectedTagsUi();
 };
 window.rvExportTagsCsv = function() {
   const lines = [['Tag Code','Date','Lot','Product','Group','Metal','Pcs','Gross g','Less g','Net g','Purity %','Rate','Total','HUID','Counter','Status']];
@@ -361,9 +386,22 @@ window.rvRenderTagInventoryPanel = function(rows) {
     if (rvTagListGroup && t.group !== rvTagListGroup) return false;
     if (rvTagListMetal && (t.metalType || 'Gold') !== rvTagListMetal) return false;
     if (rvTagListStatus && (t.status || 'In stock') !== rvTagListStatus) return false;
+    if (rvTagListTagNo) {
+      const qTag = rvTagListTagNo.trim().toLowerCase();
+      if (!String(t.tagCode || '').toLowerCase().includes(qTag)) return false;
+    }
+    if (rvTagListProduct) {
+      const qProd = rvTagListProduct.trim().toLowerCase();
+      if (!String(t.product || '').toLowerCase().includes(qProd)) return false;
+    }
+    if (rvTagListGrossWt) {
+      const qGrs = rvTagListGrossWt.trim().toLowerCase();
+      const grsStr = (rvF(t.grossWeight) + ' ' + String(t.grossWeight ?? '')).toLowerCase();
+      if (!grsStr.includes(qGrs)) return false;
+    }
     if (rvTagListSearch) {
       const q = rvTagListSearch.toLowerCase();
-      const hay = [t.tagCode, t.product, t.group, t.lotEntry, t.huid, t.supplier, t.counter, t.tray, t.location, t.reference1].join(' ').toLowerCase();
+      const hay = [t.tagCode, t.product, t.group, t.lotEntry, t.huid, t.supplier, t.counter, t.tray, t.location, t.reference1, rvF(t.grossWeight)].join(' ').toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -409,15 +447,18 @@ window.rvRenderTagInventoryPanel = function(rows) {
     + pendingLotBar
     + bulkBar
     + '<div class="rv-filters">'
-    + '<label>Search<input type="search" value="' + esc(rvTagListSearch) + '" onchange="rvTagListSearch=this.value;rvRefreshStockHub()" placeholder="Tag, HUID, Lot, Product, Tray"></label>'
+    + '<label>Tag No<input type="search" data-rv-filter="tag" value="' + esc(rvTagListTagNo) + '" oninput="rvTagFilterLive(\'tag\',this)" placeholder="Tag No"></label>'
+    + '<label>Product<input type="search" data-rv-filter="product" value="' + esc(rvTagListProduct) + '" oninput="rvTagFilterLive(\'product\',this)" placeholder="Product"></label>'
+    + '<label>Gross Wt (g)<input type="search" inputmode="decimal" data-rv-filter="gross" value="' + esc(rvTagListGrossWt) + '" oninput="rvTagFilterLive(\'gross\',this)" placeholder="e.g. 12.500"></label>'
+    + '<label>Search<input type="search" data-rv-filter="all" value="' + esc(rvTagListSearch) + '" oninput="rvTagFilterLive(\'all\',this)" placeholder="HUID, Lot, Tray"></label>'
     + '<label>From<input type="date" value="' + esc(rvTagListFrom) + '" onchange="rvTagListFrom=this.value;rvRefreshStockHub()"></label>'
     + '<label>To<input type="date" value="' + esc(rvTagListTo) + '" onchange="rvTagListTo=this.value;rvRefreshStockHub()"></label>'
     + '<label>Group<select onchange="rvTagListGroup=this.value;rvRefreshStockHub()">' + rvOptions(groups, rvTagListGroup, 'All Groups') + '</select></label>'
     + '<label>Metal<select onchange="rvTagListMetal=this.value;rvRefreshStockHub()">' + rvOptions(['Gold','Silver','Diamond','Platinum','Gift Item','Other'], rvTagListMetal, 'All Metals') + '</select></label>'
     + '<label>Status<select onchange="rvTagListStatus=this.value;rvRefreshStockHub()">' + rvOptions(['In stock','Partially Sold','Reserved','Sold','Issued','In-Transit','Removed','Returned to supplier'], rvTagListStatus, 'All Status') + '</select></label>'
-    + '<button type="button" onclick="rvTagListSearch=rvTagListFrom=rvTagListTo=rvTagListGroup=rvTagListMetal=rvTagListStatus=\'\';rvRefreshStockHub()">Reset</button>'
+    + '<button type="button" onclick="rvTagListSearch=rvTagListTagNo=rvTagListProduct=rvTagListGrossWt=rvTagListFrom=rvTagListTo=rvTagListGroup=rvTagListMetal=rvTagListStatus=\'\';rvRefreshStockHub()">Reset</button>'
     + '</div>'
-    + (filtered.length ? '<div class="rv-table-wrap"><table class="rv-table"><thead><tr><th><input type="checkbox" title="Select all" onchange="rvToggleSelectAllTags(this.checked)"></th>'
+    + (filtered.length ? '<div class="rv-table-wrap"><table class="rv-table"><thead><tr><th><input type="checkbox" id="rvTagSelectAllChk" title="Select all" onchange="rvToggleSelectAllTags(this.checked)"></th>'
       + keepIdx.map(i => '<th>' + esc(allCols[i]) + '</th>').join('') + '<th>Actions</th></tr></thead><tbody>'
       + filtered.map(t => {
         const isPartialActive = String(t.status || '') === 'Partially Sold' && Number(t.origPieces || 0) > 0;
@@ -1485,7 +1526,12 @@ window.rvUnifiedStockScreen = function() {
   if (rvStockPage === 'lot-entry') content = window.rvLotView ? window.rvLotView() : '';
   else if (rvStockPage === 'tagging') {
     const showCreate = rvTagShowCreate || (typeof rcTagEdit !== 'undefined' && !!rcTagEdit);
-    content = showCreate ? rcTaggingView() : window.rvRenderTagInventoryPanel(rcDocs('retail-tagging').sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))));
+    content = showCreate ? rcTaggingView() : window.rvRenderTagInventoryPanel(rcDocs('retail-tagging').sort((a, b) => {
+      const da = String(a.tagDate || String(a.createdAt || '').slice(0, 10));
+      const dbd = String(b.tagDate || String(b.createdAt || '').slice(0, 10));
+      if (dbd !== da) return dbd.localeCompare(da);
+      return String(a.tagCode || '').localeCompare(String(b.tagCode || ''), undefined, { numeric: true, sensitivity: 'base' });
+    }));
   }
   else if (rvStockPage === 'sold') content = rvSoldView();
   else if (rvStockPage === 'issue-voucher') content = rvVoucherView('retail-issue-voucher', 'Issue Voucher', 'ISS');
