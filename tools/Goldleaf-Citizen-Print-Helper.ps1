@@ -679,7 +679,7 @@ public static class GoldleafExactReceiptPrinter {
 }
 "@ -ReferencedAssemblies $xpsRefs
 
-$script:HelperVersion = '2.38.99'
+$script:HelperVersion = '2.39.25'
 
 # Direct Hardware Windows Fingerprint Sensor Bridge (winbio.dll — WinBioIdentify + Foreground Focus Pill)
 # Windows Biometric Framework (WbioSrvc) only delivers fingerprint frames to the process that owns the foreground window.
@@ -1263,6 +1263,30 @@ function Get-PrinterHealth([string]$Printer, [switch]$Fresh, [string]$ChannelHin
       }
       $script:HealthCache[$cacheKey] = @{ at=[DateTime]::UtcNow; val=$res }
       return $res
+    }
+
+    # 1b. Bluetooth SPP COM Port target (e.g. "LD0801 (BT COM5)" or "COM5")
+    if ($Printer -match '\(BT\s+(COM\d{1,3})\)' -or $Printer -match '^(COM\d{1,3})$' -or $ChannelHint -eq 'bluetooth') {
+      $targetCom = if ($Matches[1]) { $Matches[1].ToUpperInvariant() } else { '' }
+      $btList = @(Discover-BluetoothComPrinters)
+      $btMatch = $null
+      if ($targetCom) {
+        $btMatch = $btList | Where-Object { $_.port -eq $targetCom } | Select-Object -First 1
+      } else {
+        $btMatch = $btList | Where-Object { $_.name -eq $Printer -or $_.name -like "*$Printer*" } | Select-Object -First 1
+      }
+      if ($btMatch) {
+        $isOn = [bool]$btMatch.online
+        $res = @{
+          found=$true; isLan=$false; isBtCom=$true;
+          online=$isOn; offline=(-not $isOn);
+          status=$(if($isOn){'Ready'}else{'Offline'});
+          port=$btMatch.port; connectionType='Bluetooth';
+          jobCount=0; warning=$(if($isOn){''}else{"Bluetooth printer '$Printer' ($($btMatch.port)) is offline."})
+        }
+        $script:HealthCache[$cacheKey] = @{ at=[DateTime]::UtcNow; val=$res }
+        return $res
+      }
     }
 
     # 2. Windows Installed Printer (USB / Wi-Fi / TCP-IP Port / Bluetooth)
