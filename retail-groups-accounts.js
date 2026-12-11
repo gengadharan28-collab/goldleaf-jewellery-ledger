@@ -187,7 +187,7 @@
     workspaceMode = 'retail';
     localStorage.setItem('goldleaf-workspace-mode', 'retail');
     rgaState.mainTab = normalizeTab(tab);
-    rgaState.sidebarOpen = true;
+    rgaState.sidebarOpen = false;
     rgaState.postingEditId = '';
     rgaState.postingShowForm = false;
     rgaState.ledShowForm = false;
@@ -3172,43 +3172,51 @@
     if (accountsEnabled) {
       const anchor = nav.querySelector('[data-rco-sidebar="Suppliers"]') || nav.querySelector('[data-rc-sidebar="Products"]') || nav.firstElementChild;
       const activeAccounts = isAccountsPage();
-      if (activeAccounts && !rgaState._visitedAccounts) { rgaState.sidebarOpen = true; rgaState._visitedAccounts = true; }
-      if (!activeAccounts) rgaState._visitedAccounts = false;
+      const cur = normalizeTab(rgaState.mainTab);
+      const buildAccountsFlyoutHtml = () => RGA_NAV_SECTIONS.map(sec => '<div class="gl-flyout-sec"><div class="rga-sidebar-sub-head">' + esc(sec.heading) + '</div>'
+        + sec.items.map(([key, label]) => '<button type="button" class="' + (activeAccounts && cur === key ? 'active' : '') + '" onclick="rgaOpen(\'' + esc(key) + '\')"><span>' + esc(label) + '</span></button>').join('')
+        + '</div>').join('');
+      const openAccountsFlyout = (targetBtn) => {
+        if (typeof window.glOpenNavFlyout === 'function') {
+          window.glOpenNavFlyout({
+            id: 'accounts',
+            anchorEl: targetBtn,
+            title: 'Accounts',
+            html: buildAccountsFlyoutHtml(),
+            wide: false,
+            onClose: () => { rgaState.sidebarOpen = false; }
+          });
+        }
+      };
 
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.dataset.rgaSidebar = 'Parent Group';
       btn.setAttribute('aria-label', 'Accounts');
-      btn.setAttribute('aria-expanded', String(!!rgaState.sidebarOpen));
+      const isOpen = typeof window.glIsNavFlyoutOpen === 'function' && window.glIsNavFlyoutOpen('accounts');
+      btn.setAttribute('aria-expanded', String(isOpen));
       btn.title = 'Accounts';
       btn.classList.toggle('active', activeAccounts);
       if (activeAccounts) btn.setAttribute('aria-current', 'page');
       btn.onclick = () => {
         if (activeAccounts) {
-          rgaState.sidebarOpen = !rgaState.sidebarOpen;
-          rgaNavigation();
+          if (typeof window.glIsNavFlyoutOpen === 'function' && window.glIsNavFlyoutOpen('accounts')) {
+            window.glCloseNavFlyout?.();
+          } else {
+            openAccountsFlyout(btn);
+          }
         } else {
-          rgaState.sidebarOpen = true;
+          window.__glPendingFlyout = 'accounts';
           window.rgaOpen(rgaState.mainTab || 'Ledger');
         }
       };
-      btn.innerHTML = '<span class="nav-icon">' + erpIcon('ledger') + '</span><span class="erp-nav-label" style="display:flex;align-items:center;justify-content:space-between;width:100%"><span>Accounts</span><small style="opacity:.75;font-size:10px">' + (rgaState.sidebarOpen ? '▾' : '▸') + '</small></span>';
+      btn.innerHTML = '<span class="nav-icon">' + erpIcon('ledger') + '</span><span class="erp-nav-label" style="display:flex;align-items:center;justify-content:space-between;width:100%"><span>Accounts</span><small style="opacity:.75;font-size:10px">' + (isOpen ? '▾' : '▸') + '</small></span>';
 
-      const frag = document.createDocumentFragment();
-      frag.append(btn);
-
-      if (rgaState.sidebarOpen) {
-        const sub = document.createElement('div');
-        sub.className = 'rga-sidebar-sub';
-        sub.dataset.rgaSub = '1';
-        const cur = normalizeTab(rgaState.mainTab);
-        sub.innerHTML = RGA_NAV_SECTIONS.map(sec => '<div class="rga-sidebar-sub-head">' + esc(sec.heading) + '</div>'
-          + sec.items.map(([key, label]) => '<button type="button" class="' + (activeAccounts && cur === key ? 'active' : '') + '" onclick="rgaOpen(\'' + esc(key) + '\')"><span>' + esc(label) + '</span></button>').join('')
-        ).join('');
-        frag.append(sub);
+      if (anchor) anchor.after(btn); else nav.append(btn);
+      if (window.__glPendingFlyout === 'accounts') {
+        window.__glPendingFlyout = '';
+        requestAnimationFrame(() => openAccountsFlyout(btn));
       }
-
-      if (anchor) anchor.after(frag); else nav.append(frag);
 
       if (more) {
         const mb = document.createElement('button'); mb.type = 'button'; mb.dataset.rgaNav = 'Parent Group';

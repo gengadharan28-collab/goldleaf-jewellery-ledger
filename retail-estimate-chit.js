@@ -6624,8 +6624,19 @@ function rcNavigation(){
   const anchor=nav.querySelector('button[aria-label*="Sales"]')||nav.querySelector('button:nth-child(2)')||nav.firstElementChild;
   const fragment=document.createDocumentFragment();
   const isStockActive=rcIsStockRoofSection(page);
-  if(isStockActive&&!window._rcVisitedStock){window.rcStockSidebarOpen=true;window._rcVisitedStock=true;}
-  if(!isStockActive)window._rcVisitedStock=false;
+  let stockBtn=null;
+  const openStockFlyout=(targetBtn)=>{
+    if(typeof window.glOpenNavFlyout==='function'&&window.rvStockSidebarSubmenuHtml){
+      window.glOpenNavFlyout({
+        id:'stock',
+        anchorEl:targetBtn,
+        title:'Stock & Tagging',
+        html:window.rvStockSidebarSubmenuHtml(),
+        wide:true,
+        onClose:()=>{window.rcStockSidebarOpen=false;}
+      });
+    }
+  };
   for(const [label,icon] of [['Estimation / Quotation','estimate'],['Products','plans'],['Stock & Tagging','tagging'],['Chit','chit']]){
     const button=document.createElement('button');button.type='button';button.dataset.rcSidebar=label;
     button.setAttribute('aria-label',label);button.title=label;
@@ -6633,25 +6644,23 @@ function rcNavigation(){
     button.classList.toggle('active',active);
     if(active)button.setAttribute('aria-current','page');
     if(label==='Stock & Tagging'){
-      button.setAttribute('aria-expanded',String(!!window.rcStockSidebarOpen));
+      stockBtn=button;
+      const isOpen=typeof window.glIsNavFlyoutOpen==='function'&&window.glIsNavFlyoutOpen('stock');
+      button.setAttribute('aria-expanded',String(isOpen));
       button.onclick=()=>{
         if(isStockActive){
-          window.rcStockSidebarOpen=!window.rcStockSidebarOpen;
-          rcNavigation();
+          if(typeof window.glIsNavFlyoutOpen==='function'&&window.glIsNavFlyoutOpen('stock')){
+            window.glCloseNavFlyout?.();
+          }else{
+            openStockFlyout(button);
+          }
         }else{
-          window.rcStockSidebarOpen=true;
+          window.__glPendingFlyout='stock';
           rcOpenStandalone('Stock & Tagging');
         }
       };
-      button.innerHTML='<span class="nav-icon">'+erpIcon(icon)+'</span><span class="erp-nav-label" style="display:flex;align-items:center;justify-content:space-between;width:100%"><span>Stock &amp; Tagging</span><small style="opacity:.75;font-size:10px">'+(window.rcStockSidebarOpen?'▾':'▸')+'</small></span>';
+      button.innerHTML='<span class="nav-icon">'+erpIcon(icon)+'</span><span class="erp-nav-label" style="display:flex;align-items:center;justify-content:space-between;width:100%"><span>Stock &amp; Tagging</span><small style="opacity:.75;font-size:10px">'+(isOpen?'▾':'▸')+'</small></span>';
       fragment.append(button);
-      if(window.rcStockSidebarOpen&&window.rvStockSidebarSubmenuHtml){
-        const sub=document.createElement('div');
-        sub.className='rga-sidebar-sub';
-        sub.dataset.rcStockSub='1';
-        sub.innerHTML=window.rvStockSidebarSubmenuHtml();
-        fragment.append(sub);
-      }
     }else{
       button.onclick=()=>rcOpenStandalone(label);
       button.innerHTML='<span class="nav-icon">'+erpIcon(icon)+'</span><span class="erp-nav-label">'+esc(label)+'</span>';
@@ -6660,6 +6669,10 @@ function rcNavigation(){
   }
   if(anchor)anchor.after(fragment);
   else nav.append(fragment);
+  if(stockBtn&&window.__glPendingFlyout==='stock'){
+    window.__glPendingFlyout='';
+    requestAnimationFrame(()=>openStockFlyout(stockBtn));
+  }
   if(more){
     for(const label of ['Estimation / Quotation','Products','Stock & Tagging','Chit']){
       const button=document.createElement('button');button.type='button';button.dataset.rcNav=label;

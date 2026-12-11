@@ -121,7 +121,7 @@
   window.rarOpenFromSidebar = (domain, reportName, optDim) => {
     workspaceMode = 'retail';
     localStorage.setItem('goldleaf-workspace-mode', 'retail');
-    rarState.sidebarOpen = true;
+    rarState.sidebarOpen = false;
     if (domain) rarState.domainFilter = domain;
     if (!reportName) {
       window.tagReportActive = false;
@@ -3056,39 +3056,54 @@
     nav.querySelectorAll('[data-rar-sub]').forEach(el => el.remove());
     if (!session || !goldleafContext?.has_access || workspaceMode !== 'retail') return;
     const isRepPage = page === 'Reports' || page === 'Chit Reports';
-    if (isRepPage && !rarState._visitedReports) { rarState.sidebarOpen = true; rarState._visitedReports = true; }
-    if (!isRepPage) rarState._visitedReports = false;
 
-    const repBtn = [...nav.querySelectorAll(':scope > button')].find(b => (b.getAttribute('aria-label') || b.textContent || '').trim() === 'Reports');
+    const repBtn = [...nav.querySelectorAll(':scope > button')].find(b => {
+      const al = (b.getAttribute('aria-label') || b.textContent || '').trim();
+      return al === 'Reports' || al === 'அறிக்கைகள்';
+    });
     if (!repBtn) return;
     repBtn.classList.toggle('active', isRepPage);
-    repBtn.setAttribute('aria-expanded', String(!!rarState.sidebarOpen));
+    const isOpen = typeof window.glIsNavFlyoutOpen === 'function' && window.glIsNavFlyoutOpen('reports');
+    repBtn.setAttribute('aria-expanded', String(isOpen));
     const lblSpan = repBtn.querySelector('.erp-nav-label') || repBtn.querySelector('span:last-child');
     if (lblSpan) {
       lblSpan.style.cssText = 'display:flex;align-items:center;justify-content:space-between;width:100%';
-      lblSpan.innerHTML = '<span>Reports</span><small style="opacity:.75;font-size:10px">' + (rarState.sidebarOpen ? '▾' : '▸') + '</small>';
+      lblSpan.innerHTML = '<span>Reports</span><small style="opacity:.75;font-size:10px">' + (isOpen ? '▾' : '▸') + '</small>';
     }
+    const buildReportsFlyoutHtml = () => RAR_SIDEBAR_ITEMS.map(sec => '<div class="gl-flyout-sec"><div class="rga-sidebar-sub-head">' + esc(sec.heading) + '</div>'
+      + sec.items.map(([label, act]) => '<button type="button" onclick="' + act + '"><span>' + esc(label) + '</span></button>').join('')
+      + '</div>'
+    ).join('');
+    const openReportsFlyout = () => {
+      if (typeof window.glOpenNavFlyout === 'function') {
+        window.glOpenNavFlyout({
+          id: 'reports',
+          anchorEl: repBtn,
+          title: 'Reports',
+          html: buildReportsFlyoutHtml(),
+          wide: true,
+          onClose: () => { rarState.sidebarOpen = false; }
+        });
+      }
+    };
     repBtn.onclick = () => {
       if (isRepPage) {
-        rarState.sidebarOpen = !rarState.sidebarOpen;
-        rarNavigation();
+        if (typeof window.glIsNavFlyoutOpen === 'function' && window.glIsNavFlyoutOpen('reports')) {
+          window.glCloseNavFlyout?.();
+        } else {
+          openReportsFlyout();
+        }
       } else {
-        rarState.sidebarOpen = true;
-        rarState._visitedReports = true;
+        window.__glPendingFlyout = 'reports';
         window.tagReportActive = false;
         window.tradeReportActive = false;
         rarState.active = '';
         go('Reports');
       }
     };
-    if (rarState.sidebarOpen) {
-      const sub = document.createElement('div');
-      sub.className = 'rga-sidebar-sub';
-      sub.dataset.rarSub = '1';
-      sub.innerHTML = RAR_SIDEBAR_ITEMS.map(sec => '<div class="rga-sidebar-sub-head">' + esc(sec.heading) + '</div>'
-        + sec.items.map(([label, act]) => '<button type="button" onclick="' + act + '"><span>' + esc(label) + '</span></button>').join('')
-      ).join('');
-      repBtn.after(sub);
+    if (window.__glPendingFlyout === 'reports') {
+      window.__glPendingFlyout = '';
+      requestAnimationFrame(openReportsFlyout);
     }
   }
 

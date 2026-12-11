@@ -1421,8 +1421,9 @@ function rvVisibleRoofSections() {
 
 window.rvStockSidebarSubmenuHtml = function() {
   const activeRoof = ['Stock & Tagging','Tagging','Lot Entry','Stock Verification'].includes(page);
-  return rvVisibleRoofSections().map(sec => '<div class="rga-sidebar-sub-head">' + esc(sec.heading) + '</div>'
+  return rvVisibleRoofSections().map(sec => '<div class="gl-flyout-sec"><div class="rga-sidebar-sub-head">' + esc(sec.heading) + '</div>'
     + sec.items.map(([key, label]) => '<button type="button" class="' + (activeRoof && rvStockPage === key ? 'active' : '') + '" onclick="rvStockOpen(\'' + esc(key) + '\')"><span>' + esc(label) + '</span></button>').join('')
+    + '</div>'
   ).join('');
 };
 
@@ -1441,7 +1442,7 @@ window.rvStockOpen = function(key, silent = false) {
   if (silent) return;
   workspaceMode = 'retail';
   localStorage.setItem('goldleaf-workspace-mode', 'retail');
-  window.rcStockSidebarOpen = true;
+  window.rcStockSidebarOpen = false;
   if (!['Stock & Tagging','Tagging','Lot Entry','Stock Verification'].includes(page)) {
     page = 'Stock & Tagging';
     render();
