@@ -1,8 +1,8 @@
-const CACHE = 'goldleaf-shell-v2716';
+const CACHE = 'goldleaf-shell-v2717';
 const CORE_SHELL = [
   './',
   './index.html',
-  './erp-theme.css?v=2.39.21',
+  './erp-theme.css?v=2.39.22',
   './mobile-erp-layout.css?v=2.39.11',
   './retail-sales.css?v=2.38.91&purchasefields=31',
   './retail-estimate-chit.css?v=2.39.04&autocut=2',

@@ -2309,10 +2309,11 @@ html[data-theme="dark"] body[data-erp] .erp-rate-chip > span:active {
 }
 
 /* Compact, zero-overlap responsive Login & Rate Bar across all devices */
-.c2-rate-bar{padding:8px 14px!important;flex-wrap:wrap!important;gap:6px 10px!important}
-.c2-rate-items{gap:5px 7px!important;min-width:0!important;flex:1 1 auto!important}
+.c2-rate-bar{padding:6px 12px!important;flex-wrap:wrap!important;gap:4px 8px!important;font-size:10.5px!important}
+.c2-rate-items{gap:3px 5px!important;min-width:0!important;flex:1 1 auto!important;font-size:10.5px!important}
+.c2-rate-items b{font-size:10.5px!important;letter-spacing:-0.2px!important}
 .c2-rate-items>span:not(.c2-rate-dot){white-space:nowrap!important}
-.c2-live-pill{flex-shrink:0!important}
+.c2-live-pill{flex-shrink:0!important;padding:2px 7px!important;font-size:9px!important}
 .c2-body{padding:18px 20px 20px!important}
 .c2-header{margin-bottom:12px!important}
 .c2-logo-mark{width:48px!important;height:48px!important;border-radius:14px!important;margin-bottom:7px!important}
@@ -2327,10 +2328,11 @@ html[data-theme="dark"] body[data-erp] .erp-rate-chip > span:active {
 .c2-links{margin-top:10px!important}
 #glLangSwitcher{margin:8px 0 0!important}
 @media(max-width:480px){
-  .c2-rate-bar{padding:7px 10px!important;font-size:10.5px!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:4px!important}
-  .c2-rate-items{gap:4px 8px!important;font-size:10.5px!important;justify-content:center!important;flex:0 0 auto!important;width:100%!important}
+  .c2-rate-bar{padding:5px 8px!important;font-size:9.5px!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important}
+  .c2-rate-items{gap:2px 5px!important;font-size:9.5px!important;justify-content:center!important;flex:0 0 auto!important;width:100%!important}
+  .c2-rate-items b{font-size:9.5px!important;letter-spacing:-0.2px!important}
   .c2-rate-dot{display:none!important}
-  .c2-live-pill{padding:2px 8px!important;font-size:9px!important;position:static!important;margin:0!important}
+  .c2-live-pill{padding:1px 6px!important;font-size:8.5px!important;position:static!important;margin:0!important}
   .c2-body{padding:14px 14px 16px!important}
   .c2-logo-mark{width:42px!important;height:42px!important}
   .c2-logo-mark svg{width:36px!important;height:36px!important}
