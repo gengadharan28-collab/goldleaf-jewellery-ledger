@@ -1217,14 +1217,6 @@ render();
         if(document.body)translateNode(document.body,'en');
       }
       const routeKey=(typeof page!=='undefined'?page:'')+':'+(typeof workspaceMode!=='undefined'?workspaceMode:'')+':'+(typeof platformPage!=='undefined'?platformPage:'');
-      if(!window.__glVueShellLoaded&&lastRouteKey&&lastRouteKey!==routeKey){
-        const main=document.getElementById('app');
-        if(main&&!document.body.classList.contains('printing-customer-bill')){
-          main.classList.remove('gl-route-enter');
-          void main.offsetWidth;
-          main.classList.add('gl-route-enter');
-        }
-      }
       lastRouteKey=routeKey;
     }finally{translating=false;}
   };
