@@ -6174,10 +6174,13 @@ function glRenderOnlinePrintersRows(detectedDetails) {
       ? (p.online ? '<span class="gl-pr-st is-on">🟢 Online</span>' : '<span class="gl-pr-st is-off">🔴 Offline</span>')
       : '<span class="gl-pr-st is-saved">☁️ Saved</span>';
     const testBtn = p.channel === 'bluetooth'
-      ? '<button type="button" class="gl-pr-test-btn" onclick="glTestBluetoothPrinter(\'' + safeName + '\',\'' + safePort + '\')">Test</button>'
+      ? '<button type="button" class="gl-pr-test-btn primary" onclick="glTestBluetoothPrinter(\'' + safeName + '\',\'' + safePort + '\')">🧪 Test Print</button>'
       : p.isLan
-        ? '<button type="button" class="gl-pr-test-btn" onclick="glTestLanPrinter(\'' + safeName + '\',\'' + esc(p.lanIp || '').replace(/'/g, "\\'") + '\',' + (Number(p.lanPort) || 9100) + ')">Test</button>'
-        : '<button type="button" class="gl-pr-test-btn" onclick="window.glCheckLivePrinterStatus&&glCheckLivePrinterStatus()">Test</button>';
+        ? '<button type="button" class="gl-pr-test-btn primary" onclick="glTestLanPrinter(\'' + safeName + '\',\'' + esc(p.lanIp || '').replace(/'/g, "\\'") + '\',' + (Number(p.lanPort) || 9100) + ')">🧪 Test Print</button>'
+        : '<button type="button" class="gl-pr-test-btn primary" onclick="window.glCheckLivePrinterStatus&&glCheckLivePrinterStatus()">🧪 Test</button>';
+    const connectBtn = !isEnabled
+      ? '<button type="button" class="gl-pr-test-btn" style="background:#ecfdf5;border:1px solid #0f4c32;color:#0f4c32" onclick="glTogglePrinterEnable(\'' + safeName + '\',true,\'' + p.channel + '\',\'' + safeConn + '\',\'' + safePort + '\')">⚡ Connect</button>'
+      : '';
 
     const sizePills = GL_PRINTER_SIZES.map(sz => {
       const isMine = mySize === sz.id;
@@ -6209,6 +6212,7 @@ function glRenderOnlinePrintersRows(detectedDetails) {
       + '<div class="gl-pr-card-meta">' + esc(p.port || p.connectionType || chObj.label) + (mySize ? ' · Assigned: <b>' + esc(mySize) + '</b>' : '') + '</div>'
       + '</div>'
       + '<div class="gl-pr-card-act">'
+      + connectBtn
       + testBtn
       + '<label class="gl-pr-sw" title="Turn ' + esc(p.name) + ' ON or OFF">'
       + '<input type="checkbox" ' + (isEnabled ? 'checked' : '') + ' onchange="glTogglePrinterEnable(\'' + safeName + '\',this.checked,\'' + p.channel + '\',\'' + safeConn + '\',\'' + safePort + '\')">'
@@ -6293,8 +6297,8 @@ function glRenderOnlinePrintersRows(detectedDetails) {
     + (chObj
       ? '<div class="gl-pr-list-head"><span class="gl-pr-list-ttl">' + chObj.icon + ' ' + esc(chObj.label) + ' Live Printers (' + list.length + ' detected)</span></div>'
       : '')
-    + channelActionBar
     + printerCards
+    + channelActionBar
     + '<div class="gl-rt-foot">'
     + '<div class="gl-rt-foot-h"><span><b>Active Paper Size Routing</b> (1 size per printer · locked across other printers)</span><span>Auto-synced with Print &amp; PDF Templates</span></div>'
     + '<div class="gl-rt-chips">' + summaryChips + '</div>'
