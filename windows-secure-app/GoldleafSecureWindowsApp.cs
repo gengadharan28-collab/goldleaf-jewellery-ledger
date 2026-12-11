@@ -1066,6 +1066,8 @@ namespace GoldleafSecureWindows
             return "";
         }
 
+        private const string WaAutoSendJs = @"(function(){try{if(window.__glWaAutoSendIv)clearInterval(window.__glWaAutoSendIv);var tries=0,clicked=false;window.__glWaAutoSendIv=setInterval(function(){tries++;if(tries>100||clicked){clearInterval(window.__glWaAutoSendIv);return;}var box=document.querySelector('footer div[contenteditable=""true""][role=""textbox""],footer div[contenteditable=""true""],div[contenteditable=""true""][data-tab=""10""]');if(!box||!box.textContent.trim().length)return;var s=document.querySelector('span[data-icon=""wds-ic-send-filled""],span[data-icon=""send""]');var sendBtn=(s&&s.closest('button'))||document.querySelector('button[aria-label=""Send""],button[aria-label*=""Send"" i],button[data-tab=""11""]');if(sendBtn&&!sendBtn.disabled){clicked=true;clearInterval(window.__glWaAutoSendIv);setTimeout(function(){try{sendBtn.focus();sendBtn.click();}catch(e){}},220);return;}if(tries>=8){clicked=true;clearInterval(window.__glWaAutoSendIv);setTimeout(function(){try{box.focus();box.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true}));}catch(e){}},220);}},250);}catch(e){}})();";
+
         private async void OpenOrReuseSingleWhatsAppTab(string targetUri)
         {
             try
@@ -1096,6 +1098,7 @@ namespace GoldleafSecureWindows
                             string safeHref = EscapeJsSingleQuoted(spaHref);
                             string spaJs = "(function(h){var a=document.createElement('a');a.href=h;a.style.display='none';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},120);})('" + safeHref + "');";
                             await _waSingleTabWebView.CoreWebView2.ExecuteScriptAsync(spaJs);
+                            try { await _waSingleTabWebView.CoreWebView2.ExecuteScriptAsync(WaAutoSendJs); } catch { }
                         }
                         else
                         {
@@ -1145,6 +1148,11 @@ namespace GoldleafSecureWindows
                         string safeHref = EscapeJsSingleQuoted(nextSpa);
                         string spaJs = "(function(h){var a=document.createElement('a');a.href=h;a.style.display='none';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},120);})('" + safeHref + "');";
                         try { await wv.CoreWebView2.ExecuteScriptAsync(spaJs); } catch { }
+                        try { await wv.CoreWebView2.ExecuteScriptAsync(WaAutoSendJs); } catch { }
+                    }
+                    else if (initialNav.IndexOf("text=", StringComparison.OrdinalIgnoreCase) >= 0 || initialNav.IndexOf("phone=", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        try { await wv.CoreWebView2.ExecuteScriptAsync(WaAutoSendJs); } catch { }
                     }
                 };
                 wv.CoreWebView2.Navigate(initialNav);

@@ -1381,25 +1381,33 @@
         ? ('https://web.whatsapp.com/send?phone=' + norm.intl + '&text=' + encodeURIComponent(fullText))
         : ('https://web.whatsapp.com/send?text=' + encodeURIComponent(fullText));
     }
+    let openMethod = '';
     if (opts.autoOpenChat !== false) {
       try {
         if (mode.isApkUa) {
           window.location.href = waUrl;
+          openMethod = 'apk';
         } else if (useAppProtocol) {
           const a = document.createElement('a');
           a.href = waUrl;
           document.body.appendChild(a);
           a.click();
           setTimeout(() => a.remove(), 250);
+          openMethod = 'app';
         } else {
-          window.glOpenSingleWhatsappTab(waUrl, norm.intl, fullText, preWin);
+          const res = window.glOpenSingleWhatsappTab(waUrl, norm.intl, fullText, preWin);
+          openMethod = res?.method || '';
         }
       } catch (_) {}
     }
+    const isBridgeAutoSend = openMethod === 'native-single-tab' || openMethod === 'chrome-ext-single-tab';
     if (opts.successToast !== false) {
-      window.glShowWebPopup?.(opts.fallbackToast || opts.successToast || 'WhatsApp opened — tap Send.', { tone: 'info', icon: '💬', title: 'WhatsApp Ready' });
+      const msg = isBridgeAutoSend
+        ? ('✓ Opening WhatsApp & auto-sending to +' + (norm.intl || '') + '…')
+        : (opts.fallbackToast || opts.successToast || 'WhatsApp opened — tap Send.');
+      window.glShowWebPopup?.(msg, { tone: isBridgeAutoSend ? 'ok' : 'info', icon: '💬', title: isBridgeAutoSend ? 'WhatsApp Auto-Send' : 'WhatsApp Ready' });
     }
-    return { ok: true, autoSent: false, dispatchMode: mode.modeLabel, waUrl, phone: norm.intl };
+    return { ok: true, autoSent: isBridgeAutoSend, dispatchMode: mode.modeLabel, waUrl, phone: norm.intl, openMethod };
   };
 
   window._glWaVerifyMap = window._glWaVerifyMap || {};
