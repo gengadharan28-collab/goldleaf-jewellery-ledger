@@ -1104,10 +1104,10 @@ render();
     "Verification":"சரிபார்ப்பு","By Product Group":"பொருள் குழு வாரியாக","By Product":"பொருள் வாரியாக","By Counter":"கவுண்டர் வாரியாக","RFID Stock Verification":"RFID இருப்பு சரிபார்ப்பு","RFID Verification Audit":"RFID சரிபார்ப்பு தணிக்கை",
     "Re-order":"மறு-ஆர்டர்","Entry By Weight":"எடை வாரியான பதிவு","Entry By Size":"அளவு வாரியான பதிவு","Entry By Default":"இயல்புநிலை பதிவு","Weight Range":"எடை வரம்பு",
     "Gift Items & Opening":"பரிசு பொருட்கள் & தொடக்க இருப்பு","Gift Item":"பரிசு பொருள்","Gift Purchase Item":"பரிசு கொள்முதல் பொருள்","Gift Item Lot Entry":"பரிசு பொருள் லாட் பதிவு","Gift Item Tagging":"பரிசு பொருள் டேக்கிங்",
-    "Directory & Books":"அட்டவணை & புத்தகங்கள்","All Directory":"அனைத்து அறிக்கைகள்","DayBook Report":"நாளேட்டு அறிக்கை","Advance Amount Report":"முன்பண அறிக்கை","Expense Report":"செலவு அறிக்கை",
+    "Directory & Books":"அட்டவணை & புத்தகங்கள்","All Directory":"அனைத்து அறிக்கைகள்","DayBook Report":"நாளேட்டு அறிக்கை","DayBook Report (V1–V4)":"நாளேட்டு அறிக்கை (V1–V4)","Advance Amount Report":"முன்பண அறிக்கை","Ledger Report":"பேரேட்டு அறிக்கை","Expense Report":"செலவு அறிக்கை",
     "Stock, Tag & Reorder":"இருப்பு, டேக் & மறுஆர்டர்","Stock & Overall Stock":"இருப்பு & மொத்த இருப்பு","Stock Transactions":"இருப்பு பரிவர்த்தனைகள்","Tag Stocks & V1":"டேக் இருப்பு & V1","Tag Purchase Report":"டேக் கொள்முதல் அறிக்கை","Tag Age Wise Report":"டேக் வயது வாரியான அறிக்கை","Overall Available Tag":"மொத்த கிடைக்கும் டேக்","Reorder By Weight / Size":"எடை / அளவு வாரியான மறுஆர்டர்",
-    "Sales, Purchase & Chit":"விற்பனை, கொள்முதல் & சீட்டு","Sale Bill Summary":"விற்பனை பில் சுருக்கம்","Sales Register & Abstract":"விற்பனை பதிவேடு & சுருக்கம்","Top Sales":"அதிக விற்பனை","Retail Purchase Report":"சில்லறை கொள்முதல் அறிக்கை",
-    "GST, Loan, Gift & CRM":"GST, கடன், பரிசு & CRM","GSTR1":"GSTR1","HSN/SAC Summary":"HSN / SAC சுருக்கம்","GSTR3B Report":"GSTR3B அறிக்கை","Gift Stock & Voucher":"பரிசு இருப்பு & வவுச்சர்","Jewel Loan Reports":"நகைக் கடன் அறிக்கைகள்","Orders, Repair & CRM":"ஆர்டர்கள், பழுது & CRM",
+    "Sales, Purchase & Chit":"விற்பனை, கொள்முதல் & சீட்டு","Sale Bill Summary":"விற்பனை பில் சுருக்கம்","Sales Register & Abstract":"விற்பனை பதிவேடு & சுருக்கம்","Top Sales":"அதிக விற்பனை","Top Sales (All 11 Views)":"அதிக விற்பனை (11 பார்வைகள்)","Retail Purchase Report":"சில்லறை கொள்முதல் அறிக்கை","Chit Reports (All 11)":"சீட்டு அறிக்கைகள் (11)",
+    "GST, Loan, Gift & CRM":"GST, கடன், பரிசு & CRM","GSTR1":"GSTR1","GSTR1 (All 8 Sections)":"GSTR1 (8 பிரிவுகள்)","HSN/SAC Summary":"HSN / SAC சுருக்கம்","GSTR3B Report":"GSTR3B அறிக்கை","Gift Stock & Voucher":"பரிசு இருப்பு & வவுச்சர்","Jewel Loan Reports":"நகைக் கடன் அறிக்கைகள்","Orders, Repair & CRM":"ஆர்டர்கள், பழுது & CRM",
     "Quick Sub-Menu":"விரைவு துணைப் பட்டியல்"
   });
   const tamilLabels=new Map(Object.entries(TA_DICT).map(([label,translation])=>[label.toLowerCase(),translation]));
@@ -2274,9 +2274,13 @@ render();
     const { id, anchorEl, title, html, wide, onClose } = opts || {};
     closeFlyout(true);
     if (!anchorEl || !document.body) return;
-    const bd = document.createElement('div');
-    bd.id = 'glNavFlyoutBackdrop';
-    bd.onclick = () => closeFlyout(false);
+    const isMob = window.innerWidth <= 760;
+    let bd = null;
+    if (isMob) {
+      bd = document.createElement('div');
+      bd.id = 'glNavFlyoutBackdrop';
+      bd.onclick = () => closeFlyout(false);
+    }
     const card = document.createElement('div');
     card.id = 'glNavFlyout';
     card.setAttribute('role', 'dialog');
@@ -2286,7 +2290,7 @@ render();
       + String(title || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       + '</div><button type="button" class="gl-flyout-close" aria-label="Close">×</button></div>'
       + '<div class="gl-flyout-body">' + (html || '') + '</div>';
-    document.body.append(bd, card);
+    if (bd) document.body.append(bd, card); else document.body.append(card);
     card.querySelector('.gl-flyout-close')?.addEventListener('click', () => closeFlyout(false));
     card.querySelector('.gl-flyout-body')?.addEventListener('click', (e) => {
       const btn = e.target.closest('button');
@@ -2322,6 +2326,13 @@ render();
   };
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && activeFlyout) closeFlyout(false);
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!activeFlyout) return;
+    const card = document.getElementById('glNavFlyout');
+    if (card && card.contains(e.target)) return;
+    if (e.target.closest?.('#nav')) return;
+    closeFlyout(false);
   });
   window.addEventListener('resize', () => {
     if (activeFlyout && !document.getElementById('glNavFlyout')) activeFlyout = null;
