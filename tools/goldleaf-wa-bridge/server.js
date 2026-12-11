@@ -1,3 +1,4 @@
+const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
 const QRCode = require('qrcode');
@@ -7,6 +8,17 @@ const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
 const PORT = Number(process.env.PORT || 3100);
 const SECRET_TOKEN = String(process.env.WA_BRIDGE_TOKEN || '').trim();
 
+function findBrowserExecutable() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
+  ].filter(Boolean);
+  return candidates.find((p) => fs.existsSync(p));
+}
+
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: '15mb' }));
@@ -15,12 +27,13 @@ let ready = false;
 let latestQr = '';
 let meInfo = '';
 
+const executablePath = findBrowserExecutable();
 const client = new Client({
   authStrategy: new LocalAuth({ dataPath: './.wwebjs_auth' }),
-  puppeteer: {
+  puppeteer: Object.assign({
     headless: true,
     args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
-  }
+  }, executablePath ? { executablePath } : {})
 });
 
 client.on('qr', (qr) => {
