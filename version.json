@@ -1,6 +1,6 @@
 {
-  "version": "2.39.19",
-  "releaseDate": "08 Dec 2026",
+  "version": "2.39.25",
+  "releaseDate": "12 Dec 2026",
   "apkVersion": "2.39.19",
   "apkVersionCode": 12,
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v12.apk",
@@ -9,5 +9,5 @@
   "macAppUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-macOS.zip?v=2.39.16-mac11",
   "linuxAppUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Linux.sh?v=2.39.16-lin11",
   "chromeWaSingleTabExtUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-WhatsApp-Single-Tab-Chrome-Extension.zip?v=2.39.16",
-  "notes": "Direct LAN/Wi-Fi printing in Android + Windows apps, Windows blank-screen fix, Estimation-Only shop mode, mobile-only UI separation. Minimal Secure App Open & Download UI + Shop Outgoing WhatsApp Sender Number & QR Device Link + Persistent Single-Tab Zero-Reload WhatsApp Dispatch"
+  "notes": "Floating Flyout Card navigation + full Tamil dropdowns, WhatsApp 1-click Auto-Send & Zero-Click Bridge, fast boot & clean login, Print Helper v2.39.25 Bluetooth COM fix, Top-Bar Tag No/Product/Gross Wt search + auto-unselect after print + 1-2-3 order, Customer CSV Format Download & Bulk Upload, and Tag Format Designer live Size + Safe Margin + Fix Overlap + 1x-3x Zoom preview."
 }
