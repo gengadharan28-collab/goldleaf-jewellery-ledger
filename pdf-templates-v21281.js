@@ -1015,8 +1015,13 @@ window.glEnsurePrintFormatDesignerDraft = function (sampleTagArg = null, forceRe
     huid: 'AB12CD', rate: 7850, totalAmount: 36800, tagDate: new Date().toISOString().slice(0, 10),
     counter: 'Counter 1', model: 'R-916'
   };
-  if (sampleTagArg || !window._glTagDesignerSample) {
-    window._glTagDesignerSample = sampleTagArg || stockTags[0] || defaultSample;
+  if (sampleTagArg) {
+    window._glTagDesignerSample = sampleTagArg;
+  } else if (window._glTagDesignerSample) {
+    const liveMatch = stockTags.find(st => st && ((window._glTagDesignerSample.id && st.id === window._glTagDesignerSample.id) || (window._glTagDesignerSample.tagCode && st.tagCode === window._glTagDesignerSample.tagCode)));
+    if (liveMatch) window._glTagDesignerSample = liveMatch;
+  } else {
+    window._glTagDesignerSample = stockTags.find(st => st && String(st.size ?? st.productSize ?? '').trim()) || stockTags[0] || defaultSample;
   }
   window._glTagDesignerStock = stockTags;
   const curPdfTag = pdfConfig('retail');
@@ -2648,8 +2653,13 @@ window.glTagDesignerFilterTab = function (query) {
 window.glTagDesignerBuildRowSamples = function (isPreview) {
   const d = window._glTagDesignerDraft || {};
   const cols = Math.max(1, Math.min(3, Number(d.columns) || 1));
-  const hasRealSample = !!window._glTagDesignerSample;
-  const base = Object.assign({}, window._glTagDesignerSample || {
+  const liveDocs = typeof rcDocs === 'function' ? rcDocs('retail-tagging') : [];
+  const curSample = window._glTagDesignerSample;
+  const freshSample = (curSample && liveDocs.length)
+    ? (liveDocs.find(st => st && ((curSample.id && st.id === curSample.id) || (curSample.tagCode && st.tagCode === curSample.tagCode))) || curSample)
+    : curSample;
+  const hasRealSample = !!freshSample;
+  const base = Object.assign({}, freshSample || {
     tagCode: 'GL-1024', product: 'Gold Ring 916', printName: 'Gold Ring 916',
     metalType: 'Gold', purity: 91.6, grossWeight: 4.250, netWeight: 4.100, lessWeight: 0.150,
     wastage: 12, wastageMode: 'percent', makingRate: 450, pieces: 1, size: '16',

@@ -2436,7 +2436,8 @@
     const meta = [];
     if (f.metalPurity) meta.push({ id: 'metalPurity', text: tx((t.metalType || 'Gold') + (isSil ? '' : (' ' + (Number(t.purity) || 91.6) + '%'))) });
     if (f.pieces && (Number(t.pieces) > 0 || isDummy)) meta.push({ id: 'pieces', text: tx((Number(t.pieces) || 1) + 'pc') });
-    if (f.size && (t.size || isDummy)) meta.push({ id: 'size', text: tx('Sz:' + String(t.size || '14').trim()) });
+    const szVal = String(t.size ?? t.productSize ?? '').trim();
+    if (f.size && (szVal || isDummy || t._isPreviewSample)) meta.push({ id: 'size', text: tx('Sz:' + (szVal || '14')) });
     if (meta.length) lines.push({ text: meta.map(p => p.text).join(' · '), bold: false, sep: ' · ', parts: meta });
     if (f.huid && (t.huid || isDummy)) {
       const ht = tx(pHuid + String(t.huid || 'AB12CD').trim());
@@ -2510,7 +2511,8 @@
     if (f.makingCharge && !pf.hideMc) addTxt('makingCharge', 'Making Charge', (Number(t.makingRate) > 0 || isDummy) ? ('MC:Rs.' + Math.round(Number(t.makingRate) || 450)) : '', false, false, true);
     if (f.metalPurity) addTxt('metalPurity', 'Metal & Purity', (t.metalType || 'Gold') + (isSil ? '' : (' ' + (Number(t.purity) || 91.6) + '%')), false, false, true);
     if (f.pieces) addTxt('pieces', 'Pieces', (Number(t.pieces) > 0 || isDummy) ? ((Number(t.pieces) || 1) + ' pcs') : '', false, false, true);
-    if (f.size) addTxt('size', 'Size', (t.size || isDummy) ? ('Sz:' + String(t.size || '14').trim()) : '', false, false, true);
+    const szVal = String(t.size ?? t.productSize ?? '').trim();
+    if (f.size) addTxt('size', 'Size', (szVal || isDummy || t._isPreviewSample) ? ('Sz:' + (szVal || '14')) : '', false, false, true);
     if (f.huid) addTxt('huid', 'HUID Code', (t.huid || isDummy) ? (pHuid + String(t.huid || 'AB12CD').trim()) : '', true, false, true);
     if (f.stoneCharge && !pf.hideOtherCharges) addTxt('stoneCharge', 'Stone Chg', (Number(t.stoneCharge) > 0 || isDummy) ? ('Stn:Rs.' + Math.round(Number(t.stoneCharge) || 1200)) : '', false, false, true);
     if (f.otherCharges && !pf.hideOtherCharges) addTxt('otherCharges', 'Other Charges', (Number(t.otherCharges || t.otherAmount) > 0 || isDummy) ? ('Oth:Rs.' + Math.round(Number(t.otherCharges || t.otherAmount) || 500)) : '', false, false, true);
