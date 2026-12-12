@@ -1853,6 +1853,146 @@
     say('Customer profile saved.'); render();
   };
 
+  window.rcoDownloadCustomerTemplate = () => {
+    const q = v => '"' + String(v ?? '').replaceAll('"', '""') + '"';
+    const headers = ['Customer No', 'Salutation', 'Name', 'Mobile', 'WhatsApp', 'Alternate Phone', 'Email', 'Gender', 'DOB', 'Anniversary', 'Door No', 'Address', 'Area', 'City', 'District', 'State', 'Pin Code', 'PAN', 'GST', 'Aadhaar', 'Opening Balance', 'Customer Group', 'Segment', 'Team', 'Remarks'];
+    const sample = ['C-1001', 'Mr.', 'Karthik Sundaram', '9876543210', '9876543210', '', 'karthik@example.com', 'Male', '1990-05-14', '', '12', 'Anna Salai', 'T. Nagar', 'Chennai', 'Chennai', 'TAMIL NADU', '600017', 'ABCDE1234F', '', '', '0', 'Retail', 'VIP', 'AK', 'Sample row - replace or add rows below'];
+    const csv = [headers, sample].map(r => r.map(q).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'goldleaf-customer-upload-format.csv'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    say('Downloaded customer upload format (goldleaf-customer-upload-format.csv).');
+  };
+  function rcoParseCsvRows(text) {
+    const rows = [];
+    let row = [], cur = '', inQ = false;
+    const s = String(text || '').replace(/^\uFEFF/, '');
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (inQ) {
+        if (ch === '"' && s[i + 1] === '"') { cur += '"'; i++; }
+        else if (ch === '"') inQ = false;
+        else cur += ch;
+      } else {
+        if (ch === '"') inQ = true;
+        else if (ch === ',') { row.push(cur.trim()); cur = ''; }
+        else if (ch === '\r' || ch === '\n') {
+          if (ch === '\r' && s[i + 1] === '\n') i++;
+          row.push(cur.trim());
+          if (row.some(c => c !== '')) rows.push(row);
+          row = []; cur = '';
+        } else cur += ch;
+      }
+    }
+    row.push(cur.trim());
+    if (row.some(c => c !== '')) rows.push(row);
+    return rows;
+  }
+  window.rcoUploadCustomerCsv = async (input) => {
+    const file = input?.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const rows = rcoParseCsvRows(text);
+      if (rows.length < 2) return say('CSV file has no customer rows.');
+      const hdr = rows[0].map(h => String(h || '').toLowerCase().replace(/[^a-z0-9]+/g, ''));
+      const col = (...names) => {
+        for (const nm of names) {
+          const idx = hdr.indexOf(nm.toLowerCase().replace(/[^a-z0-9]+/g, ''));
+          if (idx >= 0) return idx;
+        }
+        return -1;
+      };
+      const iNo = col('customerno', 'custno', 'code');
+      const iSal = col('salutation', 'title');
+      const iName = col('name', 'customername', 'fullname');
+      const iMob = col('mobile', 'phone', 'mobilenumber', 'phonenumber');
+      const iWa = col('whatsapp', 'whatsappno');
+      const iAlt = col('alternatephone', 'altphone', 'alternatenumber');
+      const iEmail = col('email', 'emailid');
+      const iGen = col('gender');
+      const iDob = col('dob', 'dateofbirth');
+      const iAnn = col('anniversary', 'anniversarydate');
+      const iDoor = col('doorno');
+      const iAddr = col('address', 'addressline1', 'street');
+      const iArea = col('area', 'streetarea');
+      const iCity = col('city');
+      const iDist = col('district');
+      const iState = col('state');
+      const iPin = col('pincode', 'pin');
+      const iPan = col('pan', 'pannumber');
+      const iGst = col('gst', 'gstno', 'gstin');
+      const iAad = col('aadhaar', 'aadhaarnumber');
+      const iOb = col('openingbalance', 'opening', 'openingbalance');
+      const iGrp = col('customergroup', 'group');
+      const iSeg = col('segment');
+      const iTeam = col('team');
+      const iRem = col('remarks', 'notes');
+      if (iName < 0) return say('CSV must include a "Name" column. Download the Format CSV first.');
+      if (!Array.isArray(db.customers)) db.customers = [];
+      let added = 0, updated = 0, skipped = 0;
+      const now = new Date().toISOString();
+      for (let r = 1; r < rows.length; r++) {
+        const v = rows[r];
+        const get = idx => (idx >= 0 && idx < v.length) ? String(v[idx] || '').trim() : '';
+        const name = get(iName);
+        if (!name) { skipped++; continue; }
+        const rawPhone = get(iMob).replace(/\D+/g, '').slice(-10);
+        const custNo = get(iNo);
+        const existing = db.customers.find(c =>
+          (rawPhone && String(c.phone || c.mobile || '').replace(/\D+/g, '').slice(-10) === rawPhone)
+          || (custNo && String(c.customerNo || '').toLowerCase() === custNo.toLowerCase())
+        );
+        const row = Object.assign({}, existing || {}, {
+          id: existing?.id || crypto.randomUUID(),
+          customerNo: custNo || existing?.customerNo || ('C-' + Date.now().toString().slice(-5) + '-' + r),
+          salutation: get(iSal) || existing?.salutation || 'Mr.',
+          name,
+          printName: existing?.printName || name,
+          phone: rawPhone || get(iMob) || existing?.phone || '',
+          mobile: rawPhone || get(iMob) || existing?.mobile || '',
+          whatsapp: get(iWa).replace(/\D+/g, '').slice(-10) || rawPhone || existing?.whatsapp || '',
+          alternatePhone: get(iAlt) || existing?.alternatePhone || '',
+          email: get(iEmail) || existing?.email || '',
+          gender: get(iGen) || existing?.gender || '',
+          dob: get(iDob) || existing?.dob || '',
+          anniversary: get(iAnn) || existing?.anniversary || '',
+          doorNo: get(iDoor) || existing?.doorNo || '',
+          address: get(iAddr) || existing?.address || '',
+          area: get(iArea) || existing?.area || '',
+          city: get(iCity) || existing?.city || '',
+          district: get(iDist) || existing?.district || '',
+          state: get(iState) || existing?.state || 'TAMIL NADU',
+          pinCode: get(iPin) || existing?.pinCode || '',
+          pan: get(iPan).toUpperCase() || existing?.pan || '',
+          gst: get(iGst).toUpperCase() || existing?.gst || '',
+          aadhaar: get(iAad) || existing?.aadhaar || '',
+          opening: iOb >= 0 && get(iOb) !== '' ? n(get(iOb)) : (existing?.opening || 0),
+          customerGroup: get(iGrp) || existing?.customerGroup || '',
+          parentGroup: existing?.parentGroup || 'Sundry Debtors',
+          segment: get(iSeg) || existing?.segment || '',
+          team: get(iTeam) || existing?.team || '',
+          remarks: get(iRem) || existing?.remarks || '',
+          updatedAt: now,
+          createdAt: existing?.createdAt || now
+        });
+        if (existing) {
+          const idx = db.customers.findIndex(c => c.id === existing.id);
+          if (idx >= 0) db.customers[idx] = row;
+          updated++;
+        } else {
+          db.customers.push(row);
+          added++;
+        }
+      }
+      save(); pushCloud(); render();
+      say('Customer upload complete: ' + added + ' added, ' + updated + ' updated' + (skipped ? (', ' + skipped + ' skipped') : '') + '.');
+    } catch (err) {
+      say(err?.message || 'Could not parse customer CSV file.');
+    } finally {
+      if (input) input.value = '';
+    }
+  };
   function rcoRetailCustomerView(){
     if(rcoState.custViewId){
       const c = (db.customers||[]).find(x=>x.id===rcoState.custViewId);
@@ -1974,7 +2114,7 @@
       return true;
     });
     return header('Customer Register', '')
-      + '<section class="panel"><div class="rco-toolbar"><div class="rco-toolbar-left"><input class="rco-search" placeholder="Search Customer Name, Mobile, Customer No..." value="'+esc(rcoState.custSearch)+'" oninput="rcoState.custSearch=this.value;render()"></div><div class="rco-toolbar-right"><button type="button" class="primary" onclick="rcoState.custEditId=\'\';rcoState.custShowForm=true;render()">＋ Add Customer</button><button type="button" onclick="rcoState.custFilterOpen=!rcoState.custFilterOpen;render()">🔍 Filter</button></div></div>'
+      + '<section class="panel"><div class="rco-toolbar"><div class="rco-toolbar-left"><input class="rco-search" placeholder="Search Customer Name, Mobile, Customer No..." value="'+esc(rcoState.custSearch)+'" oninput="rcoState.custSearch=this.value;render()"></div><div class="rco-toolbar-right"><button type="button" onclick="rcoDownloadCustomerTemplate()">⬇ Format CSV</button><label class="gl-dt-btn" style="display:inline-flex;align-items:center;gap:5px;min-height:38px;padding:6px 12px;border:1px solid #0f4c32;border-radius:9px;background:#ecfdf5;color:#0f4c32;font-weight:700;cursor:pointer">📤 Upload Customers<input type="file" accept=".csv,text/csv" hidden onchange="rcoUploadCustomerCsv(this)"></label><button type="button" class="primary" onclick="rcoState.custEditId=\'\';rcoState.custShowForm=true;render()">＋ Add Customer</button><button type="button" onclick="rcoState.custFilterOpen=!rcoState.custFilterOpen;render()">🔍 Filter</button></div></div>'
       + (rcoState.custFilterOpen ? '<div class="rco-filter-box"><label class="rco-field"><span>City</span><input value="'+esc(rcoState.custFilter.city)+'" oninput="rcoState.custFilter.city=this.value;render()"></label><label class="rco-field"><span>Team</span><select onchange="rcoState.custFilter.team=this.value;render()">'+opts(['','AK','Arjeeth','SSJ','SSN','VKL'], rcoState.custFilter.team)+'</select></label><label class="rco-field"><span>Gender</span><select onchange="rcoState.custFilter.gender=this.value;render()">'+opts(['','Female','Male','Others'], rcoState.custFilter.gender)+'</select></label></div>' : '')
       + (list.length ? table(['Customer No','Name','Mobile','City','Team','Segment','Actions'], list.map(c=>[esc(c.customerNo||'—'), '<b>'+esc(c.name)+'</b>', esc(c.phone||c.mobile||'—'), esc(c.city||'—'), esc(c.team||'—'), esc(c.segment||'—'), '<button type="button" onclick="rcoState.custEditId=\''+esc(c.id)+'\';rcoState.custShowForm=true;render()">Edit</button> <button type="button" class="primary" onclick="rcoState.custViewId=\''+esc(c.id)+'\';rcoState.custViewTab=\'Details\';render()">View</button> <button type="button" onclick="rcoOpenCallModal(\''+esc(c.name)+'\',\''+esc(c.phone||'')+'\',\'Customers\',\''+esc(c.id)+'\')">📞 Call</button>'])) : '<p class="empty">No customers yet.</p>')
       + '</section>';
