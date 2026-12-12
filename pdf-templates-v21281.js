@@ -4060,15 +4060,16 @@ window.glTagDesignerFixOverlaps = function () {
   const elMap = d.elementLayout || (d.elementLayout = {});
   const boxes = window._glTagInteractiveMeta?.boxes || [];
   const qrBox = boxes.find(b => b.id === 'qr') || elMap.qr;
-  const dotW = Math.max(80, window._glTagInteractiveMeta?.dotW || (Number(d.widthMm || 25) * 8));
-  const dotH = Math.max(72, window._glTagInteractiveMeta?.dotH || (Number(d.heightMm || 12.5) * 8));
+  const cols = Math.max(1, Math.min(3, Number(d.columns) || 1));
+  const singleW = Math.max(80, window._glTagInteractiveMeta?.singleW || (Number(d.widthMm || 25) * 8));
   let safeTextX = 38;
   if (qrBox && qrBox.wPx !== undefined) {
-    const qrRightPct = ((qrBox.xPx + qrBox.wPx) / dotW) * 100;
-    if (qrRightPct < 65) safeTextX = Math.min(62, Math.max(36, Math.round(qrRightPct + 4)));
+    const qrRightPct = ((qrBox.xPx + qrBox.wPx) / singleW) * 100;
+    if (qrRightPct < 72) safeTextX = Math.min(68, Math.max(36, Math.round(qrRightPct + 4)));
   } else if (elMap.qr) {
-    const qrRightPct = Number(elMap.qr.x || 3) + Number(elMap.qr.w || 34);
-    if (qrRightPct < 65) safeTextX = Math.min(62, Math.max(36, Math.round(qrRightPct + 4)));
+    const qrScale = Math.max(0.5, Math.min(1.8, Number(elMap.qr.size || d.codeScale || 100) / 100));
+    const qrRightPct = Number(elMap.qr.x || 3) + (Number(elMap.qr.w || (cols > 1 ? 34 : 30)) * qrScale);
+    if (qrRightPct < 72) safeTextX = Math.min(68, Math.max(36, Math.round(qrRightPct + 4)));
   }
   const f = d.fields || {};
   const textOrder = ['product', 'grossWeight', 'netWeight', 'lessWeight', 'wastage', 'makingCharge', 'metalPurity', 'pieces', 'size', 'huid', 'stoneCharge', 'otherCharges', 'valueAdded', 'rate', 'totalAmount', 'model', 'location', 'tagDate', 'footerText'];
@@ -4092,17 +4093,17 @@ window.glTagDesignerToggleField = function (key, checked) {
     const elMap = d.elementLayout || (d.elementLayout = {});
     if (!elMap[key]) {
       const qrBox = (window._glTagInteractiveMeta?.boxes || []).find(b => b.id === 'qr');
-      const dotW = Math.max(80, window._glTagInteractiveMeta?.dotW || (Number(d.widthMm || 25) * 8));
+      const singleW = Math.max(80, window._glTagInteractiveMeta?.singleW || (Number(d.widthMm || 25) * 8));
       let safeX = 40;
       if (qrBox && qrBox.wPx !== undefined) {
-        const qrR = ((qrBox.xPx + qrBox.wPx) / dotW) * 100;
-        if (qrR < 65) safeX = Math.min(62, Math.max(36, Math.round(qrR + 4)));
+        const qrR = ((qrBox.xPx + qrBox.wPx) / singleW) * 100;
+        if (qrR < 72) safeX = Math.min(68, Math.max(36, Math.round(qrR + 4)));
       }
       const usedYs = Object.entries(elMap)
         .filter(([id]) => !['shopName', 'tagCode', 'qr', 'barcode', '_headerLine'].includes(id) && d.fields[id])
         .map(([, v]) => Number(v?.y || 0));
       const nextY = usedYs.length ? Math.min(86, Math.max(...usedYs) + 12) : 24;
-      elMap[key] = { x: safeX, y: nextY, size: 100, align: d.textAlign || 'left', refW: dotW, refH: window._glTagInteractiveMeta?.dotH || 100 };
+      elMap[key] = { x: safeX, y: nextY, size: 100, align: d.textAlign || 'left', refW: singleW, refH: window._glTagInteractiveMeta?.singleH || 100 };
     }
   }
   window._glTagDesignerDraft = d;
