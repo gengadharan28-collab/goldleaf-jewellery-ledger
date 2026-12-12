@@ -1509,11 +1509,15 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<div class="gl-td-pills" style="gap:3px">'
     + '<button type="button" class="gl-td-pill ' + (hasTdRef ? 'is-on' : '') + '" onclick="document.getElementById(\'glTdSampleTagFile\')?.click()" title="Upload existing barcode/QR tag photo to auto-match format">📸 Match</button>'
     + '<button type="button" id="glTdGridBtn" class="gl-td-pill ' + (window._glTagInteractiveMeta?.showGrid ? 'is-on' : '') + '" onclick="glTagDesignerToggleGrid(this)" title="Toggle 1mm Snap Grid"># Grid</button>'
+    + '<button type="button" id="glTdSafeBtn" class="gl-td-pill ' + (window._glTagInteractiveMeta?.showSafeMargin ? 'is-on' : '') + '" onclick="glTagDesignerToggleSafeMargin(this)" title="Show 1mm Print Safe Margin">📐 Safe</button>'
+    + '<button type="button" id="glTdFixOverlapBtn" class="gl-td-pill" onclick="glTagDesignerFixOverlaps()" title="Auto-separate any text overlapping QR or other fields" style="border-color:#0f4c32;color:#0f4c32">🧹 Fix Overlap</button>'
     + '<button type="button" id="glTdFreeToggleBtn" class="gl-td-pill ' + (dragUnlocked ? 'is-on' : '') + '" onclick="glTagDesignerToggleFreeMode(this)" title="Drag fields freely (keeps layout when locked!)">' + (dragUnlocked ? '✋ Drag ON' : (d.freeLayout ? '🔒 Locked' : '✋ Free Drag')) + '</button>'
     + '<button type="button" id="glTdBorderPillBtn" class="gl-td-pill ' + ((d.borderStyle && d.borderStyle !== 'none') ? 'is-on' : '') + '" onclick="glTagDesignerCycleBorder()" title="Outer Body Border Line: None -> Thin -> Thick -> Rounded">⬜ ' + ({ none: 'Border', thin: 'Thin Box', thick: 'Thick Box', rounded: 'Round Box' }[d.borderStyle || 'none'] || 'Border') + '</button>'
     + '<button type="button" id="glTdHeaderLineBtn" class="gl-td-pill ' + (headerLineOn ? 'is-on' : '') + '" onclick="glTagDesignerToggleHeaderLine(this)" title="Show or erase horizontal line under Tag Code">— Line</button>'
     + '<button type="button" id="glTdRotCycleBtn" class="gl-td-pill ' + ((Number(d.rotation) || 0) !== 0 ? 'is-on' : '') + '" onclick="glTagDesignerCycleRotation()" title="Rotate label 90° step-by-step through all 4 angles: 0° -> 90° -> 180° -> 270°">↻ ' + (Number(d.rotation) || 0) + '°</button>'
-    + '<button type="button" id="glTdViewZoomBtn" class="gl-td-pill" onclick="glTagDesignerCycleViewZoom()" title="Zoom preview display only (does not change print size)">🔍 ' + (window._glTagPreviewZoom || 1) + '×</button>'
+    + '<span class="gl-td-pills" data-pill-group="viewZoom" style="gap:2px">'
+    + [1, 1.5, 2, 3].map(z => '<button type="button" class="gl-td-pill ' + (Math.abs((Number(window._glTagPreviewZoom || 1)) - z) < 0.05 ? 'is-on' : '') + '" onclick="glTagDesignerSetViewZoom(' + z + ')" title="Preview zoom ' + z + 'x (display only)">' + z + '×</button>').join('')
+    + '</span>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerUndo()" title="Undo (Ctrl+Z)">↩</button>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerRedo()" title="Redo (Ctrl+Y)">↪</button>'
     + '</div>'
@@ -1534,7 +1538,13 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
         : '')
     + '</div>'
     + '</div>'
-    + '<div id="glTagDesignerMeta" class="muted" style="font-size:10px;font-weight:750;line-height:1.2"></div>'
+    + '<div id="glTagDesignerMeta" class="muted" style="font-size:10px;font-weight:750;line-height:1.25"></div>'
+    + '<div id="glTdSampleDataStrip" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:4px;padding:3px 7px;border-radius:6px;background:rgba(15,76,50,.06);border:1px solid rgba(15,76,50,.18);font-size:9.8px;color:#0f4c32;font-weight:700">'
+    + '<span id="glTdSampleDataTxt" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 180px"></span>'
+    + (stockTags.length > 1
+        ? '<span style="display:inline-flex;gap:3px;flex-shrink:0"><button type="button" class="gl-td-pill" onclick="glTagDesignerStepSample(-1)" title="Previous Stock Tag">◀</button><button type="button" class="gl-td-pill" onclick="glTagDesignerStepSample(1)" title="Next Stock Tag">▶</button></span>'
+        : '')
+    + '</div>'
     + '<div id="glTdHeadClipWarn" style="display:none;margin-top:4px;padding:4px 7px;border-radius:6px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-size:10px;font-weight:800;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">'
     + '<span id="glTdHeadClipTxt"></span>'
     + '<button type="button" onclick="glTagDesignerFitHeadWidth()" style="border:1px solid #b91c1c;background:#fff;color:#991b1b;border-radius:5px;padding:2px 7px;font-size:9.8px;font-weight:800;cursor:pointer;white-space:nowrap">⚡ Fit in Head</button>'
@@ -3637,10 +3647,28 @@ window.glTagDesignerRenderPreview = function () {
   const pBox = target.parentElement;
   const availBoxW = Math.max(160, Math.min(460, ((pBox && pBox.clientWidth) ? pBox.clientWidth - 22 : 310)));
   const viewZoom = Number(window._glTagPreviewZoom || 1);
-  const baseDisp = Math.min(availBoxW / Math.max(1, res.canvas.width), 210 / Math.max(1, res.canvas.height), 1.15);
+  const baseDisp = Math.min(availBoxW / Math.max(1, res.canvas.width), 240 / Math.max(1, res.canvas.height), 1.85);
   const dispScale = baseDisp * viewZoom;
   target.style.width = Math.max(96, Math.round(res.canvas.width * dispScale)) + 'px';
   target.style.height = Math.max(54, Math.round(res.canvas.height * dispScale)) + 'px';
+  if (metaObj?.showSafeMargin) {
+    const tCtx = target.getContext('2d');
+    const padPx = Math.max(4, Math.round(8));
+    tCtx.save();
+    tCtx.strokeStyle = 'rgba(15, 76, 50, 0.55)';
+    tCtx.lineWidth = 1.5;
+    tCtx.setLineDash([4, 3]);
+    tCtx.strokeRect(padPx, padPx, Math.max(10, target.width - padPx * 2), Math.max(10, target.height - padPx * 2));
+    tCtx.restore();
+  }
+  const sTxt = document.getElementById('glTdSampleDataTxt');
+  if (sTxt && s1) {
+    const szStr = String(s1.size ?? s1.productSize ?? '').trim();
+    sTxt.textContent = '🏷️ ' + String(s1.tagCode || 'Sample') + ' · ' + String(s1.product || '')
+      + ' · GW: ' + (Number(s1.grossWeight) || 0).toFixed(3) + 'g'
+      + ' · NW: ' + (Number(s1.netWeight ?? s1.grossWeight) || 0).toFixed(3) + 'g'
+      + (szStr ? (' · Sz: ' + szStr) : '');
+  }
   const bBtn = document.getElementById('glTdBorderPillBtn');
   if (bBtn) {
     const bVal = draft.borderStyle || 'none';
@@ -3997,9 +4025,86 @@ window.glTagDesignerUpdate = function (key, val, markCustom) {
   window._glTagDesignerDraft = d;
   window.glTagDesignerRenderPreview();
 };
+window.glTagDesignerSetViewZoom = function (z) {
+  window._glTagPreviewZoom = Number(z) || 1;
+  document.querySelectorAll('[data-pill-group="viewZoom"] .gl-td-pill').forEach(b => {
+    b.classList.toggle('is-on', b.textContent.trim() === (window._glTagPreviewZoom + '×'));
+  });
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerToggleSafeMargin = function (btnEl) {
+  const meta = window._glTagInteractiveMeta || (window._glTagInteractiveMeta = {});
+  meta.showSafeMargin = !meta.showSafeMargin;
+  if (btnEl) btnEl.classList.toggle('is-on', !!meta.showSafeMargin);
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerStepSample = function (dir) {
+  const list = window._glTagDesignerStock || [];
+  if (!list.length) return;
+  const curIdx = list.findIndex(st => st && window._glTagDesignerSample && st.tagCode === window._glTagDesignerSample.tagCode);
+  const nextIdx = (curIdx < 0 ? 0 : (curIdx + dir + list.length) % list.length);
+  window._glTagDesignerSample = list[nextIdx];
+  const sel = document.querySelector('select[onchange*="glTagDesignerPickSample"]');
+  if (sel) sel.value = String(nextIdx);
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerFixOverlaps = function () {
+  const d = window._glTagDesignerDraft || {};
+  if (!d) return;
+  window.glTagDesignerPushHistory();
+  if (!d.freeLayout) {
+    window.glTagDesignerRenderPreview();
+    window.glTagDesignerCaptureExactAutoToFree(d);
+    d.freeLayout = true;
+  }
+  const elMap = d.elementLayout || (d.elementLayout = {});
+  const boxes = window._glTagInteractiveMeta?.boxes || [];
+  const qrBox = boxes.find(b => b.id === 'qr') || elMap.qr;
+  const dotW = Math.max(80, window._glTagInteractiveMeta?.dotW || (Number(d.widthMm || 25) * 8));
+  const dotH = Math.max(72, window._glTagInteractiveMeta?.dotH || (Number(d.heightMm || 12.5) * 8));
+  let safeTextX = 38;
+  if (qrBox && qrBox.wPx !== undefined) {
+    const qrRightPct = ((qrBox.xPx + qrBox.wPx) / dotW) * 100;
+    if (qrRightPct < 65) safeTextX = Math.min(62, Math.max(36, Math.round(qrRightPct + 4)));
+  } else if (elMap.qr) {
+    const qrRightPct = Number(elMap.qr.x || 3) + Number(elMap.qr.w || 34);
+    if (qrRightPct < 65) safeTextX = Math.min(62, Math.max(36, Math.round(qrRightPct + 4)));
+  }
+  const f = d.fields || {};
+  const textOrder = ['product', 'grossWeight', 'netWeight', 'lessWeight', 'wastage', 'makingCharge', 'metalPurity', 'pieces', 'size', 'huid', 'stoneCharge', 'otherCharges', 'valueAdded', 'rate', 'totalAmount', 'model', 'location', 'tagDate', 'footerText'];
+  let curY = (f.shopName || f.tagCode) ? 24 : 8;
+  const activeTxt = textOrder.filter(k => f[k] && elMap[k]);
+  const stepY = activeTxt.length > 5 ? 11 : 13;
+  activeTxt.forEach(k => {
+    const curX = Number(elMap[k].x ?? safeTextX);
+    if (qrBox && curX < safeTextX) elMap[k].x = safeTextX;
+    elMap[k].y = Math.min(86, curY);
+    curY += stepY;
+  });
+  window._glTagDesignerDraft = d;
+  window.glTagDesignerRenderPreview();
+  if (typeof say === 'function') say('✨ Adjusted layout to prevent QR / text overlaps.');
+};
 window.glTagDesignerToggleField = function (key, checked) {
   const d = window._glTagDesignerDraft || {};
   d.fields = Object.assign({}, d.fields || {}, { [key]: !!checked });
+  if (checked && d.freeLayout) {
+    const elMap = d.elementLayout || (d.elementLayout = {});
+    if (!elMap[key]) {
+      const qrBox = (window._glTagInteractiveMeta?.boxes || []).find(b => b.id === 'qr');
+      const dotW = Math.max(80, window._glTagInteractiveMeta?.dotW || (Number(d.widthMm || 25) * 8));
+      let safeX = 40;
+      if (qrBox && qrBox.wPx !== undefined) {
+        const qrR = ((qrBox.xPx + qrBox.wPx) / dotW) * 100;
+        if (qrR < 65) safeX = Math.min(62, Math.max(36, Math.round(qrR + 4)));
+      }
+      const usedYs = Object.entries(elMap)
+        .filter(([id]) => !['shopName', 'tagCode', 'qr', 'barcode', '_headerLine'].includes(id) && d.fields[id])
+        .map(([, v]) => Number(v?.y || 0));
+      const nextY = usedYs.length ? Math.min(86, Math.max(...usedYs) + 12) : 24;
+      elMap[key] = { x: safeX, y: nextY, size: 100, align: d.textAlign || 'left', refW: dotW, refH: window._glTagInteractiveMeta?.dotH || 100 };
+    }
+  }
   window._glTagDesignerDraft = d;
   window.glTagDesignerRenderPreview();
 };

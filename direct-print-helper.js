@@ -2492,14 +2492,18 @@
       els.push({ id: 'barcode', label: '1D Barcode', kind: 'barcode', text: tagCode, def: { x: 4, y: cfg.barcodePos === 'top' ? 20 : 70, w: 92, h: 25, size: 100, align: cfg.barcodeAlign || 'center' } });
     }
     const isPortraitTag = Number(cfg.heightMm || 0) > Number(cfg.widthMm || 0) * 1.22;
-    const textX = (!isPortraitTag && (cfg.codeType === 'qr' || cfg.codeType === 'both') && cfg.codePos !== 'right') ? (cols > 1 ? 40 : 36) : 6;
+    const hasLeftQr = !isPortraitTag && (cfg.codeType === 'qr' || cfg.codeType === 'both') && cfg.codePos !== 'right';
+    const qrSaved = cfg.elementLayout?.qr;
+    const qrScale = Math.max(0.5, Math.min(1.8, Number(cfg.codeScale || 100) / 100));
+    const qrDefW = cols > 1 ? 34 : 30;
+    const qrRightPct = hasLeftQr
+      ? Math.min(62, (qrSaved ? Number(qrSaved.x ?? 3) : 3) + (qrSaved?.w ? Number(qrSaved.w) : (qrDefW * qrScale)))
+      : 0;
+    const textX = hasLeftQr ? Math.max(cols > 1 ? 40 : 36, Math.round(qrRightPct + 4)) : 6;
     let curY = (f.shopName || f.tagCode) ? 23 : 6;
-    const step = 14;
+    const step = 13;
     const addTxt = (id, label, text, bold, isTotal, reserveSlot = false) => {
-      if (!text) {
-        if (reserveSlot) curY += step;
-        return;
-      }
+      if (!text) return;
       els.push({ id, label, kind: 'text', text: tx(text), bold: !!bold, isTotal: !!isTotal, def: { x: textX, y: Math.min(84, curY), size: isTotal ? (cfg.totalFontScale || 115) : (cols > 1 ? 90 : 100), align: cfg.textAlign || 'left' } });
       curY += step;
     };
