@@ -3644,8 +3644,8 @@ window.glTagDesignerRenderPreview = function () {
   target.height = res.canvas.height;
   target.getContext('2d').drawImage(res.canvas, 0, 0);
   // Large, crystal-clear proportional preview that fills the preview card width cleanly (exact physical aspect ratio, zero wasted top/bottom gap!)
-  const pBox = target.parentElement;
-  const availBoxW = Math.max(160, Math.min(460, ((pBox && pBox.clientWidth) ? pBox.clientWidth - 22 : 310)));
+  const pBox = target.closest('.gl-td-preview-box') || target.parentElement;
+  const availBoxW = Math.max(220, Math.min(460, ((pBox && pBox.clientWidth) ? pBox.clientWidth - 22 : 340)));
   const viewZoom = Number(window._glTagPreviewZoom || 1);
   const baseDisp = Math.min(availBoxW / Math.max(1, res.canvas.width), 240 / Math.max(1, res.canvas.height), 1.85);
   const dispScale = baseDisp * viewZoom;

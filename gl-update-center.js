@@ -1,8 +1,8 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.19';
-  const CURRENT_BUILD = 'goldleaf-shell-v2671';
-  const CURRENT_DATE = '08 Dec 2026';
+  const CURRENT_VERSION = '2.39.25';
+  const CURRENT_BUILD = 'goldleaf-shell-v2732';
+  const CURRENT_DATE = '12 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v12.apk';
 
   function getInstalledApkCode() {
@@ -58,6 +58,17 @@
   try { localStorage.setItem('gl_last_promoted_version', CURRENT_VERSION); } catch (_) {}
 
   const GL_RELEASES = [
+    {
+      version: '2.39.25',
+      date: '12 Dec 2026',
+      category: 'Platform & Print',
+      title: 'Floating Flyout Nav · WhatsApp Auto-Send · Tag Size Preview & Customer CSV',
+      notes: [
+        'Applied Floating Flyout Card navigation across Stock & Tagging, Accounts, and Reports with full Tamil dropdown translations.',
+        'Fixed Tag Format Designer live Size (Sz) reflection, fixed QR/text overlap with 1-click Fix Overlap, Safe Margin guide, 1x-3x Zoom, and live stock tag stepper.',
+        'Added Customer Register Format CSV download & bulk upload, Top-Bar Tag search + auto-unselect after print, and Print Helper v2.39.25 Bluetooth COM fix.'
+      ]
+    },
     {
       version: '2.39.17',
       date: '08 Dec 2026',
