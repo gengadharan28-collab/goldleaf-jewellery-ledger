@@ -658,12 +658,19 @@
       if (!nav || existing) return;
       const btn = document.createElement('button');
       btn.id = 'glNavWaMarketingBtn'; btn.type = 'button';
-      btn.className = 'erp-nav-item' + (getCurPage() === PAGE_NAME ? ' active' : '');
+      btn.dataset.glEntOk = '1';
+      btn.className = (getCurPage() === PAGE_NAME ? 'active' : '');
       btn.setAttribute('data-page', PAGE_NAME);
-      btn.style.cssText = 'display:flex;align-items:center;gap:8px;width:calc(100% - 12px);margin:6px 6px 4px;padding:9px 12px;border-radius:9px;border:1px solid rgba(212,175,55,0.5);background:linear-gradient(135deg,#0f4c32,#15803d);color:#ffffff;font-weight:750;font-size:12px;cursor:pointer;text-align:left;box-shadow:0 2px 6px rgba(15,76,50,0.18)';
-      btn.innerHTML = '<span>💬 WhatsApp Marketing</span>';
-      btn.onclick = () => { setCurPage(PAGE_NAME); if (typeof render === 'function') render(); };
-      nav.appendChild(btn);
+      btn.setAttribute('aria-label', 'WhatsApp Marketing');
+      btn.title = 'WhatsApp Marketing Pro';
+      btn.innerHTML = '<span class="nav-icon" style="font-size:16px;line-height:1">💬</span><span class="erp-nav-label">WhatsApp Marketing</span>';
+      btn.onclick = (e) => {
+        try { e && e.stopPropagation && e.stopPropagation(); document.body.classList.remove('erp-mobile-nav-open'); } catch (_) {}
+        setCurPage(PAGE_NAME);
+        if (typeof render === 'function') render();
+      };
+      const more = nav.querySelector(':scope>.more-button');
+      if (more) nav.insertBefore(btn, more); else nav.appendChild(btn);
     } catch (_) {}
   }
 
