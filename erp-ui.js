@@ -322,7 +322,8 @@ window.erpApplyModuleEntitlementsBase=function(){
     [/^update (history|center)$/i,'update_history'],
     [/^settings$/i,'settings_access'],
     [/^stock verification$|^rfid/i,'rfid_verification'],
-    [/^gift/i,'gift_items']
+    [/^gift/i,'gift_items'],
+    [/^whatsapp marketing/i,'whatsapp_marketing']
   ];
   const checkBtn=(btn)=>{
     const lbl=String(btn.getAttribute('aria-label')||btn.getAttribute('title')||btn.textContent||'').replace(/[▾▸]/g,'').replace(/^[^A-Za-z]+/,'').trim();
@@ -346,7 +347,7 @@ window.erpApplyModuleEntitlementsBase=function(){
   document.querySelectorAll('#nav > button[data-rc-sidebar], #nav > button[data-rga-sidebar]').forEach(checkBtn);
   // Page guard: if the open page belongs to a module that is OFF, move to the first allowed page
   try{
-    const pageRules={'Dashboard':'dashboard','Register':'customer_register','Rate Book':'rate_book','Update History':'update_history','Settings':'settings_access','Sales Entry':'sales_billing','Estimation / Quotation':'estimation','Purchase':'purchases_suppliers','Suppliers':'suppliers','Products':'products','Cost Structure':'cost_structure','Stock & Tagging':'stock_tagging','Tagging':'stock_tagging','Lot Entry':'lot_entry','Chit':'chit','Order Tracking':'orders_repairs','CRM':'crm_vouchers','Accounts':'accounts','Parent Group':'accounts','Reports':'reports_gst','Stock Verification':'rfid_verification'};
+    const pageRules={'Dashboard':'dashboard','Register':'customer_register','Rate Book':'rate_book','Update History':'update_history','Settings':'settings_access','Sales Entry':'sales_billing','Estimation / Quotation':'estimation','Purchase':'purchases_suppliers','Suppliers':'suppliers','Products':'products','Cost Structure':'cost_structure','Stock & Tagging':'stock_tagging','Tagging':'stock_tagging','Lot Entry':'lot_entry','Chit':'chit','Order Tracking':'orders_repairs','CRM':'crm_vouchers','Accounts':'accounts','Parent Group':'accounts','Reports':'reports_gst','Stock Verification':'rfid_verification','WhatsApp Marketing':'whatsapp_marketing'};
     const need=pageRules[page];
     const allowBackupSub=page==='Settings'&&window.rgaState?.settingsActive==='Backup'&&window.glShopHasFeature('backup_nav');
     if(need&&!allowBackupSub&&!window.glShopHasFeature(need)&&!window.__glModGuard){

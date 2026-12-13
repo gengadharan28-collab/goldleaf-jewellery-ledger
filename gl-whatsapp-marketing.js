@@ -643,7 +643,9 @@
 
   window.glCanAccessWaMarketing = function () {
     const ctx = getCtx();
-    return ctx?.shop_modules?.whatsapp_marketing === true;
+    if (ctx?.shop_modules?.whatsapp_marketing === true) return true;
+    if (typeof window.glShopHasFeature === 'function' && window.glShopHasFeature('whatsapp_marketing')) return true;
+    return false;
   };
 
   function ensureWaNavButton() {
@@ -655,14 +657,20 @@
         if (existing) existing.remove();
         return;
       }
-      if (!nav || existing) return;
+      if (!nav) return;
+      if (existing) {
+        existing.hidden = false;
+        existing.style.removeProperty('display');
+        existing.dataset.glEntOk = '1';
+        return;
+      }
       const btn = document.createElement('button');
       btn.id = 'glNavWaMarketingBtn'; btn.type = 'button';
       btn.dataset.glEntOk = '1';
       btn.className = (getCurPage() === PAGE_NAME ? 'active' : '');
       btn.setAttribute('data-page', PAGE_NAME);
       btn.setAttribute('aria-label', 'WhatsApp Marketing');
-      btn.title = 'WhatsApp Marketing Pro';
+      btn.title = 'WhatsApp Marketing';
       btn.innerHTML = '<span class="nav-icon" style="font-size:16px;line-height:1">💬</span><span class="erp-nav-label">WhatsApp Marketing</span>';
       btn.onclick = (e) => {
         try { e && e.stopPropagation && e.stopPropagation(); document.body.classList.remove('erp-mobile-nav-open'); } catch (_) {}
