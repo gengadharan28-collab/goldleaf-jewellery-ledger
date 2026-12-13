@@ -5594,3 +5594,151 @@ body.dark .rb-total-history tbody tr:last-child {
     border-radius: 8px !important;
   }
 }
+
+
+/* ============================================================================
+   ESTIMATION-STYLE 3-COLUMN COMPACT MOBILE SALES LAYOUT (v2.39.40 / v2751)
+   Zero left-right scroll · Tight 3-col weight/rate rows · Accurate field labels
+   ============================================================================ */
+@media screen and (max-width: 760px) {
+  /* Bill Details: Bill No & Date side-by-side (not stacked full-width) */
+  .rb-account-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 5px 6px !important;
+  }
+  .rb-account-grid > .rb-field:has(input[name=documentNo]),
+  .rb-account-grid > .rb-field:has(input[type=datetime-local]) {
+    grid-column: span 1 !important;
+  }
+  .rb-account-grid > .rb-field:nth-child(3) {
+    grid-column: 1 / -1 !important;
+  }
+  .rb-account-grid > .rb-field:nth-child(4) {
+    grid-column: 1 / -1 !important;
+  }
+  .rb-contact {
+    grid-column: 1 / -1 !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 4px 8px !important;
+    gap: 8px !important;
+    min-height: 28px !important;
+  }
+  .rb-contact-card {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    font-size: 11px !important;
+  }
+  .rb-contact-lbl {
+    display: inline !important;
+    font-size: 9.5px !important;
+    font-weight: 700 !important;
+    color: #0f4c32 !important;
+    margin: 0 !important;
+  }
+
+  /* Jewellery Items: Estimation-style 3-column compact card (ZERO horizontal scroll) */
+  .rb-items .rb-item-scroll {
+    overflow-x: hidden !important;
+    border: none !important;
+    background: transparent !important;
+  }
+  #rbItemsTable,
+  #rbItemsTable tbody.rb-item {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  #rbItemsTable tbody.rb-item {
+    background: #ffffff !important;
+    border: 1px solid #dcd4c5 !important;
+    border-left: 3px solid #0f4c32 !important;
+    border-radius: 10px !important;
+    padding: 7px 7px 6px !important;
+    margin: 0 0 8px !important;
+    box-shadow: 0 1px 6px rgba(15, 76, 50, 0.05) !important;
+  }
+  #rbItemsTable tbody.rb-item > tr:first-child {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 5px 5px !important;
+  }
+  #rbItemsTable tbody.rb-item > tr:first-child > td {
+    display: block !important;
+    border: 0 !important;
+    padding: 0 !important;
+    min-width: 0 !important;
+    grid-column: span 1 !important;
+  }
+  #rbItemsTable tbody.rb-item > tr:first-child > td:first-child {
+    display: none !important;
+  }
+  /* Row 1: Tag/Barcode (1 col) + Product Name (2 cols) */
+  #rbItemsTable tbody.rb-item > tr:first-child > td:nth-child(2) { grid-column: span 1 !important; }
+  #rbItemsTable tbody.rb-item > tr:first-child > td:nth-child(3) { grid-column: span 2 !important; }
+  /* Amount (2 cols) + Actions (1 col) on sleek bottom ribbon */
+  #rbItemsTable tbody.rb-item > tr:first-child > td:nth-child(14) { grid-column: span 2 !important; }
+  #rbItemsTable tbody.rb-item > tr:first-child > td:nth-child(15) {
+    grid-column: span 1 !important;
+    display: flex !important;
+    align-items: flex-end !important;
+    justify-content: flex-end !important;
+    gap: 4px !important;
+  }
+  /* Accurate 15-column labels matching thead 1:1 */
+  #rbItemsTable td:nth-child(2)::before  { content: 'Tag / Code' !important; }
+  #rbItemsTable td:nth-child(3)::before  { content: 'Product' !important; }
+  #rbItemsTable td:nth-child(4)::before  { content: 'HUID' !important; }
+  #rbItemsTable td:nth-child(5)::before  { content: 'Pcs' !important; }
+  #rbItemsTable td:nth-child(6)::before  { content: 'Gross g' !important; }
+  #rbItemsTable td:nth-child(7)::before  { content: 'Less g' !important; }
+  #rbItemsTable td:nth-child(8)::before  { content: 'Net g' !important; }
+  #rbItemsTable td:nth-child(9)::before  { content: 'Purity' !important; }
+  #rbItemsTable td:nth-child(10)::before { content: 'Wastage' !important; }
+  #rbItemsTable td:nth-child(11)::before { content: 'Rate / g ₹' !important; }
+  #rbItemsTable td:nth-child(12)::before { content: 'Making by' !important; }
+  #rbItemsTable td:nth-child(13)::before { content: 'Making ₹' !important; }
+  #rbItemsTable td:nth-child(14)::before { content: 'Item Amount' !important; }
+  #rbItemsTable td:nth-child(15)::before { content: '' !important; display: none !important; }
+
+  #rbItemsTable tbody.rb-item > tr:first-child > td::before {
+    font-size: 9px !important;
+    font-weight: 700 !important;
+    color: #64748b !important;
+    margin-bottom: 2px !important;
+    letter-spacing: 0.01em !important;
+  }
+  #rbItemsTable input,
+  #rbItemsTable select {
+    min-height: 31px !important;
+    height: 31px !important;
+    padding: 2px 5px !important;
+    font-size: 12px !important;
+    border-radius: 6px !important;
+  }
+  #rbItemsTable .rb-wastage-cell {
+    display: flex !important;
+    gap: 2px !important;
+  }
+  #rbItemsTable .rb-wastage-cell > select {
+    width: 38px !important;
+    flex: 0 0 38px !important;
+    padding: 2px !important;
+  }
+  #rbItemsTable .rb-wastage-cell > input {
+    width: auto !important;
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+  }
+  #rbItemsTable .rb-line-amount {
+    padding: 5px 8px !important;
+    font-size: 13.5px !important;
+    color: #0f4c32 !important;
+    background: #eef7f2 !important;
+    border-radius: 7px !important;
+    border: 1px solid #cde0d3 !important;
+  }
+}
