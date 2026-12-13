@@ -7782,7 +7782,6 @@ function pdfRenderDocumentModal(){
     +'<button type="button" onclick="if(pdfActiveDocPreview)pdfShareOrDownload(pdfActiveDocPreview.model,pdfActiveDocPreview.mode,pdfActiveDocPreview.template,\'\',String(pdfActiveDocPreview.model.reference||\'Document\').replace(/[^A-Za-z0-9_-]+/g,\'-\')+\'.pdf\',{downloadOnly:true})">Download PDF</button>'
     +'<button type="button" onclick="document.getElementById(\'pdfDocumentPreview\')?.remove()">Close</button>'
     +'</div></div>'
-    +'<div class="pdf-preview-pills" style="display:flex;gap:5px;flex-wrap:wrap;padding:6px 12px;background:#f8faf9;border-bottom:1px solid #e2ddd2">'+pillHtml+'</div>'
     +(missingGstin?'<div class="pdf-preview-warning">GST is enabled on this bill, but Shop GSTIN (15 chars) is not set in Retail PDF Settings — showing draft preview.</div>':'')
     +'<iframe title="Live PDF preview"></iframe>'
     +'</section>';
