@@ -7823,7 +7823,8 @@ async function pdfPrintModel(model,mode,forcedTemplate=null,options={}){
   const c=pdfConfig(mode);
   const isEstimate = model.kind==='estimate' || String(model.title||'').includes('ESTIMATION') || String(model.title||'').includes('QUOTATION');
   const isChit=String(model.title||'').toUpperCase().includes('CHIT');
-  const rawTpl = forcedTemplate || (isChit?(c.chitTemplate||'compact-a5-p'):(isEstimate?(c.estimateTemplate||'thermal-estimate-80'):(c.template||'classic')));
+  const savedSalesTpl = (c.billDesign && c.billDesign.docType !== 'estimate' && c.billDesign.paperFormat && PDF_LAYOUTS[c.billDesign.paperFormat]) ? c.billDesign.paperFormat : (c.template || 'classic');
+  const rawTpl = forcedTemplate || (isChit?(c.chitTemplate||'compact-a5-p'):(isEstimate?(c.estimateTemplate||'thermal-estimate-80'):savedSalesTpl));
   const template = isEstimate ? (String(rawTpl).includes('58') ? 'thermal-estimate-58' : 'thermal-estimate-80') : rawTpl;
   // Actual document buttons print immediately. Settings previews continue to use previewPdfTemplate().
   if(options?.preview!==true){
