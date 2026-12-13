@@ -679,6 +679,7 @@
       prefixGw: 'GW:',
       prefixNw: 'NW:',
       prefixHuid: 'HUID:',
+      prefixSize: 'Sz:',
       shopShortName: '',
       footerText: '',
       respectProductPrintFlags: true,
@@ -789,6 +790,7 @@
       prefixGw: String(src.prefixGw !== undefined ? src.prefixGw : 'GW:').slice(0, 10),
       prefixNw: String(src.prefixNw !== undefined ? src.prefixNw : 'NW:').slice(0, 10),
       prefixHuid: String(src.prefixHuid !== undefined ? src.prefixHuid : 'HUID:').slice(0, 12),
+      prefixSize: String(src.prefixSize !== undefined ? src.prefixSize : 'Sz:').slice(0, 10),
       shopShortName: String(src.shopShortName || '').slice(0, 32),
       footerText: String(src.footerText || '').slice(0, 40),
       respectProductPrintFlags: src.respectProductPrintFlags !== false,
@@ -2414,6 +2416,7 @@
     const pGw = cfg.prefixGw !== undefined ? cfg.prefixGw : 'GW:';
     const pNw = cfg.prefixNw !== undefined ? cfg.prefixNw : 'NW:';
     const pHuid = cfg.prefixHuid !== undefined ? cfg.prefixHuid : 'HUID:';
+    const pSize = cfg.prefixSize !== undefined ? cfg.prefixSize : 'Sz:';
     if (f.product) {
       const nm = String(t.printName || pf.tagPrintName || t.product || 'Jewellery').trim();
       if (nm) lines.push({ text: tx(nm), bold: true, lg: true, sep: '', parts: [{ id: 'product', text: tx(nm) }] });
@@ -2437,7 +2440,7 @@
     if (f.metalPurity) meta.push({ id: 'metalPurity', text: tx((t.metalType || 'Gold') + (isSil ? '' : (' ' + (Number(t.purity) || 91.6) + '%'))) });
     if (f.pieces && (Number(t.pieces) > 0 || isDummy)) meta.push({ id: 'pieces', text: tx((Number(t.pieces) || 1) + 'pc') });
     const szVal = String(t.size ?? t.productSize ?? '').trim();
-    if (f.size && (szVal || isDummy || t._isPreviewSample)) meta.push({ id: 'size', text: tx('Sz:' + (szVal || '14')) });
+    if (f.size && (szVal || isDummy || t._isPreviewSample)) meta.push({ id: 'size', text: tx((pSize ? pSize : '') + (szVal || '14')) });
     if (meta.length) lines.push({ text: meta.map(p => p.text).join(' · '), bold: false, sep: ' · ', parts: meta });
     if (f.huid && (t.huid || isDummy)) {
       const ht = tx(pHuid + String(t.huid || 'AB12CD').trim());
@@ -2480,6 +2483,7 @@
     const pGw = cfg.prefixGw !== undefined ? cfg.prefixGw : 'GW:';
     const pNw = cfg.prefixNw !== undefined ? cfg.prefixNw : 'NW:';
     const pHuid = cfg.prefixHuid !== undefined ? cfg.prefixHuid : 'HUID:';
+    const pSize = cfg.prefixSize !== undefined ? cfg.prefixSize : 'Sz:';
     const isDummy = !!t._isDummySample;
     const cols = Number(cfg.columns) || 1;
     const els = [];
@@ -2516,7 +2520,7 @@
     if (f.metalPurity) addTxt('metalPurity', 'Metal & Purity', (t.metalType || 'Gold') + (isSil ? '' : (' ' + (Number(t.purity) || 91.6) + '%')), false, false, true);
     if (f.pieces) addTxt('pieces', 'Pieces', (Number(t.pieces) > 0 || isDummy) ? ((Number(t.pieces) || 1) + ' pcs') : '', false, false, true);
     const szVal = String(t.size ?? t.productSize ?? '').trim();
-    if (f.size) addTxt('size', 'Size', (szVal || isDummy || t._isPreviewSample) ? ('Sz:' + (szVal || '14')) : '', false, false, true);
+    if (f.size) addTxt('size', 'Size', (szVal || isDummy || t._isPreviewSample) ? ((pSize ? pSize : '') + (szVal || '14')) : '', false, false, true);
     if (f.huid) addTxt('huid', 'HUID Code', (t.huid || isDummy) ? (pHuid + String(t.huid || 'AB12CD').trim()) : '', true, false, true);
     if (f.stoneCharge && !pf.hideOtherCharges) addTxt('stoneCharge', 'Stone Chg', (Number(t.stoneCharge) > 0 || isDummy) ? ('Stn:Rs.' + Math.round(Number(t.stoneCharge) || 1200)) : '', false, false, true);
     if (f.otherCharges && !pf.hideOtherCharges) addTxt('otherCharges', 'Other Charges', (Number(t.otherCharges || t.otherAmount) > 0 || isDummy) ? ('Oth:Rs.' + Math.round(Number(t.otherCharges || t.otherAmount) || 500)) : '', false, false, true);
@@ -3677,31 +3681,6 @@
     }
 
     if (showPreviewGuides) {
-      const hc = interactiveMeta?.headClip;
-      if (hc && hc.anyClipInk && finalCanvas.width > hc.headDots) {
-        const hctx = finalCanvas.getContext('2d');
-        hctx.save();
-        const lClipW = Math.max(0, Math.min(finalCanvas.width, hc.cropX));
-        const rClipX = Math.max(0, Math.min(finalCanvas.width, hc.endX));
-        const rClipW = Math.max(0, finalCanvas.width - rClipX);
-        if (lClipW > 0 && hc.leftClipInk > 0) {
-          hctx.fillStyle = 'rgba(220, 38, 38, 0.16)';
-          hctx.fillRect(0, 0, lClipW, finalCanvas.height);
-          hctx.strokeStyle = 'rgba(220, 38, 38, 0.78)';
-          hctx.setLineDash([3, 2]);
-          hctx.lineWidth = 1;
-          hctx.beginPath(); hctx.moveTo(lClipW + 0.5, 0); hctx.lineTo(lClipW + 0.5, finalCanvas.height); hctx.stroke();
-        }
-        if (rClipW > 0 && hc.rightClipInk > 0) {
-          hctx.fillStyle = 'rgba(220, 38, 38, 0.16)';
-          hctx.fillRect(rClipX, 0, rClipW, finalCanvas.height);
-          hctx.strokeStyle = 'rgba(220, 38, 38, 0.78)';
-          hctx.setLineDash([3, 2]);
-          hctx.lineWidth = 1;
-          hctx.beginPath(); hctx.moveTo(rClipX - 0.5, 0); hctx.lineTo(rClipX - 0.5, finalCanvas.height); hctx.stroke();
-        }
-        hctx.restore();
-      }
       if (cols > 1 || leftPx > 0 || rightPx > 0 || topPx > 0 || bottomPx > 0) {
         const gctx = finalCanvas.getContext('2d');
         gctx.save();

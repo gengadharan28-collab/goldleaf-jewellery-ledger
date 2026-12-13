@@ -1425,10 +1425,11 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '</div>'
     + '<label class="gl-td-chk" style="margin-top:6px;background:rgba(15,76,50,.06);border-color:#0f4c32;padding:4px 7px"><input type="checkbox" id="glTdRespectProdFlags" ' + (d.respectProductPrintFlags !== false ? 'checked' : '') + ' onchange="glTagDesignerUpdate(\'respectProductPrintFlags\',this.checked)"><span style="font-size:10.3px;font-weight:750">🔒 Respect Product Advanced Print-Hide Flags (Wt / MC / Wastage / Other / VA / Rate)</span></label>'
     + '<div id="glTdProdFlagHint" style="font-size:9.8px;color:#92400e;margin-top:3px"></div>'
-    + '<div class="gl-td-row-3" style="margin-top:6px">'
-    + '<label class="gl-td-f"><span>GW Prefix</span><input type="text" maxlength="10" value="' + esc(d.prefixGw ?? 'GW:') + '" oninput="glTagDesignerUpdate(\'prefixGw\',this.value)"></label>'
-    + '<label class="gl-td-f"><span>NW Prefix</span><input type="text" maxlength="10" value="' + esc(d.prefixNw ?? 'NW:') + '" oninput="glTagDesignerUpdate(\'prefixNw\',this.value)"></label>'
-    + '<label class="gl-td-f"><span>HUID Prefix</span><input type="text" maxlength="12" value="' + esc(d.prefixHuid ?? 'HUID:') + '" oninput="glTagDesignerUpdate(\'prefixHuid\',this.value)"></label>'
+    + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px">'
+    + '<label class="gl-td-f"><span>GW Prefix</span><input type="text" maxlength="10" placeholder="Blank = off" value="' + esc(d.prefixGw ?? 'GW:') + '" oninput="glTagDesignerUpdate(\'prefixGw\',this.value)"></label>'
+    + '<label class="gl-td-f"><span>NW Prefix</span><input type="text" maxlength="10" placeholder="Blank = off" value="' + esc(d.prefixNw ?? 'NW:') + '" oninput="glTagDesignerUpdate(\'prefixNw\',this.value)"></label>'
+    + '<label class="gl-td-f"><span>HUID Prefix</span><input type="text" maxlength="12" placeholder="Blank = off" value="' + esc(d.prefixHuid ?? 'HUID:') + '" oninput="glTagDesignerUpdate(\'prefixHuid\',this.value)"></label>'
+    + '<label class="gl-td-f"><span>Size Prefix</span><input type="text" maxlength="10" placeholder="Blank = off" value="' + esc(d.prefixSize ?? 'Sz:') + '" oninput="glTagDesignerUpdate(\'prefixSize\',this.value)"></label>'
     + '</div>'
     + '<div class="gl-td-row" style="margin-bottom:0">'
     + '<label class="gl-td-f"><span>Shop Short Name</span><input type="text" maxlength="32" placeholder="Blank = shop name" value="' + esc(d.shopShortName || '') + '" oninput="glTagDesignerUpdate(\'shopShortName\',this.value)"></label>'
@@ -3540,12 +3541,16 @@ window.glBindTagCanvasDrag = function (canvasEl) {
     curIds.forEach(id => {
       const e = window.glTagDesignerEnsureElEntry(id);
       const bx = (meta.boxes || []).find(b => b.id === id);
+      const maxX = bx ? Math.max(0, Number((((dW - bx.w) / dW) * 100).toFixed(1))) : 96;
+      const maxY = bx ? Math.max(0, Number((((dH - bx.h) / dH) * 100).toFixed(1))) : 96;
       origMap[id] = {
         x: bx ? Number(((bx.x / dW) * 100).toFixed(1)) : (Number(e.x) || 0),
-        y: bx ? Number(((bx.y / dH) * 100).toFixed(1)) : (Number(e.y) || 0)
+        y: bx ? Number(((bx.y / dH) * 100).toFixed(1)) : (Number(e.y) || 0),
+        maxX,
+        maxY
       };
     });
-    dragging = { primaryId: hit.id, ids: curIds, startX: localX, startY: localY, downClientX: ev.clientX, downClientY: ev.clientY, moved: false, collapseSingleOnTap: (!isMultiMod && wasAlreadyInGroup) ? hit.id : '', origMap };
+    dragging = { primaryId: hit.id, ids: curIds, startX: localX, startY: localY, downClientX: ev.clientX, downClientY: ev.clientY, moved: false, collapseSingleOnTap: (!isMultiMod && wasAlreadyInGroup) ? hit.id : '', origMap, rafId: 0 };
     canvasEl.setPointerCapture?.(ev.pointerId);
     canvasEl.style.cursor = 'grabbing';
     window.glTagDesignerRenderPreview();
@@ -3567,17 +3572,18 @@ window.glBindTagCanvasDrag = function (canvasEl) {
     let dxPct = ((localX - dragging.startX) / dotW) * 100;
     let dyPct = ((localY - dragging.startY) / dotH) * 100;
 
-    // Smart Alignment Guides & Optional 1mm Snap Grid (BarTender / NiceLabel style!)
+    // Smart Alignment Guides & Optional 1mm Snap Grid (smooth free drag for QR/barcode without vertical line-snapping jerks!)
     const guides = [];
     const pOrig = dragging.origMap[dragging.primaryId] || { x: 0, y: 0 };
     let nextPxX = ((pOrig.x + dxPct) / 100) * dotW;
     let nextPxY = ((pOrig.y + dyPct) / 100) * dotH;
+    const isCodeDrag = dragging.primaryId === 'qr' || dragging.primaryId === 'barcode';
     if (meta.showGrid) {
       nextPxX = Math.round(nextPxX / 8) * 8;
       nextPxY = Math.round(nextPxY / 8) * 8;
-    } else {
+    } else if (!isCodeDrag) {
       const others = (meta.boxes || []).filter(b => !dragging.ids.includes(b.id));
-      const snapTol = 4;
+      const snapTol = 2;
       for (const ob of others) {
         if (Math.abs(nextPxX - ob.x) <= snapTol) { nextPxX = ob.x; guides.push({ type: 'v', pos: ob.x }); break; }
       }
@@ -3591,12 +3597,19 @@ window.glBindTagCanvasDrag = function (canvasEl) {
 
     dragging.ids.forEach(id => {
       const entry = window.glTagDesignerEnsureElEntry(id);
-      const o = dragging.origMap[id] || { x: 0, y: 0 };
-      entry.x = Number(Math.max(0, Math.min(98.5, o.x + dxPct)).toFixed(1));
-      entry.y = Number(Math.max(0, Math.min(98.5, o.y + dyPct)).toFixed(1));
+      const o = dragging.origMap[id] || { x: 0, y: 0, maxX: 98.5, maxY: 98.5 };
+      const capX = Math.max(0, Math.min(98.5, o.maxX ?? 98.5));
+      const capY = Math.max(0, Math.min(98.5, o.maxY ?? 98.5));
+      entry.x = Number(Math.max(0, Math.min(capX, o.x + dxPct)).toFixed(1));
+      entry.y = Number(Math.max(0, Math.min(capY, o.y + dyPct)).toFixed(1));
       if (entry.align === 'center' || entry.align === 'right') entry.align = 'left';
     });
-    window.glTagDesignerRenderPreview();
+    if (!dragging.rafId) {
+      dragging.rafId = requestAnimationFrame(() => {
+        if (dragging) dragging.rafId = 0;
+        window.glTagDesignerRenderPreview();
+      });
+    }
   });
   const endDrag = () => {
     if (!dragging) return;
@@ -3643,11 +3656,10 @@ window.glTagDesignerRenderPreview = function () {
   target.width = res.canvas.width;
   target.height = res.canvas.height;
   target.getContext('2d').drawImage(res.canvas, 0, 0);
-  // Large, crystal-clear proportional preview that fills the preview card width cleanly (exact physical aspect ratio, zero wasted top/bottom gap!)
-  const pBox = target.closest('.gl-td-preview-box') || target.parentElement;
-  const availBoxW = Math.max(220, Math.min(460, ((pBox && pBox.clientWidth) ? pBox.clientWidth - 22 : 340)));
+  // Fixed, rock-solid proportional preview scale locked to the custom tag size (never auto-zooms or shrinks on field toggle / drag!)
+  const fixedBaseW = 380;
   const viewZoom = Number(window._glTagPreviewZoom || 1);
-  const baseDisp = Math.min(availBoxW / Math.max(1, res.canvas.width), 240 / Math.max(1, res.canvas.height), 1.85);
+  const baseDisp = Math.min(fixedBaseW / Math.max(1, res.canvas.width), 220 / Math.max(1, res.canvas.height), 1.75);
   const dispScale = baseDisp * viewZoom;
   target.style.width = Math.max(96, Math.round(res.canvas.width * dispScale)) + 'px';
   target.style.height = Math.max(54, Math.round(res.canvas.height * dispScale)) + 'px';
