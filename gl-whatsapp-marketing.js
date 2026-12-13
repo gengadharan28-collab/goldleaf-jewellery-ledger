@@ -20,6 +20,7 @@
     title: '',
     message: '',
     delaySec: 10,
+    sendMode: 'app', // 'app' | 'ext' | 'api'
     scheduleMode: 'once',
     scheduleAt: '',
     dailyTime: '10:00',
@@ -280,8 +281,9 @@
 
   async function sendOneWhatsApp(waNum, text) {
     const cfg = getShopCfg();
+    const mode = waState.sendMode || 'app';
     // 1. Official Meta WhatsApp Cloud API (100% silent background zero-click send)
-    if (cfg.metaPhoneId && cfg.metaToken) {
+    if (cfg.metaPhoneId && cfg.metaToken && (mode === 'api' || mode === 'app')) {
       try {
         const resp = await fetch('https://graph.facebook.com/v19.0/' + encodeURIComponent(cfg.metaPhoneId) + '/messages', {
           method: 'POST',
@@ -291,27 +293,24 @@
         if (resp.ok) return 'delivered';
       } catch (_) {}
     }
-    // 2. Goldleaf Native Single-Tab / Chrome Extension / Local Auto-Send Bridge (zero-click send!)
-    try {
-      if (typeof window.glSendWhatsAppMessage === 'function' && (typeof window.glCanAccessWhatsApp !== 'function' || window.glCanAccessWhatsApp())) {
-        const r = await window.glSendWhatsAppMessage({ phone: waNum, text, successToast: false });
-        if (r && r.ok) return r.autoSent ? 'delivered' : 'sent';
-      }
-      if (typeof window.glOpenSingleWhatsappTab === 'function') {
+    // 2. Chrome Extension Auto-Send (Web WhatsApp Single-Tab Auto-Clicker)
+    if (mode === 'ext' && typeof window.glOpenSingleWhatsappTab === 'function') {
+      try {
         const webUrl = 'https://web.whatsapp.com/send?phone=' + waNum + '&text=' + encodeURIComponent(text);
         const r = window.glOpenSingleWhatsappTab(webUrl, waNum, text, null);
         if (r && (r.method === 'native-single-tab' || r.method === 'chrome-ext-single-tab')) return 'delivered';
         if (r && r.ok) return 'sent';
-      }
-    } catch (_) {}
-    // 3. Direct Native WhatsApp App Protocol (opens WhatsApp directly without Chrome wa.me redirect!)
-    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+      } catch (_) {}
+    }
+    // 3. Direct Native WhatsApp App Protocol (ZERO browser/Chrome redirect — opens installed WhatsApp App directly!)
     const directUrl = 'whatsapp://send?phone=' + waNum + '&text=' + encodeURIComponent(text);
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
     if (isMobile) {
       window.location.href = directUrl;
     } else {
       const a = document.createElement('a');
       a.href = directUrl;
+      a.style.display = 'none';
       document.body.appendChild(a);
       a.click();
       setTimeout(() => a.remove(), 250);
@@ -509,6 +508,7 @@
     waState.message = msg;
     waState.title = String(document.getElementById('glWaMktTitle')?.value || waState.title || 'WhatsApp Broadcast').trim();
     waState.delaySec = Number(document.getElementById('glWaMktDelay')?.value || waState.delaySec || 10);
+    waState.sendMode = String(document.getElementById('glWaMktSendMode')?.value || waState.sendMode || 'app');
     const recips = getTargetRecipients();
     if (!recips.length) return typeof say === 'function' && say('No active (non-DND) customers selected.');
     waState.queue = recips.map(c => ({ id: c.id, name: c.name, phone10: c.phone10, waNum: c.waNum, text: personalizeMsg(msg, c), status: 'pending' }));
@@ -602,7 +602,8 @@
 
       + '<div style="background:#f8faf9;border:1px solid #d7e6dc;border-radius:10px;padding:10px;display:grid;gap:7px">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><b style="font-size:12px;color:#0f4c32">⚡ Auto Message Sender ' + (cfg.metaPhoneId && cfg.metaToken ? '<span style="color:#15803d;font-size:10.5px">(Meta Cloud API Active)</span>' : '') + '</b>'
-      + '<label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:#475569">Delay:<select id="glWaMktDelay" style="padding:3px 6px;border-radius:6px;border:1px solid #cbd5ce;font-size:11px">' + [5, 10, 15, 30].map(s => '<option value="' + s + '" ' + (waState.delaySec === s ? 'selected' : '') + '>' + s + ' sec</option>').join('') + '</select></label></div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#475569">Via:<select id="glWaMktSendMode" style="padding:3px 6px;border-radius:6px;border:1px solid #cbd5ce;font-size:11px"><option value="app" ' + (waState.sendMode === 'app' ? 'selected' : '') + '>📱 Direct WhatsApp App</option><option value="ext" ' + (waState.sendMode === 'ext' ? 'selected' : '') + '>⚡ Chrome Auto-Send Ext</option><option value="api" ' + (waState.sendMode === 'api' ? 'selected' : '') + '>🤖 Meta Cloud API</option></select></label>'
+      + '<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#475569">Delay:<select id="glWaMktDelay" style="padding:3px 6px;border-radius:6px;border:1px solid #cbd5ce;font-size:11px">' + [5, 10, 15, 30].map(s => '<option value="' + s + '" ' + (waState.delaySec === s ? 'selected' : '') + '>' + s + ' sec</option>').join('') + '</select></label></div></div>'
       + '<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="primary" onclick="glWaMktStartAutoSend()" style="padding:7px 14px;border-radius:8px;font-size:12px;font-weight:750">▶ Start Auto Send (' + targets.length + ')</button><button type="button" onclick="glWaMktPauseResume()" style="padding:7px 11px;border-radius:8px;font-size:11.5px">⏸ Pause / Resume</button><button type="button" onclick="glWaMktStop()" style="padding:7px 11px;border-radius:8px;font-size:11.5px;color:#b91c1c;border-color:#fca5a5">⏹ Stop</button></div>'
       + '<div style="height:7px;background:#e2e8f0;border-radius:999px;overflow:hidden"><div id="glWaProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,#0f4c32,#22c55e);transition:width .25s"></div></div>'
       + '<div id="glWaProgLabel" style="font-size:11px;font-weight:700;color:#0f4c32">Ready to send</div>'
