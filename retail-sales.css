@@ -5309,3 +5309,139 @@ body.dark .rb-total-history tbody tr:last-child {
     color: #ffffff !important;
   }
 }
+
+
+/* ============================================================================
+   ULTRA-COMPACT SALES BILLING WORKSPACE (v2.39.29 / v2740)
+   Eliminates excess whitespace in Bill Details, Jewellery Items & Settlement
+   ============================================================================ */
+@media screen and (min-width: 761px) {
+  .rb-screen.rb-bill-screen,
+  .rb-screen {
+    gap: 6px !important;
+  }
+  .rb-header {
+    min-height: 28px !important;
+    padding: 1px 2px 4px !important;
+  }
+  .rb-header h1 {
+    font-size: 16.5px !important;
+    margin: 0 !important;
+  }
+  .rb-tabs {
+    padding-bottom: 5px !important;
+    gap: 5px !important;
+  }
+  .rb-tabs > button {
+    min-height: 26px !important;
+    padding: 3px 11px !important;
+    font-size: 11px !important;
+  }
+  .rb-form {
+    gap: 6px !important;
+  }
+  .rb-form > .panel,
+  .rb-settlement > .panel {
+    padding: 8px 10px !important;
+    border-radius: 10px !important;
+  }
+  .rb-section-head {
+    padding-bottom: 4px !important;
+    margin-bottom: 6px !important;
+    min-height: 22px !important;
+  }
+  .rb-section-head h2 {
+    font-size: 12.5px !important;
+  }
+  .rb-section-head button {
+    min-height: 25px !important;
+    padding: 2px 8px !important;
+    font-size: 10.5px !important;
+  }
+  .rb-account-grid {
+    gap: 6px !important;
+  }
+  .rb-field {
+    gap: 2px !important;
+  }
+  .rb-field > span {
+    font-size: 9.5px !important;
+    line-height: 1.15 !important;
+  }
+  .rb-field input:not([type=checkbox]):not([type=radio]):not([type=file]),
+  .rb-field select {
+    min-height: 28px !important;
+    height: 28px !important;
+    padding: 3px 7px !important;
+    font-size: 11.5px !important;
+    border-radius: 6px !important;
+  }
+  .rb-contact {
+    min-height: 38px !important;
+    padding: 4px 8px !important;
+    gap: 1px !important;
+  }
+  .rb-bill-details {
+    margin-top: 4px !important;
+  }
+  .rb-detail-grid {
+    gap: 6px !important;
+    margin-top: 6px !important;
+  }
+  .rb-tag-field-unified {
+    margin-bottom: 5px !important;
+    min-height: 30px !important;
+  }
+  .rb-tag-field-unified input {
+    height: 28px !important;
+    min-height: 28px !important;
+    font-size: 11.5px !important;
+  }
+  #rbItemsTable th,
+  #rbItemsTable td {
+    padding: 3px 4px !important;
+  }
+  #rbItemsTable input,
+  #rbItemsTable select {
+    height: 26px !important;
+    min-height: 26px !important;
+    padding: 2px 4px !important;
+    font-size: 11px !important;
+  }
+  .rb-settlement {
+    gap: 6px !important;
+  }
+  .rb-adjustment-grid {
+    gap: 5px !important;
+  }
+  .rb-adjustment-grid > button {
+    min-height: 28px !important;
+    padding: 3px 9px !important;
+    font-size: 10.5px !important;
+    border-radius: 7px !important;
+  }
+  .rb-direct-collection-panel {
+    padding: 7px 10px !important;
+    margin-top: 6px !important;
+  }
+  .rb-total-row {
+    padding: 3px 2px !important;
+    font-size: 11px !important;
+  }
+  .rb-balance {
+    padding: 8px 11px !important;
+  }
+  .rb-balance b {
+    font-size: 21px !important;
+    margin-top: 1px !important;
+  }
+  .rb-bill-actions {
+    padding: 6px 2px 0 !important;
+    gap: 5px !important;
+  }
+  .rb-bill-actions button {
+    min-height: 30px !important;
+    padding: 4px 11px !important;
+    font-size: 11px !important;
+  }
+}
