@@ -972,8 +972,8 @@ window.pdfBillMarkup=function(model,c,template){
   }
   return '';
 };
-window.rbPrintSaved=function(id,forcedTemplate=null,options={}){const sale=rbCustomerSales().find(x=>x.id===id);if(sale)pdfPrintModel(rbBillModel(sale),'retail',forcedTemplate,options);};
-window.rbPrintSavedPos=function(id){return window.rbPrintSaved(id,'thermal-80');};
+window.rbPrintSaved=function(id,forcedTemplate=null,options={}){const sale=rbCustomerSales().find(x=>x.id===id);if(!sale)return;const opts=Object.assign({preview:!options?.directPrint},options||{});pdfPrintModel(rbBillModel(sale),'retail',forcedTemplate,opts);};
+window.rbPrintSavedPos=function(id){return window.rbPrintSaved(id,'thermal-80',{directPrint:true,preview:false});};
 window.rbPrintCurrent=function(forcedTemplate=null,options={preview:true}){const form=document.getElementById('customerSaleForm');if(!form?.dataset.retailBill)return;if(!form.reportValidity())return;const totals=rbFormTotals(form),error=rbValidateBill(form,totals,false);if(error)return say(error);const sale=rbBuildSale(form,totals);sale.id=form.elements.id.value;const model=rbBillModel(sale);if(!sale.id)model.reference='DRAFT · '+(sale.documentNo||'unsaved bill');pdfPrintModel(model,'retail',forcedTemplate,options);};
 const rbPreviousPrintCustomer=window.printCustomerSaleBill;
 window.printCustomerSaleBill=function(forcedTemplate=null){return document.querySelector('#customerSaleForm[data-retail-bill]')?rbPrintCurrent(forcedTemplate):rbPreviousPrintCustomer();};

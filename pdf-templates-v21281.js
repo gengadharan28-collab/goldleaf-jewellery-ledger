@@ -7843,7 +7843,7 @@ window.printCustomerSaleBill=function(forcedTemplate=null){
   const model=pdfBillModel(form,true),t=pdfRetailTotals(form);if(t.discount>t.subtotal)return say('Discount exceeds the new sale value.');
   const exchange=(model.exchange||[]).reduce((s,x)=>s+x.amount,0);if(n(form.elements.collectedAmount.value)>Math.max(0,pdfRound(t.final-exchange)))return say('Collected amount exceeds the bill balance.');
   for(const item of model.exchange)if(!item.product||item.weight<=0||item.testingPurity<1||item.testingPurity>100||item.rate<=0)return say('Complete each old gold exchange item.');
-  pdfPrintModel(model,'retail',forcedTemplate);
+  pdfPrintModel(model,'retail',forcedTemplate,{preview:true});
 };
 
 window.printWholesaleSaleBill=function(){
