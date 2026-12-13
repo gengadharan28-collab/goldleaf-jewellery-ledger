@@ -2051,7 +2051,7 @@ function rcQuoteForm(){
     +'</div>'
     +'</div>'
 
-    +'<div class="rc-acc-head" onclick="rcToggleEstAcc(\'rcAccItems\')"><span><i class="rc-acc-step">Step 2</i>Items &amp; Entry Mode · <span id="rcQuoteItemCount">'+items.length+' pcs</span> (<b id="rcAccItemsTotal">'+rateMoney(quoteSubtotal)+'</b>)</span><span id="rcAccItems_caret" class="rc-acc-caret">▾</span></div>'
+    +'<div class="rc-acc-head" onclick="rcToggleEstAcc(\'rcAccItems\')"><span><i class="rc-acc-step">Step 2</i>Items &amp; Entry Mode · <span id="rcQuoteItemCount">'+items.reduce((s,r)=>s+Math.max(1,n(r.pieces)),0)+' pcs</span> (<b id="rcAccItemsTotal">'+rateMoney(quoteSubtotal)+'</b>)</span><span id="rcAccItems_caret" class="rc-acc-caret">▾</span></div>'
     +'<div id="rcAccItems" class="rc-acc-body">'
     +'<div class="rc-v2c-mode-strip">'
     +'<div class="rc-quote-mode-head rc-v2c-mode-head">'
@@ -5097,7 +5097,7 @@ function rcRecalc(){
     pAdv.classList.toggle('has-value', bill.collectedAmount > 0);
   }
   const elCount = document.getElementById('rcQuoteItemCount');
-  if(elCount) elCount.textContent = items.length + ' pcs';
+  if(elCount) elCount.textContent = items.reduce((s,r)=>s+Math.max(1,n(r.pieces)),0) + ' pcs';
   return bill;
 }
 window.rcRecalc = rcRecalc;
