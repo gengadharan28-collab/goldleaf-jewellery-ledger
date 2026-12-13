@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.57';
-  const CURRENT_BUILD = 'goldleaf-shell-v2768';
+  const CURRENT_VERSION = '2.39.58';
+  const CURRENT_BUILD = 'goldleaf-shell-v2769';
   const CURRENT_DATE = '12 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v12.apk';
 
@@ -43,19 +43,22 @@
       const localApkCode = window.GoldleafWaAutoSend ? Math.max(13, rawApkCode) : rawApkCode;
       const remoteApkCode = Number(remote.apkVersionCode || 13);
       const apkIsLatest = isAndroidApk && (localApkCode >= remoteApkCode);
-      const apkStatusHtml = isAndroidApk
+      const apkBadge = isAndroidApk
         ? (apkIsLatest
-            ? '<span style="display:inline-block;padding:3px 9px;border-radius:999px;background:#dcfce7;color:#166534;font-weight:800">🟢 YOUR ANDROID APK IS LATEST (v' + localApkCode + ' / v' + remoteApkCode + ')</span>'
-            : '<span style="display:inline-block;padding:3px 9px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:800">🟠 OLD ANDROID APK INSTALLED (' + (localApkCode ? ('v' + localApkCode) : 'v12 or older') + ') → Tap 📲 Latest Android APK (v' + remoteApkCode + ') to Update</span>')
-        : ('<span style="display:inline-block;padding:3px 9px;border-radius:999px;background:#f1f5f9;color:#334155;font-weight:700">ℹ️ You are on ' + esc(platform) + ' (Android APK latest is v' + remoteApkCode + ')</span>');
-      const webStatusHtml = webUpToDate
-        ? '<span style="display:inline-block;padding:3px 9px;border-radius:999px;background:#dcfce7;color:#166534;font-weight:800">🟢 SOFTWARE IS LATEST (v' + esc(CURRENT_VERSION) + ')</span>'
-        : '<span style="display:inline-block;padding:3px 9px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:800">🟠 UPDATE AVAILABLE: v' + esc(remote.version) + ' (You have v' + esc(CURRENT_VERSION) + ') → Tap ⚡ Force Refresh App</span>';
+            ? '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:#dcfce7;color:#166534;font-size:11px;font-weight:800">✓ Latest (v' + localApkCode + ')</span>'
+            : '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:11px;font-weight:800">↑ Update v' + (localApkCode || 12) + ' → v' + remoteApkCode + '</span>')
+        : '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:#f1f5f9;color:#475569;font-size:11px;font-weight:700">Server APK v' + remoteApkCode + '</span>';
+      const webBadge = webUpToDate
+        ? '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:#dcfce7;color:#166534;font-size:11px;font-weight:800">✓ Up to Date (v' + esc(CURRENT_VERSION) + ')</span>'
+        : '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:11px;font-weight:800">↑ v' + esc(remote.version) + ' Ready</span>';
       if (box) {
-        box.innerHTML = '<div style="display:grid;gap:4px;font-size:12px">'
-          + '<div><b>Device / Platform:</b> ' + esc(platform) + ' · <b>Checked:</b> ' + new Date().toLocaleTimeString('en-IN') + '</div>'
-          + '<div><b>Software Status:</b> ' + webStatusHtml + '</div>'
-          + '<div><b>Android APK Status:</b> ' + apkStatusHtml + '</div>'
+        box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;padding-bottom:5px;border-bottom:1px solid #e2ddd2">'
+          + '<b style="font-size:12px;color:#0f4c32">🛡️ Live App Verification</b>'
+          + '<span style="font-size:10.5px;color:#64748b">Checked ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) + ' <button type="button" onclick="this.closest(\'#glAppUpdateVerifyBox\').style.display=\'none\'" style="margin-left:6px;border:none;background:none;color:#64748b;cursor:pointer;font-weight:800">✕</button></span></div>'
+          + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:7px">'
+          + '<div style="padding:7px 9px;border-radius:8px;background:#fff;border:1px solid #e4ddd0;display:flex;justify-content:space-between;align-items:center;gap:6px"><span style="font-size:10.5px;font-weight:700;color:#64748b">Platform</span><b style="font-size:11.5px;color:#0f4c32">' + esc(platform) + '</b></div>'
+          + '<div style="padding:7px 9px;border-radius:8px;background:#fff;border:1px solid #e4ddd0;display:flex;justify-content:space-between;align-items:center;gap:6px"><span style="font-size:10.5px;font-weight:700;color:#64748b">Software</span>' + webBadge + '</div>'
+          + '<div style="padding:7px 9px;border-radius:8px;background:#fff;border:1px solid #e4ddd0;display:flex;justify-content:space-between;align-items:center;gap:6px"><span style="font-size:10.5px;font-weight:700;color:#64748b">Android APK</span>' + apkBadge + '</div>'
           + '</div>';
       }
       if (typeof window.say === 'function') window.say(webUpToDate ? ('✅ App is up to date (v' + CURRENT_VERSION + ').') : ('⚠️ New update v' + remote.version + ' available — tap Force Refresh App.'));
