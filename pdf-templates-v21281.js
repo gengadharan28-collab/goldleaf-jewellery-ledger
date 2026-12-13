@@ -7827,8 +7827,8 @@ async function pdfPrintModel(model,mode,forcedTemplate=null,options={}){
   const savedSalesTpl = (c.billDesign && c.billDesign.docType !== 'estimate' && c.billDesign.paperFormat && PDF_LAYOUTS[c.billDesign.paperFormat]) ? c.billDesign.paperFormat : (c.template || 'classic');
   const rawTpl = forcedTemplate || (isChit?(c.chitTemplate||'compact-a5-p'):(isEstimate?(c.estimateTemplate||'thermal-estimate-80'):savedSalesTpl));
   const template = isEstimate ? (String(rawTpl).includes('58') ? 'thermal-estimate-58' : 'thermal-estimate-80') : rawTpl;
-  // Actual document buttons print immediately. Settings previews continue to use previewPdfTemplate().
-  if(options?.preview!==true){
+  // Only explicit directPrint / preview:false triggers immediate print; all View PDF / Eye Icon buttons open the live Model View modal!
+  if(options?.directPrint===true || options?.preview===false){
     await pdfLoadProfile();
     return pdfTriggerPrint(model, mode, template, false, options);
   }
