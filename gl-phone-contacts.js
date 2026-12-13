@@ -138,6 +138,7 @@
         if (!toAdd.length) return;
         if (typeof db !== 'undefined' && Array.isArray(db.customers)) {
           const nowIso = new Date().toISOString();
+          const batchId = 'gimp-' + Date.now();
           toAdd.forEach(c => {
             db.customers.push({
               id: (crypto.randomUUID ? crypto.randomUUID() : ('cust-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6))),
@@ -150,6 +151,8 @@
               city: '',
               address: '',
               openingAmount: 0,
+              importedFrom: 'google_contacts',
+              importBatchId: batchId,
               notes: 'Imported from Google/Phone Contacts',
               createdAt: nowIso,
               updatedAt: nowIso
@@ -158,7 +161,7 @@
           if (typeof save === 'function') save();
           modal.remove();
           if (typeof render === 'function') render();
-          if (typeof say === 'function') say('✓ Imported ' + toAdd.length + ' Google/Phone contacts & synced to Cloud!');
+          if (typeof say === 'function') say('✓ Imported ' + toAdd.length + ' Google/Phone contacts (highlighted with 📱 Google badge & Delete option)!');
         }
       };
     };
@@ -166,6 +169,31 @@
     renderList();
     document.body.appendChild(modal);
   }
+
+  window.glDeleteGoogleContact = async function (id, name) {
+    if (!id || typeof db === 'undefined' || !Array.isArray(db.customers)) return;
+    if (typeof glModalConfirm === 'function' && !(await glModalConfirm('Delete Google-imported contact "' + (name || 'Customer') + '"?'))) return;
+    if (!Array.isArray(db.deletedCustomerIds)) db.deletedCustomerIds = [];
+    if (!db.deletedCustomerIds.includes(String(id))) db.deletedCustomerIds.push(String(id));
+    db.customers = db.customers.filter(c => String(c.id) !== String(id));
+    if (typeof save === 'function') save();
+    if (typeof render === 'function') render();
+    if (typeof say === 'function') say('Deleted contact: ' + (name || 'Customer'));
+  };
+
+  window.glDeleteAllGoogleContacts = async function () {
+    if (typeof db === 'undefined' || !Array.isArray(db.customers)) return;
+    const gList = db.customers.filter(c => c && (c.importedFrom === 'google_contacts' || c.notes === 'Imported from Google/Phone Contacts'));
+    if (!gList.length) return typeof say === 'function' && say('No Google-imported contacts found.');
+    if (typeof glModalConfirm === 'function' && !(await glModalConfirm('Delete all ' + gList.length + ' highlighted Google-imported contacts? (Existing customers are untouched.)'))) return;
+    if (!Array.isArray(db.deletedCustomerIds)) db.deletedCustomerIds = [];
+    const delSet = new Set(gList.map(c => String(c.id)));
+    delSet.forEach(id => { if (!db.deletedCustomerIds.includes(id)) db.deletedCustomerIds.push(id); });
+    db.customers = db.customers.filter(c => !delSet.has(String(c.id)));
+    if (typeof save === 'function') save();
+    if (typeof render === 'function') render();
+    if (typeof say === 'function') say('✓ Deleted ' + gList.length + ' Google-imported contacts.');
+  };
 
   window.glOnAndroidContactsLoaded = function (b64Json) {
     try {
