@@ -53,7 +53,7 @@
 
   function getShopCfg() {
     const sid = getShopId();
-    const def = { reviewUrl: '', autoThankYou: false, metaPhoneId: '', metaToken: '' };
+    const def = { reviewUrl: '', autoThankYou: false, metaPhoneId: '', metaToken: '', bridgeUrl: 'http://127.0.0.1:17656/send' };
     try {
       const local = JSON.parse(localStorage.getItem('gl_wa_cfg_' + sid) || 'null');
       if (local && typeof local === 'object') Object.assign(def, local);
@@ -64,7 +64,8 @@
         reviewUrl: doc.reviewUrl ?? def.reviewUrl,
         autoThankYou: doc.autoThankYou ?? def.autoThankYou,
         metaPhoneId: doc.metaPhoneId ?? def.metaPhoneId,
-        metaToken: doc.metaToken ?? def.metaToken
+        metaToken: doc.metaToken ?? def.metaToken,
+        bridgeUrl: doc.bridgeUrl ?? def.bridgeUrl
       });
     }
     return def;
@@ -294,6 +295,18 @@
         if (resp.ok) return 'delivered';
       } catch (_) {}
     }
+    // 1b. Free Local PC / Server WhatsApp Bridge (Baileys Linked Device — 100% Zero-Click across Android, Windows & Web!)
+    if (mode === 'bridge' && cfg.bridgeUrl) {
+      try {
+        const resp = await fetch(cfg.bridgeUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: waNum, text })
+        });
+        const j = await resp.json().catch(() => ({}));
+        if (resp.ok && j.ok) return 'delivered';
+      } catch (_) {}
+    }
     // 2. Chrome Extension Auto-Send (Web WhatsApp Single-Tab Auto-Clicker)
     if (mode === 'ext' && typeof window.glOpenSingleWhatsappTab === 'function') {
       try {
@@ -304,6 +317,7 @@
       } catch (_) {}
     }
     // 3. Direct Native WhatsApp App Protocol (ZERO browser/Chrome redirect — opens installed WhatsApp App directly!)
+    try { window.GoldleafWaAutoSend?.arm?.(); } catch (_) {}
     const directUrl = 'whatsapp://send?phone=' + waNum + '&text=' + encodeURIComponent(text);
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
     if (isMobile) {
@@ -426,7 +440,8 @@
     const autoThankYou = !!document.getElementById('glWaAutoThankYou')?.checked;
     const metaPhoneId = String(document.getElementById('glWaMetaPhoneId')?.value || '').trim();
     const metaToken = String(document.getElementById('glWaMetaToken')?.value || '').trim();
-    saveShopCfg({ reviewUrl, autoThankYou, metaPhoneId, metaToken });
+    const bridgeUrl = String(document.getElementById('glWaBridgeUrl')?.value || 'http://127.0.0.1:17656/send').trim();
+    saveShopCfg({ reviewUrl, autoThankYou, metaPhoneId, metaToken, bridgeUrl });
     if (typeof say === 'function') say('✓ Saved shop-isolated WhatsApp Marketing settings.');
     window.glWaMktUpdatePreview();
   };
@@ -627,9 +642,10 @@
 
       + '<div style="background:#f8faf9;border:1px solid #d7e6dc;border-radius:10px;padding:10px;display:grid;gap:7px">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><b style="font-size:12px;color:#0f4c32">⚡ Auto Message Sender ' + (cfg.metaPhoneId && cfg.metaToken ? '<span style="color:#15803d;font-size:10.5px">(Meta Cloud API Active)</span>' : '') + '</b>'
-      + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#475569">Via:<select id="glWaMktSendMode" style="padding:3px 6px;border-radius:6px;border:1px solid #cbd5ce;font-size:11px"><option value="app" ' + (waState.sendMode === 'app' ? 'selected' : '') + '>📱 Direct WhatsApp App</option><option value="ext" ' + (waState.sendMode === 'ext' ? 'selected' : '') + '>⚡ Chrome Auto-Send Ext</option><option value="api" ' + (waState.sendMode === 'api' ? 'selected' : '') + '>🤖 Meta Cloud API</option></select></label>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#475569">Via:<select id="glWaMktSendMode" style="padding:3px 6px;border-radius:6px;border:1px solid #cbd5ce;font-size:11px"><option value="app" ' + (waState.sendMode === 'app' ? 'selected' : '') + '>📱 Direct WhatsApp App (1-Click)</option><option value="bridge" ' + (waState.sendMode === 'bridge' ? 'selected' : '') + '>🖥️ Free Local / Server Bridge (0-Click)</option><option value="ext" ' + (waState.sendMode === 'ext' ? 'selected' : '') + '>⚡ Chrome Auto-Send Ext</option><option value="api" ' + (waState.sendMode === 'api' ? 'selected' : '') + '>🤖 Meta Cloud API</option></select></label>'
       + '<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#475569">Delay:<select id="glWaMktDelay" style="padding:3px 6px;border-radius:6px;border:1px solid #cbd5ce;font-size:11px">' + [5, 10, 15, 30].map(s => '<option value="' + s + '" ' + (waState.delaySec === s ? 'selected' : '') + '>' + s + ' sec</option>').join('') + '</select></label></div></div>'
       + '<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="primary" onclick="glWaMktStartAutoSend()" style="padding:7px 14px;border-radius:8px;font-size:12px;font-weight:750">▶ Start Auto Send (' + targets.length + ')</button><button type="button" id="glWaNextBtn" onclick="glWaMktSendNextNow()" style="display:none;padding:7px 13px;border-radius:8px;background:#15803d;color:#fff;border:none;font-size:12px;font-weight:750;cursor:pointer">📲 Send Next Now</button><button type="button" onclick="glWaMktPauseResume()" style="padding:7px 11px;border-radius:8px;font-size:11.5px">⏸ Pause / Resume</button><button type="button" onclick="glWaMktStop()" style="padding:7px 11px;border-radius:8px;font-size:11.5px;color:#b91c1c;border-color:#fca5a5">⏹ Stop</button></div>'
+      + (window.GoldleafWaAutoSend ? '<button type="button" onclick="window.GoldleafWaAutoSend.openSettings()" style="padding:6px 11px;border-radius:8px;border:1px solid #0f4c32;background:#ecfdf5;color:#0f4c32;font-size:11.5px;font-weight:750;cursor:pointer">⚙️ Enable Android 1-Click Auto-Send</button>' : '')
       + '<div style="height:7px;background:#e2e8f0;border-radius:999px;overflow:hidden"><div id="glWaProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,#0f4c32,#22c55e);transition:width .25s"></div></div>'
       + '<div id="glWaProgLabel" style="font-size:11px;font-weight:700;color:#0f4c32">Ready to send</div>'
       + '<div id="glWaQueueList" style="max-height:100px;overflow:auto;border:1px solid #e2ddd2;border-radius:7px;background:#fff"></div>'
@@ -649,6 +665,7 @@
       + '<div style="display:grid;gap:7px;margin-top:8px">'
       + '<label style="display:grid;gap:2px;font-size:10.5px;font-weight:700;color:#475569">Google Maps Review URL<input id="glWaReviewUrl" type="url" value="' + escHtml(cfg.reviewUrl) + '" placeholder="https://g.page/r/your-shop/review" style="padding:5px 7px;border-radius:6px;border:1px solid #d6cfc0;font-size:11.5px"></label>'
       + '<label style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#0f4c32"><input id="glWaAutoThankYou" type="checkbox" ' + (cfg.autoThankYou ? 'checked' : '') + '> Auto Thank-You &amp; Review Prompt after Sales Bill</label>'
+      + '<label style="display:grid;gap:2px;font-size:10.5px;font-weight:700;color:#475569">Free Local PC / Server Bridge URL (Zero-Click)<input id="glWaBridgeUrl" type="url" value="' + escHtml(cfg.bridgeUrl || 'http://127.0.0.1:17656/send') + '" placeholder="http://127.0.0.1:17656/send" style="padding:5px 7px;border-radius:6px;border:1px solid #d6cfc0;font-size:11.5px"></label>'
       + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><label style="display:grid;gap:2px;font-size:10.5px;font-weight:700;color:#475569">Meta Phone Number ID (optional)<input id="glWaMetaPhoneId" type="text" value="' + escHtml(cfg.metaPhoneId) + '" placeholder="1092837465..." style="padding:5px 7px;border-radius:6px;border:1px solid #d6cfc0;font-size:11.5px"></label><label style="display:grid;gap:2px;font-size:10.5px;font-weight:700;color:#475569">Meta Permanent Access Token<input id="glWaMetaToken" type="password" value="' + escHtml(cfg.metaToken) + '" placeholder="EAAG..." style="padding:5px 7px;border-radius:6px;border:1px solid #d6cfc0;font-size:11.5px"></label></div>'
       + '<button type="button" onclick="glWaMktSaveSettings()" style="justify-self:start;padding:5px 12px;border-radius:7px;background:#0f4c32;color:#fff;border:none;font-size:11px;font-weight:750;cursor:pointer">💾 Save Shop Settings</button>'
       + '</div></details>'

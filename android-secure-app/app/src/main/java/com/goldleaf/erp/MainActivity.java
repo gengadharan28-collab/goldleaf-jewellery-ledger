@@ -218,6 +218,18 @@ public class MainActivity extends AppCompatActivity {
         webView.addJavascriptInterface(new PermissionsBridge(), "GoldleafPermissions");
         webView.addJavascriptInterface(new NotificationsBridge(), "GoldleafNotifications");
         webView.addJavascriptInterface(new LanBridge(), "GoldleafLan");
+        webView.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface
+            public void openSettings() {
+                runOnUiThread(() -> {
+                    try { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Throwable ignored) {}
+                });
+            }
+            @android.webkit.JavascriptInterface
+            public void arm() {
+                GoldleafWaAutoSendService.armForNextSend();
+            }
+        }, "GoldleafWaAutoSend");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -226,7 +238,10 @@ public class MainActivity extends AppCompatActivity {
                 String urlLower = uri.toString().toLowerCase(Locale.ROOT);
                 String host = uri.getHost() != null ? uri.getHost().toLowerCase(Locale.ROOT) : "";
                 // Always hand off APK updates, WhatsApp, tel, mailto to native Android apps
-                if (urlLower.contains(".apk") || host.contains("whatsapp.com") || "tel".equals(uri.getScheme()) || "mailto".equals(uri.getScheme())) {
+                if (urlLower.contains(".apk") || "whatsapp".equals(uri.getScheme()) || host.contains("whatsapp.com") || host.contains("wa.me") || "tel".equals(uri.getScheme()) || "mailto".equals(uri.getScheme())) {
+                    if ("whatsapp".equals(uri.getScheme()) || host.contains("whatsapp.com") || host.contains("wa.me")) {
+                        GoldleafWaAutoSendService.armForNextSend();
+                    }
                     startActivity(new Intent(Intent.ACTION_VIEW, uri));
                     return true;
                 }
