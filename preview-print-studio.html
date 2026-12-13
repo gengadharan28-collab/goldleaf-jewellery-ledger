@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Goldleaf ERP — Unified Print & Format Studio (Option 1 Preview)</title>
+<style>
+  :root{--g:#0f4c32;--g2:#146342;--gold:#d4af37;--bg:#f6f4ee;--card:#ffffff;--line:#e4ddd0;--ink:#1e293b;--muted:#64748b}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink);padding:14px}
+  .wrap{max-width:1120px;margin:0 auto;display:grid;gap:12px}
+  .top-bar{background:linear-gradient(135deg,#0f4c32,#146342);color:#fff;border-radius:14px;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border:1.5px solid var(--gold)}
+  .top-bar h1{margin:0;font-size:18px;letter-spacing:-.02em}
+  .top-bar small{opacity:.88;font-size:12px}
+  .active-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+  .act-card{background:#fff;border:1px solid var(--line);border-left:4px solid var(--g);border-radius:11px;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;transition:.15s}
+  .act-card:hover{box-shadow:0 3px 12px rgba(15,76,50,.1)}
+  .act-card.is-cur{background:#f3faf6;border-color:var(--g)}
+  .act-badge{background:#dcfce7;color:#166534;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;white-space:nowrap}
+  .tabs{display:flex;gap:7px;flex-wrap:wrap}
+  .tab{padding:8px 16px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:var(--muted);font-weight:750;font-size:13px;cursor:pointer;transition:.15s}
+  .tab.active{background:linear-gradient(135deg,var(--g),var(--g2));color:#fff;border-color:var(--g);box-shadow:0 3px 10px rgba(15,76,50,.22)}
+  .grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,1fr);gap:12px;align-items:start}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:13px;padding:14px;display:grid;gap:11px;box-shadow:0 2px 10px rgba(15,76,50,.04)}
+  .panel h2{margin:0;font-size:14.5px;color:var(--g);display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .fmt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}
+  .fmt-card{border:1.5px solid var(--line);border-radius:10px;padding:10px;background:#faf9f5;cursor:pointer;display:grid;gap:4px;transition:.15s;position:relative}
+  .fmt-card:hover{border-color:var(--g);background:#f3faf6}
+  .fmt-card.selected{border-color:var(--g);background:#ecfdf5;box-shadow:0 0 0 2px rgba(15,76,50,.14)}
+  .fmt-card b{font-size:12.5px;color:var(--g)}
+  .fmt-card small{font-size:10.5px;color:var(--muted)}
+  .pill-def{position:absolute;top:6px;right:6px;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:999px;background:var(--g);color:#fff}
+  .toggles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px}
+  .chk{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:650;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fcfcfb;cursor:pointer}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .btn{padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:750;font-size:12px;cursor:pointer}
+  .btn.primary{background:linear-gradient(135deg,var(--g),var(--g2));color:#fff;border-color:var(--g)}
+  .btn.gold{background:#fffdf2;border-color:var(--gold);color:#92400e}
+  .preview-stage{background:#eef2ef;border:1.5px dashed #b9cabf;border-radius:11px;padding:14px;display:flex;justify-content:center;align-items:center;min-height:310px}
+  .paper{background:#fff;border:1px solid #cbd5e1;box-shadow:0 8px 24px rgba(15,23,42,.12);border-radius:4px;padding:14px;color:#0f172a;transition:width .2s}
+  .paper.a4{width:100%;max-width:360px}
+  .paper.a5{width:280px}
+  .paper.t80{width:230px;font-family:"Courier New",monospace}
+  .paper.t58{width:185px;font-family:"Courier New",monospace;font-size:11px}
+  .paper.tag{width:300px;border-radius:8px;border:1.5px dashed #64748b;padding:10px}
+  .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#0f4c32;color:#fff;padding:8px 16px;border-radius:999px;font-size:12px;font-weight:700;display:none;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top-bar">
+    <div>
+      <h1>✨ Goldleaf Unified Print &amp; Format Studio (Option 1 Preview)</h1>
+      <small>Print PDF + Format Designer + Presets — அனைத்தும் ஒரே இடத்தில், குழப்பம் இல்லாமல்!</small>
+    </div>
+    <span style="background:rgba(255,255,255,.16);padding:5px 12px;border-radius:999px;font-size:11.5px;font-weight:750">Interactive Sample Preview</span>
+  </div>
+
+  <!-- Active Defaults Quick Strip -->
+  <div class="active-strip">
+    <div class="act-card is-cur" id="cardSales" onclick="setTab('sales')">
+      <div><small style="color:var(--muted);font-weight:700">🧾 SALES BILL DEFAULT</small><div style="font-weight:800;color:var(--g);font-size:13.5px" id="actSalesLbl">A4 Detailed</div></div>
+      <span class="act-badge">✓ Active</span>
+    </div>
+    <div class="act-card" id="cardEst" onclick="setTab('est')">
+      <div><small style="color:var(--muted);font-weight:700">📋 ESTIMATION / CHIT DEFAULT</small><div style="font-weight:800;color:var(--g);font-size:13.5px" id="actEstLbl">80mm Thermal POS</div></div>
+      <span class="act-badge">✓ Active</span>
+    </div>
+    <div class="act-card" id="cardTag" onclick="setTab('tag')">
+      <div><small style="color:var(--muted);font-weight:700">🏷️ TAG / BARCODE DEFAULT</small><div style="font-weight:800;color:var(--g);font-size:13.5px" id="actTagLbl">all kk (25×12.5mm 2-Up)</div></div>
+      <span class="act-badge">✓ Active</span>
+    </div>
+  </div>
+
+  <!-- 3 Clear Unified Tabs -->
+  <div class="tabs">
+    <button class="tab active" id="tabSales" onclick="setTab('sales')">🧾 Sales Bill</button>
+    <button class="tab" id="tabEst" onclick="setTab('est')">📋 Estimation / Chit</button>
+    <button class="tab" id="tabTag" onclick="setTab('tag')">🏷️ Tag / Barcode</button>
+  </div>
+
+  <div class="grid">
+    <!-- LEFT: Format Selector + Quick Customize -->
+    <section class="panel" id="leftPanel"></section>
+    <!-- RIGHT: Instant Live Preview -->
+    <section class="panel">
+      <h2><span>👁️ Live Preview</span><span id="prevBadge" class="act-badge">✓ Active Default</span></h2>
+      <div class="preview-stage" id="previewStage"></div>
+      <div class="btn-row" style="justify-content:space-between">
+        <small style="color:var(--muted)">1-Click switch — changes reflect immediately</small>
+        <button class="btn primary" onclick="setAsDefault()">⭐ Set as Active Default &amp; Save</button>
+      </div>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const state = {
+  tab: 'sales',
+  sales: { sel: 'detailed', def: 'detailed', gst: true, oldGold: true, bankQr: true, terms: true },
+  est:   { sel: 'est-80', def: 'est-80', custName: true, phone: true, oldGold: true, chit: false },
+  tag:   { sel: 'allkk', def: 'allkk', sizePrefix: '', wrapProd: true, showNw: true }
+};
+
+const FORMATS = {
+  sales: [
+    { id:'classic',  name:'A4 Classic',  sub:'Standard GST Invoice', cls:'a4' },
+    { id:'detailed', name:'A4 Detailed', sub:'Full Wt / Wst / MC / HSN', cls:'a4' },
+    { id:'a5',       name:'A5 Half Slip', sub:'Compact Showroom Bill', cls:'a5' },
+    { id:'pos80',    name:'80mm Thermal', sub:'3-Inch Counter POS', cls:'t80' },
+    { id:'pos58',    name:'58mm Mini POS', sub:'2-Inch Compact Roll', cls:'t58' }
+  ],
+  est: [
+    { id:'est-80',  name:'80mm Thermal POS', sub:'Fast Counter Estimate', cls:'t80' },
+    { id:'est-58',  name:'58mm Mini Estimate', sub:'2-Inch Bluetooth Roll', cls:'t58' },
+    { id:'chit-a5', name:'A5 Chit Receipt', sub:'Monthly Chit Slip', cls:'a5' }
+  ],
+  tag: [
+    { id:'allkk',    name:'all kk (25×12.5mm)', sub:'2-Up · QR + GW + MC + Sz', cls:'tag' },
+    { id:'single30', name:'30×15mm Single', sub:'1-Up · Large Font + QR', cls:'tag' },
+    { id:'dumbbell', name:'Dumbbell Ring Tag', sub:'Fold Tail · 81×12mm', cls:'tag' }
+  ]
+};
+
+function toast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg; t.style.display='block';
+  clearTimeout(window._tt); window._tt=setTimeout(()=>t.style.display='none',2200);
+}
+
+function setTab(t){
+  state.tab=t;
+  ['sales','est','tag'].forEach(k=>{
+    document.getElementById('tab'+k[0].toUpperCase()+k.slice(1)).classList.toggle('active',k===t);
+    document.getElementById('card'+k[0].toUpperCase()+k.slice(1)).classList.toggle('is-cur',k===t);
+  });
+  render();
+}
+
+function pickFmt(id){ state[state.tab].sel=id; render(); }
+
+function setAsDefault(){
+  const t=state.tab;
+  state[t].def = state[t].sel;
+  const f = FORMATS[t].find(x=>x.id===state[t].def);
+  if(t==='sales') document.getElementById('actSalesLbl').textContent=f.name;
+  if(t==='est') document.getElementById('actEstLbl').textContent=f.name;
+  if(t==='tag') document.getElementById('actTagLbl').textContent=f.name;
+  toast('✓ Saved "' + f.name + '" as Active Default!');
+  render();
+}
+
+function render(){
+  const t=state.tab, st=state[t], list=FORMATS[t];
+  const cur=list.find(x=>x.id===st.sel)||list[0];
+  const isDef = st.sel === st.def;
+  document.getElementById('prevBadge').textContent = isDef ? '✓ Active Default' : 'Previewing (Not Default yet)';
+  document.getElementById('prevBadge').style.background = isDef ? '#dcfce7' : '#fef3c7';
+  document.getElementById('prevBadge').style.color = isDef ? '#166534' : '#92400e';
+
+  let extra = '';
+  if(t==='sales'){
+    extra = '<div class="toggles">'
+      + `<label class="chk"><input type="checkbox" ${st.gst?'checked':''} onchange="state.sales.gst=this.checked;render()">Show GST 3% Split</label>`
+      + `<label class="chk"><input type="checkbox" ${st.oldGold?'checked':''} onchange="state.sales.oldGold=this.checked;render()">Show Old Gold Credit</label>`
+      + `<label class="chk"><input type="checkbox" ${st.bankQr?'checked':''} onchange="state.sales.bankQr=this.checked;render()">Show UPI Payment QR</label>`
+      + `<label class="chk"><input type="checkbox" ${st.terms?'checked':''} onchange="state.sales.terms=this.checked;render()">Show Footer Terms</label>`
+      + '</div>';
+  } else if(t==='est'){
+    extra = '<div class="toggles">'
+      + `<label class="chk"><input type="checkbox" ${st.custName?'checked':''} onchange="state.est.custName=this.checked;render()">Show Customer Name</label>`
+      + `<label class="chk"><input type="checkbox" ${st.phone?'checked':''} onchange="state.est.phone=this.checked;render()">Show Mobile No</label>`
+      + `<label class="chk"><input type="checkbox" ${st.oldGold?'checked':''} onchange="state.est.oldGold=this.checked;render()">Show Old Gold Less</label>`
+      + `<label class="chk"><input type="checkbox" ${st.chit?'checked':''} onchange="state.est.chit=this.checked;render()">Show Chit Adjustment</label>`
+      + '</div>';
+  } else {
+    extra = '<div class="toggles">'
+      + `<label class="chk"><input type="checkbox" ${st.showNw?'checked':''} onchange="state.tag.showNw=this.checked;render()">Show Net Weight</label>`
+      + `<label class="chk"><input type="checkbox" ${st.wrapProd?'checked':''} onchange="state.tag.wrapProd=this.checked;render()">Wrap Long Product Name</label>`
+      + `<label class="chk" style="gap:4px"><span>Size Prefix:</span><input value="${st.sizePrefix}" placeholder="Blank=off" oninput="state.tag.sizePrefix=this.value;render()" style="width:66px;padding:2px 5px;border:1px solid #cbd5ce;border-radius:5px;font-size:11px"></label>`
+      + '</div>';
+  }
+
+  document.getElementById('leftPanel').innerHTML =
+    `<h2><span>1. Choose Format / Preset</span><small style="color:var(--muted);font-weight:600">Click any card to preview</small></h2>`
+    + `<div class="fmt-grid">` + list.map(f =>
+      `<div class="fmt-card ${f.id===st.sel?'selected':''}" onclick="pickFmt('${f.id}')">`
+      + (f.id===st.def ? '<span class="pill-def">ACTIVE</span>' : '')
+      + `<b>${f.name}</b><small>${f.sub}</small></div>`
+    ).join('') + `</div>`
+    + `<h2><span>2. Quick Customize</span><button class="btn gold" style="padding:4px 10px;font-size:11px" onclick="toast('Opens full Drag & Drop Advanced Designer')">🎨 Advanced Editor</button></h2>`
+    + extra;
+
+  const stage = document.getElementById('previewStage');
+  if(t==='sales'){
+    stage.innerHTML = `<div class="paper ${cur.cls}">
+      <div style="text-align:center;border-bottom:1.5px solid #0f4c32;padding-bottom:6px;margin-bottom:8px">
+        <b style="color:#0f4c32;font-size:14px">SRI RENUGA JEWELLERY</b><br>
+        <small style="color:#64748b">${cur.name} · TAX INVOICE</small>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:6px"><span>Bill: <b>S-1042</b></span><span>Date: 13/12/2026</span></div>
+      <div style="font-size:11.5px;border-top:1px dashed #cbd5e1;border-bottom:1px dashed #cbd5e1;padding:6px 0;display:grid;gap:4px">
+        <div style="display:flex;justify-content:space-between"><b>3MUTHU (46.670g)</b><b>₹9,135.97</b></div>
+        ${st.gst?'<div style="display:flex;justify-content:space-between;color:#475569"><span>GST 3% (CGST+SGST)</span><span>₹274.08</span></div>':''}
+        ${st.oldGold?'<div style="display:flex;justify-content:space-between;color:#b45309"><span>Old Gold Less</span><span>- ₹1,500.00</span></div>':''}
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:13.5px;font-weight:900;color:#0f4c32;margin-top:8px"><span>NET TOTAL</span><span>₹${(9135.97+(st.gst?274.08:0)-(st.oldGold?1500:0)).toFixed(2)}</span></div>
+      ${st.bankQr?'<div style="margin-top:8px;text-align:center;font-size:10px;padding:5px;background:#f4fbf6;border:1px dashed #0f4c32;border-radius:6px">▣ UPI Payment QR Attached</div>':''}
+      ${st.terms?'<div style="margin-top:6px;font-size:9.5px;color:#64748b;text-align:center">BIS 916 Hallmarked · Subject to local jurisdiction</div>':''}
+    </div>`;
+  } else if(t==='est'){
+    stage.innerHTML = `<div class="paper ${cur.cls}">
+      <div style="text-align:center;border-bottom:1px dashed #0f172a;padding-bottom:5px;margin-bottom:6px">
+        <b>ESTIMATION SLIP</b><br><small>${cur.name}</small>
+      </div>
+      ${st.custName?'<div style="font-size:11px">Customer: <b>Karthik</b>'+(st.phone?' (9876543210)':'')+'</div>':''}
+      <div style="border-top:1px dashed #94a3b8;border-bottom:1px dashed #94a3b8;margin:6px 0;padding:5px 0;font-size:11px;display:grid;gap:3px">
+        <div style="display:flex;justify-content:space-between"><span>GL-0063 3MUTHU</span><b>₹9,136</b></div>
+        ${st.oldGold?'<div style="display:flex;justify-content:space-between"><span>Old Gold</span><span>-₹2,000</span></div>':''}
+        ${st.chit?'<div style="display:flex;justify-content:space-between"><span>Chit Credit</span><span>-₹5,000</span></div>':''}
+      </div>
+      <div style="display:flex;justify-content:space-between;font-weight:900;font-size:13px"><span>PAYABLE</span><span>₹${9136-(st.oldGold?2000:0)-(st.chit?5000:0)}</span></div>
+    </div>`;
+  } else {
+    const tagBox = `<div style="flex:1;border:1px solid #0f172a;border-radius:4px;padding:6px;display:flex;gap:6px;align-items:center;background:#fff">
+      <div style="width:42px;height:42px;border:2px solid #0f172a;display:grid;place-items:center;font-size:10px;font-weight:900;flex:0 0 42px">QR</div>
+      <div style="font-size:10px;line-height:1.25"><b>GL-0011</b><br>${st.wrapProd?'SALANGAI<br>KOLUSU':'SALANGAI..'}<br>GW:70.990g${st.showNw?' · NW:70.990g':''}<br><b>${st.sizePrefix}5.5</b> · Rs.250</div>
+    </div>`;
+    stage.innerHTML = `<div class="paper tag"><div style="font-size:10px;color:#64748b;margin-bottom:6px;text-align:center">${cur.name} · Fixed Scale Preview</div><div style="display:flex;gap:6px">${tagBox}${st.sel==='allkk'?tagBox:''}</div></div>`;
+  }
+}
+render();
+</script>
+</body>
+</html>
