@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.53';
-  const CURRENT_BUILD = 'goldleaf-shell-v2764';
+  const CURRENT_VERSION = '2.39.54';
+  const CURRENT_BUILD = 'goldleaf-shell-v2765';
   const CURRENT_DATE = '12 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v12.apk';
 
@@ -23,6 +23,44 @@
     const remoteCode = Number(updateState.remoteRelease?.apkVersionCode || 0);
     return remoteCode > installed;
   }
+
+  window.glCheckAppUpdateStatus = async function () {
+    const box = document.getElementById('glAppUpdateVerifyBox');
+    if (box) {
+      box.style.display = 'block';
+      box.innerHTML = '<span style="color:#0f4c32;font-weight:700">⏳ Checking live server version &amp; APK build…</span>';
+    }
+    try {
+      const resp = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
+      const remote = await resp.json();
+      updateState.remoteRelease = remote;
+      const ua = navigator.userAgent || '';
+      const isAndroidApk = !!(window.GoldleafSecurity || window.GoldleafBluetooth || /GoldleafAndroid/i.test(ua));
+      const isMobile = /Android|iPhone|iPad/i.test(ua);
+      const platform = isAndroidApk ? 'Android App (APK)' : (window.matchMedia?.('(display-mode: standalone)').matches ? (isMobile ? 'Mobile App' : 'Windows Desktop App') : (isMobile ? 'Mobile Browser' : 'Web Browser'));
+      const webUpToDate = !remote.version || compareVersions(remote.version, CURRENT_VERSION) <= 0;
+      const localApkCode = Number(window.GoldleafSecurity?.getAppVersionCode?.() || (ua.match(/GoldleafAPK\/(\d+)/i)?.[1]) || 0);
+      const remoteApkCode = Number(remote.apkVersionCode || 13);
+      const apkStatusHtml = isAndroidApk
+        ? (localApkCode >= remoteApkCode
+            ? '<span style="color:#15803d;font-weight:800">✅ APK Up to Date (v' + localApkCode + ')</span>'
+            : '<span style="color:#b45309;font-weight:800">📲 APK Update Available (Installed: ' + (localApkCode ? ('v' + localApkCode) : 'Older APK') + ' → Latest: v' + remoteApkCode + ')</span>')
+        : ('<span style="color:#475569">Latest Android APK on Server: <b>v' + remoteApkCode + '</b> (v' + esc(remote.apkVersion || remote.version) + ')</span>');
+      const webStatusHtml = webUpToDate
+        ? '<span style="color:#15803d;font-weight:800">✅ App ERP Up to Date (v' + esc(CURRENT_VERSION) + ')</span>'
+        : '<span style="color:#b45309;font-weight:800">⚠️ New ERP Update Available: v' + esc(remote.version) + ' (You have v' + esc(CURRENT_VERSION) + ') — Tap Force Refresh App</span>';
+      if (box) {
+        box.innerHTML = '<div style="display:grid;gap:4px;font-size:12px">'
+          + '<div><b>Device / Platform:</b> ' + esc(platform) + ' · <b>Checked:</b> ' + new Date().toLocaleTimeString('en-IN') + '</div>'
+          + '<div><b>Software Status:</b> ' + webStatusHtml + '</div>'
+          + '<div><b>Android APK Status:</b> ' + apkStatusHtml + '</div>'
+          + '</div>';
+      }
+      if (typeof window.say === 'function') window.say(webUpToDate ? ('✅ App is up to date (v' + CURRENT_VERSION + ').') : ('⚠️ New update v' + remote.version + ' available — tap Force Refresh App.'));
+    } catch (err) {
+      if (box) box.innerHTML = '<span style="color:#b91c1c;font-weight:700">✕ Could not reach server (check internet connection).</span>';
+    }
+  };
 
   window.glDownloadApkUpdate = function () {
     // Use github.com raw URL + top-level location navigation (NO target=_blank, NO a.download)
@@ -1875,9 +1913,11 @@
       + (updateReady ? '<button type="button" class="primary" onclick="glShowUpdatePrompt(\'waiting\')">⚡ Install Update Now (v' + esc(updateState.remoteRelease?.version || CURRENT_VERSION) + ')</button>' : '')
       + (shopUpdatesOn ? '<button type="button" class="' + (updateReady ? '' : 'primary') + '" onclick="glCheckForUpdate(true)" ' + (updateState.status === 'checking' ? 'disabled' : '') + '>' + (updateState.status === 'checking' ? 'Checking…' : '↻ Check for Updates') + '</button>' : '')
       + ('<button type="button" onclick="glForceHardRefresh()" title="Clears cached shell files and reloads fresh from server">⚡ Force Refresh App</button>')
-      + '<button type="button" onclick="glDownloadApkUpdate()" title="Download Latest Secure Android APK (v' + esc(updateState.remoteRelease?.apkVersion || CURRENT_VERSION) + ' · Build ' + esc(updateState.remoteRelease?.apkVersionCode || 9) + ')" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#0f3d28,#196846);color:#fdf2d0;border:1.5px solid #d4af37;font-weight:800">📲 Latest Android APK (v' + esc(updateState.remoteRelease?.apkVersionCode || 9) + ')</button>'
+      + '<button type="button" onclick="glDownloadApkUpdate()" title="Download Latest Secure Android APK (v' + esc(updateState.remoteRelease?.apkVersion || CURRENT_VERSION) + ' · Build ' + esc(updateState.remoteRelease?.apkVersionCode || 13) + ')" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#0f3d28,#196846);color:#fdf2d0;border:1.5px solid #d4af37;font-weight:800">📲 Latest Android APK (v' + esc(updateState.remoteRelease?.apkVersionCode || 13) + ')</button>'
+      + '<button type="button" onclick="glCheckAppUpdateStatus()" title="Verify live if your installed App & APK are on the latest version" style="display:inline-flex;align-items:center;gap:5px;border:1.5px solid #0f4c32;background:#ecfdf5;color:#0f4c32;font-weight:800">🔍 Check App Status</button>'
       + '</div>'
       + '</div>'
+      + '<div id="glAppUpdateVerifyBox" style="display:none;margin-top:10px;padding:10px 12px;border-radius:9px;border:1px solid #cbd5ce;background:#f8faf9"></div>'
       + '</section>'
       + '<section class="panel">'
       + '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">'
