@@ -5078,3 +5078,234 @@ body.dark .rb-total-history tbody tr:last-child {
     min-height: 42px !important;
   }
 }
+
+
+/* ============================================================================
+   GOLDLEAF EXECUTIVE LUXURY ERP POLISH — SALES & BILLING (v2.39.27 / v2738)
+   Matches Estimation & Quotation visual hierarchy across Web, Windows & Mobile
+   ============================================================================ */
+@media screen {
+  .rb-screen.rb-bill-screen,
+  .rb-screen {
+    gap: 12px;
+  }
+  .rb-header {
+    padding: 4px 2px 6px;
+    border-bottom: 1px solid rgba(15, 76, 50, 0.10);
+  }
+  .rb-header h1 {
+    font-size: 20px !important;
+    font-weight: 800 !important;
+    color: #0f4c32;
+    letter-spacing: -0.02em;
+  }
+  .rb-tabs {
+    gap: 6px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(15, 76, 50, 0.10);
+  }
+  .rb-tabs > button {
+    border-radius: 999px !important;
+    padding: 6px 14px !important;
+    font-weight: 650 !important;
+    border: 1px solid #e2ddd2 !important;
+    background: #ffffff !important;
+    color: #475569 !important;
+    transition: all 0.16s ease;
+  }
+  .rb-tabs > button:hover {
+    border-color: #0f4c32 !important;
+    color: #0f4c32 !important;
+    background: #f3faf6 !important;
+  }
+  .rb-tabs > button.active {
+    background: linear-gradient(135deg, #0f4c32, #146342) !important;
+    border-color: #0f4c32 !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 8px rgba(15, 76, 50, 0.22);
+  }
+  .rb-form > .panel,
+  .rb-settlement > .panel,
+  .rp-form > .panel,
+  .rp-main-scroll > .panel,
+  .rp-totals {
+    border-radius: 12px !important;
+    border: 1px solid #e4ddd0 !important;
+    box-shadow: 0 2px 10px rgba(15, 76, 50, 0.045) !important;
+    background: #ffffff;
+  }
+  .rb-section-head {
+    padding-bottom: 8px;
+    margin-bottom: 10px !important;
+    border-bottom: 1px solid rgba(15, 76, 50, 0.08);
+  }
+  .rb-section-head h2 {
+    font-size: 13.5px !important;
+    font-weight: 800 !important;
+    color: #0f4c32 !important;
+    letter-spacing: -0.01em;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .rb-field > span {
+    font-size: 10.5px !important;
+    font-weight: 700 !important;
+    color: #475569 !important;
+    letter-spacing: 0.01em;
+  }
+  .rb-field input,
+  .rb-field select,
+  .rb-field textarea {
+    border: 1px solid #d6cfc0 !important;
+    border-radius: 8px !important;
+    background: #fcfcfb !important;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  }
+  .rb-field input:focus,
+  .rb-field select:focus,
+  .rb-field textarea:focus {
+    outline: none !important;
+    border-color: #0f4c32 !important;
+    background: #ffffff !important;
+    box-shadow: 0 0 0 3px rgba(15, 76, 50, 0.11) !important;
+  }
+  .rb-contact {
+    border-radius: 9px !important;
+    background: linear-gradient(135deg, #f4faf6, #fdfbf4) !important;
+    border: 1px solid #d7e6dc !important;
+  }
+  .rb-tag-field-unified {
+    border-radius: 10px !important;
+    border: 1.5px solid #cbd5ce !important;
+    background: #f9fbf9 !important;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .rb-tag-field-unified:focus-within {
+    border-color: #0f4c32 !important;
+    background: #ffffff !important;
+    box-shadow: 0 0 0 3px rgba(15, 76, 50, 0.12) !important;
+  }
+  .rb-item-scroll {
+    border-radius: 10px !important;
+    border: 1px solid #dfd8ca !important;
+  }
+  #rbItemsTable th,
+  .rp-items-table th {
+    background: linear-gradient(180deg, #f2f7f4, #e7f0ea) !important;
+    color: #0f4c32 !important;
+    font-size: 10px !important;
+    font-weight: 750 !important;
+    letter-spacing: 0.02em !important;
+    border-bottom: 1.5px solid #cfe0d5 !important;
+  }
+  #rbItemsTable tbody tr:hover td,
+  .rp-items-table tbody tr:hover td {
+    background: #f7fbf8 !important;
+  }
+  #rbItemsTable input,
+  #rbItemsTable select,
+  .rp-items-table input,
+  .rp-items-table select {
+    border: 1px solid #dad4c7 !important;
+    border-radius: 6px !important;
+  }
+  #rbItemsTable input:focus,
+  #rbItemsTable select:focus,
+  .rp-items-table input:focus,
+  .rp-items-table select:focus {
+    outline: none !important;
+    border-color: #0f4c32 !important;
+    box-shadow: 0 0 0 2px rgba(15, 76, 50, 0.12) !important;
+  }
+  #rbItemsTable tfoot tr,
+  .rp-items-table tfoot tr {
+    background: #eef5f0 !important;
+    color: #0f4c32 !important;
+  }
+  .rb-adjustment-grid > button {
+    border-radius: 9px !important;
+    border: 1px solid #d8d1c2 !important;
+    background: #faf9f5 !important;
+    color: #1e293b !important;
+    font-weight: 700 !important;
+    padding: 6px 11px !important;
+    min-height: 33px !important;
+    transition: all 0.15s ease;
+  }
+  .rb-adjustment-grid > button:hover {
+    border-color: #0f4c32 !important;
+    background: #eff7f2 !important;
+    color: #0f4c32 !important;
+  }
+  .rb-direct-collection-panel {
+    border-radius: 11px !important;
+    border: 1.5px solid #cde0d3 !important;
+    background: linear-gradient(135deg, #f4fbf6, #fffdf6) !important;
+    padding: 12px 14px !important;
+  }
+  .rb-total-row {
+    font-size: 11.5px !important;
+    padding: 6px 2px !important;
+    font-variant-numeric: tabular-nums;
+  }
+  .rb-total-row b {
+    font-size: 12px !important;
+    font-variant-numeric: tabular-nums;
+  }
+  .rb-balance {
+    border-radius: 12px !important;
+    padding: 13px 15px !important;
+    font-variant-numeric: tabular-nums;
+  }
+  .rb-balance.rb-balance-paid {
+    background: linear-gradient(135deg, #ecfdf5, #f0fdf4) !important;
+    border: 1.5px solid #16a34a !important;
+    box-shadow: 0 3px 10px rgba(22, 163, 74, 0.12) !important;
+  }
+  .rb-balance.rb-balance-paid b {
+    color: #15803d !important;
+  }
+  .rb-bill-actions {
+    padding: 10px 4px 2px !important;
+    gap: 8px !important;
+  }
+  .rb-bill-actions button {
+    border-radius: 9px !important;
+    font-weight: 700 !important;
+    min-height: 36px !important;
+    padding: 6px 15px !important;
+    transition: transform 0.12s ease, box-shadow 0.15s ease;
+  }
+  .rb-bill-actions button.primary {
+    background: linear-gradient(135deg, #0f4c32, #166534) !important;
+    border-color: #0f4c32 !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 8px rgba(15, 76, 50, 0.22);
+  }
+  .rb-bill-actions button.primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(15, 76, 50, 0.28);
+  }
+  html[data-theme=dark] .rb-form > .panel,
+  html[data-theme=dark] .rb-settlement > .panel,
+  html[data-theme=dark] .rp-form > .panel,
+  html[data-theme=dark] .rp-totals {
+    background: var(--white) !important;
+    border-color: var(--line) !important;
+  }
+  html[data-theme=dark] .rb-header h1,
+  html[data-theme=dark] .rb-section-head h2 {
+    color: #e6cfa0 !important;
+  }
+  html[data-theme=dark] .rb-tabs > button {
+    background: #1f2421 !important;
+    border-color: #36413b !important;
+    color: #cbd5e1 !important;
+  }
+  html[data-theme=dark] .rb-tabs > button.active {
+    background: linear-gradient(135deg, #166534, #0f4c32) !important;
+    border-color: #d4af37 !important;
+    color: #ffffff !important;
+  }
+}

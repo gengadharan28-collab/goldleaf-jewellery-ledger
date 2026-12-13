@@ -2365,3 +2365,41 @@ html[data-theme="dark"] #glNavFlyout .gl-flyout-body button.active{background:#c
   #glNavFlyout.gl-flyout-wide .gl-flyout-body{grid-template-columns:minmax(0,1fr);gap:8px}
   @keyframes glFlyInMob{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 }
+
+
+/* ============================================================================
+   GOLDLEAF CROSS-PAGE EXECUTIVE POLISH (v2.39.27 / v2738)
+   Consistent rounded panels, crisp focus rings, and refined table headers
+   ============================================================================ */
+@media screen {
+  body[data-erp] .panel {
+    border-radius: 12px;
+    border-color: #e4ddd0;
+    box-shadow: 0 2px 10px rgba(15, 76, 50, 0.04);
+  }
+  body[data-erp] .panel > h2 {
+    color: #0f4c32;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+  }
+  body[data-erp] input:not([type=checkbox]):not([type=radio]):not([type=file]):focus,
+  body[data-erp] select:focus,
+  body[data-erp] textarea:focus {
+    outline: none;
+    border-color: #0f4c32;
+    box-shadow: 0 0 0 3px rgba(15, 76, 50, 0.10);
+  }
+  body[data-erp] table thead th {
+    background: linear-gradient(180deg, #f2f7f4, #e7f0ea);
+    color: #0f4c32;
+    font-weight: 750;
+  }
+  body[data-erp] button.primary {
+    border-radius: 9px;
+    font-weight: 700;
+    box-shadow: 0 2px 7px rgba(15, 76, 50, 0.18);
+  }
+  html[data-theme=dark] body[data-erp] .panel > h2 {
+    color: #e6cfa0;
+  }
+}
