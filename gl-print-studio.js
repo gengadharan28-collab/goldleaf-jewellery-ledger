@@ -72,11 +72,15 @@
   function persistRetailCfgPatch(patch) {
     try {
       if (typeof db !== 'undefined' && db) {
-        if (!db.pdfTemplates) db.pdfTemplates = {};
+        if (!db.pdfSettings) db.pdfSettings = {};
         const cur = getRetailCfg();
-        const next = Object.assign({}, cur, patch);
-        db.pdfTemplates.retail = next;
-        try { localStorage.setItem('goldleaf_pdf_config_retail', JSON.stringify(next)); } catch (_) {}
+        const next = Object.assign({}, cur, patch, { updatedAt: new Date().toISOString() });
+        db.pdfSettings.retail = next;
+        try { if (typeof window.glWritePdfMirror === 'function') window.glWritePdfMirror('retail', next); } catch (_) {}
+        try {
+          const sid = String((typeof goldleafContext !== 'undefined' && goldleafContext?.shop_id) || 'local');
+          localStorage.setItem('goldleaf_pdf_settings_v1:' + sid + ':retail', JSON.stringify(next));
+        } catch (_) {}
         if (typeof save === 'function') save();
       }
     } catch (_) {}
