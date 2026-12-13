@@ -2184,18 +2184,54 @@ render();
   if(!window.__glTrialOfferTimer){window.__glTrialOfferTimer=setInterval(()=>window.glMaybeShowDailyTrialOfferPopup?.(false),60000);}
 })();
 
-// ===== Pull-to-refresh (phone / tablet / APK): drag down from top of any page to reload =====
+// ===== Pull-to-refresh (phone / tablet / APK): smooth rotatable SVG icon + crisp Web Audio sound =====
 (function () {
   if (window.__glPtr || !(('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0)) return;
   window.__glPtr = true;
-  let startY = 0, pull = 0, active = false, ind = null;
-  const THRESHOLD = 110;
+  if (!document.getElementById('glPtrSpinCss')) {
+    const st = document.createElement('style');
+    st.id = 'glPtrSpinCss';
+    st.textContent = '@keyframes glPtrSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}#glPtrInd svg.is-spinning{animation:glPtrSpin .6s cubic-bezier(.4,0,.2,1) infinite}';
+    document.head.appendChild(st);
+  }
+  let startY = 0, pull = 0, active = false, ind = null, armedSoundPlayed = false;
+  const THRESHOLD = 100;
+  const playPtrTone = (kind) => {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = window.__glPtrAudioCtx || (window.__glPtrAudioCtx = new AC());
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      const now = ctx.currentTime;
+      const playNote = (freq, startOff, dur, vol) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + startOff);
+        gain.gain.setValueAtTime(0.001, now + startOff);
+        gain.gain.exponentialRampToValueAtTime(vol, now + startOff + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + startOff + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + startOff);
+        osc.stop(now + startOff + dur + 0.02);
+      };
+      if (kind === 'arm') {
+        playNote(620, 0, 0.055, 0.07);
+        try { navigator.vibrate && navigator.vibrate(14); } catch (_) {}
+      } else {
+        playNote(660, 0, 0.09, 0.09);
+        playNote(920, 0.075, 0.13, 0.09);
+        try { navigator.vibrate && navigator.vibrate([12, 30, 18]); } catch (_) {}
+      }
+    } catch (_) {}
+  };
   const mk = () => {
     if (ind && ind.isConnected) return ind;
     ind = document.createElement('div');
     ind.id = 'glPtrInd';
-    ind.style.cssText = 'position:fixed;top:0;left:50%;transform:translate(-50%,-60px);z-index:2147482900;width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#0f4c32 0%,#14532d 100%);color:#f7e29c;border:1.5px solid #d4af37;display:grid;place-items:center;box-shadow:0 8px 24px rgba(15,76,50,.35),0 0 0 3px rgba(212,175,55,.16);pointer-events:none;opacity:0;transition:background .15s ease';
-    ind.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>';
+    ind.style.cssText = 'position:fixed;top:0;left:50%;transform:translate(-50%,-60px) scale(.85);z-index:2147482900;width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#0f4c32 0%,#14532d 100%);color:#f7e29c;border:1.5px solid #d4af37;display:grid;place-items:center;box-shadow:0 8px 24px rgba(15,76,50,.35),0 0 0 3px rgba(212,175,55,.18);pointer-events:none;opacity:0;will-change:transform,opacity;transition:background .16s ease,box-shadow .16s ease';
+    ind.innerHTML = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="will-change:transform;transition:transform 40ms linear" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>';
     document.body.appendChild(ind);
     return ind;
   };
@@ -2207,7 +2243,7 @@ render();
   const blocked = (t) => !!(document.querySelector('.retail-modal-backdrop:not(.hidden),.platform-dialog-backdrop,#glPinLockOverlay,#glScreenLimitModal,#glTrialEndedModal,#pdfDocumentPreview,#glTagDesignerModal')
     || (t && t.closest && t.closest('input,textarea,select,canvas,#pdfPrintArea,.gl-no-ptr')));
   document.addEventListener('touchstart', (e) => {
-    active = false; pull = 0;
+    active = false; pull = 0; armedSoundPlayed = false;
     if (e.touches.length !== 1 || blocked(e.target)) return;
     active = atTop(e.target);
     startY = e.touches[0].clientY;
@@ -2217,12 +2253,32 @@ render();
     pull = e.touches[0].clientY - startY;
     if (pull <= 8) { if (ind) ind.style.opacity = '0'; return; }
     const i = mk();
-    const y = Math.min(pull * 0.55, 80) - 50;
-    i.style.opacity = String(Math.min(1, pull / THRESHOLD));
-    i.style.transform = 'translate(-50%,' + y + 'px) rotate(' + Math.round(pull * 2.5) + 'deg)';
-    i.style.background = pull >= THRESHOLD ? '#15803d' : '#0f4c32';
+    const svg = i.querySelector('svg');
+    const ratio = Math.min(1, pull / THRESHOLD);
+    const y = Math.min(pull * 0.55, 82) - 48;
+    const sc = (0.85 + ratio * 0.22).toFixed(2);
+    i.style.transition = 'background .16s ease,box-shadow .16s ease';
+    i.style.opacity = String(ratio);
+    i.style.transform = 'translate(-50%,' + y + 'px) scale(' + sc + ')';
+    if (svg) {
+      svg.classList.remove('is-spinning');
+      svg.style.transform = 'rotate(' + Math.round(pull * 3.2) + 'deg)';
+    }
+    const ready = pull >= THRESHOLD;
+    i.style.background = ready ? 'linear-gradient(135deg,#15803d,#16a34a)' : 'linear-gradient(135deg,#0f4c32,#14532d)';
+    if (ready && !armedSoundPlayed) { armedSoundPlayed = true; playPtrTone('arm'); }
+    else if (!ready) { armedSoundPlayed = false; }
   }, { passive: true });
-  const resetInd = () => { active = false; pull = 0; if (ind) { ind.style.transition = 'opacity .15s ease, transform .15s ease'; ind.style.opacity = '0'; ind.style.transform = 'translate(-50%,-60px)'; } };
+  const resetInd = () => {
+    active = false; pull = 0; armedSoundPlayed = false;
+    if (ind) {
+      const svg = ind.querySelector('svg');
+      if (svg) svg.classList.remove('is-spinning');
+      ind.style.transition = 'opacity .18s ease, transform .2s ease';
+      ind.style.opacity = '0';
+      ind.style.transform = 'translate(-50%,-60px) scale(.85)';
+    }
+  };
   document.addEventListener('touchcancel', resetInd, { passive: true });
   document.addEventListener('touchend', () => {
     if (!active) return;
@@ -2234,9 +2290,15 @@ render();
       try { window.say && say('Finish or save the entry first, then pull to refresh.'); } catch (_) {}
       return;
     }
-    if (ind) { ind.style.transition = 'transform .5s linear'; ind.style.transform = 'translate(-50%,30px) rotate(720deg)'; }
-    setTimeout(() => { try { location.reload(); } catch (_) {} }, 120);
-    setTimeout(resetInd, 1500);
+    playPtrTone('refresh');
+    if (ind) {
+      ind.style.transition = 'transform .22s cubic-bezier(.22,1,.36,1)';
+      ind.style.transform = 'translate(-50%,26px) scale(1.05)';
+      const svg = ind.querySelector('svg');
+      if (svg) { svg.style.transform = ''; svg.classList.add('is-spinning'); }
+    }
+    setTimeout(() => { try { location.reload(); } catch (_) {} }, 240);
+    setTimeout(resetInd, 1600);
   }, { passive: true });
 })();
 
