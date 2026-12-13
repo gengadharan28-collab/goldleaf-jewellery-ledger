@@ -35,8 +35,18 @@
     return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   }
 
+  function getCtx() {
+    return (typeof goldleafContext !== 'undefined' && goldleafContext) ? goldleafContext : (window.goldleafContext || null);
+  }
+  function getCurPage() {
+    return (typeof page !== 'undefined') ? page : window.page;
+  }
+  function setCurPage(p) {
+    try { if (typeof page !== 'undefined') page = p; } catch (_) {}
+    window.page = p;
+  }
   function getShopId() {
-    return String(window.goldleafContext?.shop_id || (typeof db !== 'undefined' && db.profile?.id) || 'local').trim();
+    return String(getCtx()?.shop_id || (typeof db !== 'undefined' && db.profile?.id) || 'local').trim();
   }
 
   function getShopCfg() {
@@ -183,7 +193,7 @@
   }
 
   function getShopName() {
-    return String(window.goldleafContext?.shop_name || (typeof db !== 'undefined' && db.profile?.name) || 'Our Jewellery Showroom').trim();
+    return String(getCtx()?.shop_name || (typeof db !== 'undefined' && db.profile?.name) || 'Our Jewellery Showroom').trim();
   }
 
   function personalizeMsg(tpl, cust) {
@@ -520,7 +530,7 @@
   };
   window.glWaMktDeleteCampaign = function (id) { if (typeof db === 'undefined' || !Array.isArray(db.retailDocuments)) return; db.retailDocuments = db.retailDocuments.filter(d => d.id !== id); if (typeof save === 'function') save(); if (typeof render === 'function') render(); };
   window.glWaMktReuse = function (id) { const doc = getCampaignDocs().find(d => d.id === id); if (!doc) return; waState.title = doc.title || ''; waState.message = doc.message || ''; if (typeof render === 'function') render(); };
-  window.glWaMktOpenRateBroadcast = function () { waState.title = TEMPLATES[0].title; waState.message = TEMPLATES[0].text; waState.audience = 'all'; window.page = PAGE_NAME; if (typeof render === 'function') render(); setTimeout(() => window.glWaMktGenerateRateCard(), 80); };
+  window.glWaMktOpenRateBroadcast = function () { waState.title = TEMPLATES[0].title; waState.message = TEMPLATES[0].text; waState.audience = 'all'; setCurPage(PAGE_NAME); if (typeof render === 'function') render(); setTimeout(() => window.glWaMktGenerateRateCard(), 80); };
 
   setInterval(() => {
     try {
@@ -632,25 +642,27 @@
   };
 
   window.glCanAccessWaMarketing = function () {
-    return window.goldleafContext?.shop_modules?.whatsapp_marketing === true;
+    const ctx = getCtx();
+    return ctx?.shop_modules?.whatsapp_marketing === true;
   };
 
   function ensureWaNavButton() {
     try {
+      const ctx = getCtx();
       const nav = document.getElementById('nav');
       const existing = document.getElementById('glNavWaMarketingBtn');
-      if (window.goldleafContext?.is_super_admin || !window.glCanAccessWaMarketing()) {
+      if (ctx?.is_super_admin || !window.glCanAccessWaMarketing()) {
         if (existing) existing.remove();
         return;
       }
       if (!nav || existing) return;
       const btn = document.createElement('button');
       btn.id = 'glNavWaMarketingBtn'; btn.type = 'button';
-      btn.className = 'erp-nav-item' + (window.page === PAGE_NAME ? ' active' : '');
+      btn.className = 'erp-nav-item' + (getCurPage() === PAGE_NAME ? ' active' : '');
       btn.setAttribute('data-page', PAGE_NAME);
       btn.style.cssText = 'display:flex;align-items:center;gap:8px;width:calc(100% - 12px);margin:6px 6px 4px;padding:9px 12px;border-radius:9px;border:1px solid rgba(212,175,55,0.5);background:linear-gradient(135deg,#0f4c32,#15803d);color:#ffffff;font-weight:750;font-size:12px;cursor:pointer;text-align:left;box-shadow:0 2px 6px rgba(15,76,50,0.18)';
       btn.innerHTML = '<span>💬 WhatsApp Marketing</span>';
-      btn.onclick = () => { window.page = PAGE_NAME; if (typeof render === 'function') render(); };
+      btn.onclick = () => { setCurPage(PAGE_NAME); if (typeof render === 'function') render(); };
       nav.appendChild(btn);
     } catch (_) {}
   }
@@ -668,7 +680,7 @@
 
   function injectRateBookShortcut() {
     try {
-      if (window.page !== 'Rate Book') return;
+      if (getCurPage() !== 'Rate Book') return;
       if (!window.glCanAccessWaMarketing()) return;
       const appEl = document.getElementById('app');
       if (!appEl || document.getElementById('glRateBookWaBtn')) return;
@@ -691,7 +703,7 @@
       ensureWaNavButton();
       observeNav();
       injectRateBookShortcut();
-      if (window.page === PAGE_NAME) {
+      if (getCurPage() === PAGE_NAME) {
         const appEl = document.getElementById('app');
         if (appEl) {
           appEl.innerHTML = window.glCanAccessWaMarketing()
@@ -706,6 +718,7 @@
   };
 
   hookRender();
-  window.addEventListener('DOMContentLoaded', () => { hookRender(); setTimeout(ensureWaNavButton, 400); });
-  setTimeout(() => { hookRender(); ensureWaNavButton(); }, 800);
+  window.addEventListener('DOMContentLoaded', () => { hookRender(); setTimeout(() => { ensureWaNavButton(); observeNav(); }, 400); });
+  setTimeout(() => { hookRender(); ensureWaNavButton(); observeNav(); }, 800);
+  setInterval(() => { ensureWaNavButton(); }, 3000);
 })();
