@@ -280,6 +280,7 @@
 
   async function sendOneWhatsApp(waNum, text) {
     const cfg = getShopCfg();
+    // 1. Official Meta WhatsApp Cloud API (100% silent background zero-click send)
     if (cfg.metaPhoneId && cfg.metaToken) {
       try {
         const resp = await fetch('https://graph.facebook.com/v19.0/' + encodeURIComponent(cfg.metaPhoneId) + '/messages', {
@@ -290,14 +291,31 @@
         if (resp.ok) return 'delivered';
       } catch (_) {}
     }
-    const url = 'https://wa.me/' + waNum + '?text=' + encodeURIComponent(text);
+    // 2. Goldleaf Native Single-Tab / Chrome Extension / Local Auto-Send Bridge (zero-click send!)
     try {
-      if (typeof window.glOpenWhatsAppDirect === 'function') {
-        window.glOpenWhatsAppDirect(waNum, text);
-        return 'sent';
+      if (typeof window.glSendWhatsAppMessage === 'function' && (typeof window.glCanAccessWhatsApp !== 'function' || window.glCanAccessWhatsApp())) {
+        const r = await window.glSendWhatsAppMessage({ phone: waNum, text, successToast: false });
+        if (r && r.ok) return r.autoSent ? 'delivered' : 'sent';
+      }
+      if (typeof window.glOpenSingleWhatsappTab === 'function') {
+        const webUrl = 'https://web.whatsapp.com/send?phone=' + waNum + '&text=' + encodeURIComponent(text);
+        const r = window.glOpenSingleWhatsappTab(webUrl, waNum, text, null);
+        if (r && (r.method === 'native-single-tab' || r.method === 'chrome-ext-single-tab')) return 'delivered';
+        if (r && r.ok) return 'sent';
       }
     } catch (_) {}
-    window.open(url, '_blank', 'noopener');
+    // 3. Direct Native WhatsApp App Protocol (opens WhatsApp directly without Chrome wa.me redirect!)
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    const directUrl = 'whatsapp://send?phone=' + waNum + '&text=' + encodeURIComponent(text);
+    if (isMobile) {
+      window.location.href = directUrl;
+    } else {
+      const a = document.createElement('a');
+      a.href = directUrl;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => a.remove(), 250);
+    }
     return 'sent';
   }
 
