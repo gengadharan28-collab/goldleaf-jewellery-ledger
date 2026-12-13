@@ -228,6 +228,10 @@
       if (!Number.isFinite(expMs) || expMs > 7 * 86400000) return false;
     }
     if (off.audience === 'estonly' && !(typeof window.glIsEstimationOnlyShop === 'function' && window.glIsEstimationOnlyShop())) return false;
+    if (off.audience === 'selected') {
+      const ids = Array.isArray(off.selectedShopIds) ? off.selectedShopIds : [];
+      if (!ids.includes(String(ctx.shop_id || ''))) return false;
+    }
     const dismissKey = 'gl_off_dis_' + off.id;
     const lastKey = 'gl_off_last_' + off.id;
     const disCnt = Number(localStorage.getItem(dismissKey) || 0);
@@ -356,18 +360,107 @@
     if (typeof render === 'function') render();
   };
 
+  window.glSaEditOfferIdx = 0;
+
+  window.glSaSavePlanRow = async function (e) {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const data = loadProData();
+    const id = String(f.get('id') || '').trim() || ('plan-' + Date.now());
+    const row = {
+      id,
+      name: String(f.get('name') || 'Custom Plan').trim(),
+      badge: String(f.get('badge') || 'Plan').trim(),
+      monthly: Math.max(0, Number(f.get('monthly')) || 0),
+      quarterly: Math.max(0, Number(f.get('quarterly')) || 0),
+      yearly: Math.max(0, Number(f.get('yearly')) || 0),
+      lifetime: Math.max(0, Number(f.get('lifetime')) || 0),
+      seats: Math.max(1, Number(f.get('seats')) || 2),
+      branches: Math.max(1, Number(f.get('branches')) || 1),
+      features: String(f.get('features') || '').trim()
+    };
+    const idx = data.plans.findIndex(p => p.id === id);
+    if (idx >= 0) data.plans[idx] = row; else data.plans.push(row);
+    await saveProData(data);
+    if (typeof say === 'function') say('✓ Saved plan: ' + row.name);
+    if (typeof render === 'function') render();
+  };
+
+  window.glSaDeletePlan = async function (id) {
+    const data = loadProData();
+    if (data.plans.length <= 1) return typeof say === 'function' && say('Keep at least 1 plan.');
+    data.plans = data.plans.filter(p => p.id !== id);
+    await saveProData(data);
+    if (typeof render === 'function') render();
+  };
+
+  window.glSaAddAddon = async function (e) {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const name = String(f.get('name') || '').trim(); if (!name) return;
+    const data = loadProData();
+    const type = f.get('type') === 'one-time' ? 'one-time' : 'recurring';
+    data.addons.push({ id: 'add-' + Date.now(), name, type, price: Math.max(0, Number(f.get('price')) || 0), unit: type === 'one-time' ? 'one-time' : '/month' });
+    await saveProData(data);
+    if (typeof say === 'function') say('✓ Added add-on: ' + name);
+    if (typeof render === 'function') render();
+  };
+
+  window.glSaDeleteAddon = async function (id) {
+    const data = loadProData();
+    data.addons = data.addons.filter(a => a.id !== id);
+    await saveProData(data);
+    if (typeof render === 'function') render();
+  };
+
+  window.glSaNewOfferPro = async function () {
+    const data = loadProData();
+    data.offers.push(Object.assign({}, DEFAULT_DATA.offers[0], { id: 'off-' + Date.now(), active: false, title: 'New Offer Campaign #' + (data.offers.length + 1), views: 0, clicks: 0, dismissals: 0, selectedShopIds: [] }));
+    window.glSaEditOfferIdx = data.offers.length - 1;
+    window._glSaOfferProImg = undefined;
+    await saveProData(data);
+    if (typeof render === 'function') render();
+  };
+
+  window.glSaSelectOfferIdx = function (idx) {
+    window.glSaEditOfferIdx = Math.max(0, Number(idx) || 0);
+    window._glSaOfferProImg = undefined;
+    if (typeof render === 'function') render();
+  };
+
+  window.glSaToggleOfferActive = async function (idx, checked) {
+    const data = loadProData();
+    if (!data.offers[idx]) return;
+    data.offers[idx].active = !!checked;
+    await saveProData(data);
+    if (typeof say === 'function') say('Offer ' + (checked ? 'activated!' : 'paused.'));
+    if (typeof render === 'function') render();
+  };
+
+  window.glSaDeleteOfferIdx = async function (idx) {
+    const data = loadProData();
+    if (data.offers.length <= 1) return typeof say === 'function' && say('Keep at least 1 offer slot.');
+    data.offers.splice(idx, 1);
+    window.glSaEditOfferIdx = 0;
+    await saveProData(data);
+    if (typeof render === 'function') render();
+  };
+
   window.glSaSaveOfferPro = async function (e) {
     e.preventDefault();
     const f = new FormData(e.target);
     const data = loadProData();
-    const cur = data.offers[0] || DEFAULT_DATA.offers[0];
-    data.offers[0] = Object.assign({}, cur, {
+    const idx = Math.min(Math.max(0, Number(window.glSaEditOfferIdx) || 0), Math.max(0, data.offers.length - 1));
+    const cur = data.offers[idx] || DEFAULT_DATA.offers[0];
+    const selectedShopIds = f.getAll('selectedShopIds').map(x => String(x));
+    data.offers[idx] = Object.assign({}, cur, {
       active: f.has('active'),
       title: String(f.get('title') || '').trim(),
       subtitle: String(f.get('subtitle') || '').trim(),
       format: String(f.get('format') || 'slide'),
       theme: String(f.get('theme') || 'emerald'),
       audience: String(f.get('audience') || 'all'),
+      selectedShopIds,
       adminOnly: f.has('adminOnly'),
       priority: String(f.get('priority') || 'normal'),
       couponCode: String(f.get('couponCode') || '').trim().toUpperCase(),
@@ -382,7 +475,7 @@
       imageDataUrl: window._glSaOfferProImg !== undefined ? window._glSaOfferProImg : (cur.imageDataUrl || '')
     });
     await saveProData(data);
-    if (typeof say === 'function') say('✓ Offer Announcement Pro saved & synced across all shops!');
+    if (typeof say === 'function') say('✓ Offer #' + (idx + 1) + ' saved & synced across all shops!');
     if (typeof render === 'function') render();
   };
 
@@ -396,8 +489,62 @@
   window.glRenderSaSubsOffersProPanel = function () {
     const data = loadProData();
     const cfg = data.billingCfg;
-    const off = data.offers[0] || DEFAULT_DATA.offers[0];
+    const editIdx = Math.min(Math.max(0, Number(window.glSaEditOfferIdx) || 0), Math.max(0, data.offers.length - 1));
+    const off = data.offers[editIdx] || DEFAULT_DATA.offers[0];
     const ctr = off.views > 0 ? ((off.clicks / off.views) * 100).toFixed(1) : '0.0';
+    const shopsList = (typeof goldleafAdminShops !== 'undefined' && Array.isArray(goldleafAdminShops)) ? goldleafAdminShops : [];
+    const selShopSet = new Set(Array.isArray(off.selectedShopIds) ? off.selectedShopIds : []);
+
+    const plansEditorHtml = '<div style="border-top:1px solid #e2ddd2;padding-top:9px;display:grid;gap:7px"><b style="font-size:12.5px;color:#0f4c32">📝 Inline Subscription Plans &amp; Prices (' + data.plans.length + ')</b>'
+      + '<div style="display:grid;gap:6px">'
+      + data.plans.map(p => '<form onsubmit="glSaSavePlanRow(event)" style="display:grid;grid-template-columns:1.3fr .8fr .7fr .7fr .7fr .7fr .55fr .55fr auto;gap:4px;align-items:center;padding:6px;border:1px solid #e4ddd0;border-radius:8px;background:#faf9f5;font-size:11px">'
+          + '<input type="hidden" name="id" value="' + esc(p.id) + '">'
+          + '<input name="name" value="' + esc(p.name) + '" placeholder="Plan Name" required title="Plan Name">'
+          + '<input name="badge" value="' + esc(p.badge) + '" placeholder="Badge" title="Badge">'
+          + '<input name="monthly" type="number" value="' + p.monthly + '" placeholder="Mo ₹" title="Monthly ₹">'
+          + '<input name="quarterly" type="number" value="' + p.quarterly + '" placeholder="Qtr ₹" title="Quarterly ₹">'
+          + '<input name="yearly" type="number" value="' + p.yearly + '" placeholder="Yr ₹" title="Yearly ₹">'
+          + '<input name="lifetime" type="number" value="' + p.lifetime + '" placeholder="Life ₹" title="Lifetime ₹">'
+          + '<input name="seats" type="number" value="' + p.seats + '" placeholder="Seats" title="Screens">'
+          + '<input name="branches" type="number" value="' + p.branches + '" placeholder="Br" title="Branches">'
+          + '<div style="display:flex;gap:3px"><button class="primary" style="padding:4px 8px;font-size:10.5px">Save</button><button type="button" onclick="glSaDeletePlan(\'' + esc(p.id) + '\')" style="padding:4px 7px;font-size:10.5px;color:#b91c1c;border:1px solid #fca5a5;background:#fff;border-radius:6px;cursor:pointer">✕</button></div>'
+          + '<input name="features" value="' + esc(p.features) + '" placeholder="Features comma-separated" style="grid-column:1/-1;font-size:10.5px">'
+          + '</form>').join('')
+      + '</div>'
+      + '<form onsubmit="glSaSavePlanRow(event)" style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">'
+      + '<input name="name" required placeholder="＋ New Plan Name" style="width:150px">'
+      + '<input name="monthly" type="number" placeholder="Monthly ₹" style="width:90px">'
+      + '<input name="yearly" type="number" placeholder="Annual ₹" style="width:90px">'
+      + '<input name="seats" type="number" value="3" placeholder="Seats" style="width:65px">'
+      + '<input name="features" placeholder="Features..." style="flex:1;min-width:160px">'
+      + '<button class="primary" style="padding:5px 11px;font-size:11px">＋ Add Plan</button></form></div>';
+
+    const addonsEditorHtml = '<div style="border-top:1px solid #e2ddd2;padding-top:9px;display:grid;gap:7px"><b style="font-size:12.5px;color:#0f4c32">🧩 Modular Add-Ons Catalog (' + data.addons.length + ')</b>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
+      + data.addons.map(a => '<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;border:1px solid #cbd5ce;background:#f4fbf6;font-size:11px"><b>' + esc(a.name) + '</b> · ₹' + a.price + ' ' + esc(a.unit) + '<button type="button" onclick="glSaDeleteAddon(\'' + esc(a.id) + '\')" style="border:none;background:none;color:#b91c1c;cursor:pointer;font-weight:800">✕</button></span>').join('')
+      + '</div>'
+      + '<form onsubmit="glSaAddAddon(event)" style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">'
+      + '<input name="name" required placeholder="Add-On Name (e.g. RFID Module)" style="width:190px">'
+      + '<select name="type" style="width:110px"><option value="recurring">Monthly</option><option value="one-time">One-Time</option></select>'
+      + '<input name="price" type="number" required placeholder="Price ₹" style="width:90px">'
+      + '<button class="primary" style="padding:5px 11px;font-size:11px">＋ Add Add-On</button></form></div>';
+
+    const multiOffersBar = '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:7px 9px;background:#f8faf9;border:1px solid #d7e6dc;border-radius:9px">'
+      + '<b style="font-size:11.5px;color:#0f4c32">📋 Campaigns (' + data.offers.length + '):</b>'
+      + data.offers.map((o, i) => '<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;border:1.5px solid ' + (i === editIdx ? '#0f4c32;background:#0f4c32;color:#fff' : '#cbd5ce;background:#fff;color:#334155') + ';font-size:11px">'
+          + '<input type="checkbox" ' + (o.active ? 'checked' : '') + ' onchange="glSaToggleOfferActive(' + i + ',this.checked)" title="Toggle Live ON/OFF">'
+          + '<button type="button" onclick="glSaSelectOfferIdx(' + i + ')" style="border:none;background:none;color:inherit;font-weight:750;cursor:pointer;padding:0">' + esc(o.title || ('Offer #' + (i + 1))) + '</button>'
+          + (data.offers.length > 1 ? ('<button type="button" onclick="glSaDeleteOfferIdx(' + i + ')" style="border:none;background:none;color:' + (i === editIdx ? '#fecaca' : '#b91c1c') + ';cursor:pointer;font-weight:800;padding:0 2px">✕</button>') : '')
+          + '</span>').join('')
+      + '<button type="button" onclick="glSaNewOfferPro()" style="padding:3px 10px;border-radius:999px;border:1px dashed #0f4c32;background:#ecfdf5;color:#0f4c32;font-size:11px;font-weight:750;cursor:pointer">＋ New Offer</button></div>';
+
+    const shopPickerHtml = '<div id="glSaOfferShopPicker" style="grid-column:1/-1;display:' + (off.audience === 'selected' ? 'grid' : 'none') + ';gap:5px;padding:8px 10px;border:1px solid #d4af37;background:#fffdf6;border-radius:8px">'
+      + '<b style="font-size:11.5px;color:#92400e">🎯 Pick Specific Shops for This Offer (' + shopsList.length + ' shops)</b>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap;max-height:110px;overflow:auto">'
+      + (shopsList.length
+          ? shopsList.map(s => '<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;background:#fff;padding:3px 8px;border-radius:6px;border:1px solid #e2ddd2;cursor:pointer"><input type="checkbox" name="selectedShopIds" value="' + esc(s.id) + '" ' + (selShopSet.has(String(s.id)) ? 'checked' : '') + '>' + esc(s.shop_name || s.email) + '</label>').join('')
+          : '<small style="color:#64748b">Open Shops &amp; Access once to load shop list.</small>')
+      + '</div></div>';
 
     return '<div id="glSaSubsOffersProWrap" style="display:grid;gap:12px;margin-top:12px">'
       // 1. Subscription Plans, Grace, UPI & GST Settings
@@ -428,19 +575,21 @@
       + '<button class="primary" style="padding:6px 12px">＋ Add Coupon</button></form>'
       + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
       + data.coupons.map(c => '<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;border:1px solid #d4af37;background:#fffdf2;font-size:11.5px"><b>' + esc(c.code) + '</b> (' + (c.type === 'percent' ? (c.value + '% OFF') : ('₹' + c.value + ' OFF')) + ')' + (c.expiresAt ? (' · Exp ' + esc(c.expiresAt)) : '') + '<button type="button" onclick="glSaDeleteCouponPro(\'' + esc(c.code) + '\')" style="border:none;background:none;color:#b91c1c;cursor:pointer;font-weight:800">✕</button></span>').join('')
-      + '</div></div></section>'
+      + '</div></div>' + plansEditorHtml + addonsEditorHtml + '</section>'
 
       // 2. Offer Announcement Pro Engine
       + '<section class="panel" style="padding:14px;display:grid;gap:10px">'
-      + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0;color:#0f4c32">📢 Offer Announcement Pro (Targeted Multi-Format Engine)</h2>'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0;color:#0f4c32">📢 Offer Announcement Pro (Multi-Offer Targeted Engine)</h2>'
       + '<span style="font-size:11.5px;background:#ecfdf5;color:#0f4c32;padding:4px 10px;border-radius:999px;font-weight:750">📊 Views: ' + (off.views || 0) + ' · Clicks: ' + (off.clicks || 0) + ' (' + ctr + '% CTR) · Dismissed: ' + (off.dismissals || 0) + '</span></div>'
+      + multiOffersBar
       + '<form onsubmit="glSaSaveOfferPro(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px">'
       + '<label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#0f4c32;grid-column:1/-1"><input type="checkbox" name="active" ' + (off.active ? 'checked' : '') + '> Publish Offer Announcement Live</label>'
       + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700;grid-column:span 2">Headline<input name="title" required value="' + esc(off.title) + '"></label>'
       + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Display Format<select name="format">' + [['slide', 'Bottom-Right Slide-In'], ['banner', 'Top Sticky Banner'], ['modal', 'Center Modal Popup']].map(([k, l]) => '<option value="' + k + '" ' + (off.format === k ? 'selected' : '') + '>' + l + '</option>').join('') + '</select></label>'
       + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Festival / Theme<select name="theme">' + [['emerald', 'Emerald & Gold'], ['diwali', 'Diwali Gold'], ['pongal', 'Pongal Harvest'], ['urgent', 'Urgent Red Alert']].map(([k, l]) => '<option value="' + k + '" ' + (off.theme === k ? 'selected' : '') + '>' + l + '</option>').join('') + '</select></label>'
       + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700;grid-column:1/-1">Offer Message / Subtitle<input name="subtitle" value="' + esc(off.subtitle) + '"></label>'
-      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Target Audience<select name="audience">' + [['all', 'All Shops'], ['trial', 'Trial Shops Only'], ['expiring7', 'Expiring in 7 Days'], ['estonly', 'Estimation-Only Shops'], ['paid', 'Paid Active Shops']].map(([k, l]) => '<option value="' + k + '" ' + (off.audience === k ? 'selected' : '') + '>' + l + '</option>').join('') + '</select></label>'
+      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Target Audience<select name="audience" onchange="document.getElementById(\'glSaOfferShopPicker\').style.display=this.value===\'selected\'?\'grid\':\'none\'">' + [['all', 'All Shops'], ['selected', '🎯 Specific Selected Shops'], ['trial', 'Trial Shops Only'], ['expiring7', 'Expiring in 7 Days'], ['estonly', 'Estimation-Only Shops'], ['paid', 'Paid Active Shops']].map(([k, l]) => '<option value="' + k + '" ' + (off.audience === k ? 'selected' : '') + '>' + l + '</option>').join('') + '</select></label>'
+      + shopPickerHtml
       + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Priority<select name="priority">' + [['critical', 'Critical Alert'], ['renewal', 'Renewal Reminder'], ['normal', 'Festival / Promo']].map(([k, l]) => '<option value="' + k + '" ' + (off.priority === k ? 'selected' : '') + '>' + l + '</option>').join('') + '</select></label>'
       + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Promo Code Pill<input name="couponCode" value="' + esc(off.couponCode) + '" placeholder="AKSHAYA20" style="text-transform:uppercase"></label>'
       + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">CTA Button &amp; Action<div style="display:flex;gap:4px"><input name="ctaLabel" value="' + esc(off.ctaLabel) + '" style="width:52%"><select name="ctaAction" style="width:48%">' + [['upgrade', 'Upgrade Modal'], ['whatsapp', 'WhatsApp'], ['link', 'Custom URL']].map(([k, l]) => '<option value="' + k + '" ' + (off.ctaAction === k ? 'selected' : '') + '>' + l + '</option>').join('') + '</select></div></label>'
