@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.58';
-  const CURRENT_BUILD = 'goldleaf-shell-v2769';
+  const CURRENT_VERSION = '2.39.59';
+  const CURRENT_BUILD = 'goldleaf-shell-v2770';
   const CURRENT_DATE = '12 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v12.apk';
 
@@ -1637,6 +1637,10 @@
   };
 
   window.glShowUpdatePrompt = function (reason = 'loaded') {
+    if (reason !== 'manual') {
+      const justAt = Number(sessionStorage.getItem('gl_just_updated_at') || 0);
+      if (justAt && (Date.now() - justAt) < 20000) return;
+    }
     if (!window.glIsShopUpdatesEnabled()) {
       if (typeof window.say === 'function') window.say('Software updates are paused for this shop by Super Admin.');
       return;
@@ -1734,6 +1738,7 @@
       ]);
     } catch (_) {}
 
+    try { sessionStorage.setItem('gl_just_updated_at', String(Date.now())); } catch (_) {}
     const url = new URL(window.location.href);
     url.searchParams.set('gl_fresh', '1');
     url.searchParams.set('_upd', String(Date.now()));
@@ -1741,23 +1746,25 @@
   };
 
   window.glForceHardRefresh = async function () {
-    try { localStorage.removeItem('gl_deferred_update_version'); } catch (_) {}
-    showApplyingOverlay('Refreshing Goldleaf ERP…', 'Clearing cached files and loading the latest build.');
+    try {
+      localStorage.removeItem('gl_deferred_update_version');
+      sessionStorage.setItem('gl_just_updated_at', String(Date.now()));
+    } catch (_) {}
+    showApplyingOverlay('Refreshing Goldleaf ERP…', 'Loading latest build…');
     try {
       await Promise.race([
         (async () => {
+          if ('serviceWorker' in navigator) {
+            const reg = await navigator.serviceWorker.getRegistration('./').catch(() => null);
+            if (reg?.waiting) { try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {} }
+            if (reg?.active) { try { reg.active.postMessage({ type: 'CLEAR_CACHES' }); } catch (_) {} }
+          }
           if ('caches' in window) {
             const keys = await caches.keys().catch(() => []);
             await Promise.all(keys.map(k => caches.delete(k).catch(() => {})));
           }
-          if ('serviceWorker' in navigator) {
-            const reg = await navigator.serviceWorker.getRegistration('./').catch(() => null);
-            if (reg?.active) { try { reg.active.postMessage({ type: 'CLEAR_CACHES' }); } catch (_) {} }
-            if (reg?.waiting) { try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {} }
-            await reg?.update().catch(() => {});
-          }
         })(),
-        new Promise(r => setTimeout(r, 1800))
+        new Promise(r => setTimeout(r, 350))
       ]);
     } catch (_) {}
     try { sessionStorage.setItem('gl_update_success_banner', updateState.remoteRelease?.version || CURRENT_VERSION); } catch (_) {}
@@ -1790,6 +1797,10 @@
   }
 
   window.glCheckForUpdate = async function (manual = false) {
+    if (!manual) {
+      const justAt = Number(sessionStorage.getItem('gl_just_updated_at') || 0);
+      if (justAt && (Date.now() - justAt) < 20000) return;
+    }
     if (!window.glIsShopUpdatesEnabled()) {
       window.glUpdateAvailable = false;
       window.glPendingWorker = null;
