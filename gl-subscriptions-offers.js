@@ -629,18 +629,57 @@
       + '</section>';
   };
 
-  function injectSaProPanelIfSuperAdmin() {
+  const SA_PRO_PAGE = 'Offers & Plans Pro';
+
+  function getCurPage() { return (typeof page !== 'undefined') ? page : window.page; }
+  function setCurPage(p) { try { if (typeof page !== 'undefined') page = p; } catch (_) {} window.page = p; }
+
+  function ensureSaProNavButton() {
+    try {
+      const ctx = getCtx();
+      const nav = document.getElementById('nav');
+      const existing = document.getElementById('glNavSaOffersPlansBtn');
+      if (!ctx?.is_super_admin) {
+        if (existing) existing.remove();
+        return;
+      }
+      if (!nav) return;
+      if (existing) {
+        existing.hidden = false;
+        existing.style.removeProperty('display');
+        existing.classList.toggle('active', getCurPage() === SA_PRO_PAGE);
+        return;
+      }
+      const btn = document.createElement('button');
+      btn.id = 'glNavSaOffersPlansBtn';
+      btn.type = 'button';
+      btn.dataset.saNav = '1';
+      btn.dataset.glEntOk = '1';
+      btn.className = (getCurPage() === SA_PRO_PAGE ? 'active' : '');
+      btn.setAttribute('aria-label', SA_PRO_PAGE);
+      btn.title = 'Subscription Plans & Offer Announcements Pro';
+      btn.innerHTML = '<span class="nav-icon" style="font-size:15px;line-height:1">📢</span><span class="erp-nav-label">Offers &amp; Plans Pro</span>';
+      btn.onclick = (e) => {
+        try { e && e.stopPropagation && e.stopPropagation(); document.body.classList.remove('erp-mobile-nav-open'); } catch (_) {}
+        setCurPage(SA_PRO_PAGE);
+        if (typeof render === 'function') render();
+      };
+      const more = nav.querySelector(':scope>.more-button');
+      if (more) nav.insertBefore(btn, more); else nav.appendChild(btn);
+    } catch (_) {}
+  }
+
+  function renderSaProPageIfActive() {
     try {
       const ctx = getCtx();
       if (!ctx?.is_super_admin) return;
+      ensureSaProNavButton();
+      if (getCurPage() !== SA_PRO_PAGE) return;
       const appEl = document.getElementById('app');
-      if (!appEl || document.getElementById('glSaSubsOffersProWrap')) return;
-      // Inject inside Super Admin Plans / Offers / Overview pages
-      if (appEl.querySelector('.goldleaf-admin-head, .gl-sa-h2, .platform-shop')) {
-        const div = document.createElement('div');
-        div.innerHTML = window.glRenderSaSubsOffersProPanel();
-        appEl.appendChild(div.firstElementChild);
-      }
+      if (appEl) appEl.innerHTML = window.glRenderSaSubsOffersProPanel();
+      document.querySelectorAll('#nav button.active').forEach(b => b.classList.remove('active'));
+      const b = document.getElementById('glNavSaOffersPlansBtn');
+      if (b) b.classList.add('active');
     } catch (_) {}
   }
 
@@ -650,13 +689,14 @@
     const orig = window.render;
     window.render = function () {
       const out = orig.apply(this, arguments);
-      setTimeout(injectSaProPanelIfSuperAdmin, 60);
+      setTimeout(renderSaProPageIfActive, 30);
       return out;
     };
   };
 
   hookRender();
-  window.addEventListener('DOMContentLoaded', () => { hookRender(); setTimeout(injectSaProPanelIfSuperAdmin, 600); setTimeout(showActiveOfferIfDue, 4000); });
-  setTimeout(() => { hookRender(); injectSaProPanelIfSuperAdmin(); showActiveOfferIfDue(); }, 3500);
+  window.addEventListener('DOMContentLoaded', () => { hookRender(); setTimeout(renderSaProPageIfActive, 400); setTimeout(showActiveOfferIfDue, 4000); });
+  setTimeout(() => { hookRender(); renderSaProPageIfActive(); showActiveOfferIfDue(); }, 1200);
+  setInterval(ensureSaProNavButton, 2500);
   setInterval(showActiveOfferIfDue, 60000);
 })();
