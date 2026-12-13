@@ -631,11 +631,19 @@
       + '</section></div></div></div>';
   };
 
+  window.glCanAccessWaMarketing = function () {
+    return window.goldleafContext?.shop_modules?.whatsapp_marketing === true;
+  };
+
   function ensureWaNavButton() {
     try {
-      if (window.goldleafContext?.is_super_admin) return;
       const nav = document.getElementById('nav');
-      if (!nav || document.getElementById('glNavWaMarketingBtn')) return;
+      const existing = document.getElementById('glNavWaMarketingBtn');
+      if (window.goldleafContext?.is_super_admin || !window.glCanAccessWaMarketing()) {
+        if (existing) existing.remove();
+        return;
+      }
+      if (!nav || existing) return;
       const btn = document.createElement('button');
       btn.id = 'glNavWaMarketingBtn'; btn.type = 'button';
       btn.className = 'erp-nav-item' + (window.page === PAGE_NAME ? ' active' : '');
@@ -661,7 +669,7 @@
   function injectRateBookShortcut() {
     try {
       if (window.page !== 'Rate Book') return;
-      if (typeof window.glCanAccessWhatsApp === 'function' && !window.glCanAccessWhatsApp()) return;
+      if (!window.glCanAccessWaMarketing()) return;
       const appEl = document.getElementById('app');
       if (!appEl || document.getElementById('glRateBookWaBtn')) return;
       const head = appEl.querySelector('.panel h2, h1, h2'); if (!head) return;
@@ -685,7 +693,11 @@
       injectRateBookShortcut();
       if (window.page === PAGE_NAME) {
         const appEl = document.getElementById('app');
-        if (appEl) appEl.innerHTML = window.glRenderWhatsAppMarketingView();
+        if (appEl) {
+          appEl.innerHTML = window.glCanAccessWaMarketing()
+            ? window.glRenderWhatsAppMarketingView()
+            : '<section class="panel" style="padding:24px;text-align:center"><h2 style="color:#0f4c32">🔒 WhatsApp Marketing Pro Locked</h2><p class="muted">This module is not enabled for your shop. Contact Super Admin to turn ON <b>WhatsApp Marketing Pro</b>.</p></section>';
+        }
         const btn = document.getElementById('glNavWaMarketingBtn');
         if (btn) { document.querySelectorAll('#nav button.active').forEach(b => b.classList.remove('active')); btn.classList.add('active'); }
       }
