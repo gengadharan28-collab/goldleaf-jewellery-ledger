@@ -376,15 +376,33 @@
     waState.timerId = setTimeout(runNextInQueue, waitMs);
   }
 
+  let waCountdownId = null;
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && waState.running && !waState.paused && waState.waitingReturn) {
       waState.waitingReturn = false;
-      setTimeout(() => { if (waState.running && !waState.paused) runNextInQueue(); }, 450);
+      const delaySec = Math.max(3, Number(waState.delaySec) || 10);
+      let rem = delaySec;
+      const lbl = document.getElementById('glWaProgLabel');
+      const done = waState.queue.filter(q => q.status === 'sent' || q.status === 'delivered').length;
+      if (lbl) lbl.textContent = '⏳ Waiting ' + rem + 's before next message · ' + done + ' / ' + waState.queue.length + ' sent';
+      clearInterval(waCountdownId);
+      waCountdownId = setInterval(() => {
+        if (!waState.running || waState.paused) { clearInterval(waCountdownId); return; }
+        rem--;
+        if (rem > 0) {
+          const l = document.getElementById('glWaProgLabel');
+          if (l) l.textContent = '⏳ Waiting ' + rem + 's before next message · ' + done + ' / ' + waState.queue.length + ' sent';
+        } else {
+          clearInterval(waCountdownId);
+          runNextInQueue();
+        }
+      }, 1000);
     }
   });
 
   window.glWaMktSendNextNow = function () {
     if (!waState.running) return;
+    clearInterval(waCountdownId);
     waState.waitingReturn = false;
     waState.paused = false;
     clearTimeout(waState.timerId);
@@ -645,7 +663,7 @@
       + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#475569">Via:<select id="glWaMktSendMode" style="padding:3px 6px;border-radius:6px;border:1px solid #cbd5ce;font-size:11px"><option value="app" ' + (waState.sendMode === 'app' ? 'selected' : '') + '>📱 Direct WhatsApp App (1-Click)</option><option value="bridge" ' + (waState.sendMode === 'bridge' ? 'selected' : '') + '>🖥️ Free Local / Server Bridge (0-Click)</option><option value="ext" ' + (waState.sendMode === 'ext' ? 'selected' : '') + '>⚡ Chrome Auto-Send Ext</option><option value="api" ' + (waState.sendMode === 'api' ? 'selected' : '') + '>🤖 Meta Cloud API</option></select></label>'
       + '<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#475569">Delay:<select id="glWaMktDelay" style="padding:3px 6px;border-radius:6px;border:1px solid #cbd5ce;font-size:11px">' + [5, 10, 15, 30].map(s => '<option value="' + s + '" ' + (waState.delaySec === s ? 'selected' : '') + '>' + s + ' sec</option>').join('') + '</select></label></div></div>'
       + '<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="primary" onclick="glWaMktStartAutoSend()" style="padding:7px 14px;border-radius:8px;font-size:12px;font-weight:750">▶ Start Auto Send (' + targets.length + ')</button><button type="button" id="glWaNextBtn" onclick="glWaMktSendNextNow()" style="display:none;padding:7px 13px;border-radius:8px;background:#15803d;color:#fff;border:none;font-size:12px;font-weight:750;cursor:pointer">📲 Send Next Now</button><button type="button" onclick="glWaMktPauseResume()" style="padding:7px 11px;border-radius:8px;font-size:11.5px">⏸ Pause / Resume</button><button type="button" onclick="glWaMktStop()" style="padding:7px 11px;border-radius:8px;font-size:11.5px;color:#b91c1c;border-color:#fca5a5">⏹ Stop</button></div>'
-      + (window.GoldleafWaAutoSend ? '<button type="button" onclick="window.GoldleafWaAutoSend.openSettings()" style="padding:6px 11px;border-radius:8px;border:1px solid #0f4c32;background:#ecfdf5;color:#0f4c32;font-size:11.5px;font-weight:750;cursor:pointer">⚙️ Enable Android 1-Click Auto-Send</button>' : '')
+      + (window.GoldleafWaAutoSend ? '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button type="button" onclick="window.GoldleafWaAutoSend.openSettings()" style="padding:6px 11px;border-radius:8px;border:1px solid #0f4c32;background:#ecfdf5;color:#0f4c32;font-size:11.5px;font-weight:750;cursor:pointer">⚙️ Enable Android 1-Click Auto-Send</button><small style="color:#64748b;font-size:10.5px">Accessibility → Downloaded/Installed apps → <b>Goldleaf WhatsApp Auto-Send</b> → ON</small></div>' : '')
       + '<div style="height:7px;background:#e2e8f0;border-radius:999px;overflow:hidden"><div id="glWaProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,#0f4c32,#22c55e);transition:width .25s"></div></div>'
       + '<div id="glWaProgLabel" style="font-size:11px;font-weight:700;color:#0f4c32">Ready to send</div>'
       + '<div id="glWaQueueList" style="max-height:100px;overflow:auto;border:1px solid #e2ddd2;border-radius:7px;background:#fff"></div>'
