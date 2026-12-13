@@ -10,8 +10,8 @@ android {
         applicationId "com.goldleaf.erp"
         minSdk 24
         targetSdk 35
-        versionCode 13
-        versionName "2.39.57"
+        versionCode 14
+        versionName "2.39.61"
     }
 
     buildTypes {

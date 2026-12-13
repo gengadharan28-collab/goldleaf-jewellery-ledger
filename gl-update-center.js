@@ -1,15 +1,16 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.60';
-  const CURRENT_BUILD = 'goldleaf-shell-v2771';
+  const CURRENT_VERSION = '2.39.61';
+  const CURRENT_BUILD = 'goldleaf-shell-v2772';
   const CURRENT_DATE = '13 Dec 2026';
-  const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v13.apk';
+  const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v14.apk';
 
   function getInstalledApkCode() {
     try {
       const ua = navigator.userAgent || '';
       const m = ua.match(/GoldleafAPK\/(\d+)/i);
       const raw = Number(window.GoldleafSecurity?.getAppVersionCode?.() || (m ? parseInt(m[1], 10) : 0) || ((/; wv\)/i.test(ua) && /Android/i.test(ua)) ? 1 : 0));
+      if (window.GoldleafContacts) return Math.max(14, raw);
       if (window.GoldleafWaAutoSend) return Math.max(13, raw);
       return raw;
     } catch (_) {}

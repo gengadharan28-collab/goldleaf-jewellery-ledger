@@ -230,6 +230,12 @@ public class MainActivity extends AppCompatActivity {
                 GoldleafWaAutoSendService.armForNextSend();
             }
         }, "GoldleafWaAutoSend");
+        webView.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface
+            public void fetchAllContacts() {
+                runOnUiThread(() -> requestAndReadPhoneContacts());
+            }
+        }, "GoldleafContacts");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -708,6 +714,14 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 9412) {
+            if (grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                readPhoneContactsAsync();
+            } else if (webView != null) {
+                webView.post(() -> webView.evaluateJavascript("window.glOnAndroidContactsError && window.glOnAndroidContactsError('Contacts permission denied.');", null));
+            }
+            return;
+        }
         if (requestCode == REQ_MIC_DIRECT) {
             boolean granted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
             boolean needsSettings = !granted && !ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.RECORD_AUDIO);
@@ -1443,6 +1457,67 @@ public class MainActivity extends AppCompatActivity {
         final String escMsg = (message == null ? "" : message).replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ").replace("\r", " ");
         final String js = "window.__glNativeBioCallback && window.__glNativeBioCallback('" + escId + "', " + (ok ? "true" : "false") + ", '" + escMsg + "');";
         webView.post(() -> webView.evaluateJavascript(js, null));
+    }
+
+    private void requestAndReadPhoneContacts() {
+        if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.READ_CONTACTS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            androidx.core.app.ActivityCompat.requestPermissions(this, new String[]{ android.Manifest.permission.READ_CONTACTS }, 9412);
+            return;
+        }
+        readPhoneContactsAsync();
+    }
+
+    private void readPhoneContactsAsync() {
+        new Thread(() -> {
+            try {
+                java.util.LinkedHashMap<String, java.util.List<String>> byName = new java.util.LinkedHashMap<>();
+                android.database.Cursor c = getContentResolver().query(
+                    android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                    new String[]{
+                        android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                        android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER
+                    },
+                    null, null,
+                    android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC"
+                );
+                if (c != null) {
+                    int iName = c.getColumnIndex(android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME);
+                    int iNum = c.getColumnIndex(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER);
+                    while (c.moveToNext()) {
+                        String name = iName >= 0 ? c.getString(iName) : "";
+                        String rawNum = iNum >= 0 ? c.getString(iNum) : "";
+                        if (name == null) name = "";
+                        name = name.trim();
+                        if (name.isEmpty() || rawNum == null) continue;
+                        String digits = rawNum.replaceAll("\\D+", "");
+                        if (digits.length() > 10) digits = digits.substring(digits.length() - 10);
+                        if (digits.length() != 10) continue;
+                        java.util.List<String> nums = byName.get(name);
+                        if (nums == null) { nums = new java.util.ArrayList<>(); byName.put(name, nums); }
+                        if (!nums.contains(digits)) nums.add(digits);
+                    }
+                    c.close();
+                }
+                org.json.JSONArray arr = new org.json.JSONArray();
+                for (java.util.Map.Entry<String, java.util.List<String>> en : byName.entrySet()) {
+                    org.json.JSONObject obj = new org.json.JSONObject();
+                    obj.put("name", en.getKey());
+                    obj.put("phone", en.getValue().get(0));
+                    obj.put("alternatePhone", en.getValue().size() > 1 ? en.getValue().get(1) : "");
+                    arr.put(obj);
+                }
+                final String b64 = android.util.Base64.encodeToString(arr.toString().getBytes(StandardCharsets.UTF_8), android.util.Base64.NO_WRAP);
+                if (webView != null) {
+                    webView.post(() -> webView.evaluateJavascript("window.glOnAndroidContactsLoaded && window.glOnAndroidContactsLoaded('" + b64 + "');", null));
+                }
+            } catch (Throwable ex) {
+                final String msg = (ex.getMessage() != null ? ex.getMessage() : "Could not read contacts").replace("'", "");
+                if (webView != null) {
+                    webView.post(() -> webView.evaluateJavascript("window.glOnAndroidContactsError && window.glOnAndroidContactsError('" + msg + "');", null));
+                }
+            }
+        }).start();
     }
 
     @Override
