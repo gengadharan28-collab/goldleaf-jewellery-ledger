@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.54';
-  const CURRENT_BUILD = 'goldleaf-shell-v2765';
+  const CURRENT_VERSION = '2.39.55';
+  const CURRENT_BUILD = 'goldleaf-shell-v2766';
   const CURRENT_DATE = '12 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v12.apk';
 
@@ -39,16 +39,17 @@
       const isMobile = /Android|iPhone|iPad/i.test(ua);
       const platform = isAndroidApk ? 'Android App (APK)' : (window.matchMedia?.('(display-mode: standalone)').matches ? (isMobile ? 'Mobile App' : 'Windows Desktop App') : (isMobile ? 'Mobile Browser' : 'Web Browser'));
       const webUpToDate = !remote.version || compareVersions(remote.version, CURRENT_VERSION) <= 0;
-      const localApkCode = Number(window.GoldleafSecurity?.getAppVersionCode?.() || (ua.match(/GoldleafAPK\/(\d+)/i)?.[1]) || 0);
+      const localApkCode = Number(window.GoldleafSecurity?.getAppVersionCode?.() || (ua.match(/GoldleafAPK\/(\d+)/i)?.[1]) || (window.GoldleafWaAutoSend ? 13 : 0));
       const remoteApkCode = Number(remote.apkVersionCode || 13);
+      const apkIsLatest = isAndroidApk && (localApkCode >= remoteApkCode);
       const apkStatusHtml = isAndroidApk
-        ? (localApkCode >= remoteApkCode
-            ? '<span style="color:#15803d;font-weight:800">✅ APK Up to Date (v' + localApkCode + ')</span>'
-            : '<span style="color:#b45309;font-weight:800">📲 APK Update Available (Installed: ' + (localApkCode ? ('v' + localApkCode) : 'Older APK') + ' → Latest: v' + remoteApkCode + ')</span>')
-        : ('<span style="color:#475569">Latest Android APK on Server: <b>v' + remoteApkCode + '</b> (v' + esc(remote.apkVersion || remote.version) + ')</span>');
+        ? (apkIsLatest
+            ? '<span style="display:inline-block;padding:3px 9px;border-radius:999px;background:#dcfce7;color:#166534;font-weight:800">🟢 YOUR ANDROID APK IS LATEST (v' + localApkCode + ' / v' + remoteApkCode + ')</span>'
+            : '<span style="display:inline-block;padding:3px 9px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:800">🟠 OLD ANDROID APK INSTALLED (' + (localApkCode ? ('v' + localApkCode) : 'v12 or older') + ') → Tap 📲 Latest Android APK (v' + remoteApkCode + ') to Update</span>')
+        : ('<span style="display:inline-block;padding:3px 9px;border-radius:999px;background:#f1f5f9;color:#334155;font-weight:700">ℹ️ You are on ' + esc(platform) + ' (Android APK latest is v' + remoteApkCode + ')</span>');
       const webStatusHtml = webUpToDate
-        ? '<span style="color:#15803d;font-weight:800">✅ App ERP Up to Date (v' + esc(CURRENT_VERSION) + ')</span>'
-        : '<span style="color:#b45309;font-weight:800">⚠️ New ERP Update Available: v' + esc(remote.version) + ' (You have v' + esc(CURRENT_VERSION) + ') — Tap Force Refresh App</span>';
+        ? '<span style="display:inline-block;padding:3px 9px;border-radius:999px;background:#dcfce7;color:#166534;font-weight:800">🟢 SOFTWARE IS LATEST (v' + esc(CURRENT_VERSION) + ')</span>'
+        : '<span style="display:inline-block;padding:3px 9px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:800">🟠 UPDATE AVAILABLE: v' + esc(remote.version) + ' (You have v' + esc(CURRENT_VERSION) + ') → Tap ⚡ Force Refresh App</span>';
       if (box) {
         box.innerHTML = '<div style="display:grid;gap:4px;font-size:12px">'
           + '<div><b>Device / Platform:</b> ' + esc(platform) + ' · <b>Checked:</b> ' + new Date().toLocaleTimeString('en-IN') + '</div>'
