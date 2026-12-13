@@ -486,52 +486,95 @@
     r.readAsDataURL(file);
   };
 
+  window.glSaProTab = 'offers';
+  window.glSaSetProTab = function (t) {
+    window.glSaProTab = t;
+    const host = document.getElementById('glSaSubsOffersProWrap');
+    if (host) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = window.glRenderSaSubsOffersProPanel();
+      host.replaceWith(tmp.firstElementChild);
+    }
+  };
+
   window.glRenderSaSubsOffersProPanel = function () {
     const data = loadProData();
     const cfg = data.billingCfg;
+    const tab = window.glSaProTab || 'offers';
     const editIdx = Math.min(Math.max(0, Number(window.glSaEditOfferIdx) || 0), Math.max(0, data.offers.length - 1));
     const off = data.offers[editIdx] || DEFAULT_DATA.offers[0];
     const ctr = off.views > 0 ? ((off.clicks / off.views) * 100).toFixed(1) : '0.0';
     const shopsList = (typeof goldleafAdminShops !== 'undefined' && Array.isArray(goldleafAdminShops)) ? goldleafAdminShops : [];
     const selShopSet = new Set(Array.isArray(off.selectedShopIds) ? off.selectedShopIds : []);
+    const liveOffersCount = data.offers.filter(o => o.active).length;
+    const totViews = data.offers.reduce((s, o) => s + (Number(o.views) || 0), 0);
+    const totClicks = data.offers.reduce((s, o) => s + (Number(o.clicks) || 0), 0);
 
-    const plansEditorHtml = '<div style="border-top:1px solid #e2ddd2;padding-top:9px;display:grid;gap:7px"><b style="font-size:12.5px;color:#0f4c32">📝 Inline Subscription Plans &amp; Prices (' + data.plans.length + ')</b>'
+    const tabBtn = (id, lbl) => '<button type="button" onclick="glSaSetProTab(\'' + id + '\')" style="padding:6px 13px;border-radius:999px;border:1px solid ' + (tab === id ? '#0f4c32;background:linear-gradient(135deg,#0f4c32,#146342);color:#fff;box-shadow:0 2px 6px rgba(15,76,50,.2)' : '#d6cfc0;background:#fff;color:#475569') + ';font-size:11.5px;font-weight:750;cursor:pointer">' + lbl + '</button>';
+
+    const plansEditorHtml = '<div style="display:grid;gap:8px">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><b style="font-size:13px;color:#0f4c32">Subscription Tiers (' + data.plans.length + ')</b>'
+      + '<button type="button" class="primary" onclick="glOpenUpgradePlanModal()" style="padding:5px 12px;font-size:11.5px">👁️ Preview Shop Upgrade Modal</button></div>'
       + '<div style="display:grid;gap:6px">'
-      + data.plans.map(p => '<form onsubmit="glSaSavePlanRow(event)" style="display:grid;grid-template-columns:1.3fr .8fr .7fr .7fr .7fr .7fr .55fr .55fr auto;gap:4px;align-items:center;padding:6px;border:1px solid #e4ddd0;border-radius:8px;background:#faf9f5;font-size:11px">'
+      + data.plans.map(p => '<form onsubmit="glSaSavePlanRow(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:5px;align-items:end;padding:8px;border:1px solid #e4ddd0;border-radius:9px;background:#faf9f5;font-size:10.5px">'
           + '<input type="hidden" name="id" value="' + esc(p.id) + '">'
-          + '<input name="name" value="' + esc(p.name) + '" placeholder="Plan Name" required title="Plan Name">'
-          + '<input name="badge" value="' + esc(p.badge) + '" placeholder="Badge" title="Badge">'
-          + '<input name="monthly" type="number" value="' + p.monthly + '" placeholder="Mo ₹" title="Monthly ₹">'
-          + '<input name="quarterly" type="number" value="' + p.quarterly + '" placeholder="Qtr ₹" title="Quarterly ₹">'
-          + '<input name="yearly" type="number" value="' + p.yearly + '" placeholder="Yr ₹" title="Yearly ₹">'
-          + '<input name="lifetime" type="number" value="' + p.lifetime + '" placeholder="Life ₹" title="Lifetime ₹">'
-          + '<input name="seats" type="number" value="' + p.seats + '" placeholder="Seats" title="Screens">'
-          + '<input name="branches" type="number" value="' + p.branches + '" placeholder="Br" title="Branches">'
-          + '<div style="display:flex;gap:3px"><button class="primary" style="padding:4px 8px;font-size:10.5px">Save</button><button type="button" onclick="glSaDeletePlan(\'' + esc(p.id) + '\')" style="padding:4px 7px;font-size:10.5px;color:#b91c1c;border:1px solid #fca5a5;background:#fff;border-radius:6px;cursor:pointer">✕</button></div>'
-          + '<input name="features" value="' + esc(p.features) + '" placeholder="Features comma-separated" style="grid-column:1/-1;font-size:10.5px">'
+          + '<label style="display:grid;gap:2px;font-weight:700">Plan Name<input name="name" value="' + esc(p.name) + '" required></label>'
+          + '<label style="display:grid;gap:2px;font-weight:700">Badge<input name="badge" value="' + esc(p.badge) + '"></label>'
+          + '<label style="display:grid;gap:2px;font-weight:700">Monthly ₹<input name="monthly" type="number" value="' + p.monthly + '"></label>'
+          + '<label style="display:grid;gap:2px;font-weight:700">Quarterly ₹<input name="quarterly" type="number" value="' + p.quarterly + '"></label>'
+          + '<label style="display:grid;gap:2px;font-weight:700">Annual ₹<input name="yearly" type="number" value="' + p.yearly + '"></label>'
+          + '<label style="display:grid;gap:2px;font-weight:700">Lifetime ₹<input name="lifetime" type="number" value="' + p.lifetime + '"></label>'
+          + '<label style="display:grid;gap:2px;font-weight:700">Screens / Br<div style="display:flex;gap:3px"><input name="seats" type="number" value="' + p.seats + '" style="width:50%"><input name="branches" type="number" value="' + p.branches + '" style="width:50%"></div></label>'
+          + '<label style="display:grid;gap:2px;font-weight:700;grid-column:1/-1">Features<input name="features" value="' + esc(p.features) + '"></label>'
+          + '<div style="grid-column:1/-1;display:flex;gap:5px;justify-content:flex-end"><button class="primary" style="padding:4px 11px;font-size:11px">💾 Save Plan</button><button type="button" onclick="glSaDeletePlan(\'' + esc(p.id) + '\')" style="padding:4px 9px;font-size:11px;color:#b91c1c;border:1px solid #fca5a5;background:#fff;border-radius:7px;cursor:pointer">Delete</button></div>'
           + '</form>').join('')
       + '</div>'
-      + '<form onsubmit="glSaSavePlanRow(event)" style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">'
-      + '<input name="name" required placeholder="＋ New Plan Name" style="width:150px">'
-      + '<input name="monthly" type="number" placeholder="Monthly ₹" style="width:90px">'
-      + '<input name="yearly" type="number" placeholder="Annual ₹" style="width:90px">'
-      + '<input name="seats" type="number" value="3" placeholder="Seats" style="width:65px">'
-      + '<input name="features" placeholder="Features..." style="flex:1;min-width:160px">'
-      + '<button class="primary" style="padding:5px 11px;font-size:11px">＋ Add Plan</button></form></div>';
-
-    const addonsEditorHtml = '<div style="border-top:1px solid #e2ddd2;padding-top:9px;display:grid;gap:7px"><b style="font-size:12.5px;color:#0f4c32">🧩 Modular Add-Ons Catalog (' + data.addons.length + ')</b>'
+      + '<form onsubmit="glSaSavePlanRow(event)" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px;border:1px dashed #0f4c32;border-radius:9px;background:#f4fbf6">'
+      + '<input name="name" required placeholder="＋ New Plan Name" style="width:155px">'
+      + '<input name="monthly" type="number" placeholder="Monthly ₹" style="width:95px">'
+      + '<input name="yearly" type="number" placeholder="Annual ₹" style="width:95px">'
+      + '<input name="seats" type="number" value="3" placeholder="Seats" style="width:70px">'
+      + '<input name="features" placeholder="Included features..." style="flex:1;min-width:170px">'
+      + '<button class="primary" style="padding:6px 12px;font-size:11px">＋ Add Plan</button></form>'
+      + '<div style="border-top:1px solid #e2ddd2;padding-top:9px;display:grid;gap:7px"><b style="font-size:12.5px;color:#0f4c32">🧩 Modular Add-Ons (' + data.addons.length + ')</b>'
       + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
-      + data.addons.map(a => '<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;border:1px solid #cbd5ce;background:#f4fbf6;font-size:11px"><b>' + esc(a.name) + '</b> · ₹' + a.price + ' ' + esc(a.unit) + '<button type="button" onclick="glSaDeleteAddon(\'' + esc(a.id) + '\')" style="border:none;background:none;color:#b91c1c;cursor:pointer;font-weight:800">✕</button></span>').join('')
+      + data.addons.map(a => '<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid #cbd5ce;background:#f4fbf6;font-size:11px"><b>' + esc(a.name) + '</b> · ₹' + a.price + ' ' + esc(a.unit) + '<button type="button" onclick="glSaDeleteAddon(\'' + esc(a.id) + '\')" style="border:none;background:none;color:#b91c1c;cursor:pointer;font-weight:800">✕</button></span>').join('')
       + '</div>'
-      + '<form onsubmit="glSaAddAddon(event)" style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">'
-      + '<input name="name" required placeholder="Add-On Name (e.g. RFID Module)" style="width:190px">'
+      + '<form onsubmit="glSaAddAddon(event)" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
+      + '<input name="name" required placeholder="Add-On Name (e.g. RFID Module)" style="width:200px">'
       + '<select name="type" style="width:110px"><option value="recurring">Monthly</option><option value="one-time">One-Time</option></select>'
-      + '<input name="price" type="number" required placeholder="Price ₹" style="width:90px">'
-      + '<button class="primary" style="padding:5px 11px;font-size:11px">＋ Add Add-On</button></form></div>';
+      + '<input name="price" type="number" required placeholder="Price ₹" style="width:95px">'
+      + '<button class="primary" style="padding:5px 12px;font-size:11px">＋ Add Add-On</button></form></div></div>';
 
-    const multiOffersBar = '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:7px 9px;background:#f8faf9;border:1px solid #d7e6dc;border-radius:9px">'
+    const couponsBillingHtml = '<div style="display:grid;gap:12px">'
+      + '<div style="display:grid;gap:7px"><b style="font-size:13px;color:#0f4c32">🎟️ Promo &amp; Discount Coupons (' + data.coupons.length + ')</b>'
+      + '<form onsubmit="glSaAddCouponPro(event)" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
+      + '<input name="code" required placeholder="CODE (e.g. PONGAL25)" style="width:150px;text-transform:uppercase">'
+      + '<select name="type" style="width:110px"><option value="percent">% Off</option><option value="flat">Flat ₹ Off</option></select>'
+      + '<input name="value" type="number" required placeholder="Value" style="width:90px">'
+      + '<input name="expiresAt" type="date" style="width:145px">'
+      + '<button class="primary" style="padding:6px 13px">＋ Add Coupon</button></form>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
+      + data.coupons.map(c => '<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid #d4af37;background:#fffdf2;font-size:11.5px"><b>' + esc(c.code) + '</b> (' + (c.type === 'percent' ? (c.value + '% OFF') : ('₹' + c.value + ' OFF')) + ')' + (c.expiresAt ? (' · Exp ' + esc(c.expiresAt)) : '') + '<button type="button" onclick="glSaDeleteCouponPro(\'' + esc(c.code) + '\')" style="border:none;background:none;color:#b91c1c;cursor:pointer;font-weight:800">✕</button></span>').join('')
+      + '</div></div>'
+      + '<div style="border-top:1px solid #e2ddd2;padding-top:10px;display:grid;gap:8px"><b style="font-size:13px;color:#0f4c32">⚙️ Grace Period, UPI Auto-Pay &amp; GST Tax Invoice (SAC 997331)</b>'
+      + '<form onsubmit="glSaSavePlansPro(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px">'
+      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Grace Period (Days)<input name="graceDays" type="number" min="0" max="30" value="' + cfg.graceDays + '"></label>'
+      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Reminder Days Before Expiry<input name="reminderDays" value="' + esc(cfg.reminderDays) + '" placeholder="7,3,1"></label>'
+      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Referral Bonus (Free Days)<input name="referralBonusDays" type="number" min="0" value="' + cfg.referralBonusDays + '"></label>'
+      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">UPI ID (Auto Pay)<input name="upiId" value="' + esc(cfg.upiId) + '" placeholder="goldleaf@okicici"></label>'
+      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Payment Link (Razorpay/UPI)<input name="paymentLink" type="url" value="' + esc(cfg.paymentLink) + '" placeholder="https://rzp.io/l/..."></label>'
+      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Support WhatsApp (91...)<input name="supportWhatsapp" value="' + esc(cfg.supportWhatsapp) + '" placeholder="919876543210"></label>'
+      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Company Name<input name="supplierName" value="' + esc(cfg.supplierName) + '"></label>'
+      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Company GSTIN<input name="supplierGstin" value="' + esc(cfg.supplierGstin) + '" placeholder="33AAAAA0000A1Z5"></label>'
+      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">SAC Code / GST %<div style="display:flex;gap:4px"><input name="sacCode" value="' + esc(cfg.sacCode) + '" style="width:55%"><input name="gstRate" type="number" value="' + cfg.gstRate + '" style="width:45%"></div></label>'
+      + '<label style="display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;grid-column:1/-1"><input type="checkbox" name="softReadOnlyLock" ' + (cfg.softReadOnlyLock ? 'checked' : '') + '> Enable Read-Only Soft Lock after Grace Period</label>'
+      + '<div style="grid-column:1/-1"><button class="primary" style="padding:6px 14px">💾 Save Billing &amp; GST Settings</button></div>'
+      + '</form></div></div>';
+
+    const multiOffersBar = '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;background:#f8faf9;border:1px solid #d7e6dc;border-radius:9px">'
       + '<b style="font-size:11.5px;color:#0f4c32">📋 Campaigns (' + data.offers.length + '):</b>'
-      + data.offers.map((o, i) => '<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;border:1.5px solid ' + (i === editIdx ? '#0f4c32;background:#0f4c32;color:#fff' : '#cbd5ce;background:#fff;color:#334155') + ';font-size:11px">'
+      + data.offers.map((o, i) => '<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;border:1.5px solid ' + (i === editIdx ? '#0f4c32;background:#0f4c32;color:#fff' : '#cbd5ce;background:#fff;color:#334155') + ';font-size:11px">'
           + '<input type="checkbox" ' + (o.active ? 'checked' : '') + ' onchange="glSaToggleOfferActive(' + i + ',this.checked)" title="Toggle Live ON/OFF">'
           + '<button type="button" onclick="glSaSelectOfferIdx(' + i + ')" style="border:none;background:none;color:inherit;font-weight:750;cursor:pointer;padding:0">' + esc(o.title || ('Offer #' + (i + 1))) + '</button>'
           + (data.offers.length > 1 ? ('<button type="button" onclick="glSaDeleteOfferIdx(' + i + ')" style="border:none;background:none;color:' + (i === editIdx ? '#fecaca' : '#b91c1c') + ';cursor:pointer;font-weight:800;padding:0 2px">✕</button>') : '')
@@ -539,72 +582,51 @@
       + '<button type="button" onclick="glSaNewOfferPro()" style="padding:3px 10px;border-radius:999px;border:1px dashed #0f4c32;background:#ecfdf5;color:#0f4c32;font-size:11px;font-weight:750;cursor:pointer">＋ New Offer</button></div>';
 
     const shopPickerHtml = '<div id="glSaOfferShopPicker" style="grid-column:1/-1;display:' + (off.audience === 'selected' ? 'grid' : 'none') + ';gap:5px;padding:8px 10px;border:1px solid #d4af37;background:#fffdf6;border-radius:8px">'
-      + '<b style="font-size:11.5px;color:#92400e">🎯 Pick Specific Shops for This Offer (' + shopsList.length + ' shops)</b>'
-      + '<div style="display:flex;gap:8px;flex-wrap:wrap;max-height:110px;overflow:auto">'
+      + '<b style="font-size:11.5px;color:#92400e">🎯 Pick Specific Shops (' + shopsList.length + ' loaded)</b>'
+      + '<div style="display:flex;gap:7px;flex-wrap:wrap;max-height:110px;overflow:auto">'
       + (shopsList.length
           ? shopsList.map(s => '<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;background:#fff;padding:3px 8px;border-radius:6px;border:1px solid #e2ddd2;cursor:pointer"><input type="checkbox" name="selectedShopIds" value="' + esc(s.id) + '" ' + (selShopSet.has(String(s.id)) ? 'checked' : '') + '>' + esc(s.shop_name || s.email) + '</label>').join('')
           : '<small style="color:#64748b">Open Shops &amp; Access once to load shop list.</small>')
       + '</div></div>';
 
-    return '<div id="glSaSubsOffersProWrap" style="display:grid;gap:12px;margin-top:12px">'
-      // 1. Subscription Plans, Grace, UPI & GST Settings
-      + '<section class="panel" style="padding:14px;display:grid;gap:10px">'
-      + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0;color:#0f4c32">💳 Subscription Plans, Grace Period, UPI &amp; GST (SAC 997331)</h2>'
-      + '<button type="button" class="primary" onclick="glOpenUpgradePlanModal()" style="padding:5px 12px;font-size:11.5px">👁️ Preview Shop Upgrade Modal</button></div>'
-      + '<form onsubmit="glSaSavePlansPro(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px">'
-      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Grace Period (Days)<input name="graceDays" type="number" min="0" max="30" value="' + cfg.graceDays + '"></label>'
-      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Reminder Days Before Expiry<input name="reminderDays" value="' + esc(cfg.reminderDays) + '" placeholder="7,3,1"></label>'
-      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Referral Bonus (Free Days)<input name="referralBonusDays" type="number" min="0" value="' + cfg.referralBonusDays + '"></label>'
-      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">UPI ID (Auto QR / Pay)<input name="upiId" value="' + esc(cfg.upiId) + '" placeholder="goldleaf@okicici"></label>'
-      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Payment Link (Razorpay/UPI)<input name="paymentLink" type="url" value="' + esc(cfg.paymentLink) + '" placeholder="https://rzp.io/l/..."></label>'
-      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Support WhatsApp (91...)<input name="supportWhatsapp" value="' + esc(cfg.supportWhatsapp) + '" placeholder="919876543210"></label>'
-      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Your Company Name<input name="supplierName" value="' + esc(cfg.supplierName) + '"></label>'
-      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Your GSTIN (B2B Invoice)<input name="supplierGstin" value="' + esc(cfg.supplierGstin) + '" placeholder="33AAAAA0000A1Z5"></label>'
-      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">SAC Code / GST %<div style="display:flex;gap:4px"><input name="sacCode" value="' + esc(cfg.sacCode) + '" style="width:55%"><input name="gstRate" type="number" value="' + cfg.gstRate + '" style="width:45%"></div></label>'
-      + '<label style="display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;grid-column:1/-1"><input type="checkbox" name="softReadOnlyLock" ' + (cfg.softReadOnlyLock ? 'checked' : '') + '> Enable Read-Only Soft Lock after Grace Period (data stays viewable, new bills paused)</label>'
-      + '<div style="grid-column:1/-1"><button class="primary" style="padding:6px 14px">💾 Save Subscription &amp; GST Settings</button></div>'
-      + '</form>'
-
-      // Promo Coupons Manager
-      + '<div style="border-top:1px solid #e2ddd2;padding-top:9px;display:grid;gap:7px"><b style="font-size:12.5px;color:#0f4c32">🎟️ Promo &amp; Discount Coupons (' + data.coupons.length + ')</b>'
-      + '<form onsubmit="glSaAddCouponPro(event)" style="display:flex;gap:6px;flex-wrap:wrap;align-items:end">'
-      + '<input name="code" required placeholder="CODE (e.g. PONGAL25)" style="width:140px;text-transform:uppercase">'
-      + '<select name="type" style="width:105px"><option value="percent">% Off</option><option value="flat">Flat ₹ Off</option></select>'
-      + '<input name="value" type="number" required placeholder="Value" style="width:85px">'
-      + '<input name="expiresAt" type="date" style="width:140px">'
-      + '<button class="primary" style="padding:6px 12px">＋ Add Coupon</button></form>'
-      + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
-      + data.coupons.map(c => '<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;border:1px solid #d4af37;background:#fffdf2;font-size:11.5px"><b>' + esc(c.code) + '</b> (' + (c.type === 'percent' ? (c.value + '% OFF') : ('₹' + c.value + ' OFF')) + ')' + (c.expiresAt ? (' · Exp ' + esc(c.expiresAt)) : '') + '<button type="button" onclick="glSaDeleteCouponPro(\'' + esc(c.code) + '\')" style="border:none;background:none;color:#b91c1c;cursor:pointer;font-weight:800">✕</button></span>').join('')
-      + '</div></div>' + plansEditorHtml + addonsEditorHtml + '</section>'
-
-      // 2. Offer Announcement Pro Engine
-      + '<section class="panel" style="padding:14px;display:grid;gap:10px">'
-      + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0;color:#0f4c32">📢 Offer Announcement Pro (Multi-Offer Targeted Engine)</h2>'
-      + '<span style="font-size:11.5px;background:#ecfdf5;color:#0f4c32;padding:4px 10px;border-radius:999px;font-weight:750">📊 Views: ' + (off.views || 0) + ' · Clicks: ' + (off.clicks || 0) + ' (' + ctr + '% CTR) · Dismissed: ' + (off.dismissals || 0) + '</span></div>'
-      + multiOffersBar
+    const offersTabHtml = '<div style="display:grid;gap:10px">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">' + multiOffersBar
+      + '<span style="font-size:11px;background:#ecfdf5;color:#0f4c32;padding:4px 10px;border-radius:999px;font-weight:750">📊 Views: ' + (off.views || 0) + ' · Clicks: ' + (off.clicks || 0) + ' (' + ctr + '% CTR) · Dismissed: ' + (off.dismissals || 0) + '</span></div>'
       + '<form onsubmit="glSaSaveOfferPro(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px">'
-      + '<label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#0f4c32;grid-column:1/-1"><input type="checkbox" name="active" ' + (off.active ? 'checked' : '') + '> Publish Offer Announcement Live</label>'
+      + '<label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#0f4c32;grid-column:1/-1"><input type="checkbox" name="active" ' + (off.active ? 'checked' : '') + '> Publish This Offer Live</label>'
       + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700;grid-column:span 2">Headline<input name="title" required value="' + esc(off.title) + '"></label>'
       + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Display Format<select name="format">' + [['slide', 'Bottom-Right Slide-In'], ['banner', 'Top Sticky Banner'], ['modal', 'Center Modal Popup']].map(([k, l]) => '<option value="' + k + '" ' + (off.format === k ? 'selected' : '') + '>' + l + '</option>').join('') + '</select></label>'
-      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Festival / Theme<select name="theme">' + [['emerald', 'Emerald & Gold'], ['diwali', 'Diwali Gold'], ['pongal', 'Pongal Harvest'], ['urgent', 'Urgent Red Alert']].map(([k, l]) => '<option value="' + k + '" ' + (off.theme === k ? 'selected' : '') + '>' + l + '</option>').join('') + '</select></label>'
-      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700;grid-column:1/-1">Offer Message / Subtitle<input name="subtitle" value="' + esc(off.subtitle) + '"></label>'
+      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Theme<select name="theme">' + [['emerald', 'Emerald & Gold'], ['diwali', 'Diwali Gold'], ['pongal', 'Pongal Harvest'], ['urgent', 'Urgent Red Alert']].map(([k, l]) => '<option value="' + k + '" ' + (off.theme === k ? 'selected' : '') + '>' + l + '</option>').join('') + '</select></label>'
+      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700;grid-column:1/-1">Offer Message<input name="subtitle" value="' + esc(off.subtitle) + '"></label>'
       + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Target Audience<select name="audience" onchange="document.getElementById(\'glSaOfferShopPicker\').style.display=this.value===\'selected\'?\'grid\':\'none\'">' + [['all', 'All Shops'], ['selected', '🎯 Specific Selected Shops'], ['trial', 'Trial Shops Only'], ['expiring7', 'Expiring in 7 Days'], ['estonly', 'Estimation-Only Shops'], ['paid', 'Paid Active Shops']].map(([k, l]) => '<option value="' + k + '" ' + (off.audience === k ? 'selected' : '') + '>' + l + '</option>').join('') + '</select></label>'
       + shopPickerHtml
       + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Priority<select name="priority">' + [['critical', 'Critical Alert'], ['renewal', 'Renewal Reminder'], ['normal', 'Festival / Promo']].map(([k, l]) => '<option value="' + k + '" ' + (off.priority === k ? 'selected' : '') + '>' + l + '</option>').join('') + '</select></label>'
-      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Promo Code Pill<input name="couponCode" value="' + esc(off.couponCode) + '" placeholder="AKSHAYA20" style="text-transform:uppercase"></label>'
+      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Coupon Pill<input name="couponCode" value="' + esc(off.couponCode) + '" placeholder="AKSHAYA20" style="text-transform:uppercase"></label>'
       + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">CTA Button &amp; Action<div style="display:flex;gap:4px"><input name="ctaLabel" value="' + esc(off.ctaLabel) + '" style="width:52%"><select name="ctaAction" style="width:48%">' + [['upgrade', 'Upgrade Modal'], ['whatsapp', 'WhatsApp'], ['link', 'Custom URL']].map(([k, l]) => '<option value="' + k + '" ' + (off.ctaAction === k ? 'selected' : '') + '>' + l + '</option>').join('') + '</select></div></label>'
       + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Start Date &amp; Time<input name="startAt" type="datetime-local" value="' + esc(off.startAt) + '"></label>'
       + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Auto-Expire Date &amp; Time<input name="endAt" type="datetime-local" value="' + esc(off.endAt) + '"></label>'
-      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Repeat Interval (Minutes)<input name="intervalMins" type="number" min="5" value="' + (off.intervalMins || 60) + '"></label>'
+      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Repeat Interval (Mins)<input name="intervalMins" type="number" min="5" value="' + (off.intervalMins || 60) + '"></label>'
       + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Max Dismissals (0=Always)<input name="maxDismissals" type="number" min="0" value="' + (off.maxDismissals ?? 3) + '"></label>'
-      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Banner Image (Optional)<input type="file" accept="image/*" onchange="glSaUploadOfferProImg(this)"></label>'
+      + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Banner Image<input type="file" accept="image/*" onchange="glSaUploadOfferProImg(this)"></label>'
       + '<label style="display:grid;gap:2px;font-size:11px;font-weight:700">Custom URL (if Link)<input name="ctaUrl" type="url" value="' + esc(off.ctaUrl) + '" placeholder="https://..."></label>'
       + '<div style="grid-column:1/-1;display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;font-weight:700">'
-      + '<label style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" name="adminOnly" ' + (off.adminOnly ? 'checked' : '') + '> Show Only to Shop Admin (Hide from Counter Staff)</label>'
-      + '<label style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" name="showCountdown" ' + (off.showCountdown ? 'checked' : '') + '> Show Live Countdown Timer</label>'
+      + '<label style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" name="adminOnly" ' + (off.adminOnly ? 'checked' : '') + '> Show Only to Shop Admin</label>'
+      + '<label style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" name="showCountdown" ' + (off.showCountdown ? 'checked' : '') + '> Live Countdown Timer</label>'
       + '</div>'
-      + '<div style="grid-column:1/-1"><button class="primary" style="padding:6px 14px">📢 Save &amp; Publish Offer Pro</button></div>'
-      + '</form></section></div>';
+      + '<div style="grid-column:1/-1"><button class="primary" style="padding:6px 14px">📢 Save &amp; Publish Offer</button></div>'
+      + '</form></div>';
+
+    return '<section id="glSaSubsOffersProWrap" class="panel" style="margin-top:12px;padding:14px;display:grid;gap:12px">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-bottom:8px;border-bottom:1px solid #e4ddd0">'
+      + '<div><h2 style="margin:0;color:#0f4c32;font-size:16px">💎 Subscription Plans &amp; Offer Announcements Pro</h2>'
+      + '<small style="color:#64748b">' + data.plans.length + ' Plans · ' + data.addons.length + ' Add-Ons · ' + data.coupons.length + ' Coupons · ' + liveOffersCount + '/' + data.offers.length + ' Live Offers · ' + totViews + ' Views / ' + totClicks + ' Clicks</small></div>'
+      + '<div style="display:flex;gap:5px;flex-wrap:wrap">'
+      + tabBtn('offers', '📢 Offer Announcements')
+      + tabBtn('plans', '💳 Plans & Add-Ons')
+      + tabBtn('billing', '🎟️ Coupons, Grace & GST')
+      + '</div></div>'
+      + (tab === 'plans' ? plansEditorHtml : (tab === 'billing' ? couponsBillingHtml : offersTabHtml))
+      + '</section>';
   };
 
   function injectSaProPanelIfSuperAdmin() {
