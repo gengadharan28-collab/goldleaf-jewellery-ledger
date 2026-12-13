@@ -1,4 +1,4 @@
-const CACHE = 'goldleaf-shell-v2736';
+const CACHE = 'goldleaf-shell-v2737';
 const CORE_SHELL = [
   './',
   './index.html',
@@ -17,12 +17,12 @@ const CORE_SHELL = [
   './gl-autocomplete.js?v=2.38.40',
   './app-v2.js?v=2.39.12&wa=3',
   './admin-panel.js?v=2.39.24&nav=31&fastboot=1',
-  './pdf-templates-v21281.js?v=2.39.25&southindia=1&presetdd=1&fastpdf=3&btui=1&tagsz=4',
-  './direct-print-helper.js?v=2.39.25&lan=3&crisp=39&native560=3&tagsz=2',
+  './pdf-templates-v21281.js?v=2734',
+  './direct-print-helper.js?v=2734',
   './erp-ui.js?v=2.39.24&fr=22&clean=11&tamil=7&flyout=2&fast=1',
-  './retail-sales.js?v=2.39.17&otpedit=1&wa=3',
+  './retail-sales.js?v=2736',
   './retail-purchases.js?v=2.38.84&rcmhistory=1&payment=38',
-  './retail-estimate-chit.js?v=2.39.23&flyout=1',
+  './retail-estimate-chit.js?v=2735',
   './retail-crm-orders.js?v=2.39.25&mobile=1&custcsv=1',
   './retail-groups-accounts.js?v=2.39.24&flyout=1&wabridge=1',
   './retail-product-workflow.js?v=2.39.00',
@@ -33,7 +33,7 @@ const CORE_SHELL = [
   './retail-jewel-loan.js?v=2.38.12&loanfix=5',
   './gl-datatable-drill.js?v=2.39.09',
   './gl-ui-theme-studio.js?v=2.38.97',
-  './gl-update-center.js?v=2.39.25&fr=2',
+  './gl-update-center.js?v=2737',
   './gl-voice-call.js?v=2.39.19&calltarget=1',
   './qr-scanner.js?v=2.38.60&turbo=3',
   './vue.global.prod.js?v=3.5.13',
