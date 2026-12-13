@@ -1,7 +1,8 @@
 /* ============================================================================
-   GOLDLEAF ERP — WHATSAPP MARKETING PRO SUITE (v2.39.32 / v2743)
-   Auto Sender · Set-Time Scheduler · Smart Segments · Rate Card Banner ·
-   Birthday/Anniversary · Bulk CSV/Paste Numbers · DND Opt-Out · Rate Book Hook
+   GOLDLEAF ERP — WHATSAPP MARKETING ENTERPRISE SUITE (v2.39.33 / v2744)
+   Strict Per-Shop & Per-Customer Isolated DB · Auto Sender · Meta Cloud API ·
+   Set-Time Scheduler · Smart Segments · Rate Card Banner · Birthday/Anniv ·
+   Google Review Link · Coupon Generator · CSV Walk-ins · DND Opt-Out
    ============================================================================ */
 (function () {
   if (window.__glWaMarketingLoaded) return;
@@ -22,6 +23,7 @@
     scheduleMode: 'once',
     scheduleAt: '',
     dailyTime: '10:00',
+    activeCoupon: '',
     running: false,
     paused: false,
     queue: [],
@@ -33,39 +35,106 @@
     return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   }
 
+  function getShopId() {
+    return String(window.goldleafContext?.shop_id || (typeof db !== 'undefined' && db.profile?.id) || 'local').trim();
+  }
+
+  function getShopCfg() {
+    const sid = getShopId();
+    const def = { reviewUrl: '', autoThankYou: false, metaPhoneId: '', metaToken: '' };
+    try {
+      const local = JSON.parse(localStorage.getItem('gl_wa_cfg_' + sid) || 'null');
+      if (local && typeof local === 'object') Object.assign(def, local);
+    } catch (_) {}
+    if (typeof db !== 'undefined' && Array.isArray(db.retailDocuments)) {
+      const doc = db.retailDocuments.find(d => d && d.kind === 'wa-shop-cfg' && (!d.shopId || d.shopId === sid));
+      if (doc) Object.assign(def, {
+        reviewUrl: doc.reviewUrl ?? def.reviewUrl,
+        autoThankYou: doc.autoThankYou ?? def.autoThankYou,
+        metaPhoneId: doc.metaPhoneId ?? def.metaPhoneId,
+        metaToken: doc.metaToken ?? def.metaToken
+      });
+    }
+    return def;
+  }
+
+  function saveShopCfg(patch) {
+    const sid = getShopId();
+    const next = Object.assign(getShopCfg(), patch || {});
+    try { localStorage.setItem('gl_wa_cfg_' + sid, JSON.stringify(next)); } catch (_) {}
+    if (typeof db !== 'undefined') {
+      if (!Array.isArray(db.retailDocuments)) db.retailDocuments = [];
+      let doc = db.retailDocuments.find(d => d && d.kind === 'wa-shop-cfg' && (!d.shopId || d.shopId === sid));
+      if (!doc) {
+        doc = Object.assign({ id: 'gl-wa-cfg-' + sid, kind: 'wa-shop-cfg', shopId: sid }, next, { updatedAt: new Date().toISOString() });
+        db.retailDocuments.push(doc);
+      } else {
+        Object.assign(doc, next, { shopId: sid, updatedAt: new Date().toISOString() });
+      }
+      if (typeof save === 'function') save();
+    }
+    return next;
+  }
+
   function getDndSet() {
+    const sid = getShopId();
     const out = new Set();
     try {
-      const local = JSON.parse(localStorage.getItem('gl_wa_dnd_list') || '[]');
+      const local = JSON.parse(localStorage.getItem('gl_wa_dnd_' + sid) || '[]');
       if (Array.isArray(local)) local.forEach(x => out.add(String(x)));
     } catch (_) {}
     if (typeof db !== 'undefined' && Array.isArray(db.retailDocuments)) {
-      const doc = db.retailDocuments.find(d => d && d.kind === 'wa-dnd');
+      const doc = db.retailDocuments.find(d => d && d.kind === 'wa-dnd' && (!d.shopId || d.shopId === sid));
       if (doc && Array.isArray(doc.phones)) doc.phones.forEach(x => out.add(String(x)));
     }
     return out;
   }
 
   function saveDndSet(setObj) {
+    const sid = getShopId();
     const arr = Array.from(setObj);
-    try { localStorage.setItem('gl_wa_dnd_list', JSON.stringify(arr)); } catch (_) {}
+    try { localStorage.setItem('gl_wa_dnd_' + sid, JSON.stringify(arr)); } catch (_) {}
     if (typeof db !== 'undefined') {
       if (!Array.isArray(db.retailDocuments)) db.retailDocuments = [];
-      let doc = db.retailDocuments.find(d => d && d.kind === 'wa-dnd');
+      let doc = db.retailDocuments.find(d => d && d.kind === 'wa-dnd' && (!d.shopId || d.shopId === sid));
       if (!doc) {
-        doc = { id: 'gl-wa-dnd-list', kind: 'wa-dnd', phones: arr, updatedAt: new Date().toISOString() };
+        doc = { id: 'gl-wa-dnd-' + sid, kind: 'wa-dnd', shopId: sid, phones: arr, updatedAt: new Date().toISOString() };
         db.retailDocuments.push(doc);
       } else {
         doc.phones = arr;
+        doc.shopId = sid;
         doc.updatedAt = new Date().toISOString();
       }
       if (typeof save === 'function') save();
     }
   }
 
+  function logCustomerMessage(custId, phone10, title, status) {
+    if (typeof db === 'undefined') return;
+    if (!Array.isArray(db.retailDocuments)) db.retailDocuments = [];
+    const sid = getShopId();
+    db.retailDocuments.push({
+      id: 'wclog-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      kind: 'wa-cust-log',
+      shopId: sid,
+      customerId: String(custId || ''),
+      phone10: String(phone10 || ''),
+      title: String(title || 'WhatsApp Message'),
+      status: String(status || 'sent'),
+      at: new Date().toISOString()
+    });
+  }
+
   function getCustomers() {
     const list = (typeof db !== 'undefined' && Array.isArray(db.customers)) ? db.customers : [];
     const dnd = getDndSet();
+    const sid = getShopId();
+    const logs = (typeof db !== 'undefined' && Array.isArray(db.retailDocuments))
+      ? db.retailDocuments.filter(d => d && d.kind === 'wa-cust-log' && (!d.shopId || d.shopId === sid))
+      : [];
+    const countByPhone = {};
+    logs.forEach(l => { if (l.phone10) countByPhone[l.phone10] = (countByPhone[l.phone10] || 0) + 1; });
+
     return list.map(c => {
       const raw = String(c.whatsapp || c.phone || c.mobile || c.alternatePhone || '').replace(/\D/g, '');
       const phone10 = raw.length >= 10 ? raw.slice(-10) : '';
@@ -76,6 +145,7 @@
         phone10,
         waNum: phone10 ? ('91' + phone10) : '',
         isDnd: phone10 ? dnd.has(phone10) : false,
+        sentLogs: phone10 ? (countByPhone[phone10] || 0) : 0,
         dob: String(c.dob || c.birthday || c.birthDate || '').trim(),
         anniversary: String(c.anniversary || c.anniversaryDate || '').trim(),
         raw: c
@@ -94,15 +164,7 @@
       if (!p10 || seen.has(p10) || dnd.has(p10)) return;
       seen.add(p10);
       const namePart = tok.replace(/[0-9+\-\s()]/g, '').trim();
-      out.push({
-        id: 'ext-' + p10 + '-' + idx,
-        name: namePart || 'Valued Customer',
-        city: 'Walk-in / CSV',
-        phone10: p10,
-        waNum: '91' + p10,
-        isDnd: false,
-        isExternal: true
-      });
+      out.push({ id: 'ext-' + p10 + '-' + idx, name: namePart || 'Valued Customer', city: 'Walk-in / CSV', phone10: p10, waNum: '91' + p10, isDnd: false, isExternal: true });
     });
     return out;
   }
@@ -127,12 +189,15 @@
   function personalizeMsg(tpl, cust) {
     const rates = getLiveRates();
     const shop = getShopName();
+    const cfg = getShopCfg();
     return String(tpl || '')
       .replace(/\{name\}/gi, cust?.name || 'Valued Customer')
       .replace(/\{shop\}/gi, shop)
       .replace(/\{rate22k\}/gi, rates.rate22k)
       .replace(/\{rate24k\}/gi, rates.rate24k)
-      .replace(/\{silver\}/gi, rates.silver);
+      .replace(/\{silver\}/gi, rates.silver)
+      .replace(/\{reviewLink\}/gi, cfg.reviewUrl || 'https://g.page/r/your-showroom/review')
+      .replace(/\{coupon\}/gi, waState.activeCoupon || 'GOLD500');
   }
 
   function getFilteredAudience() {
@@ -154,8 +219,7 @@
       const ids = new Set();
       sales.forEach(s => {
         const items = Array.isArray(s.items) ? s.items : [];
-        const hasMetal = items.some(it => String(it.metalType || it.product || '').toLowerCase().includes(want));
-        if (hasMetal) ids.add(String(s.partyId || ''));
+        if (items.some(it => String(it.metalType || it.product || '').toLowerCase().includes(want))) ids.add(String(s.partyId || ''));
       });
       list = all.filter(c => ids.has(c.id));
     } else if (waState.audience === 'inactive') {
@@ -174,9 +238,7 @@
       list = all.filter(c => (c.dob && c.dob.slice(5, 10) === mmdd) || (c.anniversary && c.anniversary.slice(5, 10) === mmdd));
     }
 
-    if (q) {
-      list = list.filter(c => c.name.toLowerCase().includes(q) || c.phone10.includes(q) || c.city.toLowerCase().includes(q));
-    }
+    if (q) list = list.filter(c => c.name.toLowerCase().includes(q) || c.phone10.includes(q) || c.city.toLowerCase().includes(q));
     return list;
   }
 
@@ -190,39 +252,53 @@
 
   function getCampaignDocs() {
     if (typeof db === 'undefined' || !Array.isArray(db.retailDocuments)) return [];
+    const sid = getShopId();
     return db.retailDocuments
-      .filter(d => d && d.kind === 'wa-campaign')
+      .filter(d => d && d.kind === 'wa-campaign' && (!d.shopId || d.shopId === sid))
       .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
   }
 
   function saveCampaignDoc(doc) {
     if (typeof db === 'undefined') return;
     if (!Array.isArray(db.retailDocuments)) db.retailDocuments = [];
+    doc.shopId = getShopId();
     const idx = db.retailDocuments.findIndex(d => d.id === doc.id);
     if (idx < 0) db.retailDocuments.push(doc);
     else db.retailDocuments[idx] = doc;
     if (typeof save === 'function') save();
   }
 
-  function sendOneWhatsApp(waNum, text) {
+  async function sendOneWhatsApp(waNum, text) {
+    const cfg = getShopCfg();
+    if (cfg.metaPhoneId && cfg.metaToken) {
+      try {
+        const resp = await fetch('https://graph.facebook.com/v19.0/' + encodeURIComponent(cfg.metaPhoneId) + '/messages', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + cfg.metaToken, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messaging_product: 'whatsapp', to: waNum, type: 'text', text: { body: text } })
+        });
+        if (resp.ok) return 'delivered';
+      } catch (_) {}
+    }
     const url = 'https://wa.me/' + waNum + '?text=' + encodeURIComponent(text);
     try {
       if (typeof window.glOpenWhatsAppDirect === 'function') {
         window.glOpenWhatsAppDirect(waNum, text);
-        return;
+        return 'sent';
       }
     } catch (_) {}
     window.open(url, '_blank', 'noopener');
+    return 'sent';
   }
 
-  function runNextInQueue() {
+  async function runNextInQueue() {
     if (!waState.running || waState.paused) return;
     if (waState.queueIdx >= waState.queue.length) {
       waState.running = false;
       waState.paused = false;
       clearTimeout(waState.timerId);
       waState.timerId = null;
-      const sentCount = waState.queue.filter(q => q.status === 'sent').length;
+      const sentCount = waState.queue.filter(q => q.status === 'sent' || q.status === 'delivered').length;
       saveCampaignDoc({
         id: crypto.randomUUID ? crypto.randomUUID() : ('wac-' + Date.now()),
         kind: 'wa-campaign',
@@ -242,8 +318,9 @@
     const item = waState.queue[waState.queueIdx];
     item.status = 'sending';
     updateProgressUi();
-    sendOneWhatsApp(item.waNum, item.text);
-    item.status = 'sent';
+    const resStatus = await sendOneWhatsApp(item.waNum, item.text);
+    item.status = resStatus;
+    logCustomerMessage(item.id, item.phone10, waState.title, resStatus);
     waState.queueIdx++;
     updateProgressUi();
     const waitMs = Math.max(3, Number(waState.delaySec) || 10) * 1000;
@@ -255,7 +332,7 @@
     const lbl = document.getElementById('glWaProgLabel');
     const listEl = document.getElementById('glWaQueueList');
     const total = waState.queue.length;
-    const done = waState.queue.filter(q => q.status === 'sent').length;
+    const done = waState.queue.filter(q => q.status === 'sent' || q.status === 'delivered').length;
     if (bar) bar.style.width = (total ? Math.round((done / total) * 100) : 0) + '%';
     if (lbl) lbl.textContent = waState.running
       ? (waState.paused ? ('⏸ Paused · ' + done + ' / ' + total + ' sent') : ('▶ Auto Sending · ' + done + ' / ' + total + ' sent (' + waState.delaySec + 's interval)'))
@@ -265,52 +342,43 @@
         '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;border-bottom:1px solid #ece7dc;font-size:11.5px">'
         + '<span><b>' + escHtml(q.name) + '</b> <small style="color:#64748b">+' + escHtml(q.waNum) + '</small></span>'
         + '<span style="font-weight:750;font-size:10.5px;padding:1px 7px;border-radius:999px;background:'
-        + (q.status === 'sent' ? '#dcfce7;color:#166534' : q.status === 'sending' ? '#fef9c3;color:#854d0e' : '#f1f5f9;color:#475569')
+        + ((q.status === 'sent' || q.status === 'delivered') ? '#dcfce7;color:#166534' : q.status === 'sending' ? '#fef9c3;color:#854d0e' : '#f1f5f9;color:#475569')
         + '">' + q.status.toUpperCase() + '</span></div>'
       ).join('');
     }
   }
 
   const TEMPLATES = [
-    {
-      id: 'gold-rate',
-      label: '🏆 Today Gold Rate',
-      title: 'Daily Gold & Silver Rate',
-      text: '✨ *Today\'s Live Rate — {shop}* ✨\n\nNamaskaram {name} 🙏\n• 22K Gold: *{rate22k}*\n• 24K Gold: *{rate24k}*\n• Silver: *{silver}*\n\nVisit our showroom today for latest BIS 916 collections! 💎'
-    },
-    {
-      id: 'gold-rate-ta',
-      label: '🏆 இன்றைய தங்க விலை (Tamil)',
-      title: 'இன்றைய தங்கம் & வெள்ளி விலை',
-      text: '✨ *{shop} — இன்றைய விலை நிலவரம்* ✨\n\nவணக்கம் {name} 🙏\n• 22K தங்கம்: *{rate22k}*\n• 24K தங்கம்: *{rate24k}*\n• வெள்ளி: *{silver}*\n\nபுதிய BIS 916 நகைகளைப் பார்வையிட இன்றே வருகை தாருங்கள்! 💎'
-    },
-    {
-      id: 'festival',
-      label: '🎉 Festival Offer',
-      title: 'Festival Special Offer',
-      text: '🎉 *Special Festival Offer at {shop}!* 🎉\n\nDear {name},\nCelebrate with exclusive *Making Charge Discounts* on 916 Gold & Silver jewellery.\nToday 22K Rate: *{rate22k}*\n\nLimited period offer — visit us today! ✨'
-    },
-    {
-      id: 'birthday',
-      label: '🎂 Birthday / Anniversary',
-      title: 'Birthday & Anniversary Wishes',
-      text: '🎂 *Warm Wishes from {shop}!* 🎉\n\nDear {name},\nWishing you a very Happy Birthday / Anniversary! ✨\nEnjoy a *Special Gift Discount* when you visit our showroom this week. 💎🙏'
-    },
-    {
-      id: 'new-arrival',
-      label: '💎 New Arrivals',
-      title: 'New Jewellery Collection',
-      text: '💎 *New Arrivals at {shop}!* 💎\n\nHello {name},\nOur brand-new Bridal, Necklace, Bangles & Silver Kolusu designs have just arrived.\nDrop in today to preview the latest collection! ✨'
-    },
-    {
-      id: 'chit',
-      label: '🔔 Chit Reminder',
-      title: 'Monthly Gold Chit Reminder',
-      text: '🔔 *Monthly Chit Reminder — {shop}*\n\nDear {name},\nThis is a friendly reminder for your monthly Gold Savings Chit installment.\nToday 22K Rate: *{rate22k}*\nThank you for saving with us! 🙏'
-    }
+    { id: 'gold-rate', label: '🏆 Today Gold Rate', title: 'Daily Gold & Silver Rate', text: '✨ *Today\'s Live Rate — {shop}* ✨\n\nNamaskaram {name} 🙏\n• 22K Gold: *{rate22k}*\n• 24K Gold: *{rate24k}*\n• Silver: *{silver}*\n\nVisit our showroom today for latest BIS 916 collections! 💎' },
+    { id: 'gold-rate-ta', label: '🏆 இன்றைய தங்க விலை', title: 'இன்றைய தங்கம் & வெள்ளி விலை', text: '✨ *{shop} — இன்றைய விலை நிலவரம்* ✨\n\nவணக்கம் {name} 🙏\n• 22K தங்கம்: *{rate22k}*\n• 24K தங்கம்: *{rate24k}*\n• வெள்ளி: *{silver}*\n\nபுதிய BIS 916 நகைகளைப் பார்வையிட இன்றே வருகை தாருங்கள்! 💎' },
+    { id: 'festival', label: '🎉 Festival + Coupon', title: 'Festival Offer & Coupon', text: '🎉 *Special Festival Offer at {shop}!* 🎉\n\nDear {name},\nShow code *{coupon}* at our counter for an exclusive Making Charge discount!\nToday 22K Rate: *{rate22k}*\n\nVisit us today! ✨' },
+    { id: 'review', label: '⭐ Google Review', title: 'Thank You & Google Review', text: '🙏 *Thank You for Visiting {shop}!* ✨\n\nDear {name},\nWe hope you love your new jewellery! Please share a quick 5-star review on Google:\n{reviewLink}\n\nThank you for your trust! 💎' },
+    { id: 'birthday', label: '🎂 Bday / Anniv', title: 'Birthday & Anniversary Wishes', text: '🎂 *Warm Wishes from {shop}!* 🎉\n\nDear {name},\nWishing you a wonderful Birthday / Anniversary! ✨\nEnjoy a special gift with code *{coupon}* this week. 💎🙏' },
+    { id: 'chit', label: '🔔 Chit Reminder', title: 'Monthly Gold Chit Reminder', text: '🔔 *Monthly Chit Reminder — {shop}*\n\nDear {name},\nFriendly reminder for your monthly Gold Savings Chit installment.\nToday 22K Rate: *{rate22k}*\nThank you for saving with us! 🙏' }
   ];
 
-  // Auto-Generate Luxury Emerald & Gold Daily Rate Card Banner PNG
+  window.glWaMktGenerateCoupon = function () {
+    const code = 'GL-' + Math.random().toString(36).slice(2, 6).toUpperCase() + '-' + String(Math.floor(100 + Math.random() * 900));
+    waState.activeCoupon = code;
+    if (typeof db !== 'undefined') {
+      if (!Array.isArray(db.retailDocuments)) db.retailDocuments = [];
+      db.retailDocuments.push({ id: 'wacpn-' + Date.now(), kind: 'wa-coupon', shopId: getShopId(), code, createdAt: new Date().toISOString(), status: 'active' });
+      if (typeof save === 'function') save();
+    }
+    if (typeof say === 'function') say('🎟️ Generated Coupon: ' + code + ' (use {coupon} in your message)');
+    if (typeof render === 'function') render();
+  };
+
+  window.glWaMktSaveSettings = function () {
+    const reviewUrl = String(document.getElementById('glWaReviewUrl')?.value || '').trim();
+    const autoThankYou = !!document.getElementById('glWaAutoThankYou')?.checked;
+    const metaPhoneId = String(document.getElementById('glWaMetaPhoneId')?.value || '').trim();
+    const metaToken = String(document.getElementById('glWaMetaToken')?.value || '').trim();
+    saveShopCfg({ reviewUrl, autoThankYou, metaPhoneId, metaToken });
+    if (typeof say === 'function') say('✓ Saved shop-isolated WhatsApp Marketing settings.');
+    window.glWaMktUpdatePreview();
+  };
+
   window.glWaMktGenerateRateCard = function () {
     const c = document.createElement('canvas');
     c.width = 720; c.height = 420;
@@ -331,12 +399,7 @@
     ctx.font = '600 17px Arial, sans-serif';
     ctx.fillText('TODAY\'S LIVE GOLD & SILVER RATE  ·  ' + new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }), 360, 114);
     const rates = getLiveRates();
-    const boxes = [
-      ['22K GOLD (916)', rates.rate22k, 52],
-      ['24K PURE GOLD', rates.rate24k, 262],
-      ['SILVER (1g)', rates.silver, 472]
-    ];
-    boxes.forEach(([lbl, val, x]) => {
+    [['22K GOLD (916)', rates.rate22k, 52], ['24K PURE GOLD', rates.rate24k, 262], ['SILVER (1g)', rates.silver, 472]].forEach(([lbl, val, x]) => {
       ctx.fillStyle = 'rgba(255,255,255,0.10)';
       ctx.fillRect(x, 152, 196, 150);
       ctx.strokeStyle = 'rgba(212,175,55,0.65)';
@@ -361,150 +424,71 @@
     const file = input?.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
-      waState.bannerDataUrl = String(reader.result || '');
-      waState.bannerName = file.name || 'offer-banner.png';
-      if (typeof render === 'function') render();
-    };
+    reader.onload = () => { waState.bannerDataUrl = String(reader.result || ''); waState.bannerName = file.name || 'offer-banner.png'; if (typeof render === 'function') render(); };
     reader.readAsDataURL(file);
   };
-
-  window.glWaMktDownloadBanner = function () {
-    if (!waState.bannerDataUrl) return;
-    const a = document.createElement('a');
-    a.href = waState.bannerDataUrl;
-    a.download = waState.bannerName || 'goldleaf-banner.png';
-    a.click();
-  };
-
+  window.glWaMktDownloadBanner = function () { if (!waState.bannerDataUrl) return; const a = document.createElement('a'); a.href = waState.bannerDataUrl; a.download = waState.bannerName || 'goldleaf-banner.png'; a.click(); };
   window.glWaMktCopyBanner = async function () {
     if (!waState.bannerDataUrl) return;
-    try {
-      const blob = await (await fetch(waState.bannerDataUrl)).blob();
-      await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
-      if (typeof say === 'function') say('Banner image copied! Press Ctrl+V inside WhatsApp chat to attach.');
-    } catch (_) {
-      window.glWaMktDownloadBanner();
-      if (typeof say === 'function') say('Banner downloaded—attach it directly in WhatsApp.');
-    }
+    try { const blob = await (await fetch(waState.bannerDataUrl)).blob(); await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]); if (typeof say === 'function') say('Banner copied! Press Ctrl+V in WhatsApp chat.'); }
+    catch (_) { window.glWaMktDownloadBanner(); if (typeof say === 'function') say('Banner downloaded—attach directly in WhatsApp.'); }
   };
-
-  window.glWaMktClearBanner = function () {
-    waState.bannerDataUrl = '';
-    waState.bannerName = '';
-    if (typeof render === 'function') render();
-  };
+  window.glWaMktClearBanner = function () { waState.bannerDataUrl = ''; waState.bannerName = ''; if (typeof render === 'function') render(); };
 
   window.glWaMktLoadTemplate = function (tplId) {
     const t = TEMPLATES.find(x => x.id === tplId);
     if (!t) return;
-    waState.title = t.title;
-    waState.message = t.text;
-    const tEl = document.getElementById('glWaMktTitle');
-    const mEl = document.getElementById('glWaMktMsg');
-    if (tEl) tEl.value = t.title;
-    if (mEl) mEl.value = t.text;
+    waState.title = t.title; waState.message = t.text;
+    const tEl = document.getElementById('glWaMktTitle'); const mEl = document.getElementById('glWaMktMsg');
+    if (tEl) tEl.value = t.title; if (mEl) mEl.value = t.text;
     window.glWaMktUpdatePreview();
   };
 
   window.glWaMktUpdatePreview = function () {
-    const mEl = document.getElementById('glWaMktMsg');
-    if (mEl) waState.message = mEl.value;
-    const tEl = document.getElementById('glWaMktTitle');
-    if (tEl) waState.title = tEl.value;
-    const pEl = document.getElementById('glWaMktPreviewBubble');
-    if (!pEl) return;
+    const mEl = document.getElementById('glWaMktMsg'); if (mEl) waState.message = mEl.value;
+    const tEl = document.getElementById('glWaMktTitle'); if (tEl) waState.title = tEl.value;
+    const pEl = document.getElementById('glWaMktPreviewBubble'); if (!pEl) return;
     const sample = getTargetRecipients()[0] || { name: 'Karthik' };
-    const txt = personalizeMsg(waState.message || 'Select a template or type your message...', sample);
-    pEl.innerHTML = escHtml(txt).replace(/\n/g, '<br>');
+    pEl.innerHTML = escHtml(personalizeMsg(waState.message || '', sample)).replace(/\n/g, '<br>');
   };
 
-  window.glWaMktSetAudience = function (aud) {
-    waState.audience = aud;
-    waState.manualSelection = false;
-    if (typeof render === 'function') render();
-  };
-
-  window.glWaMktSearch = function (val) {
-    waState.search = String(val || '');
-    if (typeof render === 'function') render();
-  };
-
-  window.glWaMktExtraNumbers = function (val) {
-    waState.extraNumbersText = String(val || '');
-    const cnt = document.getElementById('glWaTargetCount');
-    if (cnt) cnt.textContent = getTargetRecipients().length + ' recipients selected';
-  };
-
+  window.glWaMktSetAudience = function (aud) { waState.audience = aud; waState.manualSelection = false; if (typeof render === 'function') render(); };
+  window.glWaMktSearch = function (val) { waState.search = String(val || ''); if (typeof render === 'function') render(); };
+  window.glWaMktExtraNumbers = function (val) { waState.extraNumbersText = String(val || ''); const cnt = document.getElementById('glWaTargetCount'); if (cnt) cnt.textContent = getTargetRecipients().length + ' recipients selected'; };
   window.glWaMktUploadCsv = function (input) {
-    const file = input?.files?.[0];
-    if (!file) return;
+    const file = input?.files?.[0]; if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
-      waState.extraNumbersText = (waState.extraNumbersText ? (waState.extraNumbersText + '\n') : '') + String(reader.result || '');
-      if (typeof render === 'function') render();
-    };
+    reader.onload = () => { waState.extraNumbersText = (waState.extraNumbersText ? (waState.extraNumbersText + '\n') : '') + String(reader.result || ''); if (typeof render === 'function') render(); };
     reader.readAsText(file);
   };
-
   window.glWaMktToggleDnd = function (phone10) {
     if (!phone10) return;
     const setObj = getDndSet();
-    if (setObj.has(phone10)) setObj.delete(phone10);
-    else setObj.add(phone10);
+    if (setObj.has(phone10)) setObj.delete(phone10); else setObj.add(phone10);
     saveDndSet(setObj);
     if (typeof render === 'function') render();
   };
-
   window.glWaMktToggleCust = function (id, checked) {
-    if (!waState.manualSelection) {
-      waState.manualSelection = true;
-      waState.selectedIds = new Set(getFilteredAudience().filter(c => !c.isDnd).map(c => c.id));
-    }
-    if (checked) waState.selectedIds.add(id);
-    else waState.selectedIds.delete(id);
-    const cnt = document.getElementById('glWaTargetCount');
-    if (cnt) cnt.textContent = getTargetRecipients().length + ' recipients selected';
+    if (!waState.manualSelection) { waState.manualSelection = true; waState.selectedIds = new Set(getFilteredAudience().filter(c => !c.isDnd).map(c => c.id)); }
+    if (checked) waState.selectedIds.add(id); else waState.selectedIds.delete(id);
+    const cnt = document.getElementById('glWaTargetCount'); if (cnt) cnt.textContent = getTargetRecipients().length + ' recipients selected';
   };
 
   window.glWaMktStartAutoSend = function () {
-    if (typeof window.glCanAccessWhatsApp === 'function' && !window.glCanAccessWhatsApp()) {
-      return typeof say === 'function' && say('🔒 WhatsApp Module is not enabled for this shop. Contact Super Admin.');
-    }
+    if (typeof window.glCanAccessWhatsApp === 'function' && !window.glCanAccessWhatsApp()) return typeof say === 'function' && say('🔒 WhatsApp Module is not enabled for this shop.');
     const msg = String(document.getElementById('glWaMktMsg')?.value || waState.message || '').trim();
     if (!msg) return typeof say === 'function' && say('Enter a message or choose a template first.');
     waState.message = msg;
     waState.title = String(document.getElementById('glWaMktTitle')?.value || waState.title || 'WhatsApp Broadcast').trim();
     waState.delaySec = Number(document.getElementById('glWaMktDelay')?.value || waState.delaySec || 10);
     const recips = getTargetRecipients();
-    if (!recips.length) return typeof say === 'function' && say('No active (non-DND) customers with valid 10-digit WhatsApp numbers selected.');
-    waState.queue = recips.map(c => ({ id: c.id, name: c.name, waNum: c.waNum, text: personalizeMsg(msg, c), status: 'pending' }));
-    waState.queueIdx = 0;
-    waState.running = true;
-    waState.paused = false;
-    updateProgressUi();
-    runNextInQueue();
+    if (!recips.length) return typeof say === 'function' && say('No active (non-DND) customers selected.');
+    waState.queue = recips.map(c => ({ id: c.id, name: c.name, phone10: c.phone10, waNum: c.waNum, text: personalizeMsg(msg, c), status: 'pending' }));
+    waState.queueIdx = 0; waState.running = true; waState.paused = false;
+    updateProgressUi(); runNextInQueue();
   };
-
-  window.glWaMktPauseResume = function () {
-    if (!waState.running) return;
-    waState.paused = !waState.paused;
-    if (waState.paused) {
-      clearTimeout(waState.timerId);
-      waState.timerId = null;
-    } else {
-      runNextInQueue();
-    }
-    updateProgressUi();
-  };
-
-  window.glWaMktStop = function () {
-    waState.running = false;
-    waState.paused = false;
-    clearTimeout(waState.timerId);
-    waState.timerId = null;
-    updateProgressUi();
-  };
+  window.glWaMktPauseResume = function () { if (!waState.running) return; waState.paused = !waState.paused; if (waState.paused) { clearTimeout(waState.timerId); waState.timerId = null; } else runNextInQueue(); updateProgressUi(); };
+  window.glWaMktStop = function () { waState.running = false; waState.paused = false; clearTimeout(waState.timerId); waState.timerId = null; updateProgressUi(); };
 
   window.glWaMktScheduleSave = function () {
     const msg = String(document.getElementById('glWaMktMsg')?.value || waState.message || '').trim();
@@ -512,85 +496,38 @@
     const mode = String(document.getElementById('glWaSchedMode')?.value || 'once');
     const atVal = String(document.getElementById('glWaSchedAt')?.value || '');
     const dailyVal = String(document.getElementById('glWaDailyTime')?.value || '10:00');
-    if (mode === 'once' && !atVal) return typeof say === 'function' && say('Select a Date & Time for the scheduled campaign.');
+    if (mode === 'once' && !atVal) return typeof say === 'function' && say('Select a Date & Time.');
     const recips = getTargetRecipients();
-    if (!recips.length) return typeof say === 'function' && say('Select at least 1 customer with a valid mobile number.');
-    const doc = {
+    if (!recips.length) return typeof say === 'function' && say('Select at least 1 customer.');
+    saveCampaignDoc({
       id: crypto.randomUUID ? crypto.randomUUID() : ('wac-' + Date.now()),
-      kind: 'wa-campaign',
-      status: 'scheduled',
-      scheduleMode: mode,
-      scheduleAt: mode === 'once' ? atVal : '',
-      dailyTime: mode === 'daily' ? dailyVal : '',
-      lastRunDate: '',
+      kind: 'wa-campaign', status: 'scheduled', scheduleMode: mode,
+      scheduleAt: mode === 'once' ? atVal : '', dailyTime: mode === 'daily' ? dailyVal : '', lastRunDate: '',
       title: String(document.getElementById('glWaMktTitle')?.value || 'Scheduled Campaign').trim(),
-      message: msg,
-      audience: waState.audience,
-      delaySec: Number(document.getElementById('glWaMktDelay')?.value || 10),
-      totalCount: recips.length,
-      createdAt: new Date().toISOString()
-    };
-    saveCampaignDoc(doc);
-    if (typeof say === 'function') say('⏰ Campaign scheduled for ' + (mode === 'daily' ? ('Daily ' + dailyVal) : atVal.replace('T', ' ')) + ' (' + recips.length + ' recipients).');
+      message: msg, audience: waState.audience, delaySec: Number(document.getElementById('glWaMktDelay')?.value || 10),
+      totalCount: recips.length, createdAt: new Date().toISOString()
+    });
+    if (typeof say === 'function') say('⏰ Campaign scheduled (' + recips.length + ' recipients).');
     if (typeof render === 'function') render();
   };
 
   window.glWaMktRunScheduledNow = function (id) {
-    const doc = getCampaignDocs().find(d => d.id === id);
-    if (!doc) return;
-    waState.title = doc.title || 'Scheduled Campaign';
-    waState.message = doc.message || '';
-    waState.audience = doc.audience || 'all';
-    waState.delaySec = Number(doc.delaySec) || 10;
-    waState.manualSelection = false;
-    if (doc.scheduleMode === 'once') {
-      doc.status = 'sent';
-      doc.sentAt = new Date().toISOString();
-    } else {
-      doc.lastRunDate = new Date().toISOString().slice(0, 10);
-    }
-    saveCampaignDoc(doc);
-    if (typeof render === 'function') render();
+    const doc = getCampaignDocs().find(d => d.id === id); if (!doc) return;
+    waState.title = doc.title || 'Scheduled Campaign'; waState.message = doc.message || ''; waState.audience = doc.audience || 'all'; waState.delaySec = Number(doc.delaySec) || 10; waState.manualSelection = false;
+    if (doc.scheduleMode === 'once') { doc.status = 'sent'; doc.sentAt = new Date().toISOString(); } else doc.lastRunDate = new Date().toISOString().slice(0, 10);
+    saveCampaignDoc(doc); if (typeof render === 'function') render();
     setTimeout(() => window.glWaMktStartAutoSend(), 120);
   };
+  window.glWaMktDeleteCampaign = function (id) { if (typeof db === 'undefined' || !Array.isArray(db.retailDocuments)) return; db.retailDocuments = db.retailDocuments.filter(d => d.id !== id); if (typeof save === 'function') save(); if (typeof render === 'function') render(); };
+  window.glWaMktReuse = function (id) { const doc = getCampaignDocs().find(d => d.id === id); if (!doc) return; waState.title = doc.title || ''; waState.message = doc.message || ''; if (typeof render === 'function') render(); };
+  window.glWaMktOpenRateBroadcast = function () { waState.title = TEMPLATES[0].title; waState.message = TEMPLATES[0].text; waState.audience = 'all'; window.page = PAGE_NAME; if (typeof render === 'function') render(); setTimeout(() => window.glWaMktGenerateRateCard(), 80); };
 
-  window.glWaMktDeleteCampaign = function (id) {
-    if (typeof db === 'undefined' || !Array.isArray(db.retailDocuments)) return;
-    db.retailDocuments = db.retailDocuments.filter(d => d.id !== id);
-    if (typeof save === 'function') save();
-    if (typeof render === 'function') render();
-  };
-
-  window.glWaMktReuse = function (id) {
-    const doc = getCampaignDocs().find(d => d.id === id);
-    if (!doc) return;
-    waState.title = doc.title || '';
-    waState.message = doc.message || '';
-    if (typeof render === 'function') render();
-  };
-
-  window.glWaMktOpenRateBroadcast = function () {
-    waState.title = TEMPLATES[0].title;
-    waState.message = TEMPLATES[0].text;
-    waState.audience = 'all';
-    window.page = PAGE_NAME;
-    if (typeof render === 'function') render();
-    setTimeout(() => window.glWaMktGenerateRateCard(), 80);
-  };
-
-  // Background Set-Time Scheduler (checks every 15s while Goldleaf is open)
   setInterval(() => {
     try {
       if (waState.running) return;
-      const now = new Date();
-      const todayStr = now.toISOString().slice(0, 10);
+      const now = new Date(), todayStr = now.toISOString().slice(0, 10);
       const hhmm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-      const due = getCampaignDocs().find(d => {
-        if (d.status !== 'scheduled') return false;
-        if (d.scheduleMode === 'daily') return d.dailyTime === hhmm && d.lastRunDate !== todayStr;
-        if (d.scheduleAt) return new Date(d.scheduleAt).getTime() <= now.getTime();
-        return false;
-      });
+      const due = getCampaignDocs().find(d => d.status === 'scheduled' && (d.scheduleMode === 'daily' ? (d.dailyTime === hhmm && d.lastRunDate !== todayStr) : (d.scheduleAt && new Date(d.scheduleAt).getTime() <= now.getTime())));
       if (due) window.glWaMktRunScheduledNow(due.id);
     } catch (_) {}
   }, 15000);
@@ -602,71 +539,48 @@
     const campaigns = getCampaignDocs();
     const scheduled = campaigns.filter(c => c.status === 'scheduled');
     const history = campaigns.filter(c => c.status !== 'scheduled');
+    const cfg = getShopCfg();
     const sample = targets[0] || { name: 'Karthik' };
     if (!waState.message) { waState.title = TEMPLATES[0].title; waState.message = TEMPLATES[0].text; }
     const previewTxt = personalizeMsg(waState.message, sample);
     const defaultSched = new Date(Date.now() + 30 * 60000).toISOString().slice(0, 16);
-
-    const segPills = [
-      ['all', 'All'],
-      ['vip', '👑 VIP ₹50k+'],
-      ['recent', '🛒 Recent 30d'],
-      ['gold', '🟡 Gold'],
-      ['silver', '⚪ Silver'],
-      ['chit', '💎 Chit'],
-      ['birthday', '🎂 Bday/Anniv'],
-      ['inactive', '😴 Inactive 90d']
-    ];
+    const segPills = [['all', 'All'], ['vip', '👑 VIP ₹50k+'], ['recent', '🛒 Recent 30d'], ['gold', '🟡 Gold'], ['silver', '⚪ Silver'], ['chit', '💎 Chit'], ['birthday', '🎂 Bday/Anniv'], ['inactive', '😴 Inactive 90d']];
 
     return '<div class="gl-wa-mkt-page" style="display:grid;gap:10px">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-bottom:6px;border-bottom:1px solid rgba(15,76,50,.12)">'
       + '<div><h1 style="margin:0;font-size:19px;font-weight:800;color:#0f4c32">💬 WhatsApp Marketing Pro</h1>'
-      + '<small style="color:#64748b">Auto Sender · Set-Time Scheduler · Smart Segments · Rate Card Banner · CSV Walk-ins · DND Opt-Out</small></div>'
+      + '<small style="color:#64748b">Isolated Shop DB (' + escHtml(getShopName()) + ') · Auto Sender · Meta Cloud API · Time Scheduler · Smart Segments · Rate Card · Coupons</small></div>'
       + '<span id="glWaTargetCount" style="background:#ecfdf5;color:#0f4c32;border:1px solid #86efac;padding:4px 11px;border-radius:999px;font-size:11.5px;font-weight:750">' + targets.length + ' recipients selected</span>'
       + '</div>'
 
       + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:10px">'
-      // LEFT COLUMN: Composer + Banner + Auto Sender + Scheduler
       + '<section class="panel" style="margin:0;padding:12px;display:grid;gap:9px;align-content:start">'
-      + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px"><h2 style="margin:0;font-size:13.5px;color:#0f4c32">1. Campaign Message &amp; Banner</h2><small style="color:#64748b"><code>{name}</code> <code>{shop}</code> <code>{rate22k}</code> <code>{silver}</code></small></div>'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px"><h2 style="margin:0;font-size:13.5px;color:#0f4c32">1. Campaign Message, Coupon &amp; Banner</h2><button type="button" onclick="glWaMktGenerateCoupon()" style="font-size:10.5px;padding:3px 9px;border-radius:999px;border:1px solid #d4af37;background:#fffdf2;color:#92400e;font-weight:750;cursor:pointer">🎟️ ' + (waState.activeCoupon ? ('Coupon: ' + escHtml(waState.activeCoupon)) : 'Generate Coupon') + '</button></div>'
       + '<div style="display:flex;flex-wrap:wrap;gap:5px">'
       + TEMPLATES.map(t => '<button type="button" onclick="glWaMktLoadTemplate(\'' + t.id + '\')" style="font-size:10.5px;padding:4px 9px;border-radius:999px;border:1px solid #cbd5ce;background:#f7fbf8;color:#0f4c32;font-weight:700;cursor:pointer">' + escHtml(t.label) + '</button>').join('')
       + '</div>'
       + '<label style="display:grid;gap:3px;font-size:11px;font-weight:700;color:#475569">Campaign Title<input id="glWaMktTitle" type="text" value="' + escHtml(waState.title) + '" oninput="glWaMktUpdatePreview()" style="padding:6px 8px;border:1px solid #d6cfc0;border-radius:7px;font-size:12px"></label>'
-      + '<label style="display:grid;gap:3px;font-size:11px;font-weight:700;color:#475569">Message Text<textarea id="glWaMktMsg" rows="4" oninput="glWaMktUpdatePreview()" style="padding:7px 9px;border:1px solid #d6cfc0;border-radius:7px;font-size:12px;resize:vertical">' + escHtml(waState.message) + '</textarea></label>'
+      + '<label style="display:grid;gap:3px;font-size:11px;font-weight:700;color:#475569">Message Text <small style="font-weight:500;color:#64748b">({name} {shop} {rate22k} {silver} {coupon} {reviewLink})</small><textarea id="glWaMktMsg" rows="4" oninput="glWaMktUpdatePreview()" style="padding:7px 9px;border:1px solid #d6cfc0;border-radius:7px;font-size:12px;resize:vertical">' + escHtml(waState.message) + '</textarea></label>'
 
-      // Banner / Auto Rate Card Generator
       + '<div style="background:#f9faf8;border:1px dashed #cbd5ce;border-radius:9px;padding:8px 10px;display:grid;gap:6px">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><b style="font-size:11.5px;color:#0f4c32">📸 Offer Banner / Daily Rate Card</b>'
-      + '<div style="display:flex;gap:5px;flex-wrap:wrap">'
-      + '<button type="button" onclick="glWaMktGenerateRateCard()" style="font-size:10.5px;padding:3px 9px;border-radius:6px;background:#0f4c32;color:#fff;border:none;font-weight:700;cursor:pointer">🖼️ Auto Rate Card</button>'
-      + '<label style="font-size:10.5px;padding:3px 9px;border-radius:6px;border:1px solid #cbd5ce;background:#fff;color:#0f4c32;font-weight:700;cursor:pointer">📤 Upload Photo<input type="file" accept="image/*" style="display:none" onchange="glWaMktUploadBanner(this)"></label>'
-      + '</div></div>'
+      + '<div style="display:flex;gap:5px;flex-wrap:wrap"><button type="button" onclick="glWaMktGenerateRateCard()" style="font-size:10.5px;padding:3px 9px;border-radius:6px;background:#0f4c32;color:#fff;border:none;font-weight:700;cursor:pointer">🖼️ Auto Rate Card</button><label style="font-size:10.5px;padding:3px 9px;border-radius:6px;border:1px solid #cbd5ce;background:#fff;color:#0f4c32;font-weight:700;cursor:pointer">📤 Upload Photo<input type="file" accept="image/*" style="display:none" onchange="glWaMktUploadBanner(this)"></label></div></div>'
       + (waState.bannerDataUrl
-          ? '<div style="display:grid;gap:5px"><img src="' + waState.bannerDataUrl + '" alt="Banner" style="width:100%;max-height:160px;object-fit:contain;border-radius:7px;border:1px solid #d6cfc0">'
-            + '<div style="display:flex;gap:5px;flex-wrap:wrap"><button type="button" onclick="glWaMktCopyBanner()" style="font-size:10.5px;padding:3px 9px;border-radius:6px;background:#15803d;color:#fff;border:none;cursor:pointer">📋 Copy Image (Paste in WA)</button><button type="button" onclick="glWaMktDownloadBanner()" style="font-size:10.5px;padding:3px 9px;border-radius:6px;border:1px solid #cbd5ce;background:#fff;cursor:pointer">⬇ Download PNG</button><button type="button" onclick="glWaMktClearBanner()" style="font-size:10.5px;padding:3px 8px;border-radius:6px;border:1px solid #fca5a5;color:#b91c1c;background:#fff;cursor:pointer">✕ Remove</button></div></div>'
-          : '<small style="color:#64748b;font-size:10.5px">Generate a luxury emerald-gold Daily Rate Card or upload a festival/product photo to share.</small>')
+          ? '<div style="display:grid;gap:5px"><img src="' + waState.bannerDataUrl + '" alt="Banner" style="width:100%;max-height:150px;object-fit:contain;border-radius:7px;border:1px solid #d6cfc0"><div style="display:flex;gap:5px;flex-wrap:wrap"><button type="button" onclick="glWaMktCopyBanner()" style="font-size:10.5px;padding:3px 9px;border-radius:6px;background:#15803d;color:#fff;border:none;cursor:pointer">📋 Copy Image</button><button type="button" onclick="glWaMktDownloadBanner()" style="font-size:10.5px;padding:3px 9px;border-radius:6px;border:1px solid #cbd5ce;background:#fff;cursor:pointer">⬇ Download PNG</button><button type="button" onclick="glWaMktClearBanner()" style="font-size:10.5px;padding:3px 8px;border-radius:6px;border:1px solid #fca5a5;color:#b91c1c;background:#fff;cursor:pointer">✕</button></div></div>'
+          : '<small style="color:#64748b;font-size:10.5px">Generate a luxury emerald-gold Daily Rate Card or upload a festival/product photo.</small>')
       + '</div>'
 
-      + '<div style="background:#e7ffdb;border:1px solid #bbf7d0;border-radius:10px;padding:8px 10px;font-size:11.5px;color:#14532d"><div style="font-size:10px;font-weight:800;text-transform:uppercase;color:#15803d;margin-bottom:3px">Live WhatsApp Preview (' + escHtml(sample.name) + ')</div><div id="glWaMktPreviewBubble">' + escHtml(previewTxt).replace(/\n/g, '<br>') + '</div></div>'
+      + '<div style="background:#e7ffdb;border:1px solid #bbf7d0;border-radius:10px;padding:8px 10px;font-size:11.5px;color:#14532d"><div style="font-size:10px;font-weight:800;text-transform:uppercase;color:#15803d;margin-bottom:3px">Live Preview (' + escHtml(sample.name) + ')</div><div id="glWaMktPreviewBubble">' + escHtml(previewTxt).replace(/\n/g, '<br>') + '</div></div>'
 
-      // Auto Sender Controls
       + '<div style="background:#f8faf9;border:1px solid #d7e6dc;border-radius:10px;padding:10px;display:grid;gap:7px">'
-      + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><b style="font-size:12px;color:#0f4c32">⚡ Auto Message Sender</b>'
-      + '<label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:#475569">Delay:<select id="glWaMktDelay" style="padding:3px 6px;border-radius:6px;border:1px solid #cbd5ce;font-size:11px">'
-      + [5, 10, 15, 30].map(s => '<option value="' + s + '" ' + (waState.delaySec === s ? 'selected' : '') + '>' + s + ' sec</option>').join('')
-      + '</select></label></div>'
-      + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
-      + '<button type="button" class="primary" onclick="glWaMktStartAutoSend()" style="padding:7px 14px;border-radius:8px;font-size:12px;font-weight:750">▶ Start Auto Send (' + targets.length + ')</button>'
-      + '<button type="button" onclick="glWaMktPauseResume()" style="padding:7px 11px;border-radius:8px;font-size:11.5px">⏸ Pause / Resume</button>'
-      + '<button type="button" onclick="glWaMktStop()" style="padding:7px 11px;border-radius:8px;font-size:11.5px;color:#b91c1c;border-color:#fca5a5">⏹ Stop</button>'
-      + '</div>'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><b style="font-size:12px;color:#0f4c32">⚡ Auto Message Sender ' + (cfg.metaPhoneId && cfg.metaToken ? '<span style="color:#15803d;font-size:10.5px">(Meta Cloud API Active)</span>' : '') + '</b>'
+      + '<label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:#475569">Delay:<select id="glWaMktDelay" style="padding:3px 6px;border-radius:6px;border:1px solid #cbd5ce;font-size:11px">' + [5, 10, 15, 30].map(s => '<option value="' + s + '" ' + (waState.delaySec === s ? 'selected' : '') + '>' + s + ' sec</option>').join('') + '</select></label></div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="primary" onclick="glWaMktStartAutoSend()" style="padding:7px 14px;border-radius:8px;font-size:12px;font-weight:750">▶ Start Auto Send (' + targets.length + ')</button><button type="button" onclick="glWaMktPauseResume()" style="padding:7px 11px;border-radius:8px;font-size:11.5px">⏸ Pause / Resume</button><button type="button" onclick="glWaMktStop()" style="padding:7px 11px;border-radius:8px;font-size:11.5px;color:#b91c1c;border-color:#fca5a5">⏹ Stop</button></div>'
       + '<div style="height:7px;background:#e2e8f0;border-radius:999px;overflow:hidden"><div id="glWaProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,#0f4c32,#22c55e);transition:width .25s"></div></div>'
       + '<div id="glWaProgLabel" style="font-size:11px;font-weight:700;color:#0f4c32">Ready to send</div>'
-      + '<div id="glWaQueueList" style="max-height:110px;overflow:auto;border:1px solid #e2ddd2;border-radius:7px;background:#fff"></div>'
+      + '<div id="glWaQueueList" style="max-height:100px;overflow:auto;border:1px solid #e2ddd2;border-radius:7px;background:#fff"></div>'
       + '</div>'
 
-      // Set Time Sender
       + '<div style="background:#fffdf6;border:1px solid #e7d7ad;border-radius:10px;padding:10px;display:grid;gap:7px">'
       + '<b style="font-size:12px;color:#92400e">⏰ Set Time Sender (Schedule / Daily Auto)</b>'
       + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:7px">'
@@ -676,56 +590,45 @@
       + '</div>'
       + '<button type="button" onclick="glWaMktScheduleSave()" style="justify-self:start;padding:6px 13px;border-radius:8px;background:#0f4c32;color:#fff;border:none;font-size:11.5px;font-weight:750;cursor:pointer">⏰ Save Scheduled Campaign</button>'
       + '</div>'
+
+      + '<details style="border:1px solid #e4ddd0;border-radius:9px;padding:8px 10px;background:#fcfcfb"><summary style="font-size:11.5px;font-weight:750;color:#0f4c32;cursor:pointer">⚙️ Google Review Link &amp; Official Meta Cloud API (Per-Shop Isolated)</summary>'
+      + '<div style="display:grid;gap:7px;margin-top:8px">'
+      + '<label style="display:grid;gap:2px;font-size:10.5px;font-weight:700;color:#475569">Google Maps Review URL<input id="glWaReviewUrl" type="url" value="' + escHtml(cfg.reviewUrl) + '" placeholder="https://g.page/r/your-shop/review" style="padding:5px 7px;border-radius:6px;border:1px solid #d6cfc0;font-size:11.5px"></label>'
+      + '<label style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#0f4c32"><input id="glWaAutoThankYou" type="checkbox" ' + (cfg.autoThankYou ? 'checked' : '') + '> Auto Thank-You &amp; Review Prompt after Sales Bill</label>'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><label style="display:grid;gap:2px;font-size:10.5px;font-weight:700;color:#475569">Meta Phone Number ID (optional)<input id="glWaMetaPhoneId" type="text" value="' + escHtml(cfg.metaPhoneId) + '" placeholder="1092837465..." style="padding:5px 7px;border-radius:6px;border:1px solid #d6cfc0;font-size:11.5px"></label><label style="display:grid;gap:2px;font-size:10.5px;font-weight:700;color:#475569">Meta Permanent Access Token<input id="glWaMetaToken" type="password" value="' + escHtml(cfg.metaToken) + '" placeholder="EAAG..." style="padding:5px 7px;border-radius:6px;border:1px solid #d6cfc0;font-size:11.5px"></label></div>'
+      + '<button type="button" onclick="glWaMktSaveSettings()" style="justify-self:start;padding:5px 12px;border-radius:7px;background:#0f4c32;color:#fff;border:none;font-size:11px;font-weight:750;cursor:pointer">💾 Save Shop Settings</button>'
+      + '</div></details>'
       + '</section>'
 
-      // RIGHT COLUMN: Smart Segments + DND + Walk-in CSV + Scheduled/History
       + '<div style="display:grid;gap:10px;align-content:start">'
       + '<section class="panel" style="margin:0;padding:12px;display:grid;gap:8px">'
-      + '<h2 style="margin:0;font-size:13.5px;color:#0f4c32">2. Smart Segments &amp; DND Opt-Out (' + filtered.length + ' found)</h2>'
-      + '<div style="display:flex;gap:4px;flex-wrap:wrap">'
-      + segPills.map(([k, lbl]) =>
-          '<button type="button" onclick="glWaMktSetAudience(\'' + k + '\')" style="font-size:10.5px;padding:4px 9px;border-radius:999px;border:1px solid ' + (waState.audience === k ? '#0f4c32;background:#0f4c32;color:#fff' : '#d6cfc0;background:#fff;color:#475569') + ';font-weight:700;cursor:pointer">' + lbl + '</button>'
-        ).join('')
-      + '</div>'
+      + '<h2 style="margin:0;font-size:13.5px;color:#0f4c32">2. Smart Segments &amp; Per-Customer Log (' + filtered.length + ' found)</h2>'
+      + '<div style="display:flex;gap:4px;flex-wrap:wrap">' + segPills.map(([k, lbl]) => '<button type="button" onclick="glWaMktSetAudience(\'' + k + '\')" style="font-size:10.5px;padding:4px 9px;border-radius:999px;border:1px solid ' + (waState.audience === k ? '#0f4c32;background:#0f4c32;color:#fff' : '#d6cfc0;background:#fff;color:#475569') + ';font-weight:700;cursor:pointer">' + lbl + '</button>').join('') + '</div>'
       + '<input type="search" value="' + escHtml(waState.search) + '" oninput="glWaMktSearch(this.value)" placeholder="Search customer name, mobile, city..." style="padding:6px 9px;border:1px solid #d6cfc0;border-radius:7px;font-size:12px">'
-      + '<div style="max-height:210px;overflow:auto;border:1px solid #e4ddd0;border-radius:8px">'
+      + '<div style="max-height:220px;overflow:auto;border:1px solid #e4ddd0;border-radius:8px">'
       + (filtered.length
           ? filtered.slice(0, 120).map(c => {
               const chk = !c.isDnd && (!waState.manualSelection || waState.selectedIds.has(c.id));
               return '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;border-bottom:1px solid #f1ece2;font-size:11.5px;' + (c.isDnd ? 'opacity:.55;background:#fef2f2' : '') + '">'
-                + '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;flex:1;min-width:0"><input type="checkbox" ' + (chk ? 'checked' : '') + ' ' + (c.isDnd ? 'disabled' : '') + ' onchange="glWaMktToggleCust(\'' + escHtml(c.id) + '\',this.checked)"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escHtml(c.name) + '</b></label>'
+                + '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;flex:1;min-width:0"><input type="checkbox" ' + (chk ? 'checked' : '') + ' ' + (c.isDnd ? 'disabled' : '') + ' onchange="glWaMktToggleCust(\'' + escHtml(c.id) + '\',this.checked)"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escHtml(c.name) + '</b>' + (c.sentLogs ? ('<span style="font-size:9.5px;background:#ecfdf5;color:#166534;padding:1px 5px;border-radius:999px">' + c.sentLogs + ' sent</span>') : '') + '</label>'
                 + '<small style="color:#64748b;font-family:monospace">+91 ' + escHtml(c.phone10) + '</small>'
-                + '<button type="button" onclick="glWaMktToggleDnd(\'' + escHtml(c.phone10) + '\')" title="Toggle Do-Not-Disturb Opt-Out" style="font-size:9.5px;padding:2px 6px;border-radius:5px;border:1px solid ' + (c.isDnd ? '#dc2626;background:#dc2626;color:#fff' : '#cbd5ce;background:#fff;color:#64748b') + ';cursor:pointer">' + (c.isDnd ? '🚫 DND' : 'DND') + '</button>'
-                + '</div>';
+                + '<button type="button" onclick="glWaMktToggleDnd(\'' + escHtml(c.phone10) + '\')" title="Toggle DND Opt-Out" style="font-size:9.5px;padding:2px 6px;border-radius:5px;border:1px solid ' + (c.isDnd ? '#dc2626;background:#dc2626;color:#fff' : '#cbd5ce;background:#fff;color:#64748b') + ';cursor:pointer">' + (c.isDnd ? '🚫 DND' : 'DND') + '</button></div>';
             }).join('')
           : '<div style="padding:14px;text-align:center;color:#64748b;font-size:12px">No customers match this segment.</div>')
       + '</div>'
-      // Bulk CSV / Walk-in Numbers
-      + '<div style="border-top:1px solid #e4ddd0;padding-top:7px;display:grid;gap:5px">'
-      + '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:11.5px;color:#0f4c32">📤 Extra / Walk-in Numbers (' + extraList.length + ' added)</b>'
-      + '<label style="font-size:10.5px;padding:3px 8px;border-radius:6px;border:1px solid #cbd5ce;background:#f7fbf8;color:#0f4c32;font-weight:700;cursor:pointer">📁 Upload CSV<input type="file" accept=".csv,.txt" style="display:none" onchange="glWaMktUploadCsv(this)"></label></div>'
-      + '<textarea rows="2" oninput="glWaMktExtraNumbers(this.value)" placeholder="Paste extra numbers (e.g. 9876543210, Ravi 9840012345)" style="padding:6px 8px;border:1px solid #d6cfc0;border-radius:7px;font-size:11.5px">' + escHtml(waState.extraNumbersText) + '</textarea>'
-      + '</div>'
+      + '<div style="border-top:1px solid #e4ddd0;padding-top:7px;display:grid;gap:5px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:11.5px;color:#0f4c32">📤 Extra / Walk-in Numbers (' + extraList.length + ' added)</b><label style="font-size:10.5px;padding:3px 8px;border-radius:6px;border:1px solid #cbd5ce;background:#f7fbf8;color:#0f4c32;font-weight:700;cursor:pointer">📁 Upload CSV<input type="file" accept=".csv,.txt" style="display:none" onchange="glWaMktUploadCsv(this)"></label></div>'
+      + '<textarea rows="2" oninput="glWaMktExtraNumbers(this.value)" placeholder="Paste extra numbers (e.g. 9876543210, Ravi 9840012345)" style="padding:6px 8px;border:1px solid #d6cfc0;border-radius:7px;font-size:11.5px">' + escHtml(waState.extraNumbersText) + '</textarea></div>'
       + '</section>'
 
       + '<section class="panel" style="margin:0;padding:12px;display:grid;gap:7px">'
       + '<h2 style="margin:0;font-size:13.5px;color:#0f4c32">3. Scheduled (' + scheduled.length + ') &amp; History (' + history.length + ')</h2>'
       + (scheduled.length
-          ? scheduled.map(c => '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;border:1px solid #e7d7ad;background:#fffdf6;border-radius:8px;font-size:11.5px">'
-              + '<div><b>' + escHtml(c.title) + '</b><div style="color:#92400e;font-size:10.5px">⏰ ' + (c.scheduleMode === 'daily' ? ('Daily at ' + escHtml(c.dailyTime)) : escHtml(String(c.scheduleAt || '').replace('T', ' '))) + ' · ' + (c.totalCount || 0) + ' recipients</div></div>'
-              + '<div style="display:flex;gap:4px"><button type="button" onclick="glWaMktRunScheduledNow(\'' + escHtml(c.id) + '\')" style="font-size:10.5px;padding:3px 8px;border-radius:6px;background:#0f4c32;color:#fff;border:none;cursor:pointer">▶ Now</button><button type="button" onclick="glWaMktDeleteCampaign(\'' + escHtml(c.id) + '\')" style="font-size:10.5px;padding:3px 7px;border-radius:6px;border:1px solid #fca5a5;color:#b91c1c;background:#fff;cursor:pointer">✕</button></div></div>').join('')
+          ? scheduled.map(c => '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;border:1px solid #e7d7ad;background:#fffdf6;border-radius:8px;font-size:11.5px"><div><b>' + escHtml(c.title) + '</b><div style="color:#92400e;font-size:10.5px">⏰ ' + (c.scheduleMode === 'daily' ? ('Daily at ' + escHtml(c.dailyTime)) : escHtml(String(c.scheduleAt || '').replace('T', ' '))) + ' · ' + (c.totalCount || 0) + ' recipients</div></div><div style="display:flex;gap:4px"><button type="button" onclick="glWaMktRunScheduledNow(\'' + escHtml(c.id) + '\')" style="font-size:10.5px;padding:3px 8px;border-radius:6px;background:#0f4c32;color:#fff;border:none;cursor:pointer">▶ Now</button><button type="button" onclick="glWaMktDeleteCampaign(\'' + escHtml(c.id) + '\')" style="font-size:10.5px;padding:3px 7px;border-radius:6px;border:1px solid #fca5a5;color:#b91c1c;background:#fff;cursor:pointer">✕</button></div></div>').join('')
           : '<div style="font-size:11.5px;color:#64748b">No scheduled campaigns yet.</div>')
       + (history.length
-          ? '<div style="margin-top:4px;display:grid;gap:5px">' + history.slice(0, 8).map(c =>
-              '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 9px;border:1px solid #e4ddd0;border-radius:8px;font-size:11.5px">'
-              + '<div><b>' + escHtml(c.title) + '</b><div style="color:#64748b;font-size:10.5px">✓ ' + (c.sentCount || 0) + '/' + (c.totalCount || 0) + ' sent · ' + escHtml(String(c.sentAt || c.createdAt || '').slice(0, 16).replace('T', ' ')) + '</div></div>'
-              + '<button type="button" onclick="glWaMktReuse(\'' + escHtml(c.id) + '\')" style="font-size:10.5px;padding:3px 8px;border-radius:6px;border:1px solid #cbd5ce;background:#f7fbf8;color:#0f4c32;cursor:pointer">↻ Reuse</button></div>'
-            ).join('') + '</div>'
+          ? '<div style="margin-top:4px;display:grid;gap:5px">' + history.slice(0, 8).map(c => '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 9px;border:1px solid #e4ddd0;border-radius:8px;font-size:11.5px"><div><b>' + escHtml(c.title) + '</b><div style="color:#64748b;font-size:10.5px">✓ ' + (c.sentCount || 0) + '/' + (c.totalCount || 0) + ' sent · ' + escHtml(String(c.sentAt || c.createdAt || '').slice(0, 16).replace('T', ' ')) + '</div></div><button type="button" onclick="glWaMktReuse(\'' + escHtml(c.id) + '\')" style="font-size:10.5px;padding:3px 8px;border-radius:6px;border:1px solid #cbd5ce;background:#f7fbf8;color:#0f4c32;cursor:pointer">↻ Reuse</button></div>').join('') + '</div>'
           : '')
-      + '</section>'
-      + '</div>'
-      + '</div>'
-      + '</div>';
+      + '</section></div></div></div>';
   };
 
   function ensureWaNavButton() {
@@ -734,15 +637,11 @@
       const nav = document.getElementById('nav');
       if (!nav || document.getElementById('glNavWaMarketingBtn')) return;
       const btn = document.createElement('button');
-      btn.id = 'glNavWaMarketingBtn';
-      btn.type = 'button';
+      btn.id = 'glNavWaMarketingBtn'; btn.type = 'button';
       btn.className = (window.page === PAGE_NAME ? 'active' : '');
       btn.setAttribute('data-page', PAGE_NAME);
       btn.innerHTML = '<span>💬 WhatsApp Marketing</span>';
-      btn.onclick = () => {
-        window.page = PAGE_NAME;
-        if (typeof render === 'function') render();
-      };
+      btn.onclick = () => { window.page = PAGE_NAME; if (typeof render === 'function') render(); };
       nav.appendChild(btn);
     } catch (_) {}
   }
@@ -753,11 +652,9 @@
       if (typeof window.glCanAccessWhatsApp === 'function' && !window.glCanAccessWhatsApp()) return;
       const appEl = document.getElementById('app');
       if (!appEl || document.getElementById('glRateBookWaBtn')) return;
-      const head = appEl.querySelector('.panel h2, h1, h2');
-      if (!head) return;
+      const head = appEl.querySelector('.panel h2, h1, h2'); if (!head) return;
       const b = document.createElement('button');
-      b.id = 'glRateBookWaBtn';
-      b.type = 'button';
+      b.id = 'glRateBookWaBtn'; b.type = 'button';
       b.onclick = () => window.glWaMktOpenRateBroadcast();
       b.style.cssText = 'margin-left:10px;padding:5px 11px;border-radius:999px;border:none;background:linear-gradient(135deg,#0f4c32,#15803d);color:#fff;font-size:11.5px;font-weight:750;cursor:pointer;vertical-align:middle';
       b.textContent = '💬 Broadcast Today\'s Rate';
@@ -777,10 +674,7 @@
         const appEl = document.getElementById('app');
         if (appEl) appEl.innerHTML = window.glRenderWhatsAppMarketingView();
         const btn = document.getElementById('glNavWaMarketingBtn');
-        if (btn) {
-          document.querySelectorAll('#nav button.active').forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
-        }
+        if (btn) { document.querySelectorAll('#nav button.active').forEach(b => b.classList.remove('active')); btn.classList.add('active'); }
       }
       return out;
     };
