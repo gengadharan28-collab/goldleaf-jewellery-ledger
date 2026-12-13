@@ -221,15 +221,18 @@
     try {
       const appEl = document.getElementById('app');
       if (!appEl || document.getElementById('glImportGoogleContactsBtn')) return;
-      const uploadBtn = Array.from(appEl.querySelectorAll('button')).find(b => /Upload Customers/i.test(b.textContent || ''));
-      if (!uploadBtn || !uploadBtn.parentElement) return;
+      const uploadBtn = Array.from(appEl.querySelectorAll('button')).find(b => /Upload Customers|rcoImportCustomerCsv/i.test((b.textContent || '') + ' ' + (b.getAttribute('onclick') || '')));
+      const regHead = !uploadBtn ? Array.from(appEl.querySelectorAll('section.panel h2')).find(h => /Customer register|Register a customer|வாடிக்கையாளர் பதிவு/i.test(h.textContent || '')) : null;
+      const anchor = uploadBtn || regHead;
+      if (!anchor || !anchor.parentElement) return;
       const btn = document.createElement('button');
       btn.id = 'glImportGoogleContactsBtn';
       btn.type = 'button';
       btn.onclick = () => window.glStartPhoneContactImport();
-      btn.style.cssText = 'display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:8px;border:1.5px solid #0f4c32;background:#ecfdf5;color:#0f4c32;font-weight:750;font-size:11.5px;cursor:pointer';
-      btn.textContent = '📱 Import Google Contacts';
-      uploadBtn.parentElement.insertBefore(btn, uploadBtn.nextSibling);
+      btn.style.cssText = 'display:inline-flex;align-items:center;gap:5px;padding:6px 12px;margin-left:6px;border-radius:8px;border:1.5px solid #0f4c32;background:linear-gradient(135deg,#0f4c32,#15803d);color:#ffffff;font-weight:750;font-size:11.5px;cursor:pointer;box-shadow:0 2px 6px rgba(15,76,50,.2)';
+      btn.textContent = '📱 Import Phone / Google Contacts';
+      if (uploadBtn) uploadBtn.parentElement.insertBefore(btn, uploadBtn.nextSibling);
+      else regHead.appendChild(btn);
     } catch (_) {}
   }
 

@@ -1,4 +1,4 @@
-const CACHE = 'goldleaf-shell-v2776';
+const CACHE = 'goldleaf-shell-v2777';
 const CORE_SHELL = [
   './',
   './index.html',
@@ -27,7 +27,7 @@ const CORE_SHELL = [
   './gl-whatsapp-marketing.js?v=2767',
   './gl-subscriptions-offers.js?v=2756',
   './gl-print-studio.js?v=2758',
-  './gl-phone-contacts.js?v=2772',
+  './gl-phone-contacts.js?v=2777',
   './retail-groups-accounts.js?v=2.39.24&flyout=1&wabridge=1',
   './retail-product-workflow.js?v=2.39.00',
   './retail-stock-verification.js?v=2.39.25&flyout=1&tagbar=1',
@@ -37,7 +37,7 @@ const CORE_SHELL = [
   './retail-jewel-loan.js?v=2.38.12&loanfix=5',
   './gl-datatable-drill.js?v=2.39.09',
   './gl-ui-theme-studio.js?v=2.38.97',
-  './gl-update-center.js?v=2776',
+  './gl-update-center.js?v=2777',
   './gl-voice-call.js?v=2.39.19&calltarget=1',
   './qr-scanner.js?v=2.38.60&turbo=3',
   './vue.global.prod.js?v=3.5.13',
