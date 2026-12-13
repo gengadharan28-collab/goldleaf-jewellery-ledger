@@ -27,6 +27,7 @@
     activeCoupon: '',
     running: false,
     paused: false,
+    waitingReturn: false,
     queue: [],
     queueIdx: 0,
     timerId: null
@@ -350,9 +351,31 @@
     logCustomerMessage(item.id, item.phone10, waState.title, resStatus);
     waState.queueIdx++;
     updateProgressUi();
+    const isMobileDirect = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') && (waState.sendMode || 'app') === 'app' && resStatus !== 'delivered';
+    if (isMobileDirect && waState.queueIdx < waState.queue.length) {
+      // Android 1-Click Flow: pause timer while user taps Send in WhatsApp, then auto-open next customer the instant they return to Goldleaf!
+      waState.waitingReturn = true;
+      updateProgressUi();
+      return;
+    }
     const waitMs = Math.max(3, Number(waState.delaySec) || 10) * 1000;
     waState.timerId = setTimeout(runNextInQueue, waitMs);
   }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && waState.running && !waState.paused && waState.waitingReturn) {
+      waState.waitingReturn = false;
+      setTimeout(() => { if (waState.running && !waState.paused) runNextInQueue(); }, 450);
+    }
+  });
+
+  window.glWaMktSendNextNow = function () {
+    if (!waState.running) return;
+    waState.waitingReturn = false;
+    waState.paused = false;
+    clearTimeout(waState.timerId);
+    runNextInQueue();
+  };
 
   function updateProgressUi() {
     const bar = document.getElementById('glWaProgFill');
@@ -362,8 +385,10 @@
     const done = waState.queue.filter(q => q.status === 'sent' || q.status === 'delivered').length;
     if (bar) bar.style.width = (total ? Math.round((done / total) * 100) : 0) + '%';
     if (lbl) lbl.textContent = waState.running
-      ? (waState.paused ? ('⏸ Paused · ' + done + ' / ' + total + ' sent') : ('▶ Auto Sending · ' + done + ' / ' + total + ' sent (' + waState.delaySec + 's interval)'))
+      ? (waState.waitingReturn ? ('📲 Tap Send in WhatsApp & press Back — Auto-opens Next (' + done + ' / ' + total + ')') : (waState.paused ? ('⏸ Paused · ' + done + ' / ' + total + ' sent') : ('▶ Auto Sending · ' + done + ' / ' + total + ' sent (' + waState.delaySec + 's interval)')))
       : (total ? ('✓ Completed · ' + done + ' / ' + total + ' sent') : 'Ready to send');
+    const nextBtn = document.getElementById('glWaNextBtn');
+    if (nextBtn) nextBtn.style.display = (waState.running && waState.queueIdx < total) ? 'inline-flex' : 'none';
     if (listEl && total) {
       listEl.innerHTML = waState.queue.slice(0, 60).map(q =>
         '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;border-bottom:1px solid #ece7dc;font-size:11.5px">'
@@ -604,7 +629,7 @@
       + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><b style="font-size:12px;color:#0f4c32">⚡ Auto Message Sender ' + (cfg.metaPhoneId && cfg.metaToken ? '<span style="color:#15803d;font-size:10.5px">(Meta Cloud API Active)</span>' : '') + '</b>'
       + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#475569">Via:<select id="glWaMktSendMode" style="padding:3px 6px;border-radius:6px;border:1px solid #cbd5ce;font-size:11px"><option value="app" ' + (waState.sendMode === 'app' ? 'selected' : '') + '>📱 Direct WhatsApp App</option><option value="ext" ' + (waState.sendMode === 'ext' ? 'selected' : '') + '>⚡ Chrome Auto-Send Ext</option><option value="api" ' + (waState.sendMode === 'api' ? 'selected' : '') + '>🤖 Meta Cloud API</option></select></label>'
       + '<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#475569">Delay:<select id="glWaMktDelay" style="padding:3px 6px;border-radius:6px;border:1px solid #cbd5ce;font-size:11px">' + [5, 10, 15, 30].map(s => '<option value="' + s + '" ' + (waState.delaySec === s ? 'selected' : '') + '>' + s + ' sec</option>').join('') + '</select></label></div></div>'
-      + '<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="primary" onclick="glWaMktStartAutoSend()" style="padding:7px 14px;border-radius:8px;font-size:12px;font-weight:750">▶ Start Auto Send (' + targets.length + ')</button><button type="button" onclick="glWaMktPauseResume()" style="padding:7px 11px;border-radius:8px;font-size:11.5px">⏸ Pause / Resume</button><button type="button" onclick="glWaMktStop()" style="padding:7px 11px;border-radius:8px;font-size:11.5px;color:#b91c1c;border-color:#fca5a5">⏹ Stop</button></div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="primary" onclick="glWaMktStartAutoSend()" style="padding:7px 14px;border-radius:8px;font-size:12px;font-weight:750">▶ Start Auto Send (' + targets.length + ')</button><button type="button" id="glWaNextBtn" onclick="glWaMktSendNextNow()" style="display:none;padding:7px 13px;border-radius:8px;background:#15803d;color:#fff;border:none;font-size:12px;font-weight:750;cursor:pointer">📲 Send Next Now</button><button type="button" onclick="glWaMktPauseResume()" style="padding:7px 11px;border-radius:8px;font-size:11.5px">⏸ Pause / Resume</button><button type="button" onclick="glWaMktStop()" style="padding:7px 11px;border-radius:8px;font-size:11.5px;color:#b91c1c;border-color:#fca5a5">⏹ Stop</button></div>'
       + '<div style="height:7px;background:#e2e8f0;border-radius:999px;overflow:hidden"><div id="glWaProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,#0f4c32,#22c55e);transition:width .25s"></div></div>'
       + '<div id="glWaProgLabel" style="font-size:11px;font-weight:700;color:#0f4c32">Ready to send</div>'
       + '<div id="glWaQueueList" style="max-height:100px;overflow:auto;border:1px solid #e2ddd2;border-radius:7px;background:#fff"></div>'
