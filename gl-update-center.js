@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.63';
-  const CURRENT_BUILD = 'goldleaf-shell-v2774';
+  const CURRENT_VERSION = '2.39.64';
+  const CURRENT_BUILD = 'goldleaf-shell-v2775';
   const CURRENT_DATE = '13 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v14.apk';
 
@@ -43,7 +43,7 @@
       const webUpToDate = !remote.version || compareVersions(remote.version, CURRENT_VERSION) <= 0;
       const rawApkCode = Number(window.GoldleafSecurity?.getAppVersionCode?.() || (ua.match(/GoldleafAPK\/(\d+)/i)?.[1]) || 0);
       const localApkCode = window.GoldleafWaAutoSend ? Math.max(13, rawApkCode) : rawApkCode;
-      const remoteApkCode = Number(remote.apkVersionCode || 13);
+      const remoteApkCode = Number(remote.apkVersionCode || 14);
       const apkIsLatest = isAndroidApk && (localApkCode >= remoteApkCode);
       const apkBadge = isAndroidApk
         ? (apkIsLatest
@@ -1931,7 +1931,7 @@
       + (updateReady ? '<button type="button" class="primary" onclick="glShowUpdatePrompt(\'waiting\')">⚡ Install Update Now (v' + esc(updateState.remoteRelease?.version || CURRENT_VERSION) + ')</button>' : '')
       + (shopUpdatesOn ? '<button type="button" class="' + (updateReady ? '' : 'primary') + '" onclick="glCheckForUpdate(true)" ' + (updateState.status === 'checking' ? 'disabled' : '') + '>' + (updateState.status === 'checking' ? 'Checking…' : '↻ Check for Updates') + '</button>' : '')
       + ('<button type="button" onclick="glForceHardRefresh()" title="Clears cached shell files and reloads fresh from server">⚡ Force Refresh App</button>')
-      + '<button type="button" onclick="glDownloadApkUpdate()" title="Download Latest Secure Android APK (v' + esc(updateState.remoteRelease?.apkVersion || CURRENT_VERSION) + ' · Build ' + esc(updateState.remoteRelease?.apkVersionCode || 13) + ')" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#0f3d28,#196846);color:#fdf2d0;border:1.5px solid #d4af37;font-weight:800">📲 Latest Android APK (v' + esc(updateState.remoteRelease?.apkVersionCode || 13) + ')</button>'
+      + '<button type="button" onclick="glDownloadApkUpdate()" title="Download Latest Secure Android APK (v' + esc(updateState.remoteRelease?.apkVersion || CURRENT_VERSION) + ' · Build ' + esc(updateState.remoteRelease?.apkVersionCode || 14) + ')" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#0f3d28,#196846);color:#fdf2d0;border:1.5px solid #d4af37;font-weight:800">📲 Latest Android APK (v' + esc(updateState.remoteRelease?.apkVersionCode || 14) + ')</button>'
       + '<button type="button" onclick="glCheckAppUpdateStatus()" title="Verify live if your installed App & APK are on the latest version" style="display:inline-flex;align-items:center;gap:5px;border:1.5px solid #0f4c32;background:#ecfdf5;color:#0f4c32;font-weight:800">🔍 Check App Status</button>'
       + '</div>'
       + '</div>'
