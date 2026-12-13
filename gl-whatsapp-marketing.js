@@ -633,16 +633,28 @@
 
   function ensureWaNavButton() {
     try {
-      if (typeof window.glCanAccessWhatsApp === 'function' && !window.glCanAccessWhatsApp()) return;
+      if (window.goldleafContext?.is_super_admin) return;
       const nav = document.getElementById('nav');
       if (!nav || document.getElementById('glNavWaMarketingBtn')) return;
       const btn = document.createElement('button');
       btn.id = 'glNavWaMarketingBtn'; btn.type = 'button';
-      btn.className = (window.page === PAGE_NAME ? 'active' : '');
+      btn.className = 'erp-nav-item' + (window.page === PAGE_NAME ? ' active' : '');
       btn.setAttribute('data-page', PAGE_NAME);
+      btn.style.cssText = 'display:flex;align-items:center;gap:8px;width:calc(100% - 12px);margin:6px 6px 4px;padding:9px 12px;border-radius:9px;border:1px solid rgba(212,175,55,0.5);background:linear-gradient(135deg,#0f4c32,#15803d);color:#ffffff;font-weight:750;font-size:12px;cursor:pointer;text-align:left;box-shadow:0 2px 6px rgba(15,76,50,0.18)';
       btn.innerHTML = '<span>💬 WhatsApp Marketing</span>';
       btn.onclick = () => { window.page = PAGE_NAME; if (typeof render === 'function') render(); };
       nav.appendChild(btn);
+    } catch (_) {}
+  }
+
+  function observeNav() {
+    try {
+      const nav = document.getElementById('nav');
+      if (!nav || nav.__glWaObserved) return;
+      nav.__glWaObserved = true;
+      new MutationObserver(() => {
+        if (!document.getElementById('glNavWaMarketingBtn')) ensureWaNavButton();
+      }).observe(nav, { childList: true });
     } catch (_) {}
   }
 
@@ -669,6 +681,7 @@
     window.render = function () {
       const out = origRender.apply(this, arguments);
       ensureWaNavButton();
+      observeNav();
       injectRateBookShortcut();
       if (window.page === PAGE_NAME) {
         const appEl = document.getElementById('app');
