@@ -2750,10 +2750,10 @@
           } else {
             qrRect = drawQrDirectOnCanvas(ctx, el.text, clampedX, clampedY, sz, cfg.qrEcc, cfg.qrThickness, cfg.qrStyle);
           }
-          const bw = qrRect ? qrRect.w : sz;
-          const bh = qrRect ? qrRect.h : sz;
-          const bx = (!elRot && qrRect) ? qrRect.x : clampedX;
-          const by = (!elRot && qrRect) ? qrRect.y : clampedY;
+          const bw = sz;
+          const bh = sz;
+          const bx = clampedX;
+          const by = clampedY;
           boxes.push({ id: el.id, label: el.label, kind: 'qr', x: bx, y: by, w: bw, h: bh, rot: elRot, size: pos.size || 100, basePx: scaledBaseQr, refW: dotW, refH: dotH });
         } else if (el.kind === 'barcode') {
           const rawBw = Math.max(44, Math.min((elSwap ? (dotH - fPadY * 2) : (dotW - fPadX * 2)), Math.round(((pos.w || 88) / 100) * dotW)));
@@ -2838,7 +2838,7 @@
           if (naturalW > availW) {
             if (cfg.wrapText && el.id !== 'tagCode') {
               ctx.font = mkFont(wantSz, isBold, activeFam);
-              wrappedLines = wrapTextToLines(el.text, availW, 2);
+              wrappedLines = wrapTextToLines(el.text, availW, el.id === 'product' ? 3 : 2);
               drawW = Math.min(availW, Math.max(...wrappedLines.map(ln => Math.ceil(ctx.measureText(ln).width))));
             } else if (isExplicitLarger) {
               // User explicitly enlarged this field (e.g. GW, NW, Tag Code -> 130%/160% or explicit Font pt): preserve FULL requested font height cleanly using horizontal condensing down to 0.55x!

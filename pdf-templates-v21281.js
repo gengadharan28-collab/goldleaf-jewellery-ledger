@@ -1423,7 +1423,10 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
         + '<button type="button" onclick="glTagDesignerEditField(\'' + fd.key + '\')" title="Edit ' + esc(fd.label) + '" style="border:1px solid var(--line,#d6cfc0);background:rgba(15,76,50,.08);color:#0f4c32;border-radius:5px;min-height:20px;height:20px;padding:0 5px;font-size:10px;font-weight:800;cursor:pointer;flex:0 0 auto">✎</button>'
         + '</div>').join('')
     + '</div>'
-    + '<label class="gl-td-chk" style="margin-top:6px;background:rgba(15,76,50,.06);border-color:#0f4c32;padding:4px 7px"><input type="checkbox" id="glTdRespectProdFlags" ' + (d.respectProductPrintFlags !== false ? 'checked' : '') + ' onchange="glTagDesignerUpdate(\'respectProductPrintFlags\',this.checked)"><span style="font-size:10.3px;font-weight:750">🔒 Respect Product Advanced Print-Hide Flags (Wt / MC / Wastage / Other / VA / Rate)</span></label>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'
+    + '<label class="gl-td-chk" style="flex:1;min-width:190px;background:rgba(15,76,50,.06);border-color:#0f4c32;padding:4px 7px"><input type="checkbox" id="glTdRespectProdFlags" ' + (d.respectProductPrintFlags !== false ? 'checked' : '') + ' onchange="glTagDesignerUpdate(\'respectProductPrintFlags\',this.checked)"><span style="font-size:10.3px;font-weight:750">🔒 Respect Product Hide Flags</span></label>'
+    + '<label class="gl-td-chk" style="flex:1;min-width:190px;background:rgba(212,175,55,.1);border-color:#d4af37;padding:4px 7px"><input type="checkbox" id="glTdWrapProdChk" ' + (d.wrapText ? 'checked' : '') + ' onchange="glTagDesignerUpdate(\'wrapText\',this.checked)"><span style="font-size:10.3px;font-weight:750">↩ Wrap Long Product Name (2-3 Lines)</span></label>'
+    + '</div>'
     + '<div id="glTdProdFlagHint" style="font-size:9.8px;color:#92400e;margin-top:3px"></div>'
     + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px">'
     + '<label class="gl-td-f"><span>GW Prefix</span><input type="text" maxlength="10" placeholder="Blank = off" value="' + esc(d.prefixGw ?? 'GW:') + '" oninput="glTagDesignerUpdate(\'prefixGw\',this.value)"></label>'
@@ -1518,6 +1521,14 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<button type="button" id="glTdRotCycleBtn" class="gl-td-pill ' + ((Number(d.rotation) || 0) !== 0 ? 'is-on' : '') + '" onclick="glTagDesignerCycleRotation()" title="Rotate label 90° step-by-step through all 4 angles: 0° -> 90° -> 180° -> 270°">↻ ' + (Number(d.rotation) || 0) + '°</button>'
     + '<span class="gl-td-pills" data-pill-group="viewZoom" style="gap:2px">'
     + [1, 1.5, 2, 3].map(z => '<button type="button" class="gl-td-pill ' + (Math.abs((Number(window._glTagPreviewZoom || 1)) - z) < 0.05 ? 'is-on' : '') + '" onclick="glTagDesignerSetViewZoom(' + z + ')" title="Preview zoom ' + z + 'x (display only)">' + z + '×</button>').join('')
+    + '</span>'
+    + '<span class="gl-td-pills" style="gap:2px" title="Precision 1% Nudge & Center for selected field or QR">'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerQuickNudge(-1,0)" title="Nudge Left">◀</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerQuickNudge(0,-1)" title="Nudge Up">▲</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerQuickNudge(0,1)" title="Nudge Down">▼</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerQuickNudge(1,0)" title="Nudge Right">▶</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerCenterSel(\'h\')" title="Center Horizontally">⬌</button>'
+    + '<button type="button" class="gl-td-pill" onclick="glTagDesignerCenterSel(\'v\')" title="Center Vertically">⬍</button>'
     + '</span>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerUndo()" title="Undo (Ctrl+Z)">↩</button>'
     + '<button type="button" class="gl-td-pill" onclick="glTagDesignerRedo()" title="Redo (Ctrl+Y)">↪</button>'
@@ -3569,8 +3580,13 @@ window.glBindTagCanvasDrag = function (canvasEl) {
     const loc = toLocalStickerXY(pt, meta);
     const localX = loc.x;
     const localY = loc.y;
-    let dxPct = ((localX - dragging.startX) / dotW) * 100;
-    let dyPct = ((localY - dragging.startY) / dotH) * 100;
+    const rawDxPx = localX - dragging.startX;
+    const rawDyPx = localY - dragging.startY;
+    // Straight-axis deadzone: moving slightly up/down won't drift sideways (and vice versa)
+    const effDxPx = (Math.abs(rawDxPx) < 3 && Math.abs(rawDyPx) >= 3) ? 0 : rawDxPx;
+    const effDyPx = (Math.abs(rawDyPx) < 3 && Math.abs(rawDxPx) >= 3) ? 0 : rawDyPx;
+    let dxPct = (effDxPx / dotW) * 100;
+    let dyPct = (effDyPx / dotH) * 100;
 
     // Smart Alignment Guides & Optional 1mm Snap Grid (smooth free drag for QR/barcode without vertical line-snapping jerks!)
     const guides = [];
@@ -3623,6 +3639,49 @@ window.glBindTagCanvasDrag = function (canvasEl) {
   };
   canvasEl.addEventListener('pointerup', endDrag);
   canvasEl.addEventListener('pointercancel', endDrag);
+};
+window.glTagDesignerQuickNudge = function (dxPct, dyPct) {
+  const d = window._glTagDesignerDraft;
+  const meta = window._glTagInteractiveMeta;
+  if (!d || !meta) return;
+  if (!d.freeLayout) window.glTagDesignerToggleFreeMode(document.getElementById('glTdFreeToggleBtn'));
+  const ids = window.glTagDesignerGetSelectedIds();
+  if (!ids.length) return;
+  window.glTagDesignerPushHistory();
+  const dotW = Math.max(1, meta.dotW || 400);
+  const dotH = Math.max(1, meta.dotH || 200);
+  ids.forEach(id => {
+    const e = window.glTagDesignerEnsureElEntry(id);
+    const bx = (meta.boxes || []).find(b => b.id === id);
+    const maxX = bx ? Math.max(0, Number((((dotW - bx.w) / dotW) * 100).toFixed(1))) : 98;
+    const maxY = bx ? Math.max(0, Number((((dotH - bx.h) / dotH) * 100).toFixed(1))) : 98;
+    const curX = bx ? Number(((bx.x / dotW) * 100).toFixed(1)) : (Number(e.x) || 0);
+    const curY = bx ? Number(((bx.y / dotH) * 100).toFixed(1)) : (Number(e.y) || 0);
+    e.x = Number(Math.max(0, Math.min(maxX, curX + dxPct)).toFixed(1));
+    e.y = Number(Math.max(0, Math.min(maxY, curY + dyPct)).toFixed(1));
+    if (e.align === 'center' || e.align === 'right') e.align = 'left';
+  });
+  window.glTagDesignerRenderPreview();
+};
+window.glTagDesignerCenterSel = function (axis) {
+  const d = window._glTagDesignerDraft;
+  const meta = window._glTagInteractiveMeta;
+  if (!d || !meta) return;
+  if (!d.freeLayout) window.glTagDesignerToggleFreeMode(document.getElementById('glTdFreeToggleBtn'));
+  const ids = window.glTagDesignerGetSelectedIds();
+  if (!ids.length) return;
+  window.glTagDesignerPushHistory();
+  const dotW = Math.max(1, meta.dotW || 400);
+  const dotH = Math.max(1, meta.dotH || 200);
+  ids.forEach(id => {
+    const e = window.glTagDesignerEnsureElEntry(id);
+    const bx = (meta.boxes || []).find(b => b.id === id);
+    if (!bx) return;
+    if (axis === 'h') e.x = Number(Math.max(0, ((dotW - bx.w) / 2 / dotW) * 100).toFixed(1));
+    if (axis === 'v') e.y = Number(Math.max(0, ((dotH - bx.h) / 2 / dotH) * 100).toFixed(1));
+    if (e.align === 'center' || e.align === 'right') e.align = 'left';
+  });
+  window.glTagDesignerRenderPreview();
 };
 window.glTagDesignerRenderPreview = function () {
   const dp = window.goldleafDirectPrint;
