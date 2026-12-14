@@ -5687,10 +5687,12 @@ window.rcSaveTagBatch=async function(e,printAfter=false){
       tag.updatedAt=now;
     }
   }
+  const savedRefs=items.map(t=>rcDocs('retail-tagging').find(z=>z.tagCode===t.tagCode)).filter(Boolean);
   const printed=items.map(t=>Object.assign({},t,rcDocs('retail-tagging').find(z=>z.tagCode===t.tagCode)||{}));
   if(f) delete f.dataset.entryDirty;
   rcTagEdit='';
   if(wasEditing&&typeof window.rvToggleTagCreate==='function')window.rvToggleTagCreate(false,true);
+  if(printAfter&&savedRefs.length&&typeof window.rvMarkTagsPrinted==='function')window.rvMarkTagsPrinted(savedRefs);
   const pending=save();render();rcSaveStatus(pending,wasEditing?('Updated Tag '+(items[0]?.tagCode||'')):(items.length>1?(items.length+' Tags'):'Tag'));
   if(printAfter)rcPrintTagBatch(printed);
 };

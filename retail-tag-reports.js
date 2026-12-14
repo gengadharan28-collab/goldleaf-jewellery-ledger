@@ -12,7 +12,7 @@ function tagReportSet(field,value){({search:()=>tagReportSearch=value,metal:()=>
 function tagReportDate(t){return String(t.tagDate||t.createdAt||'').slice(0,10)}
 function tagReportMetalOf(t){const p=rcDocs('retail-product').find(p=>p.id===t.productId||String(p.name||'').toLowerCase()===String(t.product||'').toLowerCase());if(p?.metalType)return p.metalType;if(t.metalType)return t.metalType;return /silver/i.test(t.product||'')?'Silver':'Gold'}
 function tagReportAvailable(t){const st=String(t?.status||'');if(/partial/i.test(st))return n(t?.netWeight??t?.grossWeight)>0.0005&&n(t?.pieces)>0;return !/sold|issued|returned|removed|transit/i.test(st)}
-function tagReportAll(){if(typeof window.rvSyncAllPartialTags==='function')window.rvSyncAllPartialTags();return rcDocs('retail-tagging').filter(t=>t&&t.tagCode)}
+function tagReportAll(){if(typeof window.rvSyncAllPartialTags==='function')window.rvSyncAllPartialTags();return rcDocs('retail-tagging').filter(t=>t&&t.tagCode).sort((a,b)=>String(a.tagCode||'').localeCompare(String(b.tagCode||''),undefined,{numeric:true,sensitivity:'base'}))}
 function tagReportFiltered(){const term=tagReportSearch.trim().toLowerCase(),asof=tagReportAsOf;return tagReportAll().filter(t=>{
   const date=tagReportDate(t),metal=tagReportMetalOf(t);
   if(tagReportMetal!=='All'&&metal!==tagReportMetal)return false;
