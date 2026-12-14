@@ -891,7 +891,7 @@ window.pullCloud=async function(){
     const sharedRates=shared.data||{};
     if(!goldleafContext.has_access){db.rates=sharedRates;render();setCloudStatus('Trial ended · contact Goldleaf Super Admin');return}
     const {data,error}=await client.from('goldleaf_shop_ledgers').select('payload,updated_at').eq('shop_id',goldleafContext.shop_id).maybeSingle();if(error)throw error;
-    if(data?.payload){const pending=localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1';db=v2MergeCloudLedgers(data.payload,db,pending);ensureExtendedData();needsPush=JSON.stringify(db)!==JSON.stringify(data.payload);v2LastCloudUpdatedAt=data.updated_at||''}
+    if(data?.payload){const pending=localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1';db=v2MergeCloudLedgers(data.payload,db,pending);try{const vKey='goldleaf_unsynced_vault_'+goldleafContext.shop_id;const vRaw=localStorage.getItem(vKey);if(vRaw){const vObj=JSON.parse(vRaw);if(vObj&&vObj.db){db=v2MergeCloudLedgers(db,vObj.db,true);localStorage.setItem(V2_CLOUD_PENDING_KEY,'1');}localStorage.removeItem(vKey);}}catch(_){}ensureExtendedData();needsPush=JSON.stringify(db)!==JSON.stringify(data.payload);v2LastCloudUpdatedAt=data.updated_at||''}
     else needsPush=true;
     db.sharedRates=sharedRates;glApplySharedOrShopRates(sharedRates);localStorage.setItem(dbkey,JSON.stringify(db));
     setCloudStatus('Cloud sync · '+(goldleafContext.shop_name||session.user.email));if(window.setupGoldleafRealtimeSync)setupGoldleafRealtimeSync();if(!v2HasFocusedEdit())render();

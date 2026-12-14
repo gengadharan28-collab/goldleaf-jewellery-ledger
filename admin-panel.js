@@ -176,6 +176,18 @@ window.platformSignOut = async function() {
     return;
   }
   try {
+    // Zero-data-loss safeguard: flush unsynced local data to cloud first, or stash in per-shop recovery vault
+    const preSignOutShopId = goldleafContext?.shop_id || '';
+    if (localStorage.getItem(V2_CLOUD_PENDING_KEY) === '1' && typeof window.pushCloud === 'function') {
+      try {
+        await Promise.race([window.pushCloud(), new Promise(r => setTimeout(r, 4000))]);
+      } catch (_) {}
+    }
+    if (preSignOutShopId && localStorage.getItem(V2_CLOUD_PENDING_KEY) === '1') {
+      try {
+        localStorage.setItem('goldleaf_unsynced_vault_' + preSignOutShopId, JSON.stringify({ savedAt: new Date().toISOString(), db }));
+      } catch (_) {}
+    }
     if (typeof window.glReleaseScreenSlot === 'function') await window.glReleaseScreenSlot();
     try { window.GoldleafNotifications?.clearSessionForAlerts?.(); } catch (_) {}
     const result = await client.auth.signOut();
