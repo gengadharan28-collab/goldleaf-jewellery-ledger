@@ -2720,18 +2720,21 @@ window.pullCloud=async function(){
       localStorage.removeItem('goldleaf-device-backup-before-shop-login');
       const local=platformReadShopCache(shop);
       db=local&&(!remote.payload?.recordsResetToken||local.recordsResetToken===remote.payload.recordsResetToken)?v2MergeCloudLedgers(remote.payload,local,true):Object.assign(init(),remote.payload||{});
+      try{const vKey='goldleaf_unsynced_vault_'+shop;const vRaw=localStorage.getItem(vKey);if(vRaw){const vObj=JSON.parse(vRaw);if(vObj&&vObj.db)db=v2MergeCloudLedgers(db,vObj.db,true);localStorage.removeItem(vKey);}}catch(_){}
       platformLedgerShop=shop;if(JSON.stringify(db)!==JSON.stringify(remote.payload||{}))localStorage.setItem(V2_CLOUD_PENDING_KEY,'1');
     }else if(previous?.retail_enabled!==goldleafContext.retail_enabled||previous?.wholesale_enabled!==goldleafContext.wholesale_enabled){db=Object.assign(init(),remote.payload||{});localStorage.removeItem(V2_CLOUD_PENDING_KEY);}
     else if(!unchangedHydrated){const pending=localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1';db=v2MergeCloudLedgers(remote.payload,db,pending);if(JSON.stringify(db.retailDocuments||[])!==JSON.stringify(remote.payload?.retailDocuments||[])||JSON.stringify(db.retailSuppliers||[])!==JSON.stringify(remote.payload?.retailSuppliers||[])||JSON.stringify(db.wholesaleLots||[])!==JSON.stringify(remote.payload?.wholesaleLots||[])||JSON.stringify(db.wholesalePacketSales||[])!==JSON.stringify(remote.payload?.wholesalePacketSales||[])||JSON.stringify(db.wholesalePacketReturns||[])!==JSON.stringify(remote.payload?.wholesalePacketReturns||[])||JSON.stringify(db.shopRates||null)!==JSON.stringify(remote.payload?.shopRates||null)||JSON.stringify(db.pdfSettings?.retail?.uiThemeShopDefault||null)!==JSON.stringify(remote.payload?.pdfSettings?.retail?.uiThemeShopDefault||null))localStorage.setItem(V2_CLOUD_PENDING_KEY,'1');}
     ensureExtendedData();window.glIndexExistingRecordIds?.();window.glApplyCustomBillFormatCss?.();window.glApplySavedAppearance?.();db.sharedRates=shared.data||{};if(typeof glApplySharedOrShopRates==='function')glApplySharedOrShopRates(db.sharedRates);else db.rates=goldleafContext?.shared_rates_enabled!==false?Object.assign({},db.sharedRates):(db.shopRates?.enabled?Object.assign({},db.shopRates):db.rates);window.glRefreshLiveRateBar?.();if(goldleafContext?.shared_rates_enabled===false && db.shopRates?.enabled && Number(db.shopRates.gold24)>0){try{localStorage.setItem('goldleaf-cached-public-rates',JSON.stringify(Object.assign({},db.shopRates,shared.data?._shopModulePrefs?{_shopModulePrefs:shared.data._shopModulePrefs}:{})));}catch{}}v2LastCloudUpdatedAt=remote.updated_at||'';window.glLastContextSyncAt=Date.now();platformStoreLedger();platformWriteContextCache();platformError='';
     if (!goldleafContext.is_super_admin && typeof window.glClaimScreenSlot === 'function') Promise.resolve(window.glClaimScreenSlot(false)).catch(() => {});
     if (typeof window.setupGoldleafRealtimeSync === 'function') setTimeout(() => { try { window.setupGoldleafRealtimeSync(); } catch (_) {} }, 0);
-    setCloudStatus(localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1'?'Entry saved here · waiting to sync':'Cloud · '+goldleafContext.shop_name);
+    const hasPendingPush = localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1';
+    setCloudStatus(hasPendingPush?'Entry saved here · syncing now…':'Cloud · '+goldleafContext.shop_name);
     const dataChanged = glUiSyncSignature() !== beforeSig;
     const bootRendered = !!window.__glSyncHydrated && !previous && !resetApplied;
     const ctxChanged = previous?.has_access!==goldleafContext.has_access||previous?.retail_enabled!==goldleafContext.retail_enabled||previous?.wholesale_enabled!==goldleafContext.wholesale_enabled||previous?.jewel_loan_enabled!==goldleafContext.jewel_loan_enabled||prevModsJson!==nextModsJson||(window.glScreenState&&!window.glScreenState.allowed);
     if(ctxChanged) window.erpApplyModuleEntitlements?.();
     if(resetApplied||(!unchangedHydrated&&dataChanged&&!v2HasFocusedEdit())||(!bootRendered&&!previous)||(ctxChanged&&!v2HasFocusedEdit()))render();
+    if(hasPendingPush) setTimeout(()=>{ try{ window.pushCloud?.(); }catch(_){} }, 120);
   }catch(error){window.glLastContextSyncAt=Date.now();platformError=error.message;window.v2LastSyncError=error.message;setCloudStatus('Cloud connection needs attention');if(!previous&&!v2HasFocusedEdit())render();}
   finally{v2CloudBusy=false;}
 };
