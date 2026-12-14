@@ -69,7 +69,7 @@ const RV_ROOF_SECTIONS = [
 let rvTab = 'group-list', rvDraft = null, rvSearch = '', rvDate = '', rvRfidFrom = '', rvRfidTo = '';
 let rvStockPage = 'tagging';
 let rvTagTab = 'tagging', rvSoldSearch = '', rvSoldDate = '';
-let rvTagShowCreate = false, rvTagListSearch = '', rvTagListTagNo = '', rvTagListProduct = '', rvTagListGrossWt = '', rvTagListFrom = '', rvTagListTo = '', rvTagListGroup = '', rvTagListMetal = '', rvTagListStatus = '', rvTagHiddenCols = new Set(['Di.Carat','Di.Pcs','Reference 1']), rvSelectedTagIds = new Set();
+let rvTagShowCreate = false, rvTagListSearch = '', rvTagListTagNo = '', rvTagListProduct = '', rvTagListGrossWt = '', rvTagListFrom = '', rvTagListTo = '', rvTagListGroup = '', rvTagListMetal = '', rvTagListStatus = '', rvTagListPrintStatus = '', rvTagHiddenCols = new Set(['Di.Carat','Di.Pcs','Reference 1']), rvSelectedTagIds = new Set();
 let rvVoucherState = { showForm: false, editId: '', search: '', from: '', to: '', metal: '', showCancel: false, detailMode: false, hiddenCols: new Set() };
 let rvReorderState = { showForm: false, editId: '', search: '', group: '' };
 let rvGiftState = { showForm: false, editId: '', search: '', from: '', to: '', prefillLotId: '' };
@@ -342,49 +342,195 @@ window.rvTagFilterLive = function(field, inp) {
   }
 };
 window.rvTagSortDir = window.rvTagSortDir || 'asc';
+window.rvTagSortBy = window.rvTagSortBy || 'tag-asc';
 window.rvToggleTagSortDir = function() {
   window.rvTagSortDir = window.rvTagSortDir === 'desc' ? 'asc' : 'desc';
+  window.rvTagSortBy = window.rvTagSortDir === 'desc' ? 'tag-desc' : 'tag-asc';
   rvRefreshStockHub();
 };
+window.rvSetTagSortBy = function(mode) {
+  window.rvTagSortBy = mode || 'tag-asc';
+  window.rvTagSortDir = mode === 'tag-desc' ? 'desc' : 'asc';
+  rvRefreshStockHub();
+};
+function rvSortTagRows(list) {
+  const arr = [...(list || [])];
+  const mode = window.rvTagSortBy || (window.rvTagSortDir === 'desc' ? 'tag-desc' : 'tag-asc');
+  const cmpTag = (a, b) => String(a.tagCode || '').localeCompare(String(b.tagCode || ''), undefined, { numeric: true, sensitivity: 'base' });
+  if (mode === 'tag-desc') return arr.sort((a, b) => -cmpTag(a, b));
+  if (mode === 'latest') return arr.sort((a, b) => String(b.createdAt || b.tagDate || '').localeCompare(String(a.createdAt || a.tagDate || '')) || -cmpTag(a, b));
+  if (mode === 'gross-asc') return arr.sort((a, b) => (rvNum(a.grossWeight) - rvNum(b.grossWeight)) || cmpTag(a, b));
+  if (mode === 'gross-desc') return arr.sort((a, b) => (rvNum(b.grossWeight) - rvNum(a.grossWeight)) || cmpTag(a, b));
+  if (mode === 'product-asc') return arr.sort((a, b) => String(a.product || '').localeCompare(String(b.product || ''), undefined, { sensitivity: 'base' }) || cmpTag(a, b));
+  if (mode === 'lot-asc') return arr.sort((a, b) => String(a.lotEntry || '').localeCompare(String(b.lotEntry || ''), undefined, { numeric: true, sensitivity: 'base' }) || cmpTag(a, b));
+  return arr.sort(cmpTag);
+}
 window.rvMarkTagsPrinted = function(tags) {
   try {
     const nowIso = new Date().toISOString();
-    (tags || []).forEach(t => { if (t) t.lastPrintedAt = nowIso; });
+    const ids = [];
+    (tags || []).forEach(t => {
+      if (t) {
+        t.lastPrintedAt = nowIso;
+        t.printCount = (Number(t.printCount) || 0) + 1;
+        if (t.id) ids.push(t.id);
+      }
+    });
+    if (ids.length) {
+      try { localStorage.setItem('gl_last_printed_tag_ids', JSON.stringify([...new Set(ids)])); } catch (_) {}
+    }
     if (typeof save === 'function') save();
   } catch (_) {}
 };
+function rvGetLastPrintedIds() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('gl_last_printed_tag_ids') || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch (_) { return []; }
+}
+function rvDispatchTagsPrint(list, copies = 1) {
+  const base = (list || []).filter(Boolean);
+  if (!base.length) return;
+  const c = Math.max(1, Math.min(20, Math.round(Number(copies) || 1)));
+  const expanded = c === 1 ? base : base.flatMap(t => Array.from({ length: c }, () => t));
+  const afterPrint = () => {
+    rvMarkTagsPrinted(base);
+    rvClearSelectedTagsUi();
+    rvRefreshStockHub();
+  };
+  if (window.glDispatchTagPrintItems) {
+    window.glDispatchTagPrintItems(expanded, { isTestRow: false, fromSelectedQr: true }).then(res => {
+      if (!res || !res.handled) {
+        if (window.rcPrintTagBatch) window.rcPrintTagBatch(expanded, { skipUnified: true });
+      }
+      afterPrint();
+    });
+    return;
+  }
+  if (window.rcPrintTagBatch) window.rcPrintTagBatch(expanded);
+  afterPrint();
+}
+// Ensure single-row Print button also marks the tag as Printed & updates printCount
+if (typeof window.rcPrintOneTag === 'function' && !window.rcPrintOneTag._rvWrapped) {
+  const _origPrintOne = window.rcPrintOneTag;
+  window.rcPrintOneTag = function(id) {
+    const t = rcDocs('retail-tagging').find(z => z.id === id);
+    const out = _origPrintOne(id);
+    if (t) { rvMarkTagsPrinted([t]); rvRefreshStockHub(); }
+    return out;
+  };
+  window.rcPrintOneTag._rvWrapped = true;
+}
 window.rvPrintUnprintedTags = function() {
   const all = rcDocs('retail-tagging')
     .filter(t => t && !t.lastPrintedAt && String(t.status || 'In stock') !== 'Sold')
     .sort((a, b) => String(a.tagCode || '').localeCompare(String(b.tagCode || ''), undefined, { numeric: true, sensitivity: 'base' }));
-  if (!all.length) return say('All tags are already printed! Use Select Last or tick checkboxes to reprint.');
-  if (window.glDispatchTagPrintItems) {
-    window.glDispatchTagPrintItems(all, { isTestRow: false, fromSelectedQr: true }).then(res => {
-      if (!res || !res.handled) {
-        if (window.rcPrintTagBatch) window.rcPrintTagBatch(all, { skipUnified: true });
+  if (!all.length) return say('All tags are already printed! Use Quick Select or Reprint Last Batch to reprint.');
+  rvDispatchTagsPrint(all, 1);
+};
+window.rvPrintTagRange = function() {
+  const ans = prompt('Print Tag Range directly (e.g. 10-25 or GL-0010 to GL-0025):');
+  if (!ans) return;
+  const nums = ans.match(/\d+/g);
+  if (!nums || nums.length < 2) return say('Enter start and end numbers, e.g. 10-25');
+  const lo = Math.min(Number(nums[0]), Number(nums[1]));
+  const hi = Math.max(Number(nums[0]), Number(nums[1]));
+  const picks = rcDocs('retail-tagging')
+    .filter(t => {
+      const m = String(t.tagCode || '').match(/(\d+)$/);
+      const v = m ? Number(m[1]) : -1;
+      return v >= lo && v <= hi;
+    })
+    .sort((a, b) => String(a.tagCode || '').localeCompare(String(b.tagCode || ''), undefined, { numeric: true, sensitivity: 'base' }));
+  if (!picks.length) return say('No tags found in range ' + lo + '–' + hi + '.');
+  rvDispatchTagsPrint(picks, 1);
+};
+window.rvReprintLastBatch = function() {
+  const ids = rvGetLastPrintedIds();
+  if (!ids.length) return say('No previous print batch found yet.');
+  const byId = new Map(rcDocs('retail-tagging').map(t => [t.id, t]));
+  const batch = ids.map(id => byId.get(id)).filter(Boolean);
+  if (!batch.length) return say('Last printed tags are no longer available.');
+  rvDispatchTagsPrint(batch, 1);
+};
+window.rvPrintSelectedCopies = function() {
+  const all = rcDocs('retail-tagging');
+  const byId = new Map(all.map(t => [t.id, t]));
+  const selected = [...rvSelectedTagIds].map(id => byId.get(id)).filter(Boolean);
+  if (!selected.length) return say('Select one or more tags in the table first.');
+  const ans = prompt('How many copies per tag? (1 to 20)', '2');
+  if (!ans) return;
+  const copies = Math.max(1, Math.min(20, parseInt(ans, 10) || 1));
+  rvDispatchTagsPrint(selected, copies);
+};
+window.rvBulkSetPrintedFlag = function(markPrinted) {
+  if (!rvSelectedTagIds.size) return say('Select at least one tag first.');
+  const nowIso = new Date().toISOString();
+  let count = 0;
+  for (const t of rcDocs('retail-tagging')) {
+    if (rvSelectedTagIds.has(t.id)) {
+      if (markPrinted) {
+        t.lastPrintedAt = t.lastPrintedAt || nowIso;
+        t.printCount = Math.max(1, Number(t.printCount) || 0);
+      } else {
+        t.lastPrintedAt = '';
+        t.printCount = 0;
       }
-      rvMarkTagsPrinted(all);
-      rvClearSelectedTagsUi();
-      rvRefreshStockHub();
-    });
-    return;
+      count++;
+    }
   }
-  if (window.rcPrintTagBatch) window.rcPrintTagBatch(all);
-  rvMarkTagsPrinted(all);
-  rvClearSelectedTagsUi();
+  rvSelectedTagIds.clear();
+  save();
   rvRefreshStockHub();
+  say((markPrinted ? 'Marked ' : 'Reset to New/Unprinted: ') + count + ' tag(s).');
+};
+window.rvExportSelectedTagsCsv = function() {
+  if (!rvSelectedTagIds.size) return say('Select one or more tags first.');
+  const sel = rcDocs('retail-tagging')
+    .filter(t => rvSelectedTagIds.has(t.id))
+    .sort((a, b) => String(a.tagCode || '').localeCompare(String(b.tagCode || ''), undefined, { numeric: true, sensitivity: 'base' }));
+  const lines = [['Tag Code','Date','Lot','Product','Group','Metal','Pcs','Gross g','Less g','Net g','Purity %','Rate','Total','HUID','Counter','Printed','Status']];
+  sel.forEach(t => lines.push([t.tagCode, t.tagDate || '', t.lotEntry || '', t.product || '', t.group || '', t.metalType || 'Gold', rvQty(t), rvF(t.grossWeight), rvF(t.lessWeight), rvF(t.netWeight), t.purity || '', t.rate || 0, t.totalAmount || 0, t.huid || '', t.counter || t.location || '', t.lastPrintedAt ? ('Yes (' + (t.printCount || 1) + ')') : 'New', t.status || 'In stock']));
+  rvCsvDownload('selected-tags-' + sel.length + '.csv', lines);
+};
+window.rvBulkDeleteSelectedTags = async function() {
+  if (!rvSelectedTagIds.size) return say('Select at least one tag first.');
+  const all = rcDocs('retail-tagging');
+  const blocked = all.filter(tag => rvSelectedTagIds.has(tag.id) && (tag.supplierReturnId || tag.supplierPartialReturnId || tag.soldBySaleId || (tag.partialSales && tag.partialSales.length) || tag.transferId));
+  if (blocked.length) return say('Cannot delete ' + blocked.length + ' tag(s) linked to sales, transfers, or supplier returns. Deselect them first.');
+  if (!(await glModalConfirm('Delete ' + rvSelectedTagIds.size + ' selected tag(s)? This cannot be undone easily.'))) return;
+  const idsToDel = new Set(rvSelectedTagIds);
+  if (!Array.isArray(db.deletedRetailDocumentIds)) db.deletedRetailDocumentIds = [];
+  idsToDel.forEach(id => { if (id && !db.deletedRetailDocumentIds.includes(String(id))) db.deletedRetailDocumentIds.push(String(id)); });
+  db.retailDocuments = (db.retailDocuments || []).filter(d => !(d && idsToDel.has(d.id)));
+  rvSelectedTagIds.clear();
+  save();
+  rvRefreshStockHub();
+  say('Deleted ' + idsToDel.size + ' tag(s).');
 };
 window.rvSelectQuickTags = function(mode) {
   const all = rcDocs('retail-tagging').sort((a, b) => String(a.tagCode || '').localeCompare(String(b.tagCode || ''), undefined, { numeric: true, sensitivity: 'base' }));
   let picks = [];
   if (mode === 'unprinted') {
     picks = all.filter(t => !t.lastPrintedAt && String(t.status || 'In stock') !== 'Sold');
+  } else if (mode === 'lastbatch') {
+    const byTime = [...all].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    const latestMs = byTime[0]?.createdAt ? Date.parse(byTime[0].createdAt) : 0;
+    if (latestMs) {
+      picks = all.filter(t => t.createdAt && Math.abs(latestMs - Date.parse(t.createdAt)) <= 180000);
+    } else if (byTime[0]) {
+      picks = [byTime[0]];
+    }
   } else if (mode === 'today') {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = rvToday();
     picks = all.filter(t => String(t.tagDate || String(t.createdAt || '').slice(0, 10)) === today);
-  } else if (mode === 'last5' || mode === 'last10' || mode === 'last20') {
+  } else if (mode === 'yesterday') {
+    const d = new Date(Date.now() - 86400000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    picks = all.filter(t => String(t.tagDate || String(t.createdAt || '').slice(0, 10)) === d);
+  } else if (mode === 'last5' || mode === 'last10' || mode === 'last20' || mode === 'last50') {
     const n = Number(mode.replace('last', '')) || 10;
-    picks = all.slice(-n);
+    const newest = [...all].sort((a, b) => String(b.createdAt || b.tagDate || '').localeCompare(String(a.createdAt || a.tagDate || '')) || String(b.tagCode || '').localeCompare(String(a.tagCode || ''), undefined, { numeric: true })).slice(0, n);
+    picks = newest.sort((a, b) => String(a.tagCode || '').localeCompare(String(b.tagCode || ''), undefined, { numeric: true, sensitivity: 'base' }));
   } else if (mode === 'range') {
     const ans = prompt('Enter Tag Number range (e.g. 120-135 or GL-0120 to GL-0135):');
     if (!ans) return;
@@ -397,6 +543,23 @@ window.rvSelectQuickTags = function(mode) {
       const v = m ? Number(m[1]) : -1;
       return v >= lo && v <= hi;
     });
+  } else if (mode === 'lot') {
+    const lots = [...new Set(all.map(t => String(t.lotEntry || '').trim()).filter(Boolean))];
+    const ans = prompt('Enter Lot No to select all its tags' + (lots.length ? ' (e.g. ' + lots.slice(-4).join(', ') + ')' : '') + ':', lots[lots.length - 1] || '');
+    if (!ans) return;
+    const q = ans.trim().toLowerCase();
+    picks = all.filter(t => String(t.lotEntry || '').trim().toLowerCase() === q);
+  } else if (mode === 'visible') {
+    const visIds = [...document.querySelectorAll('input[data-rv-tag-chk]')].map(el => el.dataset.rvTagChk);
+    rvSelectedTagIds.clear();
+    visIds.forEach(id => rvSelectedTagIds.add(id));
+    rvRefreshStockHub();
+    return say('Selected all ' + visIds.length + ' visible tag(s).');
+  } else if (mode === 'invert') {
+    const visIds = [...document.querySelectorAll('input[data-rv-tag-chk]')].map(el => el.dataset.rvTagChk);
+    visIds.forEach(id => { if (rvSelectedTagIds.has(id)) rvSelectedTagIds.delete(id); else rvSelectedTagIds.add(id); });
+    rvRefreshStockHub();
+    return say('Inverted selection (' + rvSelectedTagIds.size + ' selected).');
   }
   rvSelectedTagIds.clear();
   picks.forEach(t => rvSelectedTagIds.add(t.id));
@@ -409,21 +572,7 @@ window.rvPrintSelectedTags = function() {
   const byId = new Map(all.map(t => [t.id, t]));
   const selected = [...rvSelectedTagIds].map(id => byId.get(id)).filter(Boolean);
   if (!selected.length) return say('Select one or more tags in the table first.');
-  if (window.glDispatchTagPrintItems) {
-    window.glDispatchTagPrintItems(selected, { isTestRow: false, fromSelectedQr: true }).then(res => {
-      if (!res || !res.handled) {
-        if (window.rcPrintTagBatch) window.rcPrintTagBatch(selected, { skipUnified: true });
-      }
-      rvMarkTagsPrinted(selected);
-      rvClearSelectedTagsUi();
-      rvRefreshStockHub();
-    });
-    return;
-  }
-  if (window.rcPrintTagBatch) window.rcPrintTagBatch(selected);
-  rvMarkTagsPrinted(selected);
-  rvClearSelectedTagsUi();
-  rvRefreshStockHub();
+  rvDispatchTagsPrint(selected, 1);
 };
 window.rvExportTagsCsv = function() {
   const lines = [['Tag Code','Date','Lot','Product','Group','Metal','Pcs','Gross g','Less g','Net g','Purity %','Rate','Total','HUID','Counter','Status']];
@@ -442,8 +591,9 @@ window.rvToggleTagCol = function(col, checked) {
   document.getElementById('rvTagColPicker')?.setAttribute('open', '');
 };
 
-window.rvRenderTagInventoryPanel = function(rows) {
+window.rvRenderTagInventoryPanel = function(rawRows) {
   window.rvSyncAllPartialTags();
+  const rows = rvSortTagRows(rawRows);
   const groups = rvProductGroups();
   const filtered = rows.filter(t => {
     const d = String(t.tagDate || t.createdAt || '').slice(0, 10);
@@ -452,6 +602,8 @@ window.rvRenderTagInventoryPanel = function(rows) {
     if (rvTagListGroup && t.group !== rvTagListGroup) return false;
     if (rvTagListMetal && (t.metalType || 'Gold') !== rvTagListMetal) return false;
     if (rvTagListStatus && (t.status || 'In stock') !== rvTagListStatus) return false;
+    if (rvTagListPrintStatus === 'unprinted' && t.lastPrintedAt) return false;
+    if (rvTagListPrintStatus === 'printed' && !t.lastPrintedAt) return false;
     if (rvTagListTagNo) {
       const qTag = rvTagListTagNo.trim().toLowerCase();
       if (!String(t.tagCode || '').toLowerCase().includes(qTag)) return false;
@@ -484,10 +636,15 @@ window.rvRenderTagInventoryPanel = function(rows) {
     + '</div></details>';
 
   const bulkBar = '<div id="rvBulkActionBar" style="display:' + (rvSelectedTagIds.size > 0 ? 'flex' : 'none') + ';flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;margin-bottom:8px;border:1px solid #d4af37;border-radius:9px;background:#fdf8ea"><b id="rvBulkSelCount">' + rvSelectedTagIds.size + ' selected:</b>'
+    + '<button type="button" onclick="rvPrintSelectedCopies()" style="border-color:#0f4c32;color:#0f4c32;font-weight:700">📋 Print Copies (2x/3x)</button>'
+    + '<button type="button" onclick="rvBulkSetPrintedFlag(true)" title="Mark selected tags as already printed">✅ Mark Printed</button>'
+    + '<button type="button" onclick="rvBulkSetPrintedFlag(false)" title="Put selected tags back in New/Unprinted queue">🔄 Mark New</button>'
     + '<select id="rvBulkStatusSel" style="min-height:32px;height:32px;padding:2px 8px"><option value="">Change Status...</option><option value="In stock">In stock</option><option value="Reserved">Reserved</option><option value="Removed">Removed</option></select>'
     + '<button type="button" onclick="rvBulkUpdateTagStatus()">Apply Status</button>'
-    + '<input id="rvBulkCounterIn" placeholder="Move to Counter / Tray" style="min-height:32px;height:32px;padding:2px 8px;max-width:180px">'
+    + '<input id="rvBulkCounterIn" placeholder="Move to Counter / Tray" style="min-height:32px;height:32px;padding:2px 8px;max-width:165px">'
     + '<button type="button" onclick="rvBulkMoveTagCounter()">Move</button>'
+    + '<button type="button" onclick="rvExportSelectedTagsCsv()">📊 Export Selected</button>'
+    + '<button type="button" class="rb-delete-btn" onclick="rvBulkDeleteSelectedTags()">🗑 Delete Selected</button>'
     + '<button type="button" onclick="rvSelectedTagIds.clear();rvRefreshStockHub()">Clear</button></div>';
 
   const nonTagProds = new Set(rcDocs('retail-product').filter(p => p.isNonTagItem).map(p => String(p.name || '').trim().toLowerCase()));
@@ -509,12 +666,24 @@ window.rvRenderTagInventoryPanel = function(rows) {
     : '';
 
   const unprintedCount = rows.filter(t => t && !t.lastPrintedAt && String(t.status || 'In stock') !== 'Sold').length;
-  return '<section class="panel"><div class="rc-section-title" style="flex-wrap:wrap;gap:8px"><div><h2>Tagging :: Lists (' + filtered.length + ' of ' + rows.length + ' · ' + totPcs + ' pcs · Net ' + rvF(totNet) + ' g)</h2><p class="muted">Sorted cleanly in Tag No order (1, 2, 3…). Click Print New/Unprinted to print only your newly added tags in 1 tap.</p></div>'
+  const lastBatchCount = rvGetLastPrintedIds().length;
+  const sortMode = window.rvTagSortBy || 'tag-asc';
+  return '<section class="panel"><div class="rc-section-title" style="flex-wrap:wrap;gap:8px"><div><h2>Tagging :: Lists (' + filtered.length + ' of ' + rows.length + ' · ' + totPcs + ' pcs · Net ' + rvF(totNet) + ' g)</h2><p class="muted">Sorted cleanly in Tag No order (1, 2, 3…). Use 1-Click Print New, Print Range, Reprint Last Batch, or Quick Select.</p></div>'
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
     + (unprintedCount ? '<button type="button" onclick="rvPrintUnprintedTags()" style="background:linear-gradient(135deg,#0f4c32,#15803d);color:#fff;border:1.5px solid #d4af37;font-weight:800">🖨 Print New / Unprinted (' + unprintedCount + ')</button>' : '')
     + '<button type="button" id="rvBulkPrintBtn" onclick="rvPrintSelectedTags()">🖨 Print QR (' + rvSelectedTagIds.size + ')</button>'
-    + '<select onchange="if(this.value){rvSelectQuickTags(this.value);this.value=\'\'}" style="min-height:36px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);font-size:12px;font-weight:700;color:#0f4c32"><option value="">☑ Quick Select…</option><option value="unprinted">New / Unprinted (' + unprintedCount + ')</option><option value="today">Today\'s Tags</option><option value="last5">Last 5 Tags</option><option value="last10">Last 10 Tags</option><option value="last20">Last 20 Tags</option><option value="range">Tag No Range (e.g. 120-135)</option></select>'
-    + '<button type="button" onclick="rvToggleTagSortDir()" title="Toggle Tag Number order 1→9 or 9→1">' + (window.rvTagSortDir === 'desc' ? '↕ Order: 9→1' : '↕ Order: 1→9') + '</button>'
+    + '<button type="button" onclick="rvPrintTagRange()" title="Type a Tag No range like 10-25 to print immediately">🔢 Print Range</button>'
+    + (lastBatchCount ? '<button type="button" onclick="rvReprintLastBatch()" title="Reprint the exact last printed batch (' + lastBatchCount + ' tags)">🔁 Reprint Last (' + lastBatchCount + ')</button>' : '')
+    + '<select onchange="if(this.value){rvSelectQuickTags(this.value);this.value=\'\'}" style="min-height:36px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);font-size:12px;font-weight:700;color:#0f4c32"><option value="">☑ Quick Select…</option><option value="unprinted">🆕 New / Unprinted (' + unprintedCount + ')</option><option value="lastbatch">⚡ Last Entered Batch</option><option value="today">📅 Today\'s Tags</option><option value="yesterday">📅 Yesterday\'s Tags</option><option value="last5">🕒 Last 5 Tags</option><option value="last10">🕒 Last 10 Tags</option><option value="last20">🕒 Last 20 Tags</option><option value="last50">🕒 Last 50 Tags</option><option value="range">🔢 Tag No Range (e.g. 120-135)</option><option value="lot">📦 By Lot No…</option><option value="visible">👁 All Visible / Filtered</option><option value="invert">🔄 Invert Selection</option></select>'
+    + '<select onchange="rvSetTagSortBy(this.value)" title="Sort Tag List" style="min-height:36px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);font-size:12px;font-weight:700">'
+      + '<option value="tag-asc"' + (sortMode === 'tag-asc' ? ' selected' : '') + '>↕ Tag No: 1 → 9</option>'
+      + '<option value="tag-desc"' + (sortMode === 'tag-desc' ? ' selected' : '') + '>↕ Tag No: 9 → 1</option>'
+      + '<option value="latest"' + (sortMode === 'latest' ? ' selected' : '') + '>🆕 Latest Entry First</option>'
+      + '<option value="gross-asc"' + (sortMode === 'gross-asc' ? ' selected' : '') + '>⚖ Gross Wt: Low → High</option>'
+      + '<option value="gross-desc"' + (sortMode === 'gross-desc' ? ' selected' : '') + '>⚖ Gross Wt: High → Low</option>'
+      + '<option value="product-asc"' + (sortMode === 'product-asc' ? ' selected' : '') + '>📦 Product A → Z</option>'
+      + '<option value="lot-asc"' + (sortMode === 'lot-asc' ? ' selected' : '') + '>🏷 Lot No Order</option>'
+    + '</select>'
     + colPicker + '<button type="button" onclick="rvExportTagsCsv()">Export CSV</button><button type="button" onclick="rvToggleTagCreate(true);setTimeout(()=>window.rcOpenTagSizeMatrixModal&&rcOpenTagSizeMatrixModal(),30)" style="border-color:#0f4c32;color:#0f4c32;background:#ecfdf5;font-weight:750">📐 Size Matrix</button><button type="button" class="primary" onclick="rvToggleTagCreate(true)">＋ Create</button></div></div>'
     + pendingLotBar
     + bulkBar
@@ -528,7 +697,8 @@ window.rvRenderTagInventoryPanel = function(rows) {
     + '<label>Group<select onchange="rvTagListGroup=this.value;rvRefreshStockHub()">' + rvOptions(groups, rvTagListGroup, 'All Groups') + '</select></label>'
     + '<label>Metal<select onchange="rvTagListMetal=this.value;rvRefreshStockHub()">' + rvOptions(['Gold','Silver','Diamond','Platinum','Gift Item','Other'], rvTagListMetal, 'All Metals') + '</select></label>'
     + '<label>Status<select onchange="rvTagListStatus=this.value;rvRefreshStockHub()">' + rvOptions(['In stock','Partially Sold','Reserved','Sold','Issued','In-Transit','Removed','Returned to supplier'], rvTagListStatus, 'All Status') + '</select></label>'
-    + '<button type="button" onclick="rvTagListSearch=rvTagListTagNo=rvTagListProduct=rvTagListGrossWt=rvTagListFrom=rvTagListTo=rvTagListGroup=rvTagListMetal=rvTagListStatus=\'\';rvRefreshStockHub()">Reset</button>'
+    + '<label>Print<select onchange="rvTagListPrintStatus=this.value;rvRefreshStockHub()"><option value="">All Print</option><option value="unprinted"' + (rvTagListPrintStatus === 'unprinted' ? ' selected' : '') + '>🆕 New / Unprinted</option><option value="printed"' + (rvTagListPrintStatus === 'printed' ? ' selected' : '') + '>✅ Printed Only</option></select></label>'
+    + '<button type="button" onclick="rvTagListSearch=rvTagListTagNo=rvTagListProduct=rvTagListGrossWt=rvTagListFrom=rvTagListTo=rvTagListGroup=rvTagListMetal=rvTagListStatus=rvTagListPrintStatus=\'\';rvRefreshStockHub()">Reset</button>'
     + '</div>'
     + (filtered.length ? '<div class="rv-table-wrap"><table class="rv-table"><thead><tr><th><input type="checkbox" id="rvTagSelectAllChk" title="Select all" onchange="rvToggleSelectAllTags(this.checked)"></th>'
       + keepIdx.map(i => '<th>' + esc(allCols[i]) + '</th>').join('') + '<th>Actions</th></tr></thead><tbody>'
@@ -540,8 +710,11 @@ window.rvRenderTagInventoryPanel = function(rows) {
         const statusCell = isPartialActive
           ? '<span style="padding:2px 7px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:10.5px;font-weight:700;white-space:nowrap">Partially Sold (' + rvNum(t.soldPieces) + ' sold)</span>'
           : esc(t.status || 'In stock');
+        const printBadge = !t.lastPrintedAt && String(t.status || 'In stock') !== 'Sold'
+          ? ' <span style="padding:1px 5px;border-radius:999px;background:#dcfce7;color:#166534;font-size:9.5px;font-weight:800;vertical-align:middle">NEW</span>'
+          : (t.lastPrintedAt ? ' <span title="Printed ' + (t.printCount || 1) + ' time(s)" style="padding:1px 5px;border-radius:999px;background:#f1f5f9;color:#475569;font-size:9.5px;font-weight:700;vertical-align:middle">✓' + ((t.printCount || 1) > 1 ? '×' + t.printCount : '') + '</span>' : '');
         const cells = [
-          esc(t.tagDate || '—'), '<b>' + esc(t.tagCode) + '</b>', esc(t.lotEntry || '—'), esc(t.product), esc(t.model || '—'), esc(t.group || '—'),
+          esc(t.tagDate || '—'), '<b>' + esc(t.tagCode) + '</b>' + printBadge, esc(t.lotEntry || '—'), esc(t.product), esc(t.model || '—'), esc(t.group || '—'),
           esc(t.metalType || 'Gold'), qtyCell, grossCell, netCell,
           (t.wastage || 0) + (t.wastageMode === 'grams' ? 'g' : '%'), rateMoney(t.makingRate || 0),
           rateMoney(t.rate), '<b>' + rateMoney(t.totalAmount) + '</b>', esc(t.size || '—'),
