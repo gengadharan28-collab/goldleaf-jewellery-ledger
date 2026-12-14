@@ -1477,7 +1477,7 @@ function rcQuoteItemRow(x={}, i=0){
     +'<td class="rc-q-cell-gross" data-label="Gross Wt (g)"><input data-q="grossWeight" type="number" min="0" step=".001" value="'+(gross||'')+'" placeholder="0.000" oninput="rcQuoteRowCalc(this)"></td>'
     +'<td class="rc-q-cell-stone" data-label="Stone Wt (g)"><input data-q="stoneWeight" type="number" min="0" step=".001" value="'+(stoneWt||0)+'" oninput="rcQuoteRowCalc(this)"><input type="hidden" data-q="stoneAmount" value="'+stoneAmt+'">'+(stoneAmt>0?'<small class="rc-q-stn-badge" style="display:block;font-size:10px;font-weight:750;color:#92400e;line-height:1.15;margin-top:2px" title="Diamond / Stone Charge included in total">+Stn ₹'+Math.round(stoneAmt).toLocaleString('en-IN')+'</small>':'')+'</td>'
     +'<td class="rc-q-cell-net" data-label="Net Wt (g)"><input data-q="netWeight" type="number" min="0" step=".001" value="'+fmt(net)+'" oninput="this.dataset.manualNet=\'1\';rcQuoteRowCalc(this)"></td>'
-    +'<td class="rc-q-cell-wastage" data-label="Wastage"><div class="rc-q-combo"><select data-q="wastageMode" onchange="rcQuoteRowCalc(this)"><option value="percent" '+(wstMode==='percent'?'selected':'')+'>%</option><option value="grams" '+(wstMode==='grams'?'selected':'')+'>g</option></select><input data-q="wastage" type="number" min="0" step=".01" value="'+wst+'" oninput="rcQuoteRowCalc(this)"></div></td>'
+    +'<td class="rc-q-cell-wastage" data-label="Wastage"><div class="rc-q-combo"><select data-q="wastageMode" onchange="rcQuoteRowCalc(this)"><option value="percent" '+(wstMode==='percent'?'selected':'')+'>%</option><option value="grams" '+(wstMode==='grams'?'selected':'')+'>g</option></select><input data-q="wastage" type="number" min="0" step="any" value="'+wst+'" oninput="rcQuoteRowCalc(this)"></div></td>'
     +'<td class="rc-q-cell-making" data-label="Making Charge"><div class="rc-q-combo"><select data-q="makingMode" onchange="rcQuoteRowCalc(this)"><option value="piece" '+(mcMode==='piece'?'selected':'')+'>/pc</option><option value="gram" '+(mcMode==='gram'?'selected':'')+'>/g</option><option value="fixed" '+(mcMode==='fixed'?'selected':'')+'>Fix</option><option value="percent" '+(mcMode==='percent'?'selected':'')+'>%</option></select><input data-q="makingRate" type="number" min="0" step=".01" value="'+mcRate+'" oninput="rcQuoteRowCalc(this)"></div></td>'
     +'<td class="rc-q-cell-rate" data-label="Rate ₹/g"><input data-q="rate" type="number" min="0" step=".01" value="'+rateVal.toFixed(2)+'" oninput="rcQuoteRowCalc(this)"></td>'
     +'<td class="rc-q-cell-ratetax" data-label="Rate + GST"><span class="rc-q-ratetax">₹'+rateTax.toFixed(2)+'</span><input type="hidden" data-q="valueAdded" value="'+valAdded+'"></td>'
@@ -7196,10 +7196,10 @@ window.settingsView = function(){
       + '<label style="display:grid;gap:1px;font-size:9px;color:#a7f3d0">Del Date<input type="date" value="' + esc(rl.deliveryDate || new Date().toISOString().slice(0, 10)) + '" onchange="rcUpdateOrderRateLock({deliveryDate:this.value})" style="min-height:26px;height:26px;padding:1px 3px;border-radius:5px;border:1px solid #6ee7b7;background:#fff;color:#111;font-weight:700;font-size:10px;width:100%;min-width:0"></label>'
       + '</div>'
       + '<div style="display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;align-items:center;font-size:10px;scrollbar-width:none">'
-      + '<button type="button" onclick="rcUpdateOrderRateLock({vaMode:\'split\'})" style="min-height:23px;height:23px;padding:1px 6px;border-radius:5px;border:1px solid ' + (rl.vaMode === 'split' ? '#d4af37;background:#d4af37;color:#0d2b1e' : 'rgba(255,255,255,.3);background:transparent;color:#fff') + ';font-size:10px;font-weight:800;white-space:nowrap;flex-shrink:0;cursor:pointer">Split VA</button>'
-      + '<button type="button" onclick="rcUpdateOrderRateLock({vaMode:\'delivery\'})" style="min-height:23px;height:23px;padding:1px 6px;border-radius:5px;border:1px solid ' + (rl.vaMode === 'delivery' ? '#d4af37;background:#d4af37;color:#0d2b1e' : 'rgba(255,255,255,.3);background:transparent;color:#fff') + ';font-size:10px;font-weight:800;white-space:nowrap;flex-shrink:0;cursor:pointer">Del VA</button>'
-      + '<button type="button" onclick="rcUpdateOrderRateLock({dropRule:\'strict\'})" style="min-height:23px;height:23px;padding:1px 6px;border-radius:5px;border:1px solid ' + (rl.dropRule === 'strict' ? '#6ee7b7;background:#6ee7b7;color:#0d2b1e' : 'rgba(255,255,255,.3);background:transparent;color:#fff') + ';font-size:10px;font-weight:800;white-space:nowrap;flex-shrink:0;cursor:pointer">Strict Lock</button>'
-      + '<button type="button" onclick="rcUpdateOrderRateLock({dropRule:\'lower\'})" style="min-height:23px;height:23px;padding:1px 6px;border-radius:5px;border:1px solid ' + (rl.dropRule === 'lower' ? '#6ee7b7;background:#6ee7b7;color:#0d2b1e' : 'rgba(255,255,255,.3);background:transparent;color:#fff') + ';font-size:10px;font-weight:800;white-space:nowrap;flex-shrink:0;cursor:pointer">Lower Rate</button>'
+      + '<button type="button" onclick="rcUpdateOrderRateLock({vaMode:\'split\'})" title="Wastage calculated proportionally on Order Rate + Delivery Rate" style="min-height:24px;height:24px;padding:1px 7px;border-radius:5px;border:1px solid ' + (rl.vaMode === 'split' ? '#d4af37;background:#d4af37;color:#0d2b1e' : 'rgba(255,255,255,.3);background:transparent;color:#fff') + ';font-size:10px;font-weight:800;white-space:nowrap;flex-shrink:0;cursor:pointer">' + (rl.vaMode === 'split' ? '✓ ' : '') + 'Split VA</button>'
+      + '<button type="button" onclick="rcUpdateOrderRateLock({vaMode:\'delivery\'})" title="Full Wastage calculated on Today Delivery Rate" style="min-height:24px;height:24px;padding:1px 7px;border-radius:5px;border:1px solid ' + (rl.vaMode === 'delivery' ? '#d4af37;background:#d4af37;color:#0d2b1e' : 'rgba(255,255,255,.3);background:transparent;color:#fff') + ';font-size:10px;font-weight:800;white-space:nowrap;flex-shrink:0;cursor:pointer">' + (rl.vaMode === 'delivery' ? '✓ ' : '') + 'Del VA</button>'
+      + '<button type="button" onclick="rcUpdateOrderRateLock({dropRule:\'strict\'})" title="Keep Order Rate for booked weight even if today rate drops" style="min-height:24px;height:24px;padding:1px 7px;border-radius:5px;border:1px solid ' + (rl.dropRule === 'strict' ? '#6ee7b7;background:#6ee7b7;color:#0d2b1e' : 'rgba(255,255,255,.3);background:transparent;color:#fff') + ';font-size:10px;font-weight:800;white-space:nowrap;flex-shrink:0;cursor:pointer">' + (rl.dropRule === 'strict' ? '✓ ' : '') + 'Strict Lock</button>'
+      + '<button type="button" onclick="rcUpdateOrderRateLock({dropRule:\'lower\'})" title="Rate Protection: if Delivery Rate is lower than Order Rate, apply the lower rate" style="min-height:24px;height:24px;padding:1px 7px;border-radius:5px;border:1px solid ' + (rl.dropRule === 'lower' ? '#6ee7b7;background:#6ee7b7;color:#0d2b1e' : 'rgba(255,255,255,.3);background:transparent;color:#fff') + ';font-size:10px;font-weight:800;white-space:nowrap;flex-shrink:0;cursor:pointer">' + (rl.dropRule === 'lower' ? '✓ ' : '') + 'Lower Rate</button>'
       + '</div>'
       + '<div id="rcOrderRateLockStats" style="background:rgba(0,0,0,.24);padding:4px 7px;border-radius:6px;font-size:10.5px;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between">'
       + '<span>Book: <b style="color:#fde68a">' + rl.bookedWt.toFixed(3) + 'g</b>@' + inr(rl.effOrderRate) + '</span>'
@@ -7240,7 +7240,7 @@ window.settingsView = function(){
         if (wstEl.dataset.origWastage === undefined) wstEl.dataset.origWastage = String(wstEl.value || '0');
         const origVa = Number(wstEl.dataset.origWastage) || 0;
         if (computed.vaMode === 'delivery' && computed.blendedRate > 0 && computed.deliveryRate > 0) {
-          wstEl.value = (origVa * (computed.deliveryRate / computed.blendedRate)).toFixed(3);
+          wstEl.value = (origVa * (computed.deliveryRate / computed.blendedRate)).toFixed(2);
         } else {
           wstEl.value = String(origVa);
         }
@@ -7263,10 +7263,10 @@ window.settingsView = function(){
     const statsEl = document.getElementById('rcOrderRateLockStats');
     if (statsEl) {
       const inr = x => '₹' + Math.round(Number(x) || 0).toLocaleString('en-IN');
-      statsEl.innerHTML = '<span>Booked: <b style="color:#fde68a">' + computed.bookedWt.toFixed(3) + ' g</b> @ ' + inr(computed.effOrderRate) + '</span>'
-        + '<span>Balance: <b style="color:#6ee7b7">' + computed.balanceWt.toFixed(3) + ' g</b> @ ' + inr(computed.deliveryRate) + '</span>'
-        + '<span>Blended Rate: <b style="color:#f7d97e">' + inr(computed.blendedRate) + '/g</b></span>'
-        + (computed.excessWt > 0.0005 ? '<span style="color:#86efac">Excess Adv: <b>' + computed.excessWt.toFixed(3) + ' g (' + inr(computed.excessWt * computed.effOrderRate) + ')</b></span>' : '');
+      statsEl.innerHTML = '<span>Book: <b style="color:#fde68a">' + computed.bookedWt.toFixed(3) + 'g</b>@' + inr(computed.effOrderRate) + '</span>'
+        + '<span>Bal: <b style="color:#6ee7b7">' + computed.balanceWt.toFixed(3) + 'g</b>@' + inr(computed.deliveryRate) + '</span>'
+        + '<span>Blend: <b style="color:#f7d97e">' + inr(computed.blendedRate) + '/g</b></span>'
+        + (computed.excessWt > 0.0005 ? '<span style="color:#86efac">Excess: <b>' + computed.excessWt.toFixed(3) + 'g</b></span>' : '');
     }
     if (typeof rcRecalc === 'function') rcRecalc();
   }
@@ -7280,10 +7280,22 @@ window.settingsView = function(){
     if (!cur) return;
     const next = Object.assign({}, cur, patch || {});
     rcApplyRateLockToFormRows(next);
-    // Re-render panel buttons if vaMode or dropRule toggled
+    // Re-render panel buttons if vaMode or dropRule toggled + give crisp status feedback
     if (patch && ('vaMode' in patch || 'dropRule' in patch)) {
+      const c = window.__rcDraftOrderRateLock || next;
       const panel = document.getElementById('rcOrderRateLockPanel');
-      if (panel) panel.outerHTML = window.rcRenderOrderRateLockPanel(window.__rcDraftOrderRateLock);
+      if (panel) panel.outerHTML = window.rcRenderOrderRateLockPanel(c);
+      if (typeof say === 'function') {
+        if ('vaMode' in patch) {
+          say(c.vaMode === 'delivery' ? '✓ Full VA @ Delivery Rate (₹' + Math.round(c.deliveryRate).toLocaleString('en-IN') + '/g) applied' : '✓ Split VA (Order Rate + Delivery Rate) applied');
+        } else if ('dropRule' in patch) {
+          if (c.dropRule === 'lower') {
+            say(c.deliveryRate < c.orderRate ? ('✓ Lower Rate Protection applied: ₹' + Math.round(c.deliveryRate).toLocaleString('en-IN') + '/g') : ('✓ Lower Rate Protection armed (Order Rate ₹' + Math.round(c.orderRate).toLocaleString('en-IN') + ' is already lower)'));
+          } else {
+            say('✓ Strict Lock active: Booked ' + c.bookedWt.toFixed(3) + 'g locked @ ₹' + Math.round(c.orderRate).toLocaleString('en-IN') + '/g');
+          }
+        }
+      }
     }
   };
 
