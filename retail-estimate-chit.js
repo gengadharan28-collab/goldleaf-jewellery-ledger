@@ -2005,8 +2005,21 @@ function rcQuoteForm(){
   }
   const stableDraftDocNo = q?.documentNo || window.__glEstDraftDocNos[_estTabKey] || ('Q-'+Date.now().toString(36).toUpperCase());
 
+  const openOrders = rcDocs('retail-order').filter(o => o && o.status !== 'Cancel');
+  const activeRateLock = q?.orderRateLock || window.__rcDraftOrderRateLock || null;
+  const initOrderIdVal = q?.sourceOrderId || activeRateLock?.orderId || '';
+  const initOrderNoVal = q?.sourceOrderNo || activeRateLock?.orderNo || '';
+  const ordersDatalist = openOrders.slice(0, 120).map(o => {
+    const oc = (db.customers || []).find(c => c.id === o.customerId);
+    const lbl = (o.orderNo || '') + (oc?.name ? ' · ' + oc.name : '') + (n(o.paidAmount) > 0 ? ' · Adv ' + rateMoney(o.paidAmount) : '');
+    return '<option value="' + esc(o.orderNo || '') + '">' + esc(lbl) + '</option>';
+  }).join('');
+
   return '<form id="rcEstimateForm" class="rc-form rc-est-v2c" oninput="rcRecalc()" onchange="rcRecalc()" onsubmit="rcSaveEstimate(event)">'
     +'<input type="hidden" name="id" value="'+esc(q?.id||'')+'">'
+    +'<input type="hidden" name="sourceOrderId" value="'+esc(initOrderIdVal)+'">'
+    +'<input type="hidden" name="sourceOrderNo" value="'+esc(initOrderNoVal)+'">'
+    +'<input type="hidden" name="orderRateLockJson" value="'+esc(activeRateLock ? JSON.stringify(activeRateLock) : '')+'">'
     +'<input type="hidden" name="salesReturnItemsJson" value="'+esc(JSON.stringify(q?.salesReturnItems||[]))+'">'
     +'<input type="hidden" name="quotationReturnItemsJson" value="'+esc(JSON.stringify(quoteQReturnItems))+'">'
     +'<div id="rcEstSplitHost" class="rc-split-host">'
@@ -2027,6 +2040,14 @@ function rcQuoteForm(){
     +'<button type="button" class="gl-icon-act" data-gl-ico="note" onclick="document.getElementById(\'rcV2cMetaDrawer\')?.classList.toggle(\'hidden\')" title="Quotation No, Date, Valid Until &amp; 24K Rate" aria-label="More Details">📝</button>'
     +'</div>'
     +'</div>'
+    +'<div class="rc-ord-load-bar" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:7px;padding:7px 9px;border-radius:9px;background:#ecfdf5;border:1px solid #86efac">'
+    +'<span style="font-size:11.5px;font-weight:800;color:#0f4c32;white-space:nowrap">🔎 Order ID:</span>'
+    +'<input id="rcEstOrderIdInput" type="search" list="rcEstOrdersList" value="'+esc(initOrderNoVal)+'" placeholder="Enter Order No (e.g. ORD-001)" style="flex:1 1 140px;min-width:120px;min-height:32px;height:32px;padding:3px 8px;border-radius:7px;border:1px solid #059669;font-size:12px;font-weight:700" onkeydown="if(event.key===\'Enter\'){event.preventDefault();rcLoadOrderIntoEstimate(this.value)}">'
+    +'<datalist id="rcEstOrdersList">'+ordersDatalist+'</datalist>'
+    +'<button type="button" onclick="rcLoadOrderIntoEstimate(document.getElementById(\'rcEstOrderIdInput\')?.value)" style="min-height:32px;height:32px;padding:0 10px;border-radius:7px;background:#0f4c32;color:#fff;border:1px solid #0f4c32;font-size:11.5px;font-weight:800;cursor:pointer">⚡ Load Order</button>'
+    +(initOrderNoVal ? '<button type="button" onclick="rcClearOrderRateLock()" title="Detach linked order" style="min-height:32px;height:32px;padding:0 8px;border-radius:7px;border:1px solid #dc2626;color:#b91c1c;background:#fff;font-size:11px;font-weight:700;cursor:pointer">✕ Clear</button>' : '')
+    +'</div>'
+    +(typeof window.rcRenderOrderRateLockPanel === 'function' ? window.rcRenderOrderRateLockPanel(activeRateLock) : '')
     +'<div id="rcV2cMetaDrawer" class="rc-quote-meta-grid rc-v2c-meta-drawer hidden">'
     +'<div class="rc-quote-meta-card">'
     +'<label class="rc-quote-meta-lbl">Quotation No</label>'
@@ -2542,6 +2563,9 @@ function rcEstimateRead(form){
     amount: billCalc.amount,
     balance: billCalc.balance,
     notes: f.notes.value.trim(),
+    sourceOrderId: String(f.sourceOrderId?.value || '').trim(),
+    sourceOrderNo: String(f.sourceOrderNo?.value || '').trim(),
+    orderRateLock: (()=>{ try { return f.orderRateLockJson?.value ? JSON.parse(f.orderRateLockJson.value) : null; } catch(_) { return null; } })(),
     status: 'Draft',
     createdAt: rcDocs('retail-estimate').find(x=>x.id===f.id.value)?.createdAt || new Date().toISOString(),
     updatedAt: new Date().toISOString()
@@ -2628,6 +2652,17 @@ window.rcSaveEstimate = async function(e){
   const oldQ = i >= 0 ? JSON.parse(JSON.stringify(db.retailDocuments[i])) : null;
   if(i < 0) db.retailDocuments.push(d);
   else db.retailDocuments[i] = d;
+  if(d.sourceOrderId){
+    const linkedOrd = rcDocs('retail-order').find(o => o.id === d.sourceOrderId);
+    if(linkedOrd){
+      linkedOrd.linkedQuotationId = d.id;
+      linkedOrd.linkedQuotationNo = d.documentNo;
+      linkedOrd.deliveryDate = d.orderRateLock?.deliveryDate || String(d.when || '').slice(0, 10) || linkedOrd.deliveryDate;
+      linkedOrd.history = [{ at: new Date().toISOString(), action: 'Delivery Estimate ' + d.documentNo + (d.orderRateLock?.summaryLine ? ' (' + d.orderRateLock.summaryLine + ')' : ''), status: linkedOrd.status || 'Open', by: goldleafContext?.user_email || 'Staff' }, ...(linkedOrd.history || [])];
+      linkedOrd.updatedAt = new Date().toISOString();
+    }
+  }
+  window.__rcDraftOrderRateLock = null;
   const estCust = (typeof account === 'function' ? account(d.customerId, 'customer')?.name : '') || d.customerName || 'Walk-in';
   const estWt = (d.items || []).reduce((s, it) => s + n(it.netWeight || it.grossWeight), 0);
   const oldEstWt = oldQ ? (oldQ.items || []).reduce((s, it) => s + n(it.netWeight || it.grossWeight), 0) : null;
@@ -2783,7 +2818,7 @@ function rcQuoteModel(q){
     exchange: exchangeRowsPdf,
     chit: chitPdfData,
     totals: totals,
-    notes: [q.validUntil ? 'Valid until: ' + q.validUntil : '', q.reference, q.notes].filter(Boolean).join(' · '),
+    notes: [q.validUntil ? 'Valid until: ' + q.validUntil : '', q.reference, q.orderRateLock?.summaryLine ? ('🔒 Rate Lock: ' + q.orderRateLock.summaryLine) : '', q.notes].filter(Boolean).join(' · '),
     _meta: {
       bill,
       colRows,
@@ -3279,8 +3314,21 @@ window.rcConvert = async function(id){
     syncSaleAccount(f);
     f.elements.when.value = q.when || rbNow();
     f.elements.documentNo.value = ''; // Generate fresh bill number or leave empty
-    if(f.elements.reference) f.elements.reference.value = 'Quote: ' + q.documentNo;
-    if(f.elements.notes && q.notes) f.elements.notes.value = q.notes;
+    if(f.elements.reference) f.elements.reference.value = [q.sourceOrderNo ? ('Order: ' + q.sourceOrderNo) : '', 'Quote: ' + q.documentNo].filter(Boolean).join(' · ');
+    const rlNote = q.orderRateLock?.summaryLine ? ('🔒 Rate Lock: ' + q.orderRateLock.summaryLine) : '';
+    const mergedNotes = [rlNote, q.notes || ''].filter(Boolean).join(' | ');
+    if(f.elements.notes && mergedNotes) f.elements.notes.value = mergedNotes;
+    if(q.sourceOrderId){
+      const linkedOrd = rcDocs('retail-order').find(o => o.id === q.sourceOrderId);
+      if(linkedOrd){
+        linkedOrd.convertedToBill = true;
+        linkedOrd.status = 'Closed';
+        linkedOrd.deliveryDate = q.orderRateLock?.deliveryDate || new Date().toISOString().slice(0, 10);
+        linkedOrd.history = [{ at: new Date().toISOString(), action: 'Converted to Sales Bill via Estimate ' + q.documentNo, status: 'Closed', by: goldleafContext?.user_email || 'Staff' }, ...(linkedOrd.history || [])];
+        linkedOrd.updatedAt = new Date().toISOString();
+        save();
+      }
+    }
     
     // Replace items
     const tb = f.querySelector('#rbItemsTable');
@@ -7089,5 +7137,276 @@ window.settingsView = function(){
     const stop = () => { dragging = false; bar.classList.remove('dragging'); host.classList.remove('is-dragging'); };
     bar.addEventListener('pointerup', stop);
     bar.addEventListener('pointercancel', stop);
+  };
+})();
+
+
+// ======================== ORDER ID -> ESTIMATION WEIGHT / RATE-LOCK ENGINE ========================
+(function () {
+  window.rcComputeOrderRateLock = function (cfg) {
+    const orderRate = Math.max(0, Number(cfg?.orderRate) || 0);
+    const deliveryRate = Math.max(0, Number(cfg?.deliveryRate) || 0);
+    const advanceAmt = Math.max(0, Number(cfg?.advanceAmt) || 0);
+    const finalWt = Math.max(0, Number(cfg?.finalWt) || 0);
+    const vaMode = cfg?.vaMode === 'delivery' ? 'delivery' : 'split';
+    const dropRule = cfg?.dropRule === 'lower' ? 'lower' : 'strict';
+    const effOrderRate = (dropRule === 'lower' && deliveryRate > 0 && orderRate > 0 && deliveryRate < orderRate) ? deliveryRate : orderRate;
+    const rawBookedWt = orderRate > 0 ? (advanceAmt / orderRate) : 0;
+    const bookedWt = finalWt > 0 ? Math.min(finalWt, rawBookedWt) : rawBookedWt;
+    const balanceWt = Math.max(0, finalWt - bookedWt);
+    const excessWt = Math.max(0, rawBookedWt - finalWt);
+    const bookedGoldVal = bookedWt * effOrderRate;
+    const balanceGoldVal = balanceWt * deliveryRate;
+    const totalGoldVal = bookedGoldVal + balanceGoldVal;
+    const blendedRate = finalWt > 0 ? Number((totalGoldVal / finalWt).toFixed(2)) : (deliveryRate || effOrderRate);
+    const summaryLine = 'Booked ' + bookedWt.toFixed(3) + 'g @ ₹' + Math.round(effOrderRate).toLocaleString('en-IN')
+      + ' + Balance ' + balanceWt.toFixed(3) + 'g @ ₹' + Math.round(deliveryRate).toLocaleString('en-IN')
+      + ' (Blended ₹' + Math.round(blendedRate).toLocaleString('en-IN') + '/g · '
+      + (vaMode === 'delivery' ? 'VA @ Delivery Rate' : 'Split VA')
+      + (dropRule === 'lower' && deliveryRate < orderRate ? ' · Rate Protection' : '')
+      + (cfg?.deliveryDate ? ' · Del: ' + cfg.deliveryDate : '') + ')';
+    return Object.assign({}, cfg, {
+      orderRate, deliveryRate, advanceAmt, finalWt: Number(finalWt.toFixed(3)),
+      vaMode, dropRule, effOrderRate,
+      rawBookedWt: Number(rawBookedWt.toFixed(3)),
+      bookedWt: Number(bookedWt.toFixed(3)),
+      balanceWt: Number(balanceWt.toFixed(3)),
+      excessWt: Number(excessWt.toFixed(3)),
+      bookedGoldVal: Number(bookedGoldVal.toFixed(2)),
+      balanceGoldVal: Number(balanceGoldVal.toFixed(2)),
+      totalGoldVal: Number(totalGoldVal.toFixed(2)),
+      blendedRate,
+      summaryLine
+    });
+  };
+
+  window.rcRenderOrderRateLockPanel = function (rlRaw) {
+    if (!rlRaw || (!rlRaw.orderId && !rlRaw.orderNo)) return '';
+    const rl = window.rcComputeOrderRateLock(rlRaw);
+    const inr = x => '₹' + Math.round(Number(x) || 0).toLocaleString('en-IN');
+    return '<div id="rcOrderRateLockPanel" style="margin-top:8px;padding:10px 11px;border-radius:10px;background:linear-gradient(135deg,#0d2b1e,#164530);color:#fff;border:1.5px solid rgba(212,175,55,.55);display:grid;gap:8px">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">'
+      + '<b style="font-size:12px;color:#f7d97e">🔒 Order Rate Lock · ' + esc(rl.orderNo || '') + (rl.purchaseSynced ? ' <span style="background:#16a34a;color:#fff;padding:1px 6px;border-radius:999px;font-size:10px">Purchase Wt Synced ✓</span>' : '') + '</b>'
+      + '<small style="color:#a7f3d0;font-size:11px">Order Date: ' + esc(rl.orderDate || '—') + ' · Gold Net Wt: <b>' + rl.finalWt.toFixed(3) + ' g</b></small>'
+      + '</div>'
+      + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">'
+      + '<label style="display:grid;gap:2px;font-size:10px;color:#fde68a">Order Rate ₹/g<input type="number" step="1" min="0" value="' + rl.orderRate + '" oninput="rcUpdateOrderRateLock({orderRate:Number(this.value)||0})" style="min-height:30px;height:30px;padding:2px 7px;border-radius:6px;border:1px solid #d4af37;background:#fff;color:#111;font-weight:800;font-size:12px"></label>'
+      + '<label style="display:grid;gap:2px;font-size:10px;color:#fde68a">Order Advance ₹<input type="number" step="1" min="0" value="' + rl.advanceAmt + '" oninput="rcUpdateOrderRateLock({advanceAmt:Number(this.value)||0})" style="min-height:30px;height:30px;padding:2px 7px;border-radius:6px;border:1px solid #d4af37;background:#fff;color:#111;font-weight:800;font-size:12px"></label>'
+      + '<label style="display:grid;gap:2px;font-size:10px;color:#a7f3d0">Delivery Rate ₹/g<input type="number" step="1" min="0" value="' + rl.deliveryRate + '" oninput="rcUpdateOrderRateLock({deliveryRate:Number(this.value)||0})" style="min-height:30px;height:30px;padding:2px 7px;border-radius:6px;border:1px solid #6ee7b7;background:#fff;color:#111;font-weight:800;font-size:12px"></label>'
+      + '<label style="display:grid;gap:2px;font-size:10px;color:#a7f3d0">Delivery Date<input type="date" value="' + esc(rl.deliveryDate || new Date().toISOString().slice(0, 10)) + '" onchange="rcUpdateOrderRateLock({deliveryDate:this.value})" style="min-height:30px;height:30px;padding:2px 6px;border-radius:6px;border:1px solid #6ee7b7;background:#fff;color:#111;font-weight:700;font-size:11.5px"></label>'
+      + '</div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11px">'
+      + '<button type="button" onclick="rcUpdateOrderRateLock({vaMode:\'split\'})" style="min-height:26px;height:26px;padding:2px 8px;border-radius:6px;border:1px solid ' + (rl.vaMode === 'split' ? '#d4af37;background:#d4af37;color:#0d2b1e' : 'rgba(255,255,255,.3);background:transparent;color:#fff') + ';font-size:11px;font-weight:800;cursor:pointer">✓ Split VA (Order + Delivery)</button>'
+      + '<button type="button" onclick="rcUpdateOrderRateLock({vaMode:\'delivery\'})" style="min-height:26px;height:26px;padding:2px 8px;border-radius:6px;border:1px solid ' + (rl.vaMode === 'delivery' ? '#d4af37;background:#d4af37;color:#0d2b1e' : 'rgba(255,255,255,.3);background:transparent;color:#fff') + ';font-size:11px;font-weight:800;cursor:pointer">Full VA @ Delivery Rate</button>'
+      + '<span style="opacity:.4">|</span>'
+      + '<button type="button" onclick="rcUpdateOrderRateLock({dropRule:\'strict\'})" style="min-height:26px;height:26px;padding:2px 8px;border-radius:6px;border:1px solid ' + (rl.dropRule === 'strict' ? '#6ee7b7;background:#6ee7b7;color:#0d2b1e' : 'rgba(255,255,255,.3);background:transparent;color:#fff') + ';font-size:11px;font-weight:800;cursor:pointer">Strict Lock</button>'
+      + '<button type="button" onclick="rcUpdateOrderRateLock({dropRule:\'lower\'})" style="min-height:26px;height:26px;padding:2px 8px;border-radius:6px;border:1px solid ' + (rl.dropRule === 'lower' ? '#6ee7b7;background:#6ee7b7;color:#0d2b1e' : 'rgba(255,255,255,.3);background:transparent;color:#fff') + ';font-size:11px;font-weight:800;cursor:pointer">Lower of Both (Rate Protection)</button>'
+      + '</div>'
+      + '<div id="rcOrderRateLockStats" style="background:rgba(0,0,0,.24);padding:7px 9px;border-radius:8px;font-size:11.5px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between">'
+      + '<span>Booked: <b style="color:#fde68a">' + rl.bookedWt.toFixed(3) + ' g</b> @ ' + inr(rl.effOrderRate) + '</span>'
+      + '<span>Balance: <b style="color:#6ee7b7">' + rl.balanceWt.toFixed(3) + ' g</b> @ ' + inr(rl.deliveryRate) + '</span>'
+      + '<span>Blended Rate: <b style="color:#f7d97e">' + inr(rl.blendedRate) + '/g</b></span>'
+      + (rl.excessWt > 0.0005 ? '<span style="color:#86efac">Excess Adv: <b>' + rl.excessWt.toFixed(3) + ' g (' + inr(rl.excessWt * rl.effOrderRate) + ')</b></span>' : '')
+      + '</div></div>';
+  };
+
+  function rcApplyRateLockToFormRows(rl) {
+    const form = document.getElementById('rcEstimateForm');
+    if (!form || !rl) return;
+    const rows = Array.from(form.querySelectorAll('#rcQuoteTable tbody tr.rc-q-row, #rcQuoteTable tbody tr'));
+    let goldNetSum = 0;
+    rows.forEach(tr => {
+      const mEl = tr.querySelector('[data-q="metalType"]');
+      const pEl = tr.querySelector('[data-q="product"]');
+      const isSilver = String(mEl?.value || '').toLowerCase() === 'silver' || /silver|chandi/i.test(String(pEl?.value || ''));
+      if (!isSilver) {
+        const nw = Number(tr.querySelector('[data-q="netWeight"]')?.value) || Math.max(0, (Number(tr.querySelector('[data-q="grossWeight"]')?.value) || 0) - (Number(tr.querySelector('[data-q="lessWeight"]')?.value) || 0));
+        goldNetSum += nw;
+      }
+    });
+    const computed = window.rcComputeOrderRateLock(Object.assign({}, rl, { finalWt: goldNetSum > 0 ? goldNetSum : rl.finalWt }));
+    window.__rcDraftOrderRateLock = computed;
+    if (form.elements.orderRateLockJson) form.elements.orderRateLockJson.value = JSON.stringify(computed);
+
+    rows.forEach(tr => {
+      const mEl = tr.querySelector('[data-q="metalType"]');
+      const pEl = tr.querySelector('[data-q="product"]');
+      const isSilver = String(mEl?.value || '').toLowerCase() === 'silver' || /silver|chandi/i.test(String(pEl?.value || ''));
+      if (isSilver) return;
+      const rateEl = tr.querySelector('[data-q="rate"]');
+      const wstEl = tr.querySelector('[data-q="wastage"]');
+      const wstModeEl = tr.querySelector('[data-q="wastageMode"]');
+      if (rateEl && computed.blendedRate > 0) rateEl.value = computed.blendedRate.toFixed(2);
+      if (wstEl && (!wstModeEl || wstModeEl.value === 'percent')) {
+        if (wstEl.dataset.origWastage === undefined) wstEl.dataset.origWastage = String(wstEl.value || '0');
+        const origVa = Number(wstEl.dataset.origWastage) || 0;
+        if (computed.vaMode === 'delivery' && computed.blendedRate > 0 && computed.deliveryRate > 0) {
+          wstEl.value = (origVa * (computed.deliveryRate / computed.blendedRate)).toFixed(3);
+        } else {
+          wstEl.value = String(origVa);
+        }
+      }
+    });
+
+    // Update Advance collection row
+    const colRows = form.querySelectorAll('.rc-col-row');
+    if (colRows.length > 0 && computed.advanceAmt >= 0) {
+      const firstAmt = colRows[0].querySelector('[data-col="amount"]');
+      const firstRef = colRows[0].querySelector('[data-col="reference"]');
+      if (firstAmt) firstAmt.value = computed.advanceAmt > 0 ? computed.advanceAmt.toFixed(2) : '';
+      if (firstRef) firstRef.value = 'Order Advance · ' + (computed.orderNo || '');
+    }
+
+    // Refresh live stats strip without losing input focus
+    const statsEl = document.getElementById('rcOrderRateLockStats');
+    if (statsEl) {
+      const inr = x => '₹' + Math.round(Number(x) || 0).toLocaleString('en-IN');
+      statsEl.innerHTML = '<span>Booked: <b style="color:#fde68a">' + computed.bookedWt.toFixed(3) + ' g</b> @ ' + inr(computed.effOrderRate) + '</span>'
+        + '<span>Balance: <b style="color:#6ee7b7">' + computed.balanceWt.toFixed(3) + ' g</b> @ ' + inr(computed.deliveryRate) + '</span>'
+        + '<span>Blended Rate: <b style="color:#f7d97e">' + inr(computed.blendedRate) + '/g</b></span>'
+        + (computed.excessWt > 0.0005 ? '<span style="color:#86efac">Excess Adv: <b>' + computed.excessWt.toFixed(3) + ' g (' + inr(computed.excessWt * computed.effOrderRate) + ')</b></span>' : '');
+    }
+    if (typeof rcRecalc === 'function') rcRecalc();
+  }
+
+  window.rcUpdateOrderRateLock = function (patch) {
+    const form = document.getElementById('rcEstimateForm');
+    let cur = window.__rcDraftOrderRateLock;
+    if (!cur && form?.elements?.orderRateLockJson?.value) {
+      try { cur = JSON.parse(form.elements.orderRateLockJson.value); } catch (_) {}
+    }
+    if (!cur) return;
+    const next = Object.assign({}, cur, patch || {});
+    rcApplyRateLockToFormRows(next);
+    // Re-render panel buttons if vaMode or dropRule toggled
+    if (patch && ('vaMode' in patch || 'dropRule' in patch)) {
+      const panel = document.getElementById('rcOrderRateLockPanel');
+      if (panel) panel.outerHTML = window.rcRenderOrderRateLockPanel(window.__rcDraftOrderRateLock);
+    }
+  };
+
+  window.rcClearOrderRateLock = function () {
+    window.__rcDraftOrderRateLock = null;
+    const form = document.getElementById('rcEstimateForm');
+    if (form) {
+      if (form.elements.sourceOrderId) form.elements.sourceOrderId.value = '';
+      if (form.elements.sourceOrderNo) form.elements.sourceOrderNo.value = '';
+      if (form.elements.orderRateLockJson) form.elements.orderRateLockJson.value = '';
+    }
+    render();
+    if (typeof say === 'function') say('Order detached from Estimate.');
+  };
+
+  window.rcLoadOrderIntoEstimate = function (rawQuery) {
+    const q = String(rawQuery || '').trim();
+    if (!q) return typeof say === 'function' && say('Enter an Order ID (e.g. ORD-001) to load.');
+    const orders = rcDocs('retail-order').filter(o => o && o.status !== 'Cancel');
+    const qLow = q.toLowerCase();
+    const ord = orders.find(o => String(o.orderNo || '').trim().toLowerCase() === qLow)
+      || orders.find(o => String(o.orderNo || '').trim().toLowerCase().endsWith(qLow))
+      || orders.find(o => String(o.orderNo || '').trim().toLowerCase().includes(qLow));
+    if (!ord) return typeof say === 'function' && say('Order "' + q + '" not found.');
+
+    // Check linked Purchase Bills for actual final received weights & HUID
+    const purchases = (db.retailDocuments || []).filter(d => d && d.kind === 'purchase' && Array.isArray(d.items));
+    let purchaseSynced = false;
+    const live22 = Number(db?.rates?.gold22) || (typeof v2RateForPurity === 'function' ? Number(v2RateForPurity(22)) : 0) || Number(db?.rates?.gold24) || 0;
+    const orderGoldRate = Number(ord.goldRate) || Number((ord.items || []).find(it => Number(it.rate) > 0)?.rate) || live22;
+
+    const mappedItems = (ord.items || []).map((x, idx) => {
+      const key = ord.id + '/' + (x.lineKey || ('legacy-' + idx));
+      let pItem = null;
+      for (const pb of purchases) {
+        const hit = pb.items.find(pi => pi && pi.orderReceiptKey === key);
+        if (hit) { pItem = hit; break; }
+      }
+      if (pItem || x.purchased) purchaseSynced = true;
+      const grs = pItem ? (Number(pItem.grossWeight) || Number(x.receivedWeight || x.grossWt)) : Number(x.receivedWeight || x.grossWt);
+      const less = pItem ? Number(pItem.lessWeight || 0) : Number(x.lessWt || 0);
+      const stn = pItem ? Number(pItem.stoneWeight || 0) : Number(x.stoneWt || 0);
+      const net = pItem ? (Number(pItem.netWeight) || Math.max(0, Number((grs - less).toFixed(3)))) : (Number(x.netWt) || Math.max(0, Number((grs - less).toFixed(3))));
+      const isSilver = String(x.ornament || '').toLowerCase() === 'silver';
+      const pur = typeof rcoSkinToPurity === 'function' ? rcoSkinToPurity(x.skin, x.ornament) : (isSilver ? 92.5 : 91.6);
+      return {
+        id: crypto.randomUUID(),
+        product: x.product || '',
+        tagCode: x.tagCode || '',
+        huid: (pItem && pItem.huid) || x.huid || '',
+        metalType: isSilver ? 'Silver' : 'Gold',
+        pieces: Number(x.qty) || 1,
+        grossWeight: grs,
+        lessWeight: less,
+        stoneWeight: stn,
+        netWeight: net,
+        purity: pur,
+        rate: isSilver ? (Number(x.rate) || Number(db?.rates?.silver) || 0) : orderGoldRate,
+        wastage: Number(x.wst || 0),
+        wastageMode: 'percent',
+        makingRate: Number(x.mc || 0),
+        makingMode: 'fixed',
+        stoneAmount: Number(x.stoneAmt || 0),
+        certificateCharge: 0
+      };
+    });
+
+    const goldNetTotal = mappedItems.filter(it => it.metalType !== 'Silver').reduce((s, it) => s + (Number(it.netWeight) || 0), 0);
+    const todayIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const rl = window.rcComputeOrderRateLock({
+      orderId: ord.id,
+      orderNo: ord.orderNo || '',
+      orderDate: ord.orderDate || String(ord.createdAt || '').slice(0, 10),
+      deliveryDate: todayIso,
+      orderRate: orderGoldRate,
+      deliveryRate: live22 || orderGoldRate,
+      advanceAmt: Number(ord.paidAmount || 0),
+      finalWt: goldNetTotal,
+      vaMode: 'split',
+      dropRule: 'strict',
+      purchaseSynced
+    });
+
+    mappedItems.forEach(it => {
+      if (it.metalType !== 'Silver' && rl.blendedRate > 0) it.rate = rl.blendedRate;
+    });
+
+    window.__rcDraftOrderRateLock = rl;
+    rcQuoteItemsCache = mappedItems.length ? mappedItems : [{}];
+
+    // Carry Old Gold items from Order if any
+    if (Array.isArray(ord.oldJewels) && ord.oldJewels.length) {
+      rcOldGoldItems = ord.oldJewels.map(oj => ({
+        id: crypto.randomUUID(),
+        type: 'Old Gold',
+        remarks: oj.product || 'Order Old Gold',
+        gross: Number(oj.weight || 0),
+        lessType: 'grams',
+        less: Number(oj.less || 0),
+        lessGrams: Number(oj.less || 0),
+        netWeight: Math.max(0, Number(oj.weight || 0) - Number(oj.less || 0)),
+        testing: Number(oj.touch || 91.6),
+        pureRate: Number(oj.rate || orderGoldRate),
+        rate: Number(oj.rate || orderGoldRate),
+        amount: Number(oj.amount || 0)
+      }));
+      rcOldGoldSyncedQuoteId = '__order__' + ord.id;
+    }
+
+    render();
+    setTimeout(() => {
+      const form = document.getElementById('rcEstimateForm');
+      if (!form) return;
+      if (form.elements.customerId) form.elements.customerId.value = ord.customerId || '';
+      const cust = (db.customers || []).find(c => c.id === ord.customerId);
+      const custIn = document.getElementById('rcQuoteCustInput');
+      if (custIn && cust) custIn.value = [cust.name, cust.mobile || cust.phone || cust.alternatePhone, cust.city].filter(Boolean).join(' · ');
+      if (form.elements.reference) form.elements.reference.value = 'Order: ' + (ord.orderNo || '');
+      if (form.elements.discount && Number(ord.discount) > 0) form.elements.discount.value = Number(ord.discount);
+      if (form.elements.gstEnabled) form.elements.gstEnabled.checked = !!ord.gstEnabled;
+      if (form.elements.sourceOrderId) form.elements.sourceOrderId.value = ord.id;
+      if (form.elements.sourceOrderNo) form.elements.sourceOrderNo.value = ord.orderNo || '';
+      if (form.elements.orderRateLockJson) form.elements.orderRateLockJson.value = JSON.stringify(rl);
+      rcApplyRateLockToFormRows(rl);
+      if (typeof say === 'function') say('Loaded Order ' + ord.orderNo + (purchaseSynced ? ' (Purchase Wt Synced ✓)' : '') + ' · Blended Rate ₹' + Math.round(rl.blendedRate).toLocaleString('en-IN') + '/g');
+    }, 40);
   };
 })();

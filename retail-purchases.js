@@ -1624,6 +1624,27 @@ window.rpSaveDocument=async function(event){
   if(index<0)db.retailDocuments.push(d);
   else db.retailDocuments[index]=d;
   rpSyncReturnTags(d);
+  // Sync actual received Purchase weights & HUID back to linked Customer Orders
+  if(d.kind==='purchase'&&Array.isArray(d.items)){
+    const orderDocs=(db.retailDocuments||[]).filter(x=>x&&(x.kind==='retail-order'||x.type==='retail-order'));
+    d.items.forEach(pIt=>{
+      if(!pIt?.orderReceiptKey)return;
+      const parts=String(pIt.orderReceiptKey).split('/');
+      const ordId=parts[0], lineKey=parts.slice(1).join('/');
+      const ord=orderDocs.find(o=>o.id===ordId);
+      if(!ord||!Array.isArray(ord.items))return;
+      const oIt=ord.items.find((x,idx)=>(x.lineKey||('legacy-'+idx))===lineKey);
+      if(!oIt)return;
+      const grs=n(pIt.grossWeight), less=n(pIt.lessWeight), stn=n(pIt.stoneWeight);
+      const net=n(pIt.netWeight)||Math.max(0,Number((grs-less).toFixed(3)));
+      if(grs>0){ oIt.receivedWeight=grs; oIt.grossWt=grs; }
+      oIt.lessWt=less; oIt.stoneWt=stn; oIt.netWt=net;
+      if(pIt.huid) oIt.huid=pIt.huid;
+      oIt.purchased=true; oIt.purchaseDocNo=d.documentNo||''; oIt.purchaseId=d.id;
+      oIt.status='Ready';
+      ord.updatedAt=new Date().toISOString();
+    });
+  }
   rpEdit='';save();render();
   if(typeof window.glPushRecordChange==='function'){
     const supName=rpSupplier(d.supplierId)?.name||d.supplierName||'';
