@@ -1651,10 +1651,16 @@ window.rpSaveDocument=async function(event){
       if(!ord||!Array.isArray(ord.items))return;
       const oIt=ord.items.find((x,idx)=>(x.lineKey||('legacy-'+idx))===lineKey);
       if(!oIt)return;
-      const grs=n(pIt.grossWeight), less=n(pIt.lessWeight), stn=n(pIt.stoneWeight);
-      const net=n(pIt.netWeight)||Math.max(0,Number((grs-less).toFixed(3)));
+      const grs=n(pIt.grossWeight), less=n(pIt.lessWeight), stn=n(pIt.stoneWeight), diaLess=n(pIt.diamondLessWeight);
+      const totLess=Number((less+stn+diaLess).toFixed(3));
+      const net=n(pIt.netWeight)||Math.max(0,Number((grs-totLess).toFixed(3)));
+      const stnChg=Number((n(pIt.stoneAmount)+n(pIt.diamondAmount)).toFixed(2));
+      const othChg=Number(n(pIt.otherAmount).toFixed(2));
       if(grs>0){ oIt.receivedWeight=grs; oIt.grossWt=grs; }
-      oIt.lessWt=less; oIt.stoneWt=stn; oIt.netWt=net;
+      if(n(pIt.pieces)>0) oIt.qty=n(pIt.pieces);
+      oIt.lessWt=totLess; oIt.stoneWt=Number((stn+diaLess).toFixed(3)); oIt.netWt=net;
+      if(stnChg>0) oIt.stoneAmt=stnChg;
+      if(othChg>0) oIt.otherAmt=othChg;
       if(pIt.huid) oIt.huid=pIt.huid;
       if(d.supplierId) oIt.supplierId=d.supplierId;
       oIt.purchased=true; oIt.purchaseDocNo=d.documentNo||''; oIt.purchaseId=d.id;

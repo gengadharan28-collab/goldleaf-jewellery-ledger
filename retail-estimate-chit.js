@@ -7342,18 +7342,23 @@ window.settingsView = function(){
       }
       if (pItem || x.purchased) purchaseSynced = true;
       const grs = pItem ? (Number(pItem.grossWeight) || Number(x.receivedWeight || x.grossWt)) : Number(x.receivedWeight || x.grossWt);
-      const less = pItem ? Number(pItem.lessWeight || 0) : Number(x.lessWt || 0);
-      const stn = pItem ? Number(pItem.stoneWeight || 0) : Number(x.stoneWt || 0);
-      const net = pItem ? (Number(pItem.netWeight) || Math.max(0, Number((grs - less).toFixed(3)))) : (Number(x.netWt) || Math.max(0, Number((grs - less).toFixed(3))));
+      const pLessTotal = pItem ? Number((Number(pItem.lessWeight || 0) + Number(pItem.stoneWeight || 0) + Number(pItem.diamondLessWeight || 0)).toFixed(3)) : Number(x.lessWt || x.stoneWt || 0);
+      const less = pLessTotal;
+      const stn = pLessTotal;
+      const net = pItem ? (Number(pItem.netWeight) || Math.max(0, Number((grs - pLessTotal).toFixed(3)))) : (Number(x.netWt) || Math.max(0, Number((grs - pLessTotal).toFixed(3))));
+      const purStoneAmt = pItem ? Number((Number(pItem.stoneAmount || 0) + Number(pItem.diamondAmount || 0)).toFixed(2)) : 0;
+      const purOtherAmt = pItem ? Number(Number(pItem.otherAmount || 0).toFixed(2)) : 0;
+      const finalStoneAmt = purStoneAmt > 0 ? purStoneAmt : Number(x.stoneAmt || 0);
+      const finalCertChg = purOtherAmt > 0 ? purOtherAmt : Number(x.otherAmt || 0);
       const isSilver = String(x.ornament || '').toLowerCase() === 'silver';
       const pur = typeof rcoSkinToPurity === 'function' ? rcoSkinToPurity(x.skin, x.ornament) : (isSilver ? 92.5 : 91.6);
       return {
         id: crypto.randomUUID(),
-        product: x.product || '',
+        product: (pItem && pItem.product) || x.product || '',
         tagCode: x.tagCode || '',
         huid: (pItem && pItem.huid) || x.huid || '',
         metalType: isSilver ? 'Silver' : 'Gold',
-        pieces: Number(x.qty) || 1,
+        pieces: (pItem && Number(pItem.pieces) > 0) ? Number(pItem.pieces) : (Number(x.qty) || 1),
         grossWeight: grs,
         lessWeight: less,
         stoneWeight: stn,
@@ -7364,8 +7369,8 @@ window.settingsView = function(){
         wastageMode: 'percent',
         makingRate: Number(x.mc || 0),
         makingMode: 'fixed',
-        stoneAmount: Number(x.stoneAmt || 0),
-        certificateCharge: 0
+        stoneAmount: finalStoneAmt,
+        certificateCharge: finalCertChg
       };
     });
 
