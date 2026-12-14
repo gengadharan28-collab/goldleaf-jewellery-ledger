@@ -1284,6 +1284,22 @@ window.rpFromOrder=function(order,supplier){
   f.elements.supplierId.value=supplier;
   rpImportReceipts(f,available);
 };
+window.rpFromOrderDirect=function(orderId){
+  const o=(db.retailDocuments||[]).find(d=>d&&(d.kind==='retail-order'||d.type==='retail-order')&&d.id===orderId);
+  if(!o||!Array.isArray(o.items)||!o.items.length)return say('Order has no items to purchase.');
+  const rows=o.items.map((it,i)=>({...it,orderId:o.id,orderNo:o.orderNo,key:o.id+'/'+(it.lineKey||'legacy-'+i)}));
+  const existingLinked=rows.map(x=>rpLinkedBill(x.key)).find(Boolean);
+  if(existingLinked)return rpEditDocument(existingLinked.id);
+  if(!rbCanLeave())return;
+  rpSection='Purchase';rpEdit='';edit=null;page='Purchase';render();
+  const f=document.getElementById('rpDocumentForm');
+  if(!f)return;
+  const supId=(o.items.find(it=>it.supplierId)?.supplierId)||'';
+  if(supId && f.elements.supplierId) f.elements.supplierId.value=supId;
+  rpImportReceipts(f,rows);
+  if(!supId && f.elements.supplierId) f.elements.supplierId.focus();
+  say('Loaded Order '+o.orderNo+' into Purchase. Select supplier, enter actual received weights & HUID, then Save.');
+};
 window.rpPickOrders=function(f){
   const supplier=f.elements.supplierId.value;
   if(!supplier)return say('Select a supplier first.');
@@ -1319,12 +1335,12 @@ function rpValidate(d){
   if(d.kind==='purchase'){
     const linked=(d.items||[]).filter(x=>x.orderReceiptKey);
     if(linked.length){
-      const receipts=rcoPurchaseReceipts();
+      const allOrderKeys=new Set((db.retailDocuments||[]).filter(o=>o&&(o.kind==='retail-order'||o.type==='retail-order')&&o.status!=='Cancel').flatMap(o=>(o.items||[]).map((it,i)=>o.id+'/'+(it.lineKey||'legacy-'+i))));
       const seen=new Set();
       for(const row of linked){
         const key=row.orderReceiptKey;
         if(seen.has(key)||rpLinkedBill(key,d.id))return 'This order item already has a purchase bill.';
-        if(!receipts.some(x=>x.key===key && x.supplierId===d.supplierId))return 'Verify the supplier and received order item.';
+        if(!allOrderKeys.has(key))return 'Verify the linked order item.';
         seen.add(key);
       }
     }
@@ -1640,6 +1656,7 @@ window.rpSaveDocument=async function(event){
       if(grs>0){ oIt.receivedWeight=grs; oIt.grossWt=grs; }
       oIt.lessWt=less; oIt.stoneWt=stn; oIt.netWt=net;
       if(pIt.huid) oIt.huid=pIt.huid;
+      if(d.supplierId) oIt.supplierId=d.supplierId;
       oIt.purchased=true; oIt.purchaseDocNo=d.documentNo||''; oIt.purchaseId=d.id;
       oIt.status='Ready';
       ord.updatedAt=new Date().toISOString();

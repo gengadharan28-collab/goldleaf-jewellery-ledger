@@ -2011,7 +2011,8 @@ function rcQuoteForm(){
   const initOrderNoVal = q?.sourceOrderNo || activeRateLock?.orderNo || '';
   const ordersDatalist = openOrders.slice(0, 120).map(o => {
     const oc = (db.customers || []).find(c => c.id === o.customerId);
-    const lbl = (o.orderNo || '') + (oc?.name ? ' · ' + oc.name : '') + (n(o.paidAmount) > 0 ? ' · Adv ' + rateMoney(o.paidAmount) : '');
+    const isPur = typeof window.rcoIsOrderPurchased === 'function' ? window.rcoIsOrderPurchased(o) : (o.items || []).some(it => it && it.purchased);
+    const lbl = (o.orderNo || '') + (isPur ? ' · ✅ Purchased' : ' · ⏳ Pending Purchase') + (oc?.name ? ' · ' + oc.name : '') + (n(o.paidAmount) > 0 ? ' · Adv ' + rateMoney(o.paidAmount) : '');
     return '<option value="' + esc(o.orderNo || '') + '">' + esc(lbl) + '</option>';
   }).join('');
 
@@ -7300,9 +7301,9 @@ window.settingsView = function(){
     if (typeof say === 'function') say('Order detached from Estimate.');
   };
 
-  window.rcLoadOrderIntoEstimate = function (rawQuery) {
+  window.rcLoadOrderIntoEstimate = async function (rawQuery) {
     const q = String(rawQuery || '').trim();
-    if (!q) return typeof say === 'function' && say('Enter an Order ID (e.g. ORD-001) to load.');
+    if (!q) return typeof say === 'function' && say('Enter an Order ID (e.g. ORD-1000) to load.');
     const orders = rcDocs('retail-order').filter(o => o && o.status !== 'Cancel');
     const qLow = q.toLowerCase();
     const ord = orders.find(o => String(o.orderNo || '').trim().toLowerCase() === qLow)
@@ -7312,6 +7313,21 @@ window.settingsView = function(){
 
     // Check linked Purchase Bills for actual final received weights & HUID
     const purchases = (db.retailDocuments || []).filter(d => d && d.kind === 'purchase' && Array.isArray(d.items));
+    const isPurchased = (typeof window.rcoIsOrderPurchased === 'function' && window.rcoIsOrderPurchased(ord))
+      || (ord.items || []).some((x, idx) => {
+        if (x && x.purchased) return true;
+        const key = ord.id + '/' + (x.lineKey || ('legacy-' + idx));
+        return purchases.some(pb => pb.items.some(pi => pi && pi.orderReceiptKey === key));
+      });
+    if (!isPurchased) {
+      const goPur = typeof glModalConfirm === 'function'
+        ? await glModalConfirm('⚠️ Order ' + ord.orderNo + ' has not been entered in Purchase yet! Please enter the actual received weight in Purchase first before Estimation. Open Purchase for ' + ord.orderNo + ' now?')
+        : confirm('Order ' + ord.orderNo + ' has not been entered in Purchase yet! Open Purchase now?');
+      if (goPur && typeof window.rcoSendOrderToPurchase === 'function') {
+        window.rcoSendOrderToPurchase(ord.id);
+      }
+      return;
+    }
     let purchaseSynced = false;
     const live22 = Number(db?.rates?.gold22) || (typeof v2RateForPurity === 'function' ? Number(v2RateForPurity(22)) : 0) || Number(db?.rates?.gold24) || 0;
     const firstGoldItemRate = Number((ord.items || []).find(it => String(it.ornament || '').toLowerCase() !== 'silver' && Number(it.rate) > 0)?.rate || 0);

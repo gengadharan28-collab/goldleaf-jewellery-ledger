@@ -841,7 +841,45 @@
     }, 60);
   };
 
+  window.rcoIsOrderPurchased = (o) => {
+    if (!o) return false;
+    if ((o.items || []).some(it => it && it.purchased)) return true;
+    const prefix = String(o.id || '') + '/';
+    return (db.retailDocuments || []).some(d => d && d.kind === 'purchase' && Array.isArray(d.items) && d.items.some(pi => pi && String(pi.orderReceiptKey || '').startsWith(prefix)));
+  };
+  window.rcoLinkedPurchaseForOrder = (o) => {
+    if (!o) return null;
+    const prefix = String(o.id || '') + '/';
+    return (db.retailDocuments || []).find(d => d && d.kind === 'purchase' && Array.isArray(d.items) && d.items.some(pi => pi && String(pi.orderReceiptKey || '').startsWith(prefix))) || null;
+  };
+  window.rcoSendOrderToPurchase = (orderId) => {
+    const o = docs('retail-order').find(x => x.id === orderId);
+    if (!o) return;
+    const existingPur = window.rcoLinkedPurchaseForOrder(o);
+    if (existingPur && typeof window.rpEditDocument === 'function') {
+      return window.rpEditDocument(existingPur.id);
+    }
+    if (typeof window.rpFromOrderDirect === 'function') {
+      return window.rpFromOrderDirect(o.id);
+    }
+    if (typeof say === 'function') say('Purchase module is not loaded.');
+  };
   window.rcoConvertOrderToQuotation = async (id) => {
+    const o = docs('retail-order').find(x=>x.id===id);
+    if(!o) return;
+    if(!window.rcoIsOrderPurchased(o)){
+      const goPur = await glModalConfirm('Order ' + o.orderNo + ' has not been entered in Purchase yet! Actual received weight must be entered in Purchase before Estimation. Open Purchase for ' + o.orderNo + ' now?');
+      if(goPur) window.rcoSendOrderToPurchase(o.id);
+      return;
+    }
+    if(typeof window.rcOpenStandalone === 'function') window.rcOpenStandalone('Estimation / Quotation');
+    else if(typeof window.rcOpen === 'function') window.rcOpen('Estimation / Quotation');
+    else if(typeof go === 'function') go('Estimation / Quotation');
+    setTimeout(() => {
+      if(typeof window.rcLoadOrderIntoEstimate === 'function') window.rcLoadOrderIntoEstimate(o.orderNo);
+    }, 80);
+  };
+  window.rcoConvertOrderToQuotationLegacy = async (id) => {
     const o = docs('retail-order').find(x=>x.id===id);
     if(!o) return;
     if(!(await glModalConfirm('Create / open Estimation / Quotation from Order ' + o.orderNo + '?'))) return;
@@ -935,7 +973,11 @@
 
   window.rcoPurchaseReceipts = () => docs('retail-order').filter(o=>o.status!=='Cancel').flatMap(o=>(o.items||[]).map((it,i)=>({...it,orderId:o.id,orderNo:o.orderNo,key:o.id+'/'+(it.lineKey||'legacy-'+i)}))).filter(it=>it.supplierId && it.status==='Ready');
   function orderPurchaseButtons(o){
-    return [...new Set(rcoPurchaseReceipts().filter(x=>x.orderId===o.id).map(x=>x.supplierId))].map(id=>'<button type="button" data-order="'+esc(o.id)+'" data-supplier="'+esc(id)+'" onclick="rpFromOrder(this.dataset.order,this.dataset.supplier)">Create / view Purchase · '+esc(rpSupplier(id)?.name||id)+'</button>').join(' ');
+    const linked = window.rcoLinkedPurchaseForOrder ? window.rcoLinkedPurchaseForOrder(o) : null;
+    if (linked) {
+      return '<button type="button" onclick="rcoSendOrderToPurchase(\''+esc(o.id)+'\')" style="background:#dcfce7;border:1px solid #16a34a;color:#166534;font-weight:800">✅ View Purchase ('+esc(linked.documentNo||'Saved')+')</button> ';
+    }
+    return '<button type="button" onclick="rcoSendOrderToPurchase(\''+esc(o.id)+'\')" style="background:linear-gradient(135deg,#0f4c32,#15803d);color:#fff;border:1.5px solid #d4af37;font-weight:800">📦 Convert to Purchase</button> ';
   }
   function rcoOrderTrackingView(){
     const all = docs('retail-order');
@@ -1066,8 +1108,8 @@
           + '<td>'+rateMoney(goldAmt)+'</td>'
           + '<td>'+rateMoney(silvAmt)+'</td>'
           + '<td><b>'+rateMoney(o.netAmount)+'</b></td>'
-          + '<td><span class="rco-badge rco-badge-'+(o.status==='Cancel'?'cancel':o.status==='Closed'?'closed':'open')+'">'+esc(o.status)+'</span></td>'
-          + '<td style="white-space:nowrap"><button type="button" onclick="rcoOpenOrderForm(\''+esc(o.id)+'\')">Edit</button> <button type="button" class="primary" onclick="rcoViewOrder(\''+esc(o.id)+'\')">View</button> <button type="button" onclick="rcoConvertOrderToQuotation(\''+esc(o.id)+'\')" title="Convert to Quotation">📋 Quote</button> <button type="button" class="rb-delete-btn" onclick="glConfirmAction(\'Delete order?\',()=>rcoDelOrder(\''+esc(o.id)+'\'))">×</button></td>'
+          + '<td><span class="rco-badge rco-badge-'+(o.status==='Cancel'?'cancel':o.status==='Closed'?'closed':'open')+'">'+esc(o.status)+'</span>'+(window.rcoIsOrderPurchased && window.rcoIsOrderPurchased(o) ? ' <span class="rco-badge" style="background:#dcfce7;color:#166534;font-size:10px">📦 Purchased ✓</span>' : ' <span class="rco-badge" style="background:#fef3c7;color:#92400e;font-size:10px">⏳ Pending Purchase</span>')+'</td>'
+          + '<td style="white-space:nowrap"><button type="button" onclick="rcoSendOrderToPurchase(\''+esc(o.id)+'\')" style="'+(window.rcoIsOrderPurchased && window.rcoIsOrderPurchased(o) ? 'background:#dcfce7;border-color:#16a34a;color:#166534;font-weight:700' : 'background:#0f4c32;border-color:#0f4c32;color:#fff;font-weight:700')+'" title="Enter actual received weight in Purchase">'+(window.rcoIsOrderPurchased && window.rcoIsOrderPurchased(o) ? '✅ Purchase' : '📦 Purchase')+'</button> <button type="button" onclick="rcoOpenOrderForm(\''+esc(o.id)+'\')">Edit</button> <button type="button" class="primary" onclick="rcoViewOrder(\''+esc(o.id)+'\')">View</button> <button type="button" onclick="rcoConvertOrderToQuotation(\''+esc(o.id)+'\')" title="Convert to Estimation (after Purchase)">📋 Est</button> <button type="button" class="rb-delete-btn" onclick="glConfirmAction(\'Delete order?\',()=>rcoDelOrder(\''+esc(o.id)+'\'))">×</button></td>'
           + '</tr>';
         if(exp){
           body += '<tr class="rco-subtable-row"><td colspan="14">'+table(['Product','Qty','Gross Wt','Stone Wt','Net Wt','Rate','Skin','Wst','Supplier','Status'], (o.items||[]).map(it=>[esc(it.product), it.qty, fmt(it.grossWt)+' g', fmt(it.stoneWt)+' g', fmt(it.netWt)+' g', rateMoney(it.rate), esc(it.skin), it.wst+'%', esc(((db.retailSuppliers||[]).find(s=>s.id===it.supplierId)||{}).name||'—'), esc(it.status)]))+'</td></tr>';
