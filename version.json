@@ -1,7 +1,7 @@
 {
-  "version": "2.39.72",
+  "version": "2.39.73",
   "releaseDate": "14 Dec 2026",
-  "apkVersion": "2.39.72",
+  "apkVersion": "2.39.73",
   "apkVersionCode": 14,
   "apkUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v14.apk",
   "windowsAppVersion": "2.39.19",
@@ -9,5 +9,5 @@
   "macAppUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-macOS.zip?v=2.39.16-mac11",
   "linuxAppUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-Secure-Linux.sh?v=2.39.16-lin11",
   "chromeWaSingleTabExtUrl": "https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-WhatsApp-Single-Tab-Chrome-Extension.zip?v=2.39.16",
-  "notes": "Tagging Pro across all platforms: 1-Click Print New/Unprinted, Print Range, Reprint Last Batch, Multi-Copy Print (2x/3x), Print Status badges & filter, Expanded Quick Select, Smart Sort & strict 1-2-3 Tag No order across Tagging Lists, Create Tag & Tag Reports."
+  "notes": "Head Office Dashboard Pro (Branch Filter, 7D/30D/FY ranges, 7-Day Trend Chart, Targets & Staff Leaderboard, Alerts & Customer Dues with 1-Click WhatsApp Reminder, Top 10 Products, Chit/Loan Portfolio, CSV Export & WhatsApp Executive Summary) + Tagging Pro across all platforms."
 }
