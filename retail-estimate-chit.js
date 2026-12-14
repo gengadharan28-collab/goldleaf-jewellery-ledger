@@ -2001,9 +2001,9 @@ function rcQuoteForm(){
   const _estTabKey = window.rcQuoteActiveTabId || 'default';
   window.__glEstDraftDocNos = window.__glEstDraftDocNos || {};
   if(!q && !window.__glEstDraftDocNos[_estTabKey]){
-    window.__glEstDraftDocNos[_estTabKey] = 'Q-'+Date.now().toString(36).toUpperCase()+(window.rcQuoteTabs?.length>1?'-T'+window.rcQuoteTabs.length:'');
+    window.__glEstDraftDocNos[_estTabKey] = (typeof window.glNextDocNo === 'function' ? window.glNextDocNo('estimate', 'Q-') : 'Q-1000') + (window.rcQuoteTabs?.length > 1 ? ('-T' + window.rcQuoteTabs.length) : '');
   }
-  const stableDraftDocNo = q?.documentNo || window.__glEstDraftDocNos[_estTabKey] || ('Q-'+Date.now().toString(36).toUpperCase());
+  const stableDraftDocNo = q?.documentNo || window.__glEstDraftDocNos[_estTabKey] || (typeof window.glNextDocNo === 'function' ? window.glNextDocNo('estimate', 'Q-') : 'Q-1000');
 
   const openOrders = rcDocs('retail-order').filter(o => o && o.status !== 'Cancel');
   const activeRateLock = q?.orderRateLock || window.__rcDraftOrderRateLock || null;
@@ -2506,7 +2506,7 @@ function rcEstimateRead(form){
     kind: 'retail-estimate',
     accountType: 'customer',
     customerId: f.customerId.value,
-    documentNo: f.documentNo.value.trim() || ('Q-' + Date.now().toString(36).toUpperCase()),
+    documentNo: f.documentNo.value.trim() || (typeof window.glNextDocNo === 'function' ? window.glNextDocNo('estimate', 'Q-') : 'Q-1000'),
     when: f.when.value,
     validUntil: f.validUntil.value,
     reference: f.reference.value.trim(),

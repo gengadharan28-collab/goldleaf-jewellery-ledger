@@ -1725,7 +1725,7 @@
     'Login Users','Jewel Loan Schemes','Jewel Loan Document Charges'
   ];
   const RGA_THRESHOLD_SERIES = [
-    'Sale Bill','Sales Return','Retail Purchase Bill','Retail Purchase Return','Purchase Bill','Purchase Return',
+    'Sale Bill','Estimation / Quotation','Order Tracking','Sales Return','Retail Purchase Bill','Retail Purchase Return','Purchase Bill','Purchase Return',
     'Payment','Receipt','Estimate Quotation Gold','Estimate Quotation Silver','Old Jewel Purchase Gold','Old Jewel Purchase Silver',
     'Lot Entry','Stock Transfer','Job Work','Issue Voucher','Receipt Voucher','Metal Voucher','Stock Journal',
     'Kacha Pure Conversion','Jewel Loan','Loan Interest Payment','Loan Part Payment','Loan Redemption','Loan Scheme',
@@ -3029,11 +3029,11 @@
         + '<label class="rco-field"><span>Role / Counter</span><input name="extraText" placeholder="Sales Executive · Counter 1" value="' + esc(ed?.extraText || '') + '"></label>'
         + '<label class="rco-field"><span>Monthly Target (g)</span><input name="valueNum" type="number" step=".1" value="' + esc(ed?.valueNum || 0) + '"></label>';
     } else if (cat === 'Numbering & Thresholds') {
-      const sampleNo = (ed?.code || 'INV-') + String(ed?.valueNum || 1).padStart(4, '0');
+      const sampleNo = (ed?.code || 'INV-') + String(ed?.valueNum || 1000).padStart(4, '0');
       fieldsHtml = '<label class="rco-field"><span>Document Type (35 Series) *</span><select name="name" required>' + opts(RGA_THRESHOLD_SERIES, ed?.name || 'Sale Bill') + '</select></label>'
-        + '<label class="rco-field"><span>Prefix</span><input name="code" placeholder="e.g. INV-2627-" value="' + esc(ed?.code || '') + '"></label>'
-        + '<label class="rco-field"><span>Next Number</span><input name="valueNum" type="number" min="1" step="1" value="' + esc(ed?.valueNum || 1) + '"></label>'
-        + '<label class="rco-field"><span>Date Format / Suffix / Padding</span><input name="extraText" placeholder="e.g. YYMM · 4 digits · /HO (Preview: ' + esc(sampleNo) + ')" value="' + esc(ed?.extraText || '4 digits') + '"></label>';
+        + '<label class="rco-field"><span>Prefix</span><input name="code" placeholder="e.g. INV- / Q- / ORD-" value="' + esc(ed?.code || '') + '"></label>'
+        + '<label class="rco-field"><span>Starting / Next Number (Default: 1000)</span><input name="valueNum" type="number" min="1" step="1" value="' + esc(ed?.valueNum || 1000) + '"></label>'
+        + '<label class="rco-field"><span>Date Format / Suffix / Padding</span><input name="extraText" placeholder="e.g. 4 digits (Preview: ' + esc(sampleNo) + ')" value="' + esc(ed?.extraText || '4 digits') + '"></label>';
     } else if (cat === 'Print Footer Templates') {
       fieldsHtml = '<label class="rco-field"><span>Module Name *</span><select name="name" required>' + opts(['SALE BILL','SALE BILL RETURN','ESTIMATION','REPAIR','ORDER TRACKING','JEWEL LOAN','CHIT RECEIPT','PURCHASE BILL','RECEIPT VOUCHER','ISSUE VOUCHER'], ed?.name || 'SALE BILL') + '</select></label>'
         + '<label class="rco-field wide"><span>Footer Template Text</span><textarea name="extraText" rows="2" placeholder="Terms & conditions printed at the bottom of bills...">' + esc(ed?.extraText || '') + '</textarea></label>';
@@ -4545,4 +4545,66 @@
     return res;
   };
   render();
+})();
+
+
+// ======================== UNIFIED 4-DIGIT DOCUMENT SEQUENCE GENERATOR (DEFAULT START: 1000) ========================
+(function () {
+  window.glNextDocNo = function (seriesKey, fallbackPrefix) {
+    const keyLow = String(seriesKey || '').trim().toLowerCase();
+    const isOrder = keyLow === 'order' || keyLow.includes('order');
+    const isEst = keyLow === 'estimate' || keyLow.includes('est') || keyLow.includes('quot');
+    const isSale = keyLow === 'sale' || keyLow.includes('sale') || keyLow.includes('bill') || keyLow.includes('inv');
+
+    const rules = (typeof db !== 'undefined' && Array.isArray(db.retailDocuments))
+      ? db.retailDocuments.filter(d => d && (d.kind === 'retail-master-item' || d.type === 'retail-master-item') && d.masterCat === 'Numbering & Thresholds')
+      : [];
+
+    const matchRule = (aliases) => rules.find(r => {
+      const nm = String(r.name || '').trim().toLowerCase();
+      return aliases.some(a => nm === a || nm.includes(a));
+    });
+
+    const rule = isOrder
+      ? matchRule(['order tracking', 'order'])
+      : isEst
+        ? matchRule(['estimation / quotation', 'estimate quotation gold', 'estimation', 'quotation', 'estimate'])
+        : isSale
+          ? matchRule(['sale bill', 'sales bill', 'invoice'])
+          : matchRule([keyLow]);
+
+    const startNo = Math.max(1, parseInt(rule?.valueNum, 10) || 1000);
+    const defaultPrefix = fallbackPrefix || (isOrder ? 'ORD-' : isEst ? 'Q-' : isSale ? 'INV-' : 'DOC-');
+    const prefix = (rule && rule.code !== undefined && String(rule.code).trim() !== '')
+      ? String(rule.code).trim()
+      : defaultPrefix;
+    const padMatch = String(rule?.extraText || '4 digits').match(/(\d+)\s*digit/i);
+    const padDigits = Math.max(1, Math.min(8, parseInt(padMatch?.[1] || '4', 10) || 4));
+
+    let existingNos = [];
+    if (isSale && typeof db !== 'undefined' && Array.isArray(db.sales)) {
+      existingNos = db.sales.filter(s => s && s.accountType === 'customer').map(s => s.documentNo);
+    } else if (isEst && typeof db !== 'undefined' && Array.isArray(db.retailDocuments)) {
+      existingNos = db.retailDocuments.filter(d => d && (d.kind === 'retail-estimate' || d.type === 'retail-estimate')).map(d => d.documentNo || d.estimateNo);
+    } else if (isOrder && typeof db !== 'undefined' && Array.isArray(db.retailDocuments)) {
+      existingNos = db.retailDocuments.filter(d => d && (d.kind === 'retail-order' || d.type === 'retail-order')).map(d => d.orderNo || d.documentNo);
+    }
+
+    // Ignore old random 6-digit timestamp IDs (e.g. ORD-499542) so clean 4-digit sequence starts at startNo (1000, 1001, ...)
+    const maxCap = startNo + 90000;
+    let maxExisting = startNo - 1;
+    for (const raw of existingNos) {
+      const s = String(raw || '').trim();
+      if (!s) continue;
+      const m = s.match(/(\d+)$/);
+      if (!m) continue;
+      const num = parseInt(m[1], 10);
+      if (Number.isFinite(num) && num >= startNo && num < maxCap && num > maxExisting) {
+        maxExisting = num;
+      }
+    }
+
+    const nextNum = maxExisting + 1;
+    return prefix + String(nextNum).padStart(padDigits, '0');
+  };
 })();

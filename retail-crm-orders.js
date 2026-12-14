@@ -698,7 +698,7 @@
 
     saveDoc('retail-order', {
       id: existing?.id,
-      orderNo: existing?.orderNo || ('ORD-' + Date.now().toString().slice(-6)),
+      orderNo: existing?.orderNo || (typeof window.glNextDocNo === 'function' ? window.glNextDocNo('order', 'ORD-') : ('ORD-' + Date.now().toString().slice(-6))),
       orderDate: f.orderDate.value,
       deliveryDate: f.deliveryDate.value,
       customerId,
@@ -885,7 +885,7 @@
     const gstAmount = o.gstEnabled ? rbRound(taxableValue * 0.03) : 0;
     const totalAmt = Math.max(0, rbRound(taxableValue + gstAmount - exchangeAmount));
     const totalWeight = rbGrams(estItems.reduce((s, it) => s + n(it.netWeight), 0));
-    const quoteNo = existingQuote?.documentNo || existingQuote?.estimateNo || ('EST-ORD-' + String(o.orderNo || '').replace(/^ORD-/i, '') || ('EST-' + Date.now().toString().slice(-6)));
+    const quoteNo = existingQuote?.documentNo || existingQuote?.estimateNo || (typeof window.glNextDocNo === 'function' ? window.glNextDocNo('estimate', 'Q-') : ('Q-1000'));
     const quoteDoc = Object.assign({}, existingQuote || {}, {
       id: existingQuote?.id || crypto.randomUUID(),
       kind: 'retail-estimate',
