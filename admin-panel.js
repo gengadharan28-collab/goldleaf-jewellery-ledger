@@ -2385,7 +2385,8 @@ window.render=function(){
       slm.setAttribute('role', 'alertdialog');
       slm.setAttribute('aria-modal', 'true');
       slm.style.cssText = 'position:fixed;inset:0;z-index:2147483640;background:rgba(11,26,19,.94);display:grid;place-items:center;padding:16px';
-      slm.innerHTML = `<div style="background:var(--white,#fff);color:var(--ink,#13251c);width:min(420px,100%);border-radius:18px;border:2px solid #d4af37;padding:26px 22px 20px;text-align:center;box-shadow:0 26px 70px rgba(0,0,0,.55)"><div style="font-size:38px;line-height:1">${saIcon('lock', 38)}</div><h2 style="margin:10px 0 6px;font-size:19px">Contact Admin</h2><p style="margin:0 0 4px;font-size:13.5px;line-height:1.5">Screen limit reached (${st.activeCount} / ${st.maxScreens}). This shop is already open on ${st.maxScreens} screen${st.maxScreens === 1 ? '' : 's'}.</p><p style="margin:0 0 16px;font-size:12.5px;color:var(--muted,#5c6962)">Please contact your Admin to add more screens.</p><a href="mailto:gengadharan28@gmail.com?subject=${reqSubject}&body=${reqBody}" style="display:block;padding:11px 14px;border-radius:11px;background:#0f3d28;border:1.5px solid #d4af37;color:#fdf2d0;font-weight:800;font-size:14px;text-decoration:none">Contact Admin</a><button type="button" onclick="platformSignOut()" style="margin-top:8px;width:100%;min-height:36px;border-radius:9px;background:transparent;border:1px solid var(--line,#dfd5c3);color:var(--muted,#64748b);font-size:12px;cursor:pointer">Sign out</button></div>`;
+      const staleId = (Array.isArray(st.screens) && st.screens.find(x => x && x.screen_id && x.screen_id !== st.screenId)?.screen_id) || '';
+      slm.innerHTML = `<div style="background:var(--white,#fff);color:var(--ink,#13251c);width:min(420px,100%);border-radius:18px;border:2px solid #d4af37;padding:26px 22px 20px;text-align:center;box-shadow:0 26px 70px rgba(0,0,0,.55)"><div style="font-size:38px;line-height:1">${saIcon('lock', 38)}</div><h2 style="margin:10px 0 6px;font-size:19px">Contact Admin</h2><p style="margin:0 0 4px;font-size:13.5px;line-height:1.5">Screen limit reached (${st.activeCount} / ${st.maxScreens}). This shop is already open on ${st.maxScreens} screen${st.maxScreens === 1 ? '' : 's'}.</p><p style="margin:0 0 14px;font-size:12.5px;color:var(--muted,#5c6962)">If Admin recently increased your limit, tap Refresh Limit below.</p><button type="button" onclick="window.pullCloud&&pullCloud().then(()=>glClaimScreenSlot(true))" style="width:100%;min-height:40px;margin-bottom:8px;border-radius:11px;background:#0f4c32;border:1.5px solid #d4af37;color:#fdf2d0;font-weight:800;font-size:13.5px;cursor:pointer">🔄 Refresh Screen Limit</button>${staleId ? `<button type="button" onclick="glTakeOverScreenSlot('${esc(staleId)}')" style="width:100%;min-height:38px;margin-bottom:8px;border-radius:10px;background:#fef3c7;border:1px solid #d4af37;color:#92400e;font-weight:750;font-size:12.5px;cursor:pointer">⚡ Disconnect Oldest Screen &amp; Enter</button>` : ''}<a href="mailto:gengadharan28@gmail.com?subject=${reqSubject}&body=${reqBody}" style="display:block;padding:10px 14px;border-radius:11px;background:transparent;border:1px solid #0f3d28;color:#0f3d28;font-weight:750;font-size:13px;text-decoration:none">Contact Admin</a><button type="button" onclick="platformSignOut()" style="margin-top:8px;width:100%;min-height:36px;border-radius:9px;background:transparent;border:1px solid var(--line,#dfd5c3);color:var(--muted,#64748b);font-size:12px;cursor:pointer">Sign out</button></div>`;
       document.body.appendChild(slm);
       return;
     }
@@ -3070,8 +3071,12 @@ window.glClaimScreenSlot = async function (forceRender = false) {
       try { window.glHardBlockUi && window.glHardBlockUi(); } catch (_) {} setTimeout(() => { try { window.platformSignOut && window.platformSignOut(); } catch (_) {} }, 900);
       return false;
     }
+    const ctxMax = Math.max(1, Number(goldleafContext?.user_seats || 0), Number(goldleafContext?.owner_seats || 0));
+    const effectiveMax = Math.max(Number(res.data.max_screens || 1), ctxMax);
+    const activeCnt = Number(res.data.active_count || 0);
+    const isAllowed = (res.data.allowed !== false) || (activeCnt < effectiveMax);
     // Same login on a newer device wins: older device is signed out automatically.
-    if (res.data.allowed === false && !window.__glScreenTakeover) {
+    if (!isAllowed && !window.__glScreenTakeover) {
       const okKey = glLoginSessionKey();
       let hadSlot = false; try { hadSlot = localStorage.getItem(okKey) === '1'; } catch (_) {}
       const me = String(session?.user?.email || '').toLowerCase();
@@ -3091,13 +3096,13 @@ window.glClaimScreenSlot = async function (forceRender = false) {
         return await window.glClaimScreenSlot(true);
       }
     }
-    if (res.data.allowed !== false) { window.__glSlotHeldAt = Date.now(); try { localStorage.setItem(glLoginSessionKey(), '1'); } catch (_) {} }
+    if (isAllowed) { window.__glSlotHeldAt = Date.now(); try { localStorage.setItem(glLoginSessionKey(), '1'); } catch (_) {} }
     const prevAllowed = window.glScreenState.allowed;
     window.glScreenState = {
       checked: true,
-      allowed: res.data.allowed !== false,
-      activeCount: Number(res.data.active_count || 0),
-      maxScreens: Number(res.data.max_screens || 1),
+      allowed: isAllowed,
+      activeCount: activeCnt,
+      maxScreens: effectiveMax,
       screens: Array.isArray(res.data.screens) ? res.data.screens : [],
       screenId
     };
