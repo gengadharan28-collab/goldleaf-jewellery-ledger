@@ -7395,6 +7395,7 @@ window.settingsView = function(){
     });
 
     window.__rcDraftOrderRateLock = rl;
+    rcEstimateEdit = '';
     rcQuoteItemsCache = mappedItems.length ? mappedItems : [{}];
 
     // Carry Old Gold items from Order if any

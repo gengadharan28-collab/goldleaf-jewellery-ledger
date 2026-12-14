@@ -1160,7 +1160,53 @@ function rpFormView(){
     +'</aside>'
     +'</div>'
     +'</form>'
+    + rpInlineHistorySection(kind)
     +'</div>';
+}
+
+function rpInlineHistorySection(kind){
+  const docs = rpDocs(kind).slice().sort((a,b)=>String(b.when||b.createdAt||'').localeCompare(String(a.when||a.createdAt||'')));
+  const q = String(window._rpInlineHistSearch || '').trim().toLowerCase();
+  const filtered = q ? docs.filter(d => {
+    const sup = rpSupplier(d.supplierId)?.name || '';
+    const hay = [d.documentNo, sup, d.reference, d.supplierBillNo, (d.items||[]).map(i=>i.product).join(' ')].join(' ').toLowerCase();
+    return hay.includes(q);
+  }) : docs;
+  const rowsHtml = filtered.slice(0, 50).map(d => {
+    const sup = rpSupplier(d.supplierId)?.name || '—';
+    const grs = (d.items||[]).reduce((s,i)=>s+n(i.grossWeight),0);
+    const net = (d.items||[]).reduce((s,i)=>s+n(i.netWeight||i.grossWeight),0);
+    const tot = n(d.totalAmount ?? d.amountDebit ?? d.grandTotal ?? d.amount);
+    const paid = n(d.paidAmount);
+    const bal = Math.max(0, rbRound(tot - paid));
+    const ordKey = (d.items||[]).find(i=>i.orderReceiptKey)?.orderReceiptKey || '';
+    const ordId = ordKey ? ordKey.split('/')[0] : '';
+    const ordObj = ordId ? (db.retailDocuments||[]).find(o=>o&&(o.kind==='retail-order'||o.type==='retail-order')&&o.id===ordId) : null;
+    const ordBadge = ordObj ? (' <span class="pill" style="background:#dcfce7;color:#166534;font-size:10px;font-weight:800">' + esc(ordObj.orderNo) + '</span>') : '';
+    const estBtn = ordObj ? (' <button type="button" onclick="if(window.rcoConvertOrderToQuotation)rcoConvertOrderToQuotation(\''+esc(ordObj.id)+'\')" style="background:#0f4c32;color:#fff;border-color:#0f4c32;font-size:11px;font-weight:700" title="Open linked Order in Estimation">📋 Est</button>') : '';
+    return '<tr>'
+      + '<td><b>'+esc(d.documentNo||'—')+'</b>'+ordBadge+'</td>'
+      + '<td>'+esc(String(d.when||d.createdAt||'').slice(0,16).replace('T',' '))+'</td>'
+      + '<td><b>'+esc(sup)+'</b>'+(d.supplierBillNo?' <small class="muted">· #'+esc(d.supplierBillNo)+'</small>':'')+'</td>'
+      + '<td>'+((d.items||[]).map(i=>esc(i.product)).filter(Boolean).slice(0,2).join(', ')||'—')+((d.items||[]).length>2?' +'+(d.items.length-2):'')+'</td>'
+      + '<td>'+fmt(grs)+' g / <b>'+fmt(net)+' g</b></td>'
+      + '<td><b>'+rateMoney(tot)+'</b></td>'
+      + '<td>'+rateMoney(paid)+'</td>'
+      + '<td><b style="color:'+(bal>0?'#b45309':'#15803d')+'">'+rateMoney(bal)+'</b></td>'
+      + '<td style="white-space:nowrap"><button type="button" onclick="rpEditDocument(\''+esc(d.id)+'\')">✏️</button> <button type="button" onclick="rpPrintDocument(\''+esc(d.id)+'\')">🖨️</button>'+estBtn+' <button type="button" class="rb-delete-btn" onclick="rpDeleteDocument(\''+esc(d.id)+'\')">🗑️</button></td>'
+      + '</tr>';
+  }).join('');
+  return '<section class="panel" id="rpInlineHistoryCard" style="margin-top:14px">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">'
+    + '<div><h2 style="margin:0;font-size:15px">📦 ' + esc(rpSection) + ' History (' + filtered.length + ' of ' + docs.length + ')</h2><small class="muted">All saved ' + esc(rpSection.toLowerCase()) + ' entries appear here automatically</small></div>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
+    + '<input type="search" value="' + esc(window._rpInlineHistSearch || '') + '" placeholder="Search bill no, supplier, order..." oninput="window._rpInlineHistSearch=this.value;var c=document.getElementById(\'rpInlineHistoryCard\');if(c)c.outerHTML=rpInlineHistorySection(\'' + esc(kind) + '\')" style="min-height:34px;height:34px;padding:4px 9px;border-radius:8px;border:1px solid var(--line);font-size:12.5px;min-width:190px">'
+    + '<button type="button" onclick="rpHistory()">📊 Full History &amp; Filters</button>'
+    + '</div></div>'
+    + (filtered.length
+      ? '<div class="table"><table><thead><tr><th>Bill No / Order</th><th>Date</th><th>Supplier</th><th>Items</th><th>Gross / Net Wt</th><th>Total ₹</th><th>Paid ₹</th><th>Balance ₹</th><th>Actions</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div>'
+      : '<p class="muted" style="margin:6px 0">No ' + esc(rpSection.toLowerCase()) + ' entries saved yet. Fill the form above and click <b>Save entry</b>.</p>')
+    + '</section>';
 }
 
 function rpReadDocument(form){
