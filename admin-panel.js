@@ -2615,6 +2615,7 @@ window.save = function () {
   }
   const result = platformPreviousSave();
   if (session && platformStorageKey()) platformWriteShopCache();
+  try { window.glCaptureSafetyVault?.(); } catch (_) {}
   localStorage.removeItem(dbkey);
   return result;
 };
@@ -2758,9 +2759,9 @@ window.pushCloud=async function(){
         }
       }
       if(!written)throw new Error('Records changed on another device. Your entry is saved here and will retry.');
-      platformStoreLedger();platformWriteContextCache();localStorage.removeItem(V2_CLOUD_PENDING_KEY);window.v2LastSyncError='';const cloudEl=document.getElementById('cloudState');if(cloudEl)cloudEl.title='';setCloudStatus('Cloud · '+goldleafContext.shop_name);window.glNotifyShopRealtime?.();
+      platformStoreLedger();platformWriteContextCache();localStorage.removeItem(V2_CLOUD_PENDING_KEY);window.v2LastSyncError='';const cloudEl=document.getElementById('cloudState');if(cloudEl)cloudEl.title='';setCloudStatus('Cloud · '+goldleafContext.shop_name);window.glRefreshUnsyncedBanner?.(false);window.glNotifyShopRealtime?.();
     }while(v2CloudQueuedPush);
-  }catch(error){const rawMsg=String(error?.message||'');const needsSql=/Retail supplier is missing/i.test(rawMsg)&&(db.retailDocuments||[]).some(d=>d?.kind==='retail-product-group'||d?.kind==='retail-model');platformError=needsSql?'Cloud Retail schema needs supabase_retail_features.sql update to sync Product Group / Model records.':rawMsg;window.v2LastSyncError=platformError;const cloudEl=document.getElementById('cloudState');if(cloudEl)cloudEl.title=platformError;setCloudStatus('Entry saved here · waiting to sync');}
+  }catch(error){const rawMsg=String(error?.message||'');const needsSql=/Retail supplier is missing/i.test(rawMsg)&&(db.retailDocuments||[]).some(d=>d?.kind==='retail-product-group'||d?.kind==='retail-model');platformError=needsSql?'Cloud Retail schema needs supabase_retail_features.sql update to sync Product Group / Model records.':rawMsg;window.v2LastSyncError=platformError;const cloudEl=document.getElementById('cloudState');if(cloudEl)cloudEl.title=platformError;setCloudStatus('Entry saved here · waiting to sync');window.glRefreshUnsyncedBanner?.(true, platformError);}
   finally{v2CloudBusy=false;if(resolvePush)resolvePush();window.v2PushPromise=null;}
 };
 window.v2CheckCloudForChanges=async function(forceNow = false){
@@ -3092,6 +3093,11 @@ window.glClaimScreenSlot = async function (forceRender = false) {
     const isAllowed = (res.data.allowed !== false) || (activeCnt < effectiveMax);
     // Same login on a newer device wins: older device is signed out automatically.
     if (!isAllowed && !window.__glScreenTakeover) {
+      if (localStorage.getItem(V2_CLOUD_PENDING_KEY) === '1') {
+        try { window.glRefreshUnsyncedBanner?.(true, 'Unsynced entries detected — auto sign-out paused until synced.'); } catch (_) {}
+        try { window.pushCloud?.(); } catch (_) {}
+        return true;
+      }
       const okKey = glLoginSessionKey();
       let hadSlot = false; try { hadSlot = localStorage.getItem(okKey) === '1'; } catch (_) {}
       const me = String(session?.user?.email || '').toLowerCase();
@@ -3249,3 +3255,131 @@ if (!window.__glScreenHeartbeatStarted) {
 }
 
 
+
+
+// ======================== PERMANENT LOCAL SAFETY VAULT & LOUD CLOUD-SYNC ALERT BAR (v2.39.86) ========================
+(function () {
+  const VAULT_KEY = 'goldleaf_permanent_safety_vault_v1';
+
+  window.glCaptureSafetyVault = function () {
+    try {
+      const shopId = goldleafContext?.shop_id || 'local';
+      const shopName = goldleafContext?.shop_name || db?.shopName || 'Shop';
+      let vault = {};
+      try { vault = JSON.parse(localStorage.getItem(VAULT_KEY) || '{}') || {}; } catch (_) { vault = {}; }
+      const list = Array.isArray(vault[shopId]) ? vault[shopId] : [];
+      const byId = new Map(list.map(x => [x.id, x]));
+      const keepKinds = new Set(['retail-estimate', 'purchase', 'old-purchase', 'bill-entry', 'retail-order']);
+      const nowIso = new Date().toISOString();
+
+      for (const d of (db?.retailDocuments || [])) {
+        const k = d && (d.kind || d.type);
+        if (!d || !d.id || !keepKinds.has(k)) continue;
+        const ts = Date.parse(d.updatedAt || d.createdAt || d.when || '') || 0;
+        const prev = byId.get(d.id);
+        if (!prev || ts >= (prev._ts || 0)) {
+          byId.set(d.id, {
+            id: d.id, collection: 'retailDocuments', kind: k,
+            docNo: d.documentNo || d.estimateNo || d.orderNo || d.id.slice(0, 8),
+            when: d.when || d.orderDate || d.createdAt || nowIso,
+            amount: Number(d.amount ?? d.totalAmount ?? d.netAmount ?? 0),
+            shopName, _ts: ts || Date.now(), savedAt: nowIso,
+            record: d
+          });
+        }
+      }
+      for (const s of (db?.sales || [])) {
+        if (!s || !s.id || s.accountType !== 'customer') continue;
+        const ts = Date.parse(s.updatedAt || s.createdAt || s.when || '') || 0;
+        const prev = byId.get(s.id);
+        if (!prev || ts >= (prev._ts || 0)) {
+          byId.set(s.id, {
+            id: s.id, collection: 'sales', kind: 'sale-bill',
+            docNo: s.documentNo || s.id.slice(0, 8),
+            when: s.when || s.createdAt || nowIso,
+            amount: Number(s.amount || 0),
+            shopName, _ts: ts || Date.now(), savedAt: nowIso,
+            record: s
+          });
+        }
+      }
+
+      // Keep latest 60 permanent local records per shop (never cleared on sign-out!)
+      vault[shopId] = [...byId.values()].sort((a, b) => (b._ts || 0) - (a._ts || 0)).slice(0, 60);
+      localStorage.setItem(VAULT_KEY, JSON.stringify(vault));
+    } catch (_) {}
+  };
+
+  window.glRefreshUnsyncedBanner = function (isPending, errMsg = '') {
+    try {
+      const pending = isPending !== undefined ? !!isPending : (localStorage.getItem(V2_CLOUD_PENDING_KEY) === '1');
+      let bar = document.getElementById('glUnsyncedAlertBar');
+      if (!pending) {
+        if (bar) bar.remove();
+        return;
+      }
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'glUnsyncedAlertBar';
+        bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483000;background:linear-gradient(90deg,#991b1b,#b45309);color:#fff;padding:8px 14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font:700 12.5px/1.35 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.35)';
+        document.body.appendChild(bar);
+      }
+      const detail = errMsg ? (' (' + String(errMsg).slice(0, 80) + ')') : '';
+      bar.innerHTML = '<span>⚠️ <b>CLOUD SYNC PENDING</b> — Saved safely in Local Vault on this device, NOT yet uploaded to Cloud' + esc(detail) + '. Do not clear browser data!</span>'
+        + '<span style="display:flex;gap:6px;flex-wrap:wrap">'
+        + '<button type="button" onclick="window.pushCloud&&pushCloud()" style="padding:5px 10px;border-radius:7px;border:1.5px solid #fde68a;background:#0f4c32;color:#fff;font-weight:800;font-size:12px;cursor:pointer">🔄 Retry Cloud Sync Now</button>'
+        + '<button type="button" onclick="window.glOpenSafetyVaultModal&&glOpenSafetyVaultModal()" style="padding:5px 10px;border-radius:7px;border:1px solid #fff;background:rgba(255,255,255,.15);color:#fff;font-weight:700;font-size:12px;cursor:pointer">🛡️ Local Safety Vault</button>'
+        + '<button type="button" onclick="window.backup&&backup()" style="padding:5px 10px;border-radius:7px;border:1px solid #fff;background:rgba(255,255,255,.15);color:#fff;font-weight:700;font-size:12px;cursor:pointer">💾 Backup JSON</button>'
+        + '</span>';
+    } catch (_) {}
+  };
+
+  window.glOpenSafetyVaultModal = function () {
+    document.getElementById('glSafetyVaultModal')?.remove();
+    let vault = {};
+    try { vault = JSON.parse(localStorage.getItem(VAULT_KEY) || '{}') || {}; } catch (_) {}
+    const shopId = goldleafContext?.shop_id || Object.keys(vault)[0] || 'local';
+    const items = Array.isArray(vault[shopId]) ? vault[shopId] : [];
+    const existingIds = new Set([
+      ...(db?.retailDocuments || []).map(d => d?.id),
+      ...(db?.sales || []).map(s => s?.id)
+    ].filter(Boolean));
+    const rows = items.map(it => {
+      const inDb = existingIds.has(it.id);
+      return '<tr><td><b>' + esc(it.docNo) + '</b></td><td>' + esc(it.kind) + '</td><td>' + esc(String(it.when || '').slice(0, 16).replace('T', ' ')) + '</td><td><b>' + (typeof rateMoney === 'function' ? rateMoney(it.amount) : ('₹' + Math.round(it.amount))) + '</b></td>'
+        + '<td>' + (inDb ? '<span style="color:#15803d;font-weight:700">✓ In Ledger</span>' : '<button type="button" onclick="glRestoreFromSafetyVault(\'' + esc(shopId) + '\',\'' + esc(it.id) + '\')" style="background:#0f4c32;color:#fff;border:0;padding:4px 9px;border-radius:6px;font-weight:700;cursor:pointer">♻️ Restore</button>') + '</td></tr>';
+    }).join('');
+    const ov = document.createElement('div');
+    ov.id = 'glSafetyVaultModal';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:rgba(10,20,15,.72);display:grid;place-items:center;padding:14px';
+    ov.innerHTML = '<div style="background:var(--white,#fff);color:var(--ink,#13251c);width:min(760px,100%);max-height:86vh;overflow:auto;border-radius:14px;border:2px solid #d4af37;padding:16px;box-shadow:0 24px 60px rgba(0,0,0,.45)">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><h2 style="margin:0;font-size:16px">🛡️ Permanent Local Safety Vault (' + items.length + ' saved records)</h2><button type="button" onclick="document.getElementById(\'glSafetyVaultModal\')?.remove()" style="padding:5px 10px;border-radius:8px;cursor:pointer">✕ Close</button></div>'
+      + '<p style="margin:0 0 10px;font-size:12px;color:#475569">Every saved Quotation, Purchase, Order, and Sales Bill is permanently backed up on this device (even across sign-outs &amp; cloud outages). Click <b>♻️ Restore</b> on any missing record to bring it back and sync to Cloud.</p>'
+      + (items.length ? '<div class="table"><table><thead><tr><th>Doc No</th><th>Type</th><th>Date</th><th>Amount</th><th>Status / Action</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<p class="muted">No local vault records saved on this device yet.</p>')
+      + '</div>';
+    document.body.appendChild(ov);
+  };
+
+  window.glRestoreFromSafetyVault = function (shopId, recId) {
+    try {
+      const vault = JSON.parse(localStorage.getItem(VAULT_KEY) || '{}') || {};
+      const item = (vault[shopId] || []).find(x => x.id === recId);
+      if (!item || !item.record) return;
+      if (item.collection === 'sales') {
+        if (!Array.isArray(db.sales)) db.sales = [];
+        if (!db.sales.some(s => s && s.id === item.id)) db.sales.push(item.record);
+      } else {
+        if (!Array.isArray(db.retailDocuments)) db.retailDocuments = [];
+        if (!db.retailDocuments.some(d => d && d.id === item.id)) db.retailDocuments.push(item.record);
+        if (Array.isArray(db.deletedRetailDocumentIds)) db.deletedRetailDocumentIds = db.deletedRetailDocumentIds.filter(x => String(x) !== String(item.id));
+      }
+      save();
+      if (typeof window.pushCloud === 'function') window.pushCloud();
+      window.glOpenSafetyVaultModal();
+      render();
+      if (typeof say === 'function') say('♻️ Restored ' + item.docNo + ' and syncing to Cloud!');
+    } catch (e) {
+      if (typeof say === 'function') say('Restore failed: ' + e.message);
+    }
+  };
+})();
