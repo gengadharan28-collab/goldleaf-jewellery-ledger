@@ -2009,11 +2009,11 @@ function rcQuoteForm(){
   const activeRateLock = q?.orderRateLock || window.__rcDraftOrderRateLock || null;
   const initOrderIdVal = q?.sourceOrderId || activeRateLock?.orderId || '';
   const initOrderNoVal = q?.sourceOrderNo || activeRateLock?.orderNo || '';
-  const ordersDatalist = openOrders.slice(0, 120).map(o => {
+  const ordersSelectOpts = '<option value="">🔎 Select Order ID…</option>' + openOrders.slice(0, 120).map(o => {
     const oc = (db.customers || []).find(c => c.id === o.customerId);
     const isPur = typeof window.rcoIsOrderPurchased === 'function' ? window.rcoIsOrderPurchased(o) : (o.items || []).some(it => it && it.purchased);
-    const lbl = (o.orderNo || '') + (isPur ? ' · ✅ Purchased' : ' · ⏳ Pending Purchase') + (oc?.name ? ' · ' + oc.name : '') + (n(o.paidAmount) > 0 ? ' · Adv ' + rateMoney(o.paidAmount) : '');
-    return '<option value="' + esc(o.orderNo || '') + '">' + esc(lbl) + '</option>';
+    const lbl = (o.orderNo || '') + (isPur ? ' ✅' : ' ⏳') + (oc?.name ? ' ' + oc.name : '');
+    return '<option value="' + esc(o.orderNo || '') + '"' + (initOrderNoVal && String(initOrderNoVal) === String(o.orderNo || '') ? ' selected' : '') + '>' + esc(lbl) + '</option>';
   }).join('');
 
   return '<form id="rcEstimateForm" class="rc-form rc-est-v2c" oninput="rcRecalc()" onchange="rcRecalc()" onsubmit="rcSaveEstimate(event)">'
@@ -2041,12 +2041,11 @@ function rcQuoteForm(){
     +'<button type="button" class="gl-icon-act" data-gl-ico="note" onclick="document.getElementById(\'rcV2cMetaDrawer\')?.classList.toggle(\'hidden\')" title="Quotation No, Date, Valid Until &amp; 24K Rate" aria-label="More Details">📝</button>'
     +'</div>'
     +'</div>'
-    +'<div class="rc-ord-load-bar" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:7px;padding:7px 9px;border-radius:9px;background:#ecfdf5;border:1px solid #86efac">'
-    +'<span style="font-size:11.5px;font-weight:800;color:#0f4c32;white-space:nowrap">🔎 Order ID:</span>'
-    +'<input id="rcEstOrderIdInput" type="search" list="rcEstOrdersList" value="'+esc(initOrderNoVal)+'" placeholder="Enter Order No (e.g. ORD-001)" style="flex:1 1 140px;min-width:120px;min-height:32px;height:32px;padding:3px 8px;border-radius:7px;border:1px solid #059669;font-size:12px;font-weight:700" onkeydown="if(event.key===\'Enter\'){event.preventDefault();rcLoadOrderIntoEstimate(this.value)}">'
-    +'<datalist id="rcEstOrdersList">'+ordersDatalist+'</datalist>'
-    +'<button type="button" onclick="rcLoadOrderIntoEstimate(document.getElementById(\'rcEstOrderIdInput\')?.value)" style="min-height:32px;height:32px;padding:0 10px;border-radius:7px;background:#0f4c32;color:#fff;border:1px solid #0f4c32;font-size:11.5px;font-weight:800;cursor:pointer">⚡ Load Order</button>'
-    +(initOrderNoVal ? '<button type="button" onclick="rcClearOrderRateLock()" title="Detach linked order" style="min-height:32px;height:32px;padding:0 8px;border-radius:7px;border:1px solid #dc2626;color:#b91c1c;background:#fff;font-size:11px;font-weight:700;cursor:pointer">✕ Clear</button>' : '')
+    +'<div class="rc-ord-load-bar" style="display:flex;flex-wrap:nowrap;gap:4px;align-items:center;margin-top:4px;padding:3px 5px;border-radius:7px;background:#ecfdf5;border:1px solid #86efac;max-width:100%;overflow:hidden">'
+    +'<select id="rcEstOrderSelect" onchange="if(this.value){var i=document.getElementById(\'rcEstOrderIdInput\');if(i)i.value=this.value;rcLoadOrderIntoEstimate(this.value)}" style="flex:1 1 0;min-width:0;width:100%;min-height:28px;height:28px;padding:1px 5px;border-radius:6px;border:1px solid #059669;font-size:11.5px;font-weight:700;background:#fff;color:#0f4c32">'+ordersSelectOpts+'</select>'
+    +'<input id="rcEstOrderIdInput" type="search" value="'+esc(initOrderNoVal)+'" placeholder="ID#" style="flex:0 0 74px;width:74px;min-width:60px;min-height:28px;height:28px;padding:2px 5px;border-radius:6px;border:1px solid #059669;font-size:11.5px;font-weight:700;background:#fff" onkeydown="if(event.key===\'Enter\'){event.preventDefault();rcLoadOrderIntoEstimate(this.value)}">'
+    +'<button type="button" onclick="rcLoadOrderIntoEstimate(document.getElementById(\'rcEstOrderIdInput\')?.value||document.getElementById(\'rcEstOrderSelect\')?.value)" style="min-height:28px;height:28px;padding:0 8px;border-radius:6px;background:#0f4c32;color:#fff;border:1px solid #0f4c32;font-size:11px;font-weight:800;white-space:nowrap;flex-shrink:0;cursor:pointer">⚡ Load</button>'
+    +(initOrderNoVal ? '<button type="button" onclick="rcClearOrderRateLock()" title="Clear Order" style="min-height:28px;height:28px;width:26px;padding:0;border-radius:6px;border:1px solid #dc2626;color:#b91c1c;background:#fff;font-size:11px;font-weight:800;flex-shrink:0;cursor:pointer">✕</button>' : '')
     +'</div>'
     +(typeof window.rcRenderOrderRateLockPanel === 'function' ? window.rcRenderOrderRateLockPanel(activeRateLock) : '')
     +'<div id="rcV2cMetaDrawer" class="rc-quote-meta-grid rc-v2c-meta-drawer hidden">'
@@ -7185,29 +7184,28 @@ window.settingsView = function(){
     if (!rlRaw || (!rlRaw.orderId && !rlRaw.orderNo)) return '';
     const rl = window.rcComputeOrderRateLock(rlRaw);
     const inr = x => '₹' + Math.round(Number(x) || 0).toLocaleString('en-IN');
-    return '<div id="rcOrderRateLockPanel" style="margin-top:8px;padding:10px 11px;border-radius:10px;background:linear-gradient(135deg,#0d2b1e,#164530);color:#fff;border:1.5px solid rgba(212,175,55,.55);display:grid;gap:8px">'
-      + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">'
-      + '<b style="font-size:12px;color:#f7d97e">🔒 Order Rate Lock · ' + esc(rl.orderNo || '') + (rl.purchaseSynced ? ' <span style="background:#16a34a;color:#fff;padding:1px 6px;border-radius:999px;font-size:10px">Purchase Wt Synced ✓</span>' : '') + '</b>'
-      + '<small style="color:#a7f3d0;font-size:11px">Order Date: ' + esc(rl.orderDate || '—') + ' · Gold Net Wt: <b>' + rl.finalWt.toFixed(3) + ' g</b></small>'
+    return '<div id="rcOrderRateLockPanel" style="margin-top:5px;padding:6px 8px;border-radius:8px;background:linear-gradient(135deg,#0d2b1e,#164530);color:#fff;border:1px solid rgba(212,175,55,.55);display:grid;gap:5px">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:10.5px;white-space:nowrap;overflow:hidden">'
+      + '<b style="color:#f7d97e;overflow:hidden;text-overflow:ellipsis">🔒 ' + esc(rl.orderNo || '') + (rl.purchaseSynced ? ' ✓Pur' : '') + '</b>'
+      + '<small style="color:#a7f3d0;flex-shrink:0">' + esc(rl.orderDate || '') + ' · <b>' + rl.finalWt.toFixed(3) + 'g</b></small>'
       + '</div>'
-      + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">'
-      + '<label style="display:grid;gap:2px;font-size:10px;color:#fde68a">Order Rate ₹/g<input type="number" step="1" min="0" value="' + rl.orderRate + '" oninput="rcUpdateOrderRateLock({orderRate:Number(this.value)||0})" style="min-height:30px;height:30px;padding:2px 7px;border-radius:6px;border:1px solid #d4af37;background:#fff;color:#111;font-weight:800;font-size:12px"></label>'
-      + '<label style="display:grid;gap:2px;font-size:10px;color:#fde68a">Order Advance ₹<input type="number" step="1" min="0" value="' + rl.advanceAmt + '" oninput="rcUpdateOrderRateLock({advanceAmt:Number(this.value)||0})" style="min-height:30px;height:30px;padding:2px 7px;border-radius:6px;border:1px solid #d4af37;background:#fff;color:#111;font-weight:800;font-size:12px"></label>'
-      + '<label style="display:grid;gap:2px;font-size:10px;color:#a7f3d0">Delivery Rate ₹/g<input type="number" step="1" min="0" value="' + rl.deliveryRate + '" oninput="rcUpdateOrderRateLock({deliveryRate:Number(this.value)||0})" style="min-height:30px;height:30px;padding:2px 7px;border-radius:6px;border:1px solid #6ee7b7;background:#fff;color:#111;font-weight:800;font-size:12px"></label>'
-      + '<label style="display:grid;gap:2px;font-size:10px;color:#a7f3d0">Delivery Date<input type="date" value="' + esc(rl.deliveryDate || new Date().toISOString().slice(0, 10)) + '" onchange="rcUpdateOrderRateLock({deliveryDate:this.value})" style="min-height:30px;height:30px;padding:2px 6px;border-radius:6px;border:1px solid #6ee7b7;background:#fff;color:#111;font-weight:700;font-size:11.5px"></label>'
+      + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">'
+      + '<label style="display:grid;gap:1px;font-size:9px;color:#fde68a">Ord Rate<input type="number" step="1" min="0" value="' + rl.orderRate + '" oninput="rcUpdateOrderRateLock({orderRate:Number(this.value)||0})" style="min-height:26px;height:26px;padding:1px 4px;border-radius:5px;border:1px solid #d4af37;background:#fff;color:#111;font-weight:800;font-size:11px;width:100%;min-width:0"></label>'
+      + '<label style="display:grid;gap:1px;font-size:9px;color:#fde68a">Advance ₹<input type="number" step="1" min="0" value="' + rl.advanceAmt + '" oninput="rcUpdateOrderRateLock({advanceAmt:Number(this.value)||0})" style="min-height:26px;height:26px;padding:1px 4px;border-radius:5px;border:1px solid #d4af37;background:#fff;color:#111;font-weight:800;font-size:11px;width:100%;min-width:0"></label>'
+      + '<label style="display:grid;gap:1px;font-size:9px;color:#a7f3d0">Del Rate<input type="number" step="1" min="0" value="' + rl.deliveryRate + '" oninput="rcUpdateOrderRateLock({deliveryRate:Number(this.value)||0})" style="min-height:26px;height:26px;padding:1px 4px;border-radius:5px;border:1px solid #6ee7b7;background:#fff;color:#111;font-weight:800;font-size:11px;width:100%;min-width:0"></label>'
+      + '<label style="display:grid;gap:1px;font-size:9px;color:#a7f3d0">Del Date<input type="date" value="' + esc(rl.deliveryDate || new Date().toISOString().slice(0, 10)) + '" onchange="rcUpdateOrderRateLock({deliveryDate:this.value})" style="min-height:26px;height:26px;padding:1px 3px;border-radius:5px;border:1px solid #6ee7b7;background:#fff;color:#111;font-weight:700;font-size:10px;width:100%;min-width:0"></label>'
       + '</div>'
-      + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11px">'
-      + '<button type="button" onclick="rcUpdateOrderRateLock({vaMode:\'split\'})" style="min-height:26px;height:26px;padding:2px 8px;border-radius:6px;border:1px solid ' + (rl.vaMode === 'split' ? '#d4af37;background:#d4af37;color:#0d2b1e' : 'rgba(255,255,255,.3);background:transparent;color:#fff') + ';font-size:11px;font-weight:800;cursor:pointer">✓ Split VA (Order + Delivery)</button>'
-      + '<button type="button" onclick="rcUpdateOrderRateLock({vaMode:\'delivery\'})" style="min-height:26px;height:26px;padding:2px 8px;border-radius:6px;border:1px solid ' + (rl.vaMode === 'delivery' ? '#d4af37;background:#d4af37;color:#0d2b1e' : 'rgba(255,255,255,.3);background:transparent;color:#fff') + ';font-size:11px;font-weight:800;cursor:pointer">Full VA @ Delivery Rate</button>'
-      + '<span style="opacity:.4">|</span>'
-      + '<button type="button" onclick="rcUpdateOrderRateLock({dropRule:\'strict\'})" style="min-height:26px;height:26px;padding:2px 8px;border-radius:6px;border:1px solid ' + (rl.dropRule === 'strict' ? '#6ee7b7;background:#6ee7b7;color:#0d2b1e' : 'rgba(255,255,255,.3);background:transparent;color:#fff') + ';font-size:11px;font-weight:800;cursor:pointer">Strict Lock</button>'
-      + '<button type="button" onclick="rcUpdateOrderRateLock({dropRule:\'lower\'})" style="min-height:26px;height:26px;padding:2px 8px;border-radius:6px;border:1px solid ' + (rl.dropRule === 'lower' ? '#6ee7b7;background:#6ee7b7;color:#0d2b1e' : 'rgba(255,255,255,.3);background:transparent;color:#fff') + ';font-size:11px;font-weight:800;cursor:pointer">Lower of Both (Rate Protection)</button>'
+      + '<div style="display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;align-items:center;font-size:10px;scrollbar-width:none">'
+      + '<button type="button" onclick="rcUpdateOrderRateLock({vaMode:\'split\'})" style="min-height:23px;height:23px;padding:1px 6px;border-radius:5px;border:1px solid ' + (rl.vaMode === 'split' ? '#d4af37;background:#d4af37;color:#0d2b1e' : 'rgba(255,255,255,.3);background:transparent;color:#fff') + ';font-size:10px;font-weight:800;white-space:nowrap;flex-shrink:0;cursor:pointer">Split VA</button>'
+      + '<button type="button" onclick="rcUpdateOrderRateLock({vaMode:\'delivery\'})" style="min-height:23px;height:23px;padding:1px 6px;border-radius:5px;border:1px solid ' + (rl.vaMode === 'delivery' ? '#d4af37;background:#d4af37;color:#0d2b1e' : 'rgba(255,255,255,.3);background:transparent;color:#fff') + ';font-size:10px;font-weight:800;white-space:nowrap;flex-shrink:0;cursor:pointer">Del VA</button>'
+      + '<button type="button" onclick="rcUpdateOrderRateLock({dropRule:\'strict\'})" style="min-height:23px;height:23px;padding:1px 6px;border-radius:5px;border:1px solid ' + (rl.dropRule === 'strict' ? '#6ee7b7;background:#6ee7b7;color:#0d2b1e' : 'rgba(255,255,255,.3);background:transparent;color:#fff') + ';font-size:10px;font-weight:800;white-space:nowrap;flex-shrink:0;cursor:pointer">Strict Lock</button>'
+      + '<button type="button" onclick="rcUpdateOrderRateLock({dropRule:\'lower\'})" style="min-height:23px;height:23px;padding:1px 6px;border-radius:5px;border:1px solid ' + (rl.dropRule === 'lower' ? '#6ee7b7;background:#6ee7b7;color:#0d2b1e' : 'rgba(255,255,255,.3);background:transparent;color:#fff') + ';font-size:10px;font-weight:800;white-space:nowrap;flex-shrink:0;cursor:pointer">Lower Rate</button>'
       + '</div>'
-      + '<div id="rcOrderRateLockStats" style="background:rgba(0,0,0,.24);padding:7px 9px;border-radius:8px;font-size:11.5px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between">'
-      + '<span>Booked: <b style="color:#fde68a">' + rl.bookedWt.toFixed(3) + ' g</b> @ ' + inr(rl.effOrderRate) + '</span>'
-      + '<span>Balance: <b style="color:#6ee7b7">' + rl.balanceWt.toFixed(3) + ' g</b> @ ' + inr(rl.deliveryRate) + '</span>'
-      + '<span>Blended Rate: <b style="color:#f7d97e">' + inr(rl.blendedRate) + '/g</b></span>'
-      + (rl.excessWt > 0.0005 ? '<span style="color:#86efac">Excess Adv: <b>' + rl.excessWt.toFixed(3) + ' g (' + inr(rl.excessWt * rl.effOrderRate) + ')</b></span>' : '')
+      + '<div id="rcOrderRateLockStats" style="background:rgba(0,0,0,.24);padding:4px 7px;border-radius:6px;font-size:10.5px;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between">'
+      + '<span>Book: <b style="color:#fde68a">' + rl.bookedWt.toFixed(3) + 'g</b>@' + inr(rl.effOrderRate) + '</span>'
+      + '<span>Bal: <b style="color:#6ee7b7">' + rl.balanceWt.toFixed(3) + 'g</b>@' + inr(rl.deliveryRate) + '</span>'
+      + '<span>Blend: <b style="color:#f7d97e">' + inr(rl.blendedRate) + '/g</b></span>'
+      + (rl.excessWt > 0.0005 ? '<span style="color:#86efac">Excess: <b>' + rl.excessWt.toFixed(3) + 'g</b></span>' : '')
       + '</div></div>';
   };
 
