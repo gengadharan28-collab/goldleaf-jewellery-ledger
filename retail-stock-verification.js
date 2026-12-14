@@ -341,6 +341,68 @@ window.rvTagFilterLive = function(field, inp) {
     }
   }
 };
+window.rvTagSortDir = window.rvTagSortDir || 'asc';
+window.rvToggleTagSortDir = function() {
+  window.rvTagSortDir = window.rvTagSortDir === 'desc' ? 'asc' : 'desc';
+  rvRefreshStockHub();
+};
+window.rvMarkTagsPrinted = function(tags) {
+  try {
+    const nowIso = new Date().toISOString();
+    (tags || []).forEach(t => { if (t) t.lastPrintedAt = nowIso; });
+    if (typeof save === 'function') save();
+  } catch (_) {}
+};
+window.rvPrintUnprintedTags = function() {
+  const all = rcDocs('retail-tagging')
+    .filter(t => t && !t.lastPrintedAt && String(t.status || 'In stock') !== 'Sold')
+    .sort((a, b) => String(a.tagCode || '').localeCompare(String(b.tagCode || ''), undefined, { numeric: true, sensitivity: 'base' }));
+  if (!all.length) return say('All tags are already printed! Use Select Last or tick checkboxes to reprint.');
+  if (window.glDispatchTagPrintItems) {
+    window.glDispatchTagPrintItems(all, { isTestRow: false, fromSelectedQr: true }).then(res => {
+      if (!res || !res.handled) {
+        if (window.rcPrintTagBatch) window.rcPrintTagBatch(all, { skipUnified: true });
+      }
+      rvMarkTagsPrinted(all);
+      rvClearSelectedTagsUi();
+      rvRefreshStockHub();
+    });
+    return;
+  }
+  if (window.rcPrintTagBatch) window.rcPrintTagBatch(all);
+  rvMarkTagsPrinted(all);
+  rvClearSelectedTagsUi();
+  rvRefreshStockHub();
+};
+window.rvSelectQuickTags = function(mode) {
+  const all = rcDocs('retail-tagging').sort((a, b) => String(a.tagCode || '').localeCompare(String(b.tagCode || ''), undefined, { numeric: true, sensitivity: 'base' }));
+  let picks = [];
+  if (mode === 'unprinted') {
+    picks = all.filter(t => !t.lastPrintedAt && String(t.status || 'In stock') !== 'Sold');
+  } else if (mode === 'today') {
+    const today = new Date().toISOString().slice(0, 10);
+    picks = all.filter(t => String(t.tagDate || String(t.createdAt || '').slice(0, 10)) === today);
+  } else if (mode === 'last5' || mode === 'last10' || mode === 'last20') {
+    const n = Number(mode.replace('last', '')) || 10;
+    picks = all.slice(-n);
+  } else if (mode === 'range') {
+    const ans = prompt('Enter Tag Number range (e.g. 120-135 or GL-0120 to GL-0135):');
+    if (!ans) return;
+    const nums = ans.match(/\d+/g);
+    if (!nums || nums.length < 2) return say('Enter start and end numbers, e.g. 120-135');
+    const lo = Math.min(Number(nums[0]), Number(nums[1]));
+    const hi = Math.max(Number(nums[0]), Number(nums[1]));
+    picks = all.filter(t => {
+      const m = String(t.tagCode || '').match(/(\d+)$/);
+      const v = m ? Number(m[1]) : -1;
+      return v >= lo && v <= hi;
+    });
+  }
+  rvSelectedTagIds.clear();
+  picks.forEach(t => rvSelectedTagIds.add(t.id));
+  rvRefreshStockHub();
+  say('Selected ' + picks.length + ' tag(s). Click Print QR to print.');
+};
 window.rvPrintSelectedTags = function() {
   const all = rcDocs('retail-tagging');
   // Preserve exact selection order (so selecting 2 tags -> 1 row of 2-Up; selecting 4 tags -> 2 rows of 2-Up automatically!)
@@ -352,12 +414,16 @@ window.rvPrintSelectedTags = function() {
       if (!res || !res.handled) {
         if (window.rcPrintTagBatch) window.rcPrintTagBatch(selected, { skipUnified: true });
       }
+      rvMarkTagsPrinted(selected);
       rvClearSelectedTagsUi();
+      rvRefreshStockHub();
     });
     return;
   }
   if (window.rcPrintTagBatch) window.rcPrintTagBatch(selected);
+  rvMarkTagsPrinted(selected);
   rvClearSelectedTagsUi();
+  rvRefreshStockHub();
 };
 window.rvExportTagsCsv = function() {
   const lines = [['Tag Code','Date','Lot','Product','Group','Metal','Pcs','Gross g','Less g','Net g','Purity %','Rate','Total','HUID','Counter','Status']];
@@ -442,8 +508,14 @@ window.rvRenderTagInventoryPanel = function(rows) {
       + '</div>'
     : '';
 
-  return '<section class="panel"><div class="rc-section-title" style="flex-wrap:wrap;gap:8px"><div><h2>Tagging :: Lists (' + filtered.length + ' of ' + rows.length + ' · ' + totPcs + ' pcs · Net ' + rvF(totNet) + ' g)</h2><p class="muted">Search, customize columns, bulk-print QR labels, update status/counter, or click ＋ Create to add tags.</p></div>'
-    + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" id="rvBulkPrintBtn" onclick="rvPrintSelectedTags()">🖨 Print QR (' + rvSelectedTagIds.size + ')</button>' + colPicker + '<button type="button" onclick="rvExportTagsCsv()">Export CSV</button><button type="button" onclick="rvToggleTagCreate(true);setTimeout(()=>window.rcOpenTagSizeMatrixModal&&rcOpenTagSizeMatrixModal(),30)" style="border-color:#0f4c32;color:#0f4c32;background:#ecfdf5;font-weight:750">📐 Size Matrix</button><button type="button" class="primary" onclick="rvToggleTagCreate(true)">＋ Create</button></div></div>'
+  const unprintedCount = rows.filter(t => t && !t.lastPrintedAt && String(t.status || 'In stock') !== 'Sold').length;
+  return '<section class="panel"><div class="rc-section-title" style="flex-wrap:wrap;gap:8px"><div><h2>Tagging :: Lists (' + filtered.length + ' of ' + rows.length + ' · ' + totPcs + ' pcs · Net ' + rvF(totNet) + ' g)</h2><p class="muted">Sorted cleanly in Tag No order (1, 2, 3…). Click Print New/Unprinted to print only your newly added tags in 1 tap.</p></div>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
+    + (unprintedCount ? '<button type="button" onclick="rvPrintUnprintedTags()" style="background:linear-gradient(135deg,#0f4c32,#15803d);color:#fff;border:1.5px solid #d4af37;font-weight:800">🖨 Print New / Unprinted (' + unprintedCount + ')</button>' : '')
+    + '<button type="button" id="rvBulkPrintBtn" onclick="rvPrintSelectedTags()">🖨 Print QR (' + rvSelectedTagIds.size + ')</button>'
+    + '<select onchange="if(this.value){rvSelectQuickTags(this.value);this.value=\'\'}" style="min-height:36px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);font-size:12px;font-weight:700;color:#0f4c32"><option value="">☑ Quick Select…</option><option value="unprinted">New / Unprinted (' + unprintedCount + ')</option><option value="today">Today\'s Tags</option><option value="last5">Last 5 Tags</option><option value="last10">Last 10 Tags</option><option value="last20">Last 20 Tags</option><option value="range">Tag No Range (e.g. 120-135)</option></select>'
+    + '<button type="button" onclick="rvToggleTagSortDir()" title="Toggle Tag Number order 1→9 or 9→1">' + (window.rvTagSortDir === 'desc' ? '↕ Order: 9→1' : '↕ Order: 1→9') + '</button>'
+    + colPicker + '<button type="button" onclick="rvExportTagsCsv()">Export CSV</button><button type="button" onclick="rvToggleTagCreate(true);setTimeout(()=>window.rcOpenTagSizeMatrixModal&&rcOpenTagSizeMatrixModal(),30)" style="border-color:#0f4c32;color:#0f4c32;background:#ecfdf5;font-weight:750">📐 Size Matrix</button><button type="button" class="primary" onclick="rvToggleTagCreate(true)">＋ Create</button></div></div>'
     + pendingLotBar
     + bulkBar
     + '<div class="rv-filters">'
@@ -1527,10 +1599,8 @@ window.rvUnifiedStockScreen = function() {
   else if (rvStockPage === 'tagging') {
     const showCreate = rvTagShowCreate || (typeof rcTagEdit !== 'undefined' && !!rcTagEdit);
     content = showCreate ? rcTaggingView() : window.rvRenderTagInventoryPanel(rcDocs('retail-tagging').sort((a, b) => {
-      const da = String(a.tagDate || String(a.createdAt || '').slice(0, 10));
-      const dbd = String(b.tagDate || String(b.createdAt || '').slice(0, 10));
-      if (dbd !== da) return dbd.localeCompare(da);
-      return String(a.tagCode || '').localeCompare(String(b.tagCode || ''), undefined, { numeric: true, sensitivity: 'base' });
+      const cmp = String(a.tagCode || '').localeCompare(String(b.tagCode || ''), undefined, { numeric: true, sensitivity: 'base' });
+      return window.rvTagSortDir === 'desc' ? -cmp : cmp;
     }));
   }
   else if (rvStockPage === 'sold') content = rvSoldView();
