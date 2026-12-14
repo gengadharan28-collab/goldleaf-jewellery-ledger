@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Goldleaf ERP · Order ID → Estimation Rate-Lock Live Preview</title>
+<style>
+  :root {
+    --green: #0f4c32;
+    --green-2: #15803d;
+    --gold: #d4af37;
+    --bg: #f6f3eb;
+    --card: #ffffff;
+    --line: #e2dac8;
+    --ink: #132a1e;
+    --muted: #5c6b63;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg); color: var(--ink); padding: 14px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 14px; }
+  .hero {
+    background: linear-gradient(135deg, #0d2b1e, #154932);
+    color: #fff; padding: 16px 18px; border-radius: 14px;
+    border: 1.5px solid rgba(212,175,55,.55);
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+  }
+  .hero h1 { margin: 0; font-size: 18px; color: #f7d97e; }
+  .hero p { margin: 4px 0 0; font-size: 12.5px; color: #d1fae5; }
+  .badge {
+    display: inline-block; padding: 4px 10px; border-radius: 999px;
+    background: rgba(212,175,55,.2); border: 1px solid #d4af37;
+    color: #fde68a; font-size: 11.5px; font-weight: 800;
+  }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 13px;
+    padding: 14px; box-shadow: 0 4px 16px rgba(15,76,50,.06); display: grid; gap: 12px;
+  }
+  .card h2 { margin: 0; font-size: 14.5px; color: var(--green); display: flex; align-items: center; gap: 6px; }
+  .order-bar {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    padding: 10px 12px; border-radius: 11px;
+    background: #ecfdf5; border: 1.5px solid #059669;
+  }
+  .order-bar label { font-size: 12px; font-weight: 800; color: var(--green); }
+  .order-bar input, .order-bar select {
+    padding: 8px 10px; border-radius: 8px; border: 1px solid #059669;
+    font-size: 13px; font-weight: 700; background: #fff; color: var(--ink);
+  }
+  .btn {
+    padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line);
+    background: #fff; color: var(--ink); font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .btn.primary { background: var(--green); color: #fff; border-color: var(--green); }
+  .btn.gold { background: #fef3c7; color: #92400e; border-color: #d4af37; }
+  .btn.active { background: var(--green); color: #fff; border-color: var(--green); }
+  .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+  @media (max-width: 560px) { .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .field { display: grid; gap: 3px; }
+  .field label { font-size: 11px; font-weight: 700; color: var(--muted); }
+  .field input {
+    width: 100%; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line);
+    font-size: 13px; font-weight: 700; color: var(--ink);
+  }
+  .rate-chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .seg {
+    display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px;
+    background: #f3eee2; border: 1px solid var(--line); border-radius: 9px;
+  }
+  .seg button {
+    border: 0; background: transparent; padding: 6px 10px; border-radius: 7px;
+    font-size: 11.5px; font-weight: 700; cursor: pointer; color: var(--ink);
+  }
+  .seg button.on { background: var(--green); color: #fff; }
+  .lock-box {
+    border-radius: 11px; padding: 12px;
+    background: linear-gradient(135deg, #0d2b1e, #184733); color: #fff;
+    border: 1px solid rgba(212,175,55,.5); display: grid; gap: 8px;
+  }
+  .lock-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    font-size: 12.5px; padding-bottom: 5px; border-bottom: 1px dashed rgba(255,255,255,.16);
+  }
+  .lock-row:last-child { border-bottom: 0; padding-bottom: 0; }
+  .lock-row span { color: #cbd5e1; }
+  .lock-row b { font-variant-numeric: tabular-nums; }
+  .hi-green { color: #6ee7b7; }
+  .hi-gold { color: #fde68a; }
+  .pill-bar { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill {
+    padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: #f3eee2; border: 1px solid var(--line); color: var(--ink);
+  }
+  .bill-paper {
+    background: #fff; border: 1.5px solid #132a1e; border-radius: 10px; padding: 14px;
+    font-size: 12px; display: grid; gap: 9px;
+  }
+  .bill-head { text-align: center; border-bottom: 1.5px solid #132a1e; padding-bottom: 8px; }
+  .bill-head h3 { margin: 0; font-size: 15px; letter-spacing: .03em; }
+  .bill-head small { color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  th, td { padding: 6px 5px; border-bottom: 1px solid #e5e7eb; text-align: left; }
+  th { background: #f8fafc; font-weight: 800; color: #1e293b; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .bill-note {
+    background: #fefce8; border: 1px dashed #ca8a04; border-radius: 8px;
+    padding: 8px 10px; font-size: 11.5px; line-height: 1.45; color: #713f12;
+  }
+  .bill-totals { display: grid; gap: 4px; border-top: 1.5px solid #132a1e; padding-top: 8px; }
+  .bill-totals div { display: flex; justify-content: space-between; font-size: 12.5px; }
+  .bill-totals .grand { font-size: 15px; font-weight: 900; color: var(--green); border-top: 1px solid #cbd5e1; padding-top: 6px; margin-top: 3px; }
+  .note-ta {
+    font-size: 12px; color: #14532d; background: #dcfce7; border: 1px solid #86efac;
+    padding: 9px 11px; border-radius: 9px; line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div>
+      <h1>🏛️ Goldleaf ERP · Order ID → Estimation (Weight / Rate Lock) Live Preview</h1>
+      <p>ஆர்டர் ID என்டர் செய்தவுடன் Booked Weight @ Order Rate + Balance Weight @ Delivery Rate தானாகக் கணக்கிடும் மாதிரி</p>
+    </div>
+    <span class="badge">Interactive Sample Preview</span>
+  </div>
+
+  <!-- Order ID Quick Load Bar -->
+  <div class="card">
+    <h2>1. Estimation பக்கத்தில் Order ID என்டர் / செலக்ட் செய்யும் பார்</h2>
+    <div class="order-bar">
+      <label for="orderSelect">🔎 Order ID:</label>
+      <select id="orderSelect" onchange="loadOrder(this.value)">
+        <option value="ORD-1042">ORD-1042 · Karthik (100g Necklace · ₹5,00,000 Adv @ ₹10,000/g)</option>
+        <option value="ORD-1048">ORD-1048 · Meenakshi (45.200g Bangles · ₹2,00,000 Adv @ ₹9,800/g)</option>
+        <option value="ORD-1055">ORD-1055 · Senthil (24.000g Chain · ₹2,50,000 Full Adv @ ₹10,000/g)</option>
+      </select>
+      <input id="orderInput" placeholder="Type e.g. ORD-1042" style="width:155px" onkeydown="if(event.key==='Enter')loadOrder(this.value.trim())">
+      <button type="button" class="btn primary" onclick="loadOrder(document.getElementById('orderInput').value.trim() || document.getElementById('orderSelect').value)">⚡ Load Order</button>
+      <span id="orderLoadedTag" class="pill" style="background:#dcfce7;color:#166534;border-color:#86efac">✓ Loaded: ORD-1042 (Purchase Synced · HUID: 9K4M2P)</span>
+    </div>
+    <div class="note-ta">
+      💡 <b>இதை மாற்றிப் பாருங்கள்:</b> கீழே உள்ள <b>Delivery Rate</b> பட்டன்களை (<b>₹10,500 ஏறினால்</b> / <b>₹9,500 குறைந்தால்</b>) மற்றும் <b>VA Rule / Rate Drop Rule</b> ஆகியவற்றை கிளிக் செய்து பாருங்கள் — வலது பக்கம் உள்ள பில் பிரிவியூ உடனே மாறும்!
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- Left: Interactive Controls & Calculation -->
+    <div class="card">
+      <h2>2. Order &amp; Delivery Details (Edit &amp; Test Live)</h2>
+      <div class="form-grid">
+        <div class="field"><label>Order Date Rate (₹/g)</label><input id="orderRate" type="number" value="10000" oninput="recalc()"></div>
+        <div class="field"><label>Advance Paid (₹)</label><input id="advanceAmt" type="number" value="500000" oninput="recalc()"></div>
+        <div class="field"><label>Final Purchase Net Wt (g)</label><input id="finalWt" type="number" step="0.001" value="100.000" oninput="recalc()"></div>
+        <div class="field"><label>Delivery Date Rate (₹/g)</label><input id="deliveryRate" type="number" value="10500" oninput="recalc()"></div>
+        <div class="field"><label>Wastage / VA (%)</label><input id="vaPct" type="number" step="0.1" value="10" oninput="recalc()"></div>
+        <div class="field"><label>Making Charge (₹)</label><input id="mcAmt" type="number" value="0" oninput="recalc()"></div>
+      </div>
+
+      <div>
+        <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:5px">Quick Test Delivery Gold Rate:</div>
+        <div class="rate-chips">
+          <button type="button" class="btn gold" onclick="setDelRate(10500)">📈 Rate Up: ₹10,500/g</button>
+          <button type="button" class="btn" onclick="setDelRate(10000)">➖ Same: ₹10,000/g</button>
+          <button type="button" class="btn" style="border-color:#dc2626;color:#b91c1c" onclick="setDelRate(9500)">📉 Rate Down: ₹9,500/g</button>
+        </div>
+      </div>
+
+      <div style="display:grid;gap:8px">
+        <div>
+          <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px">Wastage (VA%) Rule:</div>
+          <div class="seg">
+            <button type="button" id="vaSplitBtn" class="on" onclick="setVaMode('split')">✓ Split VA (Order Rate + Delivery Rate)</button>
+            <button type="button" id="vaDeliveryBtn" onclick="setVaMode('delivery')">Full VA @ Delivery Rate</button>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px">If Delivery Rate Drops Below Order Rate (e.g. ₹9,500):</div>
+          <div class="seg">
+            <button type="button" id="dropStrictBtn" class="on" onclick="setDropRule('strict')">✓ Strict Lock (Keep ₹10,000 for Booked Wt)</button>
+            <button type="button" id="dropLowerBtn" onclick="setDropRule('lower')">Rate Protection (Lower of Both = ₹9,500)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="lock-box" id="lockBreakdown"></div>
+    </div>
+
+    <!-- Right: Customer Estimate / Bill Print Preview -->
+    <div class="card">
+      <h2>3. Customer Estimate / Bill Print Preview</h2>
+      <div class="bill-paper" id="billPreview"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const ORDERS = {
+  'ORD-1042': { no:'ORD-1042', customer:'Karthik Subramanian', phone:'98401 22334', product:'22K Haram Necklace', huid:'9K4M2P', orderDate:'02 Dec 2026', orderRate:10000, advance:500000, finalWt:100.000, va:10, mc:0 },
+  'ORD-1048': { no:'ORD-1048', customer:'Meenakshi Sundaram', phone:'94432 88991', product:'22K Antique Bangles (Set of 4)', huid:'7B2X9L', orderDate:'05 Dec 2026', orderRate:9800, advance:200000, finalWt:45.200, va:12, mc:1500 },
+  'ORD-1055': { no:'ORD-1055', customer:'Senthil Kumar', phone:'97890 11223', product:'22K Box Chain', huid:'4R8T1Q', orderDate:'08 Dec 2026', orderRate:10000, advance:250000, finalWt:24.000, va:8, mc:0 }
+};
+
+let currentOrder = ORDERS['ORD-1042'];
+let vaMode = 'split';
+let dropRule = 'strict';
+
+const inr = x => '₹' + Math.round(Number(x) || 0).toLocaleString('en-IN');
+const g3 = x => (Number(x) || 0).toFixed(3);
+
+function loadOrder(code) {
+  const key = Object.keys(ORDERS).find(k => k.toLowerCase() === String(code).toLowerCase() || k.endsWith(String(code)));
+  const o = ORDERS[key] || ORDERS['ORD-1042'];
+  currentOrder = o;
+  document.getElementById('orderSelect').value = o.no;
+  document.getElementById('orderInput').value = o.no;
+  document.getElementById('orderRate').value = o.orderRate;
+  document.getElementById('advanceAmt').value = o.advance;
+  document.getElementById('finalWt').value = o.finalWt.toFixed(3);
+  document.getElementById('vaPct').value = o.va;
+  document.getElementById('mcAmt').value = o.mc;
+  document.getElementById('orderLoadedTag').textContent = '✓ Loaded: ' + o.no + ' · ' + o.customer + ' (Purchase Synced · HUID: ' + o.huid + ')';
+  recalc();
+}
+function setDelRate(r) { document.getElementById('deliveryRate').value = r; recalc(); }
+function setVaMode(m) {
+  vaMode = m;
+  document.getElementById('vaSplitBtn').className = m === 'split' ? 'on' : '';
+  document.getElementById('vaDeliveryBtn').className = m === 'delivery' ? 'on' : '';
+  recalc();
+}
+function setDropRule(r) {
+  dropRule = r;
+  document.getElementById('dropStrictBtn').className = r === 'strict' ? 'on' : '';
+  document.getElementById('dropLowerBtn').className = r === 'lower' ? 'on' : '';
+  recalc();
+}
+
+function recalc() {
+  const orderRate = Math.max(1, Number(document.getElementById('orderRate').value) || 10000);
+  const advance = Math.max(0, Number(document.getElementById('advanceAmt').value) || 0);
+  const finalWt = Math.max(0.001, Number(document.getElementById('finalWt').value) || 100);
+  const deliveryRate = Math.max(1, Number(document.getElementById('deliveryRate').value) || 10500);
+  const vaPct = Math.max(0, Number(document.getElementById('vaPct').value) || 0);
+  const mc = Math.max(0, Number(document.getElementById('mcAmt').value) || 0);
+
+  const rawBookedWt = advance / orderRate;
+  const bookedWt = Math.min(finalWt, rawBookedWt);
+  const balanceWt = Math.max(0, finalWt - bookedWt);
+  const excessWt = Math.max(0, rawBookedWt - finalWt);
+
+  const effOrderRate = (dropRule === 'lower' && deliveryRate < orderRate) ? deliveryRate : orderRate;
+
+  const bookedGoldVal = bookedWt * effOrderRate;
+  const balanceGoldVal = balanceWt * deliveryRate;
+  const totalGoldVal = bookedGoldVal + balanceGoldVal;
+  const blendedRate = totalGoldVal / finalWt;
+
+  const bookedVaWt = bookedWt * (vaPct / 100);
+  const balanceVaWt = balanceWt * (vaPct / 100);
+  const totalVaWt = finalWt * (vaPct / 100);
+
+  let bookedVaVal = 0, balanceVaVal = 0, totalVaVal = 0;
+  if (vaMode === 'split') {
+    bookedVaVal = bookedVaWt * effOrderRate;
+    balanceVaVal = balanceVaWt * deliveryRate;
+    totalVaVal = bookedVaVal + balanceVaVal;
+  } else {
+    totalVaVal = totalVaWt * deliveryRate;
+    balanceVaVal = totalVaVal;
+  }
+
+  const subtotal = totalGoldVal + totalVaVal + mc;
+  const gst = subtotal * 0.03;
+  const grandTotal = subtotal + gst;
+  const payableNow = grandTotal - advance;
+
+  document.getElementById('lockBreakdown').innerHTML = `
+    <div style="font-size:11px;font-weight:800;letter-spacing:.04em;color:#f3cf75">🔒 LIVE WEIGHT / RATE LOCK BREAKDOWN</div>
+    <div class="lock-row"><span>Booked Weight (Advance ${inr(advance)} ÷ ${inr(orderRate)})</span><b class="hi-gold">${g3(bookedWt)} g @ ${inr(effOrderRate)}/g</b></div>
+    ${excessWt > 0.0005 ? `<div class="lock-row"><span>Excess Advance Weight (Refund / Credit)</span><b class="hi-green">${g3(excessWt)} g (${inr(excessWt * effOrderRate)})</b></div>` : ''}
+    <div class="lock-row"><span>Balance Weight on Delivery (${g3(finalWt)} − ${g3(bookedWt)})</span><b>${g3(balanceWt)} g @ ${inr(deliveryRate)}/g</b></div>
+    <div class="lock-row"><span>Effective Blended Gold Rate</span><b class="hi-gold">${inr(blendedRate)}/g</b></div>
+    <div class="lock-row"><span>Wastage (${vaPct}% = ${g3(totalVaWt)} g) — ${vaMode === 'split' ? 'Split Rate' : 'Delivery Rate'}</span><b>${inr(totalVaVal)}</b></div>
+    <div class="lock-row"><span>Gold + VA + MC + 3% GST</span><b>${inr(grandTotal)}</b></div>
+    <div class="lock-row"><span>Less: Advance Already Paid</span><b class="hi-green">− ${inr(advance)}</b></div>
+    <div class="lock-row" style="font-size:14px"><span><b>${payableNow >= 0 ? '💰 Balance Payable on Delivery' : '💸 Refundable to Customer'}</b></span><b class="hi-green">${inr(Math.abs(payableNow))}</b></div>
+  `;
+
+  const todayStr = new Date().toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' });
+  document.getElementById('billPreview').innerHTML = `
+    <div class="bill-head">
+      <h3>SRI RENUGA JEWELLERY</h3>
+      <small>ESTIMATION / ORDER DELIVERY SLIP · ${currentOrder.no}</small>
+    </div>
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:11.5px">
+      <div><b>Customer:</b> ${currentOrder.customer}<br><b>Mobile:</b> ${currentOrder.phone}</div>
+      <div style="text-align:right"><b>Order Date:</b> ${currentOrder.orderDate}<br><b>Delivery Date:</b> ${todayStr}</div>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Item / HUID</th><th class="num">Net Wt</th><th class="num">VA %</th><th class="num">Rate/g</th><th class="num">Amount</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><b>${currentOrder.product}</b><br><small style="color:#64748b">HUID: ${currentOrder.huid} · Order: ${currentOrder.no}</small></td>
+          <td class="num"><b>${g3(finalWt)} g</b></td>
+          <td class="num">${vaPct}%<br><small>(${g3(totalVaWt)}g)</small></td>
+          <td class="num">${inr(blendedRate)}</td>
+          <td class="num"><b>${inr(totalGoldVal + totalVaVal + mc)}</b></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="bill-note">
+      <b>🔒 Rate Lock Split Details:</b><br>
+      • Booked <b>${g3(bookedWt)} g</b> @ Order Rate <b>${inr(effOrderRate)}/g</b> = ${inr(bookedGoldVal)}${vaMode === 'split' ? ` (+ VA ${g3(bookedVaWt)}g = ${inr(bookedVaVal)})` : ''}<br>
+      • Balance <b>${g3(balanceWt)} g</b> @ Delivery Rate <b>${inr(deliveryRate)}/g</b> = ${inr(balanceGoldVal)}${vaMode === 'split' ? ` (+ VA ${g3(balanceVaWt)}g = ${inr(balanceVaVal)})` : ` (+ Full VA ${g3(totalVaWt)}g = ${inr(totalVaVal)})`}
+      ${dropRule === 'lower' && deliveryRate < orderRate ? '<br>• <i>Rate Protection Applied: Lower delivery rate used!</i>' : ''}
+    </div>
+    <div class="bill-totals">
+      <div><span>Taxable Value (Gold + VA${mc ? ' + MC' : ''})</span><b>${inr(subtotal)}</b></div>
+      <div><span>GST (3% — CGST 1.5% + SGST 1.5%)</span><b>${inr(gst)}</b></div>
+      <div><span>Gross Bill Total</span><b>${inr(grandTotal)}</b></div>
+      <div style="color:#15803d"><span>Less: Order Advance Paid (${currentOrder.orderDate})</span><b>− ${inr(advance)}</b></div>
+      <div class="grand"><span>${payableNow >= 0 ? 'NET PAYABLE ON DELIVERY' : 'REFUND / CREDIT BALANCE'}</span><span>${inr(Math.abs(payableNow))}</span></div>
+    </div>
+  `;
+}
+
+recalc();
+</script>
+</body>
+</html>
