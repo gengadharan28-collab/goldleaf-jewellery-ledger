@@ -7246,16 +7246,19 @@ window.settingsView = function(){
           wstEl.value = String(origVa);
         }
       }
+      if (rateEl && typeof rcQuoteRowCalc === 'function') rcQuoteRowCalc(rateEl);
     });
 
-    // Update Advance collection row
-    const colRows = form.querySelectorAll('.rc-col-row');
+    // Update Advance collection row in Step 3 (#rcCollectionsList .rc-collection-row)
+    const colRows = form.querySelectorAll('#rcCollectionsList .rc-collection-row');
     if (colRows.length > 0 && computed.advanceAmt >= 0) {
-      const firstAmt = colRows[0].querySelector('[data-col="amount"]');
-      const firstRef = colRows[0].querySelector('[data-col="reference"]');
+      const firstAmt = colRows[0].querySelector('.rc-collection-amount');
+      const firstRef = colRows[0].querySelector('.rc-collection-ref');
       if (firstAmt) firstAmt.value = computed.advanceAmt > 0 ? computed.advanceAmt.toFixed(2) : '';
-      if (firstRef) firstRef.value = 'Order Advance · ' + (computed.orderNo || '');
+      if (firstRef) firstRef.value = computed.advanceAmt > 0 ? ('Order Advance · ' + (computed.orderNo || '')) : '';
     }
+    const hidCol = document.getElementById('rcHiddenCollectedAmount');
+    if (hidCol) hidCol.value = computed.advanceAmt > 0 ? computed.advanceAmt.toFixed(2) : '0';
 
     // Refresh live stats strip without losing input focus
     const statsEl = document.getElementById('rcOrderRateLockStats');
@@ -7311,7 +7314,8 @@ window.settingsView = function(){
     const purchases = (db.retailDocuments || []).filter(d => d && d.kind === 'purchase' && Array.isArray(d.items));
     let purchaseSynced = false;
     const live22 = Number(db?.rates?.gold22) || (typeof v2RateForPurity === 'function' ? Number(v2RateForPurity(22)) : 0) || Number(db?.rates?.gold24) || 0;
-    const orderGoldRate = Number(ord.goldRate) || Number((ord.items || []).find(it => Number(it.rate) > 0)?.rate) || live22;
+    const firstGoldItemRate = Number((ord.items || []).find(it => String(it.ornament || '').toLowerCase() !== 'silver' && Number(it.rate) > 0)?.rate || 0);
+    const orderGoldRate = firstGoldItemRate || Number(ord.goldRate) || live22;
 
     const mappedItems = (ord.items || []).map((x, idx) => {
       const key = ord.id + '/' + (x.lineKey || ('legacy-' + idx));
