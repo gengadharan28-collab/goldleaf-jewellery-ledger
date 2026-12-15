@@ -4845,12 +4845,12 @@ body.dark .rb-total-history tbody tr:last-child {
     overflow: visible !important;
   }
   #rpDocumentForm > .panel.rp-head {
-    padding: 8px 10px !important;
+    padding: 7px 10px !important;
   }
   #rpDocumentForm .rp-head-grid {
     display: grid !important;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important;
-    gap: 6px 8px !important;
+    grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)) !important;
+    gap: 5px 7px !important;
     align-items: end !important;
   }
   #rpDocumentForm .rp-head-grid .rb-field {
@@ -4858,24 +4858,64 @@ body.dark .rb-total-history tbody tr:last-child {
     min-width: 0 !important;
   }
   #rpDocumentForm .rp-head-grid .rb-field > span {
-    font-size: 10.5px !important;
-    line-height: 1.2 !important;
+    font-size: 10px !important;
+    line-height: 1.15 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
   }
-  #rpDocumentForm .rp-head-grid input,
+  #rpDocumentForm .rp-head-grid input:not([type="checkbox"]):not([type="radio"]),
   #rpDocumentForm .rp-head-grid select {
-    height: 31px !important;
-    min-height: 31px !important;
-    padding: 3px 7px !important;
-    font-size: 12px !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    padding: 2px 6px !important;
+    font-size: 11.5px !important;
+    border-radius: 6px !important;
   }
   #rpDocumentForm .rp-supplier-actions {
-    margin-top: 6px !important;
+    margin-top: 5px !important;
     gap: 5px !important;
   }
   #rpDocumentForm .rp-supplier-actions button {
-    min-height: 29px !important;
-    height: 29px !important;
-    padding: 3px 9px !important;
+    min-height: 26px !important;
+    height: 26px !important;
+    padding: 2px 8px !important;
+    font-size: 11px !important;
+  }
+  #rpDocumentForm #rpItemsTable.rp-items-table thead th {
+    padding: 5px 5px !important;
+    font-size: 10.5px !important;
+  }
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child > td {
+    padding: 3px 4px !important;
+    font-size: 11.5px !important;
+  }
+  #rpDocumentForm #rpItemsTable.rp-items-table input:not([type="checkbox"]):not([type="radio"]),
+  #rpDocumentForm #rpItemsTable.rp-items-table select {
+    height: 26px !important;
+    min-height: 26px !important;
+    padding: 2px 4px !important;
+    font-size: 11.5px !important;
+    min-width: 58px !important;
+  }
+  #rpDocumentForm #rpItemsTable.rp-items-table input[data-rp-item="product"] {
+    min-width: 118px !important;
+  }
+  #rpDocumentForm #rpItemsTable.rp-items-table input[type="number"] {
+    width: 68px !important;
+  }
+  #rpDocumentForm .rp-main-scroll > .panel,
+  #rpDocumentForm .rp-main-scroll > details.panel {
+    padding: 8px 10px !important;
+    margin-bottom: 8px !important;
+  }
+  #rpDocumentForm .rp-main-scroll input:not([type="checkbox"]):not([type="radio"]),
+  #rpDocumentForm .rp-main-scroll select,
+  #rpDocumentForm .rp-totals input:not([type="checkbox"]):not([type="radio"]),
+  #rpDocumentForm .rp-totals select {
+    height: 28px !important;
+    min-height: 28px !important;
+    padding: 2px 6px !important;
     font-size: 11.5px !important;
   }
   #rpDocumentForm .rp-main-scroll,
@@ -4889,13 +4929,150 @@ body.dark .rb-total-history tbody tr:last-child {
   #rpDocumentForm .rp-totals {
     position: sticky !important;
     top: calc(var(--erp-toolbar, 58px) + 8px) !important;
-    padding: 10px 12px !important;
-    gap: 6px !important;
+    padding: 8px 10px !important;
+    gap: 5px !important;
+  }
+  #rpDocumentForm .rp-controls {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 4px 6px !important;
+    align-items: end !important;
+  }
+  #rpDocumentForm .rp-controls > .rp-multimode-settle,
+  #rpDocumentForm .rp-controls > .rb-wide,
+  #rpDocumentForm .rp-controls > details {
+    grid-column: 1 / -1 !important;
+  }
+  #rpDocumentForm .rp-controls .rb-field,
+  #rpDocumentForm .rp-controls label {
+    gap: 2px !important;
+    font-size: 10px !important;
+    min-width: 0 !important;
+  }
+  #rpDocumentForm .rp-controls .rb-field > span {
+    font-size: 10px !important;
+    line-height: 1.15 !important;
+  }
+  #rpDocumentForm .rp-controls input:not([type="checkbox"]):not([type="radio"]),
+  #rpDocumentForm .rp-controls select {
+    height: 26px !important;
+    min-height: 26px !important;
+    padding: 2px 5px !important;
+    font-size: 11px !important;
+    border-radius: 5px !important;
+  }
+  #rpDocumentForm .rp-multimode-settle .rp-pay-grid,
+  #rpDocumentForm .rp-multimode-settle .grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 4px 6px !important;
   }
   #rpDocumentForm .rp-totals .rb-totals-scroll > div {
-    padding: 3px 0 !important;
-    font-size: 12px !important;
+    padding: 2px 0 !important;
+    font-size: 11px !important;
   }
+  #rpDocumentForm .rp-totals .rb-balance {
+    padding: 6px 9px !important;
+    font-size: 13px !important;
+  }
+  #rpDocumentForm .rp-totals .rb-bill-actions {
+    gap: 4px !important;
+  }
+  #rpDocumentForm .rp-totals .rb-bill-actions button {
+    min-height: 28px !important;
+    height: 28px !important;
+    padding: 3px 8px !important;
+    font-size: 11px !important;
+  }
+}
+
+/* Crisp Verified Purchase Toggle Pill + Collapsible Add Charges Box (Desktop & Mobile) */
+.rp-verify-toggle {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 9px !important;
+  border-radius: 7px !important;
+  border: 1px solid var(--line, #d6cfc0) !important;
+  background: var(--white, #fff) !important;
+  cursor: pointer !important;
+  user-select: none !important;
+  white-space: nowrap !important;
+}
+.rp-verify-toggle input[type="checkbox"] {
+  position: absolute !important;
+  opacity: 0 !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-height: 0 !important;
+  pointer-events: none !important;
+}
+.rp-verify-track {
+  position: relative !important;
+  display: inline-block !important;
+  width: 30px !important;
+  height: 16px !important;
+  border-radius: 999px !important;
+  background: #cbd5e1 !important;
+  transition: background .16s ease !important;
+  flex-shrink: 0 !important;
+}
+.rp-verify-track > span {
+  position: absolute !important;
+  top: 2px !important;
+  left: 2px !important;
+  width: 12px !important;
+  height: 12px !important;
+  border-radius: 50% !important;
+  background: #fff !important;
+  box-shadow: 0 1px 3px rgba(0,0,0,.25) !important;
+  transition: transform .16s ease !important;
+}
+.rp-verify-toggle input:checked + .rp-verify-track {
+  background: #15803d !important;
+}
+.rp-verify-toggle input:checked + .rp-verify-track > span {
+  transform: translateX(14px) !important;
+}
+.rp-verify-toggle:has(input:checked) {
+  border-color: #15803d !important;
+  background: #f0fdf4 !important;
+}
+.rp-verify-lbl {
+  font-size: 11px !important;
+  font-weight: 750 !important;
+  color: var(--ink, #14261c) !important;
+}
+.rp-extras-collapsible {
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+.rp-extras-summary {
+  list-style: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 8px 11px !important;
+  cursor: pointer !important;
+  font-size: 12.5px !important;
+  color: #0f4c32 !important;
+  background: linear-gradient(90deg, rgba(15,76,50,.05), rgba(212,175,55,.07)) !important;
+}
+.rp-extras-summary::-webkit-details-marker { display: none !important; }
+.rp-extras-collapsible[open] .rp-extras-caret { transform: rotate(180deg); }
+.rp-extras-body {
+  padding: 8px 11px 10px !important;
+  border-top: 1px solid var(--line, #e2dcd2) !important;
+  display: grid !important;
+  gap: 9px !important;
+}
+.rp-extras-sub h3 {
+  margin: 0 !important;
+  font-size: 12px !important;
+  font-weight: 750 !important;
 }
 
 @media screen and (min-width: 761px) {

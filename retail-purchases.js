@@ -398,6 +398,7 @@ const RP_PURCHASE_COL_SPECS=[
   {key:'diamondAmount',label:'Diamond ₹',def:false},
   {key:'itemDiscount',label:'Item Disc ₹',def:false},
   {key:'gstRate',label:'Item GST %',def:false},
+  {key:'lot',label:'Lot Purchase',def:false},
   {key:'remarks',label:'Item Remarks',def:false}
 ];
 function rpGetVisibleCols(){
@@ -480,6 +481,7 @@ function rpBuildPurchaseColList(){
     ...(v.otherAmount?[{id:'otherAmount',head:'Other ₹',totalId:'rpTotalOther',totalInit:'₹ 0.00'}]:[]),
     ...(v.itemDiscount?[{id:'itemDiscount',head:'Disc ₹'}]:[]),
     ...(v.gstRate?[{id:'gstRate',head:'GST %'}]:[]),
+    ...(v.lot?[{id:'lot',head:'Lot'}]:[]),
     ...(v.remarks?[{id:'remarks',head:'Remarks'}]:[]),
     {id:'subtotal',head:'Amount ₹',totalId:'rpItemsValue',totalInit:'₹ 0.00'}
   ];
@@ -563,40 +565,43 @@ function rpItemMarkup(item={},index=0,kind='purchase'){
       otherAmount:()=>input('otherAmount','.01'),
       itemDiscount:()=>rpInput('itemDiscount',x.itemDiscount||'','number','min="0" step=".01" placeholder="0.00"'),
       gstRate:()=>rpInput('gstRate',x.gstRate||'','number','min="0" max="100" step=".01" placeholder="3"'),
+      lot:()=>'<label style="display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer"><input data-rp-item="lot" type="checkbox" '+(x.lot===true||x.lot==='true'?'checked':'')+' style="width:15px;height:15px;min-height:15px;margin:0"></label>',
       remarks:()=>rpInput('remarks',x.remarks||'','text','placeholder="Notes"'),
       subtotal:()=>'<output data-rp-out="subtotal">'+rateMoney(x.subtotal)+'</output>'
     };
     cells=cols.map(c=>cellMap[c.id]?cellMap[c.id]():'');
   }
+  // Preserve values of any hidden optional columns via hidden inputs (no bulky More Details row!)
   const vCols=kind==='purchase'?rpGetVisibleCols():{};
-  const dField=(lbl,ctrl,cls='')=>'<label class="rp-detail-field'+(cls?' '+cls:'')+'"><span>'+lbl+'</span>'+ctrl+'</label>';
-  const dSelect=(key,pairs,value,aria)=>'<select data-rp-item="'+key+'" aria-label="'+(aria||key)+'">'+pairs.map(([v,l])=>'<option value="'+esc(v)+'" '+(String(v)===String(value??'')?'selected':'')+'>'+esc(l)+'</option>').join('')+'</select>';
-  const detailColSpan=rpItemHeaders(kind).length;
-  const details=kind==='purchase'?'<tr class="rp-item-detail-row"><td colspan="'+detailColSpan+'"><details class="rp-item-details"><summary>More item details · extra fields not shown as columns</summary><div class="rp-detail-grid">'
-    +(!vCols.huid?dField('HUID / Tag',rpInput('huid',x.huid||'','text','placeholder="HUID / Tag"')):'')
-    +(!vCols.productGroup?dField('Product group',rpInput('productGroup',x.productGroup||'','text','placeholder="e.g. Chains" aria-label="Product group"')):'')
-    +(!vCols.model?dField('Model / design',rpInput('model',x.model||'','text','placeholder="Model" aria-label="Model"')):'')
-    +(!vCols.hsn?dField('HSN / SAC',rpInput('hsn',x.hsn||'','text','placeholder="7113" aria-label="HSN"')):'')
-    +(!vCols.status?dField('Item status',dSelect('status',[['','Select status'],['Pending','Pending'],['Received','Received'],['QC Hold','QC Hold'],['Tagged','Tagged']],x.status||'','Item status')):'')
-    +(!vCols.stoneType?dField('Stone type',dSelect('stoneType',[['','None'],['Diamond','Diamond'],['Gem Stone','Gem Stone'],['Other','Other']],x.stoneType||'','Stone type')):'')
-    +(!vCols.stoneWeight?dField('Stone less · g',rpInput('stoneWeight',x.stoneWeight||'','number','min="0" step=".001" placeholder="0.000" aria-label="Stone weight to deduct in grams"')):'')
-    +(!vCols.diamondLessWeight?dField('Diamond less · g',rpInput('diamondLessWeight',x.diamondLessWeight||'','number','min="0" step=".001" placeholder="0.000" aria-label="Diamond less weight in grams"')):'')
-    +(!vCols.meltingLossPercent?dField('Melt loss · %',rpInput('meltingLossPercent',x.meltingLossPercent||'','number','min="0" step=".01" placeholder="0"')):'')
-    +(!vCols.wastage?dField('Wastage · %',rpInput('wastage',x.wastage||'','number','min="0" step=".01" placeholder="0"')):'')
-    +(!vCols.valueAddedWeight?dField('Value added · g',rpInput('valueAddedWeight',x.valueAddedWeight||'','number','min="0" step=".001" placeholder="0.000" aria-label="Value added pure grams"')):'')
-    +(!vCols.making?dField('Making basis',dSelect('makingMode',[['piece','Per pc'],['gram','Per g'],['fixed','Fixed']],x.makingMode||'piece','Making basis'))+dField('Making rate · ₹',rpInput('makingRate',x.makingRate||'','number','min="0" step=".01" placeholder="0.00"')):'')
-    +(!vCols.stoneAmount?dField('Stone amount · ₹',rpInput('stoneAmount',x.stoneAmount||'','number','min="0" step=".01" placeholder="0.00"')):'')
-    +(!vCols.otherAmount?dField('Other amount · ₹',rpInput('otherAmount',x.otherAmount||'','number','min="0" step=".01" placeholder="0.00"')):'')
-    +(!vCols.diamondPieces?dField('Diamond pcs',rpInput('diamondPieces',x.diamondPieces||'','number','min="0" step="1" placeholder="0" aria-label="Diamond pieces"')):'')
-    +(!vCols.diamondCarats?dField('Diamond carats · ct',rpInput('diamondCarats',x.diamondCarats||'','number','min="0" step=".001" placeholder="0.000" aria-label="Diamond carats"')):'')
-    +(!vCols.diamondRate?dField('Diamond rate / ct · ₹',rpInput('diamondRate',x.diamondRate||'','number','min="0" step=".01" placeholder="0.00" aria-label="Diamond rate per carat"')):'')
-    +(!vCols.diamondAmount?dField('Diamond amount · ₹',rpInput('diamondAmount',x.diamondAmount||'','number','min="0" step=".01" placeholder="0.00" aria-label="Diamond amount"')):'')
-    +(!vCols.itemDiscount?dField('Item discount · ₹',rpInput('itemDiscount',x.itemDiscount||'','number','min="0" step=".01" placeholder="0.00" aria-label="Item discount"')):'')
-    +(!vCols.gstRate?dField('Item GST · %',rpInput('gstRate',x.gstRate||'','number','min="0" max="100" step=".01" placeholder="3" aria-label="Item GST percentage"')):'')
-    +'<div class="rp-detail-field rp-detail-lot-wrap"><span>Tagging mode</span><label class="rp-lot-label"><input data-rp-item="lot" type="checkbox" '+(x.lot===true||x.lot==='true'?'checked':'')+'> <span>Lot purchase</span></label></div>'
-    +(!vCols.remarks?dField('Item remarks',rpInput('remarks',x.remarks||'','text','placeholder="Notes" aria-label="Item remarks"')):'')
-    +'</div><p class="hint">Net = gross − less − stone − diamond less. Tip: Click ⚙️ Display Columns above to show any field directly in the table.</p></details></td></tr>':'';
-  return '<tbody class="rp-item" data-rp-id="'+x.id+'" data-receipt="'+esc(x.orderReceiptKey||'')+'"><tr><td>'+(index+1)+'</td>'+cells.map((c,i)=>'<td data-label="'+esc(rpItemHeaders(kind)[i+1])+'">'+c+'</td>').join('')+'<td data-label="Actions"><div class="gl-icon-act-bar"><button type="button" class="gl-icon-act danger" data-gl-ico="del" title="Remove purchase item" aria-label="Remove purchase item" onclick="rpRemoveItem(this)">🗑️</button></div></td></tr>'+details+'</tbody>';
+  const hiddenInputs=kind==='purchase'
+    ? [
+        !vCols.huid && x.huid ? ['huid', x.huid] : null,
+        !vCols.productGroup && x.productGroup ? ['productGroup', x.productGroup] : null,
+        !vCols.model && x.model ? ['model', x.model] : null,
+        !vCols.hsn && x.hsn ? ['hsn', x.hsn] : null,
+        !vCols.status && x.status ? ['status', x.status] : null,
+        !vCols.stoneType && x.stoneType ? ['stoneType', x.stoneType] : null,
+        !vCols.stoneWeight && n(x.stoneWeight) ? ['stoneWeight', x.stoneWeight] : null,
+        !vCols.diamondLessWeight && n(x.diamondLessWeight) ? ['diamondLessWeight', x.diamondLessWeight] : null,
+        !vCols.meltingLossPercent && n(x.meltingLossPercent) ? ['meltingLossPercent', x.meltingLossPercent] : null,
+        !vCols.wastage && n(x.wastage) ? ['wastage', x.wastage] : null,
+        !vCols.valueAddedWeight && n(x.valueAddedWeight) ? ['valueAddedWeight', x.valueAddedWeight] : null,
+        !vCols.making && x.makingMode ? ['makingMode', x.makingMode] : null,
+        !vCols.making && n(x.makingRate) ? ['makingRate', x.makingRate] : null,
+        !vCols.stoneAmount && n(x.stoneAmount) ? ['stoneAmount', x.stoneAmount] : null,
+        !vCols.otherAmount && n(x.otherAmount) ? ['otherAmount', x.otherAmount] : null,
+        !vCols.diamondPieces && n(x.diamondPieces) ? ['diamondPieces', x.diamondPieces] : null,
+        !vCols.diamondCarats && n(x.diamondCarats) ? ['diamondCarats', x.diamondCarats] : null,
+        !vCols.diamondRate && n(x.diamondRate) ? ['diamondRate', x.diamondRate] : null,
+        !vCols.diamondAmount && n(x.diamondAmount) ? ['diamondAmount', x.diamondAmount] : null,
+        !vCols.itemDiscount && n(x.itemDiscount) ? ['itemDiscount', x.itemDiscount] : null,
+        !vCols.gstRate && x.gstRate!==undefined && x.gstRate!=='' ? ['gstRate', x.gstRate] : null,
+        !vCols.lot && (x.lot===true||x.lot==='true') ? ['lot', 'true'] : null,
+        !vCols.remarks && x.remarks ? ['remarks', x.remarks] : null
+      ].filter(Boolean).map(([k,val])=>'<input type="hidden" data-rp-item="'+k+'" value="'+esc(val)+'">').join('')
+    : '';
+  const details='';
+  return '<tbody class="rp-item" data-rp-id="'+x.id+'" data-receipt="'+esc(x.orderReceiptKey||'')+'"><tr><td>'+(index+1)+hiddenInputs+'</td>'+cells.map((c,i)=>'<td data-label="'+esc(rpItemHeaders(kind)[i+1])+'">'+c+'</td>').join('')+'<td data-label="Actions"><div class="gl-icon-act-bar"><button type="button" class="gl-icon-act danger" data-gl-ico="del" title="Remove purchase item" aria-label="Remove purchase item" onclick="rpRemoveItem(this)">🗑️</button></div></td></tr>'+details+'</tbody>';
 }
 
 function rpReadItems(form){
@@ -717,9 +722,18 @@ function rpExtrasView(doc,kind){
   if(!['purchase','bill-entry'].includes(kind))return '';
   const charges=(doc.extraCharges||[]).map((x,i)=>'<div class="rp-extra-row" data-rp-extra="charge"><select aria-label="Charge type">'+rbOptions(['Hallmark Charge','Labour Charge','Making Charges','Transport','Other'],x.type||'Hallmark Charge')+'</select><input aria-label="Charge HSN" placeholder="HSN" value="'+esc(x.hsn||'')+'"><input type="number" aria-label="Charge amount" placeholder="Amount ₹" min="0" step=".01" value="'+esc(x.amount||'')+'"><input type="number" aria-label="Charge GST percent" placeholder="GST %" min="0" max="100" step=".01" value="'+esc(x.gstRate||'')+'"><button type="button" onclick="rpRemoveExtra(this)">×</button></div>').join('');
   const groups=(doc.taxGroups||[]).map(x=>'<div class="rp-extra-row" data-rp-extra="tax"><select aria-label="Tax type">'+rbOptions(['TCS','TDS'],x.type||'TCS')+'</select><input type="number" aria-label="Tax percentage" placeholder="Rate %" min="0" max="100" step=".001" value="'+esc(x.rate||'')+'"><label><input type="checkbox" aria-label="Apply before GST" '+(x.beforeGst?'checked':'')+'> Before GST</label><input type="number" aria-label="Manual tax amount" placeholder="Manual ₹" min="0" step=".01" value="'+esc(x.manualAmount||'')+'"><input aria-label="Tax remarks" placeholder="Remarks" value="'+esc(x.remarks||'')+'"><button type="button" onclick="rpRemoveExtra(this)">×</button></div>').join('');
-  return '<section class="panel rp-extras"><div class="rb-section-head"><h2>Other charges · Hallmark / Labour</h2><button type="button" onclick="rpAddExtra(\'charge\')">＋ Add charge</button></div><div id="rpExtraCharges">'+charges+'</div><p class="hint">Charge rows are added to the bill amount. Enter a GST rate only when it differs from the bill GST rate.</p></section>'
-    +'<section class="panel rp-extras"><div class="rb-section-head"><h2>Tax groups · TCS / TDS</h2><button type="button" onclick="rpAddExtra(\'tax\')">＋ Add tax</button></div><div id="rpTaxGroups">'+groups+'</div><p class="hint">Tax is calculated on taxable value, or taxable value plus GST. A manual amount overrides the calculated amount.</p></section>'
-    +'<section class="panel rp-extras"><div class="rb-section-head"><h2>TCS / TDS payment record</h2><button type="button" onclick="rpAddTaxPayment()">＋ Add payment</button></div><div id="rpTaxPaymentRows">'+(doc.taxPayments||[]).map(rpTaxPaymentRow).join('')+'</div><div class="rp-detail-grid">'+rbInput('Previous remittance total ₹','taxPaidAmount',doc.taxPayments?.length?0:doc.taxPaidAmount||0,'number','min="0" step=".01"')+rbInput('Payment reference','taxPaidReference',doc.taxPaidReference||'')+rbInput('Payment remarks','taxPaidRemarks',doc.taxPaidRemarks||'')+'</div><p class="hint">Remittance rows take precedence over the previous total and stay separate from supplier payments.</p></section>';
+  const hasAnyExtras=Boolean((doc.extraCharges&&doc.extraCharges.length)||(doc.taxGroups&&doc.taxGroups.length)||(doc.taxPayments&&doc.taxPayments.length)||n(doc.taxPaidAmount)>0);
+  const badgeCount=(doc.extraCharges?.length||0)+(doc.taxGroups?.length||0)+(doc.taxPayments?.length||0);
+  return '<details class="panel rp-extras rp-extras-collapsible" id="rpAddChargesBox"'+(hasAnyExtras?' open':'')+'>'
+    +'<summary class="rp-extras-summary">'
+    +'<span><b>＋ Add Charges</b> <small class="muted">· Hallmark, Labour, Transport, Other Charges &amp; TCS/TDS'+(badgeCount?' ('+badgeCount+' added)':'')+'</small></span>'
+    +'<span class="rp-extras-caret">▾</span>'
+    +'</summary>'
+    +'<div class="rp-extras-body">'
+    +'<div class="rp-extras-sub"><div class="rb-section-head"><h3>Other charges · Hallmark / Labour / Transport</h3><button type="button" onclick="rpAddExtra(\'charge\')">＋ Add charge</button></div><div id="rpExtraCharges">'+charges+'</div></div>'
+    +'<div class="rp-extras-sub"><div class="rb-section-head"><h3>Tax groups · TCS / TDS</h3><button type="button" onclick="rpAddExtra(\'tax\')">＋ Add tax</button></div><div id="rpTaxGroups">'+groups+'</div></div>'
+    +'<details class="rp-extras-remit"'+(doc.taxPayments?.length||n(doc.taxPaidAmount)>0?' open':'')+'><summary style="font-size:11.5px;font-weight:700;cursor:pointer;color:var(--muted)">TCS / TDS payment remittance record</summary><div style="margin-top:6px"><div class="rb-section-head"><span></span><button type="button" onclick="rpAddTaxPayment()">＋ Add payment</button></div><div id="rpTaxPaymentRows">'+(doc.taxPayments||[]).map(rpTaxPaymentRow).join('')+'</div><div class="rp-detail-grid">'+rbInput('Previous remittance total ₹','taxPaidAmount',doc.taxPayments?.length?0:doc.taxPaidAmount||0,'number','min="0" step=".01"')+rbInput('Payment reference','taxPaidReference',doc.taxPaidReference||'')+rbInput('Payment remarks','taxPaidRemarks',doc.taxPaidRemarks||'')+'</div></div></details>'
+    +'</div></details>';
 }
 window.rpAddExtra=function(type){
   const f=document.getElementById('rpDocumentForm'),target=f?.querySelector(type==='charge'?'#rpExtraCharges':'#rpTaxGroups');
@@ -1205,7 +1219,7 @@ function rpFormView(){
     +'</div>';
 
   const common = 
-    (kind==='purchase'?'<label><input type="checkbox" name="purchaseVerified" '+((x.verifyStatus==='Verified'||x.verificationStatus==='Verified'||x.verified===true)?'checked':'')+'> Verified purchase</label>':'')+
+    (kind==='purchase'?'<div class="rb-field rp-verify-field"><span>Verification</span><label class="rp-verify-toggle"><input type="checkbox" name="purchaseVerified" '+((x.verifyStatus==='Verified'||x.verificationStatus==='Verified'||x.verified===true)?'checked':'')+'><span class="rp-verify-track" aria-hidden="true"><span></span></span><b class="rp-verify-lbl">Verified Purchase</b></label></div>':'')+
     rbInput('Document date & time *','when',x.when||rbNow(),'datetime-local','required')
     +rbInput('Entry / bill number','documentNo',x.documentNo||'','text','placeholder="Auto after saving" maxlength="60"')
     +'<label class="rb-field"><span>'+(kind==='conversion'?'Refiner / supplier · optional':'Supplier / seller *')+'</span><select name="supplierId" class="rp-supplier-select" '+(kind==='conversion'?'':'required')+' onchange="rpSupplierChanged(this.form)">'+rpSupplierOptions(x.supplierId)+'</select></label>'

@@ -1,10 +1,10 @@
-const CACHE = 'goldleaf-shell-v2804';
+const CACHE = 'goldleaf-shell-v2805';
 const CORE_SHELL = [
   './',
   './index.html',
   './erp-theme.css?v=2738',
   './mobile-erp-layout.css?v=2.39.11',
-  './retail-sales.css?v=2804',
+  './retail-sales.css?v=2805',
   './retail-estimate-chit.css?v=2.39.04&autocut=2',
   './gl-est-rateboard.css?v=2.39.09',
   './retail-crm-orders.css?v=2790',
@@ -21,7 +21,7 @@ const CORE_SHELL = [
   './direct-print-helper.js?v=2803',
   './erp-ui.js?v=2784',
   './retail-sales.js?v=2787',
-  './retail-purchases.js?v=2804',
+  './retail-purchases.js?v=2805',
   './retail-estimate-chit.js?v=2801',
   './retail-crm-orders.js?v=2790',
   './gl-whatsapp-marketing.js?v=2767',
