@@ -2176,8 +2176,8 @@ html body[data-erp] #rcEstimateForm.rc-est-v2c #rcBalanceBox.rc-v2c-net-bar .rc-
   gap: 5px !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; flex-shrink: 0;
 }
 
-/* Flush Quotation History Card */
-html body[data-erp] .rc-quotation-history.rc-v2c-hist-card { margin-top: 10px !important; overflow: hidden !important; }
+/* Flush Quotation History Card — never trap or clip scroll when '+' detail view expands (v2.40.6) */
+html body[data-erp] .rc-quotation-history.rc-v2c-hist-card { margin-top: 10px !important; overflow: visible !important; }
 html body[data-erp] .rc-v2c-hist-head {
   padding: 8px 11px; background: var(--erp-soft, #f8f6f0);
   border-bottom: 1px solid var(--line, #e4ded0);
@@ -2874,5 +2874,58 @@ html body[data-erp] #rcEstimateForm #rcQuoteManualCard .rc-v2c-inline-pair > inp
     text-align: right !important;
     font-variant-numeric: tabular-nums !important;
     font-size: 12px !important;
+  }
+}
+
+/* ============================================================================
+   QUOTATION HISTORY '+' DRILL-DOWN DETAIL VIEW — SMOOTH FULL-PAGE SCROLL (v2.40.6)
+   ============================================================================ */
+html body.rc-active,
+html body.rc-active .layout,
+html body.rc-active #app.main {
+  overflow-y: auto !important;
+  overscroll-behavior-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+html body[data-erp] .rc-quotation-history .table {
+  overflow-x: auto !important;
+  overflow-y: visible !important;
+  max-height: none !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+html body[data-erp] .rc-quotation-history tr.gl-drill-row > td {
+  white-space: normal !important;
+  padding: 8px 10px !important;
+  overflow: visible !important;
+}
+html body[data-erp] .rc-quotation-history .rc-qdrill-box {
+  position: sticky !important;
+  left: 0 !important;
+  max-width: min(100%, calc(100vw - 290px)) !important;
+  box-sizing: border-box !important;
+  overflow: visible !important;
+  max-height: none !important;
+  touch-action: pan-y pan-x !important;
+}
+html body.erp-sidebar-collapsed[data-erp] .rc-quotation-history .rc-qdrill-box {
+  max-width: min(100%, calc(100vw - 110px)) !important;
+}
+html body[data-erp] .rc-quotation-history .rc-qdrill-tbl-wrap {
+  width: 100% !important;
+  overflow-x: auto !important;
+  overflow-y: visible !important;
+  -webkit-overflow-scrolling: touch !important;
+  margin-bottom: 8px !important;
+}
+html body[data-erp] .rc-quotation-history .rc-qdrill-summary-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)) !important;
+  gap: 10px !important;
+  margin-top: 8px !important;
+}
+@media screen and (max-width: 760px) {
+  html body[data-erp] .rc-quotation-history .rc-qdrill-box {
+    position: static !important;
+    max-width: 100% !important;
   }
 }
