@@ -869,6 +869,9 @@ window.v2HasFocusedEdit=function(){
   if(typeof glPrevFocusedEdit==='function'&&glPrevFocusedEdit())return true;
   if(document.getElementById('glQrScannerModal'))return true;
   if(document.getElementById('glTagDesignerCanvas'))return true;
+  // Never collapse open '+' drill-down detail views, dropdowns, modals, or jump scroll while user is reading!
+  if(document.querySelector('tr.gl-drill-row, .gl-drill-box, .retail-modal-backdrop, .platform-dialog-backdrop, #rpSellValueDropdown:not([hidden]), .rp-col-picker-menu:not([hidden]), #rcEstOrderDropDrawer:not(.hidden)'))return true;
+  if((window.scrollY||0)>140||((document.getElementById('app')?.scrollTop)||0)>140)return true;
   if(document.getElementById('rateBookForm')?.dataset?.dirty)return true;
   if(document.querySelector('#app form[data-entry-dirty="1"],#app form[data-dirty="1"]'))return true;
   const tagForm=document.getElementById('rcTagBatchForm');
