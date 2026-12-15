@@ -2752,8 +2752,34 @@ html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c #rcPosDrawer_q
 html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c #rcPosDrawer_qreturn .rc-qret-more-note { color: #5eead4 !important; }
 
 /* ============================================================================
-   ESTIMATION TABLE: STRICT SINGLE-LINE 10-DIGIT READABLE FIXED COLUMNS (v2.40.1)
+   ESTIMATION TABLE & MANUAL CARD: STRICT SINGLE-LINE 10-DIGIT READABLE FIELDS (v2.40.3)
    ============================================================================ */
+html body[data-erp] #rcEstimateForm #rcQuoteManualCard .rc-v2c-inline-pair {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 4px !important;
+  width: 100% !important;
+}
+html body[data-erp] #rcEstimateForm #rcQuoteManualCard .rc-v2c-inline-pair > select[name="mWstMode"] {
+  flex: 0 0 46px !important;
+  width: 46px !important;
+  min-width: 46px !important;
+  padding: 2px 3px !important;
+}
+html body[data-erp] #rcEstimateForm #rcQuoteManualCard .rc-v2c-inline-pair > select[name="mMcMode"] {
+  flex: 0 0 54px !important;
+  width: 54px !important;
+  min-width: 54px !important;
+  padding: 2px 3px !important;
+}
+html body[data-erp] #rcEstimateForm #rcQuoteManualCard .rc-v2c-inline-pair > input {
+  flex: 1 1 72px !important;
+  min-width: 68px !important;
+  width: auto !important;
+  padding: 2px 6px !important;
+}
+
 @media screen and (min-width: 761px) {
   html body[data-erp] #rcEstimateForm .rc-quote-table-wrap {
     overflow-x: auto !important;
@@ -2761,73 +2787,85 @@ html[data-theme="dark"] body[data-erp] #rcEstimateForm.rc-est-v2c #rcPosDrawer_q
     width: 100% !important;
     scrollbar-width: thin;
   }
+  /* table-layout: auto + explicit td/input min-widths prevents Chromium/WebView2 from collapsing columns! */
   html body[data-erp] #rcEstimateForm #rcQuoteTable.rc-quote-table {
-    table-layout: fixed !important;
+    table-layout: auto !important;
     width: max-content !important;
     min-width: 100% !important;
     border-collapse: collapse !important;
   }
-  html body[data-erp] #rcEstimateForm #rcQuoteTable col.rc-col-idx    { width: 34px !important; }
-  html body[data-erp] #rcEstimateForm #rcQuoteTable col.rc-col-tag    { width: 108px !important; }
-  html body[data-erp] #rcEstimateForm #rcQuoteTable col.rc-col-prod   { width: 190px !important; }
-  html body[data-erp] #rcEstimateForm #rcQuoteTable col.rc-col-metal  { width: 88px !important; }
-  html body[data-erp] #rcEstimateForm #rcQuoteTable col.rc-col-pur    { width: 72px !important; }
-  html body[data-erp] #rcEstimateForm #rcQuoteTable col.rc-col-grs    { width: 96px !important; }
-  html body[data-erp] #rcEstimateForm #rcQuoteTable col.rc-col-stn    { width: 90px !important; }
-  html body[data-erp] #rcEstimateForm #rcQuoteTable col.rc-col-stnamt { width: 96px !important; }
-  html body[data-erp] #rcEstimateForm #rcQuoteTable col.rc-col-net    { width: 96px !important; }
-  html body[data-erp] #rcEstimateForm #rcQuoteTable col.rc-col-wst    { width: 128px !important; }
-  html body[data-erp] #rcEstimateForm #rcQuoteTable col.rc-col-mc     { width: 136px !important; }
-  html body[data-erp] #rcEstimateForm #rcQuoteTable col.rc-col-rate   { width: 108px !important; }
-  html body[data-erp] #rcEstimateForm #rcQuoteTable col.rc-col-tax    { width: 106px !important; }
-  html body[data-erp] #rcEstimateForm #rcQuoteTable col.rc-col-amt    { width: 126px !important; }
-  html body[data-erp] #rcEstimateForm #rcQuoteTable col.rc-col-del    { width: 38px !important; }
-
   html body[data-erp] #rcEstimateForm #rcQuoteTable thead th {
     white-space: nowrap !important;
-    padding: 6px 5px !important;
+    padding: 6px 6px !important;
     font-size: 10.5px !important;
     font-weight: 800 !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
   }
   html body[data-erp] #rcEstimateForm #rcQuoteTable tbody tr.rc-quote-row > td {
     white-space: nowrap !important;
     vertical-align: middle !important;
-    padding: 4px 4px !important;
+    padding: 4px 5px !important;
   }
   html body[data-erp] #rcEstimateForm #rcQuoteTable tbody tr.rc-quote-row input,
   html body[data-erp] #rcEstimateForm #rcQuoteTable tbody tr.rc-quote-row select {
     height: 30px !important;
     min-height: 30px !important;
-    padding: 2px 5px !important;
+    padding: 2px 6px !important;
     font-size: 12px !important;
     font-variant-numeric: tabular-nums !important;
-    width: 100% !important;
-    min-width: 0 !important;
     box-sizing: border-box !important;
   }
+  /* Explicit guaranteed 10-digit readable widths on EVERY SINGLE field */
+  html body[data-erp] #rcEstimateForm #rcQuoteTable td.rc-index { min-width: 34px !important; text-align: center !important; }
+  html body[data-erp] #rcEstimateForm #rcQuoteTable td.rc-q-cell-tag { min-width: 112px !important; }
+  html body[data-erp] #rcEstimateForm #rcQuoteTable td.rc-q-cell-product { min-width: 195px !important; }
+  html body[data-erp] #rcEstimateForm #rcQuoteTable td.rc-q-cell-product input[data-q="product"] { min-width: 135px !important; }
+  html body[data-erp] #rcEstimateForm #rcQuoteTable td.rc-q-cell-metal,
+  html body[data-erp] #rcEstimateForm #rcQuoteTable td.rc-q-cell-metal select { min-width: 88px !important; width: 88px !important; }
+  html body[data-erp] #rcEstimateForm #rcQuoteTable td.rc-q-cell-purity,
+  html body[data-erp] #rcEstimateForm #rcQuoteTable td.rc-q-cell-purity input { min-width: 72px !important; width: 72px !important; text-align: right !important; }
+  html body[data-erp] #rcEstimateForm #rcQuoteTable td.rc-q-cell-gross input,
+  html body[data-erp] #rcEstimateForm #rcQuoteTable td.rc-q-cell-stone input,
+  html body[data-erp] #rcEstimateForm #rcQuoteTable td.rc-q-cell-stoneamt input,
+  html body[data-erp] #rcEstimateForm #rcQuoteTable td.rc-q-cell-net input {
+    min-width: 90px !important;
+    width: 92px !important;
+    text-align: right !important;
+  }
+  html body[data-erp] #rcEstimateForm #rcQuoteTable td.rc-q-cell-wastage { min-width: 146px !important; }
+  html body[data-erp] #rcEstimateForm #rcQuoteTable td.rc-q-cell-making  { min-width: 154px !important; }
+  html body[data-erp] #rcEstimateForm #rcQuoteTable td.rc-q-cell-rate input {
+    min-width: 104px !important;
+    width: 106px !important;
+    text-align: right !important;
+  }
+  html body[data-erp] #rcEstimateForm #rcQuoteTable td.rc-q-cell-ratetax { min-width: 104px !important; }
+  html body[data-erp] #rcEstimateForm #rcQuoteTable td.rc-q-cell-amount  { min-width: 128px !important; }
+  html body[data-erp] #rcEstimateForm #rcQuoteTable td.rc-q-cell-remove  { min-width: 38px !important; text-align: center !important; }
+
   html body[data-erp] #rcEstimateForm #rcQuoteTable tbody tr.rc-quote-row .rc-q-combo {
     display: flex !important;
     flex-wrap: nowrap !important;
     align-items: center !important;
-    gap: 3px !important;
+    gap: 4px !important;
     width: 100% !important;
   }
   html body[data-erp] #rcEstimateForm #rcQuoteTable tbody tr.rc-quote-row .rc-q-cell-wastage .rc-q-combo > select {
-    width: 44px !important;
-    flex: 0 0 44px !important;
+    width: 46px !important;
+    min-width: 46px !important;
+    flex: 0 0 46px !important;
     padding: 2px 2px !important;
   }
   html body[data-erp] #rcEstimateForm #rcQuoteTable tbody tr.rc-quote-row .rc-q-cell-making .rc-q-combo > select {
-    width: 52px !important;
-    flex: 0 0 52px !important;
+    width: 54px !important;
+    min-width: 54px !important;
+    flex: 0 0 54px !important;
     padding: 2px 2px !important;
   }
   html body[data-erp] #rcEstimateForm #rcQuoteTable tbody tr.rc-quote-row .rc-q-combo > input {
-    flex: 1 1 0 !important;
-    min-width: 0 !important;
-    width: auto !important;
+    flex: 1 1 86px !important;
+    min-width: 84px !important;
+    width: 86px !important;
+    text-align: right !important;
   }
   html body[data-erp] #rcEstimateForm #rcQuoteTable tbody tr.rc-quote-row .rc-q-ratetax,
   html body[data-erp] #rcEstimateForm #rcQuoteTable tbody tr.rc-quote-row .rc-q-lineamount {
