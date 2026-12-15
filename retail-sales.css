@@ -6047,3 +6047,55 @@ body.dark .rb-total-history tbody tr:last-child {
     font-size: 12px !important;
   }
 }
+
+/* ============================================================================
+   GLOBAL SINGLE-LINE 10-DIGIT READABLE TABLE ROWS — PURCHASE & SALES (v2.40.2)
+   ============================================================================ */
+@media screen and (min-width: 761px) {
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child > td,
+  #rbItemsTable tbody.rb-item > tr:first-child > td {
+    white-space: nowrap !important;
+    vertical-align: middle !important;
+  }
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child input[type="number"],
+  #rbItemsTable tbody.rb-item > tr:first-child input[type="number"] {
+    width: 88px !important;
+    min-width: 84px !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    padding: 2px 5px !important;
+    font-size: 12px !important;
+    font-variant-numeric: tabular-nums !important;
+    text-align: right !important;
+  }
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child input[data-rp-item="pieces"],
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child input[data-rp-item="diamondPieces"],
+  #rbItemsTable tbody.rb-item > tr:first-child input[data-rb-item="pieces"] {
+    width: 54px !important;
+    min-width: 50px !important;
+    text-align: center !important;
+  }
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child input[data-rp-item="product"],
+  #rbItemsTable tbody.rb-item > tr:first-child input[data-rb-item="product"] {
+    width: 155px !important;
+    min-width: 145px !important;
+  }
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child select,
+  #rbItemsTable tbody.rb-item > tr:first-child select {
+    min-width: 78px !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    padding: 2px 5px !important;
+    font-size: 12px !important;
+  }
+  #rpDocumentForm #rpItemsTable.rp-items-table tbody.rp-item > tr:first-child output,
+  #rbItemsTable tbody.rb-item > tr:first-child output {
+    min-width: 92px !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    line-height: 20px !important;
+    white-space: nowrap !important;
+    font-size: 12px !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+}
