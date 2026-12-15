@@ -4809,31 +4809,74 @@ body.dark .rb-total-history tbody tr:last-child {
   }
 }
 
-/* Fix Desktop Purchase Entry full-page visibility: never clip #rpDocumentForm, GST/totals, or Save button */
+/* Fix Desktop Purchase Entry full-page visibility, sticky attached sidebar & compact header/totals alignment (v2.39.93) */
 @media screen and (min-width: 761px) {
   body.rp-active .layout {
     min-height: 100dvh !important;
     height: auto !important;
     grid-template-rows: var(--erp-toolbar) minmax(0, 1fr) !important;
+    align-items: start !important;
     overflow-x: hidden !important;
     overflow-y: visible !important;
+  }
+  body.rp-active .side {
+    position: sticky !important;
+    top: var(--erp-toolbar, 58px) !important;
+    height: calc(100dvh - var(--erp-toolbar, 58px)) !important;
+    max-height: calc(100dvh - var(--erp-toolbar, 58px)) !important;
+    align-self: start !important;
+    overflow-y: auto !important;
   }
   body.rp-active #app.main {
     height: auto !important;
     min-height: calc(100dvh - var(--erp-toolbar, 58px)) !important;
     max-height: none !important;
     overflow: visible !important;
-    padding: 12px 15px 36px !important;
+    padding: 8px 12px 28px !important;
   }
   body.rp-active .rp-screen,
   #rpDocumentForm.rp-form {
     display: flex !important;
     flex-direction: column !important;
-    gap: 12px !important;
+    gap: 8px !important;
     height: auto !important;
     min-height: 0 !important;
     max-height: none !important;
     overflow: visible !important;
+  }
+  #rpDocumentForm > .panel.rp-head {
+    padding: 8px 10px !important;
+  }
+  #rpDocumentForm .rp-head-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important;
+    gap: 6px 8px !important;
+    align-items: end !important;
+  }
+  #rpDocumentForm .rp-head-grid .rb-field {
+    gap: 2px !important;
+    min-width: 0 !important;
+  }
+  #rpDocumentForm .rp-head-grid .rb-field > span {
+    font-size: 10.5px !important;
+    line-height: 1.2 !important;
+  }
+  #rpDocumentForm .rp-head-grid input,
+  #rpDocumentForm .rp-head-grid select {
+    height: 31px !important;
+    min-height: 31px !important;
+    padding: 3px 7px !important;
+    font-size: 12px !important;
+  }
+  #rpDocumentForm .rp-supplier-actions {
+    margin-top: 6px !important;
+    gap: 5px !important;
+  }
+  #rpDocumentForm .rp-supplier-actions button {
+    min-height: 29px !important;
+    height: 29px !important;
+    padding: 3px 9px !important;
+    font-size: 11.5px !important;
   }
   #rpDocumentForm .rp-main-scroll,
   #rpDocumentForm .rp-totals,
@@ -4843,13 +4886,23 @@ body.dark .rb-total-history tbody tr:last-child {
     max-height: none !important;
     overflow: visible !important;
   }
+  #rpDocumentForm .rp-totals {
+    position: sticky !important;
+    top: calc(var(--erp-toolbar, 58px) + 8px) !important;
+    padding: 10px 12px !important;
+    gap: 6px !important;
+  }
+  #rpDocumentForm .rp-totals .rb-totals-scroll > div {
+    padding: 3px 0 !important;
+    font-size: 12px !important;
+  }
 }
 
 @media screen and (min-width: 761px) {
   #rpDocumentForm .rp-document-columns.rp-invoice-settlement-cols {
     display: grid !important;
-    grid-template-columns: minmax(0, 1.2fr) minmax(380px, 1fr) !important;
-    gap: 14px !important;
+    grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.95fr) !important;
+    gap: 10px !important;
     align-items: start !important;
   }
   #rpDocumentForm .rb-item-scroll {

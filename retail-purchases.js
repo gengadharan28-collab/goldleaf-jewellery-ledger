@@ -376,6 +376,115 @@ function rpInvoiceCashPaid(doc){
   return ['paidCash','paidBank','paidCard','paidUpi','paidCheque'].some(key=>doc[key]!==undefined)?n(doc.paidCash):n(doc.paidAmount);
 }
 
+const RP_DISPLAY_COLS_KEY='gl_rp_purchase_cols_v1';
+const RP_PURCHASE_COL_SPECS=[
+  {key:'huid',label:'HUID / Tag',def:true},
+  {key:'stoneWeight',label:'Stone Less (g)',def:true},
+  {key:'diamondLessWeight',label:'Dia Less (g)',def:false},
+  {key:'meltingLossPercent',label:'Melt Loss %',def:true},
+  {key:'wastage',label:'Wst %',def:true},
+  {key:'valueAddedWeight',label:'V.A. (g)',def:false},
+  {key:'making',label:'Making (By / ₹)',def:true},
+  {key:'stoneAmount',label:'Stone ₹',def:true},
+  {key:'otherAmount',label:'Other ₹',def:true},
+  {key:'productGroup',label:'Product Group',def:false},
+  {key:'model',label:'Model / Design',def:false},
+  {key:'hsn',label:'HSN / SAC',def:false},
+  {key:'status',label:'Item Status',def:false},
+  {key:'stoneType',label:'Stone Type',def:false},
+  {key:'diamondPieces',label:'Diamond Pcs',def:false},
+  {key:'diamondCarats',label:'Diamond Ct',def:false},
+  {key:'diamondRate',label:'Dia Rate / Ct ₹',def:false},
+  {key:'diamondAmount',label:'Diamond ₹',def:false},
+  {key:'itemDiscount',label:'Item Disc ₹',def:false},
+  {key:'gstRate',label:'Item GST %',def:false},
+  {key:'remarks',label:'Item Remarks',def:false}
+];
+function rpGetVisibleCols(){
+  const out={};
+  for(const c of RP_PURCHASE_COL_SPECS)out[c.key]=c.def;
+  try{
+    const saved=JSON.parse(localStorage.getItem(RP_DISPLAY_COLS_KEY)||'null');
+    if(saved&&typeof saved==='object'){
+      for(const c of RP_PURCHASE_COL_SPECS){
+        if(typeof saved[c.key]==='boolean')out[c.key]=saved[c.key];
+      }
+    }
+  }catch(_){}
+  return out;
+}
+window.rpToggleDisplayColMenu=function(btn){
+  const wrap=btn?.closest('.rp-col-picker-wrap');
+  const menu=wrap?.querySelector('.rp-col-picker-menu');
+  if(!menu)return;
+  menu.hidden=!menu.hidden;
+};
+window.rpToggleDisplayCol=function(key,checked){
+  const cols=rpGetVisibleCols();
+  cols[key]=!!checked;
+  try{localStorage.setItem(RP_DISPLAY_COLS_KEY,JSON.stringify(cols));}catch(_){}
+  const form=document.getElementById('rpDocumentForm');
+  const tbl=form?.querySelector('#rpItemsTable');
+  if(!form||!tbl||form.dataset.kind!=='purchase')return;
+  const currentItems=rpReadItems(form);
+  const heads=rpItemHeaders('purchase');
+  tbl.innerHTML='<thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead>'+currentItems.map((x,i)=>rpItemMarkup(x,i,'purchase')).join('')+rpItemTotalsMarkup('purchase');
+  if(typeof window.glIconifyTableActions==='function')window.glIconifyTableActions();
+  rpRecalc(form);
+};
+window.rpResetDisplayCols=function(){
+  try{localStorage.removeItem(RP_DISPLAY_COLS_KEY);}catch(_){}
+  const form=document.getElementById('rpDocumentForm');
+  if(!form)return;
+  const cols=rpGetVisibleCols();
+  form.querySelectorAll('.rp-col-picker-menu input[type="checkbox"]').forEach(cb=>{cb.checked=!!cols[cb.dataset.rpCol];});
+  const tbl=form.querySelector('#rpItemsTable');
+  if(tbl&&form.dataset.kind==='purchase'){
+    const currentItems=rpReadItems(form);
+    const heads=rpItemHeaders('purchase');
+    tbl.innerHTML='<thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead>'+currentItems.map((x,i)=>rpItemMarkup(x,i,'purchase')).join('')+rpItemTotalsMarkup('purchase');
+    if(typeof window.glIconifyTableActions==='function')window.glIconifyTableActions();
+    rpRecalc(form);
+  }
+};
+function rpBuildPurchaseColList(){
+  const v=rpGetVisibleCols();
+  const cols=[
+    {id:'product',head:'Product'},
+    ...(v.huid?[{id:'huid',head:'HUID / Tag'}]:[]),
+    ...(v.productGroup?[{id:'productGroup',head:'Group'}]:[]),
+    ...(v.model?[{id:'model',head:'Model'}]:[]),
+    ...(v.hsn?[{id:'hsn',head:'HSN'}]:[]),
+    ...(v.status?[{id:'status',head:'Status'}]:[]),
+    {id:'metal',head:'Metal'},
+    {id:'pieces',head:'Pcs',totalId:'rpTotalPieces',totalInit:'0'},
+    {id:'grossWeight',head:'Gross g',totalId:'rpTotalGross',totalInit:'0.000'},
+    {id:'lessWeight',head:'Less g',totalId:'rpTotalLess',totalInit:'0.000'},
+    ...(v.stoneWeight?[{id:'stoneWeight',head:'Stone Less g',totalId:'rpTotalStoneWt',totalInit:'0.000'}]:[]),
+    ...(v.diamondLessWeight?[{id:'diamondLessWeight',head:'Dia Less g',totalId:'rpTotalDiaWt',totalInit:'0.000'}]:[]),
+    {id:'netWeight',head:'Net g',totalId:'rpTotalNet',totalInit:'0.000'},
+    ...(v.meltingLossPercent?[{id:'meltingLossPercent',head:'Melt %'}]:[]),
+    {id:'purity',head:'Touch %'},
+    {id:'pureWeight',head:'Pure g',totalId:'rpTotalPure',totalInit:'0.000'},
+    ...(v.wastage?[{id:'wastage',head:'Wst %'}]:[]),
+    ...(v.valueAddedWeight?[{id:'valueAddedWeight',head:'V.A. g'}]:[]),
+    {id:'payablePure',head:'Payable g',totalId:'rpTotalPayable',totalInit:'0.000'},
+    {id:'rate',head:'Rate / g ₹'},
+    ...(v.making?[{id:'makingMode',head:'Making by'},{id:'makingRate',head:'Making ₹'}]:[]),
+    ...(v.stoneType?[{id:'stoneType',head:'Stone Type'}]:[]),
+    ...(v.stoneAmount?[{id:'stoneAmount',head:'Stone ₹',totalId:'rpTotalStone',totalInit:'₹ 0.00'}]:[]),
+    ...(v.diamondPieces?[{id:'diamondPieces',head:'Dia Pcs'}]:[]),
+    ...(v.diamondCarats?[{id:'diamondCarats',head:'Dia Ct'}]:[]),
+    ...(v.diamondRate?[{id:'diamondRate',head:'Dia Rate ₹'}]:[]),
+    ...(v.diamondAmount?[{id:'diamondAmount',head:'Diamond ₹'}]:[]),
+    ...(v.otherAmount?[{id:'otherAmount',head:'Other ₹',totalId:'rpTotalOther',totalInit:'₹ 0.00'}]:[]),
+    ...(v.itemDiscount?[{id:'itemDiscount',head:'Disc ₹'}]:[]),
+    ...(v.gstRate?[{id:'gstRate',head:'GST %'}]:[]),
+    ...(v.remarks?[{id:'remarks',head:'Remarks'}]:[]),
+    {id:'subtotal',head:'Amount ₹',totalId:'rpItemsValue',totalInit:'₹ 0.00'}
+  ];
+  return {cols,v};
+}
 function rpItemHeaders(kind){
   let heads=[];
   if(kind==='bill-entry'){
@@ -383,7 +492,7 @@ function rpItemHeaders(kind){
   } else if(kind==='old-purchase'){
     heads=['No.','Scrap Description','Metal','Gross g','Less g','Net g','Melt Loss %','Touch %','Pure g','Rate / pure g ₹','Testing Fee / Other ₹','Line amount ₹',''];
   } else {
-    heads=['No.','Product','HUID / Tag','Metal','Pcs','Gross g','Less g','Net g','Melt Loss %','Touch %','Pure g','Wst %','Payable pure g','Pure rate / g ₹','Making by','Making ₹','Stone ₹','Other ₹','Amount ₹',''];
+    heads=['No.',...rpBuildPurchaseColList().cols.map(c=>c.head),''];
   }
   return heads;
 }
@@ -411,7 +520,7 @@ function rpItemMarkup(item={},index=0,kind='purchase'){
       rpInput('product',x.product||'Old Gold','text','placeholder="Scrap ornament description" required'),
       select('metal',['Gold','Silver'],x.metal),
       input('grossWeight','.001'),
-      input('lessWeight','.001'),
+      input('lessWeight','.001')+'<small data-rp-out="stoneLessHint" style="display:block;font-size:10px;line-height:1.2;color:#b45309;font-weight:700">'+((n(x.stoneWeight)+n(x.diamondLessWeight))>0?('+ Stone/Dia '+fmt(n(x.stoneWeight)+n(x.diamondLessWeight))+' g'):'')+'</small>',
       '<output data-rp-out="netWeight">'+fmt(x.netWeight)+'</output>',
       input('meltingLossPercent','.01'),
       input('purity','.01'),
@@ -421,47 +530,72 @@ function rpItemMarkup(item={},index=0,kind='purchase'){
       '<output data-rp-out="subtotal">'+rateMoney(x.subtotal)+'</output>'
     ];
   } else {
-    cells=[
-      rpInput('product',x.product,'text','placeholder="Jewellery product" required'),
-      '<div class="rc-scan-wrap rp-huid-scan-wrap">'+rpInput('huid',x.huid||'','text','placeholder="HUID / Tag" aria-label="HUID / Tag"')+'<button type="button" class="gl-scan-btn gl-scan-btn-sm rp-row-qr-btn" onclick="openQrScannerForTagRow(this)" title="Scan HUID / Tag QR" aria-label="Scan HUID / Tag QR">▣</button></div>',
-      select('metal',['Gold','Silver'],x.metal),
-      input('pieces','1'),
-      input('grossWeight','.001'),
-      input('lessWeight','.001'),
-      '<output data-rp-out="netWeight">'+fmt(x.netWeight)+'</output>',
-      input('meltingLossPercent','.01'),
-      input('purity','.01'),
-      '<output data-rp-out="pureWeight">'+fmt(x.pureWeight)+'</output>',
-      input('wastage','.01'),
-      '<output data-rp-out="payablePure">'+fmt(x.payablePure)+'</output>',
-      input('rate','any'),
-      '<select data-rp-item="makingMode" aria-label="Making basis">'+[['piece','Per pc'],['gram','Per g'],['fixed','Fixed']].map(([v,label])=>'<option value="'+v+'" '+(v===x.makingMode?'selected':'')+'>'+label+'</option>').join('')+'</select>',
-      input('makingRate','.01'),
-      input('stoneAmount','.01'),
-      input('otherAmount','.01'),
-      '<output data-rp-out="subtotal">'+rateMoney(x.subtotal)+'</output>'
-    ];
+    const {cols,v}=rpBuildPurchaseColList();
+    const cellMap={
+      product:()=>rpInput('product',x.product,'text','placeholder="Jewellery product" required'),
+      huid:()=>'<div class="rc-scan-wrap rp-huid-scan-wrap">'+rpInput('huid',x.huid||'','text','placeholder="HUID / Tag" aria-label="HUID / Tag"')+'<button type="button" class="gl-scan-btn gl-scan-btn-sm rp-row-qr-btn" onclick="openQrScannerForTagRow(this)" title="Scan HUID / Tag QR" aria-label="Scan HUID / Tag QR">▣</button></div>',
+      productGroup:()=>rpInput('productGroup',x.productGroup||'','text','placeholder="Group"'),
+      model:()=>rpInput('model',x.model||'','text','placeholder="Model"'),
+      hsn:()=>rpInput('hsn',x.hsn||'','text','placeholder="7113"'),
+      status:()=>'<select data-rp-item="status" aria-label="Item status">'+[['','Select'],['Pending','Pending'],['Received','Received'],['QC Hold','QC Hold'],['Tagged','Tagged']].map(([val,l])=>'<option value="'+esc(val)+'" '+(String(val)===String(x.status||'')?'selected':'')+'>'+esc(l)+'</option>').join('')+'</select>',
+      metal:()=>select('metal',['Gold','Silver'],x.metal),
+      pieces:()=>input('pieces','1'),
+      grossWeight:()=>input('grossWeight','.001'),
+      lessWeight:()=>input('lessWeight','.001')+'<small data-rp-out="stoneLessHint" style="display:block;font-size:9.5px;line-height:1.15;color:#b45309;font-weight:700">'+(!v.stoneWeight&&(n(x.stoneWeight)+n(x.diamondLessWeight))>0?('+ Stn/Dia '+fmt(n(x.stoneWeight)+n(x.diamondLessWeight))+'g'):'')+'</small>',
+      stoneWeight:()=>rpInput('stoneWeight',x.stoneWeight||'','number','min="0" step=".001" placeholder="0.000" aria-label="Stone less weight g"'),
+      diamondLessWeight:()=>rpInput('diamondLessWeight',x.diamondLessWeight||'','number','min="0" step=".001" placeholder="0.000" aria-label="Diamond less weight g"'),
+      netWeight:()=>'<output data-rp-out="netWeight">'+fmt(x.netWeight)+'</output>',
+      meltingLossPercent:()=>input('meltingLossPercent','.01'),
+      purity:()=>input('purity','.01'),
+      pureWeight:()=>'<output data-rp-out="pureWeight">'+fmt(x.pureWeight)+'</output>',
+      wastage:()=>input('wastage','.01'),
+      valueAddedWeight:()=>rpInput('valueAddedWeight',x.valueAddedWeight||'','number','min="0" step=".001" placeholder="0.000"'),
+      payablePure:()=>'<output data-rp-out="payablePure">'+fmt(x.payablePure)+'</output>',
+      rate:()=>input('rate','any'),
+      makingMode:()=>'<select data-rp-item="makingMode" aria-label="Making basis">'+[['piece','Per pc'],['gram','Per g'],['fixed','Fixed']].map(([val,label])=>'<option value="'+val+'" '+(val===x.makingMode?'selected':'')+'>'+label+'</option>').join('')+'</select>',
+      makingRate:()=>input('makingRate','.01'),
+      stoneType:()=>'<select data-rp-item="stoneType" aria-label="Stone type">'+[['','None'],['Diamond','Diamond'],['Gem Stone','Gem Stone'],['Other','Other']].map(([val,l])=>'<option value="'+esc(val)+'" '+(String(val)===String(x.stoneType||'')?'selected':'')+'>'+esc(l)+'</option>').join('')+'</select>',
+      stoneAmount:()=>input('stoneAmount','.01'),
+      diamondPieces:()=>rpInput('diamondPieces',x.diamondPieces||'','number','min="0" step="1" placeholder="0"'),
+      diamondCarats:()=>rpInput('diamondCarats',x.diamondCarats||'','number','min="0" step=".001" placeholder="0.000"'),
+      diamondRate:()=>rpInput('diamondRate',x.diamondRate||'','number','min="0" step=".01" placeholder="0.00"'),
+      diamondAmount:()=>rpInput('diamondAmount',x.diamondAmount||'','number','min="0" step=".01" placeholder="0.00"'),
+      otherAmount:()=>input('otherAmount','.01'),
+      itemDiscount:()=>rpInput('itemDiscount',x.itemDiscount||'','number','min="0" step=".01" placeholder="0.00"'),
+      gstRate:()=>rpInput('gstRate',x.gstRate||'','number','min="0" max="100" step=".01" placeholder="3"'),
+      remarks:()=>rpInput('remarks',x.remarks||'','text','placeholder="Notes"'),
+      subtotal:()=>'<output data-rp-out="subtotal">'+rateMoney(x.subtotal)+'</output>'
+    };
+    cells=cols.map(c=>cellMap[c.id]?cellMap[c.id]():'');
   }
+  const vCols=kind==='purchase'?rpGetVisibleCols():{};
   const dField=(lbl,ctrl,cls='')=>'<label class="rp-detail-field'+(cls?' '+cls:'')+'"><span>'+lbl+'</span>'+ctrl+'</label>';
   const dSelect=(key,pairs,value,aria)=>'<select data-rp-item="'+key+'" aria-label="'+(aria||key)+'">'+pairs.map(([v,l])=>'<option value="'+esc(v)+'" '+(String(v)===String(value??'')?'selected':'')+'>'+esc(l)+'</option>').join('')+'</select>';
-  const details=kind==='purchase'?'<tr class="rp-item-detail-row"><td colspan="20"><details class="rp-item-details"><summary>More item details · group, HSN, stone, diamond, GST</summary><div class="rp-detail-grid">'
-    +dField('Product group',rpInput('productGroup',x.productGroup||'','text','placeholder="e.g. Chains" aria-label="Product group"'))
-    +dField('Model / design',rpInput('model',x.model||'','text','placeholder="Model" aria-label="Model"'))
-    +dField('HSN / SAC',rpInput('hsn',x.hsn||'','text','placeholder="7113" aria-label="HSN"'))
-    +dField('Item status',dSelect('status',[['','Select status'],['Pending','Pending'],['Received','Received'],['QC Hold','QC Hold'],['Tagged','Tagged']],x.status||'','Item status'))
-    +dField('Stone type',dSelect('stoneType',[['','None'],['Diamond','Diamond'],['Gem Stone','Gem Stone'],['Other','Other']],x.stoneType||'','Stone type'))
-    +dField('Stone less · g',rpInput('stoneWeight',x.stoneWeight||'','number','min="0" step=".001" placeholder="0.000" aria-label="Stone weight to deduct in grams"'))
-    +dField('Diamond less · g',rpInput('diamondLessWeight',x.diamondLessWeight||'','number','min="0" step=".001" placeholder="0.000" aria-label="Diamond less weight in grams"'))
-    +dField('Value added · g',rpInput('valueAddedWeight',x.valueAddedWeight||'','number','min="0" step=".001" placeholder="0.000" aria-label="Value added pure grams"'))
-    +dField('Diamond pcs',rpInput('diamondPieces',x.diamondPieces||'','number','min="0" step="1" placeholder="0" aria-label="Diamond pieces"'))
-    +dField('Diamond carats · ct',rpInput('diamondCarats',x.diamondCarats||'','number','min="0" step=".001" placeholder="0.000" aria-label="Diamond carats"'))
-    +dField('Diamond rate / ct · ₹',rpInput('diamondRate',x.diamondRate||'','number','min="0" step=".01" placeholder="0.00" aria-label="Diamond rate per carat"'))
-    +dField('Diamond amount · ₹',rpInput('diamondAmount',x.diamondAmount||'','number','min="0" step=".01" placeholder="0.00" aria-label="Diamond amount"'))
-    +dField('Item discount · ₹',rpInput('itemDiscount',x.itemDiscount||'','number','min="0" step=".01" placeholder="0.00" aria-label="Item discount"'))
-    +dField('Item GST · %',rpInput('gstRate',x.gstRate||'','number','min="0" max="100" step=".01" placeholder="3" aria-label="Item GST percentage"'))
+  const detailColSpan=rpItemHeaders(kind).length;
+  const details=kind==='purchase'?'<tr class="rp-item-detail-row"><td colspan="'+detailColSpan+'"><details class="rp-item-details"><summary>More item details · extra fields not shown as columns</summary><div class="rp-detail-grid">'
+    +(!vCols.huid?dField('HUID / Tag',rpInput('huid',x.huid||'','text','placeholder="HUID / Tag"')):'')
+    +(!vCols.productGroup?dField('Product group',rpInput('productGroup',x.productGroup||'','text','placeholder="e.g. Chains" aria-label="Product group"')):'')
+    +(!vCols.model?dField('Model / design',rpInput('model',x.model||'','text','placeholder="Model" aria-label="Model"')):'')
+    +(!vCols.hsn?dField('HSN / SAC',rpInput('hsn',x.hsn||'','text','placeholder="7113" aria-label="HSN"')):'')
+    +(!vCols.status?dField('Item status',dSelect('status',[['','Select status'],['Pending','Pending'],['Received','Received'],['QC Hold','QC Hold'],['Tagged','Tagged']],x.status||'','Item status')):'')
+    +(!vCols.stoneType?dField('Stone type',dSelect('stoneType',[['','None'],['Diamond','Diamond'],['Gem Stone','Gem Stone'],['Other','Other']],x.stoneType||'','Stone type')):'')
+    +(!vCols.stoneWeight?dField('Stone less · g',rpInput('stoneWeight',x.stoneWeight||'','number','min="0" step=".001" placeholder="0.000" aria-label="Stone weight to deduct in grams"')):'')
+    +(!vCols.diamondLessWeight?dField('Diamond less · g',rpInput('diamondLessWeight',x.diamondLessWeight||'','number','min="0" step=".001" placeholder="0.000" aria-label="Diamond less weight in grams"')):'')
+    +(!vCols.meltingLossPercent?dField('Melt loss · %',rpInput('meltingLossPercent',x.meltingLossPercent||'','number','min="0" step=".01" placeholder="0"')):'')
+    +(!vCols.wastage?dField('Wastage · %',rpInput('wastage',x.wastage||'','number','min="0" step=".01" placeholder="0"')):'')
+    +(!vCols.valueAddedWeight?dField('Value added · g',rpInput('valueAddedWeight',x.valueAddedWeight||'','number','min="0" step=".001" placeholder="0.000" aria-label="Value added pure grams"')):'')
+    +(!vCols.making?dField('Making basis',dSelect('makingMode',[['piece','Per pc'],['gram','Per g'],['fixed','Fixed']],x.makingMode||'piece','Making basis'))+dField('Making rate · ₹',rpInput('makingRate',x.makingRate||'','number','min="0" step=".01" placeholder="0.00"')):'')
+    +(!vCols.stoneAmount?dField('Stone amount · ₹',rpInput('stoneAmount',x.stoneAmount||'','number','min="0" step=".01" placeholder="0.00"')):'')
+    +(!vCols.otherAmount?dField('Other amount · ₹',rpInput('otherAmount',x.otherAmount||'','number','min="0" step=".01" placeholder="0.00"')):'')
+    +(!vCols.diamondPieces?dField('Diamond pcs',rpInput('diamondPieces',x.diamondPieces||'','number','min="0" step="1" placeholder="0" aria-label="Diamond pieces"')):'')
+    +(!vCols.diamondCarats?dField('Diamond carats · ct',rpInput('diamondCarats',x.diamondCarats||'','number','min="0" step=".001" placeholder="0.000" aria-label="Diamond carats"')):'')
+    +(!vCols.diamondRate?dField('Diamond rate / ct · ₹',rpInput('diamondRate',x.diamondRate||'','number','min="0" step=".01" placeholder="0.00" aria-label="Diamond rate per carat"')):'')
+    +(!vCols.diamondAmount?dField('Diamond amount · ₹',rpInput('diamondAmount',x.diamondAmount||'','number','min="0" step=".01" placeholder="0.00" aria-label="Diamond amount"')):'')
+    +(!vCols.itemDiscount?dField('Item discount · ₹',rpInput('itemDiscount',x.itemDiscount||'','number','min="0" step=".01" placeholder="0.00" aria-label="Item discount"')):'')
+    +(!vCols.gstRate?dField('Item GST · %',rpInput('gstRate',x.gstRate||'','number','min="0" max="100" step=".01" placeholder="3" aria-label="Item GST percentage"')):'')
     +'<div class="rp-detail-field rp-detail-lot-wrap"><span>Tagging mode</span><label class="rp-lot-label"><input data-rp-item="lot" type="checkbox" '+(x.lot===true||x.lot==='true'?'checked':'')+'> <span>Lot purchase</span></label></div>'
-    +dField('Item remarks',rpInput('remarks',x.remarks||'','text','placeholder="Notes" aria-label="Item remarks"'))
-    +'</div><p class="hint">Net = gross − less − stone − diamond less. Value added grams increase payable pure weight. Item GST is used when GST is enabled.</p></details></td></tr>':'';
+    +(!vCols.remarks?dField('Item remarks',rpInput('remarks',x.remarks||'','text','placeholder="Notes" aria-label="Item remarks"')):'')
+    +'</div><p class="hint">Net = gross − less − stone − diamond less. Tip: Click ⚙️ Display Columns above to show any field directly in the table.</p></details></td></tr>':'';
   return '<tbody class="rp-item" data-rp-id="'+x.id+'" data-receipt="'+esc(x.orderReceiptKey||'')+'"><tr><td>'+(index+1)+'</td>'+cells.map((c,i)=>'<td data-label="'+esc(rpItemHeaders(kind)[i+1])+'">'+c+'</td>').join('')+'<td data-label="Actions"><div class="gl-icon-act-bar"><button type="button" class="gl-icon-act danger" data-gl-ico="del" title="Remove purchase item" aria-label="Remove purchase item" onclick="rpRemoveItem(this)">🗑️</button></div></td></tr>'+details+'</tbody>';
 }
 
@@ -523,11 +657,23 @@ window.rpRemoveItem=function(button){
 function rpItemsView(doc,kind){
   const items=doc?.items?.length?doc.items:[{pieces:1,purity:100,rate:db.rates.gold24,gstRate:3}];
   const heads=rpItemHeaders(kind);
+  const vCols=kind==='purchase'?rpGetVisibleCols():{};
+  const colPickerHtml=kind==='purchase'
+    ? '<div class="rp-col-picker-wrap" style="position:relative;display:inline-block">'
+      + '<button type="button" onclick="rpToggleDisplayColMenu(this)" style="background:#fef9e7;border:1.5px solid #d4af37;color:#0f4c32;font-weight:750;font-size:12px">⚙️ Display Columns</button>'
+      + '<div class="rp-col-picker-menu" hidden style="position:absolute;right:0;top:calc(100% + 4px);z-index:80;width:min(360px,88vw);background:var(--white,#fff);border:1.5px solid #d4af37;border-radius:10px;box-shadow:0 14px 36px rgba(0,0,0,.22);padding:10px">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:12px;color:#0f4c32">Display Columns (More Details Included)</b><button type="button" onclick="rpResetDisplayCols()" style="padding:2px 7px;font-size:11px;min-height:24px">↺ Default</button></div>'
+      + '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;max-height:260px;overflow:auto">'
+      + RP_PURCHASE_COL_SPECS.map(c=>'<label style="display:flex;align-items:center;gap:5px;font-size:11.5px;cursor:pointer;padding:2px 0"><input type="checkbox" data-rp-col="'+esc(c.key)+'" '+(vCols[c.key]?'checked':'')+' onchange="rpToggleDisplayCol(\''+esc(c.key)+'\',this.checked)"><span>'+esc(c.label)+'</span></label>').join('')
+      + '</div>'
+      + '<div style="text-align:right;margin-top:6px"><button type="button" onclick="this.closest(\'.rp-col-picker-menu\').hidden=true" style="padding:3px 10px;font-size:11px;min-height:26px;background:#0f4c32;color:#fff;border:0;border-radius:6px">Done</button></div>'
+      + '</div></div>'
+    : '';
   return '<section class="panel rb-items">'
-    +'<div class="rb-section-head"><h2>'+(kind==='old-purchase'?'Scrap old jewellery items':kind==='bill-entry'?'Billed expense items':'Purchase inward items')+'</h2><button type="button" onclick="rpAddItem()">＋ Add item</button></div>'
+    +'<div class="rb-section-head"><h2>'+(kind==='old-purchase'?'Scrap old jewellery items':kind==='bill-entry'?'Billed expense items':'Purchase inward items')+'</h2><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'+colPickerHtml+'<button type="button" onclick="rpAddItem()">＋ Add item</button></div></div>'
     +(kind==='bill-entry'?'<details><summary>New purchase tax group</summary><div class="rb-record-grid"><label>Group name<input name="newBillTaxName" maxlength="80"></label><label>GST %<input name="newBillTaxRate" type="number" min="0" max="100" step=".01"></label><button type="button" onclick="rpCreateBillTaxGroup(this)">Save tax group</button></div></details>':'')
     +'<div class="rb-item-scroll"><table class="rp-items-table" id="rpItemsTable"><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead>'+items.map((x,i)=>rpItemMarkup(x,i,kind)).join('')+rpItemTotalsMarkup(kind)+'</table></div>'
-    +'<p class="hint">'+(kind==='bill-entry'?'Quantity × rate, less item discount. GST is recorded at each entered item rate.':kind==='old-purchase'?'Scrap Purchase: Pure weight = (Net weight − Melting loss) × Touch %. Line amount = (Pure weight × Pure rate) − Testing fee / deductions.':'Touch % = assayed testing purity. Pure weight = (Net weight − Melting loss) × Touch %. Payable pure = Pure weight + Wastage weight. Line amount = (Payable pure × Pure rate) + Making charges + Stone + Other charges.')+'</p>'
+    +'<p class="hint">'+(kind==='bill-entry'?'Quantity × rate, less item discount. GST is recorded at each entered item rate.':kind==='old-purchase'?'Scrap Purchase: Pure weight = (Net weight − Melting loss) × Touch %. Line amount = (Pure weight × Pure rate) − Testing fee / deductions.':'Net = Gross − Less − Stone Less − Dia Less. Click ⚙️ Display Columns above to add/hide any More Details field in the table.')+'</p>'
     +'</section>';
 }
 
@@ -535,7 +681,8 @@ function rpItemTotalsMarkup(kind){
   const total=(id,initial='0.000')=>'<td id="'+id+'">'+initial+'</td>';
   if(kind==='bill-entry')return '<tfoot><tr><td colspan="3">Totals</td>'+total('rpTotalPieces','0')+'<td colspan="6"></td>'+total('rpItemsValue','₹ 0.00')+total('rpItemsTax','₹ 0.00')+total('rpItemsTotal','₹ 0.00')+'<td></td></tr></tfoot>';
   if(kind==='old-purchase')return '<tfoot><tr><td colspan="3">Totals</td>'+total('rpTotalGross')+total('rpTotalLess')+total('rpTotalNet')+'<td colspan="2"></td>'+total('rpTotalPure')+'<td></td>'+total('rpTotalOther','₹ 0.00')+total('rpItemsValue','₹ 0.00')+'<td></td></tr></tfoot>';
-  return '<tfoot><tr><td colspan="4">Totals</td>'+total('rpTotalPieces','0')+total('rpTotalGross')+total('rpTotalLess')+total('rpTotalNet')+'<td colspan="2"></td>'+total('rpTotalPure')+'<td></td>'+total('rpTotalPayable')+'<td colspan="3"></td>'+total('rpTotalStone','₹ 0.00')+total('rpTotalOther','₹ 0.00')+total('rpItemsValue','₹ 0.00')+'<td></td></tr></tfoot>';
+  const {cols}=rpBuildPurchaseColList();
+  return '<tfoot><tr><td>Totals</td>'+cols.map(c=>c.totalId?total(c.totalId,c.totalInit||'0.000'):'<td></td>').join('')+'<td></td></tr></tfoot>';
 }
 
 
@@ -1172,13 +1319,16 @@ function rpInlineHistorySection(kind){
     const hay = [d.documentNo, sup, d.reference, d.supplierBillNo, (d.items||[]).map(i=>i.product).join(' ')].join(' ').toLowerCase();
     return hay.includes(q);
   }) : docs;
+  let sumGrs = 0, sumLess = 0, sumNet = 0, sumTot = 0, sumPaid = 0, sumBal = 0;
   const rowsHtml = filtered.slice(0, 50).map(d => {
     const sup = rpSupplier(d.supplierId)?.name || '—';
     const grs = (d.items||[]).reduce((s,i)=>s+n(i.grossWeight),0);
-    const net = (d.items||[]).reduce((s,i)=>s+n(i.netWeight||i.grossWeight),0);
+    const less = (d.items||[]).reduce((s,i)=>s+n(i.lessWeight)+n(i.stoneWeight)+n(i.diamondLessWeight),0);
+    const net = (d.items||[]).reduce((s,i)=>s+n(i.netWeight||Math.max(0,n(i.grossWeight)-n(i.lessWeight)-n(i.stoneWeight)-n(i.diamondLessWeight))),0);
     const tot = n(d.totalAmount ?? d.amountDebit ?? d.grandTotal ?? d.amount);
     const paid = n(d.paidAmount);
     const bal = Math.max(0, rbRound(tot - paid));
+    sumGrs += grs; sumLess += less; sumNet += net; sumTot += tot; sumPaid += paid; sumBal += bal;
     const ordKey = (d.items||[]).find(i=>i.orderReceiptKey)?.orderReceiptKey || '';
     const ordId = ordKey ? ordKey.split('/')[0] : '';
     const ordObj = ordId ? (db.retailDocuments||[]).find(o=>o&&(o.kind==='retail-order'||o.type==='retail-order')&&o.id===ordId) : null;
@@ -1189,13 +1339,14 @@ function rpInlineHistorySection(kind){
       + '<td>'+esc(String(d.when||d.createdAt||'').slice(0,16).replace('T',' '))+'</td>'
       + '<td><b>'+esc(sup)+'</b>'+(d.supplierBillNo?' <small class="muted">· #'+esc(d.supplierBillNo)+'</small>':'')+'</td>'
       + '<td>'+((d.items||[]).map(i=>esc(i.product)).filter(Boolean).slice(0,2).join(', ')||'—')+((d.items||[]).length>2?' +'+(d.items.length-2):'')+'</td>'
-      + '<td>'+fmt(grs)+' g / <b>'+fmt(net)+' g</b></td>'
+      + '<td>'+fmt(grs)+' g'+(less>0?' <span style="color:#b45309;font-weight:700">/ −'+fmt(less)+' g</span>':' / 0.000 g')+' / <b>'+fmt(net)+' g</b></td>'
       + '<td><b>'+rateMoney(tot)+'</b></td>'
       + '<td>'+rateMoney(paid)+'</td>'
       + '<td><b style="color:'+(bal>0?'#b45309':'#15803d')+'">'+rateMoney(bal)+'</b></td>'
       + '<td style="white-space:nowrap"><button type="button" onclick="rpEditDocument(\''+esc(d.id)+'\')">✏️</button> <button type="button" onclick="rpPrintDocument(\''+esc(d.id)+'\')">🖨️</button>'+estBtn+' <button type="button" class="rb-delete-btn" onclick="rpDeleteDocument(\''+esc(d.id)+'\')">🗑️</button></td>'
       + '</tr>';
   }).join('');
+  const histFootHtml = '<tfoot><tr style="font-weight:800;background:rgba(15,76,50,.06)"><td colspan="4">Totals ('+Math.min(filtered.length,50)+')</td><td>'+fmt(sumGrs)+' g / <span style="color:#b45309">−'+fmt(sumLess)+' g</span> / <b>'+fmt(sumNet)+' g</b></td><td><b>'+rateMoney(sumTot)+'</b></td><td>'+rateMoney(sumPaid)+'</td><td><b style="color:'+(sumBal>0?'#b45309':'#15803d')+'">'+rateMoney(sumBal)+'</b></td><td></td></tr></tfoot>';
   return '<section class="panel" id="rpInlineHistoryCard" style="margin-top:14px">'
     + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">'
     + '<div><h2 style="margin:0;font-size:15px">📦 ' + esc(rpSection) + ' History (' + filtered.length + ' of ' + docs.length + ')</h2><small class="muted">All saved ' + esc(rpSection.toLowerCase()) + ' entries appear here automatically</small></div>'
@@ -1204,7 +1355,7 @@ function rpInlineHistorySection(kind){
     + '<button type="button" onclick="rpHistory()">📊 Full History &amp; Filters</button>'
     + '</div></div>'
     + (filtered.length
-      ? '<div class="table"><table><thead><tr><th>Bill No / Order</th><th>Date</th><th>Supplier</th><th>Items</th><th>Gross / Net Wt</th><th>Total ₹</th><th>Paid ₹</th><th>Balance ₹</th><th>Actions</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div>'
+      ? '<div class="table"><table><thead><tr><th>Bill No / Order</th><th>Date</th><th>Supplier</th><th>Items</th><th>Gross / Less / Net Wt</th><th>Total ₹</th><th>Paid ₹</th><th>Balance ₹</th><th>Actions</th></tr></thead><tbody>' + rowsHtml + '</tbody>' + histFootHtml + '</table></div>'
       : '<p class="muted" style="margin:6px 0">No ' + esc(rpSection.toLowerCase()) + ' entries saved yet. Fill the form above and click <b>Save entry</b>.</p>')
     + '</section>';
 }
@@ -1519,11 +1670,29 @@ window.rpRecalc=function(form){
         const e=node.querySelector('[data-rp-out="'+key+'"]');
         if(e)e.textContent=['subtotal','lineTax','lineTotal'].includes(key)?rateMoney(d.items[i][key]):fmt(d.items[i][key]);
       }
+      const stHint=node.querySelector('[data-rp-out="stoneLessHint"]');
+      if(stHint){
+        const showStCol=kind==='purchase'&&rpGetVisibleCols().stoneWeight;
+        const stTot=rbGrams(n(d.items[i].stoneWeight)+n(d.items[i].diamondLessWeight));
+        stHint.textContent=(!showStCol&&stTot>0)?('+ Stn/Dia '+fmt(stTot)+'g'):'';
+      }
     });
-    const totals={rpTotalPieces:String(d.pieces),rpTotalGross:fmt(d.grossWeight),rpTotalLess:fmt(d.items.reduce((sum,item)=>sum+n(item.lessWeight),0)),rpTotalNet:fmt(d.netWeight),rpTotalPure:fmt(d.items.reduce((sum,item)=>sum+n(item.pureWeight),0)),rpTotalPayable:fmt(d.items.reduce((sum,item)=>sum+n(item.payablePure),0)),rpTotalStone:rateMoney(d.items.reduce((sum,item)=>sum+n(item.stoneAmount),0)),rpTotalOther:rateMoney(d.items.reduce((sum,item)=>sum+n(item.otherAmount),0)),rpItemsValue:rateMoney(d.subtotal),rpItemsTax:rateMoney(d.items.reduce((sum,item)=>sum+n(item.lineTax),0)),rpItemsTotal:rateMoney(d.items.reduce((sum,item)=>sum+n(item.lineTotal),0))};
+    const sumPlainLess=rbGrams(d.items.reduce((sum,item)=>sum+n(item.lessWeight),0));
+    const sumStoneLess=rbGrams(d.items.reduce((sum,item)=>sum+n(item.stoneWeight),0));
+    const sumDiaLess=rbGrams(d.items.reduce((sum,item)=>sum+n(item.diamondLessWeight),0));
+    const sumAllLess=rbGrams(sumPlainLess+sumStoneLess+sumDiaLess);
+    const lessParts=[];
+    if(sumPlainLess>0)lessParts.push('Less '+fmt(sumPlainLess)+'g');
+    if(sumStoneLess>0)lessParts.push('Stone '+fmt(sumStoneLess)+'g');
+    if(sumDiaLess>0)lessParts.push('Dia '+fmt(sumDiaLess)+'g');
+    const lessDetailStr=lessParts.length?(' ('+lessParts.join(' + ')+')'):'';
+    const hasStoneCol=kind==='purchase'&&rpGetVisibleCols().stoneWeight;
+    const totals={rpTotalPieces:String(d.pieces),rpTotalGross:fmt(d.grossWeight),rpTotalLess:fmt(hasStoneCol?sumPlainLess:sumAllLess),rpTotalStoneWt:fmt(sumStoneLess),rpTotalDiaWt:fmt(sumDiaLess),rpTotalNet:fmt(d.netWeight),rpTotalPure:fmt(d.items.reduce((sum,item)=>sum+n(item.pureWeight),0)),rpTotalPayable:fmt(d.items.reduce((sum,item)=>sum+n(item.payablePure),0)),rpTotalStone:rateMoney(d.items.reduce((sum,item)=>sum+n(item.stoneAmount),0)),rpTotalOther:rateMoney(d.items.reduce((sum,item)=>sum+n(item.otherAmount),0)),rpItemsValue:rateMoney(d.subtotal),rpItemsTax:rateMoney(d.items.reduce((sum,item)=>sum+n(item.lineTax),0)),rpItemsTotal:rateMoney(d.items.reduce((sum,item)=>sum+n(item.lineTotal),0))};
     for(const [id,value] of Object.entries(totals)){const out=form.querySelector('#'+id);if(out)out.textContent=value;}
 
-    html=row('Net jewellery weight',fmt(d.netWeight)+' g')
+    html=row('Gross jewellery weight',fmt(d.grossWeight)+' g')
+      +row('Total less / stone weight','− '+fmt(sumAllLess)+' g'+lessDetailStr)
+      +row('Net jewellery weight',fmt(d.netWeight)+' g')
       +row('Gold payable pure',fmt(d.goldPure)+' g')
       +row('Silver payable pure',fmt(d.silverPure)+' g')
       +row('Before bill discount',rateMoney(d.subtotal))
@@ -1938,6 +2107,7 @@ function rpDocumentModel(d){
         ['Metal', x=>x.metal, true],
         ['Pcs', x=>x.pieces, true],
         ['Gross\ng', x=>fmt(x.grossWeight), true],
+        ['Less\ng', x=>fmt(x.lessWeight), d.items.some(x=>n(x.lessWeight)>0)],
         ['Stone Less\ng', x=>fmt(x.stoneWeight), d.items.some(x=>n(x.stoneWeight)>0)],
         ['Dia Less\ng', x=>fmt(x.diamondLessWeight), d.items.some(x=>n(x.diamondLessWeight)>0)],
         ['Net\ng', x=>fmt(x.netWeight), true],
@@ -1957,7 +2127,19 @@ function rpDocumentModel(d){
       rows=d.items.map(x=>colDefs.map(c=>c[1](x)));
     }
 
+    const prtGross=rbGrams((d.items||[]).reduce((s,x)=>s+n(x.grossWeight),0));
+    const prtPlainLess=rbGrams((d.items||[]).reduce((s,x)=>s+n(x.lessWeight),0));
+    const prtStoneLess=rbGrams((d.items||[]).reduce((s,x)=>s+n(x.stoneWeight),0));
+    const prtDiaLess=rbGrams((d.items||[]).reduce((s,x)=>s+n(x.diamondLessWeight),0));
+    const prtAllLess=rbGrams(prtPlainLess+prtStoneLess+prtDiaLess);
+    const prtNet=rbGrams((d.items||[]).reduce((s,x)=>s+n(x.netWeight),0));
+    const prtLessParts=[prtPlainLess>0?'Less '+fmt(prtPlainLess)+'g':'',prtStoneLess>0?'Stone '+fmt(prtStoneLess)+'g':'',prtDiaLess>0?'Dia '+fmt(prtDiaLess)+'g':''].filter(Boolean);
     totals=[
+      ...(kind!=='bill-entry'?[
+        ['Total Gross Weight', fmt(prtGross)+' g'],
+        ['Total Less / Stone Weight', '− '+fmt(prtAllLess)+' g'+(prtLessParts.length?' ('+prtLessParts.join(' + ')+')':'')],
+        ['Total Net Weight', fmt(prtNet)+' g']
+      ]:[]),
       ['Prior supplier balance', rateMoney(b.amount) + ' · Gold ' + fmt(b.gold) + 'g / Silver ' + fmt(b.silver) + 'g'],
       ['Items subtotal', rateMoney(d.subtotal)],
       ['Bill discount', '− ' + rateMoney(d.discount)],
