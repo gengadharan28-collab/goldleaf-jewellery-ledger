@@ -562,9 +562,12 @@ window.setupGlobalEntitlementsRealtime = function() {
           if (!session || goldleafContext?.is_super_admin) return;
           const hit = (p.screen_id && p.screen_id === glGetScreenId()) || (p.shop_id && p.shop_id === goldleafContext?.shop_id);
           if (!hit) return;
-          try { localStorage.removeItem(glLoginSessionKey()); } catch (_) {}
-          try { say('Super Admin disconnected this screen.', { forceModal: true, title: 'Signed out' }); } catch (_) {}
-          try { window.glHardBlockUi && window.glHardBlockUi(); } catch (_) {} setTimeout(() => { try { window.platformSignOut && window.platformSignOut(); } catch (_) {} }, 900);
+          try { platformWriteShopCache(); window.glCaptureSafetyVault?.(); } catch (_) {}
+          window.glShowBackgroundIntimation?.(
+            'Admin Disconnect Notice',
+            'Super Admin requested to disconnect this screen. Your local data is safely saved on this device. Please sync any pending entries before signing out.',
+            { showSignOut: true, showSync: true, showContinue: true }
+          );
         } catch (_) {}
       })
       .on('broadcast', { event: 'shared_rates_updated' }, (msg) => {
@@ -2613,6 +2616,16 @@ window.save = function () {
       for (const row of db[key] || []) row.recordsResetToken = db.recordsResetToken;
     }
   }
+  // Always persist locally FIRST (Shop Cache + Permanent Local Safety Vault) so offline / power-cut never loses data
+  if (session && platformStorageKey()) platformWriteShopCache();
+  try { window.glCaptureSafetyVault?.(); } catch (_) {}
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    localStorage.setItem(V2_CLOUD_PENDING_KEY, '1');
+    setCloudStatus('Offline · saved safely on this device');
+    window.glRefreshUnsyncedBanner?.(true, 'Offline Mode — Saved safely on this device, will auto-sync when internet returns');
+    localStorage.removeItem(dbkey);
+    return;
+  }
   const result = platformPreviousSave();
   if (session && platformStorageKey()) platformWriteShopCache();
   try { window.glCaptureSafetyVault?.(); } catch (_) {}
@@ -2730,17 +2743,37 @@ window.pullCloud=async function(){
     if (typeof window.setupGoldleafRealtimeSync === 'function') setTimeout(() => { try { window.setupGoldleafRealtimeSync(); } catch (_) {} }, 0);
     const hasPendingPush = localStorage.getItem(V2_CLOUD_PENDING_KEY)==='1';
     setCloudStatus(hasPendingPush?'Entry saved here · syncing now…':'Cloud · '+goldleafContext.shop_name);
+    // Intimate user clearly if a Local vs Cloud mismatch was detected and auto-merged
+    try {
+      const remoteRd = Array.isArray(remote.payload?.retailDocuments) ? remote.payload.retailDocuments.length : 0;
+      const localRd = Array.isArray(db?.retailDocuments) ? db.retailDocuments.length : 0;
+      const remoteSales = Array.isArray(remote.payload?.sales) ? remote.payload.sales.length : 0;
+      const localSales = Array.isArray(db?.sales) ? db.sales.length : 0;
+      if (hasPendingPush && (localRd > remoteRd || localSales > remoteSales)) {
+        const diff = Math.max(0, localRd - remoteRd) + Math.max(0, localSales - remoteSales);
+        window.glRefreshUnsyncedBanner?.(true, 'Local has ' + diff + ' unsynced record(s) not yet in Cloud — Auto-syncing now…');
+      } else if (!hasPendingPush) {
+        window.glRefreshUnsyncedBanner?.(false);
+      }
+    } catch (_) {}
     const dataChanged = glUiSyncSignature() !== beforeSig;
     const bootRendered = !!window.__glSyncHydrated && !previous && !resetApplied;
     const ctxChanged = previous?.has_access!==goldleafContext.has_access||previous?.retail_enabled!==goldleafContext.retail_enabled||previous?.wholesale_enabled!==goldleafContext.wholesale_enabled||previous?.jewel_loan_enabled!==goldleafContext.jewel_loan_enabled||prevModsJson!==nextModsJson||(window.glScreenState&&!window.glScreenState.allowed);
     if(ctxChanged) window.erpApplyModuleEntitlements?.();
     if(resetApplied||(!unchangedHydrated&&dataChanged&&!v2HasFocusedEdit())||(!bootRendered&&!previous)||(ctxChanged&&!v2HasFocusedEdit()))render();
     if(hasPendingPush) setTimeout(()=>{ try{ window.pushCloud?.(); }catch(_){} }, 120);
-  }catch(error){window.glLastContextSyncAt=Date.now();platformError=error.message;window.v2LastSyncError=error.message;setCloudStatus('Cloud connection needs attention');if(!previous&&!v2HasFocusedEdit())render();}
+  }catch(error){window.glLastContextSyncAt=Date.now();platformError=error.message;window.v2LastSyncError=error.message;const isOff=(typeof navigator!=='undefined'&&navigator.onLine===false);setCloudStatus(isOff?'Offline · using local device storage':'Cloud connection needs attention');window.glRefreshUnsyncedBanner?.(true, isOff?'Offline Mode — Working safely on local device storage; will auto-sync when internet returns':error.message);if(!previous&&!v2HasFocusedEdit())render();}
   finally{v2CloudBusy=false;}
 };
 window.pushCloud=async function(){
   if(!session||!client||!goldleafContext?.shop_id||!goldleafContext.has_access||platformIsDemo())return;
+  if(typeof navigator!=='undefined'&&navigator.onLine===false){
+    localStorage.setItem(V2_CLOUD_PENDING_KEY,'1');
+    try{platformWriteShopCache();window.glCaptureSafetyVault?.();}catch(_){}
+    setCloudStatus('Offline · saved safely on this device');
+    window.glRefreshUnsyncedBanner?.(true,'Offline Mode — Saved safely on this device; will auto-sync when internet returns');
+    return;
+  }
   if(v2CloudBusy){v2CloudQueuedPush=true;return window.v2PushPromise;}v2CloudBusy=true;localStorage.setItem(V2_CLOUD_PENDING_KEY,'1');
   let resolvePush;window.v2PushPromise=new Promise(r=>{resolvePush=r;});
   try{
@@ -3081,20 +3114,22 @@ window.glClaimScreenSlot = async function (forceRender = false) {
     });
     if (res.error || !res.data) { try { console.warn('[Goldleaf] Screen limit RPC unavailable:', res.error?.message || 'no data'); } catch (_) {} return true; }
     if (res.data.kicked) {
-      window.__glSlotHeldAt = 0;
-      try { localStorage.removeItem(glLoginSessionKey()); } catch (_) {}
-      try { say('This screen was disconnected by Admin.', { forceModal: true, title: 'Signed out' }); } catch (_) {}
-      try { window.glHardBlockUi && window.glHardBlockUi(); } catch (_) {} setTimeout(() => { try { window.platformSignOut && window.platformSignOut(); } catch (_) {} }, 900);
-      return false;
+      try { platformWriteShopCache(); window.glCaptureSafetyVault?.(); } catch (_) {}
+      window.glShowBackgroundIntimation?.(
+        'Screen Disconnect Notice',
+        'Admin requested to disconnect this screen. You have NOT been signed out automatically so your work stays safe. Sync your data or continue working.',
+        { showSignOut: true, showSync: true, showContinue: true }
+      );
+      return true;
     }
     const ctxMax = Math.max(1, Number(goldleafContext?.user_seats || 0), Number(goldleafContext?.owner_seats || 0));
     const effectiveMax = Math.max(Number(res.data.max_screens || 1), ctxMax);
     const activeCnt = Number(res.data.active_count || 0);
     const isAllowed = (res.data.allowed !== false) || (activeCnt < effectiveMax);
-    // Same login on a newer device wins: older device is signed out automatically.
+    // Never silently sign out an active user; intimate clearly and let the user choose.
     if (!isAllowed && !window.__glScreenTakeover) {
       if (localStorage.getItem(V2_CLOUD_PENDING_KEY) === '1') {
-        try { window.glRefreshUnsyncedBanner?.(true, 'Unsynced entries detected — auto sign-out paused until synced.'); } catch (_) {}
+        try { window.glRefreshUnsyncedBanner?.(true, 'Unsynced entries detected — syncing to Cloud now.'); } catch (_) {}
         try { window.pushCloud?.(); } catch (_) {}
         return true;
       }
@@ -3102,12 +3137,13 @@ window.glClaimScreenSlot = async function (forceRender = false) {
       let hadSlot = false; try { hadSlot = localStorage.getItem(okKey) === '1'; } catch (_) {}
       const me = String(session?.user?.email || '').toLowerCase();
       if (hadSlot) {
-        // This device HAD a slot in this login but a newer device took it -> sign out automatically
-        try { localStorage.removeItem(okKey); } catch (_) {}
-        window.__glScreenTakeover = true;
-        try { say('You were signed out because this account was opened on another device.', { forceModal: true, title: 'Signed out' }); } catch (_) {}
-        try { window.glHardBlockUi && window.glHardBlockUi(); } catch (_) {} setTimeout(() => { try { window.platformSignOut && window.platformSignOut(); } catch (_) {} }, 1200);
-        return false;
+        try { platformWriteShopCache(); window.glCaptureSafetyVault?.(); } catch (_) {}
+        window.glShowBackgroundIntimation?.(
+          'Another Device Active Notice',
+          'This account was also opened on another device. You have NOT been auto-signed out. Choose "Continue Here" to keep this screen active or "Sign Out" after syncing.',
+          { showSignOut: true, showSync: true, showContinue: true }
+        );
+        return true;
       }
       const mine = (Array.isArray(res.data.screens) ? res.data.screens : []).filter(sc => String(sc.user_email || '').toLowerCase() === me && sc.screen_id && sc.screen_id !== screenId);
       if (mine.length && me) {
@@ -3214,25 +3250,11 @@ if (!window.__glModuleLiveSyncStarted) {
 if (!window.__glScreenHeartbeatStarted) {
   window.__glScreenHeartbeatStarted = true;
   setInterval(() => {
-    if (session && goldleafContext && !goldleafContext.is_super_admin && !platformIsDemo() && document.visibilityState === 'visible') {
-      (async () => {
-        try {
-          // Kicked by Super Admin: our slot row vanished although we heartbeated < 60s ago -> sign out
-          if (window.__glSlotHeldAt && (Date.now() - window.__glSlotHeldAt) < 60000 && client) {
-            const r = await client.from('goldleaf_active_screens').select('screen_id').eq('screen_id', glGetScreenId()).limit(1);
-            if (!r.error && Array.isArray(r.data) && !r.data.length) {
-              window.__glSlotHeldAt = 0;
-              try { localStorage.removeItem(glLoginSessionKey()); } catch (_) {}
-              try { say('This screen was disconnected by Admin.', { forceModal: true, title: 'Signed out' }); } catch (_) {}
-              try { window.glHardBlockUi && window.glHardBlockUi(); } catch (_) {} setTimeout(() => { try { window.platformSignOut && window.platformSignOut(); } catch (_) {} }, 900);
-              return;
-            }
-          }
-        } catch (_) {}
-        window.glClaimScreenSlot(false);
-      })();
+    if (session && goldleafContext && !goldleafContext.is_super_admin && !platformIsDemo() && document.visibilityState === 'visible' && navigator.onLine !== false) {
+      // Never auto-sign-out on transient DB/network hiccups; just refresh slot cleanly.
+      window.glClaimScreenSlot(false);
     }
-  }, 25000);
+  }, 30000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && session && goldleafContext && !goldleafContext.is_super_admin && !platformIsDemo()) window.glClaimScreenSlot(false);
   });
@@ -3382,4 +3404,60 @@ if (!window.__glScreenHeartbeatStarted) {
       if (typeof say === 'function') say('Restore failed: ' + e.message);
     }
   };
+
+  // Clear Background Intimation Modal (never silently auto-sign-out or take hidden background action)
+  window.glShowBackgroundIntimation = function (title, message, opts = {}) {
+    try {
+      if (document.getElementById('glBgIntimationModal')) return;
+      const ov = document.createElement('div');
+      ov.id = 'glBgIntimationModal';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:2147483200;background:rgba(10,20,15,.72);display:grid;place-items:center;padding:14px';
+      const pending = localStorage.getItem(V2_CLOUD_PENDING_KEY) === '1';
+      ov.innerHTML = '<div style="background:var(--white,#fff);color:var(--ink,#13251c);width:min(460px,100%);border-radius:14px;border:2px solid #d4af37;padding:18px;box-shadow:0 24px 60px rgba(0,0,0,.45)">'
+        + '<h2 style="margin:0 0 8px;font-size:17px">🔔 ' + esc(title || 'Background Sync Notice') + '</h2>'
+        + '<p style="margin:0 0 12px;font-size:13px;line-height:1.5">' + esc(message || '') + '</p>'
+        + (pending ? '<p style="margin:0 0 12px;padding:8px 10px;border-radius:8px;background:#fef3c7;color:#92400e;font-size:12px;font-weight:700">⚠️ You have unsynced local entries saved safely on this device. Please click Sync Now before signing out.</p>' : '')
+        + '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end">'
+        + (opts.showContinue !== false ? '<button type="button" onclick="document.getElementById(\'glBgIntimationModal\')?.remove();try{window.glClaimScreenSlot?.(false);}catch(_){}" style="padding:7px 12px;border-radius:8px;border:0;background:#0f4c32;color:#fff;font-weight:700;cursor:pointer">✅ Continue Working Here</button>' : '')
+        + (opts.showSync ? '<button type="button" onclick="window.pushCloud?.();window.pullCloud?.();document.getElementById(\'glBgIntimationModal\')?.remove();" style="padding:7px 12px;border-radius:8px;border:1px solid #0f4c32;background:#ecfdf5;color:#0f4c32;font-weight:700;cursor:pointer">🔄 Sync Now</button>' : '')
+        + '<button type="button" onclick="window.glOpenSafetyVaultModal?.()" style="padding:7px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#1e293b;font-weight:700;cursor:pointer">🛡️ Local Vault</button>'
+        + (opts.showSignOut ? '<button type="button" onclick="document.getElementById(\'glBgIntimationModal\')?.remove();window.platformSignOut?.()" style="padding:7px 12px;border-radius:8px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;font-weight:700;cursor:pointer">🚪 Sign Out Safely</button>' : '')
+        + '</div></div>';
+      document.body.appendChild(ov);
+    } catch (_) {}
+  };
+
+  // Fast Offline / Online Auto-Sync & Pending Retry Engine (v2.39.91)
+  if (!window.__glOfflineSyncEngineStarted) {
+    window.__glOfflineSyncEngineStarted = true;
+    window.addEventListener('offline', () => {
+      if (!session || platformIsDemo()) return;
+      try { platformWriteShopCache(); window.glCaptureSafetyVault?.(); } catch (_) {}
+      setCloudStatus('Offline · saved safely on this device');
+      window.glRefreshUnsyncedBanner?.(true, 'Offline Mode — All entries are saved safely on this device and will auto-sync as soon as internet returns');
+    });
+    window.addEventListener('online', () => {
+      if (!session || platformIsDemo()) return;
+      const hadPending = localStorage.getItem(V2_CLOUD_PENDING_KEY) === '1';
+      setCloudStatus('Internet restored · syncing fast…');
+      setTimeout(async () => {
+        try {
+          if (hadPending && typeof window.pushCloud === 'function') await window.pushCloud();
+          if (typeof window.pullCloud === 'function') await window.pullCloud();
+          if (localStorage.getItem(V2_CLOUD_PENDING_KEY) !== '1') {
+            window.glRefreshUnsyncedBanner?.(false);
+            if (hadPending && typeof say === 'function') say('✅ Internet restored — All offline local entries synced to Cloud!');
+          }
+        } catch (_) {}
+      }, 300);
+    });
+    // Fast 8s auto-retry ONLY when local unsynced entries are waiting and internet is available
+    setInterval(() => {
+      if (!session || !client || platformIsDemo() || v2CloudBusy) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      if (localStorage.getItem(V2_CLOUD_PENDING_KEY) === '1') {
+        try { window.pushCloud?.(); } catch (_) {}
+      }
+    }, 8000);
+  }
 })();

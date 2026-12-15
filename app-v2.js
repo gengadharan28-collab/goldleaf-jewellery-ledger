@@ -422,10 +422,19 @@ function v2MergeCloudLedgers(remote,local,preferLocal=true){
   ].map(String));
   merged.deletedLotIds=[...deletedLotIds];
 
-  // Preserve wholesale and retail records during cloud merge too.
+  // Preserve wholesale and retail records during cloud merge too (newest updatedAt wins on same id, never drop new records).
   for(const key of ['parties','customers','sales','payments','retailDocuments','retailSuppliers','wholesaleLots','wholesalePacketSales','wholesalePacketReturns']){
     const combined=new Map();for(const item of Array.isArray(merged[key])?merged[key]:[])combined.set(item.id||JSON.stringify(item),item);
-    for(const item of Array.isArray(current[key])?current[key]:[]){const id=item.id||JSON.stringify(item);if(preferLocal||!combined.has(id))combined.set(id,item)}
+    for(const item of Array.isArray(current[key])?current[key]:[]){
+      const id=item.id||JSON.stringify(item);
+      const prev=combined.get(id);
+      if(!prev){combined.set(id,item);}
+      else{
+        const pTs=Date.parse(prev.updatedAt||prev.createdAt||prev.when||'')||0;
+        const cTs=Date.parse(item.updatedAt||item.createdAt||item.when||'')||0;
+        if(cTs>pTs||(preferLocal&&cTs===pTs))combined.set(id,item);
+      }
+    }
     merged[key]=[...combined.values()];
   }
   merged.retailDocuments=(merged.retailDocuments||[]).filter(item=>!deletedRetailDocumentIds.has(String(item?.id||'')));
