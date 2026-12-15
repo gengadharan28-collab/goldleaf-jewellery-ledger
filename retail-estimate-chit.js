@@ -1468,14 +1468,17 @@ function rcQuoteItemRow(x={}, i=0){
   const gstRate = (form?.elements.gstEnabled?.checked !== false) ? n(form?.elements.gstRate?.value || 3) : 0;
   const rateTax = rbRound(rateVal * (1 + gstRate / 100));
 
-  return '<tr class="rc-quote-row" data-id="'+esc(x.id||crypto.randomUUID())+'">'
+  const costVa = n(x.purchaseCostVa ?? x.purchaseCostWastagePct ?? 0);
+  const costMc = n(x.purchaseCostMc ?? x.purchaseCostMakingAmt ?? 0);
+  const costStone = n(x.purchaseCostStone ?? x.purchaseCostStoneAmt ?? 0);
+  return '<tr class="rc-quote-row" data-id="'+esc(x.id||crypto.randomUUID())+'" data-cost-va="'+costVa+'" data-cost-mc="'+costMc+'" data-cost-stone="'+costStone+'">'
     +'<td class="rc-index" data-label="Item #"><span class="rc-q-idx-badge">#'+(i+1)+'</span></td>'
     +'<td class="rc-q-cell-tag" data-label="Tag / Barcode"><div class="rc-q-tag-wrap"><input data-q="tagCode" value="'+esc(x.tagCode||'')+'" placeholder="Tag / Code" onchange="window.rcQuoteRowTagChanged&&rcQuoteRowTagChanged(this)"><button type="button" class="gl-scan-btn gl-scan-btn-embedded" onclick="window.openQrScannerForQuoteRow&&openQrScannerForQuoteRow(this)" title="Scan Tag" aria-label="Scan Tag">'+(window.glScanIconSvg||'<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M2 4a2 2 0 0 1 2-2h4v2H4v4H2V4zm14-2h4a2 2 0 0 1 2 2v4h-2V4h-4V2zM2 16h2v4h4v2H4a2 2 0 0 1-2-2v-4zm18 4h-4v2h4a2 2 0 0 0 2-2v-4h-2v4zM5 8h4v4H5V8zm8 0h4v4h-4V8zm-6 6h4v4H7v-4zm6-2h4v1h-4v-1zm0 3h2v1h-2v-1z"/></svg>')+'</button></div><input type="hidden" data-q="huid" value="'+esc(x.huid||'')+'"><input type="hidden" data-q="productId" value="'+esc(p?.id||x.productId||'')+'"></td>'
     +'<td class="rc-q-cell-product" data-label="Product Name"><div class="rc-q-prod-wrap" style="display:flex;gap:4px;align-items:center;min-width:0"><input data-q="product" list="rcQuoteProdList" value="'+esc(name)+'" placeholder="Product name" style="flex:1;min-width:0" onchange="window.rcQuoteRowProductChanged&&rcQuoteRowProductChanged(this)"><input data-q="pieces" type="number" min="1" step="1" value="'+pcs+'" title="Qty (Pcs)" aria-label="Quantity" style="width:42px;min-width:42px;flex-shrink:0;text-align:center;padding-left:2px;padding-right:2px" oninput="rcQuoteRowCalc(this)"></div></td>'
     +'<td class="rc-q-cell-metal" data-label="Metal"><select data-q="metalType" onchange="rcQuoteRowMetalChanged(this)"><option value="Gold" '+(metal==='Gold'?'selected':'')+'>Gold</option><option value="Silver" '+(metal==='Silver'?'selected':'')+'>Silver</option><option value="Diamond" '+(metal==='Diamond'?'selected':'')+'>Diamond</option><option value="Platinum" '+(metal==='Platinum'?'selected':'')+'>Platinum</option></select></td>'
     +'<td class="rc-q-cell-purity" data-label="Purity %">'+(isSilver?'<input data-q="purity" type="hidden" value="'+purity+'"><span class="rc-q-purity-na muted">—</span>':'<input data-q="purity" type="number" min="1" max="100" step=".01" value="'+purity+'" oninput="rcQuoteRowPurityChanged(this)">')+'</td>'
     +'<td class="rc-q-cell-gross" data-label="Gross Wt (g)"><input data-q="grossWeight" type="number" min="0" step=".001" value="'+(gross||'')+'" placeholder="0.000" oninput="rcQuoteRowCalc(this)"></td>'
-    +'<td class="rc-q-cell-stone" data-label="Stone Wt (g)"><input data-q="stoneWeight" type="number" min="0" step=".001" value="'+(stoneWt||0)+'" oninput="rcQuoteRowCalc(this)"><input type="hidden" data-q="stoneAmount" value="'+stoneAmt+'">'+(stoneAmt>0?'<small class="rc-q-stn-badge" style="display:block;font-size:10px;font-weight:750;color:#92400e;line-height:1.15;margin-top:2px" title="Diamond / Stone Charge included in total">+Stn ₹'+Math.round(stoneAmt).toLocaleString('en-IN')+'</small>':'')+'</td>'
+    +'<td class="rc-q-cell-stone" data-label="Stone Wt (g) &amp; ₹"><input data-q="stoneWeight" type="number" min="0" step=".001" value="'+(stoneWt||0)+'" oninput="rcQuoteRowCalc(this)"><div style="display:flex;align-items:center;gap:2px;margin-top:2px" title="Customer Selling Stone / Diamond Charge ₹ (Editable)"><span style="font-size:10px;font-weight:800;color:#92400e">₹</span><input data-q="stoneAmount" type="number" min="0" step=".01" value="'+(stoneAmt||'')+'" placeholder="Stn ₹" oninput="rcQuoteRowCalc(this)" style="height:22px;min-height:22px;padding:1px 4px;font-size:10.5px;border-radius:4px;border:1px solid #e5d5b5;background:#fffdf7;width:100%;min-width:0"></div></td>'
     +'<td class="rc-q-cell-net" data-label="Net Wt (g)"><input data-q="netWeight" type="number" min="0" step=".001" value="'+fmt(net)+'" oninput="this.dataset.manualNet=\'1\';rcQuoteRowCalc(this)"></td>'
     +'<td class="rc-q-cell-wastage" data-label="Wastage"><div class="rc-q-combo"><select data-q="wastageMode" onchange="rcQuoteRowCalc(this)"><option value="percent" '+(wstMode==='percent'?'selected':'')+'>%</option><option value="grams" '+(wstMode==='grams'?'selected':'')+'>g</option></select><input data-q="wastage" type="number" min="0" step="any" value="'+wst+'" oninput="rcQuoteRowCalc(this)"></div></td>'
     +'<td class="rc-q-cell-making" data-label="Making Charge"><div class="rc-q-combo"><select data-q="makingMode" onchange="rcQuoteRowCalc(this)"><option value="piece" '+(mcMode==='piece'?'selected':'')+'>/pc</option><option value="gram" '+(mcMode==='gram'?'selected':'')+'>/g</option><option value="fixed" '+(mcMode==='fixed'?'selected':'')+'>Fix</option><option value="percent" '+(mcMode==='percent'?'selected':'')+'>%</option></select><input data-q="makingRate" type="number" min="0" step=".01" value="'+mcRate+'" oninput="rcQuoteRowCalc(this)"></div></td>'
@@ -1526,7 +1529,10 @@ function rcQuoteReadRows(){
       metalType: metalType,
       purity: purity,
       rateWithTax: rbRound(rate * (1 + gstRate / 100)),
-      valueAdded: valAdded
+      valueAdded: valAdded,
+      purchaseCostVa: n(r.dataset.costVa),
+      purchaseCostMc: n(r.dataset.costMc),
+      purchaseCostStone: n(r.dataset.costStone)
     });
   });
 }
@@ -2637,6 +2643,12 @@ window.rcSaveEstimate = async function(e){
   }
   if(d.discount < 0 || d.discount > d.discountBase + .001){
     return say('Discount cannot exceed net payable before discount.');
+  }
+  // Option 7: Confirm if any item is priced below Supplier Purchase Cost before saving
+  if(window.__rcBelowCostWarnings && window.__rcBelowCostWarnings.length){
+    const msg = '⚠️ Below Purchase Cost Warning:\n' + window.__rcBelowCostWarnings.join('\n') + '\n\nAre you sure you want to save this Estimation below Purchase Cost?';
+    const ok = typeof glModalConfirm === 'function' ? await glModalConfirm(msg, { title: 'Below Purchase Cost Alert' }) : confirm(msg);
+    if(!ok) return;
   }
   const qRetList = Array.isArray(d.quotationReturnItems) ? d.quotationReturnItems : [];
   for(let qIdx = 0; qIdx < qRetList.length; qIdx++){
@@ -4961,10 +4973,43 @@ function rcRecalc(){
   });
 
   if(typeof rbShowCashChange==='function')rbShowCashChange(form.querySelector('#rcCashChangeDue'),bill.balance,colRows);
+  const belowCostAlerts = [];
   form.querySelectorAll('#rcQuoteTable tbody tr.rc-quote-row').forEach((row, idx) => {
+    const it = items[idx];
+    const costVa = n(row.dataset.costVa);
+    const costMc = n(row.dataset.costMc);
+    const costStone = n(row.dataset.costStone);
+    const prodLabel = (it?.product || ('Item #' + (idx + 1)));
+    const vaEl = row.querySelector('[data-q="wastage"]');
+    const mcEl = row.querySelector('[data-q="makingRate"]');
+    const stEl = row.querySelector('[data-q="stoneAmount"]');
+    const badVa = !!(costVa > 0 && (it?.wastageMode || 'percent') === 'percent' && n(it?.wastage) < costVa);
+    const badMc = !!(costMc > 0 && n(it?.makingTotal) < costMc);
+    const badSt = !!(costStone > 0 && n(it?.stoneAmount) < costStone);
+    if(vaEl) vaEl.style.outline = badVa ? '1.5px solid #dc2626' : '';
+    if(mcEl) mcEl.style.outline = badMc ? '1.5px solid #dc2626' : '';
+    if(stEl) stEl.style.outline = badSt ? '1.5px solid #dc2626' : '';
+    if(badVa) belowCostAlerts.push(prodLabel + ': VA ' + n(it?.wastage) + '% < Purchase Cost ' + costVa + '%');
+    if(badMc) belowCostAlerts.push(prodLabel + ': Making ₹' + Math.round(n(it?.makingTotal)) + ' < Purchase Cost ₹' + Math.round(costMc));
+    if(badSt) belowCostAlerts.push(prodLabel + ': Stone ₹' + Math.round(n(it?.stoneAmount)) + ' < Purchase Cost ₹' + Math.round(costStone));
     const lineEl = row.querySelector('.rc-q-lineamount');
     if (lineEl && bill.rows[idx]) lineEl.textContent = rateMoney(bill.rows[idx].rawSubtotal ?? bill.rows[idx].subtotal);
   });
+  window.__rcBelowCostWarnings = belowCostAlerts;
+  let bcBanner = document.getElementById('rcBelowCostBanner');
+  if (belowCostAlerts.length) {
+    if (!bcBanner) {
+      bcBanner = document.createElement('div');
+      bcBanner.id = 'rcBelowCostBanner';
+      bcBanner.className = 'no-print';
+      bcBanner.style.cssText = 'margin:6px 0;padding:6px 10px;border-radius:8px;border:1.5px solid #dc2626;background:#fef2f2;color:#991b1b;font-size:11.5px;font-weight:750;line-height:1.4;display:flex;align-items:flex-start;gap:6px';
+      const tblWrap = document.getElementById('rcQuoteTable')?.closest('.table, .rc-table-wrap, .rb-item-scroll') || document.getElementById('rcQuoteTable');
+      if (tblWrap && tblWrap.parentNode) tblWrap.parentNode.insertBefore(bcBanner, tblWrap.nextSibling);
+    }
+    bcBanner.innerHTML = '<span>⚠️</span><span><b>Below Purchase Cost Alert:</b> ' + belowCostAlerts.map(esc).join(' &nbsp;·&nbsp; ') + ' <small style="font-weight:600;color:#7f1d1d">(Hidden on customer print)</small></span>';
+  } else if (bcBanner) {
+    bcBanner.remove();
+  }
 
   const totGross = bill.grossWeight;
   const totStone = items.reduce((s,x)=>s+x.stoneWeight, 0);
@@ -7391,10 +7436,14 @@ window.settingsView = function(){
       const less = pLessTotal;
       const stn = pLessTotal;
       const net = pItem ? (Number(pItem.netWeight) || Math.max(0, Number((grs - pLessTotal).toFixed(3)))) : (Number(x.netWt) || Math.max(0, Number((grs - pLessTotal).toFixed(3))));
-      const purStoneAmt = pItem ? Number((Number(pItem.stoneAmount || 0) + Number(pItem.diamondAmount || 0)).toFixed(2)) : 0;
-      const purOtherAmt = pItem ? Number(Number(pItem.otherAmount || 0).toFixed(2)) : 0;
-      const finalStoneAmt = purStoneAmt > 0 ? purStoneAmt : Number(x.stoneAmt || 0);
-      const finalCertChg = purOtherAmt > 0 ? purOtherAmt : Number(x.otherAmt || 0);
+      const purStoneCost = pItem ? Number((Number(pItem.stoneAmount || 0) + Number(pItem.diamondAmount || 0)).toFixed(2)) : Number(x.purchaseCostStoneAmt || 0);
+      const purMcCost = pItem ? Number(Number(pItem.makingTotal || 0).toFixed(2)) : Number(x.purchaseCostMakingAmt || 0);
+      const purVaCost = pItem ? Number(Number(pItem.wastage || 0).toFixed(2)) : Number(x.purchaseCostWastagePct || 0);
+      // Option 5: Prioritize Manager's Customer Selling Price from Purchase -> else Order agreed customer price (NEVER blindly copy supplier cost!)
+      const sellVa = (pItem && Number(pItem.sellWastage) > 0) ? Number(pItem.sellWastage) : (Number(x.sellWastagePct) > 0 ? Number(x.sellWastagePct) : Number(x.wst || 0));
+      const sellMc = (pItem && Number(pItem.sellMaking) > 0) ? Number(pItem.sellMaking) : (Number(x.sellMakingAmt) > 0 ? Number(x.sellMakingAmt) : Number(x.mc || 0));
+      const sellStone = (pItem && Number(pItem.sellStone) > 0) ? Number(pItem.sellStone) : (Number(x.sellStoneAmt) > 0 ? Number(x.sellStoneAmt) : Number(x.stoneAmt || 0));
+      const finalCertChg = Number(x.otherAmt || 0);
       const isSilver = String(x.ornament || '').toLowerCase() === 'silver';
       const pur = typeof rcoSkinToPurity === 'function' ? rcoSkinToPurity(x.skin, x.ornament) : (isSilver ? 92.5 : 91.6);
       return {
@@ -7410,12 +7459,15 @@ window.settingsView = function(){
         netWeight: net,
         purity: pur,
         rate: isSilver ? (Number(x.rate) || Number(db?.rates?.silver) || 0) : orderGoldRate,
-        wastage: Number(x.wst || 0),
+        wastage: sellVa,
         wastageMode: 'percent',
-        makingRate: Number(x.mc || 0),
+        makingRate: sellMc,
         makingMode: 'fixed',
-        stoneAmount: finalStoneAmt,
-        certificateCharge: finalCertChg
+        stoneAmount: sellStone,
+        certificateCharge: finalCertChg,
+        purchaseCostVa: purVaCost,
+        purchaseCostMc: purMcCost,
+        purchaseCostStone: purStoneCost
       };
     });
 

@@ -399,6 +399,9 @@ const RP_PURCHASE_COL_SPECS=[
   {key:'itemDiscount',label:'Item Disc ₹',def:false},
   {key:'gstRate',label:'Item GST %',def:false},
   {key:'lot',label:'Lot Purchase',def:false},
+  {key:'sellWastage',label:'Sell VA % (Cust)',def:false},
+  {key:'sellMaking',label:'Sell Making ₹ (Cust)',def:false},
+  {key:'sellStone',label:'Sell Stone ₹ (Cust)',def:false},
   {key:'remarks',label:'Item Remarks',def:false}
 ];
 function rpGetVisibleCols(){
@@ -482,6 +485,9 @@ function rpBuildPurchaseColList(){
     ...(v.itemDiscount?[{id:'itemDiscount',head:'Disc ₹'}]:[]),
     ...(v.gstRate?[{id:'gstRate',head:'GST %'}]:[]),
     ...(v.lot?[{id:'lot',head:'Lot'}]:[]),
+    ...(v.sellWastage?[{id:'sellWastage',head:'Sell VA %'}]:[]),
+    ...(v.sellMaking?[{id:'sellMaking',head:'Sell MC ₹'}]:[]),
+    ...(v.sellStone?[{id:'sellStone',head:'Sell Stn ₹'}]:[]),
     ...(v.remarks?[{id:'remarks',head:'Remarks'}]:[]),
     {id:'subtotal',head:'Amount ₹',totalId:'rpItemsValue',totalInit:'₹ 0.00'}
   ];
@@ -566,6 +572,9 @@ function rpItemMarkup(item={},index=0,kind='purchase'){
       itemDiscount:()=>rpInput('itemDiscount',x.itemDiscount||'','number','min="0" step=".01" placeholder="0.00"'),
       gstRate:()=>rpInput('gstRate',x.gstRate||'','number','min="0" max="100" step=".01" placeholder="3"'),
       lot:()=>'<label style="display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer"><input data-rp-item="lot" type="checkbox" '+(x.lot===true||x.lot==='true'?'checked':'')+' style="width:15px;height:15px;min-height:15px;margin:0"></label>',
+      sellWastage:()=>rpInput('sellWastage',x.sellWastage||'','number','min="0" step=".01" placeholder="Cust VA %" title="Customer Selling Wastage % for Estimation" style="background:#f0fdf4;border-color:#86efac"'),
+      sellMaking:()=>rpInput('sellMaking',x.sellMaking||'','number','min="0" step=".01" placeholder="Cust MC ₹" title="Customer Selling Making ₹ for Estimation" style="background:#f0fdf4;border-color:#86efac"'),
+      sellStone:()=>rpInput('sellStone',x.sellStone||'','number','min="0" step=".01" placeholder="Cust Stn ₹" title="Customer Selling Stone ₹ for Estimation" style="background:#f0fdf4;border-color:#86efac"'),
       remarks:()=>rpInput('remarks',x.remarks||'','text','placeholder="Notes"'),
       subtotal:()=>'<output data-rp-out="subtotal">'+rateMoney(x.subtotal)+'</output>'
     };
@@ -597,6 +606,9 @@ function rpItemMarkup(item={},index=0,kind='purchase'){
         !vCols.itemDiscount && n(x.itemDiscount) ? ['itemDiscount', x.itemDiscount] : null,
         !vCols.gstRate && x.gstRate!==undefined && x.gstRate!=='' ? ['gstRate', x.gstRate] : null,
         !vCols.lot && (x.lot===true||x.lot==='true') ? ['lot', 'true'] : null,
+        !vCols.sellWastage && n(x.sellWastage) ? ['sellWastage', x.sellWastage] : null,
+        !vCols.sellMaking && n(x.sellMaking) ? ['sellMaking', x.sellMaking] : null,
+        !vCols.sellStone && n(x.sellStone) ? ['sellStone', x.sellStone] : null,
         !vCols.remarks && x.remarks ? ['remarks', x.remarks] : null
       ].filter(Boolean).map(([k,val])=>'<input type="hidden" data-rp-item="'+k+'" value="'+esc(val)+'">').join('')
     : '';
@@ -1526,10 +1538,23 @@ function rpImportReceipts(f,rows){
   const table=f.querySelector('#rpItemsTable');
   const first=table.querySelector('.rp-item');
   if(table.querySelectorAll('.rp-item').length===1 && !first.querySelector('[data-rp-item="product"]').value && !Number(first.querySelector('[data-rp-item="grossWeight"]').value))first.remove();
+  // Auto-enable Customer Selling Price columns (Option 5) when importing Order items into Purchase
+  try {
+    const curCols = rpGetVisibleCols();
+    if (!curCols.sellWastage || !curCols.sellMaking || !curCols.sellStone) {
+      curCols.sellWastage = true; curCols.sellMaking = true; curCols.sellStone = true;
+      localStorage.setItem(RP_DISPLAY_COLS_KEY, JSON.stringify(curCols));
+      const heads = rpItemHeaders('purchase');
+      const existing = rpReadItems(f).filter(r => r.product || n(r.grossWeight) > 0);
+      table.innerHTML = '<thead><tr>' + heads.map(h => '<th>' + h + '</th>').join('') + '</tr></thead>'
+        + existing.map((it, idx) => rpItemMarkup(it, idx, 'purchase')).join('')
+        + rpItemTotalsMarkup('purchase');
+    }
+  } catch (_) {}
   for(const x of rows){
     const remarks=[x.orderNo,x.supplierChallan].filter(Boolean).join(' / ');
     const metal=x.ornament==='Silver'?'Silver':'Gold';
-    const item={orderReceiptKey:x.key,product:x.product,pieces:x.qty,metal,grossWeight:x.receivedWeight??x.grossWt,lessWeight:x.lessWt,stoneWeight:x.stoneWt,huid:x.huid,remarks,rate:metal==='Silver'?db.rates.silver:db.rates.gold24,purity:metal==='Gold'&&/^[0-9.]+K$/i.test(x.skin)?Math.round(parseFloat(x.skin)/24*10000)/100:100};
+    const item={orderReceiptKey:x.key,product:x.product,pieces:x.qty,metal,grossWeight:x.receivedWeight??x.grossWt,lessWeight:x.lessWt,stoneWeight:x.stoneWt,huid:x.huid,remarks,sellWastage:x.sellWastagePct||x.wst||'',sellMaking:x.sellMakingAmt||x.mc||'',sellStone:x.sellStoneAmt||x.stoneAmt||'',rate:metal==='Silver'?db.rates.silver:db.rates.gold24,purity:metal==='Gold'&&/^[0-9.]+K$/i.test(x.skin)?Math.round(parseFloat(x.skin)/24*10000)/100:100};
     table.querySelector('tfoot').insertAdjacentHTML('beforebegin',rpItemMarkup(item,table.querySelectorAll('.rp-item').length,'purchase'));
   }
   if(!f.elements.reference.value)f.elements.reference.value=[...new Set(rows.map(x=>x.orderNo))].join(', ');
@@ -1883,13 +1908,23 @@ window.rpSaveDocument=async function(event){
       const grs=n(pIt.grossWeight), less=n(pIt.lessWeight), stn=n(pIt.stoneWeight), diaLess=n(pIt.diamondLessWeight);
       const totLess=Number((less+stn+diaLess).toFixed(3));
       const net=n(pIt.netWeight)||Math.max(0,Number((grs-totLess).toFixed(3)));
-      const stnChg=Number((n(pIt.stoneAmount)+n(pIt.diamondAmount)).toFixed(2));
-      const othChg=Number(n(pIt.otherAmount).toFixed(2));
+      const stnCost=Number((n(pIt.stoneAmount)+n(pIt.diamondAmount)).toFixed(2));
+      const othCost=Number(n(pIt.otherAmount).toFixed(2));
+      const mcCost=Number(n(pIt.makingTotal).toFixed(2));
+      const vaCost=Number(n(pIt.wastage).toFixed(2));
       if(grs>0){ oIt.receivedWeight=grs; oIt.grossWt=grs; }
       if(n(pIt.pieces)>0) oIt.qty=n(pIt.pieces);
       oIt.lessWt=totLess; oIt.stoneWt=Number((stn+diaLess).toFixed(3)); oIt.netWt=net;
-      if(stnChg>0) oIt.stoneAmt=stnChg;
-      if(othChg>0) oIt.otherAmt=othChg;
+      // Option 5: Save Manager's explicit Customer Selling Prices separately (NEVER overwrite customer price with supplier cost!)
+      if(n(pIt.sellWastage)>0) oIt.sellWastagePct=Number(n(pIt.sellWastage).toFixed(2));
+      if(n(pIt.sellMaking)>0) oIt.sellMakingAmt=Number(n(pIt.sellMaking).toFixed(2));
+      if(n(pIt.sellStone)>0) oIt.sellStoneAmt=Number(n(pIt.sellStone).toFixed(2));
+      // Option 7: Store Supplier Purchase Cost silently for Estimation Below-Cost Loss Guardrail (never printed on customer bill)
+      oIt.purchaseCostWastagePct=vaCost;
+      oIt.purchaseCostMakingAmt=mcCost;
+      oIt.purchaseCostStoneAmt=stnCost;
+      oIt.purchaseCostOtherAmt=othCost;
+      oIt.purchaseCostTotal=Number(n(pIt.subtotal).toFixed(2));
       if(pIt.huid) oIt.huid=pIt.huid;
       if(d.supplierId) oIt.supplierId=d.supplierId;
       oIt.purchased=true; oIt.purchaseDocNo=d.documentNo||''; oIt.purchaseId=d.id;
