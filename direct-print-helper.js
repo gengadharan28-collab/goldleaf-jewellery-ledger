@@ -750,7 +750,7 @@
       mirrorPrint: !!src.mirrorPrint,
       qrEcc: ['L', 'M', 'H'].includes(String(src.qrEcc || '').toUpperCase()) ? String(src.qrEcc).toUpperCase() : 'M',
       qrThickness: Math.max(-2, Math.min(2, Math.round(Number(src.qrThickness ?? 0) || 0))),
-      qrStyle: ['square', 'rounded', 'dots', 'classy'].includes(src.qrStyle) ? src.qrStyle : 'square',
+      qrStyle: ['square', 'rounded', 'dots', 'classy', 'diamond', 'star', 'bars-v', 'bars-h', 'framed', 'micro-dots'].includes(src.qrStyle) ? src.qrStyle : 'square',
       barcodeType: ['code128', 'code39'].includes(src.barcodeType) ? src.barcodeType : 'code128',
       mediaType: ['gap', 'continuous', 'blackmark'].includes(src.mediaType) ? src.mediaType : 'gap',
       gapMm: Math.max(0, Math.min(10, Number(src.gapMm ?? 2) || 0)),
@@ -2224,13 +2224,14 @@
     if (sym === 'code39') return drawCode39OnCanvas(ctx, rawText, x, y, maxW, barH, align);
     return drawCode128OnCanvas(ctx, rawText, x, y, maxW, barH, align);
   }
+  const GL_QR_STYLES = ['square', 'rounded', 'dots', 'classy', 'diamond', 'star', 'bars-v', 'bars-h', 'framed', 'micro-dots'];
   function drawQrDirectOnCanvas(ctx, text, x, y, sizePx, eccLevel = 'M', qrThickness = 0, qrStyle = 'square') {
     if (!text || typeof window.QRCode !== 'function') return null;
     try {
       const cl = window.QRCode.CorrectLevel;
       const lvl = eccLevel === 'L' ? cl.L : (eccLevel === 'H' ? cl.H : cl.M);
       const thick = Math.max(-2, Math.min(2, Math.round(Number(qrThickness) || 0)));
-      const style = ['square', 'rounded', 'dots', 'classy'].includes(qrStyle) ? qrStyle : 'square';
+      const style = GL_QR_STYLES.includes(qrStyle) ? qrStyle : 'square';
       const dummy = document.createElement('div');
       const qr = new window.QRCode(dummy, {
         text: String(text).trim(),
@@ -2243,8 +2244,9 @@
       const model = qr && qr._oQRCode;
       if (model) {
         const count = model.getModuleCount();
-        // FULL-BOX CRISP QR with independent Light (-2/-1) <-> Standard (0) <-> Bold/Thick (+1/+2) weight & 4 Styles (Square / Curved / Dots / Soft Eye)!
-        const innerMax = Math.max(count, Math.floor(sizePx) - 2);
+        // FULL-BOX CRISP QR with independent Light (-2/-1) <-> Standard (0) <-> Bold/Thick (+1/+2) weight & 10 Pro QR Design Styles!
+        const framePad = style === 'framed' ? Math.max(3, Math.round(sizePx * 0.055)) : 0;
+        const innerMax = Math.max(count, Math.floor(sizePx) - 2 - framePad * 2);
         const modPx = Math.floor(innerMax / count);
         ctx.save();
         ctx.beginPath();
@@ -2254,7 +2256,7 @@
         ctx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(sizePx), Math.ceil(sizePx));
         const inkColor = thick === -2 ? '#27272a' : (thick === -1 ? '#18181b' : '#000000');
         ctx.fillStyle = inkColor;
-        const useInt = modPx >= 1 && (count * modPx) >= sizePx * 0.84;
+        const useInt = modPx >= 1 && (count * modPx) >= innerMax * 0.84;
         const qrPx = useInt ? (count * modPx) : innerMax;
         const cellSz = useInt ? modPx : (innerMax / count);
         const drawnX = Math.floor(x + (sizePx - qrPx) / 2);
@@ -2293,19 +2295,72 @@
             nw = Math.max(1, cw + delta * 2);
             nh = Math.max(1, ch + delta * 2);
           }
-          if (style === 'square' || Math.min(nw, nh) < 1.15) {
+          if (style === 'square' || style === 'framed' || Math.min(nw, nh) < 1.15) {
             ctx.fillRect(nx, ny, nw, nh);
             return;
           }
           if (style === 'dots') {
-            const rad = Math.max(0.75, Math.min(nw, nh) * 0.41);
+            const rad = Math.max(0.75, Math.min(nw, nh) * 0.43);
             ctx.beginPath();
             ctx.arc(nx + nw / 2, ny + nh / 2, rad, 0, Math.PI * 2);
             ctx.fill();
             return;
           }
+          if (style === 'micro-dots') {
+            const rad = Math.max(0.65, Math.min(nw, nh) * 0.35);
+            ctx.beginPath();
+            ctx.arc(nx + nw / 2, ny + nh / 2, rad, 0, Math.PI * 2);
+            ctx.fill();
+            return;
+          }
+          if (style === 'diamond') {
+            const mx = nx + nw / 2, my = ny + nh / 2;
+            const rx = nw * 0.52, ry = nh * 0.52;
+            ctx.beginPath();
+            ctx.moveTo(mx, my - ry);
+            ctx.lineTo(mx + rx, my);
+            ctx.lineTo(mx, my + ry);
+            ctx.lineTo(mx - rx, my);
+            ctx.closePath();
+            ctx.fill();
+            return;
+          }
+          if (style === 'star') {
+            const mx = nx + nw / 2, my = ny + nh / 2;
+            const rOut = Math.min(nw, nh) * 0.52;
+            const rIn = rOut * 0.54;
+            ctx.beginPath();
+            for (let k = 0; k < 8; k++) {
+              const ang = (k * Math.PI) / 4;
+              const rr = (k % 2 === 0) ? rOut : rIn;
+              const px = mx + Math.cos(ang) * rr;
+              const py = my + Math.sin(ang) * rr;
+              if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+            return;
+          }
+          if (style === 'bars-v') {
+            const up = isDarkAt(r - 1, c), dn = isDarkAt(r + 1, c);
+            const insetX = nw * 0.08;
+            const rad = (nw - insetX * 2) * 0.48;
+            fillRoundRect(nx + insetX, ny, Math.max(1, nw - insetX * 2), nh, [
+              !up ? rad : 0, !up ? rad : 0, !dn ? rad : 0, !dn ? rad : 0
+            ]);
+            return;
+          }
+          if (style === 'bars-h') {
+            const lt = isDarkAt(r, c - 1), rt = isDarkAt(r, c + 1);
+            const insetY = nh * 0.08;
+            const rad = (nh - insetY * 2) * 0.48;
+            fillRoundRect(nx, ny + insetY, nw, Math.max(1, nh - insetY * 2), [
+              !lt ? rad : 0, !rt ? rad : 0, !rt ? rad : 0, !lt ? rad : 0
+            ]);
+            return;
+          }
           if (style === 'classy') {
-            // Soft Eye (Leaf / Diagonal Classy): sharp opposite corners + smooth top-left / bottom-right petals so it looks unmistakably distinct from Curved!
+            // Soft Eye (Leaf / Diagonal Classy): sharp opposite corners + smooth top-left / bottom-right petals
             const up = isDarkAt(r - 1, c), dn = isDarkAt(r + 1, c), lt = isDarkAt(r, c - 1), rt = isDarkAt(r, c + 1);
             const lr = Math.min(nw, nh) * 0.46;
             fillRoundRect(nx, ny, nw, nh, [
@@ -2326,7 +2381,7 @@
             (!dn && !lt) ? cr : 0
           ]);
         };
-        const curvedFinders = style !== 'square' && cellSz >= 1.15;
+        const curvedFinders = style !== 'square' && style !== 'framed' && cellSz >= 1.15;
         if (useInt) {
           for (let r = 0; r < count; r++) {
             for (let c = 0; c < count; c++) {
@@ -2352,7 +2407,7 @@
           }
         }
         if (curvedFinders) {
-          // Draw crisp styled 7x7 outer finder frames & 3x3 inner eyes matching each of Curved, Dots & Soft Eye!
+          // Draw crisp styled 7x7 outer finder frames & 3x3 inner eyes matching each QR design!
           const finders = [[0, 0], [0, count - 7], [count - 7, 0]];
           const ringW = 7 * cellSz;
           const midW = 5 * cellSz;
@@ -2368,8 +2423,9 @@
               fillRoundRect(fx + cellSz, fy + cellSz, midW, midW, [lMid, 0, lMid, 0]);
               ctx.fillStyle = inkColor;
               fillRoundRect(fx + 2 * cellSz, fy + 2 * cellSz, eyeW, eyeW, [lEye, 0, lEye, 0]);
-            } else if (style === 'dots') {
-              const rOut = cellSz * 2.65, rMid = cellSz * 1.85;
+            } else if (style === 'dots' || style === 'micro-dots' || style === 'star') {
+              const rOut = style === 'micro-dots' ? ringW / 2 : cellSz * 2.65;
+              const rMid = style === 'micro-dots' ? midW / 2 : cellSz * 1.85;
               ctx.fillStyle = inkColor;
               fillRoundRect(fx, fy, ringW, ringW, rOut);
               ctx.fillStyle = '#ffffff';
@@ -2378,6 +2434,17 @@
               ctx.beginPath();
               ctx.arc(fx + ringW / 2, fy + ringW / 2, eyeW / 2, 0, Math.PI * 2);
               ctx.fill();
+            } else if (style === 'diamond') {
+              const rOut = cellSz * 1.1, rMid = cellSz * 0.7;
+              ctx.fillStyle = inkColor;
+              fillRoundRect(fx, fy, ringW, ringW, rOut);
+              ctx.fillStyle = '#ffffff';
+              fillRoundRect(fx + cellSz, fy + cellSz, midW, midW, rMid);
+              ctx.fillStyle = inkColor;
+              const ecx = fx + ringW / 2, ecy = fy + ringW / 2, er = eyeW * 0.56;
+              ctx.beginPath();
+              ctx.moveTo(ecx, ecy - er); ctx.lineTo(ecx + er, ecy); ctx.lineTo(ecx, ecy + er); ctx.lineTo(ecx - er, ecy);
+              ctx.closePath(); ctx.fill();
             } else {
               const rOut = cellSz * 2.15, rMid = cellSz * 1.4, rEye = cellSz * 1.05;
               ctx.fillStyle = inkColor;
@@ -2388,6 +2455,25 @@
               fillRoundRect(fx + 2 * cellSz, fy + 2 * cellSz, eyeW, eyeW, rEye);
             }
           }
+        }
+        if (style === 'framed') {
+          // Clean jewellery border frame with bold corner brackets around the QR
+          const bw = Math.max(1.2, sizePx * 0.018);
+          const inset = Math.max(1, Math.floor(bw));
+          const fw = Math.ceil(sizePx) - inset * 2;
+          const fh = Math.ceil(sizePx) - inset * 2;
+          ctx.strokeStyle = inkColor;
+          ctx.lineWidth = bw;
+          ctx.strokeRect(Math.floor(x) + inset, Math.floor(y) + inset, fw, fh);
+          const arm = Math.max(5, Math.round(sizePx * 0.14));
+          ctx.lineWidth = Math.max(2, bw * 1.8);
+          const x0 = Math.floor(x) + inset, y0 = Math.floor(y) + inset, x1 = x0 + fw, y1 = y0 + fh;
+          ctx.beginPath();
+          ctx.moveTo(x0, y0 + arm); ctx.lineTo(x0, y0); ctx.lineTo(x0 + arm, y0);
+          ctx.moveTo(x1 - arm, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + arm);
+          ctx.moveTo(x0, y1 - arm); ctx.lineTo(x0, y1); ctx.lineTo(x0 + arm, y1);
+          ctx.moveTo(x1 - arm, y1); ctx.lineTo(x1, y1); ctx.lineTo(x1, y1 - arm);
+          ctx.stroke();
         }
         ctx.restore();
         return { x: drawnX, y: drawnY, w: drawnW, h: drawnW };
@@ -2403,6 +2489,7 @@
     } catch (_) {}
     return null;
   }
+  window.glDrawStyledQrOnCanvas = drawQrDirectOnCanvas;
   function buildTagTextLines(t, cfg) {
     const f = cfg.fields || {};
     const pf = (cfg.respectProductPrintFlags !== false && typeof window.glGetProductPrintFlags === 'function')

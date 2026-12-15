@@ -1063,6 +1063,7 @@ window.glEnsurePrintFormatDesignerDraft = function (sampleTagArg = null, forceRe
       bannerY: 0,
       hideTextHeaderWithBanner: true,
       customQrDataUrl: '',
+      qrStyle: 'square',
       prePrintedHeader: false,
       prePrintedTopMm: 38,
       sectionOffsets: {},
@@ -1654,9 +1655,13 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
         '<button type="button" class="gl-td-pill ' + (Math.round(Number(d.qrThickness || 0)) === v ? 'is-on' : '') + '" onclick="glTagDesignerSetQrThickness(' + v + ',this)" title="QR Ink">' + lbl + '</button>'
       ).join('')
     + '</span>'
-    + '<span class="gl-td-pills" data-pill-group="qrStyle" style="gap:2px">'
-    + [['square', '▪'], ['rounded', '▢'], ['dots', '●'], ['classy', '❖']].map(([v, lbl]) =>
-        '<button type="button" class="gl-td-pill ' + ((d.qrStyle || 'square') === v ? 'is-on' : '') + '" onclick="glTagDesignerSetQrStyle(\'' + v + '\',this)" title="QR Style: ' + v + '">' + lbl + '</button>'
+    + '<span class="gl-td-pills" data-pill-group="qrStyle" style="gap:2px;flex-wrap:wrap">'
+    + [
+        ['square', '▪ Classic'], ['rounded', '▢ Curved'], ['dots', '● Dots'], ['classy', '❖ Leaf'],
+        ['diamond', '◆ Diamond'], ['star', '✦ Jewel'], ['bars-v', '║ V-Bars'], ['bars-h', '═ H-Bars'],
+        ['framed', '▣ Framed'], ['micro-dots', '◉ Pearl']
+      ].map(([v, lbl]) =>
+        '<button type="button" class="gl-td-pill ' + ((d.qrStyle || 'square') === v ? 'is-on' : '') + '" onclick="glTagDesignerSetQrStyle(\'' + v + '\',this)" title="QR Design: ' + lbl + '">' + lbl + '</button>'
       ).join('')
     + '</span>'
     + '</div>'
@@ -1855,10 +1860,19 @@ window.glBuildPrintFormatDesignerInnerParts = function () {
     + '<button type="button" class="gl-td-mini-brand" onclick="document.getElementById(\'glBdQrFile\')?.click()">📤 ' + (hasCustomQr ? 'Change QR' : 'Upload QR Img') + '</button>'
     + (hasCustomQr ? '<button type="button" class="gl-td-mini-danger" onclick="glBillDesignerClearImage(\'qr\')">✕</button>' : '')
     + '</div></div>'
-    + '<div class="gl-td-row" style="margin-bottom:0">'
+    + '<div class="gl-td-row" style="margin-bottom:4px">'
     + '<label class="gl-td-f"><span>UPI ID (Auto QR if no img)</span><input type="text" placeholder="shop@okaxis" value="' + esc(b.upiId || '') + '" oninput="glBillDesignerUpdate(\'upiId\',this.value)"></label>'
     + '<label class="gl-td-f"><span>Pre-Print Top Gap (mm)</span><div class="gl-td-nudge"><button type="button" onclick="glBillDesignerNudgeScale(\'prePrintedTopMm\',-2,10,75)">−</button><input id="glBdPreGapNum" type="number" min="10" max="75" step="2" value="' + esc(b.prePrintedTopMm ?? 38) + '" oninput="glBillDesignerUpdate(\'prePrintedTopMm\',this.value)"><button type="button" onclick="glBillDesignerNudgeScale(\'prePrintedTopMm\',2,10,75)">+</button></div></label>'
-    + '</div></div>'
+    + '</div>'
+    + '<div style="margin-top:2px">'
+    + '<div style="font-size:9.6px;font-weight:800;color:#0f4c32;margin-bottom:3px">🎨 QR Code Design Style (10 Types · Live Preview &amp; Print)</div>'
+    + '<div class="gl-td-pills" data-bd-group="qrStyle" style="gap:3px;flex-wrap:wrap">'
+    + [
+        ['square', '▪ Classic'], ['rounded', '▢ Curved'], ['dots', '● Dots'], ['classy', '❖ Leaf'],
+        ['diamond', '◆ Diamond'], ['star', '✦ Jewel'], ['bars-v', '║ V-Bars'], ['bars-h', '═ H-Bars'],
+        ['framed', '▣ Framed'], ['micro-dots', '◉ Pearl']
+      ].map(([v, lbl]) => '<button type="button" class="gl-td-pill ' + ((b.qrStyle || 'square') === v ? 'is-on' : '') + '" onclick="glBillDesignerPillPick(\'qrStyle\',\'' + v + '\',this)">' + lbl + '</button>').join('')
+    + '</div></div></div>'
     + '<div style="padding:5px 6px;border-radius:7px;border:1.5px solid #0f4c32;background:linear-gradient(135deg,#f1fbf6,#ffffff)">'
     + '<div class="gl-td-inline-bar" style="margin-bottom:4px">'
     + '<b style="font-size:10.3px;color:#0f4c32">📸 Option C · Match Existing Bill Photo</b>'
@@ -2409,7 +2423,7 @@ window.glTagDesignerSetQrThickness = function (val, btnEl) {
 };
 window.glTagDesignerSetQrStyle = function (val, btnEl) {
   const d = window._glTagDesignerDraft || {};
-  d.qrStyle = ['square', 'rounded', 'dots', 'classy'].includes(val) ? val : 'square';
+  d.qrStyle = ['square', 'rounded', 'dots', 'classy', 'diamond', 'star', 'bars-v', 'bars-h', 'framed', 'micro-dots'].includes(val) ? val : 'square';
   window._glTagDesignerDraft = d;
   document.querySelectorAll('[data-pill-group="qrStyle"] .gl-td-pill').forEach(b => {
     const oc = b.getAttribute('onclick') || '';
@@ -4868,9 +4882,20 @@ window.glBillDesignerBuildOptionASampleModel = function (b) {
     ]
   };
 };
-function glMakeUpiQrDataUrl(upiUri, px = 96) {
+function glMakeUpiQrDataUrl(upiUri, px = 96, qrStyle = 'square') {
   try {
     if (!upiUri || typeof document === 'undefined' || typeof window.QRCode !== 'function') return '';
+    if (typeof window.glDrawStyledQrOnCanvas === 'function') {
+      const hiPx = Math.max(160, Math.round(Number(px || 96) * 2));
+      const cnv = document.createElement('canvas');
+      cnv.width = hiPx;
+      cnv.height = hiPx;
+      const ctx = cnv.getContext('2d');
+      if (ctx) {
+        const res = window.glDrawStyledQrOnCanvas(ctx, String(upiUri), 0, 0, hiPx, 'M', 0, qrStyle || 'square');
+        if (res) return cnv.toDataURL('image/png');
+      }
+    }
     const box = document.createElement('div');
     box.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:' + px + 'px;height:' + px + 'px';
     document.body.appendChild(box);
@@ -5086,7 +5111,7 @@ window.glBuildSouthIndiaBillHtml = function (model, c, template, previewCtx = nu
 
   const upiVal = String(c.upiId || b.upiId || '').trim();
   const upiUri = upiVal ? ('upi://pay?pa=' + upiVal + '&pn=' + encodeURIComponent(shopName) + '&cu=INR') : '';
-  const qrImgUrl = b.customQrDataUrl || (upiUri ? glMakeUpiQrDataUrl(upiUri, isA5 ? 72 : 96) : '');
+  const qrImgUrl = b.customQrDataUrl || (upiUri ? glMakeUpiQrDataUrl(upiUri, isA5 ? 72 : 96, b.qrStyle || 'square') : '');
   const footerZone = (showTerms || showBankQR || showSig)
     ? '<div' + secAttr('footer', 'Footer & Signatures') + ' style="' + secRing('footer') + 'border-top:1.5px solid #cbd5e1;padding-top:' + (isA5 ? '5px' : '8px') + ';margin-top:auto;font-size:' + footPt.toFixed(1) + 'pt;color:#334155">'
       + '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap">'
@@ -5955,6 +5980,7 @@ window.glBillDesignerSaveCloud = function () {
       bannerY: Number(b.bannerY) || 0,
       hideTextHeaderWithBanner: b.hideTextHeaderWithBanner !== false,
       customQrDataUrl: String(b.customQrDataUrl || ''),
+      qrStyle: ['square', 'rounded', 'dots', 'classy', 'diamond', 'star', 'bars-v', 'bars-h', 'framed', 'micro-dots'].includes(b.qrStyle) ? b.qrStyle : 'square',
       prePrintedHeader: !!b.prePrintedHeader,
       prePrintedTopMm: Math.max(10, Math.min(75, Number(b.prePrintedTopMm ?? 38) || 38)),
       showRateStrip: b.showRateStrip !== false,
@@ -6787,7 +6813,7 @@ function pdfHeader(model,c,isThermal=false){
 function pdfBankAndQRMarkup(c){
   const customQr = c?.billDesign?.customQrDataUrl;
   if(!c.showBankQR || (!c.accountNo && !c.upiId && !customQr)) return '';
-  const qrUrl = customQr || (c.upiId ? glMakeUpiQrDataUrl('upi://pay?pa=' + c.upiId + '&pn=' + encodeURIComponent(c.shopName) + '&cu=INR', 96) : '');
+  const qrUrl = customQr || (c.upiId ? glMakeUpiQrDataUrl('upi://pay?pa=' + c.upiId + '&pn=' + encodeURIComponent(c.shopName) + '&cu=INR', 96, c?.billDesign?.qrStyle || 'square') : '');
   return '<div class="pdf-bank-section">'
     +'<div class="pdf-bank-details">'
     +'<b>Bank Details for NEFT / RTGS / UPI:</b>'
