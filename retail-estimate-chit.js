@@ -2009,11 +2009,17 @@ function rcQuoteForm(){
   const activeRateLock = q?.orderRateLock || window.__rcDraftOrderRateLock || null;
   const initOrderIdVal = q?.sourceOrderId || activeRateLock?.orderId || '';
   const initOrderNoVal = q?.sourceOrderNo || activeRateLock?.orderNo || '';
-  const ordersSelectOpts = '<option value="">🔎 Select Order ID…</option>' + openOrders.slice(0, 120).map(o => {
+  const ordersDropItems = openOrders.slice(0, 120).map(o => {
     const oc = (db.customers || []).find(c => c.id === o.customerId);
     const isPur = typeof window.rcoIsOrderPurchased === 'function' ? window.rcoIsOrderPurchased(o) : (o.items || []).some(it => it && it.purchased);
-    const lbl = (o.orderNo || '') + (isPur ? ' ✅' : ' ⏳') + (oc?.name ? ' ' + oc.name : '');
-    return '<option value="' + esc(o.orderNo || '') + '"' + (initOrderNoVal && String(initOrderNoVal) === String(o.orderNo || '') ? ' selected' : '') + '>' + esc(lbl) + '</option>';
+    const searchHay = [o.orderNo, oc?.name, oc?.phone, oc?.mobile].filter(Boolean).join(' ').toLowerCase();
+    const isSel = initOrderNoVal && String(initOrderNoVal) === String(o.orderNo || '');
+    return '<button type="button" class="rc-ord-drop-item" data-ord-hay="' + esc(searchHay) + '" onclick="document.getElementById(\'rcEstOrderDropDrawer\')?.classList.add(\'hidden\');rcLoadOrderIntoEstimate(\'' + esc(o.orderNo || '') + '\')" style="display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;padding:6px 8px;border:0;border-bottom:1px solid #e2e8f0;background:' + (isSel ? '#dcfce7' : '#fff') + ';text-align:left;cursor:pointer;font-size:11.5px;color:#0f172a">'
+      + '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b style="color:#0f4c32">' + esc(o.orderNo || '') + '</b>' + (oc?.name ? ' · ' + esc(oc.name) : '') + '</span>'
+      + '<span style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;font-size:10px;font-weight:800">'
+        + (n(o.paidAmount) > 0 ? '<span style="color:#475569">Adv ' + rateMoney(o.paidAmount) + '</span>' : '')
+        + (isPur ? '<span style="padding:1px 5px;border-radius:999px;background:#dcfce7;color:#166534">✅ Pur</span>' : '<span style="padding:1px 5px;border-radius:999px;background:#fef3c7;color:#92400e">⏳ Pend</span>')
+      + '</span></button>';
   }).join('');
 
   return '<form id="rcEstimateForm" class="rc-form rc-est-v2c" oninput="rcRecalc()" onchange="rcRecalc()" onsubmit="rcSaveEstimate(event)">'
@@ -2037,15 +2043,18 @@ function rcQuoteForm(){
     +'</div>'
     +'<div class="rc-v2c-cust-acts gl-icon-act-bar">'
     +'<button type="button" class="gl-icon-act primary" data-gl-ico="plus" onclick="rbOpenCustomerAdd()" title="Add New Customer" aria-label="Add New Customer">＋</button>'
+    +'<button type="button" id="rcEstOrderIconBtn" class="gl-icon-act'+(initOrderNoVal?' primary':'')+'" onclick="rcToggleEstOrderDrop()" title="'+(initOrderNoVal?('Order Linked: '+esc(initOrderNoVal)+' — Click to change'):'Load Order ID')+'" aria-label="Load Order ID" style="'+(initOrderNoVal?'background:#0f4c32;color:#fff;border-color:#d4af37':'border-color:#059669;color:#0f4c32')+'">📋</button>'
     +((typeof window.glCanAccessWhatsApp === 'function' && window.glCanAccessWhatsApp()) ? '<button type="button" id="rcEstCustWaBtn" class="gl-icon-act wa" data-gl-ico="wa" data-gl-wa-feature="1" onclick="rcQuoteCustomerWaClick()" title="WhatsApp Customer / Verify 4-Digit Mobile" aria-label="WhatsApp Customer">💬</button>' : '')
     +'<button type="button" class="gl-icon-act" data-gl-ico="note" onclick="document.getElementById(\'rcV2cMetaDrawer\')?.classList.toggle(\'hidden\')" title="Quotation No, Date, Valid Until &amp; 24K Rate" aria-label="More Details">📝</button>'
     +'</div>'
     +'</div>'
-    +'<div class="rc-ord-load-bar" style="display:flex;flex-wrap:nowrap;gap:4px;align-items:center;margin-top:4px;padding:3px 5px;border-radius:7px;background:#ecfdf5;border:1px solid #86efac;max-width:100%;overflow:hidden">'
-    +'<select id="rcEstOrderSelect" onchange="if(this.value){var i=document.getElementById(\'rcEstOrderIdInput\');if(i)i.value=this.value;rcLoadOrderIntoEstimate(this.value)}" style="flex:1 1 0;min-width:0;width:100%;min-height:28px;height:28px;padding:1px 5px;border-radius:6px;border:1px solid #059669;font-size:11.5px;font-weight:700;background:#fff;color:#0f4c32">'+ordersSelectOpts+'</select>'
-    +'<input id="rcEstOrderIdInput" type="search" value="'+esc(initOrderNoVal)+'" placeholder="ID#" style="flex:0 0 74px;width:74px;min-width:60px;min-height:28px;height:28px;padding:2px 5px;border-radius:6px;border:1px solid #059669;font-size:11.5px;font-weight:700;background:#fff" onkeydown="if(event.key===\'Enter\'){event.preventDefault();rcLoadOrderIntoEstimate(this.value)}">'
-    +'<button type="button" onclick="rcLoadOrderIntoEstimate(document.getElementById(\'rcEstOrderIdInput\')?.value||document.getElementById(\'rcEstOrderSelect\')?.value)" style="min-height:28px;height:28px;padding:0 8px;border-radius:6px;background:#0f4c32;color:#fff;border:1px solid #0f4c32;font-size:11px;font-weight:800;white-space:nowrap;flex-shrink:0;cursor:pointer">⚡ Load</button>'
-    +(initOrderNoVal ? '<button type="button" onclick="rcClearOrderRateLock()" title="Clear Order" style="min-height:28px;height:28px;width:26px;padding:0;border-radius:6px;border:1px solid #dc2626;color:#b91c1c;background:#fff;font-size:11px;font-weight:800;flex-shrink:0;cursor:pointer">✕</button>' : '')
+    +'<div id="rcEstOrderDropDrawer" class="hidden" style="margin-top:5px;border-radius:9px;border:1.5px solid #059669;background:#f0fdf4;overflow:hidden;box-shadow:0 6px 18px rgba(15,76,50,.12)">'
+    +'<div style="display:flex;flex-wrap:nowrap;gap:4px;align-items:center;padding:5px 6px;border-bottom:1px solid #bbf7d0">'
+    +'<input id="rcEstOrderIdInput" type="search" value="'+esc(initOrderNoVal)+'" placeholder="Search Order ID or Customer…" oninput="rcFilterEstOrderDrop(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();document.getElementById(\'rcEstOrderDropDrawer\')?.classList.add(\'hidden\');rcLoadOrderIntoEstimate(this.value)}" style="flex:1 1 0;min-width:0;min-height:28px;height:28px;padding:2px 7px;border-radius:6px;border:1px solid #059669;font-size:11.5px;font-weight:700;background:#fff">'
+    +'<button type="button" onclick="document.getElementById(\'rcEstOrderDropDrawer\')?.classList.add(\'hidden\');rcLoadOrderIntoEstimate(document.getElementById(\'rcEstOrderIdInput\')?.value)" style="min-height:28px;height:28px;padding:0 8px;border-radius:6px;background:#0f4c32;color:#fff;border:1px solid #0f4c32;font-size:11px;font-weight:800;white-space:nowrap;flex-shrink:0;cursor:pointer">⚡ Load</button>'
+    +(initOrderNoVal ? '<button type="button" onclick="rcClearOrderRateLock()" title="Detach Order" style="min-height:28px;height:28px;padding:0 7px;border-radius:6px;border:1px solid #dc2626;color:#b91c1c;background:#fff;font-size:11px;font-weight:800;flex-shrink:0;cursor:pointer">✕</button>' : '')
+    +'</div>'
+    +'<div id="rcEstOrderDropList" style="max-height:190px;overflow-y:auto;background:#fff">'+(ordersDropItems || '<div style="padding:10px;font-size:11.5px;color:#64748b;text-align:center">No open orders found.</div>')+'</div>'
     +'</div>'
     +(typeof window.rcRenderOrderRateLockPanel === 'function' ? window.rcRenderOrderRateLockPanel(activeRateLock) : '')
     +'<div id="rcV2cMetaDrawer" class="rc-quote-meta-grid rc-v2c-meta-drawer hidden">'
@@ -7299,6 +7308,22 @@ window.settingsView = function(){
     }
   };
 
+  window.rcToggleEstOrderDrop = function () {
+    const d = document.getElementById('rcEstOrderDropDrawer');
+    if (!d) return;
+    d.classList.toggle('hidden');
+    if (!d.classList.contains('hidden')) {
+      const inp = document.getElementById('rcEstOrderIdInput');
+      if (inp) setTimeout(() => inp.focus(), 30);
+    }
+  };
+  window.rcFilterEstOrderDrop = function (q) {
+    const low = String(q || '').trim().toLowerCase();
+    document.querySelectorAll('#rcEstOrderDropList .rc-ord-drop-item').forEach(btn => {
+      const hay = String(btn.dataset.ordHay || '');
+      btn.style.display = (!low || hay.includes(low)) ? 'flex' : 'none';
+    });
+  };
   window.rcClearOrderRateLock = function () {
     window.__rcDraftOrderRateLock = null;
     const form = document.getElementById('rcEstimateForm');
