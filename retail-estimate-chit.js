@@ -2288,7 +2288,8 @@ function rcQuoteForm(){
     +'<div id="rcSalesReturnWrap" class="'+(quoteTotalReturnAmt>0?'':'hidden')+'"><span id="rcSalesReturnLabel" class="rc-tk">'+(quoteQReturnAmt>0?(quoteSalesReturnAmt>0?'Return Credit':'Quotation Return'):'Sales Return')+'</span><b id="rcSalesReturnVal" class="rc-tv-teal">'+(quoteTotalReturnAmt>0?'− '+rateMoney(quoteTotalReturnAmt):'₹ 0.00')+'</b></div>'
     +'<div id="rcChitCreditWrap" class="'+(initBill.chitAmount>0||initBill.chitUsedWeight>0||n(initBill.chitTotalBenefit)!==0?'':'hidden')+'"><span class="rc-tk">Chit Less</span><b id="rcChitCredit" class="rc-tv-em">'+(initBill.chitAmount>0?'− '+rateMoney(initBill.chitAmount):'₹ 0.00')+'</b><small id="rcChitSavingsSub" class="rc-tk-sub" style="color:'+(n(initBill.chitTotalBenefit)<0?'#b45309':'#166534')+'">'+rcChitSavingsShortText(initBill)+'</small></div>'
     +'<div><span class="rc-tk">Net Payable</span><b id="rcFinal" class="rc-tv-em">'+rateMoney(quoteFinalVal)+'</b></div>'
-    +'<div><span class="rc-tk">Collected</span><b id="rcCollected" class="rc-tv-em">'+rateMoney(q?.collectedAmount||0)+'</b></div>'
+    +'<div><span class="rc-tk">Collected Now</span><b id="rcCollected" class="rc-tv-em">'+rateMoney(q?.collectedAmount||0)+'</b></div>'
+    +'<div id="rcCombinedColWrap" class="'+(quoteTotalReturnAmt>0?'':'hidden')+'"><span class="rc-tk">Total (Ret + Col)</span><b id="rcCombinedColVal" class="rc-tv-em">'+rateMoney(rbRound(quoteTotalReturnAmt + n(q?.collectedAmount||0)))+'</b></div>'
     +'<div id="rcBalanceTileWrap"><span id="rcBalanceLabel" class="rc-tk">'+( (quoteFinalVal - (q?.collectedAmount||0)) < 0 ? 'Excess / Credit' : 'Balance Due' )+'</span><b id="rcBalanceDue" class="'+( (quoteFinalVal - (q?.collectedAmount||0)) < 0 ? 'rc-tv-excess' : ((quoteFinalVal - (q?.collectedAmount||0)) === 0 && quoteFinalVal > 0 ? 'rc-tv-settled' : 'rc-tv-due') )+'">'+rateMoney(Math.abs(quoteFinalVal - (q?.collectedAmount||0)))+'</b></div>'
     +'</div>'
 
@@ -2778,16 +2779,20 @@ function rcQuoteModel(q){
     ...(bill.chitAmount > 0 ? [['Chit deduction' + (bill.chitNumber ? ' (' + bill.chitNumber + ')' : ''), '− ' + rateMoney(bill.chitAmount)]] : []),
     ...(bill.roundOff ? [['Round off', rateMoney(bill.roundOff)]] : []),
     ['NET ESTIMATE PAYABLE', rateMoney(bill.amount), true],
+    ...((qRetAmount > 0 || srAmount > 0) ? [
+      ['Return credit applied' + ((qRetLabel || srLabel) ? ' (' + [qRetLabel, srLabel].filter(Boolean).join(', ') + ')' : ''), rateMoney(rbRound(qRetAmount + srAmount))]
+    ] : []),
     ...(bill.collectedAmount > 0 ? [
       ...(hasSplitCol ?
         colRows.filter(x=>n(x.amount)>0).map(x => [
-          'Collected · ' + x.method + (x.reference ? ' (' + x.reference + ')' : ''),
+          'Collected now · ' + x.method + (x.reference ? ' (' + x.reference + ')' : ''),
           '− ' + rateMoney(x.amount)
         ]) : [
-          ['Collected · ' + (q.collectedMethod||'Cash') + (q.collectedReference ? ' (' + q.collectedReference + ')' : ''), '− ' + rateMoney(bill.collectedAmount)]
+          ['Collected now · ' + (q.collectedMethod||'Cash') + (q.collectedReference ? ' (' + q.collectedReference + ')' : ''), '− ' + rateMoney(bill.collectedAmount)]
         ]
       ),
-      ...(hasSplitCol ? [['Total collected', '− ' + rateMoney(bill.collectedAmount)]] : []),
+      ...(hasSplitCol ? [['Collected now total', '− ' + rateMoney(bill.collectedAmount)]] : []),
+      ...((qRetAmount > 0 || srAmount > 0) ? [['TOTAL COLLECTED (Return + Now)', rateMoney(rbRound(qRetAmount + srAmount + bill.collectedAmount))]] : []),
       ...(isExcessReturned
         ? [
             ['Excess returned · ' + excessMode + (q.excessReturnReference ? ' (' + q.excessReturnReference + ')' : ''), rateMoney(Math.abs(bill.balance))],
@@ -2796,7 +2801,11 @@ function rcQuoteModel(q){
         : [
             [bill.balance < 0 ? 'Customer credit' : bill.balance === 0 ? '✓ Balance settled' : 'Balance to pay', rateMoney(Math.abs(bill.balance)), true]
           ])
-    ] : [])
+    ] : ((qRetAmount > 0 || srAmount > 0) ? [
+      ['Collected now', rateMoney(0)],
+      ['TOTAL COLLECTED (Return + Now)', rateMoney(rbRound(qRetAmount + srAmount))],
+      [bill.balance < 0 ? 'Customer credit' : bill.balance === 0 ? '✓ Balance settled' : 'Balance to pay', rateMoney(Math.abs(bill.balance)), true]
+    ] : []))
   ];
 
   const exchangeRowsPdf = ogItems.length > 0
@@ -2928,9 +2937,10 @@ window.rcEstimateDetailHtml = function(q) {
     + (ogRows.length ? `<div class="rc-qdrill-og"><b>Old Exchange Details:</b> ${ogRows.map(ox => `<span>${esc(ox.product)} (${fmt(ox.netWeight)} g @ ${n(ox.testingPurity)}%) = <b>− ${rateMoney(ox.amount)}</b></span>`).join(' · ')}</div>` : '')
     + `<div class="rc-qdrill-summary-grid">`
     + `<div class="rc-qdrill-card"><h5>Price &amp; Deductions Total</h5>${summaryRows.map(([k, v, cls]) => `<div class="rc-qdrill-kv ${cls}"><span>${k}</span><b>${v}</b></div>`).join('')}</div>`
-    + `<div class="rc-qdrill-card"><h5>Collections, Balance Due &amp; Excess</h5>`
-    + (colList.length ? colList.map(c => `<div class="rc-qdrill-kv"><span>Collected · ${esc(c.method || 'Cash')}${c.reference ? ' (' + esc(c.reference) + ')' : ''}</span><b class="rc-qdrill-cval">${rateMoney(c.amount)}</b></div>`).join('') : '<div class="rc-qdrill-kv"><span class="muted">No advance/payment collected</span><b>₹ 0.00</b></div>')
-    + `<div class="rc-qdrill-stat-row is-collected"><span>Total Collected</span><b>${rateMoney(colAmt)}</b></div>`
+    + `<div class="rc-qdrill-card"><h5>Collections, Return Credit &amp; Balance</h5>`
+    + ((n(meta.qRetAmount) + n(meta.srAmount)) > 0 ? `<div class="rc-qdrill-kv is-credit"><span>Return Credit Applied${(meta.qRetLabel || meta.srLabel) ? ' (' + esc([meta.qRetLabel, meta.srLabel].filter(Boolean).join(', ')) + ')' : ''}</span><b>${rateMoney(rbRound(n(meta.qRetAmount) + n(meta.srAmount)))}</b></div>` : '')
+    + (colList.length ? colList.map(c => `<div class="rc-qdrill-kv"><span>Collected Now · ${esc(c.method || 'Cash')}${c.reference ? ' (' + esc(c.reference) + ')' : ''}</span><b class="rc-qdrill-cval">${rateMoney(c.amount)}</b></div>`).join('') : '<div class="rc-qdrill-kv"><span class="muted">Collected Now</span><b>₹ 0.00</b></div>')
+    + `<div class="rc-qdrill-stat-row is-collected"><span>${(n(meta.qRetAmount) + n(meta.srAmount)) > 0 ? 'Total Collected (Return + Now)' : 'Total Collected'}</span><b>${rateMoney(rbRound(n(meta.qRetAmount) + n(meta.srAmount) + colAmt))}</b></div>`
     + statusBanner
     + `</div></div></div>`;
 };
@@ -5052,6 +5062,10 @@ function rcRecalc(){
   if(elGold) elGold.textContent = bill.exchangeAmount > 0 ? '− ' + rateMoney(bill.exchangeAmount) : rateMoney(0);
   const elSrWrap = document.getElementById('rcSalesReturnWrap');
   if(elSrWrap) elSrWrap.classList.toggle('hidden', !(bill.salesReturnAmount > 0));
+  const elCombWrap = document.getElementById('rcCombinedColWrap');
+  const elCombVal = document.getElementById('rcCombinedColVal');
+  if(elCombWrap) elCombWrap.classList.toggle('hidden', !(bill.salesReturnAmount > 0));
+  if(elCombVal) elCombVal.textContent = rateMoney(rbRound(n(bill.salesReturnAmount) + n(collected)));
   const elSrLbl = document.getElementById('rcSalesReturnLabel');
   if(elSrLbl) elSrLbl.textContent = qRetTotal > 0 ? (srData.total > 0 ? 'Return Credit' : 'Quotation Return') : 'Sales Return';
   const elSrVal = document.getElementById('rcSalesReturnVal');
