@@ -7449,10 +7449,13 @@ window.settingsView = function(){
       const purVaCost = pItem ? Number(Number(pItem.wastage || 0).toFixed(2)) : Number(x.purchaseCostWastagePct || 0);
       // Option 5: Prioritize Manager's Customer Selling Price from Purchase -> else Order agreed customer price (NEVER blindly copy supplier cost!)
       const sellVa = (pItem && Number(pItem.sellWastage) > 0) ? Number(pItem.sellWastage) : (Number(x.sellWastagePct) > 0 ? Number(x.sellWastagePct) : Number(x.wst || 0));
+      const sellVaMode = (pItem && pItem.sellVaMode) || x.sellVaMode || 'percent';
       const sellMc = (pItem && Number(pItem.sellMaking) > 0) ? Number(pItem.sellMaking) : (Number(x.sellMakingAmt) > 0 ? Number(x.sellMakingAmt) : Number(x.mc || 0));
+      const sellMcMode = (pItem && pItem.sellMcMode) || x.sellMcMode || 'fixed';
       const diaSellAuto = (pItem && Number(pItem.diamondCarats) > 0 && Number(pItem.sellDiaRate) > 0) ? Number((Number(pItem.diamondCarats) * Number(pItem.sellDiaRate)).toFixed(2)) : 0;
       const sellStone = (pItem && Number(pItem.sellStone) > 0) ? Number(pItem.sellStone) : (diaSellAuto > 0 ? diaSellAuto : (Number(x.sellStoneAmt) > 0 ? Number(x.sellStoneAmt) : Number(x.stoneAmt || 0)));
-      const finalCertChg = Number(x.otherAmt || 0);
+      const sellOther = (pItem && Number(pItem.sellOther) > 0) ? Number(pItem.sellOther) : (Number(x.sellOtherAmt) > 0 ? Number(x.sellOtherAmt) : Number(x.otherAmt || 0));
+      const sellRateOverride = (pItem && Number(pItem.sellRate) > 0) ? Number(pItem.sellRate) : (Number(x.sellRate) > 0 ? Number(x.sellRate) : 0);
       const isSilver = String(x.ornament || '').toLowerCase() === 'silver';
       const pur = typeof rcoSkinToPurity === 'function' ? rcoSkinToPurity(x.skin, x.ornament) : (isSilver ? 92.5 : 91.6);
       return {
@@ -7467,13 +7470,13 @@ window.settingsView = function(){
         stoneWeight: stn,
         netWeight: net,
         purity: pur,
-        rate: isSilver ? (Number(x.rate) || Number(db?.rates?.silver) || 0) : orderGoldRate,
+        rate: sellRateOverride > 0 ? sellRateOverride : (isSilver ? (Number(x.rate) || Number(db?.rates?.silver) || 0) : orderGoldRate),
         wastage: sellVa,
-        wastageMode: 'percent',
+        wastageMode: sellVaMode,
         makingRate: sellMc,
-        makingMode: 'fixed',
+        makingMode: sellMcMode,
         stoneAmount: sellStone,
-        certificateCharge: finalCertChg,
+        certificateCharge: sellOther,
         purchaseCostVa: purVaCost,
         purchaseCostMc: purMcCost,
         purchaseCostStone: purStoneCost

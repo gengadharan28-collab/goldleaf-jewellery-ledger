@@ -399,11 +399,6 @@ const RP_PURCHASE_COL_SPECS=[
   {key:'itemDiscount',label:'Item Disc ₹',def:false},
   {key:'gstRate',label:'Item GST %',def:false},
   {key:'lot',label:'Lot Purchase',def:false},
-  {key:'sellWastage',label:'Sell VA % (Cust)',def:false},
-  {key:'sellMaking',label:'Sell Making ₹ (Cust)',def:false},
-  {key:'sellStoneWt',label:'Sell Stn Wt (g)',def:false},
-  {key:'sellStone',label:'Sell Stone ₹ (Cust)',def:false},
-  {key:'sellDiaRate',label:'Sell Dia Rate/Ct ₹',def:false},
   {key:'remarks',label:'Item Remarks',def:false}
 ];
 function rpGetVisibleCols(){
@@ -506,11 +501,6 @@ function rpBuildPurchaseColList(){
     ...(v.itemDiscount?[{id:'itemDiscount',head:'Disc ₹'}]:[]),
     ...(v.gstRate?[{id:'gstRate',head:'GST %'}]:[]),
     ...(v.lot?[{id:'lot',head:'Lot'}]:[]),
-    ...(v.sellWastage?[{id:'sellWastage',head:'Sell VA %'}]:[]),
-    ...(v.sellMaking?[{id:'sellMaking',head:'Sell MC ₹'}]:[]),
-    ...(v.sellStoneWt?[{id:'sellStoneWt',head:'Sell Stn g'}]:[]),
-    ...(v.sellStone?[{id:'sellStone',head:'Sell Stn ₹'}]:[]),
-    ...(v.sellDiaRate?[{id:'sellDiaRate',head:'Sell Dia/Ct'}]:[]),
     ...(v.remarks?[{id:'remarks',head:'Remarks'}]:[]),
     {id:'subtotal',head:'Amount ₹',totalId:'rpItemsValue',totalInit:'₹ 0.00'}
   ];
@@ -595,17 +585,12 @@ function rpItemMarkup(item={},index=0,kind='purchase'){
       itemDiscount:()=>rpInput('itemDiscount',x.itemDiscount||'','number','min="0" step=".01" placeholder="0.00"'),
       gstRate:()=>rpInput('gstRate',x.gstRate||'','number','min="0" max="100" step=".01" placeholder="3"'),
       lot:()=>'<label style="display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer"><input data-rp-item="lot" type="checkbox" '+(x.lot===true||x.lot==='true'?'checked':'')+' style="width:15px;height:15px;min-height:15px;margin:0"></label>',
-      sellWastage:()=>rpInput('sellWastage',x.sellWastage||'','number','min="0" step=".01" placeholder="Cust VA %" title="Customer Selling Wastage % for Estimation" style="background:#f0fdf4;border-color:#86efac"'),
-      sellMaking:()=>rpInput('sellMaking',x.sellMaking||'','number','min="0" step=".01" placeholder="Cust MC ₹" title="Customer Selling Making ₹ for Estimation" style="background:#f0fdf4;border-color:#86efac"'),
-      sellStoneWt:()=>rpInput('sellStoneWt',x.sellStoneWt||'','number','min="0" step=".001" placeholder="Cust Stn g" title="Customer Selling Stone Less Weight (g) — adjusts Customer Net Gold Wt automatically in Estimation" style="background:#f0fdf4;border-color:#86efac"'),
-      sellStone:()=>rpInput('sellStone',x.sellStone||'','number','min="0" step=".01" placeholder="Cust Stn ₹" title="Customer Selling Stone / Diamond Charge ₹ for Estimation" style="background:#f0fdf4;border-color:#86efac"'),
-      sellDiaRate:()=>rpInput('sellDiaRate',x.sellDiaRate||'','number','min="0" step=".01" placeholder="Dia ₹/ct" title="Customer Selling Diamond Rate per Carat (auto-computes Sell Stone ₹ from Dia Ct)" oninput="rpAutoDiaCalc(this)" style="background:#f0fdf4;border-color:#86efac"'),
       remarks:()=>rpInput('remarks',x.remarks||'','text','placeholder="Notes"'),
       subtotal:()=>'<output data-rp-out="subtotal">'+rateMoney(x.subtotal)+'</output>'
     };
     cells=cols.map(c=>cellMap[c.id]?cellMap[c.id]():'');
   }
-  // Preserve values of any hidden optional columns via hidden inputs (no bulky More Details row!)
+  // Preserve hidden Purchase optional columns + all Manager Sell Value fields cleanly via hidden inputs
   const vCols=kind==='purchase'?rpGetVisibleCols():{};
   const hiddenInputs=kind==='purchase'
     ? [
@@ -631,12 +616,16 @@ function rpItemMarkup(item={},index=0,kind='purchase'){
         !vCols.itemDiscount && n(x.itemDiscount) ? ['itemDiscount', x.itemDiscount] : null,
         !vCols.gstRate && x.gstRate!==undefined && x.gstRate!=='' ? ['gstRate', x.gstRate] : null,
         !vCols.lot && (x.lot===true||x.lot==='true') ? ['lot', 'true'] : null,
-        !vCols.sellWastage && n(x.sellWastage) ? ['sellWastage', x.sellWastage] : null,
-        !vCols.sellMaking && n(x.sellMaking) ? ['sellMaking', x.sellMaking] : null,
-        !vCols.sellStoneWt && n(x.sellStoneWt) ? ['sellStoneWt', x.sellStoneWt] : null,
-        !vCols.sellStone && n(x.sellStone) ? ['sellStone', x.sellStone] : null,
-        !vCols.sellDiaRate && n(x.sellDiaRate) ? ['sellDiaRate', x.sellDiaRate] : null,
-        !vCols.remarks && x.remarks ? ['remarks', x.remarks] : null
+        !vCols.remarks && x.remarks ? ['remarks', x.remarks] : null,
+        n(x.sellWastage) ? ['sellWastage', x.sellWastage] : null,
+        x.sellVaMode ? ['sellVaMode', x.sellVaMode] : null,
+        n(x.sellMaking) ? ['sellMaking', x.sellMaking] : null,
+        x.sellMcMode ? ['sellMcMode', x.sellMcMode] : null,
+        (x.sellStoneWt!==''&&x.sellStoneWt!==undefined&&x.sellStoneWt!==null) ? ['sellStoneWt', x.sellStoneWt] : null,
+        n(x.sellStone) ? ['sellStone', x.sellStone] : null,
+        n(x.sellDiaRate) ? ['sellDiaRate', x.sellDiaRate] : null,
+        n(x.sellOther) ? ['sellOther', x.sellOther] : null,
+        n(x.sellRate) ? ['sellRate', x.sellRate] : null
       ].filter(Boolean).map(([k,val])=>'<input type="hidden" data-rp-item="'+k+'" value="'+esc(val)+'">').join('')
     : '';
   const details='';
@@ -698,12 +687,41 @@ window.rpRemoveItem=function(button){
   row.remove();rbMarkDirty(f);rpRecalc(f);
 };
 
+window.rpApplySellValueBulkMarkup=function(){
+  const form=document.getElementById('rpDocumentForm');
+  if(!form)return;
+  const vaAdd=n(document.getElementById('rpSvBulkVaAdd')?.value);
+  const stnPct=n(document.getElementById('rpSvBulkStnPct')?.value);
+  const items=rpReadItems(form);
+  items.forEach((it,idx)=>{
+    if(vaAdd>0){
+      const nextVa=Number((n(it.wastage)+vaAdd).toFixed(2));
+      window.rpSyncSellValueField(idx,'sellWastage',String(nextVa));
+    }
+    const purStnCost=rbRound(n(it.stoneAmount)+n(it.diamondAmount));
+    if(stnPct>0&&purStnCost>0){
+      const nextStn=rbRound(purStnCost*(1+stnPct/100)).toFixed(2);
+      window.rpSyncSellValueField(idx,'sellStone',nextStn);
+    }
+  });
+  window.rpRenderSellValueCard();
+  if(typeof say==='function')say('Applied selling margin to all items.');
+};
+window.rpClearAllSellValues=function(){
+  const form=document.getElementById('rpDocumentForm');
+  if(!form)return;
+  const fields=['sellStoneWt','sellWastage','sellVaMode','sellMaking','sellMcMode','sellStone','sellDiaRate','sellOther','sellRate'];
+  form.querySelectorAll('#rpItemsTable tbody.rp-item').forEach((tb,idx)=>{
+    fields.forEach(f=>{const el=tb.querySelector('[data-rp-item="'+f+'"]');if(el)el.value='';});
+  });
+  window.rpRenderSellValueCard();
+  rbMarkDirty(form);
+};
 window.rpToggleSellValueCard=function(btn){
   const wrap=btn?.closest('.rp-sell-val-wrap');
   const card=wrap?.querySelector('#rpSellValueDropdown');
   if(!card)return;
   const opening=card.hidden;
-  // Close Display Columns menu if open
   const colMenu=document.querySelector('.rp-col-picker-menu');
   if(colMenu)colMenu.hidden=true;
   if(opening) window.rpRenderSellValueCard();
@@ -715,6 +733,7 @@ window.rpRenderSellValueCard=function(){
   if(!form||!body)return;
   const items=rpReadItems(form);
   if(!items.length){body.innerHTML='<p class="muted" style="margin:4px 0;font-size:11.5px">Add an item first.</p>';return;}
+  let setCount=0;
   body.innerHTML=items.map((it,idx)=>{
     const grs=n(it.grossWeight);
     const purStn=rbGrams(n(it.lessWeight)+n(it.stoneWeight)+n(it.diamondLessWeight));
@@ -722,19 +741,50 @@ window.rpRenderSellValueCard=function(){
     const custStnWt=hasCustomStnWt?n(it.sellStoneWt):purStn;
     const custNet=rbGrams(Math.max(0,grs-custStnWt));
     const diaCt=n(it.diamondCarats);
-    return '<div class="rp-sv-row" style="padding:6px 7px;border:1px solid #cde8d6;border-radius:8px;background:#f8fdf9;margin-bottom:6px">'
+    const purVa=n(it.wastage), purMc=n(it.makingTotal), purStnCost=rbRound(n(it.stoneAmount)+n(it.diamondAmount));
+    const hasAny=!!(hasCustomStnWt||n(it.sellWastage)||n(it.sellMaking)||n(it.sellStone)||n(it.sellDiaRate)||n(it.sellOther)||n(it.sellRate));
+    if(hasAny)setCount++;
+    const belowCost=(n(it.sellWastage)>0&&purVa>0&&(it.sellVaMode||'percent')==='percent'&&n(it.sellWastage)<purVa)
+      ||(n(it.sellStone)>0&&purStnCost>0&&n(it.sellStone)<purStnCost)
+      ||(n(it.sellMaking)>0&&purMc>0&&(it.sellMcMode||'fixed')==='fixed'&&n(it.sellMaking)<purMc);
+    const marginBadge=belowCost
+      ? '<span id="rpSvMargin_'+idx+'" style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px;background:#fee2e2;color:#b91c1c">⚠️ Below Cost</span>'
+      : (hasAny ? '<span id="rpSvMargin_'+idx+'" style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px;background:#dcfce7;color:#15803d">✓ Safe Margin</span>'
+                : '<span id="rpSvMargin_'+idx+'" style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;background:#f1f5f9;color:#475569">Order / Default</span>');
+    const inpCss='height:26px;min-height:26px;padding:2px 5px;font-size:11.5px;border-radius:5px;border:1px solid #86efac;background:#fff;width:100%;min-width:0';
+    const selCss='height:26px;min-height:26px;padding:1px 3px;font-size:10.5px;border-radius:5px;border:1px solid #86efac;background:#f0fdf4;width:44px;flex-shrink:0';
+    return '<div class="rp-sv-row" style="padding:7px 8px;border:1px solid '+(belowCost?'#fca5a5':'#cde8d6')+';border-radius:9px;background:'+(belowCost?'#fff5f5':'#f8fdf9')+';margin-bottom:6px">'
       +'<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;flex-wrap:wrap">'
-      +'<b style="font-size:11.5px;color:#0f4c32">#'+(idx+1)+' '+esc(it.product||'Item '+(idx+1))+'</b>'
-      +'<span style="font-size:10.5px;color:#475569">Gross <b>'+fmt(grs)+'g</b> · Pur Less <b>'+fmt(purStn)+'g</b>'+(diaCt>0?' · Dia <b>'+fmt(diaCt)+'ct</b>':'')+' → <b id="rpSvCustNet_'+idx+'" style="color:#15803d">Cust Net '+fmt(custNet)+'g</b></span>'
+      +'<span style="display:inline-flex;align-items:center;gap:5px"><b style="font-size:11.5px;color:#0f4c32">#'+(idx+1)+' '+esc(it.product||'Item '+(idx+1))+'</b>'+marginBadge+'</span>'
+      +'<span style="font-size:10px;color:#475569">Grs <b>'+fmt(grs)+'g</b> · Pur Less <b>'+fmt(purStn)+'g</b>'+(diaCt>0?' · Dia <b>'+fmt(diaCt)+'ct</b>':'')+' · Pur VA <b>'+purVa+'%</b>'+(purStnCost>0?' · Pur Stn <b>₹'+Math.round(purStnCost)+'</b>':'')+' → <b id="rpSvCustNet_'+idx+'" style="color:#15803d">Cust Net '+fmt(custNet)+'g</b></span>'
       +'</div>'
-      +'<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px">'
-      +'<label style="display:grid;gap:2px;font-size:10px;font-weight:700;color:#0f4c32"><span>Sell Stn Wt (g)</span><input type="number" min="0" step=".001" placeholder="'+fmt(purStn)+'" value="'+esc(it.sellStoneWt??'')+'" oninput="rpSyncSellValueField('+idx+',\'sellStoneWt\',this.value)" style="height:26px;min-height:26px;padding:2px 5px;font-size:11.5px;border-radius:5px;border:1px solid #86efac;background:#fff"></label>'
-      +'<label style="display:grid;gap:2px;font-size:10px;font-weight:700;color:#0f4c32"><span>Sell VA %</span><input type="number" min="0" step=".01" placeholder="VA %" value="'+esc(it.sellWastage??'')+'" oninput="rpSyncSellValueField('+idx+',\'sellWastage\',this.value)" style="height:26px;min-height:26px;padding:2px 5px;font-size:11.5px;border-radius:5px;border:1px solid #86efac;background:#fff"></label>'
-      +'<label style="display:grid;gap:2px;font-size:10px;font-weight:700;color:#0f4c32"><span>Sell MC ₹</span><input type="number" min="0" step=".01" placeholder="MC ₹" value="'+esc(it.sellMaking??'')+'" oninput="rpSyncSellValueField('+idx+',\'sellMaking\',this.value)" style="height:26px;min-height:26px;padding:2px 5px;font-size:11.5px;border-radius:5px;border:1px solid #86efac;background:#fff"></label>'
-      +'<label style="display:grid;gap:2px;font-size:10px;font-weight:700;color:#0f4c32"><span>Sell Stn ₹</span><input id="rpSvSellStn_'+idx+'" type="number" min="0" step=".01" placeholder="Stn ₹" value="'+esc(it.sellStone??'')+'" oninput="rpSyncSellValueField('+idx+',\'sellStone\',this.value)" style="height:26px;min-height:26px;padding:2px 5px;font-size:11.5px;border-radius:5px;border:1px solid #86efac;background:#fff"></label>'
-      +'<label style="display:grid;gap:2px;font-size:10px;font-weight:700;color:#0f4c32"><span>Sell Dia ₹/ct</span><input type="number" min="0" step=".01" placeholder="₹/ct" value="'+esc(it.sellDiaRate??'')+'" oninput="rpSyncSellValueField('+idx+',\'sellDiaRate\',this.value)" style="height:26px;min-height:26px;padding:2px 5px;font-size:11.5px;border-radius:5px;border:1px solid #86efac;background:#fff"></label>'
+      +'<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px">'
+      +'<label style="display:grid;gap:2px;font-size:10px;font-weight:700;color:#0f4c32"><span>Sell Stn Wt (g)</span><input type="number" min="0" step=".001" placeholder="'+fmt(purStn)+'" value="'+esc(it.sellStoneWt??'')+'" oninput="rpSyncSellValueField('+idx+',\'sellStoneWt\',this.value)" style="'+inpCss+'"></label>'
+      +'<label style="display:grid;gap:2px;font-size:10px;font-weight:700;color:#0f4c32"><span>Sell Wastage</span><div style="display:flex;gap:3px"><select onchange="rpSyncSellValueField('+idx+',\'sellVaMode\',this.value)" style="'+selCss+'"><option value="percent" '+((it.sellVaMode||'percent')==='percent'?'selected':'')+'>%</option><option value="grams" '+(it.sellVaMode==='grams'?'selected':'')+'>g</option></select><input type="number" min="0" step=".01" placeholder="VA" value="'+esc(it.sellWastage??'')+'" oninput="rpSyncSellValueField('+idx+',\'sellWastage\',this.value)" style="'+inpCss+'"></div></label>'
+      +'<label style="display:grid;gap:2px;font-size:10px;font-weight:700;color:#0f4c32"><span>Sell Making ₹</span><div style="display:flex;gap:3px"><select onchange="rpSyncSellValueField('+idx+',\'sellMcMode\',this.value)" style="'+selCss+'"><option value="fixed" '+((it.sellMcMode||'fixed')==='fixed'?'selected':'')+'>Fix</option><option value="gram" '+(it.sellMcMode==='gram'?'selected':'')+'>/g</option><option value="piece" '+(it.sellMcMode==='piece'?'selected':'')+'>/pc</option></select><input type="number" min="0" step=".01" placeholder="MC ₹" value="'+esc(it.sellMaking??'')+'" oninput="rpSyncSellValueField('+idx+',\'sellMaking\',this.value)" style="'+inpCss+'"></div></label>'
+      +'<label style="display:grid;gap:2px;font-size:10px;font-weight:700;color:#0f4c32"><span>Sell Stn / Dia ₹</span><input id="rpSvSellStn_'+idx+'" type="number" min="0" step=".01" placeholder="Stn ₹" value="'+esc(it.sellStone??'')+'" oninput="rpSyncSellValueField('+idx+',\'sellStone\',this.value)" style="'+inpCss+'"></label>'
+      +'<label style="display:grid;gap:2px;font-size:10px;font-weight:700;color:#0f4c32"><span>Sell Dia ₹/ct</span><input type="number" min="0" step=".01" placeholder="₹/ct" value="'+esc(it.sellDiaRate??'')+'" oninput="rpSyncSellValueField('+idx+',\'sellDiaRate\',this.value)" style="'+inpCss+'"></label>'
+      +'<label style="display:grid;gap:2px;font-size:10px;font-weight:700;color:#0f4c32"><span>Sell Other / Cert ₹</span><input type="number" min="0" step=".01" placeholder="Other ₹" value="'+esc(it.sellOther??'')+'" oninput="rpSyncSellValueField('+idx+',\'sellOther\',this.value)" style="'+inpCss+'"></label>'
+      +'<label style="display:grid;gap:2px;font-size:10px;font-weight:700;color:#0f4c32"><span>Sell Rate ₹/g (Opt)</span><input type="number" min="0" step=".01" placeholder="Auto Rate" value="'+esc(it.sellRate??'')+'" oninput="rpSyncSellValueField('+idx+',\'sellRate\',this.value)" style="'+inpCss+'"></label>'
+      +'<div style="display:flex;align-items:end"><button type="button" onclick="rpCopyPurToSellRow('+idx+')" style="width:100%;height:26px;min-height:26px;padding:0 5px;font-size:10px;font-weight:750;border-radius:5px;border:1px solid #d4af37;background:#fef9e7;color:#0f4c32;cursor:pointer" title="Copy Purchase Weight & Cost as starting point">📋 Copy Pur</button></div>'
       +'</div></div>';
   }).join('');
+  const btnLbl=document.getElementById('rpSellValBtnLbl');
+  if(btnLbl)btnLbl.textContent=setCount?('🏷️ Sell Value ('+setCount+') ▾'):'🏷️ Sell Value ▾';
+};
+window.rpCopyPurToSellRow=function(idx){
+  const form=document.getElementById('rpDocumentForm');
+  const items=form?rpReadItems(form):[];
+  const it=items[idx];
+  if(!it)return;
+  const purStn=rbGrams(n(it.lessWeight)+n(it.stoneWeight)+n(it.diamondLessWeight));
+  const purStnCost=rbRound(n(it.stoneAmount)+n(it.diamondAmount));
+  if(purStn>0)window.rpSyncSellValueField(idx,'sellStoneWt',fmt(purStn));
+  if(n(it.wastage)>0)window.rpSyncSellValueField(idx,'sellWastage',String(n(it.wastage)));
+  if(n(it.makingTotal)>0)window.rpSyncSellValueField(idx,'sellMaking',String(rbRound(n(it.makingTotal))));
+  if(purStnCost>0)window.rpSyncSellValueField(idx,'sellStone',String(purStnCost));
+  if(n(it.otherAmount)>0)window.rpSyncSellValueField(idx,'sellOther',String(rbRound(n(it.otherAmount))));
+  window.rpRenderSellValueCard();
 };
 window.rpSyncSellValueField=function(rowIdx,field,val){
   const form=document.getElementById('rpDocumentForm');
@@ -749,7 +799,6 @@ window.rpSyncSellValueField=function(rowIdx,field,val){
     if(firstTd)firstTd.appendChild(el);
   }
   el.value=val;
-  // Auto-compute Sell Stn ₹ when Sell Dia ₹/ct is entered and Dia Ct > 0
   if(field==='sellDiaRate'){
     const ct=n(tbody.querySelector('[data-rp-item="diamondCarats"]')?.value);
     if(ct>0&&n(val)>0){
@@ -759,7 +808,6 @@ window.rpSyncSellValueField=function(rowIdx,field,val){
       window.rpSyncSellValueField(rowIdx,'sellStone',autoAmt);
     }
   }
-  // Update live Customer Net Wt preview in the Sell Value card
   if(field==='sellStoneWt'){
     const grs=n(tbody.querySelector('[data-rp-item="grossWeight"]')?.value);
     const purStn=rbGrams(n(tbody.querySelector('[data-rp-item="lessWeight"]')?.value)+n(tbody.querySelector('[data-rp-item="stoneWeight"]')?.value)+n(tbody.querySelector('[data-rp-item="diamondLessWeight"]')?.value));
@@ -776,13 +824,19 @@ function rpItemsView(doc,kind){
   const vCols=kind==='purchase'?rpGetVisibleCols():{};
   const sellValHtml=kind==='purchase'
     ? '<div class="rp-sell-val-wrap" style="position:relative;display:inline-block">'
-      + '<button type="button" onclick="rpToggleSellValueCard(this)" style="background:linear-gradient(135deg,#ecfdf5,#dcfce7);border:1.5px solid #16a34a;color:#14532d;font-weight:800;font-size:12px">🏷️ Sell Value ▾</button>'
-      + '<div id="rpSellValueDropdown" hidden style="position:absolute;right:0;top:calc(100% + 4px);z-index:85;width:min(620px,92vw);background:var(--white,#fff);border:1.5px solid #16a34a;border-radius:11px;box-shadow:0 16px 40px rgba(0,0,0,.24);padding:10px">'
-      + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px;padding-bottom:5px;border-bottom:1px solid #dcfce7">'
-      + '<div><b style="font-size:12.5px;color:#14532d">🏷️ Customer Selling Values (Manager Control → Estimation)</b><div style="font-size:10.5px;color:#475569">Enter Customer Sell Stn Wt, VA %, MC ₹, Stone ₹ or Dia ₹/ct here — auto-loads in Estimation without showing Supplier Cost!</div></div>'
-      + '<button type="button" onclick="document.getElementById(\'rpSellValueDropdown\').hidden=true" style="padding:3px 9px;font-size:11px;min-height:26px;background:#0f4c32;color:#fff;border:0;border-radius:6px;flex-shrink:0">✓ Done</button>'
+      + '<button type="button" id="rpSellValBtnLbl" onclick="rpToggleSellValueCard(this)" style="background:linear-gradient(135deg,#ecfdf5,#dcfce7);border:1.5px solid #16a34a;color:#14532d;font-weight:800;font-size:12px">🏷️ Sell Value ▾</button>'
+      + '<div id="rpSellValueDropdown" hidden style="position:absolute;right:0;top:calc(100% + 4px);z-index:85;width:min(680px,94vw);background:var(--white,#fff);border:1.5px solid #16a34a;border-radius:11px;box-shadow:0 16px 40px rgba(0,0,0,.24);padding:10px">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid #dcfce7;flex-wrap:wrap">'
+      + '<div><b style="font-size:12.5px;color:#14532d">🏷️ Sell Value — Manager Customer Pricing (→ Estimation)</b><div style="font-size:10px;color:#475569">Set Customer Stn Wt, VA, Making, Stone/Dia ₹, Other ₹ or Rate here. Supplier Cost stays hidden from customer!</div></div>'
+      + '<div style="display:flex;gap:5px;align-items:center"><button type="button" onclick="rpClearAllSellValues()" style="padding:3px 8px;font-size:10.5px;min-height:25px;border-radius:6px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;font-weight:700">↺ Clear</button><button type="button" onclick="document.getElementById(\'rpSellValueDropdown\').hidden=true" style="padding:3px 10px;font-size:11px;min-height:25px;background:#0f4c32;color:#fff;border:0;border-radius:6px;font-weight:750">✓ Done</button></div>'
       + '</div>'
-      + '<div id="rpSellValueBody" style="max-height:300px;overflow:auto"></div>'
+      + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:5px 7px;margin-bottom:7px;border-radius:7px;background:#fefce8;border:1px solid #fde047;font-size:10.5px">'
+      + '<b style="color:#854d0e">✨ Quick Margin All:</b>'
+      + '<label style="display:inline-flex;align-items:center;gap:3px"><span>+VA %</span><input id="rpSvBulkVaAdd" type="number" min="0" step=".5" placeholder="4" style="width:46px;height:23px;min-height:23px;padding:1px 4px;font-size:11px;border-radius:4px;border:1px solid #d4af37"></label>'
+      + '<label style="display:inline-flex;align-items:center;gap:3px"><span>+Stn %</span><input id="rpSvBulkStnPct" type="number" min="0" step="5" placeholder="25" style="width:48px;height:23px;min-height:23px;padding:1px 4px;font-size:11px;border-radius:4px;border:1px solid #d4af37"></label>'
+      + '<button type="button" onclick="rpApplySellValueBulkMarkup()" style="height:23px;min-height:23px;padding:0 8px;font-size:10.5px;font-weight:750;border-radius:5px;border:0;background:#0f4c32;color:#fff;cursor:pointer">Apply All</button>'
+      + '</div>'
+      + '<div id="rpSellValueBody" style="max-height:330px;overflow:auto"></div>'
       + '</div></div>'
     : '';
   const colPickerHtml=kind==='purchase'
@@ -1648,23 +1702,10 @@ function rpImportReceipts(f,rows){
   const table=f.querySelector('#rpItemsTable');
   const first=table.querySelector('.rp-item');
   if(table.querySelectorAll('.rp-item').length===1 && !first.querySelector('[data-rp-item="product"]').value && !Number(first.querySelector('[data-rp-item="grossWeight"]').value))first.remove();
-  // Auto-enable Customer Selling Price columns (Option 5) when importing Order items into Purchase
-  try {
-    const curCols = rpGetVisibleCols();
-    if (!curCols.sellWastage || !curCols.sellMaking || !curCols.sellStoneWt || !curCols.sellStone) {
-      curCols.sellWastage = true; curCols.sellMaking = true; curCols.sellStoneWt = true; curCols.sellStone = true;
-      localStorage.setItem(RP_DISPLAY_COLS_KEY, JSON.stringify(curCols));
-      const heads = rpItemHeaders('purchase');
-      const existing = rpReadItems(f).filter(r => r.product || n(r.grossWeight) > 0);
-      table.innerHTML = '<thead><tr>' + heads.map(h => '<th>' + h + '</th>').join('') + '</tr></thead>'
-        + existing.map((it, idx) => rpItemMarkup(it, idx, 'purchase')).join('')
-        + rpItemTotalsMarkup('purchase');
-    }
-  } catch (_) {}
   for(const x of rows){
     const remarks=[x.orderNo,x.supplierChallan].filter(Boolean).join(' / ');
     const metal=x.ornament==='Silver'?'Silver':'Gold';
-    const item={orderReceiptKey:x.key,product:x.product,pieces:x.qty,metal,grossWeight:x.receivedWeight??x.grossWt,lessWeight:x.lessWt,stoneWeight:x.stoneWt,huid:x.huid,remarks,sellWastage:x.sellWastagePct||x.wst||'',sellMaking:x.sellMakingAmt||x.mc||'',sellStoneWt:x.sellStoneWt??'',sellStone:x.sellStoneAmt||x.stoneAmt||'',sellDiaRate:x.sellDiaRate||'',rate:metal==='Silver'?db.rates.silver:db.rates.gold24,purity:metal==='Gold'&&/^[0-9.]+K$/i.test(x.skin)?Math.round(parseFloat(x.skin)/24*10000)/100:100};
+    const item={orderReceiptKey:x.key,product:x.product,pieces:x.qty,metal,grossWeight:x.receivedWeight??x.grossWt,lessWeight:x.lessWt,stoneWeight:x.stoneWt,huid:x.huid,remarks,sellWastage:x.sellWastagePct||x.wst||'',sellVaMode:x.sellVaMode||'percent',sellMaking:x.sellMakingAmt||x.mc||'',sellMcMode:x.sellMcMode||'fixed',sellStoneWt:x.sellStoneWt??'',sellStone:x.sellStoneAmt||x.stoneAmt||'',sellDiaRate:x.sellDiaRate||'',sellOther:x.sellOtherAmt||x.otherAmt||'',sellRate:x.sellRate||'',rate:metal==='Silver'?db.rates.silver:db.rates.gold24,purity:metal==='Gold'&&/^[0-9.]+K$/i.test(x.skin)?Math.round(parseFloat(x.skin)/24*10000)/100:100};
     table.querySelector('tfoot').insertAdjacentHTML('beforebegin',rpItemMarkup(item,table.querySelectorAll('.rp-item').length,'purchase'));
   }
   if(!f.elements.reference.value)f.elements.reference.value=[...new Set(rows.map(x=>x.orderNo))].join(', ');
@@ -2027,12 +2068,16 @@ window.rpSaveDocument=async function(event){
       oIt.lessWt=totLess; oIt.stoneWt=Number((stn+diaLess).toFixed(3)); oIt.netWt=net;
       // Option 5: Save Manager's explicit Customer Selling Prices & Selling Stone Wt separately (NEVER overwrite customer price with supplier cost!)
       if(n(pIt.sellWastage)>0) oIt.sellWastagePct=Number(n(pIt.sellWastage).toFixed(2));
+      if(pIt.sellVaMode) oIt.sellVaMode=pIt.sellVaMode;
       if(n(pIt.sellMaking)>0) oIt.sellMakingAmt=Number(n(pIt.sellMaking).toFixed(2));
+      if(pIt.sellMcMode) oIt.sellMcMode=pIt.sellMcMode;
       if(pIt.sellStoneWt!==''&&pIt.sellStoneWt!==undefined&&pIt.sellStoneWt!==null) oIt.sellStoneWt=Number(n(pIt.sellStoneWt).toFixed(3));
       const diaSellAmt=(n(pIt.diamondCarats)>0&&n(pIt.sellDiaRate)>0)?Number((n(pIt.diamondCarats)*n(pIt.sellDiaRate)).toFixed(2)):0;
       const finalSellStn=n(pIt.sellStone)>0?Number(n(pIt.sellStone).toFixed(2)):diaSellAmt;
       if(finalSellStn>0) oIt.sellStoneAmt=finalSellStn;
       if(n(pIt.sellDiaRate)>0) oIt.sellDiaRate=Number(n(pIt.sellDiaRate).toFixed(2));
+      if(n(pIt.sellOther)>0) oIt.sellOtherAmt=Number(n(pIt.sellOther).toFixed(2));
+      if(n(pIt.sellRate)>0) oIt.sellRate=Number(n(pIt.sellRate).toFixed(2));
       if(n(pIt.diamondCarats)>0) oIt.diamondCarats=Number(n(pIt.diamondCarats).toFixed(3));
       // Option 7: Store Supplier Purchase Cost silently for Estimation Below-Cost Loss Guardrail (never printed on customer bill)
       oIt.purchaseCostWastagePct=vaCost;
