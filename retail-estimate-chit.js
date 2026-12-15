@@ -2054,7 +2054,7 @@ function rcQuoteForm(){
     +'<button type="button" onclick="document.getElementById(\'rcEstOrderDropDrawer\')?.classList.add(\'hidden\');rcLoadOrderIntoEstimate(document.getElementById(\'rcEstOrderIdInput\')?.value)" style="min-height:28px;height:28px;padding:0 8px;border-radius:6px;background:#0f4c32;color:#fff;border:1px solid #0f4c32;font-size:11px;font-weight:800;white-space:nowrap;flex-shrink:0;cursor:pointer">⚡ Load</button>'
     +(initOrderNoVal ? '<button type="button" onclick="rcClearOrderRateLock()" title="Detach Order" style="min-height:28px;height:28px;padding:0 7px;border-radius:6px;border:1px solid #dc2626;color:#b91c1c;background:#fff;font-size:11px;font-weight:800;flex-shrink:0;cursor:pointer">✕</button>' : '')
     +'</div>'
-    +'<div id="rcEstOrderDropList" style="max-height:190px;overflow-y:auto;background:#fff">'+(ordersDropItems || '<div style="padding:10px;font-size:11.5px;color:#64748b;text-align:center">No open orders found.</div>')+'</div>'
+    +'<div id="rcEstOrderDropList" style="display:none;max-height:190px;overflow-y:auto;background:#fff">'+(ordersDropItems || '')+'</div>'
     +'</div>'
     +(typeof window.rcRenderOrderRateLockPanel === 'function' ? window.rcRenderOrderRateLockPanel(activeRateLock) : '')
     +'<div id="rcV2cMetaDrawer" class="rc-quote-meta-grid rc-v2c-meta-drawer hidden">'
@@ -7319,10 +7319,20 @@ window.settingsView = function(){
   };
   window.rcFilterEstOrderDrop = function (q) {
     const low = String(q || '').trim().toLowerCase();
-    document.querySelectorAll('#rcEstOrderDropList .rc-ord-drop-item').forEach(btn => {
+    const list = document.getElementById('rcEstOrderDropList');
+    if (!list) return;
+    if (!low) {
+      list.style.display = 'none';
+      return;
+    }
+    let shown = 0;
+    list.querySelectorAll('.rc-ord-drop-item').forEach(btn => {
       const hay = String(btn.dataset.ordHay || '');
-      btn.style.display = (!low || hay.includes(low)) ? 'flex' : 'none';
+      const hit = hay.includes(low);
+      btn.style.display = hit ? 'flex' : 'none';
+      if (hit) shown++;
     });
+    list.style.display = shown > 0 ? 'block' : 'none';
   };
   window.rcClearOrderRateLock = function () {
     window.__rcDraftOrderRateLock = null;
