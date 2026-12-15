@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.39.98';
-  const CURRENT_BUILD = 'goldleaf-shell-v2809';
+  const CURRENT_VERSION = '2.39.99';
+  const CURRENT_BUILD = 'goldleaf-shell-v2810';
   const CURRENT_DATE = '14 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v14.apk';
 
@@ -1713,15 +1713,15 @@
     if (typeof window.glUpdatePillVisibility === 'function') window.glUpdatePillVisibility(false);
     if (typeof window.glCloseUpdatePrompt === 'function') window.glCloseUpdatePrompt();
 
-    showApplyingOverlay('Updating to v' + targetVer + '…', 'Clearing old cached files and loading the latest version cleanly.');
+    showApplyingOverlay('Updating to v' + targetVer + '…', 'Applying delta update cleanly (only changed files download)…');
 
-    // Always purge stale shell caches & register/update/activate Service Worker ONLY on explicit Update Now
+    // Turbo Delta Update: clear ONLY old shell HTML caches (keep goldleaf-assets-v1 so unchanged ?v= JS/CSS load in 0ms!)
     try {
       await Promise.race([
         (async () => {
           if ('caches' in window) {
             const keys = await caches.keys().catch(() => []);
-            await Promise.all(keys.map(k => caches.delete(k).catch(() => {})));
+            await Promise.all(keys.filter(k => k !== 'goldleaf-assets-v1').map(k => caches.delete(k).catch(() => {})));
           }
           if ('serviceWorker' in navigator) {
             let reg = window.glSwRegistration || await navigator.serviceWorker.getRegistration('./').catch(() => null);
@@ -1729,13 +1729,11 @@
               reg = await navigator.serviceWorker.register('./service-worker.js', { scope: './', updateViaCache: 'none' }).catch(() => null);
             }
             const w = waitingWorker || reg?.waiting;
-            if (reg?.active) { try { reg.active.postMessage({ type: 'CLEAR_CACHES' }); } catch (_) {} }
             if (w) { try { w.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {} }
-            if (reg) await reg.update().catch(() => {});
-            if (reg?.waiting) { try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {} }
+            if (reg) reg.update().catch(() => {});
           }
         })(),
-        new Promise(r => setTimeout(r, 1800))
+        new Promise(r => setTimeout(r, 250))
       ]);
     } catch (_) {}
 

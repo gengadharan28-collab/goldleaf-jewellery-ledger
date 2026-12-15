@@ -1,4 +1,5 @@
-const CACHE = 'goldleaf-shell-v2809';
+const CACHE = 'goldleaf-shell-v2810';
+const ASSET_CACHE = 'goldleaf-assets-v1';
 const CORE_SHELL = [
   './',
   './index.html',
@@ -37,7 +38,7 @@ const CORE_SHELL = [
   './retail-jewel-loan.js?v=2.38.12&loanfix=5',
   './gl-datatable-drill.js?v=2.39.09',
   './gl-ui-theme-studio.js?v=2.38.97',
-  './gl-update-center.js?v=2809',
+  './gl-update-center.js?v=2810',
   './gl-voice-call.js?v=2.39.19&calltarget=1',
   './qr-scanner.js?v=2.38.60&turbo=3',
   './vue.global.prod.js?v=3.5.13',
@@ -46,24 +47,18 @@ const CORE_SHELL = [
   './ng-engine/main.js?v=2431'
 ];
 
+// Turbo Instant Install: never block SW activation on downloading 45 unchanged files (~4 MB)!
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     try {
       const cache = await caches.open(CACHE);
-      await Promise.allSettled(
-        CORE_SHELL.map(url =>
-          fetch(url, { cache: 'no-cache' }).then(res => {
-            if (!res.ok) return null;
-            if (url === './' || url === './index.html') {
-              return Promise.all([
-                cache.put('./', res.clone()),
-                cache.put('./index.html', res)
-              ]);
-            }
-            return cache.put(url, res);
-          })
-        )
-      );
+      const res = await fetch('./index.html', { cache: 'no-store' });
+      if (res && res.ok) {
+        await Promise.all([
+          cache.put('./', res.clone()),
+          cache.put('./index.html', res)
+        ]);
+      }
     } catch (_) {}
     await self.skipWaiting();
   })());
@@ -74,6 +69,7 @@ self.addEventListener('activate', event => {
     await self.registration.navigationPreload?.disable().catch(() => {});
     await self.clients.claim();
     const keys = await caches.keys();
+    // Delete only old HTML shell caches; keep ASSET_CACHE (goldleaf-assets-v1) so unchanged ?v= JS/CSS load in 0ms!
     const previous = keys.filter(key => (key.startsWith('goldleaf-shell-') || key.startsWith('ooldleaf-shell-')) && key !== CACHE);
     await Promise.all(previous.map(key => caches.delete(key)));
     const clients = await self.clients.matchAll({ type: 'window' });
@@ -126,10 +122,11 @@ self.addEventListener('fetch', event => {
 
   if (/\.(?:js|css)$/.test(reqUrl.pathname)) {
     event.respondWith((async () => {
-      const cache = await caches.open(CACHE);
+      const targetCacheName = reqUrl.searchParams.has('v') ? ASSET_CACHE : CACHE;
+      const cache = await caches.open(targetCacheName);
       const cached = await cache.match(event.request);
       if (cached) return cached;
-      const response = await fetch(event.request, { cache: 'no-cache' });
+      const response = await fetch(event.request, { cache: reqUrl.searchParams.has('v') ? 'default' : 'no-cache' });
       if (response && response.ok) {
         cache.put(event.request, response.clone()).catch(() => {});
       }
