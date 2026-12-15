@@ -7433,16 +7433,25 @@ window.settingsView = function(){
       if (pItem || x.purchased) purchaseSynced = true;
       const grs = pItem ? (Number(pItem.grossWeight) || Number(x.receivedWeight || x.grossWt)) : Number(x.receivedWeight || x.grossWt);
       const pLessTotal = pItem ? Number((Number(pItem.lessWeight || 0) + Number(pItem.stoneWeight || 0) + Number(pItem.diamondLessWeight || 0)).toFixed(3)) : Number(x.lessWt || x.stoneWt || 0);
-      const less = pLessTotal;
-      const stn = pLessTotal;
-      const net = pItem ? (Number(pItem.netWeight) || Math.max(0, Number((grs - pLessTotal).toFixed(3)))) : (Number(x.netWt) || Math.max(0, Number((grs - pLessTotal).toFixed(3))));
+      // Option 5: If Manager set an explicit Customer Selling Stone Weight (e.g. 2g instead of 3g purchase stone), use it and auto-adjust Customer Net Gold Wt!
+      const hasMgrSellStnWt = (pItem && pItem.sellStoneWt !== '' && pItem.sellStoneWt !== undefined && pItem.sellStoneWt !== null)
+        || (x.sellStoneWt !== '' && x.sellStoneWt !== undefined && x.sellStoneWt !== null);
+      const custLessTotal = hasMgrSellStnWt
+        ? Number(((pItem && pItem.sellStoneWt !== '' && pItem.sellStoneWt !== undefined && pItem.sellStoneWt !== null) ? Number(pItem.sellStoneWt) : Number(x.sellStoneWt)).toFixed(3))
+        : pLessTotal;
+      const less = custLessTotal;
+      const stn = custLessTotal;
+      const net = hasMgrSellStnWt
+        ? Math.max(0, Number((grs - custLessTotal).toFixed(3)))
+        : (pItem ? (Number(pItem.netWeight) || Math.max(0, Number((grs - pLessTotal).toFixed(3)))) : (Number(x.netWt) || Math.max(0, Number((grs - pLessTotal).toFixed(3)))));
       const purStoneCost = pItem ? Number((Number(pItem.stoneAmount || 0) + Number(pItem.diamondAmount || 0)).toFixed(2)) : Number(x.purchaseCostStoneAmt || 0);
       const purMcCost = pItem ? Number(Number(pItem.makingTotal || 0).toFixed(2)) : Number(x.purchaseCostMakingAmt || 0);
       const purVaCost = pItem ? Number(Number(pItem.wastage || 0).toFixed(2)) : Number(x.purchaseCostWastagePct || 0);
       // Option 5: Prioritize Manager's Customer Selling Price from Purchase -> else Order agreed customer price (NEVER blindly copy supplier cost!)
       const sellVa = (pItem && Number(pItem.sellWastage) > 0) ? Number(pItem.sellWastage) : (Number(x.sellWastagePct) > 0 ? Number(x.sellWastagePct) : Number(x.wst || 0));
       const sellMc = (pItem && Number(pItem.sellMaking) > 0) ? Number(pItem.sellMaking) : (Number(x.sellMakingAmt) > 0 ? Number(x.sellMakingAmt) : Number(x.mc || 0));
-      const sellStone = (pItem && Number(pItem.sellStone) > 0) ? Number(pItem.sellStone) : (Number(x.sellStoneAmt) > 0 ? Number(x.sellStoneAmt) : Number(x.stoneAmt || 0));
+      const diaSellAuto = (pItem && Number(pItem.diamondCarats) > 0 && Number(pItem.sellDiaRate) > 0) ? Number((Number(pItem.diamondCarats) * Number(pItem.sellDiaRate)).toFixed(2)) : 0;
+      const sellStone = (pItem && Number(pItem.sellStone) > 0) ? Number(pItem.sellStone) : (diaSellAuto > 0 ? diaSellAuto : (Number(x.sellStoneAmt) > 0 ? Number(x.sellStoneAmt) : Number(x.stoneAmt || 0)));
       const finalCertChg = Number(x.otherAmt || 0);
       const isSilver = String(x.ornament || '').toLowerCase() === 'silver';
       const pur = typeof rcoSkinToPurity === 'function' ? rcoSkinToPurity(x.skin, x.ornament) : (isSilver ? 92.5 : 91.6);

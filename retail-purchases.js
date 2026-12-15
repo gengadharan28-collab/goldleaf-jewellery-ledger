@@ -401,7 +401,9 @@ const RP_PURCHASE_COL_SPECS=[
   {key:'lot',label:'Lot Purchase',def:false},
   {key:'sellWastage',label:'Sell VA % (Cust)',def:false},
   {key:'sellMaking',label:'Sell Making ₹ (Cust)',def:false},
+  {key:'sellStoneWt',label:'Sell Stn Wt (g)',def:false},
   {key:'sellStone',label:'Sell Stone ₹ (Cust)',def:false},
+  {key:'sellDiaRate',label:'Sell Dia Rate/Ct ₹',def:false},
   {key:'remarks',label:'Item Remarks',def:false}
 ];
 function rpGetVisibleCols(){
@@ -435,6 +437,25 @@ window.rpToggleDisplayCol=function(key,checked){
   tbl.innerHTML='<thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead>'+currentItems.map((x,i)=>rpItemMarkup(x,i,'purchase')).join('')+rpItemTotalsMarkup('purchase');
   if(typeof window.glIconifyTableActions==='function')window.glIconifyTableActions();
   rpRecalc(form);
+};
+window.rpAutoDiaCalc=function(el){
+  const row=el?.closest?.('.rp-item');
+  if(!row)return;
+  const ct=n(row.querySelector('[data-rp-item="diamondCarats"]')?.value);
+  const diaRate=n(row.querySelector('[data-rp-item="diamondRate"]')?.value);
+  const sellDiaRate=n(row.querySelector('[data-rp-item="sellDiaRate"]')?.value);
+  const diaLessEl=row.querySelector('[data-rp-item="diamondLessWeight"]');
+  const diaAmtEl=row.querySelector('[data-rp-item="diamondAmount"]');
+  const sellStnEl=row.querySelector('[data-rp-item="sellStone"]');
+  if(el.dataset.rpItem==='diamondCarats'&&diaLessEl&&ct>0){
+    diaLessEl.value=rbGrams(ct*0.2).toFixed(3);
+  }
+  if((el.dataset.rpItem==='diamondCarats'||el.dataset.rpItem==='diamondRate')&&diaAmtEl&&ct>0&&diaRate>0){
+    diaAmtEl.value=rbRound(ct*diaRate).toFixed(2);
+  }
+  if((el.dataset.rpItem==='diamondCarats'||el.dataset.rpItem==='sellDiaRate')&&sellStnEl&&ct>0&&sellDiaRate>0){
+    sellStnEl.value=rbRound(ct*sellDiaRate).toFixed(2);
+  }
 };
 window.rpResetDisplayCols=function(){
   try{localStorage.removeItem(RP_DISPLAY_COLS_KEY);}catch(_){}
@@ -487,7 +508,9 @@ function rpBuildPurchaseColList(){
     ...(v.lot?[{id:'lot',head:'Lot'}]:[]),
     ...(v.sellWastage?[{id:'sellWastage',head:'Sell VA %'}]:[]),
     ...(v.sellMaking?[{id:'sellMaking',head:'Sell MC ₹'}]:[]),
+    ...(v.sellStoneWt?[{id:'sellStoneWt',head:'Sell Stn g'}]:[]),
     ...(v.sellStone?[{id:'sellStone',head:'Sell Stn ₹'}]:[]),
+    ...(v.sellDiaRate?[{id:'sellDiaRate',head:'Sell Dia/Ct'}]:[]),
     ...(v.remarks?[{id:'remarks',head:'Remarks'}]:[]),
     {id:'subtotal',head:'Amount ₹',totalId:'rpItemsValue',totalInit:'₹ 0.00'}
   ];
@@ -565,8 +588,8 @@ function rpItemMarkup(item={},index=0,kind='purchase'){
       stoneType:()=>'<select data-rp-item="stoneType" aria-label="Stone type">'+[['','None'],['Diamond','Diamond'],['Gem Stone','Gem Stone'],['Other','Other']].map(([val,l])=>'<option value="'+esc(val)+'" '+(String(val)===String(x.stoneType||'')?'selected':'')+'>'+esc(l)+'</option>').join('')+'</select>',
       stoneAmount:()=>input('stoneAmount','.01'),
       diamondPieces:()=>rpInput('diamondPieces',x.diamondPieces||'','number','min="0" step="1" placeholder="0"'),
-      diamondCarats:()=>rpInput('diamondCarats',x.diamondCarats||'','number','min="0" step=".001" placeholder="0.000"'),
-      diamondRate:()=>rpInput('diamondRate',x.diamondRate||'','number','min="0" step=".01" placeholder="0.00"'),
+      diamondCarats:()=>rpInput('diamondCarats',x.diamondCarats||'','number','min="0" step=".001" placeholder="0.000" oninput="rpAutoDiaCalc(this)"'),
+      diamondRate:()=>rpInput('diamondRate',x.diamondRate||'','number','min="0" step=".01" placeholder="0.00" oninput="rpAutoDiaCalc(this)"'),
       diamondAmount:()=>rpInput('diamondAmount',x.diamondAmount||'','number','min="0" step=".01" placeholder="0.00"'),
       otherAmount:()=>input('otherAmount','.01'),
       itemDiscount:()=>rpInput('itemDiscount',x.itemDiscount||'','number','min="0" step=".01" placeholder="0.00"'),
@@ -574,7 +597,9 @@ function rpItemMarkup(item={},index=0,kind='purchase'){
       lot:()=>'<label style="display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer"><input data-rp-item="lot" type="checkbox" '+(x.lot===true||x.lot==='true'?'checked':'')+' style="width:15px;height:15px;min-height:15px;margin:0"></label>',
       sellWastage:()=>rpInput('sellWastage',x.sellWastage||'','number','min="0" step=".01" placeholder="Cust VA %" title="Customer Selling Wastage % for Estimation" style="background:#f0fdf4;border-color:#86efac"'),
       sellMaking:()=>rpInput('sellMaking',x.sellMaking||'','number','min="0" step=".01" placeholder="Cust MC ₹" title="Customer Selling Making ₹ for Estimation" style="background:#f0fdf4;border-color:#86efac"'),
-      sellStone:()=>rpInput('sellStone',x.sellStone||'','number','min="0" step=".01" placeholder="Cust Stn ₹" title="Customer Selling Stone ₹ for Estimation" style="background:#f0fdf4;border-color:#86efac"'),
+      sellStoneWt:()=>rpInput('sellStoneWt',x.sellStoneWt||'','number','min="0" step=".001" placeholder="Cust Stn g" title="Customer Selling Stone Less Weight (g) — adjusts Customer Net Gold Wt automatically in Estimation" style="background:#f0fdf4;border-color:#86efac"'),
+      sellStone:()=>rpInput('sellStone',x.sellStone||'','number','min="0" step=".01" placeholder="Cust Stn ₹" title="Customer Selling Stone / Diamond Charge ₹ for Estimation" style="background:#f0fdf4;border-color:#86efac"'),
+      sellDiaRate:()=>rpInput('sellDiaRate',x.sellDiaRate||'','number','min="0" step=".01" placeholder="Dia ₹/ct" title="Customer Selling Diamond Rate per Carat (auto-computes Sell Stone ₹ from Dia Ct)" oninput="rpAutoDiaCalc(this)" style="background:#f0fdf4;border-color:#86efac"'),
       remarks:()=>rpInput('remarks',x.remarks||'','text','placeholder="Notes"'),
       subtotal:()=>'<output data-rp-out="subtotal">'+rateMoney(x.subtotal)+'</output>'
     };
@@ -608,7 +633,9 @@ function rpItemMarkup(item={},index=0,kind='purchase'){
         !vCols.lot && (x.lot===true||x.lot==='true') ? ['lot', 'true'] : null,
         !vCols.sellWastage && n(x.sellWastage) ? ['sellWastage', x.sellWastage] : null,
         !vCols.sellMaking && n(x.sellMaking) ? ['sellMaking', x.sellMaking] : null,
+        !vCols.sellStoneWt && n(x.sellStoneWt) ? ['sellStoneWt', x.sellStoneWt] : null,
         !vCols.sellStone && n(x.sellStone) ? ['sellStone', x.sellStone] : null,
+        !vCols.sellDiaRate && n(x.sellDiaRate) ? ['sellDiaRate', x.sellDiaRate] : null,
         !vCols.remarks && x.remarks ? ['remarks', x.remarks] : null
       ].filter(Boolean).map(([k,val])=>'<input type="hidden" data-rp-item="'+k+'" value="'+esc(val)+'">').join('')
     : '';
@@ -671,10 +698,93 @@ window.rpRemoveItem=function(button){
   row.remove();rbMarkDirty(f);rpRecalc(f);
 };
 
+window.rpToggleSellValueCard=function(btn){
+  const wrap=btn?.closest('.rp-sell-val-wrap');
+  const card=wrap?.querySelector('#rpSellValueDropdown');
+  if(!card)return;
+  const opening=card.hidden;
+  // Close Display Columns menu if open
+  const colMenu=document.querySelector('.rp-col-picker-menu');
+  if(colMenu)colMenu.hidden=true;
+  if(opening) window.rpRenderSellValueCard();
+  card.hidden=!opening;
+};
+window.rpRenderSellValueCard=function(){
+  const form=document.getElementById('rpDocumentForm');
+  const body=document.getElementById('rpSellValueBody');
+  if(!form||!body)return;
+  const items=rpReadItems(form);
+  if(!items.length){body.innerHTML='<p class="muted" style="margin:4px 0;font-size:11.5px">Add an item first.</p>';return;}
+  body.innerHTML=items.map((it,idx)=>{
+    const grs=n(it.grossWeight);
+    const purStn=rbGrams(n(it.lessWeight)+n(it.stoneWeight)+n(it.diamondLessWeight));
+    const hasCustomStnWt=it.sellStoneWt!==''&&it.sellStoneWt!==undefined&&it.sellStoneWt!==null;
+    const custStnWt=hasCustomStnWt?n(it.sellStoneWt):purStn;
+    const custNet=rbGrams(Math.max(0,grs-custStnWt));
+    const diaCt=n(it.diamondCarats);
+    return '<div class="rp-sv-row" style="padding:6px 7px;border:1px solid #cde8d6;border-radius:8px;background:#f8fdf9;margin-bottom:6px">'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;flex-wrap:wrap">'
+      +'<b style="font-size:11.5px;color:#0f4c32">#'+(idx+1)+' '+esc(it.product||'Item '+(idx+1))+'</b>'
+      +'<span style="font-size:10.5px;color:#475569">Gross <b>'+fmt(grs)+'g</b> · Pur Less <b>'+fmt(purStn)+'g</b>'+(diaCt>0?' · Dia <b>'+fmt(diaCt)+'ct</b>':'')+' → <b id="rpSvCustNet_'+idx+'" style="color:#15803d">Cust Net '+fmt(custNet)+'g</b></span>'
+      +'</div>'
+      +'<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px">'
+      +'<label style="display:grid;gap:2px;font-size:10px;font-weight:700;color:#0f4c32"><span>Sell Stn Wt (g)</span><input type="number" min="0" step=".001" placeholder="'+fmt(purStn)+'" value="'+esc(it.sellStoneWt??'')+'" oninput="rpSyncSellValueField('+idx+',\'sellStoneWt\',this.value)" style="height:26px;min-height:26px;padding:2px 5px;font-size:11.5px;border-radius:5px;border:1px solid #86efac;background:#fff"></label>'
+      +'<label style="display:grid;gap:2px;font-size:10px;font-weight:700;color:#0f4c32"><span>Sell VA %</span><input type="number" min="0" step=".01" placeholder="VA %" value="'+esc(it.sellWastage??'')+'" oninput="rpSyncSellValueField('+idx+',\'sellWastage\',this.value)" style="height:26px;min-height:26px;padding:2px 5px;font-size:11.5px;border-radius:5px;border:1px solid #86efac;background:#fff"></label>'
+      +'<label style="display:grid;gap:2px;font-size:10px;font-weight:700;color:#0f4c32"><span>Sell MC ₹</span><input type="number" min="0" step=".01" placeholder="MC ₹" value="'+esc(it.sellMaking??'')+'" oninput="rpSyncSellValueField('+idx+',\'sellMaking\',this.value)" style="height:26px;min-height:26px;padding:2px 5px;font-size:11.5px;border-radius:5px;border:1px solid #86efac;background:#fff"></label>'
+      +'<label style="display:grid;gap:2px;font-size:10px;font-weight:700;color:#0f4c32"><span>Sell Stn ₹</span><input id="rpSvSellStn_'+idx+'" type="number" min="0" step=".01" placeholder="Stn ₹" value="'+esc(it.sellStone??'')+'" oninput="rpSyncSellValueField('+idx+',\'sellStone\',this.value)" style="height:26px;min-height:26px;padding:2px 5px;font-size:11.5px;border-radius:5px;border:1px solid #86efac;background:#fff"></label>'
+      +'<label style="display:grid;gap:2px;font-size:10px;font-weight:700;color:#0f4c32"><span>Sell Dia ₹/ct</span><input type="number" min="0" step=".01" placeholder="₹/ct" value="'+esc(it.sellDiaRate??'')+'" oninput="rpSyncSellValueField('+idx+',\'sellDiaRate\',this.value)" style="height:26px;min-height:26px;padding:2px 5px;font-size:11.5px;border-radius:5px;border:1px solid #86efac;background:#fff"></label>'
+      +'</div></div>';
+  }).join('');
+};
+window.rpSyncSellValueField=function(rowIdx,field,val){
+  const form=document.getElementById('rpDocumentForm');
+  const tbody=form?.querySelectorAll('#rpItemsTable tbody.rp-item')?.[rowIdx];
+  if(!tbody)return;
+  let el=tbody.querySelector('[data-rp-item="'+field+'"]');
+  if(!el){
+    el=document.createElement('input');
+    el.type='hidden';
+    el.setAttribute('data-rp-item',field);
+    const firstTd=tbody.querySelector('tr:first-child > td:first-child');
+    if(firstTd)firstTd.appendChild(el);
+  }
+  el.value=val;
+  // Auto-compute Sell Stn ₹ when Sell Dia ₹/ct is entered and Dia Ct > 0
+  if(field==='sellDiaRate'){
+    const ct=n(tbody.querySelector('[data-rp-item="diamondCarats"]')?.value);
+    if(ct>0&&n(val)>0){
+      const autoAmt=rbRound(ct*n(val)).toFixed(2);
+      const stnEl=document.getElementById('rpSvSellStn_'+rowIdx);
+      if(stnEl)stnEl.value=autoAmt;
+      window.rpSyncSellValueField(rowIdx,'sellStone',autoAmt);
+    }
+  }
+  // Update live Customer Net Wt preview in the Sell Value card
+  if(field==='sellStoneWt'){
+    const grs=n(tbody.querySelector('[data-rp-item="grossWeight"]')?.value);
+    const purStn=rbGrams(n(tbody.querySelector('[data-rp-item="lessWeight"]')?.value)+n(tbody.querySelector('[data-rp-item="stoneWeight"]')?.value)+n(tbody.querySelector('[data-rp-item="diamondLessWeight"]')?.value));
+    const useStn=val!==''?n(val):purStn;
+    const netOut=document.getElementById('rpSvCustNet_'+rowIdx);
+    if(netOut)netOut.textContent='Cust Net '+fmt(rbGrams(Math.max(0,grs-useStn)))+'g';
+  }
+  rbMarkDirty(form);
+};
+
 function rpItemsView(doc,kind){
   const items=doc?.items?.length?doc.items:[{pieces:1,purity:100,rate:db.rates.gold24,gstRate:3}];
   const heads=rpItemHeaders(kind);
   const vCols=kind==='purchase'?rpGetVisibleCols():{};
+  const sellValHtml=kind==='purchase'
+    ? '<div class="rp-sell-val-wrap" style="position:relative;display:inline-block">'
+      + '<button type="button" onclick="rpToggleSellValueCard(this)" style="background:linear-gradient(135deg,#ecfdf5,#dcfce7);border:1.5px solid #16a34a;color:#14532d;font-weight:800;font-size:12px">🏷️ Sell Value ▾</button>'
+      + '<div id="rpSellValueDropdown" hidden style="position:absolute;right:0;top:calc(100% + 4px);z-index:85;width:min(620px,92vw);background:var(--white,#fff);border:1.5px solid #16a34a;border-radius:11px;box-shadow:0 16px 40px rgba(0,0,0,.24);padding:10px">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px;padding-bottom:5px;border-bottom:1px solid #dcfce7">'
+      + '<div><b style="font-size:12.5px;color:#14532d">🏷️ Customer Selling Values (Manager Control → Estimation)</b><div style="font-size:10.5px;color:#475569">Enter Customer Sell Stn Wt, VA %, MC ₹, Stone ₹ or Dia ₹/ct here — auto-loads in Estimation without showing Supplier Cost!</div></div>'
+      + '<button type="button" onclick="document.getElementById(\'rpSellValueDropdown\').hidden=true" style="padding:3px 9px;font-size:11px;min-height:26px;background:#0f4c32;color:#fff;border:0;border-radius:6px;flex-shrink:0">✓ Done</button>'
+      + '</div>'
+      + '<div id="rpSellValueBody" style="max-height:300px;overflow:auto"></div>'
+      + '</div></div>'
+    : '';
   const colPickerHtml=kind==='purchase'
     ? '<div class="rp-col-picker-wrap" style="position:relative;display:inline-block">'
       + '<button type="button" onclick="rpToggleDisplayColMenu(this)" style="background:#fef9e7;border:1.5px solid #d4af37;color:#0f4c32;font-weight:750;font-size:12px">⚙️ Display Columns</button>'
@@ -687,7 +797,7 @@ function rpItemsView(doc,kind){
       + '</div></div>'
     : '';
   return '<section class="panel rb-items">'
-    +'<div class="rb-section-head"><h2>'+(kind==='old-purchase'?'Scrap old jewellery items':kind==='bill-entry'?'Billed expense items':'Purchase inward items')+'</h2><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'+colPickerHtml+'<button type="button" onclick="rpAddItem()">＋ Add item</button></div></div>'
+    +'<div class="rb-section-head"><h2>'+(kind==='old-purchase'?'Scrap old jewellery items':kind==='bill-entry'?'Billed expense items':'Purchase inward items')+'</h2><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'+sellValHtml+colPickerHtml+'<button type="button" onclick="rpAddItem()">＋ Add item</button></div></div>'
     +(kind==='bill-entry'?'<details><summary>New purchase tax group</summary><div class="rb-record-grid"><label>Group name<input name="newBillTaxName" maxlength="80"></label><label>GST %<input name="newBillTaxRate" type="number" min="0" max="100" step=".01"></label><button type="button" onclick="rpCreateBillTaxGroup(this)">Save tax group</button></div></details>':'')
     +'<div class="rb-item-scroll"><table class="rp-items-table" id="rpItemsTable"><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead>'+items.map((x,i)=>rpItemMarkup(x,i,kind)).join('')+rpItemTotalsMarkup(kind)+'</table></div>'
     +'<p class="hint">'+(kind==='bill-entry'?'Quantity × rate, less item discount. GST is recorded at each entered item rate.':kind==='old-purchase'?'Scrap Purchase: Pure weight = (Net weight − Melting loss) × Touch %. Line amount = (Pure weight × Pure rate) − Testing fee / deductions.':'Net = Gross − Less − Stone Less − Dia Less. Click ⚙️ Display Columns above to add/hide any More Details field in the table.')+'</p>'
@@ -1541,8 +1651,8 @@ function rpImportReceipts(f,rows){
   // Auto-enable Customer Selling Price columns (Option 5) when importing Order items into Purchase
   try {
     const curCols = rpGetVisibleCols();
-    if (!curCols.sellWastage || !curCols.sellMaking || !curCols.sellStone) {
-      curCols.sellWastage = true; curCols.sellMaking = true; curCols.sellStone = true;
+    if (!curCols.sellWastage || !curCols.sellMaking || !curCols.sellStoneWt || !curCols.sellStone) {
+      curCols.sellWastage = true; curCols.sellMaking = true; curCols.sellStoneWt = true; curCols.sellStone = true;
       localStorage.setItem(RP_DISPLAY_COLS_KEY, JSON.stringify(curCols));
       const heads = rpItemHeaders('purchase');
       const existing = rpReadItems(f).filter(r => r.product || n(r.grossWeight) > 0);
@@ -1554,7 +1664,7 @@ function rpImportReceipts(f,rows){
   for(const x of rows){
     const remarks=[x.orderNo,x.supplierChallan].filter(Boolean).join(' / ');
     const metal=x.ornament==='Silver'?'Silver':'Gold';
-    const item={orderReceiptKey:x.key,product:x.product,pieces:x.qty,metal,grossWeight:x.receivedWeight??x.grossWt,lessWeight:x.lessWt,stoneWeight:x.stoneWt,huid:x.huid,remarks,sellWastage:x.sellWastagePct||x.wst||'',sellMaking:x.sellMakingAmt||x.mc||'',sellStone:x.sellStoneAmt||x.stoneAmt||'',rate:metal==='Silver'?db.rates.silver:db.rates.gold24,purity:metal==='Gold'&&/^[0-9.]+K$/i.test(x.skin)?Math.round(parseFloat(x.skin)/24*10000)/100:100};
+    const item={orderReceiptKey:x.key,product:x.product,pieces:x.qty,metal,grossWeight:x.receivedWeight??x.grossWt,lessWeight:x.lessWt,stoneWeight:x.stoneWt,huid:x.huid,remarks,sellWastage:x.sellWastagePct||x.wst||'',sellMaking:x.sellMakingAmt||x.mc||'',sellStoneWt:x.sellStoneWt??'',sellStone:x.sellStoneAmt||x.stoneAmt||'',sellDiaRate:x.sellDiaRate||'',rate:metal==='Silver'?db.rates.silver:db.rates.gold24,purity:metal==='Gold'&&/^[0-9.]+K$/i.test(x.skin)?Math.round(parseFloat(x.skin)/24*10000)/100:100};
     table.querySelector('tfoot').insertAdjacentHTML('beforebegin',rpItemMarkup(item,table.querySelectorAll('.rp-item').length,'purchase'));
   }
   if(!f.elements.reference.value)f.elements.reference.value=[...new Set(rows.map(x=>x.orderNo))].join(', ');
@@ -1915,10 +2025,15 @@ window.rpSaveDocument=async function(event){
       if(grs>0){ oIt.receivedWeight=grs; oIt.grossWt=grs; }
       if(n(pIt.pieces)>0) oIt.qty=n(pIt.pieces);
       oIt.lessWt=totLess; oIt.stoneWt=Number((stn+diaLess).toFixed(3)); oIt.netWt=net;
-      // Option 5: Save Manager's explicit Customer Selling Prices separately (NEVER overwrite customer price with supplier cost!)
+      // Option 5: Save Manager's explicit Customer Selling Prices & Selling Stone Wt separately (NEVER overwrite customer price with supplier cost!)
       if(n(pIt.sellWastage)>0) oIt.sellWastagePct=Number(n(pIt.sellWastage).toFixed(2));
       if(n(pIt.sellMaking)>0) oIt.sellMakingAmt=Number(n(pIt.sellMaking).toFixed(2));
-      if(n(pIt.sellStone)>0) oIt.sellStoneAmt=Number(n(pIt.sellStone).toFixed(2));
+      if(pIt.sellStoneWt!==''&&pIt.sellStoneWt!==undefined&&pIt.sellStoneWt!==null) oIt.sellStoneWt=Number(n(pIt.sellStoneWt).toFixed(3));
+      const diaSellAmt=(n(pIt.diamondCarats)>0&&n(pIt.sellDiaRate)>0)?Number((n(pIt.diamondCarats)*n(pIt.sellDiaRate)).toFixed(2)):0;
+      const finalSellStn=n(pIt.sellStone)>0?Number(n(pIt.sellStone).toFixed(2)):diaSellAmt;
+      if(finalSellStn>0) oIt.sellStoneAmt=finalSellStn;
+      if(n(pIt.sellDiaRate)>0) oIt.sellDiaRate=Number(n(pIt.sellDiaRate).toFixed(2));
+      if(n(pIt.diamondCarats)>0) oIt.diamondCarats=Number(n(pIt.diamondCarats).toFixed(3));
       // Option 7: Store Supplier Purchase Cost silently for Estimation Below-Cost Loss Guardrail (never printed on customer bill)
       oIt.purchaseCostWastagePct=vaCost;
       oIt.purchaseCostMakingAmt=mcCost;
