@@ -2923,6 +2923,24 @@ html body[data-erp] .rc-quotation-history .rc-qdrill-summary-grid {
   gap: 10px !important;
   margin-top: 8px !important;
 }
+html body[data-erp] .rc-quotation-history .rc-qdrill-og {
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 3px 6px !important;
+  line-height: 1.45 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+html body[data-erp] .rc-quotation-history .rc-qdrill-og > span,
+html body[data-erp] .rc-quotation-history .rc-qdrill-head,
+html body[data-erp] .rc-quotation-history .rc-qdrill-kv {
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
 @media screen and (max-width: 760px) {
   html body[data-erp] .rc-quotation-history .rc-qdrill-box {
     position: static !important;
