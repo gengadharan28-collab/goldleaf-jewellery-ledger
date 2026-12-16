@@ -2017,25 +2017,27 @@
       docs('conversion').forEach(c => addTx(c.when||c.date||c.createdAt, c.documentNo||c.id.slice(0,8), 'Conversion', getSup(c.supplierId).name||'Refinery', 'Kacha to Pure', c.metal||'Gold', 1, c.pureReceived||c.outputWeight, 1, c.weight, 'Conversion', 'Main'));
 
       txs.sort((a,b)=>a.d.localeCompare(b.d));
-      let runPcs=obPcs, runWt=obWt, totDP=0, totDW=0, totCP=0, totCW=0;
+      let runPcs=Math.round(n(obPcs)*1000)/1000, runWt=rbGrams(obWt), totDP=0, totDW=0, totCP=0, totCW=0;
       const signW = w => fmt(Math.abs(w)) + (w >= 0 ? ' Cr' : ' Dr');
+      const fmtP = v => { const r = Math.round(n(v)*1000)/1000; return Number.isInteger(r) ? String(r) : r.toFixed(3); };
       const bodyHtml = txs.map(t => {
-        totDP+=t.dPcs; totDW=rbGrams(totDW+t.dWt); totCP+=t.cPcs; totCW=rbGrams(totCW+t.cWt);
-        runPcs += (t.cPcs - t.dPcs); runWt = rbGrams(runWt + t.cWt - t.dWt);
+        totDP = Math.round((totDP + n(t.dPcs))*1000)/1000; totDW = rbGrams(totDW + t.dWt);
+        totCP = Math.round((totCP + n(t.cPcs))*1000)/1000; totCW = rbGrams(totCW + t.cWt);
+        runPcs = Math.round((runPcs + n(t.cPcs) - n(t.dPcs))*1000)/1000; runWt = rbGrams(runWt + t.cWt - t.dWt);
         return '<tr><td>'+esc(t.d)+'</td><td><b>'+esc(t.ref)+'</b></td><td>'+esc(t.party)+'</td><td><span class="pill" style="font-size:10px">'+esc(t.type)+'</span></td><td>'+esc(t.product)+'</td><td>'+esc(t.narration)+'</td><td>'+esc(t.counter)+'</td>'
-          +'<td style="text-align:right">'+(t.dPcs||'')+'</td><td style="text-align:right">'+(t.dWt?fmt(t.dWt):'')+'</td>'
-          +'<td style="text-align:right">'+(t.cPcs||'')+'</td><td style="text-align:right">'+(t.cWt?fmt(t.cWt):'')+'</td>'
-          +'<td style="text-align:right"><b>'+runPcs+'</b></td><td style="text-align:right"><b>'+signW(runWt)+'</b></td></tr>';
+          +'<td style="text-align:right">'+(t.dPcs?fmtP(t.dPcs):'')+'</td><td style="text-align:right">'+(t.dWt?fmt(t.dWt):'')+'</td>'
+          +'<td style="text-align:right">'+(t.cPcs?fmtP(t.cPcs):'')+'</td><td style="text-align:right">'+(t.cWt?fmt(t.cWt):'')+'</td>'
+          +'<td style="text-align:right"><b>'+fmtP(runPcs)+'</b></td><td style="text-align:right"><b>'+signW(runWt)+'</b></td></tr>';
       }).join('');
       content = '<div class="table"><table><thead>'
         + '<tr><th rowspan="2">Date</th><th rowspan="2">Txn No</th><th rowspan="2">Ledger Name</th><th rowspan="2">Reference</th><th rowspan="2">Product Name</th><th rowspan="2">Narration</th><th rowspan="2">Counter</th><th colspan="2" style="text-align:center">Debit</th><th colspan="2" style="text-align:center">Credit</th><th colspan="2" style="text-align:center">Closing</th></tr>'
         + '<tr><th style="text-align:right">Qty</th><th style="text-align:right">Wgt</th><th style="text-align:right">Qty</th><th style="text-align:right">Wgt</th><th style="text-align:right">Qty</th><th style="text-align:right">Wgt</th></tr>'
         + '</thead><tbody>'
-        + '<tr style="background:var(--paper,#f6f3ec);font-weight:700"><td colspan="7">Opening Balance</td><td style="text-align:right">'+(obPcs<0?Math.abs(obPcs):0)+'</td><td style="text-align:right">'+(obWt<0?fmt(Math.abs(obWt)):'0.000')+'</td><td style="text-align:right">'+(obPcs>=0?obPcs:0)+'</td><td style="text-align:right">'+(obWt>=0?fmt(obWt):'0.000')+'</td><td style="text-align:right">'+obPcs+'</td><td style="text-align:right">'+signW(obWt)+'</td></tr>'
+        + '<tr style="background:var(--paper,#f6f3ec);font-weight:700"><td colspan="7">Opening Balance</td><td style="text-align:right">'+(obPcs<0?fmtP(Math.abs(obPcs)):0)+'</td><td style="text-align:right">'+(obWt<0?fmt(Math.abs(obWt)):'0.000')+'</td><td style="text-align:right">'+(obPcs>=0?fmtP(obPcs):0)+'</td><td style="text-align:right">'+(obWt>=0?fmt(obWt):'0.000')+'</td><td style="text-align:right">'+fmtP(obPcs)+'</td><td style="text-align:right">'+signW(obWt)+'</td></tr>'
         + (bodyHtml || '<tr><td colspan="13" style="text-align:center;padding:18px" class="muted">No stock transactions match the selected filters.</td></tr>')
         + '</tbody><tfoot>'
-        + '<tr style="background:#f3efe6;font-weight:800"><td colspan="7">Total ('+txs.length+')</td><td style="text-align:right">'+totDP+'</td><td style="text-align:right">'+fmt(totDW)+'</td><td style="text-align:right">'+totCP+'</td><td style="text-align:right">'+fmt(totCW)+'</td><td style="text-align:right">'+runPcs+'</td><td style="text-align:right">'+signW(runWt)+'</td></tr>'
-        + '<tr style="background:#ecfdf5;font-weight:800;color:#0f4c32"><td colspan="11" style="text-align:right">Closing</td><td style="text-align:right">'+runPcs+'</td><td style="text-align:right">'+signW(runWt)+'</td></tr>'
+        + '<tr style="background:#f3efe6;font-weight:800"><td colspan="7">Total ('+txs.length+')</td><td style="text-align:right">'+fmtP(totDP)+'</td><td style="text-align:right">'+fmt(totDW)+'</td><td style="text-align:right">'+fmtP(totCP)+'</td><td style="text-align:right">'+fmt(totCW)+'</td><td style="text-align:right">'+fmtP(runPcs)+'</td><td style="text-align:right">'+signW(runWt)+'</td></tr>'
+        + '<tr style="background:#ecfdf5;font-weight:800;color:#0f4c32"><td colspan="11" style="text-align:right">Closing</td><td style="text-align:right">'+fmtP(runPcs)+'</td><td style="text-align:right">'+signW(runWt)+'</td></tr>'
         + '</tfoot></table></div>';
     }
     else if(name === 'Reorder Report By Default' || name === 'Reorder & Inactive Customer'){
