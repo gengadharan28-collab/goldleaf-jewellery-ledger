@@ -1919,7 +1919,7 @@ function rcQuoteForm(){
     if(rcOldGoldItems.length > 0){
       const lastOg = rcOldGoldItems[rcOldGoldItems.length - 1];
       rcOldGoldEditId = lastOg.id;
-      rcOldGoldFormLocked = true;
+      rcOldGoldFormLocked = false;
     } else {
       rcOldGoldEditId = '';
       rcOldGoldFormLocked = false;
@@ -3793,7 +3793,8 @@ window.rcOldGoldClearAll = function(){
 
 window.rcOldGoldTypeChanged = function(sel){
   const form = document.getElementById('rcEstimateForm');
-  if(!form || rcOldGoldFormLocked) return;
+  if(!form) return;
+  if(rcOldGoldFormLocked){ rcOldGoldFormLocked = false; if(typeof rcSyncOldGoldUI === 'function') rcSyncOldGoldUI(); }
   const val = sel?.value || 'Old Gold';
   if(val === '__new__'){
     sel.value = 'Old Gold';
