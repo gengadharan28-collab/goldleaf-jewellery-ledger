@@ -2531,27 +2531,31 @@
     else if(name === 'Old Metal Purchase & Exchange Register' || name === 'Melting & Kacha-Pure Conversion Report' || name === 'Karigar Issue Voucher Report' || name === 'Karigar Receipt Voucher Report' || name === 'Metal Voucher & Bullion Ledger Report' || name === 'Purchase Return (Debit Note) Report'){
       if(name === 'Old Metal Purchase & Exchange Register'){
         const allEntries = [];
-        // 1. Old Metal Purchases
-        oldPurch.forEach(p => purchItemsOf(p).forEach(it => {
-          const s = getSup(p.supplierId);
-          const gr = n(it.grossWeight||p.grossWeight);
-          const ls = n(it.lessWeight||0)+n(it.stoneWeight||0)+n(it.diamondLessWeight||0);
-          const nw = n(it.netWeight||Math.max(0,gr-ls));
-          const tch = n(it.purity||91.6);
-          const pure = n(it.pureWeight||it.payablePure||p.goldPure||(nw*tch/100));
-          const amt = n(it.subtotal||p.totalAmount||p.amount);
-          const metal = String(it.metal||'Gold');
-          const oType = String(it.oldType || (metal.toLowerCase()==='silver' ? 'Old Silver' : 'Old Gold')).trim();
-          allEntries.push({
-            dt: dayOf(p.when||p.date||p.createdAt),
-            ref: p.documentNo||p.id?.slice(0,8)||'—',
-            source: 'Old Metal Purchase',
-            party: s.name||p.sellerName||'Seller',
-            oldType: oType,
-            item: it.product||'Old Ornament',
-            metal, gr, ls, nw, tch: tch+'%', pure, amt
+        // 1. Old Metal Purchases (never fallback to whole-bill weight/amount on multi-item bills!)
+        oldPurch.forEach(p => {
+          const pItems = purchItemsOf(p);
+          const isMulti = pItems.length > 1;
+          pItems.forEach(it => {
+            const s = getSup(p.supplierId);
+            const gr = n(it.grossWeight || (isMulti ? 0 : p.grossWeight));
+            const ls = n(it.lessWeight||0)+n(it.stoneWeight||0)+n(it.diamondLessWeight||0);
+            const nw = n(it.netWeight || Math.max(0, gr - ls));
+            const tch = n(it.purity||91.6);
+            const pure = n(it.pureWeight || it.payablePure || (isMulti ? 0 : p.goldPure) || (nw * tch / 100));
+            const amt = n(it.subtotal || (isMulti ? 0 : (p.totalAmount || p.amount)));
+            const metal = String(it.metal||'Gold');
+            const oType = String(it.oldType || (metal.toLowerCase()==='silver' ? 'Old Silver' : 'Old Gold')).trim();
+            allEntries.push({
+              dt: dayOf(p.when||p.date||p.createdAt),
+              ref: p.documentNo||p.id?.slice(0,8)||'—',
+              source: 'Old Metal Purchase',
+              party: s.name||p.sellerName||'Seller',
+              oldType: oType,
+              item: it.product||'Old Ornament',
+              metal, gr, ls, nw, tch: tch+'%', pure, amt
+            });
           });
-        }));
+        });
         // 2. Sale Bill Old Exchanges (per oldGoldItem so every Old Type shows separately!)
         sales.filter(s=>n(s.exchangeAmount)>0||(Array.isArray(s.oldGoldItems)&&s.oldGoldItems.length)).forEach(s => {
           const c = getCust(s.partyId);
@@ -2655,12 +2659,23 @@
           : '';
 
         const filtered = allEntries.filter(e => (selType === 'All' || e.oldType === selType) && (selSrc === 'All' || e.source === selSrc));
-        let totGross=0, totLess=0, totNet=0, totPure=0, totAmt=0;
+        const gTot = { cnt:0, gr:0, ls:0, nw:0, pure:0, amt:0 };
+        const sTot = { cnt:0, gr:0, ls:0, nw:0, pure:0, amt:0 };
         const rows = filtered.map(e => {
-          totGross+=e.gr; totLess+=e.ls; totNet+=e.nw; totPure+=e.pure; totAmt+=e.amt;
+          const b = /silver/i.test(e.metal) ? sTot : gTot;
+          b.cnt++; b.gr+=e.gr; b.ls+=e.ls; b.nw+=e.nw; b.pure+=e.pure; b.amt+=e.amt;
           return [esc(e.dt),'<b>'+esc(e.ref)+'</b>',esc(e.source),esc(e.party),'<b>'+esc(e.oldType)+'</b>',esc(e.item),esc(e.metal),fmt(e.gr)+' g',fmt(e.ls)+' g',fmt(e.nw)+' g',esc(e.tch),fmt(e.pure)+' g','<b>'+rateMoney(e.amt)+'</b>'];
         });
-        rows.push(['<b>Total ('+filtered.length+' Entries)</b>','','','','','','',fmt(totGross)+' g',fmt(totLess)+' g','<b>'+fmt(totNet)+' g</b>','','<b>'+fmt(totPure)+' g</b>','<b>'+rateMoney(totAmt)+'</b>']);
+        // Never mix Gold grams + Silver grams in one Total row! Show Gold & Silver totals separately!
+        if (gTot.cnt > 0 && sTot.cnt > 0) {
+          rows.push(['<b>Total · Old Gold ('+gTot.cnt+')</b>','','','','','','Gold',fmt(gTot.gr)+' g',fmt(gTot.ls)+' g','<b>'+fmt(gTot.nw)+' g</b>','','<b>'+fmt(gTot.pure)+' g</b>','<b>'+rateMoney(gTot.amt)+'</b>']);
+          rows.push(['<b>Total · Old Silver ('+sTot.cnt+')</b>','','','','','','Silver',fmt(sTot.gr)+' g',fmt(sTot.ls)+' g','<b>'+fmt(sTot.nw)+' g</b>','','<b>'+fmt(sTot.pure)+' g</b>','<b>'+rateMoney(sTot.amt)+'</b>']);
+          rows.push(['<b>Grand Total ('+filtered.length+' Entries)</b>','','','','','','—','—','—','—','','—','<b>'+rateMoney(gTot.amt + sTot.amt)+'</b>']);
+        } else {
+          const t = gTot.cnt > 0 ? gTot : sTot;
+          const mLbl = gTot.cnt > 0 ? 'Gold' : (sTot.cnt > 0 ? 'Silver' : '');
+          rows.push(['<b>Total ('+filtered.length+' Entries)</b>','','','','','',mLbl,fmt(t.gr)+' g',fmt(t.ls)+' g','<b>'+fmt(t.nw)+' g</b>','','<b>'+fmt(t.pure)+' g</b>','<b>'+rateMoney(t.amt)+'</b>']);
+        }
         content = typeCardsHtml + rarTable(['Date','Ref / Bill No','Source','Customer / Seller','Old Type','Item / Remarks','Metal','Gross g','Less g','Net g','Touch %','Pure g','Amount ₹'], rows);
       } else if(name === 'Melting & Kacha-Pure Conversion Report'){
         const convs = [...docs('conversion'), ...docs('retail-stock-journal')].filter(c=>inRange(c.when||c.date||c.createdAt));
