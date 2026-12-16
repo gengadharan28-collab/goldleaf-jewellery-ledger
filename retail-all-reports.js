@@ -2573,8 +2573,9 @@
             const pure = n(og.pureGrams || (nw * tch / 100));
             const amt = n(og.amount);
             if (gr <= 0 && amt <= 0) return;
-            const oType = String(og.type || og.oldType || s.exchangeType || 'Old Gold').trim();
-            const isSil = /silver/i.test(oType + ' ' + (og.product||''));
+            const rawType = String(og.type || og.oldType || s.exchangeType || 'Old Gold').trim();
+            const isSil = /silver/i.test(rawType + ' ' + (og.product||'') + ' ' + (og.remarks||''));
+            const oType = (isSil && /^old\s*gold$/i.test(rawType)) ? 'Old Silver' : rawType;
             allEntries.push({
               dt: dayOf(s.when||s.createdAt),
               ref: s.documentNo||s.id?.slice(0,8)||'—',
@@ -2608,8 +2609,9 @@
             const pure = n(og.pureGrams || (nw * tch / 100));
             const amt = n(og.amount);
             if (gr <= 0 && amt <= 0) return;
-            const oType = String(og.type || og.oldType || q.exchangeType || 'Old Gold').trim();
-            const isSil = /silver/i.test(oType + ' ' + (og.product||''));
+            const rawType = String(og.type || og.oldType || q.exchangeType || 'Old Gold').trim();
+            const isSil = /silver/i.test(rawType + ' ' + (og.product||'') + ' ' + (og.remarks||''));
+            const oType = (isSil && /^old\s*gold$/i.test(rawType)) ? 'Old Silver' : rawType;
             allEntries.push({
               dt: dayOf(q.when||q.date||q.createdAt),
               ref: q.documentNo||q.id?.slice(0,8)||'—',
