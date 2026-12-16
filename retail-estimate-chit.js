@@ -5,11 +5,11 @@ let rcSection=RC_SECTIONS.includes(localStorage.getItem('goldleaf-retail-section
 let rcOldGoldItems=[],rcOldGoldEditId='',rcOldGoldFormLocked=false,rcOldGoldSyncedQuoteId=null;
 
 const RC_DEFAULT_OLD_GOLD_TYPES=[
-  { name: 'Old Gold', metal: 'Gold', touch: 91.6 },
-  { name: '916 Hallmark Gold', metal: 'Gold', touch: 91.6 },
-  { name: 'KDM / Non-Hallmark Gold', metal: 'Gold', touch: 85 },
-  { name: 'Pure Gold (24K)', metal: 'Gold', touch: 100 },
-  { name: 'Old Silver', metal: 'Silver', touch: 80 }
+  { name: 'Old Gold', metal: 'Gold', touch: 91.6, rateSource: 'rateBook' },
+  { name: '916 Hallmark Gold', metal: 'Gold', touch: 91.6, rateSource: 'rateBook' },
+  { name: 'KDM / Non-Hallmark Gold', metal: 'Gold', touch: 85, rateSource: 'rateBook' },
+  { name: 'Pure Gold (24K)', metal: 'Gold', touch: 100, rateSource: 'rateBook' },
+  { name: 'Old Silver', metal: 'Silver', touch: 80, rateSource: 'rateBook' }
 ];
 
 function rcOldGoldTypesKey(){
@@ -51,6 +51,7 @@ function rcGetAllOldGoldTypesForSettings(){
           name: customMatch.name,
           metal: customMatch.metal === 'Silver' ? 'Silver' : 'Gold',
           touch: n(customMatch.touch) > 0 ? n(customMatch.touch) : def.touch,
+          rateSource: customMatch.rateSource === 'cashRate' ? 'cashRate' : (def.rateSource || 'rateBook'),
           isBuiltin: true,
           isCustomized: true,
           deleted: false
@@ -61,6 +62,7 @@ function rcGetAllOldGoldTypesForSettings(){
         name: def.name,
         metal: def.metal,
         touch: def.touch,
+        rateSource: def.rateSource || 'rateBook',
         isBuiltin: true,
         isCustomized: false,
         deleted: false
@@ -73,6 +75,7 @@ function rcGetAllOldGoldTypesForSettings(){
         name: String(c.name).trim(),
         metal: c.metal === 'Silver' ? 'Silver' : 'Gold',
         touch: n(c.touch) > 0 ? n(c.touch) : 91.6,
+        rateSource: c.rateSource === 'cashRate' ? 'cashRate' : 'rateBook',
         isBuiltin: false,
         isCustomized: false,
         deleted: false
@@ -82,11 +85,12 @@ function rcGetAllOldGoldTypesForSettings(){
   return list;
 }
 
-function rcSaveOldGoldType(name, metal, touch, originalName = ''){
+function rcSaveOldGoldType(name, metal, touch, originalName = '', rateSource = 'rateBook'){
   const cleanName = String(name || '').trim();
   if(!cleanName) throw new Error('Name cannot be empty');
   const cleanTouch = n(touch) > 0 ? n(touch) : 91.6;
   const cleanMetal = metal === 'Silver' ? 'Silver' : 'Gold';
+  const cleanRateSource = rateSource === 'cashRate' ? 'cashRate' : 'rateBook';
   
   let custom = rcGetCustomOldGoldTypes();
   const origClean = String(originalName || '').trim();
@@ -101,9 +105,9 @@ function rcSaveOldGoldType(name, metal, touch, originalName = ''){
   
   const existingIdx = custom.findIndex(c => String(c.name || '').toLowerCase() === cleanName.toLowerCase());
   if(existingIdx >= 0){
-    custom[existingIdx] = { name: cleanName, metal: cleanMetal, touch: cleanTouch, deleted: false };
+    custom[existingIdx] = { name: cleanName, metal: cleanMetal, touch: cleanTouch, rateSource: cleanRateSource, deleted: false };
   } else {
-    custom.push({ name: cleanName, metal: cleanMetal, touch: cleanTouch, deleted: false });
+    custom.push({ name: cleanName, metal: cleanMetal, touch: cleanTouch, rateSource: cleanRateSource, deleted: false });
   }
   rcSaveCustomOldGoldTypes(custom);
 }
@@ -145,12 +149,15 @@ function rcGetPureRateFromRateBook(typeName='Old Gold', form=null, sourceMode=nu
   const defs = rcGetOldGoldTypeDefs();
   const match = defs.find(d => d.name.toLowerCase() === String(typeName || '').trim().toLowerCase());
   const isSilver = (match?.metal === 'Silver') || String(typeName || '').toLowerCase().includes('silver');
-  if(isSilver){
-    return n(db?.rates?.silver) || n(db?.rates?.oldSilver) || n(db?.rates?.silverBoard) || n(db?.rateHistory?.[0]?.rates?.silver) || 0;
-  }
   const f = form || (typeof document !== 'undefined' ? document.getElementById('rcEstimateForm') : null);
   const cfgSrc = (typeof pdfConfig === 'function' ? pdfConfig('retail').oldGoldRateSource : 'both') || 'both';
-  const mode = sourceMode || f?.elements?.exchangePureSource?.value || (cfgSrc === 'cashRate' ? 'cashRate' : 'rateBook');
+  const mode = sourceMode || f?.elements?.exchangePureSource?.value || match?.rateSource || (cfgSrc === 'cashRate' ? 'cashRate' : 'rateBook');
+  if(isSilver){
+    if(mode === 'cashRate'){
+      return n(db?.rates?.silverCash) || n(db?.rateHistory?.[0]?.rates?.silverCash) || n(db?.rates?.silver) || n(db?.rates?.oldSilver) || n(db?.rates?.silverBoard) || n(db?.rateHistory?.[0]?.rates?.silver) || 0;
+    }
+    return n(db?.rates?.silver) || n(db?.rates?.oldSilver) || n(db?.rates?.silverBoard) || n(db?.rateHistory?.[0]?.rates?.silver) || 0;
+  }
   if(mode === 'cashRate'){
     return n(db?.rates?.gold24Cash) || n(db?.rateHistory?.[0]?.rates?.gold24Cash) || n(db?.rates?.gold24) || 0;
   }
@@ -2241,7 +2248,7 @@ function rcQuoteForm(){
     +'<label class="rc-og-field rc-og-less-type" style="margin:0"><span class="rc-og-label-text">Less Type</span><select name="exchangeLessType" class="rc-og-input'+ogLockedClass+'" onchange="rcOldGoldFieldChanged()"><option value="grams" '+(ogLessTypeVal==='grams'?'selected':'')+'>g</option><option value="percent" '+(ogLessTypeVal==='percent'?'selected':'')+'>%</option></select></label>'
     +'<label class="rc-og-field rc-og-less" style="margin:0"><span class="rc-og-label-text" id="rcOgLessLabel">Less ('+(ogLessTypeVal==='percent'?'%':'g')+')</span><input name="exchangeLess" class="rc-og-input'+ogLockedClass+'"'+ogLockedAttr+' type="number" min="0" step=".001" placeholder="0.000" value="'+ogLessVal+'" oninput="rcOldGoldFieldChanged()"></label>'
     +'<label class="rc-og-field rc-og-net" style="margin:0"><span class="rc-og-label-text">Net Wt</span><input name="exchangeNet" class="rc-og-input rc-og-computed" readonly type="number" step=".001" placeholder="0.000" value="'+ogNetVal+'" tabindex="-1"></label>'
-    +'<label class="rc-og-field rc-og-purerate" style="margin:0"><div class="rc-og-label-row"><span class="rc-og-label-text">Pure ₹/g</span>'+(function(){const src=(typeof pdfConfig==='function'?pdfConfig('retail').oldGoldRateSource:'both')||'both';if(src==='both')return '<select name="exchangePureSource" class="rc-og-ratebook-tag" onchange="rcOldGoldPureSourceChanged(this)"><option value="rateBook">Book</option><option value="cashRate">Cash</option></select>';return '<small class="rc-og-ratebook-tag">'+(src==='cashRate'?'Cash':'Book')+'</small>';})()+'</div><input name="exchangePureRate" class="rc-og-input'+ogLockedClass+'"'+ogLockedAttr+' type="number" min="0" step=".01" placeholder="Rate Book" value="'+ogPureRateVal+'" oninput="rcOldGoldFieldChanged(\'pure\')"></label>'
+    +'<label class="rc-og-field rc-og-purerate" style="margin:0"><div class="rc-og-label-row"><span class="rc-og-label-text">Pure ₹/g</span>'+(function(){const src=(typeof pdfConfig==='function'?pdfConfig('retail').oldGoldRateSource:'both')||'both';const tDef=rcGetOldGoldTypeDefs().find(d=>d.name.toLowerCase()===String(ogTypeVal||'Old Gold').toLowerCase());const defMode=tDef?.rateSource==='cashRate'?'cashRate':'rateBook';if(src==='both')return '<select name="exchangePureSource" class="rc-og-ratebook-tag" onchange="rcOldGoldPureSourceChanged(this)"><option value="rateBook"'+(defMode==='rateBook'?' selected':'')+'>Book</option><option value="cashRate"'+(defMode==='cashRate'?' selected':'')+'>Cash</option></select>';return '<small class="rc-og-ratebook-tag">'+(src==='cashRate'?'Cash':'Book')+'</small>';})()+'</div><input name="exchangePureRate" class="rc-og-input'+ogLockedClass+'"'+ogLockedAttr+' type="number" min="0" step=".01" placeholder="Rate Book" value="'+ogPureRateVal+'" oninput="rcOldGoldFieldChanged(\'pure\')"></label>'
     +'<label class="rc-og-field rc-og-touch" style="margin:0"><span class="rc-og-label-text">Touch %</span><input name="exchangeTesting" class="rc-og-input'+ogLockedClass+'"'+ogLockedAttr+' type="number" min="1" max="100" step=".01" placeholder="91.6" value="'+ogTestingVal+'" oninput="rcOldGoldFieldChanged(\'touch\')"></label>'
     +'<label class="rc-og-field rc-og-rate" style="margin:0"><span class="rc-og-label-text">Rate</span><input name="exchangeRate" class="rc-og-input'+ogLockedClass+'"'+ogLockedAttr+' type="number" min="0" step=".01" placeholder="0.00" value="'+ogRateVal+'" oninput="rcOldGoldRateManualChanged()"></label>'
     +'<label class="rc-og-field rc-og-amount" style="margin:0"><span class="rc-og-label-text">Amount ₹</span><input name="exchangeAmount" id="rcExchangeAmountInput" class="rc-og-input'+ogLockedClass+'"'+ogLockedAttr+' type="number" min="0" step=".01" placeholder="0.00" value="'+ogAmtVal+'" oninput="rcOldGoldAmountChanged()"></label>'
@@ -3803,10 +3810,14 @@ window.rcOldGoldTypeChanged = function(sel){
   }
   const defs = rcGetOldGoldTypeDefs();
   const def = defs.find(d => d.name.toLowerCase() === val.toLowerCase());
+  const defRateSource = def?.rateSource === 'cashRate' ? 'cashRate' : 'rateBook';
   if(def && n(def.touch) > 0 && form.elements.exchangeTesting){
     form.elements.exchangeTesting.value = def.touch;
   }
-  const bookPure = rcGetPureRateFromRateBook(val, form);
+  if(form.elements.exchangePureSource){
+    form.elements.exchangePureSource.value = defRateSource;
+  }
+  const bookPure = rcGetPureRateFromRateBook(val, form, defRateSource);
   if(bookPure > 0 && form.elements.exchangePureRate){
     form.elements.exchangePureRate.value = bookPure;
   }
@@ -3819,6 +3830,7 @@ window.rcOpenOldGoldTypeModal = function(editingName = ''){
   let currentName = '';
   let currentMetal = 'Gold';
   let currentTouch = 91.6;
+  let currentRateSource = 'rateBook';
   const isEditing = !!(editingName && typeof editingName === 'string');
   
   if(isEditing){
@@ -3828,6 +3840,7 @@ window.rcOpenOldGoldTypeModal = function(editingName = ''){
       currentName = found.name;
       currentMetal = found.metal === 'Silver' ? 'Silver' : 'Gold';
       currentTouch = n(found.touch) > 0 ? found.touch : (currentMetal === 'Silver' ? 80 : 91.6);
+      currentRateSource = found.rateSource === 'cashRate' ? 'cashRate' : 'rateBook';
     } else {
       currentName = editingName.trim();
     }
@@ -3849,7 +3862,13 @@ window.rcOpenOldGoldTypeModal = function(editingName = ''){
     + '</select></label>'
     + '<label>Default Touch(%)<input id="rcNewOgTypeTouch" type="number" min="1" max="100" step=".01" value="' + esc(currentTouch) + '"></label>'
     + '</div>'
-    + '<p style="margin:10px 0 0 0;font-size:11.5px;color:#64748b">Pure rate is automatically fetched from Rate Book (24K Gold or Pure Silver) based on the chosen metal category.</p>'
+    + '<div style="margin-top:8px">'
+    + '<label>Default Rate Source (Book / Cash)<select id="rcNewOgTypeRateSource">'
+    + '<option value="rateBook" ' + (currentRateSource === 'rateBook' ? 'selected' : '') + '>Rate Book (Pure Rate)</option>'
+    + '<option value="cashRate" ' + (currentRateSource === 'cashRate' ? 'selected' : '') + '>Cash Rate</option>'
+    + '</select></label>'
+    + '</div>'
+    + '<p style="margin:10px 0 0 0;font-size:11.5px;color:#64748b">When staff select this Old Type in Estimation, the Default Touch (%) and Rate Source (Rate Book / Cash Rate) will auto-fill automatically.</p>'
     + '</div>'
     + '<div class="rc-og-type-modal-foot">'
     + '<button type="button" onclick="document.getElementById(\'rcNewOldGoldTypeModal\')?.remove()">Cancel</button>'
@@ -3863,9 +3882,10 @@ window.rcOpenOldGoldTypeModal = function(editingName = ''){
 
 window.rcSettingsOpenTypeModal = window.rcOpenOldGoldTypeModal;
 
-window.rcOldGoldCreateNewType = function(directName='', directMetal='Gold', directTouch=91.6){
+window.rcOldGoldCreateNewType = function(directName='', directMetal='Gold', directTouch=91.6, directRateSource='rateBook'){
   if(directName && typeof directName === 'string' && directName.trim()){
-    rcSaveOldGoldType(directName, directMetal, directTouch);
+    const cleanSrc = directRateSource === 'cashRate' ? 'cashRate' : 'rateBook';
+    rcSaveOldGoldType(directName, directMetal, directTouch, '', cleanSrc);
     const form = document.getElementById('rcEstimateForm');
     if(form){
       rcOldGoldFormLocked = false;
@@ -3874,7 +3894,8 @@ window.rcOldGoldCreateNewType = function(directName='', directMetal='Gold', dire
         form.elements.exchangeType.value = directName.trim();
       }
       if(form.elements.exchangeTesting) form.elements.exchangeTesting.value = directTouch;
-      const bookPure = rcGetPureRateFromRateBook(directName.trim(), form);
+      if(form.elements.exchangePureSource) form.elements.exchangePureSource.value = cleanSrc;
+      const bookPure = rcGetPureRateFromRateBook(directName.trim(), form, cleanSrc);
       if(bookPure > 0 && form.elements.exchangePureRate) form.elements.exchangePureRate.value = bookPure;
       rcSyncOldGoldUI();
       window.rcOldGoldFieldChanged();
@@ -3890,6 +3911,7 @@ window.rcOldGoldSaveNewTypeModal = function(){
   const nameIn = document.getElementById('rcNewOgTypeName');
   const metalIn = document.getElementById('rcNewOgTypeMetal');
   const touchIn = document.getElementById('rcNewOgTypeTouch');
+  const rateSrcIn = document.getElementById('rcNewOgTypeRateSource');
   const name = String(nameIn?.value || '').trim();
   if(!name){
     say('Enter a Type Name.');
@@ -3899,9 +3921,10 @@ window.rcOldGoldSaveNewTypeModal = function(){
   const origName = String(origIn?.value || '').trim();
   const metal = metalIn?.value === 'Silver' ? 'Silver' : 'Gold';
   const touch = n(touchIn?.value) > 0 ? n(touchIn.value) : (metal === 'Silver' ? 80 : 91.6);
+  const rateSource = rateSrcIn?.value === 'cashRate' ? 'cashRate' : 'rateBook';
   document.getElementById('rcNewOldGoldTypeModal')?.remove();
   
-  rcSaveOldGoldType(name, metal, touch, origName);
+  rcSaveOldGoldType(name, metal, touch, origName, rateSource);
   
   if(typeof page !== 'undefined' && page === 'Settings'){
     render();
@@ -3911,7 +3934,8 @@ window.rcOldGoldSaveNewTypeModal = function(){
     form.elements.exchangeType.innerHTML = rcOldGoldTypeOptions(name);
     form.elements.exchangeType.value = name;
     if(form.elements.exchangeTesting) form.elements.exchangeTesting.value = touch;
-    const bookPure = rcGetPureRateFromRateBook(name, form);
+    if(form.elements.exchangePureSource) form.elements.exchangePureSource.value = rateSource;
+    const bookPure = rcGetPureRateFromRateBook(name, form, rateSource);
     if(bookPure > 0 && form.elements.exchangePureRate) form.elements.exchangePureRate.value = bookPure;
     rcSyncOldGoldUI();
     window.rcOldGoldFieldChanged();
@@ -6851,7 +6875,10 @@ function rcSettingsOldGoldTypesPanel(){
     const originBadge = t.isBuiltin
       ? (t.isCustomized ? '<span class="rc-og-badge rc-og-badge-builtin" title="Default type modified">Default (Modified)</span>' : '<span class="rc-og-badge rc-og-badge-builtin">Default</span>')
       : '<span class="rc-og-badge rc-og-badge-custom">Custom</span>';
-    const rateSource = isGold ? 'Rate Book 24K Gold' : 'Rate Book Pure Silver';
+    const isCashSrc = t.rateSource === 'cashRate';
+    const rateSource = isCashSrc
+      ? (isGold ? '💵 Cash Rate (24K Gold)' : '💵 Cash Rate (Silver)')
+      : (isGold ? '📖 Rate Book (24K Gold)' : '📖 Rate Book (Pure Silver)');
     
     let actionButtons = '<button type="button" class="gl-icon-act" data-gl-ico="edit" title="Edit Old Gold Type" aria-label="Edit Old Gold Type" onclick="rcOpenOldGoldTypeModal(\'' + esc(t.name) + '\')">✏️</button>';
     if(!t.isBuiltin){
