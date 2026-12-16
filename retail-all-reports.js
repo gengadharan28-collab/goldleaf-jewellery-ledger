@@ -2592,8 +2592,10 @@
             });
           });
         });
-        // 3. Unconverted Quotation / Estimation Old Exchanges (so no double-count with converted Sales!)
-        const quotesIn = docs('retail-estimate').filter(q => !q.convertedSaleId && q.status !== 'Converted' && inRange(q.when||q.date||q.createdAt));
+        // 3. Unconverted Quotation / Estimation Old Exchanges (both 'retail-estimate' & 'estimate', no double-count with converted Sales!)
+        const allEstDocs = [...docs('retail-estimate'), ...docs('estimate')].filter((e, idx, arr) => arr.findIndex(x => x.id === e.id) === idx);
+        const liveSaleIds = new Set((db.transactions||[]).filter(t => t && (t.kind==='sale' || t.type==='sale') && !t.deleted).map(t => t.id));
+        const quotesIn = allEstDocs.filter(q => !(q.convertedSaleId && liveSaleIds.has(q.convertedSaleId)) && q.status !== 'Converted' && inRange(q.when||q.date||q.createdAt));
         quotesIn.filter(q=>n(q.exchangeAmount)>0||(Array.isArray(q.oldGoldItems)&&q.oldGoldItems.length)).forEach(q => {
           const c = getCust(q.customerId);
           const ogList = Array.isArray(q.oldGoldItems) && q.oldGoldItems.length ? q.oldGoldItems : [{
