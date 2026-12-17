@@ -330,7 +330,7 @@ window.ledgerPage=function(type){
     return [whenShow(row),esc(row.documentNo||(sale?'Sale':'Voucher')),sale?'<span class="pill">Sale</span>':'<span class="pill">Payment</span>',esc(sale?row.product:row.kind)+(sale?' <small>· '+n(row.wastage)+'% wastage</small>':''),sale?fmt(row.weight)+' g':'—',purity,sale?n(row.wastage).toFixed(2)+'%':'—',sale?fmt(row.amount)+' g':'—',grossPay,sale?'—':(row.kind==='Cash'?'₹ '+n(row.rate).toFixed(2)+'/g':n(row.purity).toFixed(2)+'%'),payCredit,'<b>'+fmt(closing)+' g</b>'];
   });
   if(money){
-    // Pinned Opening / Closing rows (JewelGrow style) with Dr/Cr and opening metal grams
+    // Pinned Opening / Closing rows (Goldleaf ERP style) with Dr/Cr and opening metal grams
     const drcr=v=>v2Money(Math.abs(v))+' '+(v>=0?'Dr':'Cr');
     const sg=v=>String(v||'DR').toUpperCase()==='CR'?-1:1;
     const opG=sg(entity.openingGoldSide)*n(entity.openingGold), opS=sg(entity.openingSilverSide)*n(entity.openingSilver);

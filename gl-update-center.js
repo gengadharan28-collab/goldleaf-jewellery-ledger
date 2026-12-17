@@ -1,7 +1,7 @@
 // Authoritative Goldleaf Software Update Engine & Release Center (v2.13.0)
 (function () {
-  const CURRENT_VERSION = '2.40.34';
-  const CURRENT_BUILD = 'goldleaf-shell-v2845';
+  const CURRENT_VERSION = '2.40.35';
+  const CURRENT_BUILD = 'goldleaf-shell-v2846';
   const CURRENT_DATE = '14 Dec 2026';
   const APK_UPDATE_URL = 'https://github.com/gengadharan28-collab/goldleaf-jewellery-ledger/raw/main/Goldleaf-ERP-v14.apk';
 
@@ -272,10 +272,10 @@
       version: '2.39.02',
       date: '07 Dec 2026',
       tag: 'Previous',
-      category: 'Dedicated Quotation Return (JewelGrow GST Model) + Full Sales Return End-to-End Audit',
+      category: 'Dedicated Quotation Return (Goldleaf GST Model) + Full Sales Return End-to-End Audit',
       title: 'Added Dedicated Quotation Return Inside Estimation/Quotation (Separate from Sales Return) + Complete Sales Return Workflow & GSTR/Accounts Audit',
       notes: [
-        'Added dedicated Quotation Return drawer inside Estimation Step 3 (↩ Q.Return): lookup by Quotation No or picker, inspect all original quotation items with Taxable + CGST/SGST breakdown, choose full or partial weight return with per-row GST inclusion toggle matching JewelGrow, block double-returns, persist across multi-tab switch and Convert to Sales Bill, and print cleanly on 80mm Options A/B/C/D & Modal View.',
+        'Added dedicated Quotation Return drawer inside Estimation Step 3 (↩ Q.Return): lookup by Quotation No or picker, inspect all original quotation items with Taxable + CGST/SGST breakdown, choose full or partial weight return with per-row GST inclusion toggle matching Goldleaf, block double-returns, persist across multi-tab switch and Convert to Sales Bill, and print cleanly on 80mm Options A/B/C/D & Modal View.',
         'Kept Sales Return inside Sales Entry strictly for Sales Bills and completed full end-to-end audit fixes: Quick Bill No lookup, auto-syncing GST reversal flag with source bill (GST ON vs No-GST), staged multi-row double-return prevention, IGST/CGST/SGST accuracy in GSTR1/HSN Return reports, and Quotation Return tracking in Estimation Register.'
       ]
     },
@@ -294,12 +294,12 @@
       version: '2.39.00',
       date: '07 Dec 2026',
       tag: 'Previous',
-      category: 'Product/Tag Advanced Toggle Wiring & Format Designer Sync + Products Master 100% JewelGrow End-to-End Parity',
+      category: 'Product/Tag Advanced Toggle Wiring & Format Designer Sync + Products Master Goldleaf End-to-End Parity',
       title: 'Full Product & Tag Advanced Toggle Integration with Print & Label Format Designer, Plus Complete Products Master End-to-End Parity',
       notes: [
         'Wired all Product Advanced Behaviour, Sales Hide, Print Hide, Rate Add (% / Rs), Min Rate/Touch/MC, Sales Max Less, HUID Mandatory, Zero Value, Repair Product & Diamond Pcs switches end-to-end across Tag Label Printing, Bill/Quotation Printing, Sales Entry, Estimation and Tagging.',
         'Synced Print & Label Format Designer (Tag Designer + Bill Designer + Print & PDF Templates) with new Stone Chg, Other Charges, Value Added (VA), Model Name and Respect Product Advanced Print-Hide Flags switches, preserving exact 80mm Option A/B/C 6-column equal spacing.',
-        'Upgraded Products Master (Product Group, Product, Model) to 100% JewelGrow parity: duplicate-name & circular-parent guards, rename cascades across Groups/Products/Models/Tags/Cost Structures, Prev/Next/Create/Edit/Delete detail views, and live duplicate-toggle syncing.'
+        'Upgraded Products Master (Product Group, Product, Model) to Goldleaf parity: duplicate-name & circular-parent guards, rename cascades across Groups/Products/Models/Tags/Cost Structures, Prev/Next/Create/Edit/Delete detail views, and live duplicate-toggle syncing.'
       ]
     },
     {

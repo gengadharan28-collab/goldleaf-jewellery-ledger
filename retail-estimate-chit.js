@@ -2204,7 +2204,7 @@ function rcQuoteForm(){
     +'</div>'
     +'<input name="gstRate" type="hidden" value="'+quoteGstRate+'">'
 
-    // Quotation Return Drawer (Zero-Typing Visual Picker + JewelGrow GST Return Model)
+    // Quotation Return Drawer (Zero-Typing Visual Picker + Goldleaf GST Return Model)
     +'<div id="rcPosDrawer_qreturn" class="rc-adj-card rc-qret-drawer rc-pos-drawer">'
     +'<div class="rc-pos-drawer-head">'
     +'<div class="rc-qret-head-left"><span class="rc-adj-card-title">↩ Quotation Return</span> <span class="rc-old-gold-credit-pill"><b id="rcQRetHeaderAmt">'+(quoteTotalReturnAmt>0?'− '+rateMoney(quoteTotalReturnAmt):rateMoney(0))+'</b></span></div>'

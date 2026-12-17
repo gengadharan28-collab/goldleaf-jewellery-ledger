@@ -643,7 +643,7 @@ function erpMultiBranchDashboardHtml() {
   let chitBills = 0, creditBills = 0, cashBills = 0, upiBills = 0, bankBills = 0;
   let creditSalesAmt = 0, oldJewelSalesAmt = 0, chitSalesAmt = 0;
 
-  // Payment-Mode x Purpose Matrix (JewelGrow Business Dashboard exact matrix!)
+  // Payment-Mode x Purpose Matrix (Goldleaf Business Dashboard exact matrix!)
   const payModes = ['Cash', 'UPI', 'Bank', 'Card', 'Cheque'];
   const payMatrix = {};
   payModes.forEach(m => { payMatrix[m] = { sales: 0, estAdv: 0, duePaid: 0, chit: 0, orderAdv: 0, total: 0 }; });
@@ -1716,7 +1716,7 @@ render();
 })();
 
 // ============================================================================
-// JEWELGROW-PARITY TOP-RIGHT HUMAN PROFILE MENU, MY PROFILE, CALCULATOR & GST
+// GOLDLEAF TOP-RIGHT HUMAN PROFILE MENU, MY PROFILE, CALCULATOR & GST
 // ============================================================================
 (function(){
   if(window.__glProfileMenuInstalled)return;
