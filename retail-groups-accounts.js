@@ -1582,9 +1582,13 @@
     if (workspaceMode !== 'retail' || !session || !goldleafContext?.has_access) return '';
     const asOf = rgaState.looseOpeningAsOf || rbNow().slice(0, 10);
     const report = looseOpeningReport(asOf);
-    return '<section class="rco-section-card"><div class="rco-toolbar"><h3>Loose metal &amp; old jewel opening stock</h3>'
-      + '<label>As of <input type="date" value="' + esc(asOf) + '" onchange="rgaState.looseOpeningAsOf=this.value;render()"></label>'
-      + '<button type="button" onclick="rgaPrintLooseOpening()">Print PDF</button></div>'
+    return '<section class="rco-section-card">'
+      + '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">'
+      + '<h3 style="margin:0;font-size:15px">Loose metal &amp; old jewel opening stock</h3>'
+      + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap">'
+      + '<label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:12px;white-space:nowrap"><span>As of</span><input type="date" style="width:auto;min-width:130px;padding:4px 8px;height:32px;font-size:12px" value="' + esc(asOf) + '" onchange="rgaState.looseOpeningAsOf=this.value;render()"></label>'
+      + '<button type="button" style="height:32px;padding:0 12px;font-size:12px;white-space:nowrap" onclick="rgaPrintLooseOpening()">Print PDF</button>'
+      + '</div></div>'
       + '<p class="muted">Opening weights only. Tagged stock and later metal movements are tracked separately.</p>'
       + (report.rows.length ? table(looseOpeningHeads, looseOpeningRows(report.rows).map(row => row.map(esc)))
         + table(['Category total','Value'], looseOpeningTotals(report.totals).map(row => row.map(esc)))

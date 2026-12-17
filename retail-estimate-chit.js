@@ -6643,14 +6643,15 @@ window.rcEditOpening=function(id){
 };
 window.rcDeleteOpening=async function(id){
   if(!session||!goldleafContext?.has_access||workspaceMode!=='retail')return;
-  const idx=(db.retailDocuments||[]).findIndex(row=>row&&row.kind==='retail-shop-opening'&&row.id===id);
+  const cleanId=String(id||'').trim();
+  const idx=(db.retailDocuments||[]).findIndex(row=>row&&(row.kind||row.type)==='retail-shop-opening'&&String(row.id)===cleanId);
   if(idx<0)return say('Opening entry not found.');
   const target=db.retailDocuments[idx];
-  if(window.rvLots?.().some(lot=>lot.openingId===target.id))return say('This opening entry is already linked to a stock lot and cannot be deleted.');
+  if(window.rvLots?.().some(lot=>String(lot.openingId||'')===String(target.id)))return say('This opening entry is already linked to a stock lot and cannot be deleted.');
   const label=(target.category||'Opening')+' · '+(target.description||'')+(target.weight?' ('+fmt(target.weight)+' g)':'');
   if(!(await glModalConfirm('Delete opening entry "'+label+'"?')))return;
   db.retailDocuments.splice(idx,1);
-  if(rcOpeningEdit===id)rcOpeningEdit='';
+  if(String(rcOpeningEdit)===cleanId)rcOpeningEdit='';
   let saving;
   try{saving=save()}catch(error){saving=Promise.reject(error)}
   render();
