@@ -192,6 +192,7 @@ function rcCalcOldGoldItem(raw={}, fallbackPureRate=0){
     testing,
     rate,
     manualRate: !!raw.manualRate,
+    manualAmount: !!raw.manualAmount,
     amount,
     remarks,
     product
@@ -199,17 +200,20 @@ function rcCalcOldGoldItem(raw={}, fallbackPureRate=0){
 }
 
 function rcNormalizeOldGoldItems(q){
-  const fallbackPure = n(db?.rates?.gold24) || n(q?.goldRate) || n(q?.exchangePureRate) || n(q?.exchangeRate);
+  const fallbackGoldPure = n(q?.exchangePureRate) || n(q?.goldRate) || n(db?.rates?.gold24) || n(q?.exchangeRate);
   if(Array.isArray(q?.exchangeItems) && q.exchangeItems.length > 0){
     return q.exchangeItems.map((x, idx) => {
-      // Legacy records where pureRate wasn't saved separately: if rate === pureRate, compute from pureRate
+      const xType = String(x.type || q?.exchangeType || 'Old Gold').trim();
+      const isSil = /silver/i.test(xType + ' ' + (x.remarks || x.product || ''));
+      const itemFallbackPure = isSil ? (rcGetPureRateFromRateBook(xType) || n(db?.rates?.silver) || 0) : fallbackGoldPure;
       const hasPure = n(x.pureRate) > 0;
-      const itemPure = hasPure ? n(x.pureRate) : fallbackPure;
+      const itemPure = hasPure ? n(x.pureRate) : itemFallbackPure;
       const calc = rcCalcOldGoldItem(Object.assign({}, x, {
         id: x.id || ('og-' + (idx + 1) + '-' + Date.now()),
         pureRate: itemPure,
-        manualAmount: !hasPure && n(x.amount) > 0
-      }), fallbackPure);
+        manualRate: x.manualRate || n(x.rate) > 0,
+        manualAmount: x.manualAmount || n(x.amount) > 0
+      }), itemFallbackPure);
       return calc;
     }).filter(x => x.gross > 0 || x.amount > 0 || x.remarks);
   }
@@ -217,15 +221,20 @@ function rcNormalizeOldGoldItems(q){
   const amount = n(q?.exchangeAmount);
   const prod = String(q?.exchangeProduct || '').trim();
   if(gross > 0 || amount > 0 || prod){
+    const qType = String(q?.exchangeType || 'Old Gold').trim();
+    const isSil = /silver/i.test(qType + ' ' + prod);
+    const legFallbackPure = isSil ? (rcGetPureRateFromRateBook(qType) || n(db?.rates?.silver) || 0) : fallbackGoldPure;
     return [rcCalcOldGoldItem({
       id: 'og-init-1',
-      type: q?.exchangeType || 'Old Gold',
+      type: qType,
       gross,
       lessType: q?.exchangeLessType || 'grams',
       less: n(q?.exchangeLess || 0),
-      pureRate: n(q?.exchangePureRate) || fallbackPure,
+      pureRate: n(q?.exchangePureRate) || legFallbackPure,
       testing: n(q?.exchangeTesting || 91.6),
       rate: n(q?.exchangeRate),
+      manualRate: n(q?.exchangeRate) > 0,
+      manualAmount: amount > 0,
       amount,
       remarks: prod,
       manualAmount: amount > 0 && !q?.exchangePureRate
@@ -2886,8 +2895,9 @@ window.rcEstimateDetailHtml = function(q) {
     const mk = n(it.makingTotal || it.making || 0);
     const sub = n(it.subtotal || 0);
     totPcs += pcs; totGross += gw; totNet += nw; totMaking += mk; totSub += sub;
-    const isSilver = String(it.metalType || '').toLowerCase() === 'silver';
+    const isSilver = String(it.metalType || it.metal || '').toLowerCase() === 'silver';
     const purStr = it.purity ? (isSilver ? n(it.purity) + '%' : (n(it.purity) <= 24 ? Math.round(n(it.purity)) + 'K' : n(it.purity) + '%')) : '—';
+    const wstUnit = (it.wastageType === 'grams' || it.wastageType === 'g') ? ' g' : '%';
     return '<tr>'
       + '<td>' + (i + 1) + '</td>'
       + '<td><b>' + esc(it.product || '—') + '</b>' + (it.model ? `<br><small class="muted">${esc(it.model)}</small>` : '') + '</td>'
@@ -2897,7 +2907,7 @@ window.rcEstimateDetailHtml = function(q) {
       + '<td>' + fmt(gw) + ' g</td>'
       + '<td>' + fmt(nw) + ' g</td>'
       + '<td>' + rateMoney(it.rate || 0) + '</td>'
-      + '<td>' + n(it.wastage || 0) + '%</td>'
+      + '<td>' + n(it.wastage || 0) + wstUnit + '</td>'
       + '<td>' + rateMoney(mk) + '</td>'
       + '<td><b>' + rateMoney(sub) + '</b></td>'
       + '</tr>';
@@ -2907,13 +2917,16 @@ window.rcEstimateDetailHtml = function(q) {
   const colAmt = n(bill.collectedAmount ?? q.collectedAmount);
   const bal = bill.balance !== undefined ? n(bill.balance) : rbRound(netAmt - colAmt);
   const ogRows = Array.isArray(meta.exchangeRows) ? meta.exchangeRows : [];
+  const ogSummaryLbl = ogRows.length
+    ? 'Old Exchange (' + [...new Set(ogRows.map(x => x.type || 'Old Exchange'))].join(', ') + ' · ' + ogRows.length + ' item' + (ogRows.length > 1 ? 's' : '') + ')'
+    : 'Old Exchange';
 
   const summaryRows = [
     ['Items Subtotal', rateMoney(bill.subtotal || totSub), ''],
     ...(bill.gstEnabled ? [['GST (' + n(bill.gstRate) + '%)', '+ ' + rateMoney(bill.gstAmount || 0), '']] : []),
     ...(bill.gstEnabled || bill.exchangeAmount || bill.discount || meta.qRetAmount || meta.srAmount || bill.chitAmount
       ? [['Purchase Value', rateMoney(bill.saleWithGST || totSub), '']] : []),
-    ...(bill.exchangeAmount > 0 ? [['Old Gold Exchange' + (ogRows.length ? ` (${ogRows.length} item${ogRows.length > 1 ? 's' : ''})` : ''), '− ' + rateMoney(bill.exchangeAmount), 'is-credit']] : []),
+    ...(bill.exchangeAmount > 0 ? [[ogSummaryLbl, '− ' + rateMoney(bill.exchangeAmount), 'is-credit']] : []),
     ...(meta.qRetAmount > 0 ? [['Quotation Return' + (meta.qRetLabel ? ` (${esc(meta.qRetLabel)})` : ''), '− ' + rateMoney(meta.qRetAmount), 'is-credit']] : []),
     ...(meta.srAmount > 0 ? [['Sales Return Credit' + (meta.srLabel ? ` (${esc(meta.srLabel)})` : ''), '− ' + rateMoney(meta.srAmount), 'is-credit']] : []),
     ...(bill.chitAmount > 0 ? [['Chit Deduction' + (bill.chitNumber ? ` (${esc(bill.chitNumber)})` : ''), '− ' + rateMoney(bill.chitAmount), 'is-credit']] : []),
