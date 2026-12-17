@@ -1088,7 +1088,7 @@
       if(rarState.partyType === 'All' || rarState.partyType === 'Custom Ledgers'){
         const lname = x => String(x||'').trim().toLowerCase();
         const ledNames = new Set(ledgersList.map(l=>lname(l.name)));
-        const firstOf = grp => (ledgersList.find(l=>l.parentGroup===grp && !l.disabled) || ledgersList.find(l=>l.parentGroup===grp) || {}).id;
+        const firstOf = grp => (ledgersList.find(l=>l.parentGroup===grp && !l.disabled && (grp==='Cash in hand'?/main\s*cash/i:/main\s*bank/i).test(l.name||'')) || ledgersList.find(l=>l.parentGroup===grp && !l.disabled) || ledgersList.find(l=>l.parentGroup===grp) || {}).id;
         const primaryCashId = firstOf('Cash in hand'), primaryBankId = firstOf('Bank Accounts');
         const shopOpFor = l => docs('retail-shop-opening').filter(r => r && r.category===(l.parentGroup==='Bank Accounts'?'Bank':'Cash in hand')
           && (lname(r.description)===lname(l.name) || (!ledNames.has(lname(r.description)) && l.id===(r.category==='Bank'?primaryBankId:primaryCashId)))).reduce((a,r)=>a+n(r.amount),0);
@@ -1555,7 +1555,14 @@
       custs.forEach(c => { const o = typeof accountOpening === 'function' ? accountOpening(c, 'customer') : n(c.openingAmount ?? c.opening), g = custOpeningGrams(c); if(o||g) addL('', 'OB', 'Opening Balance', c.name, '', '', o>0?o:0, o<0?-o:0, g>0?g:0, g<0?-g:0, 0, true); });
       sups.forEach(s => { const o = n(s.openingAmount), g = n(s.openingGold)+n(s.openingSilver); if(o||g) addL('', 'OB', 'Opening Balance', s.name, '', '', o<0?-o:0, o>0?o:0, g<0?-g:0, g>0?g:0, 0, true); });
       ledgersList.forEach(l => { const o = n(l.openingAmount), w = n(l.pureWeight); if(o||w) addL('', 'OB', 'Opening Balance', l.name, '', '', l.openingSide==='CR'?0:o, l.openingSide==='CR'?o:0, l.pureSide==='CR'?0:w, l.pureSide==='CR'?w:0, 0, true); });
-      docs('retail-shop-opening').filter(r=>r && (r.category==='Cash in hand'||r.category==='Bank')).forEach(r => addL('', 'OB', 'Shop Opening', r.description||r.category, '', '', r.amount, 0, 0, 0, 0, true));
+      const ledNameSet = new Set(ledgersList.map(l=>String(l.name||'').trim().toLowerCase()));
+      const primaryCashLed = ledgersList.find(l=>l.parentGroup==='Cash in hand' && !l.disabled && /main\s*cash/i.test(l.name||'')) || ledgersList.find(l=>l.parentGroup==='Cash in hand' && !l.disabled) || ledgersList.find(l=>l.parentGroup==='Cash in hand');
+      const primaryBankLed = ledgersList.find(l=>l.parentGroup==='Bank Accounts' && !l.disabled && /main\s*bank/i.test(l.name||'')) || ledgersList.find(l=>l.parentGroup==='Bank Accounts' && !l.disabled) || ledgersList.find(l=>l.parentGroup==='Bank Accounts');
+      docs('retail-shop-opening').filter(r=>r && (r.category==='Cash in hand'||r.category==='Bank')).forEach(r => {
+        const desc = String(r.description||'').trim();
+        const mappedName = ledNameSet.has(desc.toLowerCase()) ? desc : ((r.category==='Bank' ? primaryBankLed?.name : primaryCashLed?.name) || desc || r.category);
+        addL('', 'OB', 'Shop Opening', mappedName, '', desc || 'Shop Opening', r.amount, 0, 0, 0, 0, true);
+      });
       lSales.forEach(s => { const c=getCust(s.partyId); addL(s.when||s.createdAt, s.documentNo||s.id.slice(0,8), 'Sales Bill', c.name, s.collectedMethod||'Bill', s.product||'Jewellery Sale', s.amount, s.collectedAmount, s.weight, 0, s.cashAdvanceAmount); });
       lReturns.forEach(r => { const c=getCust(r.partyId); addL(r.when||r.date||r.createdAt, r.documentNo||r.id.slice(0,8), 'Sales Return', c.name, 'Credit Note', r.product||'Sales Return', 0, r.amount, 0, r.returnWeight||r.weight, 0); });
       lPays.forEach(p => { const c=getCust(p.partyId); addL(p.when||p.date||p.createdAt, p.documentNo||p.reference||p.id.slice(0,8), 'Customer '+(p.retailKind||'Receipt'), c.name, p.method||'Cash', p.notes||'Receipt', 0, p.amount, 0, p.pureGrams, p.retailKind==='advance'?p.amount:0); });
