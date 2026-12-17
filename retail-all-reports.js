@@ -61,6 +61,17 @@
   };
 
   const docs = (t) => (window.rcDocs ? window.rcDocs(t) : (db.retailDocuments||[]).filter(d=>(d.kind||d.type)===t));
+  // Opening Stock entries (Stock & Tagging -> Opening Stock) as stock-opening rows. Read-only.
+  // Entries already converted into an opening lot (lot.openingId) are skipped to avoid double counting.
+  const openingStockRows = () => {
+    const linked = new Set((window.rvLots ? (window.rvLots()||[]) : docs('retail-lot-entry')).map(l => String(l && l.openingId || '')).filter(Boolean));
+    return docs('retail-shop-opening').filter(o => o && !['Cash in hand','Bank'].includes(o.category) && !linked.has(String(o.id))).map(o => {
+      const cat = String(o.category||'Other stock');
+      const metal = /silver/i.test(cat) || /silver|velli/i.test(String(o.description||'')) && !/gold/i.test(cat) ? 'Silver' : 'Gold';
+      const wt = n(o.weight), pur = n(o.purity);
+      return { id:o.id, when:dayOf(o.when||o.createdAt), category:cat, item:o.description||cat, metal, pcs:n(o.pieces), gross:wt, net:wt, purity:pur, pure: pur>0 ? Math.round(wt*pur/100*1000)/1000 : 0, amount:n(o.amount) };
+    }).filter(r => r.pcs>0 || r.gross>0 || r.amount>0);
+  };
   const allPurchases = () => {
     const a = docs('purchase'), b = docs('bill-entry'), c = docs('retail-purchase');
     const seen = new Set();
@@ -1878,6 +1889,11 @@
         const g = slot(keyFor(p.name, p.group, p.metalType), p.metalType||'Gold');
         g.opPcs += n(p.openingPieces); g.opGross += n(p.openingGross||p.openingNet); g.opNet += n(p.openingNet);
       });
+      // Opening Stock entries (Old/Loose gold & silver, Finished jewellery, Other stock) -> Opening columns
+      openingStockRows().forEach(o => {
+        const g = slot(keyFor(o.item, o.category, o.metal), o.metal);
+        g.opPcs += o.pcs; g.opGross += o.gross; g.opNet += o.net;
+      });
       tags.forEach(t => {
         const d = dayOf(t.tagDate||t.createdAt), metal = prodMetalOf(t.product, t.metalType);
         const g = slot(keyFor(t.product, prodGroupOf(t.product, t.group), metal), metal);
@@ -1935,6 +1951,7 @@
         const slot = (grp, metal) => { const k = (grp||'General')+'|'+(metal||'Gold'); if(!grpMap.has(k)) grpMap.set(k,{grp:grp||'General',metal:metal||'Gold',tQty:0,tWt:0,ntQty:0,ntWt:0}); return grpMap.get(k); };
         const nonTagProdMap = new Map(products.filter(p=>p.isNonTagItem).map(p=>[String(p.name||'').trim().toLowerCase(), p]));
         products.filter(p=>p.isNonTagItem||n(p.openingNet)>0).forEach(p => { const s = slot(p.group, p.metalType||'Gold'); s.ntQty += n(p.openingPieces); s.ntWt += n(p.openingNet); });
+        openingStockRows().forEach(o => { const s = slot('Opening · '+o.category, o.metal); s.ntQty += o.pcs; s.ntWt += o.net; });
         lots.forEach(l => (l.items||[]).forEach(it => {
           const np = nonTagProdMap.get(String(it.product||'').trim().toLowerCase());
           if(np){ const s = slot(it.group||np.group, it.metal||np.metalType||'Gold'); s.ntQty += n(it.qty??it.pieces??1); s.ntWt += n(it.weight??it.netWeight??it.grossWeight); }
@@ -1963,7 +1980,7 @@
         const silTags = availTags.filter(t=>prodMetalOf(t.product,t.metalType)==='Silver');
         const goldProdOp = products.filter(p=>(p.metalType||'Gold')!=='Silver').reduce((a,p)=>a+n(p.openingNet),0);
         const silProdOp = products.filter(p=>p.metalType==='Silver').reduce((a,p)=>a+n(p.openingNet),0);
-        const looseOp = docs('retail-shop-opening').filter(r=>['Loose gold','Loose silver','Old gold','Old silver'].includes(r.category));
+        const looseOp = openingStockRows().map(r=>({ weight:r.net, amount:r.amount, pieces:r.pcs }));
         const ogPurchWt = oldPurch.reduce((a,p)=>a+n(p.netWeight),0) + sales.reduce((a,s)=>a+n(s.exchangePureGrams),0);
         const rows = [
           ['<b>1. Tagged Gold Ornaments</b>','Gold',goldTags.length,fmt(goldTags.reduce((a,t)=>a+n(t.grossWeight),0))+' g',fmt(goldTags.reduce((a,t)=>a+n(t.netWeight??n(t.grossWeight)-n(t.lessWeight)),0))+' g',rateMoney(g22),'<b>'+rateMoney(goldTags.reduce((a,t)=>a+n(t.netWeight??n(t.grossWeight)-n(t.lessWeight))*g22,0))+'</b>'],
@@ -1985,6 +2002,9 @@
       const txs = [];
       let obPcs = rarState.txSkipOb ? 0 : products.reduce((a,p)=>a+n(p.openingPieces),0);
       let obWt = rarState.txSkipOb ? 0 : products.reduce((a,p)=>a+n(p.openingNet||p.openingGross),0);
+      if(!rarState.txSkipOb){
+        openingStockRows().filter(o => rarState.metal === 'All' || o.metal.toLowerCase() === String(rarState.metal).toLowerCase()).forEach(o => { obPcs += o.pcs; obWt = rbGrams(obWt + o.net); });
+      }
       const sq = String(rarState.txLedgerSearch||'').trim().toLowerCase();
       const addTx = (dt, ref, type, party, product, metal, inPcs, inWt, outPcs, outWt, narration='', counter='Main') => {
         const d = dayOf(dt);
@@ -2535,8 +2555,10 @@
         docs('retail-shop-opening').filter(o => o && /^old\s*(gold|silver)/i.test(String(o.category||''))).forEach(o => {
           const isSil = /silver/i.test(String(o.category||''));
           const gr = n(o.weight);
-          const tch = n(o.purity || (isSil ? 80 : 91.6));
-          const pure = rbGrams(gr * tch / 100);
+          // Never assume a touch when purity was left blank on the opening entry: Pure = 0 ('—'), Gross still counts.
+          const tch = n(o.purity);
+          const noPurity = !(tch > 0);
+          const pure = noPurity ? 0 : rbGrams(gr * tch / 100);
           const amt = n(o.amount);
           if (gr <= 0 && amt <= 0) return;
           allEntries.push({
@@ -2547,7 +2569,7 @@
             oldType: isSil ? 'Old Silver' : 'Old Gold',
             item: o.description || (isSil ? 'Opening Old Silver' : 'Opening Old Gold'),
             metal: isSil ? 'Silver' : 'Gold',
-            gr, ls: 0, nw: gr, tch: tch + '%', pure, amt
+            gr, ls: 0, nw: gr, tch: noPurity ? '—' : tch + '%', pure, amt, noPurity
           });
         });
         // 1. Old Metal Purchases (never fallback to whole-bill weight/amount on multi-item bills!)
@@ -2687,7 +2709,7 @@
         const rows = filtered.map(e => {
           const b = /silver/i.test(e.metal) ? sTot : gTot;
           b.cnt++; b.gr+=e.gr; b.ls+=e.ls; b.pure+=e.pure; b.amt+=e.amt;
-          return [esc(e.dt),'<b>'+esc(e.ref)+'</b>',esc(e.source),esc(e.party),'<b>'+esc(e.oldType)+'</b>',esc(e.item),esc(e.metal),'<b>'+fmt(e.gr)+' g</b>',fmt(e.ls)+' g',esc(e.tch),fmt(e.pure)+' g','<b>'+rateMoney(e.amt)+'</b>'];
+          return [esc(e.dt),'<b>'+esc(e.ref)+'</b>',esc(e.source),esc(e.party),'<b>'+esc(e.oldType)+'</b>',esc(e.item),esc(e.metal),'<b>'+fmt(e.gr)+' g</b>',fmt(e.ls)+' g',esc(e.tch),(e.noPurity?'—<div style="font-size:10px;color:#b45309;white-space:nowrap">⚠ purity not entered</div>':fmt(e.pure)+' g'),'<b>'+rateMoney(e.amt)+'</b>'];
         });
         // Never mix Gold grams + Silver grams in one Total row! Show Gold & Silver Gross Weight totals separately!
         if (gTot.cnt > 0 && sTot.cnt > 0) {

@@ -1421,6 +1421,12 @@
     const directOldGoldStock = rbRound(custSales.reduce((a, s) => a + (s.oldGoldItems?.length ? s.oldGoldItems.filter(x => !x.purchaseDocId).reduce((m, x) => m + n(x.amount), 0) : n(s.exchangeAmount)), 0));
     const oldPurNetVal = rbRound(oldPurDocs.reduce((a, p) => a + n(p.totalAmount ?? p.amount), 0) - docs('old-return').filter(r => String(r.when || r.date || r.createdAt || '').slice(0, 10) <= asOf).reduce((a, r) => a + n(r.creditAmount), 0));
     if (directOldGoldStock + oldPurNetVal > 0) addLine('Old Gold & Silver Stock', 'Stock in hand', rbRound(directOldGoldStock + oldPurNetVal), 0);
+    // Opening Stock entries (Stock & Tagging -> Opening Stock) carry their value into Stock in hand (read-only).
+    docs('retail-shop-opening').forEach(row => {
+      if (!row || ['Cash in hand','Bank'].includes(row.category) || String(row.when || '') > asOf) return;
+      const amt = rbRound(n(row.amount));
+      if (amt > 0) addLine('Opening Stock · ' + (row.category || 'Other stock'), 'Stock in hand', amt, 0, n(row.weight), 0);
+    });
 
     // Chit liability (Installments Cr - Refunds/Payouts/Redemptions Dr)
     const chitCollected = rbRound(docs('retail-chit-entry').filter(e => String(e.when || e.date || e.createdAt || '').slice(0, 10) <= asOf && e.entryType !== 'Closure' && e.entryType !== 'Bonus Credit').reduce((a, e) => a + (e.entryType === 'Refund' ? -1 : 1) * n(e.amount), 0));
@@ -1512,6 +1518,13 @@
       const weight = Math.abs(n(ledger.pureWeight));
       const credit = (ledger.pureSide === 'CR') !== (n(ledger.pureWeight) < 0);
       add(ledger, credit ? 0 : weight, credit ? weight : 0);
+    }
+    // Opening Stock (Old / Loose metal) -> shop's own metal in hand (Dr). Uses pure g when purity was entered, else gross g.
+    for (const row of docs('retail-shop-opening')) {
+      if (!row || !/^(old|loose)\s/i.test(String(row.category || '')) || String(row.when || '') > asOf) continue;
+      if (!new RegExp(metal, 'i').test(String(row.category))) continue;
+      const pur = n(row.purity), wt = pur > 0 ? n(row.weight) * pur / 100 : n(row.weight);
+      if (wt > 0) add({ id: 'opening-stock:' + row.category, name: 'Opening Stock · ' + row.category + (pur > 0 ? '' : ' (gross)'), parentGroup: 'Stock in hand' }, wt, 0);
     }
     for (const voucher of docs(postingKind)) {
       if (voucher.measure !== metal + ' weight' || voucher.date > asOf) continue;
