@@ -2653,7 +2653,7 @@
                 const isAct = selType === tName;
                 return '<button type="button" onclick="rarState.oldTypeFilter=' + (isAct ? '\'All\'' : ('\'' + esc(tName).replace(/'/g, "\\'") + '\'')) + ';render()" style="text-align:left;padding:8px 10px;border-radius:9px;border:' + (isAct ? '2px solid #0f4c32;background:#ecfdf5' : '1px solid var(--line,#d8d1c2);background:var(--white,#fff)') + ';cursor:pointer">'
                   + '<div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="font-size:12px;color:#0f4c32">' + esc(tName) + '</b><span class="pill" style="font-size:10px">' + r.count + '</span></div>'
-                  + '<div style="font-size:11px;color:#475569;margin-top:3px">Grs <b>' + fmt(r.gr) + 'g</b> · Net <b>' + fmt(r.nw) + 'g</b></div>'
+                  + '<div style="font-size:11px;color:#475569;margin-top:3px">Gross <b>' + fmt(r.gr) + 'g</b></div>'
                   + '<div style="font-size:11px;color:#0f4c32;margin-top:2px">Pure <b>' + fmt(r.pure) + 'g</b> · <b>' + rateMoney(r.amt) + '</b></div>'
                   + '</button>';
               }).join('')
@@ -2661,24 +2661,24 @@
           : '';
 
         const filtered = allEntries.filter(e => (selType === 'All' || e.oldType === selType) && (selSrc === 'All' || e.source === selSrc));
-        const gTot = { cnt:0, gr:0, ls:0, nw:0, pure:0, amt:0 };
-        const sTot = { cnt:0, gr:0, ls:0, nw:0, pure:0, amt:0 };
+        const gTot = { cnt:0, gr:0, ls:0, pure:0, amt:0 };
+        const sTot = { cnt:0, gr:0, ls:0, pure:0, amt:0 };
         const rows = filtered.map(e => {
           const b = /silver/i.test(e.metal) ? sTot : gTot;
-          b.cnt++; b.gr+=e.gr; b.ls+=e.ls; b.nw+=e.nw; b.pure+=e.pure; b.amt+=e.amt;
-          return [esc(e.dt),'<b>'+esc(e.ref)+'</b>',esc(e.source),esc(e.party),'<b>'+esc(e.oldType)+'</b>',esc(e.item),esc(e.metal),fmt(e.gr)+' g',fmt(e.ls)+' g',fmt(e.nw)+' g',esc(e.tch),fmt(e.pure)+' g','<b>'+rateMoney(e.amt)+'</b>'];
+          b.cnt++; b.gr+=e.gr; b.ls+=e.ls; b.pure+=e.pure; b.amt+=e.amt;
+          return [esc(e.dt),'<b>'+esc(e.ref)+'</b>',esc(e.source),esc(e.party),'<b>'+esc(e.oldType)+'</b>',esc(e.item),esc(e.metal),'<b>'+fmt(e.gr)+' g</b>',fmt(e.ls)+' g',esc(e.tch),fmt(e.pure)+' g','<b>'+rateMoney(e.amt)+'</b>'];
         });
-        // Never mix Gold grams + Silver grams in one Total row! Show Gold & Silver totals separately!
+        // Never mix Gold grams + Silver grams in one Total row! Show Gold & Silver Gross Weight totals separately!
         if (gTot.cnt > 0 && sTot.cnt > 0) {
-          rows.push(['<b>Total · Old Gold ('+gTot.cnt+')</b>','','','','','','Gold',fmt(gTot.gr)+' g',fmt(gTot.ls)+' g','<b>'+fmt(gTot.nw)+' g</b>','','<b>'+fmt(gTot.pure)+' g</b>','<b>'+rateMoney(gTot.amt)+'</b>']);
-          rows.push(['<b>Total · Old Silver ('+sTot.cnt+')</b>','','','','','','Silver',fmt(sTot.gr)+' g',fmt(sTot.ls)+' g','<b>'+fmt(sTot.nw)+' g</b>','','<b>'+fmt(sTot.pure)+' g</b>','<b>'+rateMoney(sTot.amt)+'</b>']);
-          rows.push(['<b>Grand Total ('+filtered.length+' Entries)</b>','','','','','','—','—','—','—','','—','<b>'+rateMoney(gTot.amt + sTot.amt)+'</b>']);
+          rows.push(['<b>Total · Old Gold ('+gTot.cnt+')</b>','','','','','','Gold','<b>'+fmt(gTot.gr)+' g</b>',fmt(gTot.ls)+' g','','<b>'+fmt(gTot.pure)+' g</b>','<b>'+rateMoney(gTot.amt)+'</b>']);
+          rows.push(['<b>Total · Old Silver ('+sTot.cnt+')</b>','','','','','','Silver','<b>'+fmt(sTot.gr)+' g</b>',fmt(sTot.ls)+' g','','<b>'+fmt(sTot.pure)+' g</b>','<b>'+rateMoney(sTot.amt)+'</b>']);
+          rows.push(['<b>Grand Total ('+filtered.length+' Entries)</b>','','','','','','—','—','—','','—','<b>'+rateMoney(gTot.amt + sTot.amt)+'</b>']);
         } else {
           const t = gTot.cnt > 0 ? gTot : sTot;
           const mLbl = gTot.cnt > 0 ? 'Gold' : (sTot.cnt > 0 ? 'Silver' : '');
-          rows.push(['<b>Total ('+filtered.length+' Entries)</b>','','','','','',mLbl,fmt(t.gr)+' g',fmt(t.ls)+' g','<b>'+fmt(t.nw)+' g</b>','','<b>'+fmt(t.pure)+' g</b>','<b>'+rateMoney(t.amt)+'</b>']);
+          rows.push(['<b>Total ('+filtered.length+' Entries)</b>','','','','','',mLbl,'<b>'+fmt(t.gr)+' g</b>',fmt(t.ls)+' g','','<b>'+fmt(t.pure)+' g</b>','<b>'+rateMoney(t.amt)+'</b>']);
         }
-        content = typeCardsHtml + rarTable(['Date','Ref / Bill No','Source','Customer / Seller','Old Type','Item / Remarks','Metal','Gross g','Less g','Net g','Touch %','Pure g','Amount ₹'], rows);
+        content = typeCardsHtml + rarTable(['Date','Ref / Bill No','Source','Customer / Seller','Old Type','Item / Remarks','Metal','Gross g','Less g','Touch %','Pure g','Amount ₹'], rows);
       } else if(name === 'Melting & Kacha-Pure Conversion Report'){
         const convs = [...docs('conversion'), ...docs('retail-stock-journal')].filter(c=>inRange(c.when||c.date||c.createdAt));
         let totIn=0, totOut=0;
