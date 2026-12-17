@@ -2982,39 +2982,41 @@ html body[data-erp] .rc-quotation-history .rc-qdrill-kv {
   min-width: 0 !important;
   max-width: 100% !important;
 }
+html body[data-erp] .rc-qdrill-card,
+html body[data-erp] .rc-quotation-history .rc-qdrill-card {
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
 html body[data-erp] .rc-qdrill-kv,
 html body[data-erp] .rc-quotation-history .rc-qdrill-kv,
 html body[data-erp] .rc-qdrill-stat-row,
 html body[data-erp] .rc-quotation-history .rc-qdrill-stat-row {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr) auto !important;
-  align-items: start !important;
-  column-gap: 10px !important;
-  row-gap: 2px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
   width: 100% !important;
-  max-width: 100% !important;
-  min-width: 0 !important;
+  min-width: max-content !important;
   box-sizing: border-box !important;
-  white-space: normal !important;
+  white-space: nowrap !important;
 }
 html body[data-erp] .rc-qdrill-kv > span,
 html body[data-erp] .rc-quotation-history .rc-qdrill-kv > span,
 html body[data-erp] .rc-qdrill-stat-row > span,
 html body[data-erp] .rc-quotation-history .rc-qdrill-stat-row > span {
-  min-width: 0 !important;
-  max-width: 100% !important;
-  white-space: normal !important;
-  overflow-wrap: break-word !important;
-  word-break: break-word !important;
-  line-height: 1.35 !important;
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
 }
 html body[data-erp] .rc-qdrill-kv > b,
 html body[data-erp] .rc-quotation-history .rc-qdrill-kv > b,
 html body[data-erp] .rc-qdrill-stat-row > b,
 html body[data-erp] .rc-quotation-history .rc-qdrill-stat-row > b {
+  flex: 0 0 auto !important;
   white-space: nowrap !important;
   text-align: right !important;
-  justify-self: end !important;
+  margin-left: auto !important;
 }
 @media screen and (max-width: 760px) {
   html body[data-erp] .rc-quotation-history .rc-qdrill-box {

@@ -353,13 +353,22 @@
               const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'gl-drill-btn'; btn.textContent = '+'; btn.title = 'Expand details';
               btn.onclick = () => {
                 const next = tr.nextElementSibling;
+                tbody.__glOpenDrills = (tbody.__glOpenDrills || []).filter(x => x.dr && x.dr.isConnected);
                 if(next && next.classList.contains('gl-drill-row')){
                   next.remove(); btn.textContent = '+';
+                  tbody.__glOpenDrills = tbody.__glOpenDrills.filter(x => x.dr !== next);
                 } else {
+                  // Keep max 2 dropdowns open at once; opening a 3rd automatically closes the oldest one
+                  while(tbody.__glOpenDrills.length >= 2){
+                    const oldest = tbody.__glOpenDrills.shift();
+                    if(oldest && oldest.dr) oldest.dr.remove();
+                    if(oldest && oldest.btn) oldest.btn.textContent = '+';
+                  }
                   const dr = document.createElement('tr'); dr.className = 'gl-drill-row';
                   const colCount = tr.querySelectorAll('td').length;
                   dr.innerHTML = '<td colspan="'+colCount+'">'+drillHtml+'</td>';
                   tr.after(dr); btn.textContent = '−';
+                  tbody.__glOpenDrills.push({ dr, btn });
                 }
               };
               td.append(btn);
