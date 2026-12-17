@@ -2556,10 +2556,11 @@
             });
           });
         });
-        // 2. Sale Bill Old Exchanges (per oldGoldItem so every Old Type shows separately!)
-        sales.filter(s=>n(s.exchangeAmount)>0||(Array.isArray(s.oldGoldItems)&&s.oldGoldItems.length)).forEach(s => {
+        // 2. Sale Bill Old Exchanges (check BOTH exchangeItems & oldGoldItems so every Old Type splits separately!)
+        sales.filter(s=>n(s.exchangeAmount)>0||(Array.isArray(s.exchangeItems)&&s.exchangeItems.length)||(Array.isArray(s.oldGoldItems)&&s.oldGoldItems.length)).forEach(s => {
           const c = getCust(s.partyId);
-          const ogList = Array.isArray(s.oldGoldItems) && s.oldGoldItems.length ? s.oldGoldItems : [{
+          const ogArr = (Array.isArray(s.exchangeItems) && s.exchangeItems.length) ? s.exchangeItems : (Array.isArray(s.oldGoldItems) && s.oldGoldItems.length ? s.oldGoldItems : null);
+          const ogList = ogArr || [{
             type: s.exchangeType || 'Old Gold',
             product: s.exchangeProduct || 'Old Gold Exchange',
             gross: n(s.exchangeGrossWeight||s.exchangePureGrams),
@@ -2596,9 +2597,10 @@
         const allEstDocs = [...docs('retail-estimate'), ...docs('estimate')].filter((e, idx, arr) => arr.findIndex(x => x.id === e.id) === idx);
         const liveSaleIds = new Set((db.transactions||[]).filter(t => t && (t.kind==='sale' || t.type==='sale') && !t.deleted).map(t => t.id));
         const quotesIn = allEstDocs.filter(q => !(q.convertedSaleId && liveSaleIds.has(q.convertedSaleId)) && q.status !== 'Converted' && inRange(q.when||q.date||q.createdAt));
-        quotesIn.filter(q=>n(q.exchangeAmount)>0||(Array.isArray(q.oldGoldItems)&&q.oldGoldItems.length)).forEach(q => {
+        quotesIn.filter(q=>n(q.exchangeAmount)>0||(Array.isArray(q.exchangeItems)&&q.exchangeItems.length)||(Array.isArray(q.oldGoldItems)&&q.oldGoldItems.length)).forEach(q => {
           const c = getCust(q.customerId);
-          const ogList = Array.isArray(q.oldGoldItems) && q.oldGoldItems.length ? q.oldGoldItems : [{
+          const ogArr = (Array.isArray(q.exchangeItems) && q.exchangeItems.length) ? q.exchangeItems : (Array.isArray(q.oldGoldItems) && q.oldGoldItems.length ? q.oldGoldItems : null);
+          const ogList = ogArr || [{
             type: q.exchangeType || 'Old Gold',
             product: q.exchangeProduct || 'Old Gold Exchange',
             gross: n(q.exchangeGross||q.exchangeNet),
