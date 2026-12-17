@@ -236,9 +236,8 @@ function rcNormalizeOldGoldItems(q){
       manualRate: n(q?.exchangeRate) > 0,
       manualAmount: amount > 0,
       amount,
-      remarks: prod,
-      manualAmount: amount > 0 && !q?.exchangePureRate
-    }, fallbackPure)];
+      remarks: prod
+    }, legFallbackPure)];
   }
   return [];
 }
