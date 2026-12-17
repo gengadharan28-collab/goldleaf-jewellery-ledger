@@ -329,6 +329,15 @@ window.ledgerPage=function(type){
     const sale=row.type==='Sale',grossPay=!sale&&row.kind!=='Cash'?fmt(row.weight)+' g':!sale?'₹ '+n(row.amount).toFixed(2):'—',purity=sale?n(row.purity).toFixed(2)+'%':row.kind==='Cash'?'24K ₹ '+n(row.rate).toFixed(2)+'/g':n(row.purity).toFixed(2)+'%',payCredit=sale?'—':fmt(-row.amount)+' g';
     return [whenShow(row),esc(row.documentNo||(sale?'Sale':'Voucher')),sale?'<span class="pill">Sale</span>':'<span class="pill">Payment</span>',esc(sale?row.product:row.kind)+(sale?' <small>· '+n(row.wastage)+'% wastage</small>':''),sale?fmt(row.weight)+' g':'—',purity,sale?n(row.wastage).toFixed(2)+'%':'—',sale?fmt(row.amount)+' g':'—',grossPay,sale?'—':(row.kind==='Cash'?'₹ '+n(row.rate).toFixed(2)+'/g':n(row.purity).toFixed(2)+'%'),payCredit,'<b>'+fmt(closing)+' g</b>'];
   });
+  if(money){
+    // Pinned Opening / Closing rows (JewelGrow style) with Dr/Cr and opening metal grams
+    const drcr=v=>v2Money(Math.abs(v))+' '+(v>=0?'Dr':'Cr');
+    const sg=v=>String(v||'DR').toUpperCase()==='CR'?-1:1;
+    const opG=sg(entity.openingGoldSide)*n(entity.openingGold), opS=sg(entity.openingSilverSide)*n(entity.openingSilver);
+    const gTxt=(opG||opS)?[(opG?'Gold '+fmt(Math.abs(opG))+' g '+(opG>=0?'Dr':'Cr'):''),(opS?'Silver '+fmt(Math.abs(opS))+' g '+(opS>=0?'Dr':'Cr'):'')].filter(Boolean).join(' · '):'—';
+    tableRows.unshift(['<b>Opening</b>','<b>OB</b>','<span class="pill">Opening Balance</span>','<b>Balance brought forward</b>',gTxt,'—',opening>0?'<b>'+v2Money(opening)+'</b>':'—','—','—',opening<0?'<b>'+v2Money(-opening)+'</b>':'—','—','<b>'+drcr(opening)+'</b>','—']);
+    tableRows.push(['<b>Closing</b>','','<span class="pill">Closing Balance</span>','<b>As on date</b>',gTxt,'—','—','—','—','—','—','<b>'+drcr(summaryClosing)+'</b>','—']);
+  }
   const waOn=typeof window.glCanAccessWhatsApp==='function'&&window.glCanAccessWhatsApp();
   const actions='<div class="v2-ledger-actions"><button type="button" onclick="viewLedgerPdf(\''+type+'\')">📄 View PDF / Print</button>'+(waOn?'<button type="button" class="primary" data-gl-wa-feature="1" onclick="shareLedgerWhatsApp(\''+type+'\')">📲 Share via WhatsApp</button>':'')+'</div>';
   const openingLabel=money?v2Money(opening):fmt(opening)+' g',closingLabel=money?v2Money(summaryClosing):fmt(summaryClosing)+' g';

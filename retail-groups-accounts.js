@@ -608,8 +608,10 @@
     if (cust) {
       const txRows = [];
       const custOpen = typeof accountOpening === 'function' ? accountOpening(cust, 'customer') : n(cust.openingAmount ?? cust.opening);
-      if (custOpen !== 0) {
-        txRows.push({ date: 'Opening', ref: 'OB', type: 'Opening Balance', particulars: 'Customer opening balance', dr: custOpen > 0 ? custOpen : 0, cr: custOpen < 0 ? Math.abs(custOpen) : 0, wt: 0 });
+      const cSide = v => String(v || 'DR').toUpperCase() === 'CR' ? -1 : 1;
+      const custOpenWt = cSide(cust.openingGoldSide) * n(cust.openingGold) + cSide(cust.openingSilverSide) * n(cust.openingSilver);
+      if (custOpen !== 0 || custOpenWt !== 0) {
+        txRows.push({ date: 'Opening', ref: 'OB', type: 'Opening Balance', particulars: 'Customer opening balance', dr: custOpen > 0 ? custOpen : 0, cr: custOpen < 0 ? Math.abs(custOpen) : 0, wt: custOpenWt });
       }
       (db.sales || []).filter(s => s.partyId === cust.id && s.accountType === 'customer').forEach(s => {
         const srNote = n(s.salesReturnAmount) > 0 ? ' (after Sales Return −' + rateMoney(s.salesReturnAmount) + ')' : '';
@@ -917,7 +919,11 @@
       if (l) saveDoc('retail-ledger', Object.assign({}, l, { openingAmount: amt, openingSide: side, pureWeight: wt, pureSide: wtSide, openingIsAdvance: adv, openingEffectiveDate: effDate, ornamentsType: orn }));
     } else if (kind === 'customer') {
       const c = (db.customers || []).find(x => x.id === id);
-      if (c) { const obVal = side === 'CR' ? -amt : amt; c.openingAmount = obVal; c.opening = obVal; c.openingEffectiveDate = effDate; c.updatedAt = new Date().toISOString(); }
+      if (c) { const obVal = side === 'CR' ? -amt : amt; c.openingAmount = obVal; c.opening = obVal; c.openingSide = side; if (wt > 0 || n(c.openingGold)) { c.openingGold = wt; c.openingGoldSide = wtSide; } c.openingEffectiveDate = effDate; c.updatedAt = new Date().toISOString(); }
+    } else if (kind === 'shop-opening') {
+      // Same record as Stock & Tagging / Accounts -> Opening Cash & Bank Direct Entries (retail-shop-opening)
+      const r = (db.retailDocuments || []).find(x => x && (x.kind || x.type) === 'retail-shop-opening' && String(x.id) === String(id));
+      if (r && amt > 0) { r.amount = amt; if (effDate) r.when = effDate; r.updatedAt = new Date().toISOString(); }
     } else if (kind === 'supplier') {
       const s = (db.retailSuppliers || []).find(x => x.id === id);
       if (s) { s.openingAmount = side === 'DR' ? -amt : amt; s.openingGold = wtSide === 'DR' ? -wt : wt; s.openingEffectiveDate = effDate; s.updatedAt = new Date().toISOString(); }
@@ -938,9 +944,11 @@
     const items = [];
     if (scope === 'All' || scope === 'General Ledgers') {
       retailLedgers().forEach(l => items.push({ kind: 'ledger', id: l.id, name: l.name, mobile: l.mobile || '', group: l.parentGroup, orn: l.ornamentsType || 'None', amt: Math.abs(n(l.openingAmount)), side: l.openingSide || 'DR', wt: Math.abs(n(l.pureWeight)), wtSide: l.pureSide || 'DR', adv: !!l.openingIsAdvance, date: l.openingEffectiveDate || '' }));
+      // Shop Opening cash / bank (same records as Opening Cash & Bank Direct Entries) so totals match
+      docs('retail-shop-opening').filter(r => r && ['Cash in hand','Bank'].includes(r.category)).forEach(r => items.push({ kind: 'shop-opening', id: r.id, name: (r.description || r.category) + ' (Shop Opening)', mobile: '', group: r.category === 'Bank' ? bankGroup : cashGroup, orn: 'None', amt: Math.abs(n(r.amount)), side: 'DR', wt: 0, wtSide: 'DR', adv: false, date: r.when || '' }));
     }
     if (scope === 'All' || scope === 'Customers') {
-      (db.customers || []).forEach(c => { const ob = n(c.openingAmount ?? c.opening); items.push({ kind: 'customer', id: c.id, name: c.name, mobile: c.phone || '', group: c.parentGroup || 'Sundry Debtors', orn: 'GOLD', amt: Math.abs(ob), side: ob < 0 ? 'CR' : 'DR', wt: 0, wtSide: 'DR', adv: ob < 0, date: c.openingEffectiveDate || '' }); });
+      (db.customers || []).forEach(c => { const ob = n(c.openingAmount ?? c.opening); items.push({ kind: 'customer', id: c.id, name: c.name, mobile: c.phone || '', group: c.parentGroup || 'Sundry Debtors', orn: 'GOLD', amt: Math.abs(ob), side: ob < 0 ? 'CR' : 'DR', wt: Math.abs(n(c.openingGold)), wtSide: String(c.openingGoldSide || 'DR').toUpperCase() === 'CR' ? 'CR' : 'DR', adv: ob < 0, date: c.openingEffectiveDate || '' }); });
     }
     if (scope === 'All' || scope === 'Suppliers') {
       (db.retailSuppliers || []).forEach(s => items.push({ kind: 'supplier', id: s.id, name: s.name, mobile: s.phone || '', group: s.parentGroup || 'Sundry Creditors', orn: 'GOLD', amt: Math.abs(n(s.openingAmount)), side: n(s.openingAmount) < 0 ? 'DR' : 'CR', wt: Math.abs(n(s.openingGold)), wtSide: n(s.openingGold) < 0 ? 'DR' : 'CR', adv: false, date: s.openingEffectiveDate || '' }));
@@ -959,9 +967,9 @@
       + '<td><span class="pill">' + esc(it.group) + '</span></td>'
       + '<td><select data-ob-orn class="rga-ob-select" style="width:92px!important" ' + (it.kind !== 'ledger' ? 'disabled' : '') + '>' + opts(['None','GOLD','SILVER','DIAMOND'], it.orn) + '</select></td>'
       + '<td><input type="number" step=".01" min="0" data-ob-amt class="rga-ob-input" value="' + (it.amt || 0) + '"></td>'
-      + '<td><select data-ob-side class="rga-ob-select">' + opts(['DR','CR'], it.side) + '</select></td>'
-      + '<td><input type="number" step=".001" min="0" data-ob-wt class="rga-ob-input" value="' + (it.wt || 0) + '" ' + (it.kind === 'customer' ? 'disabled' : '') + '></td>'
-      + '<td><select data-ob-wtside class="rga-ob-select" ' + (it.kind === 'customer' ? 'disabled' : '') + '>' + opts(['DR','CR'], it.wtSide) + '</select></td>'
+      + '<td><select data-ob-side class="rga-ob-select" ' + (it.kind === 'shop-opening' ? 'disabled' : '') + '>' + opts(['DR','CR'], it.side) + '</select></td>'
+      + '<td><input type="number" step=".001" min="0" data-ob-wt class="rga-ob-input" value="' + (it.wt || 0) + '" ' + (it.kind === 'shop-opening' ? 'disabled' : '') + '></td>'
+      + '<td><select data-ob-wtside class="rga-ob-select" ' + (it.kind === 'shop-opening' ? 'disabled' : '') + '>' + opts(['DR','CR'], it.wtSide) + '</select></td>'
       + '<td style="text-align:center"><input type="checkbox" data-ob-adv ' + (it.adv ? 'checked' : '') + '></td>'
       + '<td><input type="date" data-ob-date class="rga-ob-input" style="width:136px!important" value="' + esc(it.date) + '"></td>'
       + '<td><button type="button" onclick="rgaSaveSingleOB(this)">Save</button>' + (it.kind === 'ledger' ? ' <button type="button" onclick="rgaEditOpeningLedger(\'' + esc(it.id) + '\')">Edit</button>' : '') + '</td>'
@@ -1563,6 +1571,19 @@
         if (ledger) add(ledger, line.debit, line.credit);
       }
     }
+    // Supplier & customer metal balances (read-only). Supplier +ve balance = metal payable (Cr).
+    const isGold = /gold/i.test(metal);
+    (db.retailSuppliers || []).forEach(s => {
+      const b = typeof rpSupplierBalance === 'function' ? rpSupplierBalance(s.id, '', asOf) : { gold: n(s.openingGold), silver: n(s.openingSilver) };
+      const g = n(isGold ? b.gold : b.silver);
+      if (Math.abs(g) >= 0.0005) add({ id: 'sup:' + s.id, name: s.name, parentGroup: s.parentGroup || 'Sundry Creditors' }, g < 0 ? -g : 0, g > 0 ? g : 0);
+    });
+    (db.customers || []).forEach(c => {
+      const sideOf = v => String(v || 'DR').toUpperCase() === 'CR' ? -1 : 1;
+      let g = isGold ? sideOf(c.openingGoldSide) * n(c.openingGold) : sideOf(c.openingSilverSide) * n(c.openingSilver);
+      if (isGold) (db.payments || []).filter(p => p && p.accountType === 'customer' && p.partyId === c.id && p.retailKind === 'metal' && String(p.when || p.date || p.createdAt || '').slice(0, 10) <= asOf).forEach(p => { g -= n(p.pureGrams); });
+      if (Math.abs(g) >= 0.0005) add({ id: 'cust:' + c.id, name: c.name, parentGroup: c.parentGroup || 'Sundry Debtors' }, g > 0 ? g : 0, g < 0 ? -g : 0);
+    });
     return [...totals.values()].sort((a, b) => a.name.localeCompare(b.name));
   }
 

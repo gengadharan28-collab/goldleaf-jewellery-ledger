@@ -439,6 +439,9 @@ window.rbOpenCustomerAdd=function(prefillArg){
     +'<label class="gl-cust-add-field"><span>City / Town</span><input name="city" type="text" autocomplete="address-level2" placeholder="e.g. Theni, Madurai"></label>'
     +'<label class="gl-cust-add-field"><span>Address</span><input name="address" type="text" autocomplete="street-address" placeholder="Street / Area"></label>'
     +'<label class="gl-cust-add-field"><span>Notes</span><input name="notes" type="text" placeholder="Landmark / Ref"></label>'
+    +'<label class="gl-cust-add-field"><span>Opening Balance \u20b9</span><span style="display:flex;gap:6px;min-width:0"><input name="openingAmount" type="number" min="0" step=".01" inputmode="decimal" placeholder="0.00" style="flex:1;min-width:0"><select name="openingSide" aria-label="Opening balance Dr or Cr" style="width:64px;flex:0 0 64px"><option value="DR">Dr</option><option value="CR">Cr</option></select></span></label>'
+    +'<label class="gl-cust-add-field"><span>Opening Gold g</span><span style="display:flex;gap:6px;min-width:0"><input name="openingGold" type="number" min="0" step=".001" inputmode="decimal" placeholder="0.000" style="flex:1;min-width:0"><select name="openingGoldSide" aria-label="Opening gold Dr or Cr" style="width:64px;flex:0 0 64px"><option value="DR">Dr</option><option value="CR">Cr</option></select></span></label>'
+    +'<label class="gl-cust-add-field"><span>Opening Silver g</span><span style="display:flex;gap:6px;min-width:0"><input name="openingSilver" type="number" min="0" step=".001" inputmode="decimal" placeholder="0.000" style="flex:1;min-width:0"><select name="openingSilverSide" aria-label="Opening silver Dr or Cr" style="width:64px;flex:0 0 64px"><option value="DR">Dr</option><option value="CR">Cr</option></select></span></label>'
     +'</form>'
     +'</section>'
     +'</div>';
@@ -1640,3 +1643,48 @@ window.rbOpenReturnPanel=function(button){
   for(const type of ['input','change'])section.addEventListener(type,event=>{event.stopPropagation();window.glNotifyHostReturnChanged(section);});
   section.scrollIntoView({block:'nearest'});
 };
+
+// v2.40.33: Customer opening Cr/Dr + opening Gold/Silver grams (optional fields).
+// Wraps the core saveCustomer so the new optional fields are stored, and existing opening
+// values are never wiped when a form without these fields is saved.
+(function(){
+  const OB_KEYS=['openingAmount','opening','openingSide','openingGold','openingGoldSide','openingSilver','openingSilverSide'];
+  const side=v=>String(v||'DR').toUpperCase()==='CR'?'CR':'DR';
+  function install(){
+    const orig=window.saveCustomer;
+    if(typeof orig!=='function'||orig.__glObWrapped)return !!(orig&&orig.__glObWrapped);
+    const wrapped=async function(e,onSaved){
+      const form=e&&e.target&&e.target.tagName==='FORM'?e.target:null;
+      const fd=form?new FormData(form):null;
+      const has=k=>!!(fd&&fd.has(k));
+      const id=fd?String(fd.get('id')||''):'';
+      const before=new Set((db.customers||[]).map(c=>c.id));
+      const oldRec=id?(db.customers||[]).find(c=>c.id===id):null;
+      const oldVals=oldRec?Object.fromEntries(OB_KEYS.map(k=>[k,oldRec[k]])):null;
+      const result=await orig.apply(this,arguments);
+      try{
+        const target=id?(db.customers||[]).find(c=>c.id===id):(db.customers||[]).find(c=>!before.has(c.id));
+        if(!target)return result;
+        let changed=false;
+        const setv=(k,v)=>{if(target[k]!==v){target[k]=v;changed=true;}};
+        if(has('openingAmount')&&has('openingSide')){
+          const s=side(fd.get('openingSide')),amt=Math.abs(n(fd.get('openingAmount')));
+          setv('openingAmount',s==='CR'?-amt:amt);setv('opening',s==='CR'?-amt:amt);if(amt)setv('openingSide',s);
+        }else if(!has('openingAmount')&&oldVals){
+          for(const k of ['openingAmount','opening','openingSide'])if(oldVals[k]!==undefined)setv(k,oldVals[k]);
+        }
+        for(const m of ['Gold','Silver']){
+          const k='opening'+m,ks=k+'Side';
+          if(has(k)){const g=Math.abs(n(fd.get(k)));if(g||target[k]!==undefined||(oldVals&&oldVals[k]!==undefined)){setv(k,g);setv(ks,side(fd.get(ks)));}}
+          else if(oldVals){if(oldVals[k]!==undefined)setv(k,oldVals[k]);if(oldVals[ks]!==undefined)setv(ks,oldVals[ks]);}
+        }
+        if(changed){try{save()}catch(_){}if(typeof render==='function'&&!onSaved)render();}
+      }catch(err){console.warn('Customer opening fields not applied',err)}
+      return result;
+    };
+    wrapped.__glObWrapped=true;
+    window.saveCustomer=wrapped;
+    return true;
+  }
+  if(!install()){document.addEventListener('DOMContentLoaded',install);window.addEventListener('load',install);}
+})();
