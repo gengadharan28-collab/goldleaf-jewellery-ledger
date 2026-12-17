@@ -1466,17 +1466,19 @@ render();
   const obs=new MutationObserver(()=>{
     if(translating||window.__glInRender)return;
     const isTa=(getLang()==='ta');
-    const switcher=document.getElementById('glLangSwitcher');
-    if(!isTa&&!hasAppliedTamil&&switcher&&Boolean(switcher.closest('#app'))===document.body.classList.contains('gl-auth-active'))return;
+    if(!isTa&&!hasAppliedTamil){
+      const switcher=document.getElementById('glLangSwitcher');
+      if(switcher&&Boolean(switcher.closest('#app'))===document.body.classList.contains('gl-auth-active'))return;
+    }
     clearTimeout(timer);
-    timer=setTimeout(()=>{window.glTranslateApp();},60);
+    timer=setTimeout(()=>{window.glTranslateApp();},180);
   });
   window.addEventListener('DOMContentLoaded',()=>{
     const style=document.createElement('style');
     style.textContent='html:lang(ta) body{font-family:"Noto Sans Tamil","Nirmala UI",system-ui,sans-serif}html:lang(ta) body[data-erp] #nav button span:last-child,html:lang(ta) body[data-erp] #app :is(label,button,th,summary){line-height:1.45!important;overflow-wrap:normal}html:lang(ta) body[data-erp] #app :is(button,label,th,summary){white-space:normal}html:lang(ta) body[data-erp] #app select{max-width:100%}html:lang(ta) body[data-erp] #app :is(.rc-pos-labels-row,.rc-quote-meta-card,.rb-field){min-width:0}html:lang(ta) body[data-erp] #app th{min-width:84px;word-break:normal}';
     document.head.appendChild(style);
     window.glTranslateApp();
-    if(document.body)obs.observe(document.body,{childList:true,characterData:true,subtree:true});
+    if(document.body)obs.observe(document.body,{childList:true,subtree:true});
   });
 })();
 
@@ -1693,7 +1695,7 @@ render();
     }finally{busy=false;}
   };
   let t=null;
-  const run=()=>{clearTimeout(t);t=setTimeout(()=>{window.glIconifyTableActions();},40);};
+  const run=()=>{clearTimeout(t);t=setTimeout(()=>{window.glIconifyTableActions();},160);};
   window.addEventListener('DOMContentLoaded',()=>{
     window.glIconifyTableActions();
     if(document.body){
@@ -1702,7 +1704,11 @@ render();
         for(const m of muts){
           const el=m.target;
           if(el?.id==='toast'||el?.id==='glPrivacyCurtain'||el?.id==='glSecurityWatermark'||el?.closest?.('gl-angular-shell,.gl-ng-ico,svg')) continue;
-          if(m.addedNodes&&m.addedNodes.length){run();break;}
+          if(m.addedNodes&&m.addedNodes.length){
+            for(const nd of m.addedNodes){
+              if(nd.nodeType===1&&(nd.tagName==='TABLE'||nd.tagName==='TR'||nd.tagName==='TBODY'||nd.tagName==='BUTTON'||nd.querySelector?.('table,button'))){run();return;}
+            }
+          }
         }
       }).observe(document.body,{childList:true,subtree:true});
     }
