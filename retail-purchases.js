@@ -2231,13 +2231,16 @@ function rpLedgerModel(id){
     silver=rbGrams(silver+x.silver);
     return [whenShow(x),x.kind,x.ref,x.details,rateMoney(x.amount),fmt(x.gold),fmt(x.silver),rateMoney(amount),fmt(gold),fmt(silver)];
   });
+  const op=[n(supplier.openingAmount),n(supplier.openingGold),n(supplier.openingSilver)];
+  rows.unshift(['Opening','Opening Balance','OB','Balance brought forward',rateMoney(op[0]),fmt(op[1]),fmt(op[2]),rateMoney(op[0]),fmt(op[1]),fmt(op[2])]);
+  rows.push(['','Closing Balance','','As on date','','','',rateMoney(amount),fmt(gold),fmt(silver)]);
   return {
     kind:'ledger',retail:true,title:'RETAIL SUPPLIER LEDGER',entityLabel:'Supplier / seller',entityName:supplier.name,
     entityDetails:[supplier.address,supplier.city,supplier.phone,supplier.gst?'GSTIN '+supplier.gst:''].filter(Boolean).join(' · '),
     reference:'All dates',date:'',
     heads:['Date','Entry','Reference','Details','Amount ±₹','Gold ±g','Silver ±g','Amount balance ₹','Gold balance g','Silver balance g'],
     rows,
-    eventIds:events.map(x=>x.id||''),
+    eventIds:['',...events.map(x=>x.id||''),''],
     totals:[
       ['Opening amount',rateMoney(supplier.openingAmount)],
       ['Opening Gold',fmt(supplier.openingGold)+' g'],

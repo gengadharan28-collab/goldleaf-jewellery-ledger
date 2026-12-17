@@ -72,6 +72,8 @@
       return { id:o.id, when:dayOf(o.when||o.createdAt), category:cat, item:o.description||cat, metal, pcs:n(o.pieces), gross:wt, net:wt, purity:pur, pure: pur>0 ? Math.round(wt*pur/100*1000)/1000 : 0, amount:n(o.amount) };
     }).filter(r => r.pcs>0 || r.gross>0 || r.amount>0);
   };
+  // Customer opening metal (optional fields added in v2.40.33). +ve = Dr (customer owes metal), -ve = Cr.
+  const custOpeningGrams = (c) => (String(c?.openingGoldSide||'DR').toUpperCase()==='CR'?-1:1)*n(c?.openingGold) + (String(c?.openingSilverSide||'DR').toUpperCase()==='CR'?-1:1)*n(c?.openingSilver);
   const allPurchases = () => {
     const a = docs('purchase'), b = docs('bill-entry'), c = docs('retail-purchase');
     const seen = new Set();
@@ -1047,16 +1049,17 @@
       subToolbar = '<select onchange="rarState.partyType=this.value;render()">'+opts(['All','Customers (Debtors)','Suppliers (Creditors)','Custom Ledgers'], rarState.partyType)+'</select> '
         + '<select onchange="rarState.outStatus=this.value;render()">'+opts(['All','Due Only','Advance / Credit','Settled'], rarState.outStatus)+'</select>';
       const rows = [];
-      let totOpen=0, totDr=0, totCr=0, totBal=0, totWt=0;
-      const pushParty = (name, group, phone, city, open, dr, cr, wt=0) => {
+      let totOpen=0, totDr=0, totCr=0, totBal=0, totWt=0, totOpWt=0;
+      const wSide = v => fmt(Math.abs(v))+' g '+(v>=0?'Dr':'Cr');
+      const pushParty = (name, group, phone, city, open, dr, cr, wt=0, opWt=0) => {
         const bal = rbRound(open + dr - cr);
         const status = bal > 0.01 ? 'Due' : bal < -0.01 ? 'Advance / Credit' : 'Settled';
         if(rarState.outStatus === 'Due Only' && bal <= 0.01) return;
         if(rarState.outStatus === 'Advance / Credit' && bal >= -0.01) return;
         if(rarState.outStatus === 'Settled' && Math.abs(bal) > 0.01) return;
-        totOpen+=open; totDr+=dr; totCr+=cr; totBal+=bal; totWt+=wt;
+        totOpen+=open; totDr+=dr; totCr+=cr; totBal+=bal; totWt+=wt; totOpWt+=opWt;
         const badge = bal>0.01 ? '<span class="rco-badge rco-badge-cancel">Due DR</span>' : bal<-0.01 ? '<span class="rco-badge rco-badge-wait">Credit CR</span>' : '<span class="rco-badge rco-badge-open">Settled</span>';
-        rows.push(['<b>'+esc(name)+'</b>', esc(group), esc(phone||'—'), esc(city||'—'), rateMoney(open), rateMoney(dr), rateMoney(cr), fmt(wt)+' g', '<b>'+rateMoney(Math.abs(bal))+' '+(bal>=0?'DR':'CR')+'</b>', badge]);
+        rows.push(['<b>'+esc(name)+'</b>', esc(group), esc(phone||'—'), esc(city||'—'), rateMoney(open), wSide(opWt), rateMoney(dr), rateMoney(cr), wSide(wt), '<b>'+rateMoney(Math.abs(bal))+' '+(bal>=0?'DR':'CR')+'</b>', badge]);
       };
       if(rarState.partyType === 'All' || rarState.partyType === 'Customers (Debtors)'){
         custs.forEach(c => {
@@ -1067,7 +1070,8 @@
             + returns.filter(r=>r.partyId===c.id).reduce((a,r)=>a+Math.max(0,n(r.amount)-n(r.refundAmount)),0)
             + cSales.reduce((a,s)=>a+n(s.collectedAmount),0);
           const metalAdv = pays.filter(p=>p.partyId===c.id&&p.retailKind==='metal').reduce((a,p)=>a+n(p.pureGrams),0);
-          pushParty(c.name, c.parentGroup||'Sundry Debtors', c.phone||c.mobile, c.city, open, totSale, totPaid, metalAdv);
+          const cOpW = custOpeningGrams(c);
+          pushParty(c.name, c.parentGroup||'Sundry Debtors', c.phone||c.mobile, c.city, open, totSale, totPaid, cOpW - metalAdv, cOpW);
         });
       }
       if(rarState.partyType === 'All' || rarState.partyType === 'Suppliers (Creditors)'){
@@ -1077,22 +1081,32 @@
           const totPur = sPur.reduce((a,p)=>a+n(p.amountDebit??p.totalAmount??p.netAmount??p.amount),0);
           const totPaid = sPur.reduce((a,p)=>a+n(p.paidAmount),0) + supPays.filter(p=>p.supplierId===s.id).reduce((a,p)=>a+n(p.amountCredit),0);
           const balObj = typeof rpSupplierBalance==='function' ? rpSupplierBalance(s.id) : {gold:0,silver:0};
-          pushParty(s.name, s.parentGroup||'Sundry Creditors', s.phone||s.mobile, s.city, open, totPaid, totPur, n(balObj.gold)+n(balObj.silver));
+          // Supplier metal: positive = payable to supplier (Cr)
+          pushParty(s.name, s.parentGroup||'Sundry Creditors', s.phone||s.mobile, s.city, open, totPaid, totPur, -(n(balObj.gold)+n(balObj.silver)), -(n(s.openingGold)+n(s.openingSilver)));
         });
       }
       if(rarState.partyType === 'All' || rarState.partyType === 'Custom Ledgers'){
+        const lname = x => String(x||'').trim().toLowerCase();
+        const ledNames = new Set(ledgersList.map(l=>lname(l.name)));
+        const firstOf = grp => (ledgersList.find(l=>l.parentGroup===grp && !l.disabled) || ledgersList.find(l=>l.parentGroup===grp) || {}).id;
+        const primaryCashId = firstOf('Cash in hand'), primaryBankId = firstOf('Bank Accounts');
+        const shopOpFor = l => docs('retail-shop-opening').filter(r => r && r.category===(l.parentGroup==='Bank Accounts'?'Bank':'Cash in hand')
+          && (lname(r.description)===lname(l.name) || (!ledNames.has(lname(r.description)) && l.id===(r.category==='Bank'?primaryBankId:primaryCashId)))).reduce((a,r)=>a+n(r.amount),0);
         ledgersList.forEach(l => {
           const open = (l.openingSide==='CR'?-1:1)*n(l.openingAmount);
-          let dr=0, cr=0;
+          const opW = (l.pureSide==='CR'?-1:1)*n(l.pureWeight);
+          let dr=0, cr=0, wd=0, wc=0;
           postings.forEach(post => {
-            if(post.measure!=='Amount') return;
-            (post.lines||[]).filter(ln=>ln.ledgerId===l.id&&inRange(ln.date||post.date)).forEach(ln=>{ dr+=n(ln.debit); cr+=n(ln.credit); });
+            (post.lines||[]).filter(ln=>ln.ledgerId===l.id&&inRange(ln.date||post.date)).forEach(ln=>{ if(post.measure==='Amount'){ dr+=n(ln.debit); cr+=n(ln.credit); } else { wd+=n(ln.debit); wc+=n(ln.credit); } });
           });
-          pushParty(l.name, l.parentGroup, l.mobile, l.city, open, dr, cr, n(l.pureWeight));
+          // Shop Opening cash / bank entries for this cash or bank ledger (e.g. Main Cash in Hand)
+          const isCashBank = l.parentGroup==='Cash in hand' || l.parentGroup==='Bank Accounts';
+          const shopOp = isCashBank ? shopOpFor(l) : 0;
+          pushParty(l.name, l.parentGroup, l.mobile, l.city, open + shopOp, dr, cr, opW + wd - wc, opW);
         });
       }
-      if(rows.length) rows.push(['<b>Total ('+rows.length+')</b>','','','',rateMoney(totOpen),rateMoney(totDr),rateMoney(totCr),fmt(totWt)+' g','<b>'+rateMoney(Math.abs(totBal))+' '+(totBal>=0?'DR':'CR')+'</b>','']);
-      content = rows.length ? rarTable(['Ledger','Parent Group','Mobile No','City','Opening ₹','Debit ₹','Credit ₹','Metal g','Balance Amount ₹','Status'], rows) : '<p class="empty">No matching outstanding accounts.</p>';
+      if(rows.length) rows.push(['<b>Total ('+rows.length+')</b>','','','',rateMoney(totOpen),wSide(totOpWt),rateMoney(totDr),rateMoney(totCr),wSide(totWt),'<b>'+rateMoney(Math.abs(totBal))+' '+(totBal>=0?'DR':'CR')+'</b>','']);
+      content = rows.length ? rarTable(['Ledger','Parent Group','Mobile No','City','Opening ₹','Opening g','Debit ₹','Credit ₹','Metal g (Dr/Cr)','Balance Amount ₹','Status'], rows) : '<p class="empty">No matching outstanding accounts.</p>';
     }
     else if(name === 'Outstanding V1 Report'){
       subToolbar = '<select onchange="rarState.ageBucket=this.value;render()">'+opts(['All','0–30 Days','31–60 Days','61–90 Days','90+ Days'], rarState.ageBucket)+'</select>';
@@ -1524,17 +1538,29 @@
       const allLedgerNames = [...new Set([...custs.map(c=>c.name),...sups.map(s=>s.name),...ledgersList.map(l=>l.name)].filter(Boolean))].sort();
       subToolbar = '<select onchange="rarState.ledgerId=this.value;render()"><option value="">All Ledgers</option>'+opts(allLedgerNames, rarState.ledgerId)+'</select>';
       const entries = [];
-      const addL = (dt, no, type, ledger, mode, notes, dr, cr, wd=0, wc=0, adv=0) => {
+      const fromD = rarState.from || '';
+      const ob = { dr:0, cr:0, wd:0, wc:0 };
+      const addL = (dt, no, type, ledger, mode, notes, dr, cr, wd=0, wc=0, adv=0, isOpening=false) => {
         if(rarState.ledgerId && ledger !== rarState.ledgerId) return;
         const d = dayOf(dt);
+        // Opening rows and pre-period movements roll into the pinned Opening Balance row
+        if(isOpening || (fromD && d && d < fromD)){ ob.dr+=n(dr); ob.cr+=n(cr); ob.wd+=n(wd); ob.wc+=n(wc); return; }
         if(!d || !inRange(d)) return;
         entries.push({ d, no, type, ledger:ledger||'—', mode:mode||'—', notes:notes||'—', dr:n(dr), cr:n(cr), wd:n(wd), wc:n(wc), adv:n(adv) });
       };
-      sales.forEach(s => { const c=getCust(s.partyId); addL(s.when||s.createdAt, s.documentNo||s.id.slice(0,8), 'Sales Bill', c.name, s.collectedMethod||'Bill', s.product||'Jewellery Sale', s.amount, s.collectedAmount, s.weight, 0, s.cashAdvanceAmount); });
-      returns.forEach(r => { const c=getCust(r.partyId); addL(r.when||r.date||r.createdAt, r.documentNo||r.id.slice(0,8), 'Sales Return', c.name, 'Credit Note', r.product||'Sales Return', 0, r.amount, 0, r.returnWeight||r.weight, 0); });
-      pays.forEach(p => { const c=getCust(p.partyId); addL(p.when||p.date||p.createdAt, p.documentNo||p.reference||p.id.slice(0,8), 'Customer '+(p.retailKind||'Receipt'), c.name, p.method||'Cash', p.notes||'Receipt', 0, p.amount, 0, p.pureGrams, p.retailKind==='advance'?p.amount:0); });
-      purch.forEach(p => { const s=getSup(p.supplierId); addL(p.when||p.date||p.createdAt, p.documentNo||p.id.slice(0,8), 'Purchase Bill', s.name, 'Purchase', p.remarks||'Purchase', p.paidAmount, p.totalAmount||p.amount, 0, p.netWeight, 0); });
-      supPays.forEach(sp => { const s=getSup(sp.supplierId); addL(sp.when||sp.date||sp.createdAt, sp.documentNo||sp.id.slice(0,8), 'Supplier Payment', s.name, sp.method||'Cash', sp.notes||'Payment', sp.amountCredit, 0, n(sp.goldCredit)+n(sp.silverCredit), 0, 0); });
+      // All-time lists (To-date still applies) so pre-period movements can form the opening balance
+      const allTime = fn => { const f = rarState.from; rarState.from = ''; try { return fn(); } finally { rarState.from = f; } };
+      const lSales = allTime(rSales), lReturns = allTime(rReturns), lPays = allTime(rPays), lPurch = allTime(rPurch), lSupPays = allTime(rSupPays);
+      // Master openings (customer / supplier / custom ledger) + Shop Opening cash & bank
+      custs.forEach(c => { const o = typeof accountOpening === 'function' ? accountOpening(c, 'customer') : n(c.openingAmount ?? c.opening), g = custOpeningGrams(c); if(o||g) addL('', 'OB', 'Opening Balance', c.name, '', '', o>0?o:0, o<0?-o:0, g>0?g:0, g<0?-g:0, 0, true); });
+      sups.forEach(s => { const o = n(s.openingAmount), g = n(s.openingGold)+n(s.openingSilver); if(o||g) addL('', 'OB', 'Opening Balance', s.name, '', '', o<0?-o:0, o>0?o:0, g<0?-g:0, g>0?g:0, 0, true); });
+      ledgersList.forEach(l => { const o = n(l.openingAmount), w = n(l.pureWeight); if(o||w) addL('', 'OB', 'Opening Balance', l.name, '', '', l.openingSide==='CR'?0:o, l.openingSide==='CR'?o:0, l.pureSide==='CR'?0:w, l.pureSide==='CR'?w:0, 0, true); });
+      docs('retail-shop-opening').filter(r=>r && (r.category==='Cash in hand'||r.category==='Bank')).forEach(r => addL('', 'OB', 'Shop Opening', r.description||r.category, '', '', r.amount, 0, 0, 0, 0, true));
+      lSales.forEach(s => { const c=getCust(s.partyId); addL(s.when||s.createdAt, s.documentNo||s.id.slice(0,8), 'Sales Bill', c.name, s.collectedMethod||'Bill', s.product||'Jewellery Sale', s.amount, s.collectedAmount, s.weight, 0, s.cashAdvanceAmount); });
+      lReturns.forEach(r => { const c=getCust(r.partyId); addL(r.when||r.date||r.createdAt, r.documentNo||r.id.slice(0,8), 'Sales Return', c.name, 'Credit Note', r.product||'Sales Return', 0, r.amount, 0, r.returnWeight||r.weight, 0); });
+      lPays.forEach(p => { const c=getCust(p.partyId); addL(p.when||p.date||p.createdAt, p.documentNo||p.reference||p.id.slice(0,8), 'Customer '+(p.retailKind||'Receipt'), c.name, p.method||'Cash', p.notes||'Receipt', 0, p.amount, 0, p.pureGrams, p.retailKind==='advance'?p.amount:0); });
+      lPurch.forEach(p => { const s=getSup(p.supplierId); addL(p.when||p.date||p.createdAt, p.documentNo||p.id.slice(0,8), 'Purchase Bill', s.name, 'Purchase', p.remarks||'Purchase', p.paidAmount, p.totalAmount||p.amount, 0, p.netWeight, 0); });
+      lSupPays.forEach(sp => { const s=getSup(sp.supplierId); addL(sp.when||sp.date||sp.createdAt, sp.documentNo||sp.id.slice(0,8), 'Supplier Payment', s.name, sp.method||'Cash', sp.notes||'Payment', sp.amountCredit, 0, n(sp.goldCredit)+n(sp.silverCredit), 0, 0); });
       const lMap = new Map(ledgersList.map(l=>[l.id,l]));
       postings.forEach(post => (post.lines||[]).forEach(ln => {
         const l = lMap.get(ln.ledgerId); if(!l) return;
@@ -1543,12 +1569,19 @@
       }));
       entries.sort((a,b)=>a.d.localeCompare(b.d));
       let totDr=0, totCr=0, totWd=0, totWc=0, totAdv=0;
+      const obAmt = rbRound(ob.dr-ob.cr), obWt = rbGrams(ob.wd-ob.wc);
+      let runA = obAmt, runW = obWt;
+      const sA = v => rateMoney(Math.abs(v))+' '+(v>=0?'Dr':'Cr'), sW = v => fmt(Math.abs(v))+' g '+(v>=0?'Dr':'Cr');
       const rows = entries.map(e => {
         totDr+=e.dr; totCr+=e.cr; totWd+=e.wd; totWc+=e.wc; totAdv+=e.adv;
-        return [esc(e.d),'<b>'+esc(e.no)+'</b>',esc(e.type),'<b>'+esc(e.ledger)+'</b>',esc(e.mode),esc(e.notes),rateMoney(e.dr),rateMoney(e.cr),fmt(e.wd)+' g',fmt(e.wc)+' g',rateMoney(e.adv)];
+        runA = rbRound(runA + e.dr - e.cr); runW = rbGrams(runW + e.wd - e.wc);
+        return [esc(e.d),'<b>'+esc(e.no)+'</b>',esc(e.type),'<b>'+esc(e.ledger)+'</b>',esc(e.mode),esc(e.notes),rateMoney(e.dr),rateMoney(e.cr),fmt(e.wd)+' g',fmt(e.wc)+' g',rateMoney(e.adv),'<b>'+sA(runA)+'</b>','<b>'+sW(runW)+'</b>'];
       });
-      if(rows.length) rows.push(['<b>Total ('+rows.length+')</b>','','','','','','<b>'+rateMoney(totDr)+'</b>','<b>'+rateMoney(totCr)+'</b>','<b>'+fmt(totWd)+' g</b>','<b>'+fmt(totWc)+' g</b>','<b>'+rateMoney(totAdv)+'</b>']);
-      content = rows.length ? rarTable(['Date','Txn.No','Txn Type','Ledger Name','Mode','Narration','Amount (D)','Amount (C)','Wgt (D)','Wgt (C)','Advance'], rows) : '<p class="empty">No ledger transactions in this period.</p>';
+      const B = x => '<b>'+x+'</b>';
+      rows.unshift([B('Opening Balance'),'','',B(esc(rarState.ledgerId||'All Ledgers')),'','',B(rateMoney(ob.dr)),B(rateMoney(ob.cr)),B(fmt(ob.wd)+' g'),B(fmt(ob.wc)+' g'),'',B(sA(obAmt)),B(sW(obWt))]);
+      if(entries.length) rows.push([B('Total ('+entries.length+')'),'','','','','',B(rateMoney(totDr)),B(rateMoney(totCr)),B(fmt(totWd)+' g'),B(fmt(totWc)+' g'),B(rateMoney(totAdv)),B(sA(runA)),B(sW(runW))]);
+      rows.push([B('Closing Balance'),'','','','','',B(rateMoney(runA>0?runA:0)),B(rateMoney(runA<0?-runA:0)),B(fmt(runW>0?runW:0)+' g'),B(fmt(runW<0?-runW:0)+' g'),'',B(sA(runA)),B(sW(runW))]);
+      content = rarTable(['Date','Txn.No','Txn Type','Ledger Name','Mode','Narration','Amount (D)','Amount (C)','Wgt (D)','Wgt (C)','Advance','Balance ₹','Balance g'], rows);
     }
     else if(name === 'Customer Inactive Report'){
       const rows = custs.map(c => {

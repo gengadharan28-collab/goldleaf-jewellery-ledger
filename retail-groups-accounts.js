@@ -713,7 +713,10 @@
       else {
         const sFrom = rgaState.ledStmtFrom || '', sTo = rgaState.ledStmtTo || '', sQ = (rgaState.ledStmtSearch || '').trim().toLowerCase();
         const skipOb = !!rgaState.ledStmtSkipOb, skipAdv = !!rgaState.ledStmtSkipAdv, showRun = rgaState.ledStmtShowRun !== false;
+        const isObRow = r => r.ref === 'OB' || /^(opening balance|shop opening)/i.test(String(r.type || ''));
+        const obRows = skipOb ? [] : st.rows.filter(r => isObRow(r) || (sFrom && r.date && r.date !== 'Opening' && r.date < sFrom));
         const filteredRows = st.rows.filter(r => {
+          if (isObRow(r)) return false;
           if (skipOb && /opening/i.test(String(r.type || '') + ' ' + String(r.particulars || ''))) return false;
           if (skipAdv && /advance/i.test(String(r.type || '') + ' ' + String(r.particulars || ''))) return false;
           if (sFrom && r.date && r.date < sFrom) return false;
@@ -721,17 +724,26 @@
           if (sQ && ![r.ref, r.type, r.particulars].join(' ').toLowerCase().includes(sQ)) return false;
           return true;
         });
-        let run = 0;
+        const obAmt = obRows.reduce((s, r) => s + n(r.dr) - n(r.cr), 0);
+        const obWt = obRows.reduce((s, r) => s + n(r.wt), 0);
+        const sideAmt = v => rateMoney(Math.abs(v)) + ' ' + (v >= 0 ? 'DR' : 'CR');
+        const sideWt = v => fmt(Math.abs(v)) + ' g ' + (v >= 0 ? 'Dr' : 'Cr');
+        let run = obAmt, runWt = obWt;
         const totDr = filteredRows.reduce((s, r) => s + r.dr, 0);
         const totCr = filteredRows.reduce((s, r) => s + r.cr, 0);
+        const totWt = filteredRows.reduce((s, r) => s + n(r.wt), 0);
         const rows = filteredRows.map(r => {
-          run += (r.dr - r.cr);
+          run += (r.dr - r.cr); runWt += n(r.wt);
           const base = [esc(r.date), '<b>' + esc(r.ref) + '</b>', esc(r.type), esc(r.particulars), rateMoney(r.dr), rateMoney(r.cr), r.wt ? fmt(r.wt) + ' g' : '—'];
-          if (showRun) base.push('<b>' + rateMoney(Math.abs(run)) + ' ' + (run >= 0 ? 'DR' : 'CR') + '</b>');
+          if (showRun) base.push('<b>' + sideAmt(run) + '</b>', '<b>' + sideWt(runWt) + '</b>');
           return base;
         });
+        const pin = (label, dr, cr, wt, ra, rw) => { const b = ['<b>' + label + '</b>', '', '', '', '<b>' + rateMoney(dr) + '</b>', '<b>' + rateMoney(cr) + '</b>', '<b>' + (wt ? fmt(wt) + ' g' : '—') + '</b>']; if (showRun) b.push('<b>' + sideAmt(ra) + '</b>', '<b>' + sideWt(rw) + '</b>'); return b; };
+        if (!skipOb) rows.unshift(pin('Opening Balance', obAmt > 0 ? obAmt : 0, obAmt < 0 ? -obAmt : 0, obWt, obAmt, obWt));
+        if (filteredRows.length) rows.push(pin('Total', totDr, totCr, totWt, run, runWt));
+        rows.push(pin('Closing Balance', run > 0 ? run : 0, run < 0 ? -run : 0, runWt, run, runWt));
         const heads = showRun
-          ? ['Date','Voucher / Ref','Type','Particulars','Debit ₹','Credit ₹','Weight g','Running Balance']
+          ? ['Date','Voucher / Ref','Type','Particulars','Debit ₹','Credit ₹','Weight g','Running Balance ₹','Running Balance g']
           : ['Date','Voucher / Ref','Type','Particulars','Debit ₹','Credit ₹','Weight g'];
         return '<div class="rco-toolbar"><div class="rco-toolbar-left"><h3>Ledger Statement :: ' + esc(st.name) + ' <small class="muted">(' + esc(st.group) + ')</small></h3></div>'
           + '<div class="rco-toolbar-right"><button type="button" class="primary" onclick="rgaPrintLedgerStatement(\'' + esc(rgaState.ledViewId) + '\')">Print Statement</button><button type="button" onclick="rgaState.ledViewId=\'\';render()">← Back to Ledgers</button></div></div>'
@@ -745,8 +757,8 @@
           + '<label><input type="checkbox" ' + (skipAdv ? 'checked' : '') + ' onchange="rgaState.ledStmtSkipAdv=this.checked;render()"> Skip Advance</label>'
           + '<label><input type="checkbox" ' + (showRun ? 'checked' : '') + ' onchange="rgaState.ledStmtShowRun=this.checked;render()"> Show Running Balance</label>'
           + '</div></div>'
-          + '<div class="rga-kpis"><div class="rga-kpi"><small>Total Debit</small><b>' + rateMoney(totDr) + '</b></div><div class="rga-kpi"><small>Total Credit</small><b>' + rateMoney(totCr) + '</b></div><div class="rga-kpi"><small>Closing Balance</small><b>' + rateMoney(Math.abs(totDr - totCr)) + ' ' + (totDr >= totCr ? 'DR' : 'CR') + '</b></div></div>'
-          + (rows.length ? table(heads, rows) : '<p class="empty">No matching transactions posted to this ledger.</p>');
+          + '<div class="rga-kpis"><div class="rga-kpi"><small>Opening Balance</small><b>' + sideAmt(obAmt) + '</b><small>' + sideWt(obWt) + '</small></div><div class="rga-kpi"><small>Total Debit</small><b>' + rateMoney(totDr) + '</b></div><div class="rga-kpi"><small>Total Credit</small><b>' + rateMoney(totCr) + '</b></div><div class="rga-kpi"><small>Closing Balance</small><b>' + sideAmt(run) + '</b></div><div class="rga-kpi"><small>Closing Balance g</small><b>' + sideWt(runWt) + '</b></div></div>'
+          + table(heads, rows);
       }
     }
 
@@ -1288,21 +1300,23 @@
     const from = rgaState.bookFrom || '', to = rgaState.bookTo || '', q = (rgaState.bookSearch || '').trim().toLowerCase();
     const ledMap = new Map(retailLedgers().map(l => [l.id, l]));
     const entries = [];
-    const pushTx = (date, ref, voucher, party, mode, dr, cr) => {
+    const ob = { dr: 0, cr: 0, wd: 0, wc: 0 };
+    const pushTx = (date, ref, voucher, party, mode, dr, cr, wd = 0, wc = 0) => {
       const d = String(date || '').slice(0, 10);
-      if (from && d < from) return;
+      // Opening rows (ref OB / Shop Opening) and anything before From-date roll into the pinned Opening Balance row
+      if (ref === 'OB' || (from && d && d !== 'Opening' && d < from)) { ob.dr += n(dr); ob.cr += n(cr); ob.wd += n(wd); ob.wc += n(wc); return; }
       if (to && d > to) return;
       if (q && ![ref, voucher, party, mode].join(' ').toLowerCase().includes(q)) return;
-      entries.push({ date: d, ref, voucher, party, mode, dr: n(dr), cr: n(cr) });
+      entries.push({ date: d, ref, voucher, party, mode, dr: n(dr), cr: n(cr), wd: n(wd), wc: n(wc) });
     };
 
     const isCashMode = m => isCashStrict(m);
     if (bTab === 'DayBook') {
       (db.sales || []).filter(s => s && s.accountType === 'customer' && rgaBrMatch(s)).forEach(s => {
-        pushTx(s.when, s.documentNo || s.id.slice(0, 8), 'Sales Bill', accountName(s.partyId, 'customer'), s.collectedMethod || 'Bill', s.amount, s.collectedAmount);
+        pushTx(s.when, s.documentNo || s.id.slice(0, 8), 'Sales Bill', accountName(s.partyId, 'customer'), s.collectedMethod || 'Bill', s.amount, s.collectedAmount, n(s.weight), 0);
       });
       (db.payments || []).filter(p => p && p.accountType === 'customer' && p.retailKind === 'return' && rgaBrMatch(p)).forEach(p => {
-        pushTx(p.when || p.date, p.documentNo || p.id.slice(0, 8), 'Sales Return', accountName(p.partyId, 'customer') + (p.product ? ' · ' + p.product : ''), p.appliedToBillNo ? ('Adj. ' + p.appliedToBillNo) : (p.method || 'Credit Note'), 0, p.amount);
+        pushTx(p.when || p.date, p.documentNo || p.id.slice(0, 8), 'Sales Return', accountName(p.partyId, 'customer') + (p.product ? ' · ' + p.product : ''), p.appliedToBillNo ? ('Adj. ' + p.appliedToBillNo) : (p.method || 'Credit Note'), 0, p.amount, 0, n(p.returnWeight));
       });
       rgaCollectRetailCashBankEvents('').forEach(ev => {
         if (ev.voucher === 'Bill Receipt') return;
@@ -1333,12 +1347,28 @@
       }
     });
     entries.sort((a, b) => String(a.date).localeCompare(String(b.date)));
-    let run = 0;
-    const totDr = entries.reduce((s, e) => s + e.dr, 0), totCr = entries.reduce((s, e) => s + e.cr, 0);
-    const rows = entries.map(e => {
-      run += (e.dr - e.cr);
-      return [esc(e.date), '<b>' + esc(e.ref) + '</b>', esc(e.voucher), esc(e.party), esc(e.mode), rateMoney(e.dr), rateMoney(e.cr), '<b>' + rateMoney(Math.abs(run)) + ' ' + (run >= 0 ? 'DR' : 'CR') + '</b>'];
+    const isDay = bTab === 'DayBook';
+    if (isDay) docs(postingKind).filter(v => /weight/i.test(String(v.measure || ''))).forEach(v => {
+      const wd = (v.lines || []).reduce((s, l) => s + n(l.debit), 0), wc = (v.lines || []).reduce((s, l) => s + n(l.credit), 0);
+      pushTx(v.date, v.billNumber || v.number, v.voucherType + ' (' + v.measure + ')', v.description || v.detail || v.voucherType, 'Metal', 0, 0, wd, wc);
     });
+    if (isDay) entries.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const obAmt = ob.dr - ob.cr, obWt = ob.wd - ob.wc;
+    const side = v => rateMoney(Math.abs(v)) + ' ' + (v >= 0 ? 'DR' : 'CR');
+    const sideG = v => fmt(Math.abs(v)) + ' g ' + (v >= 0 ? 'Dr' : 'Cr');
+    let run = obAmt, runWt = obWt;
+    const totDr = entries.reduce((s, e) => s + e.dr, 0), totCr = entries.reduce((s, e) => s + e.cr, 0);
+    const totWd = entries.reduce((s, e) => s + e.wd, 0), totWc = entries.reduce((s, e) => s + e.wc, 0);
+    const wCols = (wd, wc) => isDay ? [wd ? fmt(wd) : '', wc ? fmt(wc) : ''] : [];
+    const rows = entries.map(e => {
+      run += (e.dr - e.cr); runWt += (e.wd - e.wc);
+      return [esc(e.date), '<b>' + esc(e.ref) + '</b>', esc(e.voucher), esc(e.party), esc(e.mode), rateMoney(e.dr), rateMoney(e.cr), ...wCols(e.wd, e.wc), '<b>' + side(run) + '</b>'];
+    });
+    const pin = (label, dr, cr, wd, wc, bal) => ['<b>' + label + '</b>', '', '', '', '', '<b>' + rateMoney(dr) + '</b>', '<b>' + rateMoney(cr) + '</b>', ...wCols(wd, wc).map(x => '<b>' + x + '</b>'), '<b>' + side(bal) + '</b>'];
+    rows.unshift(pin('Opening Balance', ob.dr, ob.cr, ob.wd, ob.wc, obAmt));
+    if (entries.length) rows.push(pin('Total', totDr, totCr, totWd, totWc, run));
+    rows.push(pin('Closing Balance', run > 0 ? run : 0, run < 0 ? -run : 0, runWt > 0 ? runWt : 0, runWt < 0 ? -runWt : 0, run));
+    const bookHeads = ['Date','Ref / Voucher No','Voucher Type','Particulars / Party','Mode','Receipt / Dr ₹','Payment / Cr ₹', ...(isDay ? ['Weight Dr g','Weight Cr g'] : []), 'Running Balance'];
 
     return '<div class="rco-tabs" style="margin-bottom:10px">'
       + ['Cashbook','Bankbook','DayBook'].map(t => '<button type="button" class="' + (bTab === t ? 'active' : '') + '" onclick="rgaState.bookTab=\'' + t + '\';render()">' + t + '</button>').join('')
@@ -1346,8 +1376,8 @@
       + '</div>'
       + '<div class="rco-toolbar"><div class="rco-toolbar-left"><h3>' + esc(bTab) + '</h3><input class="rco-search" placeholder="Search ref, ledger, mode..." value="' + esc(rgaState.bookSearch) + '" onchange="rgaState.bookSearch=this.value;render()"><input type="date" value="' + esc(from) + '" onchange="rgaState.bookFrom=this.value;render()"><input type="date" value="' + esc(to) + '" onchange="rgaState.bookTo=this.value;render()"><button type="button" onclick="rgaState.bookSearch=rgaState.bookFrom=rgaState.bookTo=\'\';render()">Reset</button></div>'
       + '<div class="rco-toolbar-right"><button type="button" onclick="window.print()">Print</button></div></div>'
-      + '<div class="rga-kpis"><div class="rga-kpi"><small>Receipts / Debit</small><b>' + rateMoney(totDr) + '</b></div><div class="rga-kpi"><small>Payments / Credit</small><b>' + rateMoney(totCr) + '</b></div><div class="rga-kpi"><small>Net Closing</small><b>' + rateMoney(Math.abs(totDr - totCr)) + ' ' + (totDr >= totCr ? 'DR' : 'CR') + '</b></div></div>'
-      + (rows.length ? table(['Date','Ref / Voucher No','Voucher Type','Particulars / Party','Mode','Receipt / Dr ₹','Payment / Cr ₹','Running Balance'], rows) : '<p class="empty">No ' + esc(bTab.toLowerCase()) + ' transactions in this date range.</p>');
+      + '<div class="rga-kpis"><div class="rga-kpi"><small>Opening Balance</small><b>' + side(obAmt) + '</b>' + (isDay ? '<small>' + sideG(obWt) + '</small>' : '') + '</div><div class="rga-kpi"><small>Receipts / Debit</small><b>' + rateMoney(totDr) + '</b></div><div class="rga-kpi"><small>Payments / Credit</small><b>' + rateMoney(totCr) + '</b></div><div class="rga-kpi"><small>Closing Balance</small><b>' + side(run) + '</b>' + (isDay ? '<small>' + sideG(runWt) + '</small>' : '') + '</div></div>'
+      + table(bookHeads, rows);
   }
 
   // ======================== 7. FINANCIAL & GROUP REPORTS ========================
