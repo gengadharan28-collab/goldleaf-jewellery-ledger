@@ -2531,6 +2531,25 @@
     else if(name === 'Old Metal Purchase & Exchange Register' || name === 'Melting & Kacha-Pure Conversion Report' || name === 'Karigar Issue Voucher Report' || name === 'Karigar Receipt Voucher Report' || name === 'Metal Voucher & Bullion Ledger Report' || name === 'Purchase Return (Debit Note) Report'){
       if(name === 'Old Metal Purchase & Exchange Register'){
         const allEntries = [];
+        // 0. Opening Stock (Old gold & Old silver from Stock & Tagging -> Opening Stock)
+        docs('retail-shop-opening').filter(o => o && /^old\s*(gold|silver)/i.test(String(o.category||''))).forEach(o => {
+          const isSil = /silver/i.test(String(o.category||''));
+          const gr = n(o.weight);
+          const tch = n(o.purity || (isSil ? 80 : 91.6));
+          const pure = rbGrams(gr * tch / 100);
+          const amt = n(o.amount);
+          if (gr <= 0 && amt <= 0) return;
+          allEntries.push({
+            dt: dayOf(o.when || o.createdAt),
+            ref: 'OPENING',
+            source: 'Opening Stock',
+            party: 'Shop Opening Balance',
+            oldType: isSil ? 'Old Silver' : 'Old Gold',
+            item: o.description || (isSil ? 'Opening Old Silver' : 'Opening Old Gold'),
+            metal: isSil ? 'Silver' : 'Gold',
+            gr, ls: 0, nw: gr, tch: tch + '%', pure, amt
+          });
+        });
         // 1. Old Metal Purchases (never fallback to whole-bill weight/amount on multi-item bills!)
         oldPurch.forEach(p => {
           const pItems = purchItemsOf(p);
@@ -2639,7 +2658,7 @@
         const selType = rarState.oldTypeFilter || 'All';
         const selSrc = rarState.oldSourceFilter || 'All';
         subToolbar = '<label>Old Type <select onchange="rarState.oldTypeFilter=this.value;render()">' + opts(['All', ...typeSet], selType) + '</select></label> '
-          + '<label>Source <select onchange="rarState.oldSourceFilter=this.value;render()">' + opts(['All', 'Old Metal Purchase', 'Sale Bill Exchange', 'Quotation Exchange'], selSrc) + '</select></label>';
+          + '<label>Source <select onchange="rarState.oldSourceFilter=this.value;render()">' + opts(['All', 'Opening Stock', 'Old Metal Purchase', 'Sale Bill Exchange', 'Quotation Exchange'], selSrc) + '</select></label>';
 
         // Summary grouped by Old Type (click any pill to filter immediately!)
         const byType = new Map();
