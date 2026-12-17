@@ -2982,9 +2982,47 @@ html body[data-erp] .rc-quotation-history .rc-qdrill-kv {
   min-width: 0 !important;
   max-width: 100% !important;
 }
+html body[data-erp] .rc-qdrill-kv,
+html body[data-erp] .rc-quotation-history .rc-qdrill-kv {
+  display: flex !important;
+  align-items: baseline !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  white-space: normal !important;
+}
+html body[data-erp] .rc-qdrill-kv > span,
+html body[data-erp] .rc-quotation-history .rc-qdrill-kv > span {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+}
+html body[data-erp] .rc-qdrill-kv > b,
+html body[data-erp] .rc-quotation-history .rc-qdrill-kv > b {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+  text-align: right !important;
+}
 @media screen and (max-width: 760px) {
   html body[data-erp] .rc-quotation-history .rc-qdrill-box {
     position: static !important;
     max-width: 100% !important;
+  }
+  html body[data-erp] .rc-qdrill-og-row {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 2px !important;
+  }
+  html body[data-erp] .rc-qdrill-og-desc {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+  }
+  html body[data-erp] .rc-qdrill-og-amt {
+    align-self: flex-end !important;
   }
 }
