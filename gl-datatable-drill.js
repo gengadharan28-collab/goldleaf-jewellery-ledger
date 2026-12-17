@@ -158,7 +158,7 @@
       if(!t || th.classList.contains('gl-drill-col') || t.toLowerCase()==='actions') return;
       if(dateColIdx < 0 && /date|when/i.test(t)) dateColIdx = i;
       if(/group|status|type|ornament|metal|purity|city|team|segment|source|owner/i.test(t)){
-        const vals = Array.from(new Set(dataRows.map(tr=>tr.children[i]?.innerText?.trim()).filter(v=>v && v!=='—'))).sort();
+        const vals = Array.from(new Set(dataRows.map(tr=>(tr.children[i]?.textContent||'').trim()).filter(v=>v && v!=='—'))).sort();
         if(vals.length >= 1 && vals.length <= 40) catCols.push({ idx: i, label: t, vals });
       }
     });
@@ -192,12 +192,12 @@
         dataRows.forEach(tr => {
           let ok = true;
           if(dateColIdx >= 0 && (fromV || toV)){
-            const txt = (tr.children[dateColIdx]?.innerText || '').trim().slice(0,10);
+            const txt = (tr.children[dateColIdx]?.textContent || '').trim().slice(0,10);
             if(fromV && txt && txt < fromV) ok = false;
             if(toV && txt && txt > toV) ok = false;
           }
           for(const s of sels){
-            if(s.val && (tr.children[s.idx]?.innerText?.trim() || '') !== s.val){ ok = false; break; }
+            if(s.val && ((tr.children[s.idx]?.textContent || '').trim()) !== s.val){ ok = false; break; }
           }
           tr.dataset.glFilterHide = ok ? '' : '1';
           const qHide = tr.dataset.glSearchHide === '1';
@@ -391,8 +391,8 @@
           const totalRows = Array.from(tbody.querySelectorAll(':scope > tr.gl-history-total'));
           const sortable = Array.from(tbody.querySelectorAll(':scope > tr:not(.gl-history-total):not(.rco-subtable-row)'));
           sortable.sort((a,b)=>{
-            const av = parseSortVal(a.children[colIdx]?.innerText);
-            const bv = parseSortVal(b.children[colIdx]?.innerText);
+            const av = parseSortVal(a.children[colIdx]?.textContent);
+            const bv = parseSortVal(b.children[colIdx]?.textContent);
             if(typeof av==='number' && typeof bv==='number') return asc ? av-bv : bv-av;
             return asc ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
           });
@@ -442,19 +442,26 @@
         dtRight.append(csvBtn);
 
         const searchInp = dtBar.querySelector('.gl-dt-search');
-        searchInp.oninput = () => {
+        let searchTimer = null;
+        const runSearch = () => {
           const q = searchInp.value.trim().toLowerCase();
           let vis = 0;
           tbody.querySelectorAll('.gl-drill-row').forEach(r=>r.remove());
           tbody.querySelectorAll('.gl-drill-btn').forEach(b=>b.textContent='+');
           dataRows.forEach(tr => {
-            const match = !q || tr.innerText.toLowerCase().includes(q);
+            if(tr.__glSearchText === undefined) tr.__glSearchText = (tr.textContent || '').toLowerCase();
+            const match = !q || tr.__glSearchText.includes(q);
             tr.dataset.glSearchHide = match ? '' : '1';
             const fHide = tr.dataset.glFilterHide === '1';
-            tr.style.display = (match && !fHide) ? '' : 'none';
+            const want = (match && !fHide) ? '' : 'none';
+            if(tr.style.display !== want) tr.style.display = want;
             if(match && !fHide) vis++;
           });
           pill.textContent = vis + ' / ' + dataRows.length + ' rows';
+        };
+        searchInp.oninput = () => {
+          clearTimeout(searchTimer);
+          searchTimer = setTimeout(runSearch, 120);
         };
         wrap.parentNode.insertBefore(dtBar, wrap);
         if(hasAny) wrap.parentNode.insertBefore(filterBar, wrap);
