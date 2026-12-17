@@ -6607,9 +6607,10 @@ window.rcOpeningView=function(scope){
     esc(row.when),esc(row.category),esc(row.description),row.pieces||'—',
     row.weight?fmt(row.weight)+' g':'—',row.purity?row.purity+'%':'—',
     row.amount?rateMoney(row.amount):'—',esc(row.notes||''),
-    money||!['Finished jewellery','Other stock'].includes(row.category)
+    (money||!['Finished jewellery','Other stock'].includes(row.category)
       ?'<button type="button" class="gl-icon-act" data-gl-ico="edit" title="Edit Opening Entry" aria-label="Edit Opening Entry" data-opening-id="'+esc(row.id)+'" onclick="rcEditOpening(this.dataset.openingId)">✏️</button>'
-      :openingStockLotAction(row,products)
+      :openingStockLotAction(row,products))
+    +' <button type="button" class="gl-icon-act danger" data-gl-ico="del" title="Delete Opening Entry" aria-label="Delete Opening Entry" data-opening-id="'+esc(row.id)+'" onclick="rcDeleteOpening(this.dataset.openingId)">🗑️</button>'
   ]);
   return '<section class="panel"><h2>'+ (entry.id?'Edit opening entry':'Add opening entry')+'</h2>'
     +'<form id="rcShopOpeningForm" onsubmit="rcSaveOpening(event)">'
@@ -6639,6 +6640,21 @@ window.rcEditOpening=function(id){
   if(!rbCanLeave())return;
   rcOpeningEdit=id;
   render();
+};
+window.rcDeleteOpening=async function(id){
+  if(!session||!goldleafContext?.has_access||workspaceMode!=='retail')return;
+  const idx=(db.retailDocuments||[]).findIndex(row=>row&&row.kind==='retail-shop-opening'&&row.id===id);
+  if(idx<0)return say('Opening entry not found.');
+  const target=db.retailDocuments[idx];
+  if(window.rvLots?.().some(lot=>lot.openingId===target.id))return say('This opening entry is already linked to a stock lot and cannot be deleted.');
+  const label=(target.category||'Opening')+' · '+(target.description||'')+(target.weight?' ('+fmt(target.weight)+' g)':'');
+  if(!(await glModalConfirm('Delete opening entry "'+label+'"?')))return;
+  db.retailDocuments.splice(idx,1);
+  if(rcOpeningEdit===id)rcOpeningEdit='';
+  let saving;
+  try{saving=save()}catch(error){saving=Promise.reject(error)}
+  render();
+  rcSaveStatus(saving,'Deleted opening entry');
 };
 window.rcSaveOpening=function(event){
   event.preventDefault();
